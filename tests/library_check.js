@@ -43,8 +43,18 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.goto(`${base}/${page}`);
     const count = () => p.evaluate(() => ({ g: appData.groups.length, t: appData.tasks.length }));
+    // The app's own choice list replaces the phone's pop-up lists: open it, tap a row, check.
+    const top = () => p.locator('.form-dialog').last();
+    const pick = async (field, label) => { await p.click(`.form-dialog [data-field=${field}]`); await top().locator(`.choice-option:has(span:text-is("${label}"))`).click(); await top().locator('[aria-label=Save]').click(); };
     // First run
     ok(await p.isVisible('.welcome-card'), `${T}: Today shows the first-run card`);
+    await p.click('[data-action=start-empty]');
+    ok(await p.textContent('h2') === 'Task Groups' && await p.locator('#bottomNav [data-view=tasks][aria-current=page]').count() === 1, `${T}: Start empty on Today goes to Task Groups`);
+    await p.click('#undo'); await p.click('#bottomNav [data-view=today]');
+    await p.click('[data-action=starter]');
+    ok(await p.textContent('h2') === 'Task Groups' && (await count()).t === 27 && await p.isVisible('.undo-toast'), `${T}: Add starter tasks on Today goes to Task Groups with an Undo toast`);
+    await p.click('#undo'); await p.goBack(); await p.waitForTimeout(50);
+    ok(await p.textContent('h2') === 'Today', `${T}: Back from there returns to Today`);
     await p.click('#bottomNav [data-view=tasks]');
     ok(await p.isVisible('.welcome-card'), `${T}: Task Groups shows the first-run card`);
     await p.click('[data-action=start-empty]');
@@ -68,7 +78,12 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('[data-kind=other] .task-summary').textContent() === '60 min', `${T}: a one-time task shows only its minutes`);
     await p.click('[data-kind=other] .task-toggle'); await p.click('[data-kind=other] [data-action=edit-task]');
     ok(!(await p.isVisible('.form-dialog [data-field=every]')) && !(await p.isVisible('.form-dialog .month-chips')) && !(await p.isVisible('.form-dialog input[name=kind]')) && await p.isVisible('.form-dialog [data-field=minutes]'), `${T}: one-time task editor hides how often, when and months`);
-    await p.selectOption('[data-field=group]', { label: 'Kitchen' });
+    ok(await p.evaluate(() => document.activeElement === document.body || !document.activeElement.closest('.form-dialog')), `${T}: the editor opens with nothing focused (no keyboard)`);
+    await p.click('.form-dialog [data-field=group]');
+    ok(await p.locator('.form-dialog').count() === 2 && await top().locator('.choice-option input:checked + span').textContent() === 'Trips and projects', `${T}: group opens the app's choice list with the current group selected`);
+    await top().locator('.choice-option:has(span:text-is("Kitchen"))').click(); await p.goBack(); await p.waitForTimeout(50);
+    ok(await p.locator('.form-dialog').count() === 1 && await p.textContent('.form-dialog [data-field=group] .field-picker-text') === 'Trips and projects', `${T}: Back closes only the choice list and keeps the group`);
+    await pick('group', 'Kitchen');
     ok(await p.isVisible('.form-dialog [data-field=every]'), `${T}: picking a weekly group shows how often again`);
     await p.click('.form-dialog [aria-label=Cancel]');
     await p.click('[data-kind=weekly] [data-action=toggle-kind]');
@@ -108,12 +123,14 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('[data-field=name]', LONG); await p.fill('[data-field=every]', '0'); await save();
     ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 0 refused`);
     await p.fill('[data-field=every]', '1.5'); await save(); ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 1.5 refused`);
-    await p.fill('[data-field=every]', '3'); await p.selectOption('[data-field=unit]', 'month'); await p.fill('[data-field=minutes]', '0'); await save();
+    ok((await p.locator('.month-chip[aria-pressed=true]').count()) === 12 && await p.textContent('[data-months-note]') === '(all year)', `${T}: a new task starts with all 12 months selected`);
+    await p.fill('[data-field=every]', '3'); await pick('unit', 'Months');
+    ok(await p.textContent('[data-field=unit] .field-picker-text') === 'months', `${T}: unit shows the pick`); await p.fill('[data-field=minutes]', '0'); await save();
     ok(await err() === 'Minutes must be from 1 to 600 minutes.', `${T}: 0 minutes refused`);
     await p.fill('[data-field=minutes]', '25');
     await p.check('input[name=kind][value=pinned]'); ok(await p.isVisible('[data-field=day]'), `${T}: set day shows the day picker`);
-    await p.selectOption('[data-field=day]', '5');
-    await p.click('.month-chip[data-month="11"]'); await p.click('.month-chip[data-month="12"]'); await p.click('.month-chip[data-month="1"]');
+    await pick('day', 'Saturday');
+    for (let m = 2; m <= 10; m++) await p.click(`.month-chip[data-month="${m}"]`);
     ok(await p.textContent('[data-months-note]') === '', `${T}: picking months drops the all-year note`);
     await p.screenshot({ path: `${shots}/${T}-o3-new-task-360.png` });
     await save();
@@ -131,13 +148,24 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await save(); ok(await p.evaluate(() => undoStack.length) === undoBefore, `${T}: saving without changes adds no Undo step`);
     await p.click(`${row} [data-action=edit-task]`);
     await p.click('[data-action=add-part]');
-    ok(await p.inputValue('.part-row[data-index="0"] [data-part=minutes]') === '25' && !(await p.isVisible('[data-minutes-field]')), `${T}: first part starts with the task's minutes; minutes box hides`);
-    await save(); ok(await err() === 'Give part 1 a name.', `${T}: unnamed part refused`);
+    ok(await p.inputValue('.part-row[data-index="0"] [data-part=minutes]') === '' && await p.isVisible('[data-minutes-field]') && await p.textContent('[data-minutes-note]') === '(whole task)' && !(await p.isVisible('[data-steps-hint]')), `${T}: a new step has no minutes; task minutes stay as the whole task; hint hides`);
+    ok(await p.evaluate(() => document.activeElement.matches('.part-row [data-part=name]')), `${T}: Add step puts the cursor in the new step's name`);
+    await save(); ok(await err() === 'Give step 1 a name.', `${T}: unnamed step refused`);
+    await p.fill('.part-row[data-index="0"] [data-part=name]', 'Upstairs'); await p.click('[data-action=add-part]'); await p.fill('.part-row[data-index="1"] [data-part=name]', 'Downstairs');
+    await p.fill('.part-row[data-index="1"] [data-part=minutes]', '25'); await save();
+    ok((await err()).startsWith('The steps with minutes use up the whole task.'), `${T}: timed steps that use up the task's minutes are refused`);
+    await p.fill('.part-row[data-index="1"] [data-part=minutes]', '10'); await save();
+    const tU = await p.evaluate(i => appData.tasks.find(t => t.id === i), id);
+    const shares = await p.evaluate(t => t.parts.map(x => partMinutes(t, x)), tU);
+    ok(!(await p.isVisible('.form-dialog')) && tU.minutes === 25 && tU.parts[0].minutes === null && tU.parts[1].minutes === 10 && shares.join() === '15,10', `${T}: a step without minutes saves and gets the rest of the task's time (${shares})`);
+    await p.click('#undo'); await p.click(`${row} [data-action=edit-task]`); await p.click('[data-action=add-part]');
     await p.fill('.part-row[data-index="0"] [data-part=name]', 'Upstairs'); await p.fill('.part-row[data-index="0"] [data-part=minutes]', '15');
     await p.click('[data-action=add-part]'); await p.fill('.part-row[data-index="1"] [data-part=name]', 'Downstairs'); await p.fill('.part-row[data-index="1"] [data-part=minutes]', '20');
     await p.click('[data-action=add-part]'); await p.fill('.part-row[data-index="2"] [data-part=name]', 'Remove me');
     await p.click('.part-row[data-index="2"] [data-action=remove-part]');
-    ok(await p.locator('.part-row').count() === 2 && await p.inputValue('.part-row[data-index="1"] [data-part=name]') === 'Downstairs', `${T}: removing a part keeps the others' typing`);
+    ok(await p.locator('.part-row').count() === 2 && await p.inputValue('.part-row[data-index="1"] [data-part=name]') === 'Downstairs', `${T}: removing a step keeps the others' typing`);
+    ok(await p.inputValue('[data-field=minutes]') === '35' && await p.textContent('[data-minutes-note]') === '(from the steps)', `${T}: with every step timed, minutes show their total`);
+    await p.screenshot({ path: `${shots}/${T}-o3-steps-360.png` });
     await p.click('input[name=kind][value=turn]'); ok(!(await p.isVisible('[data-field=day]')), `${T}: day picker hides again`);
     await save();
     const t2 = await p.evaluate(i => appData.tasks.find(t => t.id === i), id);
@@ -152,7 +180,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Move to another group
     await p.click(`${row} [data-action=edit-task]`);
     const kitchen = await p.evaluate(() => appData.groups.find(g => g.name === 'Kitchen').id);
-    await p.selectOption('[data-field=group]', kitchen); await save();
+    await pick('group', 'Kitchen'); await save();
     ok(await p.evaluate(([i, k]) => appData.tasks.find(t => t.id === i).groupId === k, [id, kitchen]), `${T}: task moves to another group`);
     await p.click('#undo');
 
@@ -178,6 +206,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.screenshot({ path: `${shots}/${T}-o3-last-done-360.png` });
     await p.fill('.form-dialog input[type=date]', '2026-12-14'); await save();
     ok(await p.evaluate(v => appData.tasks.find(t => t.id === v).lastDone, vac) === '2026-12-14', `${T}: plain last done saved`);
+    const floorsRows = () => p.locator('.group-card:has(.group-name:text-is("Floors")) .task-row').evaluateAll(rows => rows.map(r => r.dataset.taskId));
+    ok((await floorsRows()).at(-1) === vac, `${T}: a task given a date moves to the bottom of Active`);
 
     // Pause, Resume, sections
     await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`); await p.click(`.task-row[data-task-id="${vac}"] [data-action=pause]`);

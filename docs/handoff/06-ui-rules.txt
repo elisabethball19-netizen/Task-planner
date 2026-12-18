@@ -37,3 +37,5 @@ RULES
 27. Mute only what cannot be used right now; a control that can still be tapped never looks muted.
 28. Calm tone: no overdue counts, red warnings, streaks or "late" wording anywhere. [concept, 2026-12-18]
 29. App icons are made from Meal Rotation's own icon images (same ring and frame, only the centre changes), never redrawn. [her O1 phone test 2026-12-18: the redrawn ring looked different]
+30. Never use the phone's own pop-up list (native select): a choice opens the app's choice list dialog (radio rows, check and X). [her O3 phone test 2026-12-18]
+31. Dialogs open with nothing focused, so the keyboard stays down until she taps a box; only adding a new row (like Add step) puts the cursor in it. [her O3 phone test 2026-12-18]

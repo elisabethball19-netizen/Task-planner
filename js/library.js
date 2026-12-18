@@ -36,7 +36,7 @@ function renderLibrary(main) {
 }
 
 function groupCard(group, isOpen) {
-  const tasks = groupTasks(appData, group.id), active = tasks.filter(t => !t.paused), paused = tasks.filter(t => t.paused);
+  const tasks = sortByLastDone(groupTasks(appData, group.id)), active = tasks.filter(t => !t.paused), paused = tasks.filter(t => t.paused);
   const name = escapeHtml(group.name);
   let html = `<section class="group-card${isOpen ? ' open' : ''}" data-group-id="${group.id}">
     <div class="group-header"><button type="button" class="group-title" data-action="toggle-group" aria-expanded="${isOpen}">
@@ -135,65 +135,90 @@ function openTaskDialog(task = null, groupId = null) {
     build: body => {
       body.innerHTML = `
         <input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="Task name" value="${escapeHtml(draft.name)}">
-        <label class="field"><span class="field-label">Group</span><select class="field-input" data-field="group">${appData.groups.map(g => `<option value="${g.id}"${g.id === draft.groupId ? ' selected' : ''}>${escapeHtml(g.name)}</option>`).join('')}</select></label>
+        <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || 'Pick a group', 'Group')}</div>
         <div class="field" data-weekly-only><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
           <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.every}">
-          <select class="field-input" data-field="unit" aria-label="Days, weeks, months or years">${UNITS.map(u => `<option value="${u}"${u === draft.unit ? ' selected' : ''}>${u}s</option>`).join('')}</select></div></div>
-        <label class="field" data-minutes-field><span class="field-label">Minutes</span><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" value="${draft.minutes}"></label>
+          ${pickerButton('unit', draft.unit, draft.unit + 's', 'Days, weeks, months or years')}</div></div>
+        <label class="field" data-minutes-field><span class="field-label">Minutes <span class="field-note" data-minutes-note></span></span><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" value="${draft.minutes}"></label>
         <fieldset class="field radio-list" data-weekly-only><legend class="field-label">When it shows</legend>
           ${[['turn', 'When it’s its turn'], ['always', 'Always show it'], ['pinned', 'On a set day']].map(([k, text]) => `<label class="radio-option"><input type="radio" name="kind" value="${k}"${draft.kind === k ? ' checked' : ''}><span>${text}</span></label>`).join('')}
-          <select class="field-input" data-field="day" aria-label="Day"${draft.kind === 'pinned' ? '' : ' hidden'}>${WEEKDAYS.map((d, i) => `<option value="${i}"${i === (draft.pinnedDay ?? 0) ? ' selected' : ''}>${d}</option>`).join('')}</select></fieldset>
+          <div data-day-field${draft.kind === 'pinned' ? '' : ' hidden'}>${pickerButton('day', draft.pinnedDay ?? 0, WEEKDAYS[draft.pinnedDay ?? 0], 'Day')}</div></fieldset>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
-          <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
-        <div class="field"><span class="field-label">Parts</span><div class="parts-list" data-parts></div>
-          <button type="button" class="add-part" data-action="add-part">${icon('plus')}<span>Add part</span></button></div>`;
+          <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
+        <div class="field"><span class="field-label">Steps</span><p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="parts-list" data-parts></div>
+          <button type="button" class="add-part" data-action="add-part">${icon('plus')}<span>Add step</span></button></div>`;
       const months = () => [...body.querySelectorAll('.month-chip[aria-pressed=true]')].map(b => Number(b.dataset.month));
       const refresh = () => {
-        const m = months(); body.querySelector('[data-months-note]').textContent = m.length && m.length < 12 ? '' : '(all year)';
-        body.querySelector('[data-minutes-field]').hidden = draft.parts.length > 0;
-        body.querySelector('[data-field=day]').hidden = body.querySelector('input[name=kind]:checked')?.value !== 'pinned';
+        const m = months(); body.querySelector('[data-months-note]').textContent = m.length === 12 ? '(all year)' : '';
+        // With steps, the minutes box is the whole task; when every step has minutes it shows their total.
+        readParts();
+        const minutesBox = body.querySelector('[data-field=minutes]'), allTimed = draft.parts.length && draft.parts.every(p => p.minutes !== null);
+        if (allTimed) minutesBox.value = draft.parts.reduce((sum, p) => sum + p.minutes, 0) || '';
+        minutesBox.readOnly = !!allTimed;
+        body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : draft.parts.length ? '(whole task)' : '';
+        body.querySelector('[data-steps-hint]').hidden = draft.parts.length > 0;
+        body.querySelector('[data-day-field]').hidden = body.querySelector('input[name=kind]:checked')?.value !== 'pinned';
         // Tasks in other groups are one-time: no rhythm, day or months.
-        const weekly = isWeeklyGroup(findGroup(body.querySelector('[data-field=group]').value));
+        const weekly = isWeeklyGroup(findGroup(body.querySelector('[data-field=group]').dataset.value));
         body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
       };
       const renderParts = () => {
         body.querySelector('[data-parts]').innerHTML = draft.parts.map((p, i) => `<div class="part-row" data-index="${i}">
-          <input type="text" class="field-input" data-part="name" aria-label="Part ${i + 1} name" placeholder="Part name" value="${escapeHtml(p.name)}">
-          <input type="number" class="field-input field-number" data-part="minutes" inputmode="numeric" min="1" max="600" aria-label="Part ${i + 1} minutes" value="${p.minutes}"><span class="field-word">min</span>
-          <button type="button" class="iconbtn" data-action="remove-part" title="Remove part" aria-label="Remove part ${i + 1}">${icon('close')}</button></div>`).join('');
+          <input type="text" class="field-input" data-part="name" aria-label="Step ${i + 1} name" placeholder="Step name" value="${escapeHtml(p.name)}">
+          <input type="number" class="field-input field-number" data-part="minutes" inputmode="numeric" min="1" max="600" aria-label="Step ${i + 1} minutes (optional)" placeholder="–" value="${p.minutes ?? ''}"><span class="field-word">min</span>
+          <button type="button" class="iconbtn" data-action="remove-part" title="Remove step" aria-label="Remove step ${i + 1}">${icon('close')}</button></div>`).join('');
         refresh();
       };
       const readParts = () => body.querySelectorAll('.part-row').forEach(row => {
         const p = draft.parts[Number(row.dataset.index)];
-        p.name = row.querySelector('[data-part=name]').value; p.minutes = Number(row.querySelector('[data-part=minutes]').value);
+        const minutes = row.querySelector('[data-part=minutes]').value.trim();
+        p.name = row.querySelector('[data-part=name]').value; p.minutes = minutes === '' ? null : Number(minutes);
       });
+      // Group, unit and day open the app's own choice list instead of the phone's pop-up list.
+      const pickers = {
+        group: { title: 'Group', choices: () => appData.groups.map(g => ({ value: g.id, label: g.name })) },
+        unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
+        day: { title: 'Day', choices: () => WEEKDAYS.map((d, i) => ({ value: i, label: d })) }
+      };
       body.addEventListener('click', event => {
         const chip = event.target.closest('.month-chip');
         if (chip) { chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true')); refresh(); return; }
+        const picker = event.target.closest('.field-picker');
+        if (picker) {
+          const spec = pickers[picker.dataset.field], choices = spec.choices();
+          openChoiceDialog({ title: spec.title, choices, value: picker.dataset.value, onPick: value => {
+            const text = spec.text ? spec.text(value) : choices.find(c => c.value === value).label;
+            picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text;
+            picker.setAttribute('aria-label', `${spec.title}: ${text}`); refresh();
+          } });
+          return;
+        }
         const button = event.target.closest('[data-action]'); if (!button) return;
         readParts();
         if (button.dataset.action === 'add-part') {
-          // The first part starts with the task's own minutes, so splitting keeps the total.
-          draft.parts.push({ id: newId(), name: '', minutes: draft.parts.length ? DEFAULT_MINUTES : (Number(body.querySelector('[data-field=minutes]').value) || DEFAULT_MINUTES), lastDone: null, changedAt: Date.now() });
+          // Step minutes are optional: steps without them share the task's minutes evenly.
+          draft.parts.push({ id: newId(), name: '', minutes: null, lastDone: null, changedAt: Date.now() });
           renderParts(); body.querySelector(`.part-row[data-index="${draft.parts.length - 1}"] [data-part=name]`).focus();
         } else if (button.dataset.action === 'remove-part') {
           draft.parts.splice(Number(button.closest('.part-row').dataset.index), 1); renderParts();
         }
       });
       body.addEventListener('change', refresh);
+      body.addEventListener('input', event => { if (event.target.matches('[data-part=minutes]')) refresh(); });
       renderParts();
       readForm = () => {
         readParts();
         draft.name = body.querySelector('[data-field=name]').value.trim();
-        draft.groupId = body.querySelector('[data-field=group]').value;
+        draft.groupId = body.querySelector('[data-field=group]').dataset.value;
         draft.every = Number(body.querySelector('[data-field=every]').value);
-        draft.unit = body.querySelector('[data-field=unit]').value;
+        draft.unit = body.querySelector('[data-field=unit]').dataset.value;
         draft.minutes = Number(body.querySelector('[data-field=minutes]').value);
         draft.kind = body.querySelector('input[name=kind]:checked')?.value || 'turn';
-        draft.pinnedDay = draft.kind === 'pinned' ? Number(body.querySelector('[data-field=day]').value) : null;
+        draft.pinnedDay = draft.kind === 'pinned' ? Number(body.querySelector('[data-field=day]').dataset.value) : null;
         const m = months(); draft.months = m.length === 12 ? [] : m;
+        if (!m.length && isWeeklyGroup(findGroup(draft.groupId))) throw Error('Pick at least one month.');
         draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));
-        if (draft.parts.length) draft.minutes = taskMinutes(draft);
+        if (draft.parts.length && draft.parts.every(p => p.minutes !== null)) draft.minutes = taskMinutes(draft);
       };
     },
     onSave: () => {
@@ -247,8 +272,9 @@ function handleLibraryClick(event) {
   const groupId = button.closest('[data-group-id]')?.dataset.groupId, taskId = button.closest('[data-task-id]')?.dataset.taskId;
   const task = taskId && findTask(taskId);
   switch (action) {
-    case 'starter': if (commitChange('Add starter tasks', addStarterTasks)) showUndoToast('Starter tasks added'); break;
-    case 'start-empty': commitChange('Start empty', d => { d.settings.setupDone = true; }); break;
+    // From Today, both choices go straight to Task Groups (her wish 2026-12-18).
+    case 'starter': if (commitChange('Add starter tasks', addStarterTasks)) { showView('tasks'); showUndoToast('Starter tasks added'); } break;
+    case 'start-empty': if (commitChange('Start empty', d => { d.settings.setupDone = true; })) showView('tasks'); break;
     case 'restore': chooseBackupFile(); break;
     case 'add-group': openGroupDialog(); break;
     case 'toggle-kind': { const s = readSet(CLOSED_KINDS_KEY), key = button.closest('[data-kind]').dataset.kind; s.has(key) ? s.delete(key) : s.add(key); writeSet(CLOSED_KINDS_KEY, s); renderView(); break; }

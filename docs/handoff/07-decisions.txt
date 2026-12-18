@@ -1,4 +1,7 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 Task 'parts' are called 'Steps' in the app, with a one-line hint until the first step is added; step minutes are optional (untimed steps share what is left of the task's minutes). WHY: 'parts' confused her; she does not always know a step's time.
+2026-12-18 Task lists sort least recently done first, so a task just done drops to the bottom. WHY: her O3 phone test expectation; matches the staleness ranking.
+2026-12-18 Add starter tasks and Start with an empty list go straight to Task Groups. WHY: her O3 phone test.
 2026-12-18 Phone checklists skip what Claude's browser checks already prove (nav switching, Back). WHY: her note during the O1 test; those items were redundant.
 2026-12-18 This Week uses day cards like the meal plan, tasks spread across days by minutes, movable, unfinished slides to the next day (replaces the undated shortlist). WHY: she really likes how the meal planner schedules for her.
 2026-12-18 Stay like Meal Rotation everywhere (rotation, day plan, groups, look) unless a usable task app needs something different; not rigid. WHY: her answer to what 'very similar' means.

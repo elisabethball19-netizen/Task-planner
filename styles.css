@@ -138,7 +138,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .form-dialog{position:fixed;inset:0;z-index:13000;background:rgba(0,0,0,.533);display:flex;align-items:center;justify-content:center;padding:18px}
 .form-dialog-panel{display:flex;flex-direction:column;gap:12px;width:100%;max-width:480px;max-height:calc(100dvh - 36px);padding:20px;border-radius:16px;background:#fff;color:var(--text)}
 .form-dialog-title{flex-shrink:0;font-size:19px;font-weight:700;overflow-wrap:anywhere}
-.form-dialog-body{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px}
+/* Room on the right for the phone's scroll bar and above/below for the focus outline (O3 phone test) */
+.form-dialog-body{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -14px 0 -4px;padding:3px 14px 3px 4px}
 .form-dialog-body>*{flex-shrink:0}
 .form-dialog-error{margin:0;color:#a33;font-size:13px}
 .form-dialog-error:empty{display:none}
@@ -153,7 +154,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .field-input[hidden]{display:none}
 .field-input:focus{outline:2px solid var(--sage);outline-offset:-1px}
 .field-row{display:flex;align-items:center;gap:8px}
-.field-row select{flex:1}
+.field-row .field-picker{flex:1;min-width:0}
 .field-number{width:76px;flex:0 0 76px}
 .field>.field-number{flex:none;align-self:flex-start}
 .field-word{font-size:15px;color:#444}
@@ -187,3 +188,15 @@ input.preference-switch{appearance:none;-webkit-appearance:none;flex:none;width:
 input.preference-switch::after{content:'';position:absolute;width:17px;height:17px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0002;transition:left .15s}
 input.preference-switch:checked{background:var(--sage);border-color:var(--sage)}
 input.preference-switch:checked::after{left:17px}
+/* App-styled picker in place of a native select, and its choice list (Meal Rotation .meal-dialog-radio-choices) */
+.field-picker{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer}
+.field-picker-text{min-width:0;overflow-wrap:anywhere}
+.field-picker svg{flex:0 0 20px;width:20px;height:20px;stroke:#555;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.field-picker[hidden],[data-day-field][hidden]{display:none}
+[data-day-field]{margin-top:4px}
+.choice-list{display:flex;flex-direction:column;gap:8px}
+.choice-option{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:9px 0;margin:0;font-size:16px;overflow-wrap:anywhere}
+.choice-option input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--sage-active)}
+.field-hint{margin:0;font-size:13px;line-height:1.4;color:var(--text-secondary)}
+.field-hint[hidden]{display:none}
+.field-input[readonly]{background:#f4f5f6;color:#555}

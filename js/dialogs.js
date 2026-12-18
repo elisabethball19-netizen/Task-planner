@@ -56,13 +56,37 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   cancel.onclick = close;
   overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
   document.querySelector('.undo-toast')?.remove(); // a toast would sit on top of the dialog
-  history.pushState({ ...history.state, taskPlannerDialog: true }, '');
+  // Each open dialog is one history step (depth), so a choice list can open over an editor.
+  history.pushState({ ...history.state, taskPlannerDialog: openDialogs.length + 1 }, '');
   openDialogs.push(entry); document.body.append(overlay);
-  body.querySelector('input:not([type=date]), select, textarea')?.focus({ preventScroll: true });
+  // Nothing is focused on open, so the keyboard stays down until she taps a box (her wish 2026-12-18).
   return { panel: body, close, showError: text => { error.textContent = text; } };
 }
 // Android Back closes the top dialog first (listener runs before the app's own).
 window.addEventListener('popstate', event => {
-  const top = openDialogs[openDialogs.length - 1];
-  if (top && !event.state?.taskPlannerDialog) { top.close(); event.stopImmediatePropagation(); }
+  const depth = Number(event.state?.taskPlannerDialog) || 0;
+  if (openDialogs.length <= depth) return;
+  while (openDialogs.length > depth) openDialogs[openDialogs.length - 1].close();
+  event.stopImmediatePropagation();
 });
+
+/* Choice list in place of the phone's own pop-up list (Meal Rotation's meal-dialog-radio-choices):
+   a dialog of radio rows; tapping a row selects it and the check carries it out (UI rule 21). */
+function openChoiceDialog({ title, choices, value, onPick }) {
+  const dialog = openFormDialog({
+    title,
+    build: body => {
+      body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(c =>
+        `<label class="choice-option"><input type="radio" name="choice" value="${escapeHtml(String(c.value))}"${String(c.value) === String(value) ? ' checked' : ''}><span>${escapeHtml(c.label)}</span></label>`).join('')}</div>`;
+    },
+    onSave: () => {
+      const picked = dialog.panel.querySelector('input[name=choice]:checked'); if (!picked) return true;
+      onPick(choices.find(c => String(c.value) === picked.value).value);
+    }
+  });
+  return dialog;
+}
+// A form field that looks like a text box and opens a choice list (value kept in data-value).
+function pickerButton(field, value, text, label) {
+  return `<button type="button" class="field-input field-picker" data-field="${field}" data-value="${escapeHtml(String(value))}" aria-label="${escapeHtml(label)}: ${escapeHtml(text)}"><span class="field-picker-text">${escapeHtml(text)}</span>${icon('chevronDown')}</button>`;
+}

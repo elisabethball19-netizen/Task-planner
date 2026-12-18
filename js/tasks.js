@@ -3,10 +3,11 @@
    { id, groupId, name, every, unit ('day'|'week'|'month'|'year'), minutes,
      kind ('turn' = when it's its turn, 'always' = always shown, 'pinned' = on a set day),
      pinnedDay (0 = Monday ... 6 = Sunday, only for 'pinned'), months ([] = all year, else 1-12),
-     parts ([{ id, name, minutes, lastDone, changedAt }]), lastDone ('YYYY-MM-DD' or null),
+     parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
      paused (true = in Paused), changedAt }
    Group shape: { id, name, weekly (false = Other groups: one-time tasks, rhythm fields unused), changedAt }
-   A task with parts takes its minutes and last-done from its parts. */
+   A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
+   part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */
 const UNITS = ['day', 'week', 'month', 'year'];
 const KINDS = ['turn', 'always', 'pinned'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -28,7 +29,7 @@ function makeTask(fields = {}) {
     id: newId(), groupId: null, name: '', every: 1, unit: 'week', minutes: DEFAULT_MINUTES,
     kind: 'turn', pinnedDay: null, months: [], parts: [], lastDone: null, paused: false, ...fields
   };
-  task.parts = (task.parts || []).map(part => ({ id: newId(), name: '', minutes: DEFAULT_MINUTES, lastDone: null, ...part, changedAt: Date.now() }));
+  task.parts = (task.parts || []).map(part => ({ id: newId(), name: '', minutes: null, lastDone: null, ...part, changedAt: Date.now() }));
   return touch(task);
 }
 function makeGroup(name, weekly = true) { return touch({ id: newId(), name, weekly }); }
@@ -44,19 +45,35 @@ function validateTask(task, groups) {
   if (!KINDS.includes(task.kind)) throw Error('Pick when the task shows.');
   if (task.kind === 'pinned' && !(Number.isInteger(task.pinnedDay) && task.pinnedDay >= 0 && task.pinnedDay <= 6)) throw Error('Pick the day for this task.');
   if (!Array.isArray(task.months) || task.months.some(m => !Number.isInteger(m) || m < 1 || m > 12)) throw Error('The active months are not valid.');
-  if (!Array.isArray(task.parts)) throw Error('The parts are not valid.');
+  if (!Array.isArray(task.parts)) throw Error('The steps are not valid.');
   const check = (minutes, what) => { if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error(`${what} must be from 1 to 600 minutes.`); };
   if (task.parts.length) {
     task.parts.forEach((part, i) => {
-      if (!String(part.name || '').trim()) throw Error(`Give part ${i + 1} a name.`);
-      check(part.minutes, `Part ${i + 1}`);
+      if (!String(part.name || '').trim()) throw Error(`Give step ${i + 1} a name.`);
+      if (part.minutes !== null) check(part.minutes, `Step ${i + 1}`);
       if (part.lastDone !== null && !isDateString(part.lastDone)) throw Error('A last-done date is not valid.');
     });
+    const untimed = task.parts.filter(p => p.minutes === null).length;
+    if (untimed) {
+      check(task.minutes, 'Minutes');
+      const timed = task.parts.reduce((sum, p) => sum + (p.minutes ?? 0), 0);
+      if (timed + untimed > task.minutes) throw Error('The steps with minutes use up the whole task. Raise the task’s minutes or give every step its minutes.');
+    }
   } else check(task.minutes, 'Minutes');
   if (task.lastDone !== null && !isDateString(task.lastDone)) throw Error('The last-done date is not valid.');
 }
 
-function taskMinutes(task) { return task.parts.length ? task.parts.reduce((sum, p) => sum + p.minutes, 0) : task.minutes; }
+function taskMinutes(task) {
+  if (!task.parts.length) return task.minutes;
+  return task.parts.some(p => p.minutes === null) ? task.minutes : task.parts.reduce((sum, p) => sum + p.minutes, 0);
+}
+// A step's minutes: its own, or an even share of what the timed steps leave of the task's minutes.
+function partMinutes(task, part) {
+  if (part.minutes !== null) return part.minutes;
+  const untimed = task.parts.filter(p => p.minutes === null).length;
+  const left = task.minutes - task.parts.reduce((sum, p) => sum + (p.minutes ?? 0), 0);
+  return Math.max(1, Math.round(left / untimed));
+}
 // A split task is as fresh as its stalest part; one never-done part means never done.
 function taskLastDone(task) {
   if (!task.parts.length) return task.lastDone;
@@ -96,6 +113,11 @@ function taskSummary(task, weekly = true) {
   return bits.join(' · ');
 }
 
+// Least recently done first, never done at the top; a task just done drops to the bottom (her wish 2026-12-18).
+function sortByLastDone(tasks) {
+  return tasks.map((task, i) => ({ task, i, done: taskLastDone(task) || '' }))
+    .sort((a, b) => a.done < b.done ? -1 : a.done > b.done ? 1 : a.i - b.i).map(x => x.task);
+}
 function groupTasks(data, groupId) { return data.tasks.filter(t => t.groupId === groupId); }
 
 /* Starter tasks (draft defaults from docs/handoff/01-app-vision.txt; she edits freely). */
