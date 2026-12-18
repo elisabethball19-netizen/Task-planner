@@ -1,0 +1,26 @@
+/* Line icons, copied as-is from Meal Rotation (2026-12-18) so both apps look like one family.
+   All use a 24x24 viewBox, no fill, stroke currentColor; the stylesheet sets size and stroke width.
+   Source in Meal Rotation for each, so a later restyle there is quick to copy:
+   undo, redo, settings, help  - top action bar (#undo, #redo, #settings, #help)
+   today                       - bottom nav "Meals" (house)
+   week                        - "Plan ahead" calendar button
+   tasks                       - bottom nav "Meal Groups" (three lines)
+   restock                     - bottom nav "Groceries" (cart)
+   chevronDown                 - meal card / group toggle chevron
+   check, close                - dialog Save / Cancel
+   plus                        - "Add another meal" */
+const ICONS = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',
+  redo: '<path d="M15 14 20 9l-5-5"/><path d="M20 9h-9a6 6 0 0 0 0 12h2"/>',
+  settings: '<path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.1 1-1.8 1.3-1.8 2.7M12 17h.01" stroke-linecap="round"/>',
+  today: '<path d="M3 10.2 12 3l9 7.2V21h-6.5v-7h-5v7H3z"/>',
+  week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h3M14 14h3M8 18h3M14 18h3"/>',
+  tasks: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  restock: '<circle cx="9" cy="20" r="1"/><circle cx="19" cy="20" r="1"/><path d="M2 3h2l2.5 12h12L22 7H5"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  check: '<path d="M5 12l5 5L20 7"/>',
+  close: '<path d="M5 5l14 14M19 5L5 19"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>'
+};
+function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }

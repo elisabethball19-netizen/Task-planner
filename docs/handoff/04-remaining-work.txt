@@ -3,13 +3,13 @@ One short line per item. Build nothing without her go. New item: next free numbe
 Statuses: proposed; approved; implemented/code-checked; awaiting phone test; phone-confirmed; deferred.
 
 BUILD (proposed, not approved)
-O1 App shell: installable PWA (manifest, service worker, icons), bottom nav with the five screens, test version via the same files with isolated storage.
+O1 App shell: installable PWA (manifest, service worker, icons), top bar and bottom nav with the four screens, test version via the same files with isolated storage. Implemented/code-checked 2026-12-18 (tests/shell_check.js), awaiting phone test.
 O2 State layer: taskPlanner-prefixed storage, stable IDs, last-changed times, atomic saves, Undo/Redo, versioned backup export and import.
 O3 Task library: groups she names, Active/Paused, task editor (name, rhythm, minutes, kind, pinned day, active months, parts, last done), starter tasks from 01.
-O4 Ranking and week: staleness rank, learned capacity with busy/light nudge, 0.8 floor, seasonal months, split parents; This week screen.
+O4 Ranking and week: staleness rank, learned capacity with busy/light nudge, 0.8 floor, seasonal months, split parents; This Week day cards (spread by minutes, movable, unfinished slides to next day).
 O5 Today and pocket of time: Today screen, "I have a few minutes" (10/15/30/60, combine short tasks, Not now), one-tap done with "Earlier day" in the Undo toast.
 S1 Restock: "running low" on supplies, Restock checklist.
-S2 Borrowed look: copy Meal Rotation's icons and colors into named values in this app's stylesheet, with a source list (see 06).
+S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source list, named colors in styles.css); copy more icons as later screens need them.
 
 DISCUSSION
 D1 Starting capacity before there is history (for example 3 hours a week), and how many weeks to learn from.

@@ -2,7 +2,9 @@
 
 A standalone household task app, companion to Meal Rotation (https://github.com/elisabethball19-netizen/meal-rotation). Same principles, look and working style; separate app, separate repo, separate storage. Pure vanilla HTML, CSS and JavaScript, installable PWA, no build tools or frameworks.
 
-STATUS (2026-12-18): planning. Starter docs only, no app code. Build nothing until she says go.
+STATUS (2026-12-18): O1 app shell built (top bar, bottom nav, four empty screens, test.html, offline install), awaiting phone test. Build each further batch only on her go.
+
+Checks: `node tests/shell_check.js` (both pages at 320/360/412px, Back, storage isolation, offline). Bump `SHELL_VERSION` in service-worker.js on every app-file change.
 
 ## Never change Meal Rotation
 Never modify the meal-rotation repo from this project (her rule, 2026-12-18). Reading it to borrow code, icons, colors or docs is fine: copy into this repo's own files and note the source. No shared code between the two apps.

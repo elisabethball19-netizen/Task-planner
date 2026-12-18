@@ -13,7 +13,7 @@ SCHEDULING (agreed 2026-12-18)
 - Rank = days since last done / rhythm in days. 1.0 = its turn; 1.5 = half a cycle past. A never-done task counts as its turn.
 - The week's shortlist fills from the top of the ranking until weekly capacity runs out. Tasks under about 0.8 are skipped even in a light week, so nothing gets done twice too soon.
 - Capacity is learned from minutes she actually finished over the last few weeks (starting value until there is history), with an optional "busy week" / "light week" nudge that scales it down or up. She never has to type a capacity.
-- Floating tasks get no weekday; the week is a shortlist to pull from. Only always-shown and pinned tasks have days.
+- This week is day cards like the Meal Rotation plan (her decision 2026-12-18; replaces the earlier undated shortlist). The app spreads the week's tasks across days by minutes so no day gets stacked; she can move any task. An unfinished task slides to the next day. "I have a few minutes" can still pull any task early.
 - Carry-forward needs no rule: an unfinished task keeps rising in rank.
 - Seasonal tasks have active months (gutters: Apr-May and Oct-Nov); outside them they are never pulled in.
 - Splittable tasks: a parent task with parts. Each part keeps its own last-done and minutes and shares the parent's rhythm. The parent ranks by its stalest part and counts as fresh only when every part is.
@@ -24,12 +24,12 @@ POCKET OF TIME
 MARKING DONE
 One tap marks done today. The Undo toast also offers "Earlier day" for backdating. A task can be marked done from the library without being planned.
 
-SCREENS (bottom nav; agreed 2026-12-18, she may revisit)
-1. Today (opens here): today's always-shown and pinned tasks, the "I have a few minutes" button, then the next 3-4 tasks from the shortlist.
-2. This week: the ranked undated shortlist; a small line per day for pinned tasks; a quiet "about N hours planned" with the busy/light nudge. No progress bar, no counts left.
-3. Tasks (library): cards in groups she names herself (rooms or categories, one list), each with Active and Paused, like Meal Groups. A task shows rhythm, minutes, last done, active months and parts.
-4. Restock: checklist of supplies marked running low, like groceries.
-5. More: backup and import, settings; later people cards and household facts.
+SCREENS (agreed 2026-12-18, she may revisit)
+Top bar like Meal Rotation: Undo, Redo, Settings and backups (gear), Help. Bottom nav: Today, This Week, Tasks, Restock. Backup, import and settings live behind the gear, as in Meal Rotation (no More tab); later people cards and household facts get a home there or their own tab.
+1. Today (opens here): today's tasks, the "I have a few minutes" button, then the next few tasks from the week.
+2. This Week: pastel day cards like This Week's Dinners, each with that day's tasks; a quiet "about N hours planned" with the busy/light nudge. No progress bar, no counts left.
+3. Tasks (library, titled Task Groups): cards in groups she names herself (rooms or categories, one list), each with Active and Paused, like Meal Groups. A task shows rhythm, minutes, last done, active months and parts.
+4. Restock (Restock List): checklist of supplies marked running low, like groceries.
 
 SUPPLIES (version 1)
 One tap "running low" adds an item to Restock. No usage counting (close to its own engine). Tasks may list what they use, for reference.

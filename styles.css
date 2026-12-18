@@ -1,0 +1,55 @@
+/* Task Planner styles. Colors, sizes and icon styling are copied from Meal Rotation's styles.css
+   (2026-12-18) so both apps look the same. Use the named colors below; never add a new hex. */
+:root{
+  --text:#242424;            /* main text */
+  --text-secondary:#637080;  /* counts, notes, empty states */
+  --icon:#333;               /* top action icons */
+  --nav-text:#4a5563;        /* bottom nav labels */
+  --nav-current:#22563c;     /* current bottom nav label */
+  --nav-current-pill:#e1f0e8;/* pill behind the current nav icon */
+  --sage:#3f7a5c;            /* tabs, focus, primary buttons */
+  --sage-active:#327453;     /* active icons */
+  --sage-tint:#f0f7f3;       /* pale green fills */
+  --sage-tint-2:#ecf7f2;
+  --banner-bg:#f3f8f4;       /* green info banner */
+  --banner-border:#d5e6da;
+  --banner-text:#2b4337;
+  --amber:#b07808;           /* set state outline */
+  --amber-fill:#fff3c4;      /* set state fill */
+  --divider:#dedede;
+  --divider-light:#eee;
+  --card-border:#e3e6ea;
+  --card-header:#f8f9fa;
+  --section-text:#2f3b48;
+  --section-line:#d5dce4;
+  /* Pastel day colors, Monday first (Meal Rotation weekdayColorDefaults). */
+  --day-mon:#d1dcea;--day-tue:#d1dec0;--day-wed:#f6deaa;--day-thu:#e0cde4;--day-fri:#edc2b3;--day-sat:#c9e5dc;--day-sun:#e9c5cc;
+  font-family:system-ui,-apple-system,sans-serif;color:var(--text);background:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:16px 14px 90px;max-width:760px}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+::selection{background:rgba(63,122,92,.28);color:inherit}
+html,body,button,nav{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea{-webkit-user-select:text;user-select:text}
+
+/* Top action bar (Meal Rotation .tab-actions) */
+.top-actions{display:flex;gap:7px;margin-bottom:15px}
+.iconbtn{border:0;background:transparent;padding:4px;width:36px;height:36px;display:grid;place-items:center;color:var(--icon)}
+.iconbtn svg{width:25px;height:25px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* Page titles (Meal Rotation .view-page-title) */
+.view-page-title{margin:0;padding-left:2px;font-size:20px;line-height:1.3;font-weight:700;text-align:left}
+.view-page-title:focus{outline:none}
+.view-subtitle{margin:2px 0 0;padding-left:2px;font-size:14px;color:var(--text-secondary)}
+.empty-note{margin:18px 2px;font-size:14px;color:var(--text-secondary)}
+
+/* Bottom navigation (Meal Rotation #mealBottomNav) */
+#bottomNav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:760px;display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #ddd;z-index:1000}
+#bottomNav .nav-btn{flex:1;min-width:0;height:58px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;font-size:12px;line-height:1.2;border:0;background:transparent;padding:3px;color:var(--nav-text)}
+#bottomNav .nav-btn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bottomNav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-sizing:content-box;padding:4px 18px;border-radius:999px;transition:background .15s}
+#bottomNav .nav-btn.current-view{color:var(--nav-current);font-weight:700}
+#bottomNav .nav-btn.current-view svg{background:var(--nav-current-pill);stroke-width:2.1}

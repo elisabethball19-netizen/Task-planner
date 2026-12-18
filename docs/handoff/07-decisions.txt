@@ -1,4 +1,7 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 This Week uses day cards like the meal plan, tasks spread across days by minutes, movable, unfinished slides to the next day (replaces the undated shortlist). WHY: she really likes how the meal planner schedules for her.
+2026-12-18 Stay like Meal Rotation everywhere (rotation, day plan, groups, look) unless a usable task app needs something different; not rigid. WHY: her answer to what 'very similar' means.
+2026-12-18 Shell layout copies Meal Rotation: top bar Undo/Redo/Settings/Help, bottom nav Today/This Week/Tasks/Restock, settings and backup behind the gear (no More tab). WHY: same app family; my call within her 'stay similar' rule.
 2026-12-18 Push docs and code straight to main from now on, no pull request. WHY: matches Meal Rotation; simplest for one person, and the installed app updates from main.
 2026-12-18 Starter docs go, split into small files like Meal Rotation; docs only, no app code. WHY: she likes how Meal Rotation's code and docs are split.
 2026-12-18 Use exactly the same icon styles and colors as Meal Rotation, copied into this repo; never modify Meal Rotation. WHY: the two apps should look like one family.
