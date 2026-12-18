@@ -15,6 +15,9 @@ S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source l
 O1 PHONE TEST (2026-12-18): 5 of 5 passed (after cutting 2 redundant items).
 - Items 4 and 5: app and test icons' arrow ring didn't match Meal Rotation's. Fixed in v2: icons now made from Meal Rotation's own icon images (scripts/make_icons.py), fork and spoon swapped for a check. Awaiting her look on the phone.
 
+O3 PHONE TEST (2026-12-18)
+- Item 1: tapping Add starter tasks on Today stayed on Today; she wants it to go straight to Tasks (or highlight the Tasks tab). Fix after the checklist: go to Task Groups.
+
 DISCUSSION
 D1 Starting capacity before there is history (for example 3 hours a week), and how many weeks to learn from.
 D2 Whether a task's supplies list is worth having in version 1 or waits.
