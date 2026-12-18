@@ -8,6 +8,7 @@ O2 State layer: taskPlanner-prefixed storage, stable IDs, last-changed times, at
 O3 Task library: groups she names, Active/Paused, task editor (name, rhythm, minutes, kind, pinned day, active months, parts, last done), starter tasks from 01.
 O4 Ranking and week: staleness rank, learned capacity with busy/light nudge, 0.8 floor, seasonal months, split parents; This Week day cards (spread by minutes, movable, unfinished slides to next day).
 O5 Today and pocket of time: Today screen, "I have a few minutes" (10/15/30/60, combine short tasks, Not now), one-tap done with "Earlier day" in the Undo toast.
+O6 Packing lists (her request 2026-12-18 15:21): a packing task scheduled in the days before a trip, with a master packing list (every item for every kind of trip: camping, visiting family, international) to pick from for each trip, like the Meal Rotation grocery editor; each trip keeps its own list. Needs one-off tasks on a date (see D6). Idea to discuss: tag master items by trip type so picking a type preselects them.
 S1 Restock: "running low" on supplies, Restock checklist.
 S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source list, named colors in styles.css); copy more icons as later screens need them.
 
@@ -19,4 +20,5 @@ D1 Starting capacity before there is history (for example 3 hours a week), and h
 D2 Whether a task's supplies list is worth having in version 1 or waits.
 D3 Connection to Meal Rotation (dinner prep, defrost, shared supplies), and how hard a wall to keep.
 D4 Hosting: GitHub Pages setup when the app shell is built (push to main decided 2026-12-18).
+D6 One-off tasks on a date (a trip, an appointment prep) next to rhythm tasks: how they show on This Week and Today. Needed by O6.
 D5 Later areas: people cards and sizes, household facts, check-ups (after the core works on her phone).
