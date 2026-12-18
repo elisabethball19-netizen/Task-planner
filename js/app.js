@@ -1,5 +1,5 @@
-/* App shell: top action bar, bottom navigation and the four screens.
-   Screens are empty until their batches (O2-O5, S1) fill them. */
+/* App shell: top action bar, settings panel, bottom navigation and the four screens.
+   Screens are empty until their batches (O3-O5, S1) fill them. */
 const VIEWS = [
   { id: 'today', nav: 'Today', icon: 'today' },
   { id: 'week', nav: 'This Week', icon: 'week', title: 'This Week’s Tasks', empty: 'Nothing planned yet.' },
@@ -23,10 +23,41 @@ function todayHeading(date = new Date()) {
 }
 
 function renderTopActions() {
-  // Nothing to undo or set up yet, so these look muted until the data batch (O2) wires them.
   document.getElementById('topActions').innerHTML = TOP_ACTIONS.map(a =>
-    `<button type="button" id="${a.id}" class="iconbtn" title="${a.label}" aria-label="${a.label}" disabled>${icon(a.id)}</button>`
-  ).join('');
+    `<button type="button" id="${a.id}" class="iconbtn" title="${a.label}" aria-label="${a.label}"${a.id === 'settings' ? ' aria-expanded="false"' : ''}>${icon(a.id)}</button>`
+  ).join('') + `<div id="settingsPanel" class="settings-panel" hidden>
+    <details class="settings-group" data-settings-group="backups"><summary>Backups${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
+      <div class="settings-group-content"><p class="muted">Save or restore all your tasks, groups, supplies and settings.</p>
+        <div class="settings-backup-controls"><button type="button" id="saveBackup">Save backup</button><button type="button" id="restoreBackup">Restore backup</button></div>
+      </div></details>
+    <div class="settings-footer"><button type="button" id="settingsDone" aria-label="Close settings" title="Close settings">${icon('check')}</button><button type="button" id="settingsCancel" aria-label="Close settings" title="Close settings">${icon('close')}</button></div>
+  </div>`;
+  updateTopActions();
+}
+
+// Undo/Redo look muted when there is nothing to undo or redo. Help has no content yet.
+function updateTopActions() {
+  document.getElementById('undo').disabled = !canUndo();
+  document.getElementById('redo').disabled = !canRedo();
+  document.getElementById('help').disabled = true;
+}
+
+function settingsOpen() { return !document.getElementById('settingsPanel').hidden; }
+function setSettingsShown(shown) {
+  document.getElementById('settingsPanel').hidden = !shown;
+  const gear = document.getElementById('settings');
+  gear.setAttribute('aria-expanded', String(shown));
+  gear.classList.toggle('active', shown);
+}
+// Opening settings is a history step, so Android Back closes it (like a dialog).
+function openSettings() {
+  if (settingsOpen()) return;
+  history.pushState({ taskPlannerView: currentView, settings: true }, '');
+  setSettingsShown(true);
+}
+function closeSettings() {
+  if (!settingsOpen()) return;
+  if (history.state?.settings) history.back(); else setSettingsShown(false);
 }
 
 function renderNav() {
@@ -51,6 +82,7 @@ function renderView() {
 
 function showView(id, { push = true } = {}) {
   if (!VIEWS.some(v => v.id === id)) id = 'today';
+  if (push && settingsOpen()) { setSettingsShown(false); history.replaceState({ taskPlannerView: currentView }, ''); }
   const changed = id !== currentView;
   currentView = id;
   // Each screen change is a history step, so Android Back returns to the previous screen.
@@ -64,11 +96,24 @@ document.getElementById('bottomNav').addEventListener('click', event => {
   const button = event.target.closest('button[data-view]');
   if (button) showView(button.dataset.view);
 });
+document.getElementById('topActions').addEventListener('click', event => {
+  const button = event.target.closest('button'); if (!button || button.disabled) return;
+  if (button.id === 'undo') undoChange();
+  else if (button.id === 'redo') redoChange();
+  else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
+  else if (button.id === 'settingsDone' || button.id === 'settingsCancel') closeSettings();
+  else if (button.id === 'saveBackup') saveBackup();
+  else if (button.id === 'restoreBackup') chooseBackupFile();
+});
 window.addEventListener('popstate', event => {
+  setSettingsShown(!!event.state?.settings);
   showView(event.state?.taskPlannerView || 'today', { push: false });
 });
+onDataChange(() => { updateTopActions(); renderView(); });
 
 // The app always opens on Today (agreed 2026-12-18).
+loadData();
 history.replaceState({ taskPlannerView: 'today' }, '');
 renderTopActions();
 showView('today', { push: false });
+if (dataLoadNote) showAppMessage(dataLoadNote);

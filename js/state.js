@@ -1,0 +1,116 @@
+/* App data: one document saved under one key, so every save is all-or-nothing.
+   Every change goes through commitChange(), which keeps Undo/Redo and never loses the old data
+   when the browser refuses a save. Records always have a stable id and a changedAt time. */
+const DATA_KEY = 'data';
+const DATA_VERSION = 1;
+const RECOVERY_KEY = 'unreadableData';   // saved data the app could not read is kept here (and unreadableData-<time>), never deleted
+const PRE_RESTORE_KEY = 'beforeLastRestore'; // the data as it was before the last backup restore
+const UNDO_LIMIT = 50;
+
+function emptyData() {
+  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], settings: {}, changedAt: 0 };
+}
+
+function newId() {
+  if (window.crypto?.randomUUID) return crypto.randomUUID();
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+const RECORD_LISTS = ['groups', 'tasks', 'supplies'];
+
+// Throws an Error with a plain-language message when the document is not usable.
+function validateData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('The data is not in the expected format.');
+  if (!Number.isInteger(data.version) || data.version < 1) throw Error('The data has no version.');
+  if (data.version > DATA_VERSION) throw Error('This data comes from a newer version of Task Planner. Update the app first.');
+  const ids = new Set();
+  for (const list of RECORD_LISTS) {
+    if (!Array.isArray(data[list])) throw Error(`The data has no ${list} list.`);
+    for (const record of data[list]) {
+      if (!record || typeof record !== 'object' || typeof record.id !== 'string' || !record.id) throw Error(`A record in ${list} has no id.`);
+      if (ids.has(record.id)) throw Error('Two records share the same id.');
+      ids.add(record.id);
+      if (!Number.isFinite(record.changedAt)) throw Error(`A record in ${list} has no change time.`);
+    }
+  }
+  if (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings)) throw Error('The data has no settings.');
+}
+
+// Fills in anything an older document is missing, without changing what is there.
+function normalizeData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('The data is not in the expected format.');
+  if (Number.isInteger(data.version) && data.version > DATA_VERSION) throw Error('This data comes from a newer version of Task Planner. Update the app first.');
+  const base = emptyData();
+  const out = { ...base, ...data };
+  for (const list of RECORD_LISTS) if (!Array.isArray(out[list])) out[list] = [];
+  if (!out.settings || typeof out.settings !== 'object') out.settings = {};
+  out.version = DATA_VERSION;
+  return out;
+}
+
+const clone = value => JSON.parse(JSON.stringify(value));
+
+let appData = emptyData();
+let undoStack = [], redoStack = [];
+let dataLoadNote = '';
+const changeListeners = [];
+function onDataChange(fn) { changeListeners.push(fn); }
+function notifyChange() { for (const fn of changeListeners) fn(); }
+
+function loadData() {
+  let raw = null;
+  try { raw = window.localStorage.getItem(STORAGE_PREFIX + DATA_KEY); } catch (_) {}
+  if (raw == null) { appData = emptyData(); return; }
+  try {
+    const parsed = normalizeData(JSON.parse(raw));
+    validateData(parsed);
+    appData = parsed;
+  } catch (error) {
+    // Keep the unreadable copy safe (never overwrite an earlier one), then start empty.
+    // Keep every unreadable copy: the first under RECOVERY_KEY, later different ones with a time added.
+    try {
+      const first = window.localStorage.getItem(STORAGE_PREFIX + RECOVERY_KEY);
+      if (first == null) window.localStorage.setItem(STORAGE_PREFIX + RECOVERY_KEY, raw);
+      else if (first !== raw) window.localStorage.setItem(STORAGE_PREFIX + RECOVERY_KEY + '-' + Date.now(), raw);
+    } catch (_) {}
+    appData = emptyData();
+    dataLoadNote = 'Your saved tasks could not be read. A copy is kept safe; restore a backup from Settings.';
+  }
+}
+
+function writeData(data) { return appStorage.write(DATA_KEY, data); }
+
+// change(draft) edits a copy; nothing is saved or shown unless the whole change saves.
+// Returns true when saved. Records the change for Undo.
+function commitChange(label, change) {
+  const before = appData;
+  const draft = clone(before);
+  try { change(draft); } catch (error) { showAppMessage(error.message || 'That change could not be made.'); return false; }
+  draft.changedAt = Date.now();
+  try { validateData(draft); } catch (error) { showAppMessage('That change could not be saved. Nothing was changed.'); return false; }
+  if (!writeData(draft)) { showAppMessage('Your phone could not save that change. Nothing was changed.'); return false; }
+  appData = draft;
+  undoStack.push({ label, data: before });
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack = [];
+  notifyChange();
+  return true;
+}
+
+// Marks a record as changed now; use inside commitChange for every record you edit or add.
+function touch(record) { record.changedAt = Date.now(); return record; }
+
+function stepHistory(from, to) {
+  if (!from.length) return null;
+  const step = from[from.length - 1];
+  if (!writeData(step.data)) { showAppMessage('Your phone could not save that. Nothing was changed.'); return null; }
+  from.pop();
+  to.push({ label: step.label, data: appData });
+  appData = step.data;
+  notifyChange();
+  return step.label;
+}
+function undoChange() { return stepHistory(undoStack, redoStack); }
+function redoChange() { return stepHistory(redoStack, undoStack); }
+function canUndo() { return undoStack.length > 0; }
+function canRedo() { return redoStack.length > 0; }

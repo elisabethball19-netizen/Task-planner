@@ -36,7 +36,7 @@ html,body,button,nav{-webkit-user-select:none;user-select:none;-webkit-touch-cal
 input,textarea{-webkit-user-select:text;user-select:text}
 
 /* Top action bar (Meal Rotation .tab-actions) */
-.top-actions{display:flex;gap:7px;margin-bottom:15px}
+.top-actions{display:flex;flex-wrap:wrap;gap:8px 7px;margin-bottom:15px}
 .iconbtn{border:0;background:transparent;padding:4px;width:36px;height:36px;display:grid;place-items:center;color:var(--icon)}
 .iconbtn svg{width:25px;height:25px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 
@@ -53,3 +53,37 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #bottomNav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-sizing:content-box;padding:4px 18px;border-radius:999px;transition:background .15s}
 #bottomNav .nav-btn.current-view{color:var(--nav-current);font-weight:700}
 #bottomNav .nav-btn.current-view svg{background:var(--nav-current-pill);stroke-width:2.1}
+
+/* Active top icon (Meal Rotation .iconbtn.active) */
+.iconbtn.active{color:var(--sage-active)}
+.smallbtn{border:1px solid #ccc;border-radius:9px;background:#fff;padding:8px 10px;font-size:15px;color:var(--text)}
+.muted{color:#777;font-size:12px}
+
+/* Settings panel (Meal Rotation .settings-panel, .settings-group, .settings-footer) */
+.settings-panel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;margin:0 0 10px;flex:0 0 100%;border:1px solid #ddd;border-radius:10px;background:#f7f7f7}
+.settings-panel[hidden]{display:none}
+.settings-panel button{border:1px solid #ccc;border-radius:8px;background:#fff;padding:8px 10px;font-size:14px;color:#000}
+.settings-group{border:1px solid #ddd;border-radius:10px;background:#f7f7f7;width:100%;overflow:hidden}
+.settings-group>summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;padding:12px 14px;font-weight:600;font-size:15px;min-height:56px}
+.settings-group>summary::-webkit-details-marker{display:none}
+.settings-group>summary::marker{content:""}
+.settings-group>summary .settings-chevron{width:24px;height:24px;display:block;flex:0 0 24px;margin-left:auto;stroke:#555;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s ease}
+.settings-group[open]>summary .settings-chevron{transform:rotate(180deg)}
+.settings-group-content{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;min-width:0}
+.settings-group-content p.muted{margin:0 0 4px;font-size:13px;line-height:1.35}
+.settings-backup-controls{display:flex;flex-wrap:wrap;gap:8px}
+.settings-footer{position:sticky;bottom:calc(71px + env(safe-area-inset-bottom,0px));z-index:20;background:#f7f7f7;width:100%;display:flex;justify-content:space-around;align-items:center;gap:12px;margin-top:12px;padding:8px 2px 6px;border-top:1px solid #e3e5e8}
+.settings-panel .settings-footer button{flex:1;border:0;background:transparent;color:#333;min-height:46px;display:grid;place-items:center;padding:0}
+.settings-footer button svg{width:28px;height:28px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* Message dialog (Meal Rotation showAppMessage) */
+.app-message-overlay{position:fixed;inset:0;z-index:13021;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px}
+.app-message{background:#fff;color:var(--text);border-radius:16px;padding:22px;width:100%;max-width:480px;box-shadow:0 12px 36px #0003}
+.app-message-text{font-size:19px;font-weight:600;margin-bottom:18px}
+.app-message-actions{display:flex;gap:12px;justify-content:center}
+.app-message-actions .smallbtn{min-width:100px;padding:11px 20px}
+
+/* Undo toast (Meal Rotation .serving-undo-toast) */
+.undo-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:13030;display:flex;align-items:center;gap:14px;background:#2f3439;color:#fff;border-radius:10px;padding:4px 6px 4px 16px;box-shadow:0 4px 14px #0004;font-size:15px;max-width:calc(100vw - 32px);white-space:normal;width:max-content}
+.undo-toast>span{min-width:0;line-height:1.3;padding:8px 0}
+.undo-toast button{flex:none;border:0;background:transparent;color:#c9efdc;font:inherit;font-weight:650;min-height:44px;padding:0 12px}

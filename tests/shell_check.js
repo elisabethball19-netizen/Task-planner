@@ -33,7 +33,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const tag = `${page} @${width}`;
       ok(await p.textContent('h2') === 'Today', `${tag} opens on Today`);
       ok(await p.locator('#bottomNav .nav-btn').count() === 4, `${tag} 4 nav buttons`);
-      ok(await p.locator('#topActions .iconbtn:disabled').count() === 4, `${tag} 4 muted top icons`);
+      ok(await p.locator('#topActions > .iconbtn:disabled').count() === 3 && !(await p.isDisabled('#settings')), `${tag} undo, redo, help muted; settings usable`);
       const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       ok(!overflow, `${tag} no sideways scroll`);
       const cut = await p.$$eval('#bottomNav span', s => s.filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent));
