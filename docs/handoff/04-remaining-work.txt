@@ -15,5 +15,5 @@ DISCUSSION
 D1 Starting capacity before there is history (for example 3 hours a week), and how many weeks to learn from.
 D2 Whether a task's supplies list is worth having in version 1 or waits.
 D3 Connection to Meal Rotation (dinner prep, defrost, shared supplies), and how hard a wall to keep.
-D4 Branch and deploy: push to main and host on GitHub Pages like Meal Rotation (to confirm).
+D4 Hosting: GitHub Pages setup when the app shell is built (push to main decided 2026-12-18).
 D5 Later areas: people cards and sizes, household facts, check-ups (after the core works on her phone).

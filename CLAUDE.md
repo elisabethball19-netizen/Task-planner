@@ -38,4 +38,4 @@ The latest explicit instruction from her wins. Discussion and opinion questions 
 - Full rule list: docs/handoff/06-ui-rules.txt.
 
 ## Git
-Branch and deploy setup for this repo is still to be confirmed with her (Meal Rotation pushes straight to main so the installed app updates).
+Commit and push straight to `main`, no pull request unless she asks (her decision 2026-12-18, same as Meal Rotation, so the installed app can update from GitHub Pages). Documentation-only updates do not authorize app changes.

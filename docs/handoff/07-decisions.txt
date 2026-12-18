@@ -1,4 +1,5 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 Push docs and code straight to main from now on, no pull request. WHY: matches Meal Rotation; simplest for one person, and the installed app updates from main.
 2026-12-18 Starter docs go, split into small files like Meal Rotation; docs only, no app code. WHY: she likes how Meal Rotation's code and docs are split.
 2026-12-18 Use exactly the same icon styles and colors as Meal Rotation, copied into this repo; never modify Meal Rotation. WHY: the two apps should look like one family.
 2026-12-18 One list of groups she names herself (rooms or categories); undated weekly shortlist with a small line per pinned day. WHY: she was unsure and took the recommendation; easy to change later.
