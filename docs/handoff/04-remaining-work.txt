@@ -11,6 +11,9 @@ O5 Today and pocket of time: Today screen, "I have a few minutes" (10/15/30/60, 
 S1 Restock: "running low" on supplies, Restock checklist.
 S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source list, named colors in styles.css); copy more icons as later screens need them.
 
+O1 PHONE TEST (2026-12-18)
+- Item 4 (install, icon): passed, but the arrow ring doesn't match Meal Rotation's (hers: thick rounded segments with curved arrows; ours: thin ring, small triangle heads). Fix after the checklist: build the icon from Meal Rotation's own icon image, keeping its ring and swapping the fork and spoon for a check.
+
 DISCUSSION
 D1 Starting capacity before there is history (for example 3 hours a week), and how many weeks to learn from.
 D2 Whether a task's supplies list is worth having in version 1 or waits.
