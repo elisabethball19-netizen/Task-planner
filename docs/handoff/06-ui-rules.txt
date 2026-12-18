@@ -1,0 +1,38 @@
+UI LOOK-AND-FEEL RULES
+Copied 2026-12-18 from Meal Rotation's docs/handoff/06-ui-rules.txt (approved by her there 2026-12-12) and adapted: meal-specific examples now name the task equivalent. Read before ANY UI change. Add a rule only when a correction teaches something new, with the source in brackets.
+
+BORROWED LOOK (her wish 2026-12-18: exactly the same icon styles and colors as Meal Rotation)
+- Icons: copy Meal Rotation's inline SVG icons as-is (24x24 viewBox, no fill, stroke currentColor, stroke width about 1.8-2, round joins). New icons (broom, timer) are drawn in the same style and stroke. Keep a list of each icon and the Meal Rotation icon it came from, so a later restyle there is quick to copy.
+- Colors: Meal Rotation has no central color list, so this app keeps one named set at the top of its stylesheet, copied from Meal Rotation's styles.css: text #242424; secondary text #637080; sage green #3f7a5c (tabs, focus, selection rgba(63,122,92)); active icon green #327453; pale green tints #f0f7f3 / #ecf7f2; amber #b07808 with pale yellow fill #fff3c4 for set states; dividers #dedede / #ddd; white background. Pastel card colors are copied the same way when the card is built. Every screen uses these names, never a new hex.
+- Font: system-ui, -apple-system, sans-serif; same sizes as the matching Meal Rotation screen (measure, don't eyeball).
+- Before handoff, compare a changed screen with its Meal Rotation match at 360px.
+
+RULES
+1. Reuse an existing component (menu, radio list, dialog, icon style); never invent a new control type.
+2. All right-hand icons in a view sit on ONE vertical line; nothing pokes past the right edge or makes the pane scroll sideways.
+3. A name is centred on its chevron/icons; collapsed names stay on one line when possible; an open card may wrap but the name top must not jump.
+4. An icon that belongs to a name goes right after the last word, not floating beside the chevron.
+5. Icon-only rows: icons sit close (about 36px rows), same stroke style; labels optional, aria-labels always kept.
+6. A SET state looks set: filled icon (pale yellow fill, amber outline), not just a colour change.
+7. Never use a trash icon for an action that does not delete (use X); a pause is a pause icon. Pause moves a task to Paused; removing it from the week uses the calendar with an X.
+8. Notes and tips are closable and sit inside the card; each note hides on its own; a tip hides on ALL cards at once.
+9. Tip-restore icon is a small, light lightbulb with an i, never a ?, and not on a data line like Last done.
+10. Cards sit tight (about 6px apart); no explanatory sentences in headings and dialogs.
+11. Reserve the least right-hand space that works so names wrap less; check a long name at 360px.
+12. Row labels and values are vertically centred with even row padding.
+13. Switches sit left of their label; right toggles use a down chevron, left nested toggles a small right arrow.
+14. Controls that do nothing look muted.
+15. Dialog bottoms use icons, not text buttons.
+16. Text selection / hold highlight is sage green (rgba 63,122,92), never the browser's blue.
+17. Every icon in one row has the same box, glyph size and color; new buttons reuse the row's class. Across matching rows (a task and a task part), measure glyph sizes and spacing, do not eyeball.
+18. Content under a section heading is indented beneath it, never further left than the heading.
+19. A list row shows its action icons only once opened; a state worth seeing while closed is a small dark-gray filled icon at the far right, nothing when off; tapping it undoes the state at once (Undo toast) without opening the row.
+20. Mark a row with a small note (green text), not an outline or border; leave out labels that repeat what the row's color already says.
+21. A list of choices inside a dialog selects on tap (soft drop shadow) and the check carries it out.
+22. Bottom-sheet menus are flush-left rows with thin dividers, slightly indented, never outlined buttons; a long list may slide its top controls away on scroll down and bring them back on the first scroll up.
+23. When a row's text wraps, its right-hand icons sit level with the FIRST line.
+24. Within one page, section dividers are all or none, and spacing between sections is the same everywhere.
+25. Every UI update is checked for consistency with the rest of the app (and Meal Rotation) in color, size and appearance before handoff.
+26. A task part's action icons sit in exactly the same places and order as its parent task's.
+27. Mute only what cannot be used right now; a control that can still be tapped never looks muted.
+28. Calm tone: no overdue counts, red warnings, streaks or "late" wording anywhere. [concept, 2026-12-18]

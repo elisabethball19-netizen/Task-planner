@@ -1,0 +1,41 @@
+# Task Planner — Claude Entry Point
+
+A standalone household task app, companion to Meal Rotation (https://github.com/elisabethball19-netizen/meal-rotation). Same principles, look and working style; separate app, separate repo, separate storage. Pure vanilla HTML, CSS and JavaScript, installable PWA, no build tools or frameworks.
+
+STATUS (2026-12-18): planning. Starter docs only, no app code. Build nothing until she says go.
+
+## Never change Meal Rotation
+Never modify the meal-rotation repo from this project (her rule, 2026-12-18). Reading it to borrow code, icons, colors or docs is fine: copy into this repo's own files and note the source. No shared code between the two apps.
+
+## Read selectively
+Read only what the task names. Open a handoff file only for the rule you need.
+- [Concept note](docs/concept-note.txt): her original concept, as handed off 2026-12-18 (history; agreed changes live in 01).
+- [Vision and agreed design](docs/handoff/01-app-vision.txt): goals, scheduling rules, screens, starter tasks.
+- [Development preferences](docs/handoff/02-development-preferences.txt): how she works, data rules, testing.
+- [App experience](docs/handoff/03-app-experience.txt): accepted behavior once built (empty for now).
+- [Open work](docs/handoff/04-remaining-work.txt): numbered backlog, one line per item.
+- [UI rules](docs/handoff/06-ui-rules.txt): read before ANY UI change. Includes the borrowed look (icons, colors).
+- [Decisions](docs/handoff/07-decisions.txt): dated decisions with reasons.
+
+The latest explicit instruction from her wins. Discussion and opinion questions get discussion only; build only on an explicit go. When she has several things, collect them all before building.
+
+## Implementation essentials (carried over from Meal Rotation)
+- Efficiency and quality first; spend what a polished result needs. Targeted edits, reuse existing components, no unrelated refactors.
+- Data safety: stable IDs (never match by name), atomic saves, Undo/Redo, versioned JSON backup and import, a last-changed time on every record. NEVER clear site data. All storage goes through one state layer; every key starts with the `taskPlanner` prefix so it can never collide with Meal Rotation.
+- One set of app files. The test version loads the same files with its own isolated storage; never hand-maintain a second copy of the app.
+- Outputs are computable: today's tasks, the week's shortlist, pocket-of-time suggestions and the restock list come from plain functions, not screen code (keeps a future shared "today" view possible).
+- Do NOT add accounts, a server, a hub or speculative abstraction layers.
+- Testing split: Claude runs all logic checks itself (ranking, saves, cancel, Back, Undo, empty and long data, edge cases) before handoff and reports what it ran. Her phone checklist holds only what she must see or feel.
+- Similar parts: when changing one part, check the parts that work the same way and say which you changed and why.
+- Before handing off any UI change: reuse an existing component, screenshot every changed screen at 360px with long names, compare it with the matching screen (and with Meal Rotation where one matches), measure where it matters.
+- After every batch, run the phone test ONE item at a time in plain text, labelled "k of N". Log failures in 04 under the batch and fix them together after the checklist, unless one blocks the rest.
+- Every new idea or note in 04 gets a number (S = Sonnet-sized, O = Opus-sized, D = discussion only).
+- When she corrects a look-and-feel detail that teaches something new, add one rule line to 06 with its source. Add a dated line to 07 whenever she decides something.
+- Collaboration: weigh her proposals on their merits, give constructive criticism, offer your own ideas. Suggestions are discussion only until she says go.
+
+## UI conventions
+- Toggles on the right use a down chevron (flips up when open); left-side nested toggles use a small right arrow (turns down when open). Switches sit to the left of their label.
+- Full rule list: docs/handoff/06-ui-rules.txt.
+
+## Git
+Branch and deploy setup for this repo is still to be confirmed with her (Meal Rotation pushes straight to main so the installed app updates).

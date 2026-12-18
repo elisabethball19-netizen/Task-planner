@@ -1,0 +1,19 @@
+REMAINING WORK — OPEN ITEMS
+One short line per item. Build nothing without her go. New item: next free number in its group (S = Sonnet-sized, O = Opus-sized, D = discussion only).
+Statuses: proposed; approved; implemented/code-checked; awaiting phone test; phone-confirmed; deferred.
+
+BUILD (proposed, not approved)
+O1 App shell: installable PWA (manifest, service worker, icons), bottom nav with the five screens, test version via the same files with isolated storage.
+O2 State layer: taskPlanner-prefixed storage, stable IDs, last-changed times, atomic saves, Undo/Redo, versioned backup export and import.
+O3 Task library: groups she names, Active/Paused, task editor (name, rhythm, minutes, kind, pinned day, active months, parts, last done), starter tasks from 01.
+O4 Ranking and week: staleness rank, learned capacity with busy/light nudge, 0.8 floor, seasonal months, split parents; This week screen.
+O5 Today and pocket of time: Today screen, "I have a few minutes" (10/15/30/60, combine short tasks, Not now), one-tap done with "Earlier day" in the Undo toast.
+S1 Restock: "running low" on supplies, Restock checklist.
+S2 Borrowed look: copy Meal Rotation's icons and colors into named values in this app's stylesheet, with a source list (see 06).
+
+DISCUSSION
+D1 Starting capacity before there is history (for example 3 hours a week), and how many weeks to learn from.
+D2 Whether a task's supplies list is worth having in version 1 or waits.
+D3 Connection to Meal Rotation (dinner prep, defrost, shared supplies), and how hard a wall to keep.
+D4 Branch and deploy: push to main and host on GitHub Pages like Meal Rotation (to confirm).
+D5 Later areas: people cards and sizes, household facts, check-ups (after the core works on her phone).

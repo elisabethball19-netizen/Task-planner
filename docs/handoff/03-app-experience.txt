@@ -1,0 +1,2 @@
+APP EXPERIENCE AND ACCEPTED BEHAVIOR
+Updated: 2026-12-18. Nothing built yet. Record behavior here once it is built AND phone-confirmed; planned behavior lives in 01-app-vision.txt.

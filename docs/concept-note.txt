@@ -1,0 +1,48 @@
+CONCEPT NOTE (her handoff, 2026-12-18; earlier discussion 2026-11-20)
+History only. Changes agreed after this note are in docs/handoff/01-app-vision.txt and 07-decisions.txt, and win where they differ.
+Original concept doc: https://claude.ai/artifact/KPp3NnRUYRJ2wHrA7KSuMb
+
+WHO IT IS FOR
+- A stay-at-home, homeschooling mom running a household, whose free time comes in unpredictable pockets.
+- One person first. Multiple users (partner, kids) possible later, not designed for yet.
+- Standalone for now. If Meal Rotation launches in an app store and does well, this launches as a companion.
+
+CORE IDEA
+The app slots tasks into a weekly plan based on rhythm and last-done date. Most household tasks have no real due date. A task isn't "late"; it rises higher the longer it has been since it was done. Busy weeks pull in fewer tasks and light weeks more. If mopping doesn't happen this week, it comes back when it's its turn.
+
+MAIN FEATURES
+1. Rhythm per task (daily, weekly, bi-weekly, monthly, twice a year, yearly...). Each task tracks its last-done date.
+2. Three kinds of tasks: always shown (dailies like dinner prep, weekly minimums like bathrooms), floating (the bulk, pulled in by staleness and room in the week), pinned to a weekday (occasional).
+3. Weekly capacity instead of fixed slots. Each task has a time estimate in minutes with sensible defaults, so a light week can be told from a heavy one.
+4. Unfinished tasks carry forward near the top, never marked as failures.
+5. "I have X minutes": pick 10, 15, 30 or 60; the app suggests the most overdue task that fits (this week's plan first, then the wider pool). Done updates last-done. "Not now" shows the next one without penalty. Short tasks can combine to fill the window.
+6. Splittable tasks: a big job (mop the whole house) splits into zones or parts, each tracked on its own.
+7. Easy done and backdating: one tap, easy "I did it Sunday". Everything depends on last-done being accurate.
+8. Supplies: cleaning products and household stock, like groceries in the meal app. A task lists what it uses; the app flags likely running low.
+9. Calendar awareness (later, only if launched): needs sign-in plus a server or native wrapper.
+10. Seasonal or one-off windows (gutters, flipping the mattress).
+11. Calm tone: no guilt, no overdue counts, no streak pressure. Stays useful after being ignored for a few days.
+
+SIDE AREAS (secondary)
+- People cards: name, birthday and age, shoe and clothing sizes, allergies and notes, gift and wish ideas. Adults too.
+- Sizes never auto-update from age. Each size stores the date it was checked and the app prompts a re-check on a rhythm (more often for young kids). "Check shoe sizes" is a recurring task whose result is a saved fact.
+- Appointments and check-ups on a rhythm; real appointment times stay in the calendar.
+- Maintenance (filters, smoke detector batteries, car service) is long-interval tasks.
+- Seasonal clothes swaps tie in with sizes.
+- Household reference facts: paint colors, filter sizes, appliance model numbers, WiFi password.
+- Skipped for now: hand-me-down tracking.
+
+RULE FOR WHAT EARNS A PLACE
+A feature belongs only if (1) it uses the same rhythm and last-done mechanism as tasks, or (2) it is a simple reference card with no logic. Anything with its own engine (budgets and bills, full calendaring, meal planning, lesson planning) is a separate app or stays out.
+
+FUTURE "MANAGE MY HOME" HUB (only if launched; do not build)
+Levels: 1 launcher; 2 shared "today" view fed by each app in a common format; 3 true sync across devices and people (accounts and a server; also unlocks multiple users and calendar access). Design each app so this stays possible.
+
+SAME AS MEAL ROTATION
+Vanilla HTML/CSS/JS, installable PWA, local data. Same look and patterns (pastel cards, expandable cards, bottom nav, modals, Undo/Redo, chevron/switch/card conventions). Versioned JSON backup, stable IDs, atomic saves, no data loss. Automation with override. Library, scheduled items and lists stay separate. "Longest since last done" = "longest since cooked". Lists come from what is scheduled. Groups map to rooms or categories; Regulars/Off menu become Active/Paused. Same working style.
+
+DIFFERENT FROM MEAL ROTATION
+Scheduling engine written fresh (weekly capacity by staleness, not fixed daily slots). Task data needs durations, rhythms and parts. Pull-on-demand has no meal equivalent. No recipe parts. Side areas are new. Separate code, separate repo, own storage key prefix; infrastructure copied, not shared.
+
+COMPETITOR CHECK (2026-11-20, app listings only, none tried)
+Tody, Sweepy and Choreissimo schedule by need or last-done. A "Cleaning Schedule" app has an "I have some time" button; Flexi Clean fits tasks to weekly time. Flatastic bundles chores, groceries and bills. Sizeling and Grow With Me track kids' sizes. Not seen: calendar-driven capacity, splittable zones, size re-check prompts, a suite with a meal app. Pocket-of-time alone is not a differentiator; calendar-aware capacity, splittable tasks, calm tone and the meal-app suite could be.

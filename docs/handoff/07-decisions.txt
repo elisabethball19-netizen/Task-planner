@@ -1,0 +1,9 @@
+DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 Starter docs go, split into small files like Meal Rotation; docs only, no app code. WHY: she likes how Meal Rotation's code and docs are split.
+2026-12-18 Use exactly the same icon styles and colors as Meal Rotation, copied into this repo; never modify Meal Rotation. WHY: the two apps should look like one family.
+2026-12-18 One list of groups she names herself (rooms or categories); undated weekly shortlist with a small line per pinned day. WHY: she was unsure and took the recommendation; easy to change later.
+2026-12-18 Screens: Today (opens here, with pocket of time), This week, Tasks, Restock, More. One-tap done with "Earlier day" in the Undo toast. WHY: her time comes in pockets, so pulling from a shortlist fits better than a day schedule.
+2026-12-18 Capacity learned from finished minutes plus a busy/light nudge; floating tasks get no weekday; rank = days since done / rhythm, 0.8 floor; carry-forward is just rising rank; splits = parent with parts; seasonal = active months; v1 supplies = one-tap running low, no usage counting; people cards and facts wait. WHY: fewer inputs, no guilt, and keeps version 1 to the core.
+2026-12-18 Start the task app now in its own project and repo, alongside Meal Rotation; one chat per app, no overlapping batches. WHY: she wants to use it now.
+2026-12-18 New small codebase that borrows Meal Rotation's shell, look, components and data-safety patterns; no copy-and-strip, no shared library. WHY: meal logic runs through nearly all Meal Rotation code; a shared base would mean refactoring Meal Rotation.
+2026-11-20 Parked until Meal Rotation had traction (superseded 2026-12-18).

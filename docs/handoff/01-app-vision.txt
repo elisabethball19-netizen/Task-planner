@@ -1,0 +1,47 @@
+APP VISION AND AGREED DESIGN
+Updated: 2026-12-18. Planning stage; nothing built. Original concept: docs/concept-note.txt. Where they differ, this file wins.
+
+GOAL
+Fewer repeated decisions about housework. The app hands her a reasonable plan from each task's rhythm and last-done date, fits it to the time she really has, and lets her change anything. Calm, never guilt: no overdue counts, no streaks, no failure states. Still useful after being ignored for days.
+For one person running a household with unpredictable pockets of free time. Single user first; stable IDs and last-changed times keep sharing possible later.
+
+WHAT EARNS A PLACE (her rule)
+A feature belongs only if it uses the task rhythm and last-done mechanism, or is a plain reference card with no logic. Anything with its own engine (bills, calendaring, meal or lesson planning) stays out or becomes its own app.
+
+SCHEDULING (agreed 2026-12-18)
+- Task kinds: always shown (dailies, weekly minimums), floating (most tasks), pinned to a weekday.
+- Rank = days since last done / rhythm in days. 1.0 = its turn; 1.5 = half a cycle past. A never-done task counts as its turn.
+- The week's shortlist fills from the top of the ranking until weekly capacity runs out. Tasks under about 0.8 are skipped even in a light week, so nothing gets done twice too soon.
+- Capacity is learned from minutes she actually finished over the last few weeks (starting value until there is history), with an optional "busy week" / "light week" nudge that scales it down or up. She never has to type a capacity.
+- Floating tasks get no weekday; the week is a shortlist to pull from. Only always-shown and pinned tasks have days.
+- Carry-forward needs no rule: an unfinished task keeps rising in rank.
+- Seasonal tasks have active months (gutters: Apr-May and Oct-Nov); outside them they are never pulled in.
+- Splittable tasks: a parent task with parts. Each part keeps its own last-done and minutes and shares the parent's rhythm. The parent ranks by its stalest part and counts as fresh only when every part is.
+
+POCKET OF TIME
+"I have a few minutes" with 10, 15, 30 or 60. Suggests the highest-ranked task or part that fits, this week's shortlist first, then the wider pool. Two short tasks may combine to fill the window. Done updates last-done. "Not now" shows the next one with no penalty.
+
+MARKING DONE
+One tap marks done today. The Undo toast also offers "Earlier day" for backdating. A task can be marked done from the library without being planned.
+
+SCREENS (bottom nav; agreed 2026-12-18, she may revisit)
+1. Today (opens here): today's always-shown and pinned tasks, the "I have a few minutes" button, then the next 3-4 tasks from the shortlist.
+2. This week: the ranked undated shortlist; a small line per day for pinned tasks; a quiet "about N hours planned" with the busy/light nudge. No progress bar, no counts left.
+3. Tasks (library): cards in groups she names herself (rooms or categories, one list), each with Active and Paused, like Meal Groups. A task shows rhythm, minutes, last done, active months and parts.
+4. Restock: checklist of supplies marked running low, like groceries.
+5. More: backup and import, settings; later people cards and household facts.
+
+SUPPLIES (version 1)
+One tap "running low" adds an item to Restock. No usage counting (close to its own engine). Tasks may list what they use, for reference.
+
+LATER, NOT VERSION 1
+People cards (sizes with checked date and re-check rhythm, birthdays, allergies, gift ideas), household facts, check-ups, calendar-aware capacity (only if launched), the "manage my home" hub (only if launched; keep outputs computable so a shared today view stays possible).
+
+STARTER TASKS (draft defaults; she edits freely; minutes are rough)
+Always shown: dinner prep (daily, 30), dishes / kitchen reset (daily, 15), laundry load (daily, 15), bathrooms quick clean (weekly minimum, 20).
+Weekly: vacuum main floor (30), wipe kitchen counters and stove (10), change towels (5), empty trash and recycling (10), tidy entry (10).
+Every 2 weeks: mop floors (split by zone: kitchen, entry, bathrooms; 10 each), change bed sheets (20), dust living areas (15).
+Monthly: clean fridge (20), clean microwave (5), wipe baseboards (split by room; 10 each), clean mirrors and glass (10).
+Every 3 months: furnace filter (5), clean oven (30), wash pillows (10).
+Twice a year: flip mattress (10), clean gutters (60; Apr-May, Oct-Nov), seasonal clothes swap (60), test smoke detectors (10).
+Yearly: dryer vent (20), windows outside (60; Apr-Sep), deep clean carpets (90).
