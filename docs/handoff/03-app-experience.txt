@@ -2,6 +2,10 @@ APP EXPERIENCE AND ACCEPTED BEHAVIOR
 Updated: 2026-12-18. Nothing built yet. Record behavior here once it is built AND phone-confirmed; planned behavior lives in 01-app-vision.txt.
 
 APP SHELL (O1, phone-confirmed 2026-12-18)
-- Opens on Today. Top bar: Undo, Redo, Settings and backups, Help (muted until O2). Bottom nav: Today, This Week, Tasks, Restock; the current item has the green pill and bold label. Titles: Today (with the date), This Week's Tasks, Task Groups, Restock List.
+- Opens on Today. Top bar: Undo, Redo (muted when there is nothing to undo or redo), Settings and backups (gear turns green while open; Back, check or X closes it), Help (muted, no content yet). Bottom nav: Today, This Week, Tasks, Restock; the current item has the green pill and bold label. Titles: Today (with the date), This Week's Tasks, Task Groups, Restock List.
 - Back steps through the screens visited. Installs to the home screen and opens offline. test.html installs separately as Task Test (gold border) with its own storage.
 - Live at https://elisabethball19-netizen.github.io/Task-planner/ (capital T).
+
+DATA AND BACKUPS (O2, phone-confirmed 2026-12-18)
+- Settings > Backups: Save backup downloads 'task-planner-backup <date> <time>.json' (' test' added in the test version). Restore backup replaces everything and shows a 'Backup restored' Undo toast; Meal Rotation backups and other files are refused with a message and change nothing.
+- A refused save changes nothing and says so. Unreadable saved data is kept in a safe copy and the app starts empty with a calm message.

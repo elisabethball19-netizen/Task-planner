@@ -2,7 +2,7 @@
 
 A standalone household task app, companion to Meal Rotation (https://github.com/elisabethball19-netizen/meal-rotation). Same principles, look and working style; separate app, separate repo, separate storage. Pure vanilla HTML, CSS and JavaScript, installable PWA, no build tools or frameworks.
 
-STATUS (2026-12-18): O1 app shell phone-confirmed. O2 data layer built (v3: one saved document, Undo/Redo, backup save/restore in Settings), awaiting phone test. Build each further batch only on her go.
+STATUS (2026-12-18): O1 app shell phone-confirmed. O2 data layer phone-confirmed (v3: one saved document, Undo/Redo, backup save/restore in Settings). Next: O3 task library. Build each further batch only on her go.
 
 Checks: `node tests/shell_check.js` (both pages at 320/360/412px, Back, storage isolation, offline) and `node tests/data_check.js` (saves, Undo/Redo, failed saves, unreadable data, backups, settings and Back).
 
