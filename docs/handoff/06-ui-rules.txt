@@ -35,5 +35,5 @@ RULES
 25. Every UI update is checked for consistency with the rest of the app (and Meal Rotation) in color, size and appearance before handoff.
 26. A task part's action icons sit in exactly the same places and order as its parent task's.
 27. Mute only what cannot be used right now; a control that can still be tapped never looks muted.
-29. App icons are made from Meal Rotation's own icon images (same ring and frame, only the centre changes), never redrawn. [her O1 phone test 2026-12-18: the redrawn ring looked different]
 28. Calm tone: no overdue counts, red warnings, streaks or "late" wording anywhere. [concept, 2026-12-18]
+29. App icons are made from Meal Rotation's own icon images (same ring and frame, only the centre changes), never redrawn. [her O1 phone test 2026-12-18: the redrawn ring looked different]
