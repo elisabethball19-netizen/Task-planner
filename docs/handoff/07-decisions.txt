@@ -1,4 +1,5 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 Phone checklists skip what Claude's browser checks already prove (nav switching, Back). WHY: her note during the O1 test; those items were redundant.
 2026-12-18 This Week uses day cards like the meal plan, tasks spread across days by minutes, movable, unfinished slides to the next day (replaces the undated shortlist). WHY: she really likes how the meal planner schedules for her.
 2026-12-18 Stay like Meal Rotation everywhere (rotation, day plan, groups, look) unless a usable task app needs something different; not rigid. WHY: her answer to what 'very similar' means.
 2026-12-18 Shell layout copies Meal Rotation: top bar Undo/Redo/Settings/Help, bottom nav Today/This Week/Tasks/Restock, settings and backup behind the gear (no More tab). WHY: same app family; my call within her 'stay similar' rule.
