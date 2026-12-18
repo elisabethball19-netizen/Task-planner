@@ -8,7 +8,10 @@
    restock                     - bottom nav "Groceries" (cart)
    chevronDown                 - meal card / group toggle chevron
    check, close                - dialog Save / Cancel
-   plus                        - "Add another meal" */
+   plus                        - "Add another meal"
+   edit, trash, pause          - Meal Groups: Edit group / Edit recipe, Delete group, Pause recipe
+   chevronRight                - Settings sub-arrow (left-side nested toggle)
+   resume                      - new: a play triangle in the same stroke style (Meal Rotation has none) */
 const ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',
   redo: '<path d="M15 14 20 9l-5-5"/><path d="M20 9h-9a6 6 0 0 0 0 12h2"/>',
@@ -21,6 +24,12 @@ const ICONS = {
   chevronDown: '<path d="m6 9 6 6 6-6"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>'
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20h16M6 16l10-10 3 3-10 10-4 1z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>',
+  resume: '<path d="M8 5v14l11-7z"/>',
+  chevronUp: '<path d="m6 15 6-6 6 6"/>',
+  chevronRight: '<path d="m9 6 6 6-6 6"/>'
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }

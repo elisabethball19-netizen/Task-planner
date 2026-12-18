@@ -28,7 +28,7 @@ SCREENS (agreed 2026-12-18, she may revisit)
 Top bar like Meal Rotation: Undo, Redo, Settings and backups (gear), Help. Bottom nav: Today, This Week, Tasks, Restock. Backup, import and settings live behind the gear, as in Meal Rotation (no More tab); later people cards and household facts get a home there or their own tab.
 1. Today (opens here): today's tasks, the "I have a few minutes" button, then the next few tasks from the week.
 2. This Week: pastel day cards like This Week's Dinners, each with that day's tasks; a quiet "about N hours planned" with the busy/light nudge. No progress bar, no counts left.
-3. Tasks (library, titled Task Groups): cards in groups she names herself (rooms or categories, one list), each with Active and Paused, like Meal Groups. A task shows rhythm, minutes, last done, active months and parts.
+3. Tasks (library, titled Task Groups): cards in groups she names herself, split like Meal Groups into Weekly groups (tasks on a rhythm) and Other groups (one-time tasks such as packing; her idea 2026-12-18), each with Active and Paused. A task shows rhythm, minutes, last done, active months and parts.
 4. Restock (Restock List): checklist of supplies marked running low, like groceries.
 
 SUPPLIES (version 1)

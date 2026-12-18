@@ -1,0 +1,218 @@
+/* Logic checks for the task library (O3): starter tasks, groups, tasks, parts, months, pause,
+   delete with Undo, last-done dates, dialogs with save, cancel and Back. Both app files.
+   Run from the repo root: node tests/library_check.js */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room, including the very top one';
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  // Pure helpers
+  {
+    const p = await (await browser.newContext()).newPage(); await p.goto(`${base}/index.html`);
+    const r = await p.evaluate(() => ({
+      a: rhythmText({ every: 1, unit: 'day' }), b: rhythmText({ every: 2, unit: 'week' }), c: rhythmText({ every: 1, unit: 'year' }),
+      m1: monthsText([4, 5, 10, 11]), m2: monthsText([11, 12, 1, 2]), m3: monthsText([]), m4: monthsText([3]), m5: monthsText([1,2,3,4,5,6,7,8,9,10,11,12]),
+      l1: taskLastDone({ parts: [{ lastDone: '2026-12-01' }, { lastDone: '2026-11-20' }] }), l2: taskLastDone({ parts: [{ lastDone: '2026-12-01' }, { lastDone: null }] }),
+      mins: taskMinutes({ minutes: 99, parts: [{ minutes: 10 }, { minutes: 15 }] }),
+      d1: friendlyDate('2026-12-03', new Date(2026, 11, 18)), d2: friendlyDate('2025-06-01', new Date(2026, 11, 18)), d3: friendlyDate(null),
+      v: isDateString('2026-02-30'), v2: isDateString('2026-02-28')
+    }));
+    ok(r.a === 'Every day' && r.b === 'Every 2 weeks' && r.c === 'Every year', 'rhythm wording');
+    ok(r.m1 === 'Apr–May, Oct–Nov' && r.m2 === 'Nov–Feb' && r.m3 === '' && r.m4 === 'Mar' && r.m5 === '', `month wording (${r.m1} / ${r.m2})`);
+    ok(r.l1 === '2026-11-20' && r.l2 === null, 'split task is as fresh as its stalest part');
+    ok(r.mins === 25, 'split task minutes are the sum of its parts');
+    ok(r.d1 === 'Dec 3' && r.d2 === 'Jun 1, 2025' && r.d3 === 'Never', 'date wording');
+    ok(!r.v && r.v2, 'impossible dates refused');
+    await p.context().close();
+  }
+  for (const page of ['index.html', 'test.html']) {
+    const T = page.replace('.html', '');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.goto(`${base}/${page}`);
+    const count = () => p.evaluate(() => ({ g: appData.groups.length, t: appData.tasks.length }));
+    // First run
+    ok(await p.isVisible('.welcome-card'), `${T}: Today shows the first-run card`);
+    await p.click('#bottomNav [data-view=tasks]');
+    ok(await p.isVisible('.welcome-card'), `${T}: Task Groups shows the first-run card`);
+    await p.click('[data-action=start-empty]');
+    ok(!(await p.isVisible('.welcome-card')) && await p.textContent('.empty-note') === 'No groups yet.', `${T}: Start empty hides the card`);
+    await p.click('#undo'); ok(await p.isVisible('.welcome-card'), `${T}: Undo brings the card back`);
+    await p.click('[data-action=starter]');
+    const c1 = await count();
+    ok(c1.g === 9 && c1.t === 27, `${T}: starter tasks add 9 groups and 27 tasks (${c1.g}/${c1.t})`);
+    ok(await p.evaluate(() => appData.tasks.every(t => t.id && t.changedAt && t.groupId && appData.groups.some(g => g.id === t.groupId))), `${T}: every starter task has an id, change time and group`);
+    ok(await p.evaluate(() => { try { appData.tasks.forEach(t => validateTask(t, appData.groups)); return true; } catch (e) { return e.message; } }) === true, `${T}: every starter task passes the editor's rules`);
+    ok(await p.evaluate(() => new Set(appData.tasks.flatMap(t => [t.id, ...t.parts.map(x => x.id)])).size === appData.tasks.length + appData.tasks.reduce((n, t) => n + t.parts.length, 0)), `${T}: all ids unique, parts included`);
+    await p.click('.undo-toast button'); ok((await count()).t === 0 && await p.isVisible('.welcome-card'), `${T}: Undo on the toast removes the starter tasks`);
+    await p.click('#redo'); ok((await count()).t === 27, `${T}: Redo adds them back`);
+    await p.click('#bottomNav [data-view=today]'); ok(!(await p.isVisible('.welcome-card')), `${T}: Today card gone after setup`);
+    await p.click('#bottomNav [data-view=tasks]');
+    ok(await p.locator('.group-card').count() === 9 && await p.locator('.group-card.open').count() === 0, `${T}: 9 closed group cards`);
+    ok(await p.locator('[data-kind=weekly] .group-card').count() === 8 && (await p.locator('[data-kind=other] .group-name').allTextContents()).join() === 'Trips and projects', `${T}: 8 weekly groups and Trips and projects under Other groups`);
+    ok((await p.locator('.group-kind-count').allTextContents()).join('|') === '8 groups|1 group', `${T}: section counts`);
+    await p.screenshot({ path: `${shots}/${T}-o3-groups-360.png` });
+    await p.click('[data-kind=other] [data-action=toggle-group]');
+    ok(await p.locator('[data-kind=other] .task-summary').textContent() === '60 min', `${T}: a one-time task shows only its minutes`);
+    await p.click('[data-kind=other] .task-toggle'); await p.click('[data-kind=other] [data-action=edit-task]');
+    ok(!(await p.isVisible('.form-dialog [data-field=every]')) && !(await p.isVisible('.form-dialog .month-chips')) && !(await p.isVisible('.form-dialog input[name=kind]')) && await p.isVisible('.form-dialog [data-field=minutes]'), `${T}: one-time task editor hides how often, when and months`);
+    await p.selectOption('[data-field=group]', { label: 'Kitchen' });
+    ok(await p.isVisible('.form-dialog [data-field=every]'), `${T}: picking a weekly group shows how often again`);
+    await p.click('.form-dialog [aria-label=Cancel]');
+    await p.click('[data-kind=weekly] [data-action=toggle-kind]');
+    ok(await p.locator('[data-kind=weekly] .group-card').count() === 0, `${T}: Weekly groups section closes`);
+    await p.click('[data-kind=weekly] [data-action=toggle-kind]');
+    await p.click('[data-kind=other] [data-action=toggle-group]');
+
+    // Groups
+    await p.click('[data-action=add-group]');
+    ok(await p.isVisible('.form-dialog') && await p.textContent('.form-dialog-title') === 'New group', `${T}: + opens New group`);
+    await p.click('.form-dialog [aria-label=Save]');
+    ok(await p.textContent('.form-dialog-error') === 'Give the group a name.', `${T}: empty group name refused`);
+    await p.fill('.form-dialog [data-field=name]', LONG); await p.click('.form-dialog [aria-label=Save]');
+    ok(!(await p.isVisible('.form-dialog')) && (await count()).g === 10, `${T}: new group saved`);
+    ok(await p.locator('.group-card.open .group-name').textContent() === LONG, `${T}: new group opens`);
+    await p.screenshot({ path: `${shots}/${T}-o3-long-group-360.png` });
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    ok(!overflow, `${T}: long group name does not scroll sideways`);
+    // Cancel and Back leave things alone
+    await p.click('.group-card.open [data-action=edit-group]'); await p.fill('.form-dialog [data-field=name]', 'Changed'); await p.click('.form-dialog [aria-label=Cancel]');
+    ok(await p.locator('.group-card.open .group-name').textContent() === LONG && !(await p.isVisible('.form-dialog')), `${T}: X cancels the rename`);
+    await p.click('.group-card.open [data-action=edit-group]'); await p.fill('.form-dialog [data-field=name]', 'Changed'); await p.goBack(); await p.waitForTimeout(100);
+    ok(await p.locator('.group-card.open .group-name').textContent() === LONG && !(await p.isVisible('.form-dialog')) && await p.textContent('h2') === 'Task Groups', `${T}: Back cancels the dialog and stays on Task Groups`);
+    await p.click('.group-card.open [data-action=edit-group]'); await p.fill('.form-dialog [data-field=name]', 'Garage'); await p.click('.form-dialog [aria-label=Save]');
+    ok(await p.locator('.group-card.open .group-name').textContent() === 'Garage', `${T}: rename saved`);
+    await p.click('.group-card.open [data-action=edit-group]'); await p.click('.form-dialog [data-field=weekly]'); await p.click('.form-dialog [aria-label=Save]');
+    ok(await p.locator('[data-kind=other] .group-name:text-is("Garage")').count() === 1, `${T}: switching off weekly moves the group to Other groups`);
+    await p.click('#undo'); ok(await p.locator('[data-kind=weekly] .group-name:text-is("Garage")').count() === 1, `${T}: Undo moves it back`);
+    await p.goBack(); ok(await p.textContent('h2') === 'Today', `${T}: Back after a saved dialog goes to the previous screen, not the dialog`);
+    await p.goForward().catch(() => {}); await p.click('#bottomNav [data-view=tasks]');
+
+    // Tasks: add with validation
+    await p.click('.group-card.open [data-action=add-task]');
+    ok(await p.textContent('.form-dialog-title') === 'New task' && await p.locator('.form-dialog [aria-label="Delete task"]').count() === 0, `${T}: New task has no trash`);
+    const save = () => p.click('.form-dialog [aria-label=Save]'), err = () => p.textContent('.form-dialog-error');
+    await save(); ok(await err() === 'Give the task a name.', `${T}: empty task name refused`);
+    await p.fill('[data-field=name]', LONG); await p.fill('[data-field=every]', '0'); await save();
+    ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 0 refused`);
+    await p.fill('[data-field=every]', '1.5'); await save(); ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 1.5 refused`);
+    await p.fill('[data-field=every]', '3'); await p.selectOption('[data-field=unit]', 'month'); await p.fill('[data-field=minutes]', '0'); await save();
+    ok(await err() === 'Minutes must be from 1 to 600 minutes.', `${T}: 0 minutes refused`);
+    await p.fill('[data-field=minutes]', '25');
+    await p.check('input[name=kind][value=pinned]'); ok(await p.isVisible('[data-field=day]'), `${T}: set day shows the day picker`);
+    await p.selectOption('[data-field=day]', '5');
+    await p.click('.month-chip[data-month="11"]'); await p.click('.month-chip[data-month="12"]'); await p.click('.month-chip[data-month="1"]');
+    ok(await p.textContent('[data-months-note]') === '', `${T}: picking months drops the all-year note`);
+    await p.screenshot({ path: `${shots}/${T}-o3-new-task-360.png` });
+    await save();
+    ok(!(await p.isVisible('.form-dialog')), `${T}: valid task saves`);
+    const t1 = await p.evaluate(n => appData.tasks.find(t => t.name === n), LONG);
+    ok(t1 && t1.every === 3 && t1.unit === 'month' && t1.minutes === 25 && t1.kind === 'pinned' && t1.pinnedDay === 5 && JSON.stringify(t1.months) === '[1,11,12]' && t1.lastDone === null && !t1.paused, `${T}: task fields saved exactly`);
+    ok(await p.locator('.group-card.open .task-summary').first().textContent() === 'Every 3 months · 25 min · Saturdays · Nov–Jan', `${T}: row summary (${await p.locator('.group-card.open .task-summary').first().textContent()})`);
+    await p.screenshot({ path: `${shots}/${T}-o3-long-task-360.png` });
+    ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: long task name does not scroll sideways`);
+    // Edit: parts; split keeps total; unchanged save adds no Undo step
+    const id = t1.id, row = `.task-row[data-task-id="${id}"]`;
+    await p.click(`${row} .task-toggle`); ok(await p.isVisible(`${row} [data-action=edit-task]`), `${T}: row opens to show actions`);
+    await p.click(`${row} [data-action=edit-task]`);
+    const undoBefore = await p.evaluate(() => undoStack.length);
+    await save(); ok(await p.evaluate(() => undoStack.length) === undoBefore, `${T}: saving without changes adds no Undo step`);
+    await p.click(`${row} [data-action=edit-task]`);
+    await p.click('[data-action=add-part]');
+    ok(await p.inputValue('.part-row[data-index="0"] [data-part=minutes]') === '25' && !(await p.isVisible('[data-minutes-field]')), `${T}: first part starts with the task's minutes; minutes box hides`);
+    await save(); ok(await err() === 'Give part 1 a name.', `${T}: unnamed part refused`);
+    await p.fill('.part-row[data-index="0"] [data-part=name]', 'Upstairs'); await p.fill('.part-row[data-index="0"] [data-part=minutes]', '15');
+    await p.click('[data-action=add-part]'); await p.fill('.part-row[data-index="1"] [data-part=name]', 'Downstairs'); await p.fill('.part-row[data-index="1"] [data-part=minutes]', '20');
+    await p.click('[data-action=add-part]'); await p.fill('.part-row[data-index="2"] [data-part=name]', 'Remove me');
+    await p.click('.part-row[data-index="2"] [data-action=remove-part]');
+    ok(await p.locator('.part-row').count() === 2 && await p.inputValue('.part-row[data-index="1"] [data-part=name]') === 'Downstairs', `${T}: removing a part keeps the others' typing`);
+    await p.click('input[name=kind][value=turn]'); ok(!(await p.isVisible('[data-field=day]')), `${T}: day picker hides again`);
+    await save();
+    const t2 = await p.evaluate(i => appData.tasks.find(t => t.id === i), id);
+    ok(t2.parts.length === 2 && t2.minutes === 35 && t2.kind === 'turn' && t2.pinnedDay === null && t2.parts.every(x => x.id && x.changedAt), `${T}: parts saved, minutes 35, kind back to its turn`);
+    await p.click('#undo'); ok((await p.evaluate(i => appData.tasks.find(t => t.id === i).parts.length, id)) === 0, `${T}: Undo removes the parts edit`);
+    await p.click('#redo');
+    // Cancel discards edits, Back too
+    await p.click(`${row} [data-action=edit-task]`); await p.fill('[data-field=name]', 'Nope'); await p.click('.form-dialog [aria-label=Cancel]');
+    ok(await p.evaluate(i => appData.tasks.find(t => t.id === i).name, id) === LONG, `${T}: X discards task edits`);
+    await p.click(`${row} [data-action=edit-task]`); await p.fill('[data-field=name]', 'Nope'); await p.goBack(); await p.waitForTimeout(100);
+    ok(await p.evaluate(i => appData.tasks.find(t => t.id === i).name, id) === LONG && !(await p.isVisible('.form-dialog')), `${T}: Back discards task edits`);
+    // Move to another group
+    await p.click(`${row} [data-action=edit-task]`);
+    const kitchen = await p.evaluate(() => appData.groups.find(g => g.name === 'Kitchen').id);
+    await p.selectOption('[data-field=group]', kitchen); await save();
+    ok(await p.evaluate(([i, k]) => appData.tasks.find(t => t.id === i).groupId === k, [id, kitchen]), `${T}: task moves to another group`);
+    await p.click('#undo');
+
+    // Last done
+    await p.click(`${row} [data-action=edit-last-done]`);
+    ok(await p.locator('.form-dialog input[type=date]').count() === 2, `${T}: split task shows one date per part`);
+    const today = await p.evaluate(() => localDateString());
+    await p.fill('.form-dialog input[type=date] >> nth=0', today); await save();
+    ok(await p.locator(`${row} .task-last-done u`).textContent() === 'In progress', `${T}: one part done shows In progress`);
+    await p.click(`${row} [data-action=edit-last-done]`);
+    await p.fill('.form-dialog input[type=date] >> nth=1', '2099-01-01'); await save();
+    ok(await err() === 'Pick a date that is today or earlier.', `${T}: future date refused`);
+    await p.fill('.form-dialog input[type=date] >> nth=1', '2026-12-01'); await save();
+    ok(await p.locator(`${row} .task-last-done u`).textContent() === 'Dec 1' || (await p.locator(`${row} .task-last-done u`).textContent()).startsWith('Dec 1'), `${T}: both parts done shows the older date`);
+    await p.click(`${row} [data-action=edit-last-done]`); await p.click('.form-dialog [aria-label="Clear the date"]');
+    ok(await p.locator(`${row} .task-last-done u`).textContent() === 'Never', `${T}: trash clears the date`);
+    await p.click('#undo');
+    // Plain task last done
+    const vac = await p.evaluate(() => appData.tasks.find(t => t.name === 'Vacuum the main floor').id);
+    await p.evaluate(g => { const s = readSet(OPEN_GROUPS_KEY); s.add(g); writeSet(OPEN_GROUPS_KEY, s); renderView(); }, await p.evaluate(() => appData.groups.find(g => g.name === 'Floors').id));
+    await p.click(`.task-row[data-task-id="${vac}"] [data-action=edit-last-done]`);
+    ok(await p.locator('.form-dialog input[type=date]').count() === 1, `${T}: plain task shows one date`);
+    await p.screenshot({ path: `${shots}/${T}-o3-last-done-360.png` });
+    await p.fill('.form-dialog input[type=date]', '2026-12-14'); await save();
+    ok(await p.evaluate(v => appData.tasks.find(t => t.id === v).lastDone, vac) === '2026-12-14', `${T}: plain last done saved`);
+
+    // Pause, Resume, sections
+    await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`); await p.click(`.task-row[data-task-id="${vac}"] [data-action=pause]`);
+    ok(await p.evaluate(v => appData.tasks.find(t => t.id === v).paused, vac) && await p.isVisible('.undo-toast'), `${T}: Pause moves the task to Paused with an Undo toast`);
+    const floors = '.group-card:has(.group-name:text-is("Floors"))';
+    ok((await p.locator(`${floors} .section-count`).allTextContents()).join(' ') === '(3) (1)' && await p.locator(`${floors} .group-count`).textContent() === ' (3)', `${T}: counts follow (Active 3, Paused 1)`);
+    await p.click(`${floors} [data-section=paused]`); ok(await p.isVisible(`.task-row[data-task-id="${vac}"]`), `${T}: Paused section opens to show it`);
+    await p.screenshot({ path: `${shots}/${T}-o3-paused-360.png` });
+    ok(await p.locator(`.task-row[data-task-id="${vac}"].open`).count() === 1, `${T}: the paused task stays open where it moved`);
+    ok(await p.textContent(`.task-row[data-task-id="${vac}"] [data-action=resume]`) === 'Resume', `${T}: a paused task offers Resume`);
+    await p.click(`.task-row[data-task-id="${vac}"] [data-action=resume]`);
+    ok(!(await p.evaluate(v => appData.tasks.find(t => t.id === v).paused, vac)), `${T}: Resume brings it back`);
+    await p.click(`${floors} [data-section=active]`); ok(await p.locator(`${floors} .task-row`).count() === 0, `${T}: Active section closes`);
+    await p.reload(); await p.click('#bottomNav [data-view=tasks]').catch(() => {});
+    ok(await p.locator(`${floors} .task-row`).count() === 0 && await p.locator(`${floors}.open`).count() === 1, `${T}: open and closed sections are remembered`);
+    await p.click(`${floors} [data-section=active]`);
+
+    // Delete task and group with Undo
+    const before = await count();
+    await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`).catch(() => {});
+    await p.click(`.task-row[data-task-id="${vac}"] [data-action=edit-task]`); await p.click('.form-dialog [aria-label="Delete task"]');
+    ok((await count()).t === before.t - 1 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: task deleted with Undo toast`);
+    await p.click('.undo-toast button'); ok((await count()).t === before.t, `${T}: Undo restores the task`);
+    await p.click(`${floors} [data-action=edit-group]`); await p.click('.form-dialog [aria-label="Delete group"]');
+    ok((await count()).g === before.g - 1 && (await count()).t === before.t - 4 && await p.textContent('.undo-toast span') === 'Floors and 4 tasks deleted', `${T}: group and its tasks deleted with Undo toast`);
+    await p.click('.undo-toast button'); ok((await count()).g === before.g && (await count()).t === before.t, `${T}: Undo restores the group and its tasks`);
+
+    // Everything survives reload and a backup round trip
+    const snapshot = await p.evaluate(() => JSON.stringify(appData));
+    await p.reload(); ok(await p.evaluate(() => JSON.stringify(appData)) === snapshot, `${T}: library survives reload`);
+    const roundTrip = await p.evaluate(() => { const text = JSON.stringify(makeBackup()); return JSON.stringify(readBackupText(text)) === JSON.stringify(appData); });
+    ok(roundTrip, `${T}: backup round trip keeps the library exactly`);
+    ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+  console.log(failures ? `${failures} check(s) failed` : 'All checks passed'); process.exit(failures ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

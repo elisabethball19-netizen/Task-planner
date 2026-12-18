@@ -1,0 +1,267 @@
+/* Task Groups screen (the task library), modeled on Meal Rotation's Meal Groups:
+   group cards with a chevron, Active and Paused sections, task rows that open to show actions,
+   and form dialogs for groups, tasks and last-done dates. */
+const OPEN_GROUPS_KEY = 'ui:openGroups';      // which group cards are open (screen state, not undoable)
+const CLOSED_KINDS_KEY = 'ui:closedKinds';   // Weekly / Other group sections the user closed
+const OPEN_SECTIONS_KEY = 'ui:sections';      // Active sections closed / Paused sections opened (groupId:key)
+let openTaskRow = null;                        // the task row showing its actions
+
+function readSet(key) { const v = appStorage.read(key, []); return new Set(Array.isArray(v) ? v : []); }
+function writeSet(key, set) { appStorage.write(key, [...set]); }
+
+function welcomeCard() {
+  return `<section class="welcome-card" aria-labelledby="welcomeTitle">
+    <h1 id="welcomeTitle" class="welcome-title">Housework, planned for you.</h1>
+    <p class="welcome-copy">Start with common household tasks and change anything, or build your own list.</p>
+    <div class="welcome-actions"><button type="button" class="welcome-primary" data-action="starter">Add starter tasks</button>
+    <button type="button" class="welcome-secondary" data-action="start-empty">Start with an empty list</button></div>
+    <button type="button" class="welcome-link" data-action="restore">Restore a backup</button></section>`;
+}
+function needsWelcome() { return !appData.settings.setupDone && !appData.groups.length && !appData.tasks.length; }
+
+function renderLibrary(main) {
+  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Task Groups</h2>
+    <button type="button" class="iconbtn" data-action="add-group" title="Add group" aria-label="Add group">${icon('plus')}</button></div>`;
+  if (needsWelcome()) { main.innerHTML = head + welcomeCard(); return; }
+  if (!appData.groups.length) { main.innerHTML = head + '<p class="empty-note">No groups yet.</p>'; return; }
+  const open = readSet(OPEN_GROUPS_KEY), closedKinds = readSet(CLOSED_KINDS_KEY);
+  // Two sections like Meal Groups: weekly groups (tasks on a rhythm) and other groups (one-time tasks).
+  const kind = (key, label, groups) => {
+    const shown = !closedKinds.has(key);
+    return `<section class="group-kind" data-kind="${key}"><button type="button" class="group-kind-toggle" data-action="toggle-kind" aria-expanded="${shown}">
+      ${icon(shown ? 'chevronUp' : 'chevronDown')}<span class="group-kind-name">${label}</span><span class="group-kind-count">${groups.length} group${groups.length === 1 ? '' : 's'}</span></button>
+      ${shown ? groups.map(group => groupCard(group, open.has(group.id))).join('') || '<p class="section-empty">No groups yet.</p>' : ''}</section>`;
+  };
+  main.innerHTML = head + kind('weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)) + kind('other', 'Other groups', appData.groups.filter(g => !isWeeklyGroup(g)));
+}
+
+function groupCard(group, isOpen) {
+  const tasks = groupTasks(appData, group.id), active = tasks.filter(t => !t.paused), paused = tasks.filter(t => t.paused);
+  const name = escapeHtml(group.name);
+  let html = `<section class="group-card${isOpen ? ' open' : ''}" data-group-id="${group.id}">
+    <div class="group-header"><button type="button" class="group-title" data-action="toggle-group" aria-expanded="${isOpen}">
+      <strong><span class="group-name">${name}</span><span class="group-count"> (${active.length})</span></strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>`;
+  if (isOpen) html += `<button type="button" class="iconbtn group-edit" data-action="edit-group" title="Edit group" aria-label="Edit group ${name}">${icon('edit')}</button>`;
+  html += '</div>';
+  if (!isOpen) return html + '</section>';
+  const sections = readSet(OPEN_SECTIONS_KEY);
+  const section = (key, label, list, openByDefault, withAdd) => {
+    const marker = `${group.id}:${key}`, isOpenSection = openByDefault ? !sections.has(marker) : sections.has(marker);
+    return `<div class="task-section"><div class="section-head"><button type="button" class="section-label" data-action="toggle-section" data-section="${key}" aria-expanded="${isOpenSection}" aria-label="${name}: ${label} (${list.length} task${list.length === 1 ? '' : 's'})">
+      <span class="section-arrow${isOpenSection ? ' open' : ''}">${icon('chevronRight')}</span><span class="section-name">${label}</span><span class="section-count">(${list.length})</span></button>
+      ${withAdd ? `<button type="button" class="iconbtn section-add" data-action="add-task" title="Add task" aria-label="Add task to ${name}">${icon('plus')}</button>` : ''}</div>
+      ${isOpenSection ? `<div class="section-tasks">${list.map(taskRow).join('')}</div>` : ''}</div>`;
+  };
+  html += `<div class="group-body">${section('active', 'Active', active, true, true)}${section('paused', 'Paused', paused, false, false)}</div>`;
+  return html + '</section>';
+}
+
+function taskRow(task) {
+  const isOpen = openTaskRow === task.id, name = escapeHtml(task.name);
+  const done = task.parts.length && task.parts.some(p => p.lastDone) && task.parts.some(p => !p.lastDone)
+    ? 'In progress' : friendlyDate(taskLastDone(task));
+  let html = `<div class="task-row${isOpen ? ' open' : ''}" data-task-id="${task.id}">
+    <div class="task-name-line"><button type="button" class="task-name" data-action="toggle-task">${name}</button>
+      <button type="button" class="iconbtn task-toggle" data-action="toggle-task" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${name}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
+    <div class="task-summary">${escapeHtml(taskSummary(task, isWeeklyGroup(findGroup(task.groupId))))}</div>
+    <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>`;
+  if (isOpen) {
+    const pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
+    html += `<div class="task-actions">
+      <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
+      <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button></div>`;
+  }
+  return html + '</div>';
+}
+
+/* ---------- changes ---------- */
+function setGroupOpen(id, open) { const s = readSet(OPEN_GROUPS_KEY); open ? s.add(id) : s.delete(id); writeSet(OPEN_GROUPS_KEY, s); }
+
+function findTask(id) { return appData.tasks.find(t => t.id === id); }
+function findGroup(id) { return appData.groups.find(g => g.id === id); }
+
+function setTaskPaused(id, paused) {
+  const task = findTask(id); if (!task) return;
+  if (commitChange(paused ? 'Pause task' : 'Resume task', d => { touch(Object.assign(d.tasks.find(t => t.id === id), { paused })); })) {
+    showUndoToast(`${task.name} ${paused ? 'paused' : 'resumed'}`);
+  }
+}
+
+function deleteTask(id) {
+  const task = findTask(id); if (!task) return false;
+  if (!commitChange('Delete task', d => { d.tasks = d.tasks.filter(t => t.id !== id); })) return false;
+  if (openTaskRow === id) openTaskRow = null;
+  showUndoToast(`${task.name} deleted`);
+}
+
+function deleteGroup(id) {
+  const group = findGroup(id); if (!group) return false;
+  const count = groupTasks(appData, id).length;
+  if (!commitChange('Delete group', d => { d.groups = d.groups.filter(g => g.id !== id); d.tasks = d.tasks.filter(t => t.groupId !== id); })) return false;
+  showUndoToast(count ? `${group.name} and ${count} task${count === 1 ? '' : 's'} deleted` : `${group.name} deleted`);
+}
+
+/* ---------- dialogs ---------- */
+function textField(label, value = '', attrs = '') {
+  return `<label class="field"><span class="field-label">${label}</span><input type="text" class="field-input" value="${escapeHtml(value)}" ${attrs}></label>`;
+}
+
+function openGroupDialog(group = null) {
+  const dialog = openFormDialog({
+    title: group ? 'Edit group' : 'New group', deleteLabel: 'Delete group',
+    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Group name" placeholder="Group name" value="${escapeHtml(group?.name || '')}">
+      <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="weekly"${!group || isWeeklyGroup(group) ? ' checked' : ''}><span>Use for weekly tasks</span></label>`; },
+    onSave: () => {
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim();
+      const weekly = dialog.panel.querySelector('[data-field=weekly]').checked;
+      if (!name) throw Error('Give the group a name.');
+      if (group) {
+        if (name === group.name && weekly === isWeeklyGroup(group)) return true;
+        return commitChange('Edit group', d => { touch(Object.assign(d.groups.find(g => g.id === group.id), { name, weekly })); });
+      }
+      const created = makeGroup(name, weekly);
+      if (!commitChange('Add group', d => { d.groups.push(created); d.settings.setupDone = true; })) return false;
+      setGroupOpen(created.id, true); renderView();
+    },
+    onDelete: group ? () => deleteGroup(group.id) : null
+  });
+}
+
+function openTaskDialog(task = null, groupId = null) {
+  const draft = clone(task || makeTask({ groupId }));
+  let readForm = null;
+  const dialog = openFormDialog({
+    title: task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
+    build: body => {
+      body.innerHTML = `
+        <input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="Task name" value="${escapeHtml(draft.name)}">
+        <label class="field"><span class="field-label">Group</span><select class="field-input" data-field="group">${appData.groups.map(g => `<option value="${g.id}"${g.id === draft.groupId ? ' selected' : ''}>${escapeHtml(g.name)}</option>`).join('')}</select></label>
+        <div class="field" data-weekly-only><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
+          <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.every}">
+          <select class="field-input" data-field="unit" aria-label="Days, weeks, months or years">${UNITS.map(u => `<option value="${u}"${u === draft.unit ? ' selected' : ''}>${u}s</option>`).join('')}</select></div></div>
+        <label class="field" data-minutes-field><span class="field-label">Minutes</span><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" value="${draft.minutes}"></label>
+        <fieldset class="field radio-list" data-weekly-only><legend class="field-label">When it shows</legend>
+          ${[['turn', 'When it’s its turn'], ['always', 'Always show it'], ['pinned', 'On a set day']].map(([k, text]) => `<label class="radio-option"><input type="radio" name="kind" value="${k}"${draft.kind === k ? ' checked' : ''}><span>${text}</span></label>`).join('')}
+          <select class="field-input" data-field="day" aria-label="Day"${draft.kind === 'pinned' ? '' : ' hidden'}>${WEEKDAYS.map((d, i) => `<option value="${i}"${i === (draft.pinnedDay ?? 0) ? ' selected' : ''}>${d}</option>`).join('')}</select></fieldset>
+        <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
+          <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
+        <div class="field"><span class="field-label">Parts</span><div class="parts-list" data-parts></div>
+          <button type="button" class="add-part" data-action="add-part">${icon('plus')}<span>Add part</span></button></div>`;
+      const months = () => [...body.querySelectorAll('.month-chip[aria-pressed=true]')].map(b => Number(b.dataset.month));
+      const refresh = () => {
+        const m = months(); body.querySelector('[data-months-note]').textContent = m.length && m.length < 12 ? '' : '(all year)';
+        body.querySelector('[data-minutes-field]').hidden = draft.parts.length > 0;
+        body.querySelector('[data-field=day]').hidden = body.querySelector('input[name=kind]:checked')?.value !== 'pinned';
+        // Tasks in other groups are one-time: no rhythm, day or months.
+        const weekly = isWeeklyGroup(findGroup(body.querySelector('[data-field=group]').value));
+        body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
+      };
+      const renderParts = () => {
+        body.querySelector('[data-parts]').innerHTML = draft.parts.map((p, i) => `<div class="part-row" data-index="${i}">
+          <input type="text" class="field-input" data-part="name" aria-label="Part ${i + 1} name" placeholder="Part name" value="${escapeHtml(p.name)}">
+          <input type="number" class="field-input field-number" data-part="minutes" inputmode="numeric" min="1" max="600" aria-label="Part ${i + 1} minutes" value="${p.minutes}"><span class="field-word">min</span>
+          <button type="button" class="iconbtn" data-action="remove-part" title="Remove part" aria-label="Remove part ${i + 1}">${icon('close')}</button></div>`).join('');
+        refresh();
+      };
+      const readParts = () => body.querySelectorAll('.part-row').forEach(row => {
+        const p = draft.parts[Number(row.dataset.index)];
+        p.name = row.querySelector('[data-part=name]').value; p.minutes = Number(row.querySelector('[data-part=minutes]').value);
+      });
+      body.addEventListener('click', event => {
+        const chip = event.target.closest('.month-chip');
+        if (chip) { chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true')); refresh(); return; }
+        const button = event.target.closest('[data-action]'); if (!button) return;
+        readParts();
+        if (button.dataset.action === 'add-part') {
+          // The first part starts with the task's own minutes, so splitting keeps the total.
+          draft.parts.push({ id: newId(), name: '', minutes: draft.parts.length ? DEFAULT_MINUTES : (Number(body.querySelector('[data-field=minutes]').value) || DEFAULT_MINUTES), lastDone: null, changedAt: Date.now() });
+          renderParts(); body.querySelector(`.part-row[data-index="${draft.parts.length - 1}"] [data-part=name]`).focus();
+        } else if (button.dataset.action === 'remove-part') {
+          draft.parts.splice(Number(button.closest('.part-row').dataset.index), 1); renderParts();
+        }
+      });
+      body.addEventListener('change', refresh);
+      renderParts();
+      readForm = () => {
+        readParts();
+        draft.name = body.querySelector('[data-field=name]').value.trim();
+        draft.groupId = body.querySelector('[data-field=group]').value;
+        draft.every = Number(body.querySelector('[data-field=every]').value);
+        draft.unit = body.querySelector('[data-field=unit]').value;
+        draft.minutes = Number(body.querySelector('[data-field=minutes]').value);
+        draft.kind = body.querySelector('input[name=kind]:checked')?.value || 'turn';
+        draft.pinnedDay = draft.kind === 'pinned' ? Number(body.querySelector('[data-field=day]').value) : null;
+        const m = months(); draft.months = m.length === 12 ? [] : m;
+        draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));
+        if (draft.parts.length) draft.minutes = taskMinutes(draft);
+      };
+    },
+    onSave: () => {
+      readForm();
+      validateTask(draft, appData.groups);
+      const before = task ? JSON.stringify(task) : null;
+      if (task) {
+        // Parts that are new or edited get a fresh change time; untouched ones keep theirs.
+        const old = new Map(task.parts.map(p => [p.id, JSON.stringify(p)]));
+        draft.parts.forEach(p => { if (old.get(p.id) !== JSON.stringify(p)) touch(p); });
+        if (JSON.stringify(draft) === before) return true;
+        return commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); });
+      }
+      if (!commitChange('Add task', d => { d.tasks.push(touch(clone(draft))); d.settings.setupDone = true; })) return false;
+      setGroupOpen(draft.groupId, true); renderView();
+    },
+    onDelete: task ? () => deleteTask(task.id) : null
+  });
+}
+
+function openLastDoneDialog(task) {
+  const today = localDateString();
+  const rows = task.parts.length ? task.parts.map(p => [p.id, p.name, p.lastDone]) : [[null, null, task.lastDone]];
+  const dialog = openFormDialog({
+    title: 'Edit last done date', deleteLabel: 'Clear the date',
+    build: body => {
+      body.innerHTML = `<p class="dialog-subtitle">${escapeHtml(task.name)}</p>` + rows.map(([id, name, value], i) =>
+        `<label class="field">${name ? `<span class="field-label">${escapeHtml(name)}</span>` : ''}<input type="date" class="field-input" data-row="${i}" max="${today}" value="${value || ''}" aria-label="${escapeHtml(name || task.name)} last done"></label>`).join('');
+    },
+    onSave: () => {
+      const values = [...dialog.panel.querySelectorAll('input[type=date]')].map(input => input.value || null);
+      if (values.some(v => v && (!isDateString(v) || v > today))) throw Error('Pick a date that is today or earlier.');
+      return commitChange('Edit last done', d => {
+        const t = d.tasks.find(x => x.id === task.id);
+        if (t.parts.length) t.parts.forEach((p, i) => { if (p.lastDone !== values[i]) touch(Object.assign(p, { lastDone: values[i] })); });
+        else t.lastDone = values[0];
+        touch(t);
+      });
+    },
+    onDelete: () => commitChange('Clear last done', d => {
+      const t = d.tasks.find(x => x.id === task.id);
+      t.lastDone = null; t.parts.forEach(p => touch(Object.assign(p, { lastDone: null }))); touch(t);
+    })
+  });
+}
+
+/* ---------- taps ---------- */
+function handleLibraryClick(event) {
+  const button = event.target.closest('[data-action]'); if (!button) return false;
+  const action = button.dataset.action;
+  const groupId = button.closest('[data-group-id]')?.dataset.groupId, taskId = button.closest('[data-task-id]')?.dataset.taskId;
+  const task = taskId && findTask(taskId);
+  switch (action) {
+    case 'starter': if (commitChange('Add starter tasks', addStarterTasks)) showUndoToast('Starter tasks added'); break;
+    case 'start-empty': commitChange('Start empty', d => { d.settings.setupDone = true; }); break;
+    case 'restore': chooseBackupFile(); break;
+    case 'add-group': openGroupDialog(); break;
+    case 'toggle-kind': { const s = readSet(CLOSED_KINDS_KEY), key = button.closest('[data-kind]').dataset.kind; s.has(key) ? s.delete(key) : s.add(key); writeSet(CLOSED_KINDS_KEY, s); renderView(); break; }
+    case 'toggle-group': setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
+    case 'edit-group': openGroupDialog(findGroup(groupId)); break;
+    case 'toggle-section': { const s = readSet(OPEN_SECTIONS_KEY), key = `${groupId}:${button.dataset.section}`; s.has(key) ? s.delete(key) : s.add(key); writeSet(OPEN_SECTIONS_KEY, s); renderView(); break; }
+    case 'add-task': openTaskDialog(null, groupId); break;
+    case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; renderView(); break;
+    case 'edit-task': if (task) openTaskDialog(task); break;
+    case 'edit-last-done': if (task) openLastDoneDialog(task); break;
+    case 'pause': setTaskPaused(taskId, true); break;
+    case 'resume': setTaskPaused(taskId, false); break;
+    default: return false;
+  }
+  return true;
+}

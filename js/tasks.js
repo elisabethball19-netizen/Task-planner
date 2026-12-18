@@ -1,0 +1,150 @@
+/* Task library data: groups and tasks, plain functions only (no screen code).
+   Task shape:
+   { id, groupId, name, every, unit ('day'|'week'|'month'|'year'), minutes,
+     kind ('turn' = when it's its turn, 'always' = always shown, 'pinned' = on a set day),
+     pinnedDay (0 = Monday ... 6 = Sunday, only for 'pinned'), months ([] = all year, else 1-12),
+     parts ([{ id, name, minutes, lastDone, changedAt }]), lastDone ('YYYY-MM-DD' or null),
+     paused (true = in Paused), changedAt }
+   Group shape: { id, name, weekly (false = Other groups: one-time tasks, rhythm fields unused), changedAt }
+   A task with parts takes its minutes and last-done from its parts. */
+const UNITS = ['day', 'week', 'month', 'year'];
+const KINDS = ['turn', 'always', 'pinned'];
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DEFAULT_MINUTES = 15;
+
+function localDateString(date = new Date()) {
+  const pad = v => String(v).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+function isDateString(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number), date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+function makeTask(fields = {}) {
+  const task = {
+    id: newId(), groupId: null, name: '', every: 1, unit: 'week', minutes: DEFAULT_MINUTES,
+    kind: 'turn', pinnedDay: null, months: [], parts: [], lastDone: null, paused: false, ...fields
+  };
+  task.parts = (task.parts || []).map(part => ({ id: newId(), name: '', minutes: DEFAULT_MINUTES, lastDone: null, ...part, changedAt: Date.now() }));
+  return touch(task);
+}
+function makeGroup(name, weekly = true) { return touch({ id: newId(), name, weekly }); }
+// Weekly groups hold tasks on a rhythm; other groups hold one-time tasks (like packing for a trip).
+function isWeeklyGroup(group) { return !!group && group.weekly !== false; }
+
+// Throws a plain-language Error when a task cannot be saved.
+function validateTask(task, groups) {
+  if (!String(task.name || '').trim()) throw Error('Give the task a name.');
+  if (!groups.some(g => g.id === task.groupId)) throw Error('Pick a group for the task.');
+  if (!Number.isInteger(task.every) || task.every < 1 || task.every > 999) throw Error('How often must be a whole number from 1 to 999.');
+  if (!UNITS.includes(task.unit)) throw Error('Pick days, weeks, months or years.');
+  if (!KINDS.includes(task.kind)) throw Error('Pick when the task shows.');
+  if (task.kind === 'pinned' && !(Number.isInteger(task.pinnedDay) && task.pinnedDay >= 0 && task.pinnedDay <= 6)) throw Error('Pick the day for this task.');
+  if (!Array.isArray(task.months) || task.months.some(m => !Number.isInteger(m) || m < 1 || m > 12)) throw Error('The active months are not valid.');
+  if (!Array.isArray(task.parts)) throw Error('The parts are not valid.');
+  const check = (minutes, what) => { if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error(`${what} must be from 1 to 600 minutes.`); };
+  if (task.parts.length) {
+    task.parts.forEach((part, i) => {
+      if (!String(part.name || '').trim()) throw Error(`Give part ${i + 1} a name.`);
+      check(part.minutes, `Part ${i + 1}`);
+      if (part.lastDone !== null && !isDateString(part.lastDone)) throw Error('A last-done date is not valid.');
+    });
+  } else check(task.minutes, 'Minutes');
+  if (task.lastDone !== null && !isDateString(task.lastDone)) throw Error('The last-done date is not valid.');
+}
+
+function taskMinutes(task) { return task.parts.length ? task.parts.reduce((sum, p) => sum + p.minutes, 0) : task.minutes; }
+// A split task is as fresh as its stalest part; one never-done part means never done.
+function taskLastDone(task) {
+  if (!task.parts.length) return task.lastDone;
+  if (task.parts.some(p => !p.lastDone)) return null;
+  return task.parts.map(p => p.lastDone).sort()[0];
+}
+
+function rhythmText(task) {
+  const unit = task.unit;
+  if (task.every === 1) return unit === 'day' ? 'Every day' : `Every ${unit}`;
+  return `Every ${task.every} ${unit}s`;
+}
+function monthsText(months) {
+  if (!months.length || months.length === 12) return '';
+  const sorted = [...new Set(months)].sort((a, b) => a - b), runs = [];
+  for (const m of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && m === last[1] + 1) last[1] = m; else runs.push([m, m]);
+  }
+  // Join a run that wraps past December into January (Nov-Feb).
+  if (runs.length > 1 && runs[0][0] === 1 && runs[runs.length - 1][1] === 12) { runs[0][0] = runs.pop()[0]; }
+  return runs.map(([a, b]) => a === b ? MONTHS[a - 1] : `${MONTHS[a - 1]}–${MONTHS[b - 1]}`).join(', ');
+}
+function friendlyDate(value, today = new Date()) {
+  if (!value) return 'Never';
+  const [y, m, d] = value.split('-').map(Number);
+  return `${MONTHS[m - 1]} ${d}${y !== today.getFullYear() ? ', ' + y : ''}`;
+}
+// One short line under a task's name: rhythm, minutes and any day or months.
+function taskSummary(task, weekly = true) {
+  if (!weekly) return `${taskMinutes(task)} min`;
+  const bits = [rhythmText(task), `${taskMinutes(task)} min`];
+  if (task.kind === 'pinned') bits.push(`${WEEKDAYS[task.pinnedDay]}s`);
+  if (task.kind === 'always') bits.push('Always shown');
+  const months = monthsText(task.months);
+  if (months) bits.push(months);
+  return bits.join(' · ');
+}
+
+function groupTasks(data, groupId) { return data.tasks.filter(t => t.groupId === groupId); }
+
+/* Starter tasks (draft defaults from docs/handoff/01-app-vision.txt; she edits freely). */
+const STARTER_GROUPS = [
+  ['Kitchen', [
+    ['Dinner prep', 1, 'day', 30, { kind: 'always' }],
+    ['Dishes and kitchen reset', 1, 'day', 15, { kind: 'always' }],
+    ['Wipe counters and stove', 1, 'week', 10],
+    ['Empty trash and recycling', 1, 'week', 10],
+    ['Clean the fridge', 1, 'month', 20],
+    ['Clean the microwave', 1, 'month', 5],
+    ['Clean the oven', 3, 'month', 30]]],
+  ['Bathrooms', [
+    ['Bathrooms quick clean', 1, 'week', 20, { kind: 'always' }],
+    ['Change towels', 1, 'week', 5]]],
+  ['Floors', [
+    ['Vacuum the main floor', 1, 'week', 30],
+    ['Mop floors', 2, 'week', 30, { parts: [['Kitchen', 10], ['Entry', 10], ['Bathrooms', 10]] }],
+    ['Wipe baseboards', 1, 'month', 30, { parts: [['Kitchen', 10], ['Living room', 10], ['Bedrooms', 10]] }],
+    ['Deep clean carpets', 1, 'year', 90]]],
+  ['Bedrooms', [
+    ['Change bed sheets', 2, 'week', 20],
+    ['Wash pillows', 3, 'month', 10],
+    ['Flip the mattress', 6, 'month', 10]]],
+  ['Laundry', [
+    ['Laundry load', 1, 'day', 15, { kind: 'always' }],
+    ['Clean the dryer vent', 1, 'year', 20]]],
+  ['Living areas', [
+    ['Tidy the entry', 1, 'week', 10],
+    ['Dust living areas', 2, 'week', 15],
+    ['Clean mirrors and glass', 1, 'month', 10]]],
+  ['Outdoors', [
+    ['Clean the gutters', 6, 'month', 60, { months: [4, 5, 10, 11] }],
+    ['Wash outside windows', 1, 'year', 60, { months: [4, 5, 6, 7, 8, 9] }]]],
+  ['Maintenance', [
+    ['Change the furnace filter', 3, 'month', 5],
+    ['Test smoke detectors', 6, 'month', 10],
+    ['Seasonal clothes swap', 6, 'month', 60]]],
+  ['Trips and projects', [
+    ['Pack for a trip', 1, 'week', 60]], { weekly: false }]
+];
+
+function addStarterTasks(draft) {
+  for (const [groupName, tasks, options = {}] of STARTER_GROUPS) {
+    const group = makeGroup(groupName, options.weekly !== false); draft.groups.push(group);
+    for (const [name, every, unit, minutes, extra = {}] of tasks) {
+      const parts = (extra.parts || []).map(([partName, partMinutes]) => ({ name: partName, minutes: partMinutes }));
+      draft.tasks.push(makeTask({ groupId: group.id, name, every, unit, minutes, ...extra, parts }));
+    }
+  }
+  draft.settings.setupDone = true;
+}

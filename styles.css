@@ -87,3 +87,103 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .undo-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:13030;display:flex;align-items:center;gap:14px;background:#2f3439;color:#fff;border-radius:10px;padding:4px 6px 4px 16px;box-shadow:0 4px 14px #0004;font-size:15px;max-width:calc(100vw - 32px);white-space:normal;width:max-content}
 .undo-toast>span{min-width:0;line-height:1.3;padding:8px 0}
 .undo-toast button{flex:none;border:0;background:transparent;color:#c9efdc;font:inherit;font-weight:650;min-height:44px;padding:0 12px}
+
+/* Page title row with icons on the right (Meal Groups title row) */
+.page-title-row{display:flex;align-items:center;gap:4px;min-height:36px;margin:-5px 0 6px}
+.page-title-row .view-page-title{flex:1;min-width:0}
+.page-title-row .iconbtn{color:#333}
+
+/* First-run card (Meal Rotation onboarding welcome) */
+.welcome-card{margin:10px 0 16px;padding:19px 16px 17px;border:1px solid #e0e8e4;border-radius:16px;background:#fff;color:#28323b;box-shadow:0 2px 10px rgba(42,65,91,.055);display:flex;flex-direction:column}
+.welcome-title{margin:0 0 16px;font-size:25.2px;line-height:1.12;font-weight:650;letter-spacing:-.045em;color:#283647}
+.welcome-copy{margin:-6px 0 18px;font-size:15px;line-height:1.55;color:#66717d}
+.welcome-actions{display:flex;flex-direction:column;gap:9px}
+.welcome-primary,.welcome-secondary{min-height:46px;padding:10px 15px;border-radius:11px;font-size:15px;font-weight:600;line-height:1.3;border:1px solid transparent}
+.welcome-primary{background:var(--sage-active);color:#fff;box-shadow:0 2px 5px rgba(49,91,168,.16)}
+.welcome-secondary{background:#fff;color:#42556d}
+.welcome-link{align-self:center;margin-top:10px;min-height:44px;padding:8px 4px;border:0;background:transparent;color:#386850;font-size:15px;font-weight:600}
+
+/* Group cards (Meal Rotation .master-category-card) */
+.group-card{margin:0 0 11px;border:1px solid var(--card-border);border-radius:12px;background:#fff;overflow:hidden}
+.group-header{position:relative;display:flex;align-items:center;min-height:44px;padding:1px 40px 1px 10px;background:var(--card-header)}
+.group-card.open .group-header{background:#fff}
+.group-title{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:42px;padding:5px 1px;border:0;background:transparent;color:var(--text);text-align:left;font-size:16px}
+.group-title strong{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.group-title svg{position:absolute;right:13px;top:50%;margin-top:-9px;width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.group-edit{flex:0 0 44px;width:44px;height:42px;padding:8px;color:#444}
+.group-body{padding:0 12px 10px;border-top:1px solid #e2e2e2}
+.iconbtn svg{stroke-width:1.9}
+
+/* Sections inside a group (Meal Rotation .master-category-group-label) */
+.section-head{position:relative;margin-top:10px}
+.section-label{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 52px 8px 10px;border:0;border-radius:7px;background:#f2f3f1;color:#555;font-size:13px;font-weight:600;letter-spacing:.02em;text-align:left}
+.section-arrow{display:grid;place-items:center;width:16px;height:16px}
+.section-arrow svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s ease}
+.section-arrow.open svg{transform:rotate(90deg)}
+.section-count{margin-left:-2px;font-size:12px;font-weight:500;color:#69717a}
+.section-add{position:absolute;right:6px;top:0;width:44px;height:44px;color:#444}
+
+/* Task rows (Meal Rotation .master-category-meal) */
+.task-row{position:relative;padding:5px 44px 6px 13px;border-bottom:1px solid #eee}
+.task-name-line{display:block}
+.task-name{display:block;width:100%;padding:6px 0 1px;border:0;background:transparent;color:var(--text);font-size:15px;line-height:1.35;text-align:left;overflow-wrap:anywhere}
+.task-toggle{position:absolute;right:0;top:2px;width:44px;height:42px;color:#444}
+.task-summary{margin-top:1px;font-size:12px;line-height:1.4;color:var(--text-secondary)}
+.task-last-done{display:block;margin:1px 0 0;padding:2px 0;border:0;background:transparent;font-size:12px;line-height:1.4;color:var(--text-secondary);text-align:left}
+.task-actions{margin-right:-44px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;padding:6px 0 4px 0}
+.task-action{display:flex;align-items:center;gap:8px;min-height:36px;padding:3px 0;border:0;background:transparent;color:#3a424b;font-size:14px;text-align:left}
+.task-action svg{width:20px;height:20px;flex:0 0 20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* Form dialog (Meal Rotation Edit group dialog) */
+.form-dialog{position:fixed;inset:0;z-index:13000;background:rgba(0,0,0,.533);display:flex;align-items:center;justify-content:center;padding:18px}
+.form-dialog-panel{display:flex;flex-direction:column;gap:12px;width:100%;max-width:480px;max-height:calc(100dvh - 36px);padding:20px;border-radius:16px;background:#fff;color:var(--text)}
+.form-dialog-title{flex-shrink:0;font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.form-dialog-body{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px}
+.form-dialog-body>*{flex-shrink:0}
+.form-dialog-error{margin:0;color:#a33;font-size:13px}
+.form-dialog-error:empty{display:none}
+.form-dialog-actions{flex-shrink:0;display:flex;align-items:center;justify-content:space-evenly;gap:16px;padding-top:8px;border-top:1px solid #e3e5e8}
+.form-dialog-actions .iconbtn{width:44px;height:44px;padding:6px;color:#444}
+.dialog-subtitle{margin:-4px 0 0;font-size:16px;overflow-wrap:anywhere}
+.field{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;border:0;min-width:0}
+.field[hidden]{display:none}
+.field-label{font-size:13px;font-weight:600;color:#555}
+.field-note{font-weight:400;color:var(--text-secondary)}
+.field-input{width:100%;min-height:44px;padding:8px;border:1px solid #cfd5dd;border-radius:7px;background:#fff;color:inherit;font:inherit;font-size:16px}
+.field-input[hidden]{display:none}
+.field-input:focus{outline:2px solid var(--sage);outline-offset:-1px}
+.field-row{display:flex;align-items:center;gap:8px}
+.field-row select{flex:1}
+.field-number{width:76px;flex:0 0 76px}
+.field>.field-number{flex:none;align-self:flex-start}
+.field-word{font-size:15px;color:#444}
+.radio-list{gap:2px}
+.radio-list legend{margin-bottom:5px;padding:0}
+.radio-option{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
+.radio-option input{width:18px;height:18px;margin:0;flex:0 0 18px;accent-color:var(--sage-active)}
+.month-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.month-chip{min-height:36px;padding:0;border:1px solid #cfd5dd;border-radius:8px;background:#fff;color:#3a424b;font-size:13px}
+.month-chip[aria-pressed=true]{background:var(--sage-tint);border-color:#74a28b;color:var(--nav-current);font-weight:650}
+.parts-list{display:flex;flex-direction:column;gap:8px}
+.parts-list:empty{display:none}
+.part-row{display:flex;align-items:center;gap:6px}
+.part-row .field-input:first-child{flex:1;min-width:0}
+.part-row .field-number{width:64px;flex:0 0 64px}
+.part-row .iconbtn{flex:0 0 40px;width:40px;height:40px;color:#444}
+.add-part{align-self:flex-start;display:flex;align-items:center;gap:6px;min-height:40px;padding:4px 2px;border:0;background:transparent;color:#3a424b;font-size:14px}
+.add-part svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round}
+
+/* Weekly / Other group sections (Meal Rotation .master-group-section-toggle) */
+.group-kind{margin:0 0 10px}
+.group-kind-toggle{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;margin-bottom:8px;padding:6px 4px;border:0;border-bottom:1px solid var(--section-line);background:#fff;color:var(--section-text);text-align:left;font:inherit}
+.group-kind-toggle svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.group-kind-name{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.group-kind-count{margin-left:auto;font-size:13px;color:var(--text-secondary)}
+.section-empty{margin:8px 2px 12px;font-size:14px;color:var(--text-secondary)}
+
+/* Switch (Meal Rotation input.preference-switch) */
+.switch-option{display:flex;align-items:center;gap:12px;min-height:40px;font-size:14px;line-height:1.4}
+input.preference-switch{appearance:none;-webkit-appearance:none;flex:none;width:38px;height:23px;margin:0 3px;border:1px solid #a9afb4;border-radius:20px;background:#d8dce0;position:relative;cursor:pointer;transition:background .15s}
+input.preference-switch::after{content:'';position:absolute;width:17px;height:17px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0002;transition:left .15s}
+input.preference-switch:checked{background:var(--sage);border-color:var(--sage)}
+input.preference-switch:checked::after{left:17px}
