@@ -179,7 +179,7 @@ function openStepDialog(step, onSave, onDelete = null) {
   return dialog;
 }
 /* The link in its own small window (her ask 2026-12-19, like Add to-do): the main task, Roughly, [N] days after/before
-   (0 reads 'the same day as') and one sentence. Nothing is saved here; the task editor saves it with the task. */
+   (at 0 the sentence reads 'the same day as') and one sentence. Nothing is saved here; the task editor saves it with the task. */
 function openLinkDialog(link, selfId, onSave, onDelete = null) {
   let dialog_read = null;
   const choices = () => appData.tasks.filter(t => t.id !== selfId && !t.paused && t.kind !== 'always' && t.link?.taskId !== selfId && isWeeklyGroup(findGroup(t.groupId))).map(t => ({ value: t.id, label: t.name }));
@@ -191,15 +191,13 @@ function openLinkDialog(link, selfId, onSave, onDelete = null) {
       body.innerHTML = `${pickerButton('link', leader ? leader.id : '', leader ? leader.name : 'Pick a task', 'Linked to')}
         <label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${link?.roughly ? ' checked' : ''}><span>Roughly</span></label>
         <div class="field-row link-days-row"><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${Math.max(0, link?.days || 0)}">
-          <span class="field-word" data-link-same>the same day as</span>
           <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${[['0', 'after'], ['1', 'before']].map(([k, t]) => `<button type="button" class="week-nudge" data-link-before="${k}" aria-pressed="${String(link?.before ? 1 : 0) === k}">${t}</button>`).join('')}</div></div>
         <p class="sched-summary" data-link-summary role="status"></p>`;
       const read = () => ({ taskId: body.querySelector('[data-field=link]').dataset.value, roughly: body.querySelector('[data-field=link-roughly]').checked,
         days: Math.max(0, Math.floor(Number(body.querySelector('[data-field=link-days]').value) || 0)), before: body.querySelector('[data-link-before="1"]').getAttribute('aria-pressed') === 'true' });
       const refresh = () => {
         const l = read(), leader = l.taskId && findTask(l.taskId);
-        // 0 reads 'the same day as' in place of 'days before / after' (her note 2026-12-19).
-        body.querySelector('[data-link-same]').hidden = l.days !== 0; body.querySelector('[data-link-word]').hidden = l.days === 0; body.querySelector('[data-link-side]').hidden = l.days === 0;
+        // 'days after / before' always shows, also at 0 or empty; the sentence says 'the same day as' (her note 2026-12-19, 15:40).
         body.querySelector('[data-link-word]').textContent = l.days === 1 ? 'day' : 'days';
         // Her wording (2026-12-19): one short sentence, 'Scheduled the day after Wash laundry'.
         body.querySelector('[data-link-summary]').textContent = leader ? `Scheduled ${linkText(l, leader.name)}` : '';
@@ -292,12 +290,12 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
       const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
       const mode = () => body.querySelector('[data-sched-mode][aria-pressed=true]')?.dataset.schedMode || 'turn';
-      // The sentence above the fields: 'Roughly every 6 months, any day', 'Every Tue and Thu', 'Every 6 months from Jan 1'.
+      // The sentence above the fields: 'Roughly every 6 months, any day', 'Every Tue and Thu', 'Every 6 months, starting Jan 1'.
       const summary = () => {
         const every = Number(body.querySelector('[data-field=every]').value) || 1, unit = body.querySelector('[data-field=unit]').dataset.value;
         const often = rhythmText({ every, unit }), list = d => d.length === 7 ? 'any day' : daysText({ days: d }).replace(/, ([^,]*)$/, ' and $1');
         if (mode() === 'days') { const d = circles('set-day'); return !d.length ? 'Pick at least one day.' : d.length === 7 ? 'Every day' : `Every ${list(d)}`; }
-        if (mode() === 'interval') return `${often} from ${friendlyDate(body.querySelector('[data-field=start]').dataset.value)}, on that date`;
+        if (mode() === 'interval') return `${often}, starting ${friendlyDate(body.querySelector('[data-field=start]').dataset.value)}`; // her wording 2026-12-19
         const d = circles('turn-day');
         return `Roughly ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. The app picks a light day near when it's due.`;
       };

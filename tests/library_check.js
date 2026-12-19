@@ -153,7 +153,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-set-day="1"]'); await p.click('[data-set-day="3"]');
     ok(await p.textContent('[data-sched-summary]') === 'Pick at least one day.', `${T}: with no day the sentence asks for one`);
     await p.click('[data-sched-mode=interval]');
-    ok((await p.textContent('[data-sched-summary]')).includes('from ') && (await p.textContent('[data-sched-summary]')).endsWith('on that date') && await p.isVisible('[data-field=start]')
+    ok(/^Every \d* ?\w+, starting \w{3} \d+$/.test(await p.textContent('[data-sched-summary]')) && await p.isVisible('[data-field=start]')
       && await p.evaluate(() => { const d = document.querySelector('[data-date-field]'), o = document.querySelector('[data-often-field]'); return d.nextElementSibling === o && d.querySelector('.field-label').textContent === 'Date' && o.querySelector('.field-label').textContent === 'Repeat'; }), `${T}: Exact date shows Date, then Repeat, and its sentence`);
     await p.click('[data-sched-mode=turn]'); ok(await p.evaluate(() => document.querySelector('[data-often-field]').nextElementSibling === document.querySelector('[data-sched="turn"]') && document.querySelector('[data-often-label]').textContent === 'How often'), `${T}: back on Roughly, How often goes back above When`);
     await p.click('[data-sched-mode=interval]');

@@ -97,8 +97,8 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[aria-label="Save link"]').click(); ok((await top().locator('.form-dialog-error').textContent()) === 'Pick the task to link to.', `${T}: saving with no task picked is refused`);
     await top().locator('[data-field=link]').click();
     ok(!(await top().locator('.choice-option', { hasText: 'Nothing' }).count()), `${T}: the task list has no 'Nothing' choice`); await top().locator('.choice-option', { hasText: lead }).first().click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(!(await top().locator('[data-field=link-roughly]').isChecked()) && await top().locator('[data-field=link-days]').inputValue() === '0' && await top().locator('[data-link-same]').isVisible() && !(await top().locator('[data-link-side]').isVisible())
-      && (await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead}`, `${T}: picking a task: Roughly off, 0 'the same day as', with its sentence`);
+    ok(!(await top().locator('[data-field=link-roughly]').isChecked()) && await top().locator('[data-field=link-days]').inputValue() === '0' && await top().locator('[data-link-side]').isVisible() && (await top().locator('[data-link-word]').textContent()) === 'days'
+      && (await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead}`, `${T}: picking a task: Roughly off, 'days after / before' still shown at 0, the sentence says 'the same day as'`);
     await top().locator('[data-field=link-days]').fill('1');
     ok(await top().locator('[data-link-side]').isVisible() && (await top().locator('[data-link-word]').textContent()) === 'day' && (await top().locator('[data-link-summary]').textContent()) === `Scheduled the day after ${lead}`, `${T}: 1 shows 'day' with after / before`);
     await top().locator('[data-link-before="1"]').click();

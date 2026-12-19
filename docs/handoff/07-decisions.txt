@@ -58,3 +58,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-19 Search bars in Task Planner get Meal Rotation's large X beside the bar (clears, keeps the bar), no inner x.
 2026-12-19 Step, link and prep lines use Meal Rotation's To-dos line size and spacing (13px, tight rows, indented under the heading).
 2026-12-19 Edit task: 'Task' heading; 'When' for Roughly (always open, closable note) and Set days; Exact date = Date then Repeat; spacing shared with Meal Rotation's editor (12px under headings, 24px between sections).
+2026-12-19 Exact date sentence: 'Every 2 weeks, starting Dec 19'. Link window keeps 'days after / before' at 0 or empty; only the sentence says 'the same day as'.
