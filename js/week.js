@@ -96,14 +96,18 @@ const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (scr
 /* A day's list in up to three groups, no labels: Every day (plain), Planned (tinted), and, when
    Settings > Today > done to the bottom is on, one Completed group at the very bottom. A thin line
    separates the groups. The eye hides done tasks wherever they are. */
-function dayList(day, daily, planned) {
+// D10: Meal Rotation's to-dos for today, read-only (tick them in Meal Rotation).
+function mealRow(item) {
+  return `<div class="days-task meal-todo"><span class="meal-todo-mark" aria-hidden="true"></span><span class="days-task-name">${escapeHtml(item.text)}</span></div>`;
+}
+function dayList(day, daily, planned, meal = []) {
   const hide = appStorage.read(HIDE_DONE_KEY, false), bottom = appData.settings.doneToBottom;
   const keep = list => list.filter(x => !(hide && x.done) && !(bottom && x.done));
-  const groups = [['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...daily, ...planned].filter(x => x.done) : []]]
+  const groups = [['daily', keep(daily)], ['meal', meal], ['planned', keep(planned)], ['done', bottom && !hide ? [...daily, ...planned].filter(x => x.done) : []]]
     .filter(([, list]) => list.length);
   if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length ? 'All done' : 'Nothing planned'}</span></div>`;
-  const labels = { daily: 'Daily tasks', planned: 'Planned tasks', done: 'Completed tasks' };
-  return groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => todayRow(x, day)).join('')}</div>`).join('');
+  const labels = { daily: 'Daily tasks', meal: 'Meal to-dos (tick in Meal Rotation)', planned: 'Planned tasks', done: 'Completed tasks' };
+  return groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => kind === 'meal' ? mealRow(x) : todayRow(x, day)).join('')}</div>`).join('');
 }
 function plannedItems(day) {
   return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true }));
@@ -128,7 +132,7 @@ function renderToday(main) {
     return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
-  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today))}</section>`;
+  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), mealTodoItems(readMealHandoff(), today))}</section>`;
   const tomorrow = addDays(today, 1);
   html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);

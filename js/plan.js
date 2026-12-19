@@ -177,6 +177,24 @@ function previewNextWeek(data, today) {
   return makeWeekPlan(copy, addDays(week.weekStart, 7));
 }
 
+/* D10: the meal to-dos to show on Today, from Meal Rotation's hand-off (shape agreed 2026-12-18:
+   { app:'meal-rotation', version:1, writtenAt, today, todos:[{ id, text, task, meal, mealDate, due, done }], upcoming:[...] }).
+   Same day: its Today's To-Do as written. Older: upcoming tasks due by today for meals today or later.
+   Nothing when the hand-off is over 7 days old or unreadable. Read-only: ticking stays in Meal Rotation. */
+const MEAL_TODOS_MAX_AGE_DAYS = 7;
+function mealTodoItems(handoff, today) {
+  if (!handoff || handoff.app !== 'meal-rotation' || handoff.version !== 1) return [];
+  const written = new Date(handoff.writtenAt);
+  if (isNaN(written) || daysBetween(localDateString(written), today) > MEAL_TODOS_MAX_AGE_DAYS) return [];
+  const list = item => item && typeof item === 'object' && typeof item.id === 'string' && !item.done;
+  const seen = new Set(), keep = x => !seen.has(x.id) && seen.add(x.id);
+  if (handoff.today === today && Array.isArray(handoff.todos))
+    return handoff.todos.filter(list).filter(keep).filter(x => typeof x.text === 'string' && x.text.trim()).map(x => ({ id: x.id, text: x.text.trim() }));
+  if (!Array.isArray(handoff.upcoming)) return [];
+  return handoff.upcoming.filter(list).filter(x => typeof x.task === 'string' && x.task.trim() && x.due <= today && x.mealDate >= today).filter(keep)
+    .map(x => ({ id: x.id, text: x.meal ? `${x.task.trim()} (${String(x.meal).trim()})` : x.task.trim() }));
+}
+
 function entryTask(data, entry) {
   const task = data.tasks.find(t => t.id === entry.taskId);
   if (!task || task.paused) return null;

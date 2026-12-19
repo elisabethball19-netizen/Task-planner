@@ -138,7 +138,13 @@ window.addEventListener('popstate', event => {
 onDataChange(() => { updateTopActions(); renderView(); });
 // Coming back to the app on a later day moves undone tasks to today (or plans the new week).
 let shownDay = localDateString();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && localDateString() !== shownDay) { shownDay = localDateString(); renderView(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (localDateString() !== shownDay) { shownDay = localDateString(); renderView(); }
+  else if (currentView === 'today') renderView();   // D10: Meal Rotation may have new to-dos
+});
+// D10: Meal Rotation open in another tab of the same browser writes its to-dos; show them right away.
+window.addEventListener('storage', event => { if (event.key === MEAL_TODOS_KEY && currentView === 'today') renderView(); });
 
 // The app always opens on Today (agreed 2026-12-18).
 loadData();

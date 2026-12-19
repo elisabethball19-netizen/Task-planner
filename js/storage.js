@@ -4,6 +4,13 @@
 const APP_IS_TEST = window.TASK_PLANNER_TEST === true;
 const STORAGE_PREFIX = APP_IS_TEST ? 'taskPlannerTest:' : 'taskPlanner:';
 
+/* D10: Meal Rotation's to-do hand-off (written only by Meal Rotation, read-only here, agreed with the meal
+   thread 2026-12-18). The test version reads only the meal test app's sandboxed copy. Never written here. */
+const MEAL_TODOS_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:mealTodos' : 'sharedHandoffV1:mealTodos';
+function readMealHandoff() {
+  try { const raw = window.localStorage.getItem(MEAL_TODOS_KEY); return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
+}
+
 const appStorage = {
   read(key, fallback = null) {
     try {

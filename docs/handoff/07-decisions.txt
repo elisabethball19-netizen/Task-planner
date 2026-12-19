@@ -1,4 +1,5 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 D10 meal to-dos show on Today, read-only, under 'Meal to-dos (tick in Meal Rotation)' after Daily tasks; Today card only. WHY: her one-way ask; ticking stays in the app that owns them.
 2026-12-18 O10: Today rolls 7 days (Today, Tomorrow, Next five days closed) whatever day the week starts; next week's days show a preview plan, labelled not planned yet; This Week stays one week. WHY: she always wants to see a few days ahead, like Meal Rotation's Menu.
 2026-12-18 O8 (her go): week start day lives in Settings > This Week; changing it mid-week re-plans from today and keeps done and scheduled tasks on their dates, one Undo. WHY: same setting as Meal Rotation; a stable, undoable switch.
 2026-12-18 v22: Restock reset is a plain 'Reset all' button right of the To buy heading (her ask; the tick-all row looked like another item).
