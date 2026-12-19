@@ -215,7 +215,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await dishes() === 'interval/null/2026-12-18/2week' && (await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).textContent()).includes('Every 2 weeks from Dec 18'), `${T}: an interval task saves its rhythm and first date (${await dishes()})`);
     await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
-    await top().locator('[data-sched-mode=turn]').click(); await top().locator('[data-action=turn-days]').click(); await top().locator('[data-turn-day="6"]').click();
+    await top().locator('[data-sched-mode=turn]').click(); await top().locator('[data-turn-day="6"]').click();
     await p.screenshot({ path: `${shots}/${T}-editor-schedule-turn-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await dishes() === 'turn/[0,1,2,3,4,5]//2week', `${T}: Let the app decide keeps the days left on (${await dishes()})`);

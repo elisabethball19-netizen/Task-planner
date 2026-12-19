@@ -272,19 +272,19 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
     build: body => {
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `
-        <input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="Task name" value="${escapeHtml(draft.name)}">
+        <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="Task name" value="${escapeHtml(draft.name)}"></label>
         <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || 'Pick a group', 'Group')}</div>
         <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
           <div class="quick-choices sched-choices" role="group" aria-label="Schedule">${SCHEDULE_CHOICES.map(([k, text]) => `<button type="button" class="week-nudge" data-sched-mode="${k}" aria-pressed="${scheduleMode(draft) === k}">${text}</button>`).join('')}</div>
           <p class="sched-summary" data-sched-summary role="status"></p></div>
-        <div class="field" data-weekly-only data-often-field><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
+        <div class="field" data-weekly-only data-often-field><span class="field-label" data-often-label>How often</span><div class="field-row"><span class="field-word">Every</span>
           <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.kind === 'pinned' ? 1 : draft.every}">
           ${pickerButton('unit', draft.kind === 'pinned' ? 'week' : draft.unit, (draft.kind === 'pinned' ? 'week' : draft.unit) + 's', 'Days, weeks, months or years')}</div></div>
-        <div class="field" data-weekly-only data-sched="turn"><button type="button" class="text-link" data-action="turn-days"${draft.kind === 'turn' && taskDays(draft).length < 7 ? ' hidden' : ''}>Only on certain days</button>
-          <div data-turn-days${draft.kind === 'turn' && taskDays(draft).length < 7 ? '' : ' hidden'}><span class="field-label">On these days <span class="field-note" data-turn-note></span></span>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div></div>
-        <div class="field" data-weekly-only data-sched="days"><span class="field-label">Days <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
-        <div class="field" data-weekly-only data-sched="interval"><span class="field-label">From</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="From"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
+        <div class="field" data-weekly-only data-sched="turn"><span class="field-label">When <span class="field-note" data-turn-note></span></span>
+          <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
+        <div class="field" data-weekly-only data-sched="days"><span class="field-label">When <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
+        <div class="field" data-weekly-only data-sched="interval" data-date-field><span class="field-label">Date</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="Date"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked to', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
@@ -320,6 +320,11 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         if (weekly) {
           body.querySelectorAll('[data-sched]').forEach(el => { el.hidden = el.dataset.sched !== mode(); });
           body.querySelector('[data-often-field]').hidden = mode() === 'days';
+          // Exact date (her note 2026-12-19): Date first, then Repeat (Roughly keeps 'How often').
+          const often = body.querySelector('[data-often-field]'), dateField = body.querySelector('[data-date-field]');
+          body.querySelector('[data-often-label]').textContent = mode() === 'interval' ? 'Repeat' : 'How often';
+          if (mode() === 'interval' && dateField.nextElementSibling !== often) dateField.after(often);
+          if (mode() !== 'interval' && often.nextElementSibling !== body.querySelector('[data-sched="turn"]')) body.querySelector('[data-sched="turn"]').before(often);
           body.querySelector('[data-sched-summary]').textContent = summary();
           // O9: links are for Roughly tasks. Shown like Meal Rotation's To-dos (her ask 2026-12-19): a + by the heading,
           // one line per link in the sentence's words ('A few days after Clean the microwave', her note 2026-12-19); a tap opens it in its own small window.
@@ -342,7 +347,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
       body.addEventListener('click', event => {
         const sched = event.target.closest('[data-sched-mode]');
         if (sched) { body.querySelectorAll('[data-sched-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === sched))); refresh(); return; }
-        if (event.target.closest('[data-action=turn-days]')) { event.target.closest('[data-action=turn-days]').hidden = true; body.querySelector('[data-turn-days]').hidden = false; return; }
         const dayChip = event.target.closest('[data-turn-day],[data-set-day]');
         if (dayChip) { dayChip.setAttribute('aria-pressed', String(dayChip.getAttribute('aria-pressed') !== 'true')); refresh(); return; }
         const chip = event.target.closest('.month-chip');
@@ -376,6 +380,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
       body.addEventListener('input', event => { if (event.target.matches('[data-field=every]')) refresh(); });
       renderParts();
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-steps-hint]'), 'task-steps');
+      dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
       readForm = () => {
         draft.name = body.querySelector('[data-field=name]').value.trim();
         draft.groupId = body.querySelector('[data-field=group]').dataset.value;

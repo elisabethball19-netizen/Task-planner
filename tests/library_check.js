@@ -136,9 +136,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.textContent('[data-field=unit] .field-picker-text') === 'months', `${T}: unit shows the pick`); await p.fill('[data-field=minutes]', '0'); await save();
     ok(await err() === 'How long must be from 1 to 600 minutes.', `${T}: 0 minutes refused`);
     ok((await p.locator('[data-sched-mode]').allTextContents()).join('|') === 'Roughly|Set days|Exact date' && await p.getAttribute('[data-sched-mode=turn]', 'aria-pressed') === 'true', `${T}: Schedule offers three one-tap buttons: Roughly, Set days, Exact date (D15)`);
-    ok((await p.textContent('[data-sched-summary]')).startsWith('Roughly every 3 months, any day') && !(await p.isVisible('[data-turn-day="0"]')) && await p.isVisible('[data-action=turn-days]'), `${T}: Roughly says what happens in a sentence and hides the day circles behind a link (${await p.textContent('[data-sched-summary]')})`);
-    await p.click('[data-action=turn-days]');
-    ok(await p.isVisible('[data-turn-day="0"]') && await p.locator('[data-turn-day][aria-pressed=true]').count() === 7 && await p.textContent('[data-turn-note]') === '(any day)', `${T}: Only on certain days shows the seven day circles, all on`);
+    ok((await p.textContent('[data-sched-summary]')).startsWith('Roughly every 3 months, any day') && !(await p.locator('[data-action=turn-days]').count()), `${T}: Roughly says what happens in a sentence (${await p.textContent('[data-sched-summary]')})`);
+    ok(await p.isVisible('[data-turn-day="0"]') && await p.locator('[data-turn-day][aria-pressed=true]').count() === 7 && await p.textContent('[data-turn-note]') === '(any day)'
+      && (await p.locator('[data-sched="turn"] .field-label').textContent()).startsWith('When') && (await p.textContent('[data-turn-hint]')).includes('Select which days the app can schedule this task on.'), `${T}: Roughly's When section is always open: seven day circles, all on, with its closable note`);
     const circle = await p.locator('[data-turn-day="0"]').boundingBox();
     ok(Math.abs(circle.width - circle.height) < 1, `${T}: day circles are round (${Math.round(circle.width)}x${Math.round(circle.height)})`);
     await p.click('[data-turn-day="5"]'); await p.click('[data-turn-day="6"]');
@@ -153,10 +153,14 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-set-day="1"]'); await p.click('[data-set-day="3"]');
     ok(await p.textContent('[data-sched-summary]') === 'Pick at least one day.', `${T}: with no day the sentence asks for one`);
     await p.click('[data-sched-mode=interval]');
-    ok((await p.textContent('[data-sched-summary]')).includes('from ') && (await p.textContent('[data-sched-summary]')).endsWith('on that date') && await p.isVisible('[data-field=start]'), `${T}: Exact date shows How often, From and its sentence`);
+    ok((await p.textContent('[data-sched-summary]')).includes('from ') && (await p.textContent('[data-sched-summary]')).endsWith('on that date') && await p.isVisible('[data-field=start]')
+      && await p.evaluate(() => { const d = document.querySelector('[data-date-field]'), o = document.querySelector('[data-often-field]'); return d.nextElementSibling === o && d.querySelector('.field-label').textContent === 'Date' && o.querySelector('.field-label').textContent === 'Repeat'; }), `${T}: Exact date shows Date, then Repeat, and its sentence`);
+    await p.click('[data-sched-mode=turn]'); ok(await p.evaluate(() => document.querySelector('[data-often-field]').nextElementSibling === document.querySelector('[data-sched="turn"]') && document.querySelector('[data-often-label]').textContent === 'How often'), `${T}: back on Roughly, How often goes back above When`);
+    await p.click('[data-sched-mode=interval]');
     await p.screenshot({ path: `${shots}/${T}-schedule-exact-360.png` });
     await p.click('[data-sched-mode=days]');
     ok(!(await p.isVisible('[data-field=every]')) && await p.isVisible('[data-set-day="0"]') && !(await p.isVisible('[data-turn-day="0"]')), `${T}: Schedule days hides How often and shows its own day circles`);
+    ok((await p.locator('[data-sched="days"] .field-label').textContent()).startsWith('When') && (await p.locator('.task-editor .field-label').first().textContent()) === 'Task', `${T}: Set days heading reads When; a Task heading sits above the name`);
     ok(await p.isVisible('[data-steps-hint]') && !(await p.isVisible('.tip-restore')), `${T}: the steps tip shows, no (i) yet`);
     await p.click('[data-steps-hint] .tip-x');
     ok(!(await p.isVisible('[data-steps-hint]')) && await p.isVisible('.tip-restore'), `${T}: X hides the tip and shows the (i)`);

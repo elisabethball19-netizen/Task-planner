@@ -532,10 +532,16 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .search-clear{flex:0 0 44px;width:44px;height:44px;color:#333}
 .tl-search::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
 /* v53: Edit task headings match Meal Rotation's recipe editor headings (To-dos, Notes: 17px, 600, #242424), her note 2026-12-19 */
-.task-editor .field-label{font-size:calc(17px * var(--text-factor,1));font-weight:600;color:#242424;margin-top:6px}
+.task-editor .field-label{font-size:calc(17px * var(--text-factor,1));font-weight:600;color:#242424}
 .task-editor .field-label .field-note{font-size:calc(15px * var(--text-factor,1))}
 /* v54: step, link and prep lines spaced like Meal Rotation's To-dos lines (#editor .prep-task-summary: 13px, line-height 1.3,
    about 30px from line to line, indented under the heading), her note 2026-12-19 */
 .prep-line{min-height:0;padding:3px 0 3px 18px;font-size:calc(13px * var(--text-factor,1));line-height:1.3}
 .field-head~.prep-lines{margin-top:0}
 .cal-section-head+.prep-lines{margin-top:4px}
+/* v56: more room under headings in Edit task (her note 2026-12-19), with the same values as Meal Rotation v877's editor:
+   12px under a heading, sections 24px apart, the heading's + adds no height and ends on the text boxes' right edge */
+.form-dialog-body.task-editor{gap:24px}
+.task-editor .field{gap:12px}
+.task-editor .field-head{min-height:0}
+.task-editor .field-head .cal-head-add{margin:-10px -8px -10px 0}
