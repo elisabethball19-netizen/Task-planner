@@ -22,10 +22,14 @@ function todayHeading(date = new Date()) {
   return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
+// Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
+// (tests/shell_check.js checks it).
+const APP_VERSION = 'v31';
+
 function renderTopActions() {
   document.getElementById('topActions').innerHTML = TOP_ACTIONS.map(a =>
     `<button type="button" id="${a.id}" class="iconbtn" title="${a.label}" aria-label="${a.label}"${a.id === 'settings' ? ' aria-expanded="false"' : ''}>${icon(a.id)}</button>`
-  ).join('') + `<div id="settingsPanel" class="settings-panel" hidden>
+  ).join('') + `<span class="app-version" aria-label="Version ${APP_VERSION}">${APP_VERSION}</span><div id="settingsPanel" class="settings-panel" hidden>
     <details class="settings-group" data-settings-group="backups"><summary>Backups${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><p class="muted">Save or restore all your tasks, groups, supplies and settings.</p>
         <div class="settings-backup-controls"><button type="button" id="saveBackup">Save backup</button><button type="button" id="restoreBackup">Restore backup</button></div>

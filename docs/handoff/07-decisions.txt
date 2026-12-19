@@ -1,4 +1,5 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 A small version number (e.g. v31) sits at the top right, in line with the settings icon, in both apps (her ask). WHY: she can see at a glance that the phone has the latest build.
 2026-12-18 Meal to-dos show on the day they are due; the Today section is 'Meal prep'; Every day tasks can join it with a switch in the task editor (her go). WHY: her ask; a switch instead of matching names.
 2026-12-18 Meal to-dos tick in both apps (her card choice): Task Planner writes its ticks to the shared key 'sharedHandoffV1:mealTodoTicks', the one key it writes without the taskPlanner prefix; heading reads 'Dinner prep'. WHY: a tick only one app knows about leaves done to-dos showing in the other.
 2026-12-18 D10 meal to-dos show on Today, read-only, under 'Meal to-dos (tick in Meal Rotation)', listed first (her ask); Today card only. WHY: her one-way ask; ticking stays in the app that owns them.

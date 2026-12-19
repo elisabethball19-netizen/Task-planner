@@ -23,6 +23,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const scripts = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/src="\.\/([^"]+)"/g)].map(m => m[1]);
   ok(scripts.every(s => listed.includes(s)), 'every script in index.html is cached offline');
   ok(fs.readFileSync(path.join(root, 'test.html'), 'utf8').replace(/<head>[\s\S]*?<link rel="stylesheet"/, '') === fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<head>[\s\S]*?<link rel="stylesheet"/, ''), 'test.html body and scripts match index.html');
+  { const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8').match(/SHELL_VERSION = '([^']+)'/)[1], app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').match(/APP_VERSION = '([^']+)'/)[1];
+    ok(sw === app, `the version shown in the app (${app}) matches the service worker (${sw})`); }
 
   const browser = await chromium.launch();
   for (const page of ['index.html', 'test.html']) {
