@@ -55,3 +55,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-19 Linked tasks reworked (her design): Roughly switch plus 'N days before/after' (0 = 'the same day as') replaces the Needs it first / Goes with it buttons; a 'before' task for a main task on the week's first day goes on the last day of the week before.
 2026-12-19 Linked tasks wording and Roughly (her words): short 'Scheduled the day after X' sentences; Roughly = within a day or two of the linked day (a few days before/after when days are set); the Linked to field looks like Steps (+ Link task, row with X).
 2026-12-19 Steps and links in the task editor look and edit like Meal Rotation's To-dos: + on the heading, one line each, a tap opens a small Add/Edit window.
+2026-12-19 Search bars in Task Planner get Meal Rotation's large X beside the bar (clears, keeps the bar), no inner x.

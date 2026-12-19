@@ -29,9 +29,20 @@ function renderLibrary(main) {
   if (tab === 'lists') { renderTodoLists(main, tab); return; }
   if (!appData.groups.length) { main.innerHTML = head + libraryTabs(tab) + '<p class="empty-note">No groups yet.</p>'; return; }
   // Search box at the top (her ask 2026-12-19, S22), the same box as All tasks.
-  const search = `<input type="search" class="field-input tl-search" data-action-input="group-search" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(groupSearch)}">`;
+  const search = searchLine('group-search', groupSearch);
   main.innerHTML = head + libraryTabs(tab) + search + `<div class="lib-results">${groupResults()}</div>`;
 }
+/* A search bar with a large X beside it that clears the search and keeps the bar, no small x inside the box
+   (Meal Rotation v872's Meal Groups search, her ask 2026-12-19). Used on Groups and All tasks. */
+function searchLine(action, value) {
+  return `<div class="search-line"><input type="search" class="field-input tl-search" data-action-input="${action}" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(value)}">
+    <button type="button" class="iconbtn search-clear" title="Clear search" aria-label="Clear search">${icon('close')}</button></div>`;
+}
+document.addEventListener('click', event => {
+  const clear = event.target.closest('.search-clear'); if (!clear) return;
+  const input = clear.parentElement.querySelector('input');
+  input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); input.blur();
+});
 let groupSearch = '';   // the search box on Groups (screen state)
 // While searching, only groups with a matching task (or a matching group name) show, opened, with just those tasks.
 function groupSearchTasks(group, q) {

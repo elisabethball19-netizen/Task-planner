@@ -526,3 +526,8 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .field-head{display:flex;align-items:center;justify-content:space-between;min-height:36px}
 .form-dialog-body .prep-lines:empty{display:none}
 .cal-head-add[hidden]{display:none}
+/* v52: search bar with a large X beside it, no inner clear x (Meal Rotation v872 .groups-page-filter-row / .groups-search-clear) */
+.search-line{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.search-line>.tl-search{flex:1 1 auto;min-width:0;margin:0}
+.search-clear{flex:0 0 44px;width:44px;height:44px;color:#333}
+.tl-search::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}

@@ -181,7 +181,14 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok((await p.locator('.tl-title').allTextContents()).map(x => x.replace(/ \(\d+ min\)$/, '')).join() === 'Change towels' && await p.evaluate(() => document.activeElement?.classList.contains('tl-search')), `${T}: search narrows the list as she types, keyboard stays`);
     await p.fill('.tl-search', 'kitchen');
     ok(await p.locator('.tl-row').count() > 1, `${T}: search also matches the group name`);
-    await p.fill('.tl-search', '');
+    const allRows = await p.evaluate(() => appData.tasks.length);
+    ok(await p.isVisible('.search-line .search-clear') && await p.evaluate(() => [...document.styleSheets].some(sh => [...sh.cssRules].some(r => r.selectorText === '.tl-search::-webkit-search-cancel-button' && r.style.display === 'none'))), `${T}: a large X beside the search bar, no small x inside it`);
+    await p.click('.search-clear'); await p.waitForTimeout(60);
+    ok(await p.inputValue('.tl-search') === '' && await p.isVisible('.tl-search') && await p.locator('.tl-row').count() === allRows && !(await p.evaluate(() => document.activeElement?.classList.contains('tl-search'))), `${T}: the X clears the search and keeps the bar`);
+    await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'towel'); await p.waitForTimeout(60);
+    const hit = await p.locator('.task-row').count(); await p.click('.search-clear'); await p.waitForTimeout(60);
+    ok(hit >= 1 && await p.inputValue('.tl-search') === '' && await p.locator('.group-kind').count() === 2, `${T}: the X on Groups clears the search and brings the group sections back`);
+    await p.click('[data-tab=all]');
     // Schedule in the editor (D14): days, daily with 6+ days, set days, intervals
     const dishes = () => p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Dishes and kitchen reset'); return `${t.kind}/${JSON.stringify(t.days || null)}/${t.startDate || ''}/${t.every}${t.unit}`; });
     await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();

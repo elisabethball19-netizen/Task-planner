@@ -99,7 +99,7 @@ function renderTaskList(main, tab) {
     <button type="button" class="iconbtn${filtered ? ' filter-on' : ''}" data-action="tl-filter" title="Filter" aria-label="Filter${filtered ? ' (on)' : ''}" aria-pressed="${filtered}">${icon('filter')}</button>
     <button type="button" class="iconbtn" data-action="tl-add" title="Add task" aria-label="Add task">${icon('plus')}</button></div>`;
   const list = rows.map(t => taskListRow(t, today)).join('') || '<p class="empty-note">No tasks match.</p>';
-  const search = `<input type="search" class="field-input tl-search" data-action-input="tl-search" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(taskSearch)}">`;
+  const search = searchLine('tl-search', taskSearch);
   main.innerHTML = head + libraryTabs(tab) + search + `<div class="tl-results">${selectLine(rows, view)}<div class="tl-list">${list}</div></div>`;
   renderSelectionBar();
 }
