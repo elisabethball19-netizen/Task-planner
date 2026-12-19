@@ -53,7 +53,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok((await first.locator('.days-meal .days-task-name').allTextContents()).join('|') === 'Marinate tonight’s dinner' && (await first.locator('.days-meal .days-group-label').textContent()).startsWith('Meal to-dos'), `${T}: Today shows the meal to-do under Meal to-dos`);
     ok(await first.locator('.days-meal input').count() === 0 && await p.locator('.days-open').nth(1).locator('.days-meal').count() === 0, `${T}: read-only (no tick box), Today only`);
     const groups = await first.locator('.days-group-label').allTextContents();
-    ok(groups[0] === 'Daily tasks' && groups[1].startsWith('Meal to-dos'), `${T}: meal to-dos sit after Daily tasks (${groups})`);
+    ok(groups[0].startsWith('Meal to-dos') && groups[1] === 'Daily tasks', `${T}: meal to-dos are listed first (${groups})`);
     await p.screenshot({ path: `${shots}/${T}-d10-today-360.png` });
     const before = await p.evaluate(() => JSON.stringify(appData));
     await first.locator('.meal-todo').click();

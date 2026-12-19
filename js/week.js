@@ -103,7 +103,7 @@ function mealRow(item) {
 function dayList(day, daily, planned, meal = []) {
   const hide = appStorage.read(HIDE_DONE_KEY, false), bottom = appData.settings.doneToBottom;
   const keep = list => list.filter(x => !(hide && x.done) && !(bottom && x.done));
-  const groups = [['daily', keep(daily)], ['meal', meal], ['planned', keep(planned)], ['done', bottom && !hide ? [...daily, ...planned].filter(x => x.done) : []]]
+  const groups = [['meal', meal], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...daily, ...planned].filter(x => x.done) : []]]
     .filter(([, list]) => list.length);
   if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length ? 'All done' : 'Nothing planned'}</span></div>`;
   const labels = { daily: 'Daily tasks', meal: 'Meal to-dos (tick in Meal Rotation)', planned: 'Planned tasks', done: 'Completed tasks' };
