@@ -49,3 +49,4 @@ RULES
 39. An on/off state on a list row (like Running low) is a switch left of the name, not a button with changing text. [her S1 phone test 2026-12-18]
 40. A dialog with a text box must keep its fields and actions above the phone keyboard. [her S1 phone test 2026-12-18]
 41. An action that works on a whole list is a labelled button by the list's heading, never a row styled like the list's own items. [her S1 v21 look 2026-12-18]
+42. A closed day card's summary wraps to two lines; an open day card's header shows the weekday, not the summary again. [her O10 phone test 2026-12-18]

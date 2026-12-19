@@ -101,6 +101,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       await p.click('#topActions #undo'); await p.waitForTimeout(80);
       ok(!(await p.evaluate(n => appData.week.entries.some(x => x.done && entryName(appData, x) === n), name)), `${T}: Undo takes it back`);
     } else ok(false, `${T}: preview had no tasks to tick (${prevNames})`);
+    const openCard = p.locator('.days-collapsible[open]').first();
+    if (await openCard.count()) ok(await openCard.locator('.days-open-name').isVisible() && !(await openCard.locator('.days-summary').isVisible()), `${T}: an open day shows only its weekday in the header`);
+    const shut = p.locator('.days-collapsible:not([open]) .days-summary').first();
+    ok(await shut.evaluate(el => getComputedStyle(el).webkitLineClamp === '2' && getComputedStyle(el).whiteSpace === 'normal'), `${T}: a closed day's list wraps to at most two lines`);
     await p.screenshot({ path: `${shots}/${T}-o10-today-360.png`, fullPage: true });
     // Last day of the week: tomorrow is already next week
     await p.clock.setFixedTime(new Date('2026-12-19T10:00:00')); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});

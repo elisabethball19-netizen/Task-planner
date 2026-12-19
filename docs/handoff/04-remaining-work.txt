@@ -19,6 +19,8 @@ S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source l
 
 O10 PHONE TEST (2026-12-18)
 - Item 1: passed, but an open future day should show just the weekday name in its header (not the task list again); a closed day's list should wrap to two lines instead of cutting off at one. Fix after the checklist.
+- Item 2 (ticking a next-week task): passed.
+- Fixed v25: open day header shows the weekday only; closed day's list wraps to two lines.
 
 S1 PHONE TEST (2026-12-18)
 - Item 1: she does not love the Running low / On the list buttons; wants a toggle switch on each supply instead (switch left of the name, per UI convention; on = on the To buy list). Fix after the checklist.

@@ -137,7 +137,7 @@ function renderToday(main) {
     const date = addDays(today, k), items = itemsFor(date), names = items.filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
     if (nextWeek(date) && !nextWeek(addDays(date, -1))) html += '<p class="days-label days-label-sub">Next week (not planned yet)</p>';
     const isOpen = open.has(date), day = daysBetween(appData.week.weekStart, date);
-    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items)}</details>`;
+    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span><span class="days-name days-open-name">${WEEKDAYS[weekdayOf(date)]}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items)}</details>`;
   }
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
   main.querySelectorAll('.days-collapsible').forEach(card => card.addEventListener('toggle', () => {

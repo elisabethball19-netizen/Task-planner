@@ -330,3 +330,8 @@ input.preference-switch:checked::after{left:17px}
 .restock-all{flex:none}
 .restock-welcome .welcome-copy{margin-top:0}
 .settings-field{display:flex;flex-direction:column;gap:6px}
+/* O10 phone test: a closed day's list wraps to two lines; an open day's header shows only its weekday. */
+.days-summary{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;line-height:1.35}
+.days-open-name{display:none;flex:1;min-width:0}
+details.days-collapsible[open]>summary .days-summary{display:none}
+details.days-collapsible[open]>summary .days-open-name{display:block}
