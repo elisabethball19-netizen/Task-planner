@@ -91,9 +91,10 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const mopName = 'Mop floors', lead = await p.evaluate(() => appData.tasks.find(t => t.kind === 'turn' && t.name !== 'Mop floors' && appData.groups.find(g => g.id === t.groupId)?.name === 'Floors')?.name);
     await p.locator('.tl-row', { hasText: mopName }).locator('.tl-name').click();
     const linkLine = () => p.locator('[data-links] .prep-line').allTextContents();
-    ok(await top().locator('[data-action=add-link]').isVisible() && !(await linkLine()).length, `${T}: nothing linked shows only the + by 'Linked to'`);
+    ok(await top().locator('[data-action=add-link]').isVisible() && !(await linkLine()).length, `${T}: nothing linked shows only the + by 'Linked tasks'`);
     await top().locator('[data-action=add-link]').click();
     ok(await top().locator('.form-dialog-title').textContent() === 'Link task' && !(await top().locator('[aria-label="Remove link"]').count()), `${T}: + opens the Link task window`);
+    ok(await top().locator('[data-field=link].picker-empty').count() === 1 && await p.evaluate(() => document.querySelector('[data-links]').closest('.field').querySelector('.field-label').textContent) === 'Linked tasks', `${T}: 'Pick a task' is muted; the heading reads Linked tasks`);
     await top().locator('[aria-label="Save link"]').click(); ok((await top().locator('.form-dialog-error').textContent()) === 'Pick the task to link to.', `${T}: saving with no task picked is refused`);
     await top().locator('[data-field=link]').click();
     ok(!(await top().locator('.choice-option', { hasText: 'Nothing' }).count()), `${T}: the task list has no 'Nothing' choice`); await top().locator('.choice-option', { hasText: lead }).first().click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);

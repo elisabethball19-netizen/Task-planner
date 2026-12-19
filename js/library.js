@@ -188,11 +188,12 @@ function openLinkDialog(link, selfId, onSave, onDelete = null) {
     build: body => {
       body.classList.add('cal-dialog');
       const leader = link && findTask(link.taskId);
-      body.innerHTML = `${pickerButton('link', leader ? leader.id : '', leader ? leader.name : 'Pick a task', 'Linked to')}
+      body.innerHTML = `${pickerButton('link', leader ? leader.id : '', leader ? leader.name : 'Pick a task', 'Linked task')}
         <label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${link?.roughly ? ' checked' : ''}><span>Roughly</span></label>
         <div class="field-row link-days-row"><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${Math.max(0, link?.days || 0)}">
           <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${[['0', 'after'], ['1', 'before']].map(([k, t]) => `<button type="button" class="week-nudge" data-link-before="${k}" aria-pressed="${String(link?.before ? 1 : 0) === k}">${t}</button>`).join('')}</div></div>
         <p class="sched-summary" data-link-summary role="status"></p>`;
+      if (!leader) body.querySelector('[data-field=link]').classList.add('picker-empty'); // 'Pick a task' muted like a placeholder (her note 2026-12-19)
       const read = () => ({ taskId: body.querySelector('[data-field=link]').dataset.value, roughly: body.querySelector('[data-field=link-roughly]').checked,
         days: Math.max(0, Math.floor(Number(body.querySelector('[data-field=link-days]').value) || 0)), before: body.querySelector('[data-link-before="1"]').getAttribute('aria-pressed') === 'true' });
       const refresh = () => {
@@ -211,7 +212,7 @@ function openLinkDialog(link, selfId, onSave, onDelete = null) {
           if (!list.length) { dialog.showError('There are no other weekly tasks to link to yet.'); return; }
           openChoiceDialog({ title: 'Link to a task', choices: list, value: picker.dataset.value, onPick: value => {
             const text = list.find(c => c.value === value).label;
-            picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text; picker.setAttribute('aria-label', `Linked to: ${text}`); refresh();
+            picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text; picker.classList.remove('picker-empty'); picker.setAttribute('aria-label', `Linked task: ${text}`); refresh();
           } });
         }
       });
@@ -283,7 +284,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">When <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
         <div class="field" data-weekly-only data-sched="interval" data-date-field><span class="field-label">Date</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="Date"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
-        <div class="field" data-weekly-only data-link-field>${editorHead('Linked to', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
+        <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>`;

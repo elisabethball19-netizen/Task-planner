@@ -545,3 +545,4 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .task-editor .field{gap:12px}
 .task-editor .field-head{min-height:0}
 .task-editor .field-head .cal-head-add{margin:-10px -8px -10px 0}
+.field-picker.picker-empty .field-picker-text{color:#757575}
