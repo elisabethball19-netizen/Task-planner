@@ -534,3 +534,8 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 /* v53: Edit task headings match Meal Rotation's recipe editor headings (To-dos, Notes: 17px, 600, #242424), her note 2026-12-19 */
 .task-editor .field-label{font-size:calc(17px * var(--text-factor,1));font-weight:600;color:#242424;margin-top:6px}
 .task-editor .field-label .field-note{font-size:calc(15px * var(--text-factor,1))}
+/* v54: step, link and prep lines spaced like Meal Rotation's To-dos lines (#editor .prep-task-summary: 13px, line-height 1.3,
+   about 30px from line to line, indented under the heading), her note 2026-12-19 */
+.prep-line{min-height:0;padding:3px 0 3px 18px;font-size:calc(13px * var(--text-factor,1));line-height:1.3}
+.field-head~.prep-lines{margin-top:0}
+.cal-section-head+.prep-lines{margin-top:4px}
