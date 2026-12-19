@@ -5,8 +5,15 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v2';   // keep equal to SHELL_VERSION in today/service-worker.js
-const MEAL_APP_URL = APP_IS_TEST ? 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/';
+const TODAY_VERSION = 'v3';   // keep equal to SHELL_VERSION in today/service-worker.js
+// index.html exactly: the installed meal app's scope is ./index.html, so /meal-rotation/ alone opened inside Today (S31).
+const MEAL_APP_URL = APP_IS_TEST ? 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/index.html';
+// Meal Rotation v861 opens a recipe from ?recipe=<id>&plan=<planId>&date=<YYYY-MM-DD> (as that day's meal or side).
+function recipeUrl(id, planId, date) {
+  if (!id) return MEAL_APP_URL;
+  const q = new URLSearchParams({ recipe: id }); if (planId) q.set('plan', planId); if (date) q.set('date', date);
+  return `${MEAL_APP_URL}?${q}`;
+}
 const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
 
 // From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
@@ -23,18 +30,24 @@ function todaysMeals(handoff, today) {
   // A hand-off written more than 6 days ago does not reach today: say so instead of 'No meal planned'.
   if (typeof handoff.today !== 'string' || !isDateString(handoff.today) || handoff.today > today || daysBetween(handoff.today, today) > 6) return null;
   return handoff.meals.filter(m => m && m.date === today && typeof m.name === 'string' && m.name.trim())
-    .map(m => ({ plan: typeof m.plan === 'string' ? m.plan.trim() : '', name: m.name.trim(), sides: (Array.isArray(m.sides) ? m.sides : []).filter(s => typeof s === 'string' && s.trim()).map(s => s.trim()) }));
+    .map(m => {
+      const str = v => typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+      const ids = Array.isArray(m.sideIds) ? m.sideIds : [];   // parallel to sides; null for a simple side (no recipe)
+      const sides = (Array.isArray(m.sides) ? m.sides : []).map((s, i) => ({ name: typeof s === 'string' ? s.trim() : '', id: str(ids[i]) })).filter(s => s.name);
+      return { plan: typeof m.plan === 'string' ? m.plan.trim() : '', planId: str(m.planId), date: m.date, id: str(m.mealId), name: m.name.trim(), sides };
+    });
 }
 
 // The top card: like Saturday's card on Meal Rotation's This Week's Dinners, without the group label and chevron.
 function mealCard(today) {
   const date = parseDate(today), weekday = weekdayOf(today), meals = todaysMeals(readMealHandoff(), today);
   const head = `<div class="plan-date" title="${escapeHtml(date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${WEEKDAYS[weekday].slice(0, 3).toUpperCase()}</strong><span>${date.getDate()}</span></div>`;
-  const link = (text, cls) => `<a class="${cls}" href="${MEAL_APP_URL}">${escapeHtml(text)}</a>`;
+  // A tap opens that recipe in Meal Rotation; a simple side (no recipe) opens the app.
+  const link = (text, cls, m, id) => `<a class="${cls}" href="${escapeHtml(m ? recipeUrl(id, m.planId, m.date) : MEAL_APP_URL)}">${escapeHtml(text)}</a>`;
   // Muted label where Meal Rotation shows the group ('EASY'): 'Today's dinner', once per meal tab (her ask 2026-12-19 12:23).
   const label = m => `Today’s ${m.plan ? m.plan.toLowerCase() : 'meal'}`;
   const body = meals && meals.length
-    ? meals.map((m, i) => `<div class="today-meal">${i === 0 || m.plan !== meals[i - 1].plan ? `<span class="plan-task-group">${escapeHtml(label(m))}</span>` : ''}${link(m.name, 'today-meal-name')}${m.sides.map(s => `<span class="today-side">– ${link(s, 'today-side-name')}</span>`).join('')}</div>`).join('')
+    ? meals.map((m, i) => `<div class="today-meal">${i === 0 || m.plan !== meals[i - 1].plan ? `<span class="plan-task-group">${escapeHtml(label(m))}</span>` : ''}${link(m.name, 'today-meal-name', m, m.id)}${m.sides.map(s => `<span class="today-side">– ${link(s.name, 'today-side-name', m, s.id)}</span>`).join('')}</div>`).join('')
     : `<p class="day-empty">${meals ? 'No meal planned' : link('Open Meal Rotation to see today’s meal', 'today-meal-open')}</p>`;
   return `<section class="day-card today-card today-meal-card day-${weekday}" aria-label="Today’s meal">${head}<div class="today-meals">${body}</div></section>`;
 }

@@ -19,7 +19,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
   todos: [{ id: 'p1|k1', text: 'Marinate tonight’s dinner', task: 'Marinate the pork', meal: 'Pernil', mealDate: '2026-12-19', due: '2026-12-19', done: false }],
   upcoming: [],
   meals: [{ date: '2026-12-18', planId: 'p1', plan: 'Dinner', name: 'Conchita pibil', sides: [] },
-          { date: '2026-12-19', planId: 'p1', plan: 'Dinner', name: 'Pernil', sides: ['Pernil rice ala Moi'] },
+          { date: '2026-12-19', planId: 'p1', plan: 'Dinner', mealId: 'm7', name: 'Pernil', sides: ['Pernil rice ala Moi', 'Pickled onions'], sideIds: ['s9', null] },
           { date: '2026-12-20', planId: 'p1', plan: 'Dinner', name: 'Tacos', sides: [] }], ...over });
 
 (async () => {
@@ -48,7 +48,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok((await p.textContent('.today-meal-card .plan-date')).replace(/\s/g, '') === 'SAT19' && await p.locator('.today-meal-card.day-5.today-card').count() === 1, `${T}: Saturday's card, in Saturday's colour, outlined like today's card`);
     ok(await p.locator('.today-meal-open').count() === 1 && await p.textContent('.today-todos') === 'Nothing planned', `${T}: before anything is saved: a link to open Meal Rotation, Nothing planned`);
     const hrefs = await p.$$eval('.today-link', a => a.map(x => x.href));
-    const mealUrl = page === 'index.html' ? 'https://elisabethball19-netizen.github.io/meal-rotation/' : 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html';
+    const mealUrl = page === 'index.html' ? 'https://elisabethball19-netizen.github.io/meal-rotation/index.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html';
     ok(hrefs[0] === `${base}/${tp}` && hrefs[1] === mealUrl, `${T}: links to Task Planner and Meal Rotation (${hrefs.join(' ')})`);
     // Starter tasks, set up in Task Planner itself.
     const tpPage = await ctx.newPage(); await tpPage.clock.setFixedTime(NOW);
@@ -61,8 +61,9 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok(JSON.stringify(a) === JSON.stringify(b) && b.length >= 3, `${T}: the same groups and tasks as Task Planner's Today (${b.join(' | ')})`);
     ok(await p.locator('.today-todos .days-task-more, .today-todos .plan-task-toggle, .today-todos details').count() === 0 && await p.locator('.today-todos input:not(.done-check), .today-todos textarea').count() === 0, `${T}: no chevrons and nothing to edit`);
     ok(await p.locator('.today-todos .days-task-min').count() > 0, `${T}: minutes shown, as in Task Planner`);
-    ok((await p.textContent('.today-meal-name')) === 'Pernil' && (await p.textContent('.today-side')) === '– Pernil rice ala Moi' && (await p.textContent('.today-meal-card .plan-task-group')) === 'Today’s dinner', `${T}: today's meal and side under a 'Today’s dinner' label`);
-    ok(await p.$$eval('.today-meal a', a => a.every(x => x.href === a[0].href)) && await p.getAttribute('.today-meal-name', 'href') === mealUrl, `${T}: the meal and the side open Meal Rotation`);
+    ok((await p.textContent('.today-meal-name')) === 'Pernil' && (await p.locator('.today-side').allTextContents()).join() === '– Pernil rice ala Moi,– Pickled onions' && (await p.textContent('.today-meal-card .plan-task-group')) === 'Today’s dinner', `${T}: today's meal and side under a 'Today’s dinner' label`);
+    const mealHrefs = await p.$$eval('.today-meal a', a => a.map(x => x.href));
+    ok(mealHrefs.join(' ') === [`${mealUrl}?recipe=m7&plan=p1&date=2026-12-19`, `${mealUrl}?recipe=s9&plan=p1&date=2026-12-19`, mealUrl].join(' '), `${T}: the meal and a recipe side open that recipe as today's; a simple side opens the app (${mealHrefs.join(' ')})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll at 360px`);
 
     // Ticking an Every day task here saves it in Task Planner, and Task Planner shows it.
