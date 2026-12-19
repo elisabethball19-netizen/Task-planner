@@ -46,3 +46,5 @@ RULES
 36. On Today a tap anywhere on a task row ticks it; extra actions sit behind a small chevron on the right, and rows without one keep the same space so minutes line up. [her ask 2026-12-18]
 37. Icons in action rows sit level with the first line of their label, like tick boxes. [her O5 phone test 2026-12-18]
 38. A short list of quick choices (like how many minutes) is plain buttons that act on one tap, not radio rows plus a check. [her O5 phone test 2026-12-18]
+39. An on/off state on a list row (like Running low) is a switch left of the name, not a button with changing text. [her S1 phone test 2026-12-18]
+40. A dialog with a text box must keep its fields and actions above the phone keyboard. [her S1 phone test 2026-12-18]

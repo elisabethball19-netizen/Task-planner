@@ -52,11 +52,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.goBack(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 0 && !(await stored()).some(s => s.name === 'Never saved') && await p.textContent('h2') === 'Restock List', `${T}: Back closes the dialog without saving, stays on Restock`);
     // Running low, order
-    const press = async n => { await p.locator('.supply-item', { hasText: n }).locator('[data-action=toggle-low]').click(); await p.waitForTimeout(20); };
+    const press = async n => { await p.locator('.supply-item', { hasText: n }).locator('.preference-switch').click(); await p.waitForTimeout(20); };
     await press('Trash bags'); await press(long); await press('Sponges');
     ok(JSON.stringify(await toBuy()) === JSON.stringify(['Trash bags', long, 'Sponges']), `${T}: Running low puts items on To buy, first marked first`);
-    ok((await p.locator('.supply-item', { hasText: 'Sponges' }).locator('.supply-low').textContent()) === 'On the list', `${T}: the button reads On the list`);
-    await press('Sponges'); ok(!(await toBuy()).includes('Sponges'), `${T}: tapping On the list takes it off`);
+    ok(await p.locator('.supply-item', { hasText: 'Sponges' }).locator('.preference-switch').isChecked() && !(await p.locator('.supply-item', { hasText: 'Dish soap' }).locator('.preference-switch').isChecked()), `${T}: the switch shows on for listed supplies, off for the rest`);
+    ok(await p.locator('.supply-item button:not(.supply-name)').count() === 0, `${T}: no Running low buttons left`);
+    const sw = await p.locator('.supply-item').first().locator('.preference-switch').boundingBox(), nm = await p.locator('.supply-item').first().locator('.supply-name').boundingBox();
+    ok(sw.x < nm.x, `${T}: switch sits left of the name`);
+    await press('Sponges'); ok(!(await toBuy()).includes('Sponges'), `${T}: switching off takes it off the list`);
     await undo(); ok((await toBuy()).includes('Sponges'), `${T}: Undo puts it back`);
     await p.screenshot({ path: `${shots}/${T}-s1-list-360.png`, fullPage: true });
     // Tick bought (tap the name, the whole row ticks)
@@ -64,6 +67,21 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(!(await toBuy()).includes('Trash bags') && (await toast()).includes('Trash bags: bought'), `${T}: tapping the row ticks it bought, with an Undo toast`);
     ok((await stored()).find(s => s.name === 'Trash bags').low === false && (await stored()).some(s => s.name === 'Trash bags'), `${T}: bought supply stays on All supplies`);
     await undo(); ok((await toBuy())[0] === 'Trash bags', `${T}: Undo returns it to the top of To buy`);
+    // All bought
+    ok(await p.isVisible('[data-action=all-bought]'), `${T}: All bought shows when there is something to buy`);
+    await p.screenshot({ path: `${shots}/${T}-s1-switch-360.png` });
+    await p.click('[data-action=all-bought]'); await p.waitForTimeout(50);
+    ok((await toBuy()).length === 0 && (await stored()).every(s => !s.low) && (await toast()).includes('3 items bought'), `${T}: All bought clears the list in one tap with an Undo toast`);
+    ok(await p.locator('[data-action=all-bought]').count() === 0 && await p.locator('.preference-switch:checked').count() === 0, `${T}: All bought hides and every switch is off`);
+    await undo(); ok((await toBuy()).length === 3 && (await toBuy())[0] === 'Trash bags', `${T}: one Undo brings the whole list back in order`);
+    // Keyboard: dialog fits the visible area
+    await p.click('[data-action=add-supply]');
+    await p.evaluate(() => { Object.defineProperty(visualViewport, 'height', { value: 400, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
+    const box = await top().locator('.form-dialog-panel').boundingBox(), save = await top().locator('[aria-label=Save]').boundingBox();
+    ok(box.y >= 0 && box.y + box.height <= 400 && save.y + save.height <= 400, `${T}: with the keyboard up the dialog and its Save stay above it (${Math.round(box.y + box.height)})`);
+    await p.evaluate(() => { delete visualViewport.height; Object.defineProperty(visualViewport, 'height', { get: () => innerHeight, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
+    ok(await top().evaluate(el => el.style.height === ''), `${T}: dialog returns to full screen when the keyboard closes`);
+    await p.goBack(); await p.waitForTimeout(80);
     // Edit rename and delete
     await p.locator('.supply-item', { hasText: 'Batteries' }).locator('.supply-name').click();
     ok(await top().locator('[data-field=name]').inputValue() === 'Batteries', `${T}: tapping a name opens Edit supply`);

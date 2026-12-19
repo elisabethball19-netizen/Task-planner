@@ -324,6 +324,8 @@ input.preference-switch:checked::after{left:17px}
 .restock-name{flex:1;min-width:0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
 .restock-empty{margin:0;padding:10px 0;font-size:14px;color:var(--text-secondary)}
 .supply-name{flex:1;min-width:0;padding:6px 0;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;line-height:1.35;text-align:left;overflow-wrap:anywhere}
-.supply-low{flex:none;min-height:34px;padding:4px 10px;background:#fafafa;border:1px solid #e2e2e2;border-radius:5px;color:#626262;font-size:14px}
-.supply-low[aria-pressed=true]{background:#fff;border-color:#aaa;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
+.supply-item{gap:10px}
+.supply-item>.preference-switch{margin-left:0}
+.restock-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.restock-all{flex:none;margin-top:6px}
 .restock-welcome .welcome-copy{margin-top:0}

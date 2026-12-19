@@ -129,3 +129,27 @@ function dismissibleTip(host, el, id) {
   host._syncTips();
   return el;
 }
+
+/* Keep open dialogs above the phone keyboard (her S1 phone test, 2026-12-18). Android shrinks only the visual
+   viewport when the keyboard opens, so a full-screen overlay stays behind it. Same fix as Meal Rotation's
+   recipe import pop-up (import-export.js, v739): fit the overlay to the visible area while the keyboard is up. */
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  const fit = () => {
+    const keyboard = innerHeight - vv.height > 120;
+    document.querySelectorAll('.form-dialog').forEach(overlay => {
+      const panel = overlay.querySelector('.form-dialog-panel');
+      if (keyboard) {
+        Object.assign(overlay.style, { top: vv.offsetTop + 'px', bottom: 'auto', height: vv.height + 'px', paddingTop: '8px', paddingBottom: '8px' });
+        if (panel) panel.style.maxHeight = (vv.height - 16) + 'px';
+        const el = document.activeElement;
+        if (el && overlay.contains(el) && /^(TEXTAREA|INPUT)$/.test(el.tagName)) setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 50);
+      } else {
+        overlay.style.top = overlay.style.bottom = overlay.style.height = overlay.style.paddingTop = overlay.style.paddingBottom = '';
+        if (panel) panel.style.maxHeight = '';
+      }
+    });
+  };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+  document.addEventListener('focusin', () => setTimeout(fit, 300));
+})();
