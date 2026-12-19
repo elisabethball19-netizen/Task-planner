@@ -522,3 +522,7 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .link-choices .week-nudge{min-height:40px;white-space:nowrap;font-size:calc(15px * var(--text-factor,1))}
 /* Each part of the line under a task wraps as a whole ('Last done Dec 19' never splits, her note 2026-12-19, S31) */
 .tl-bit{white-space:nowrap}
+/* v51: Steps and Linked to headings with a + on the right, lines like Meal Rotation's To-dos (her ask 2026-12-19) */
+.field-head{display:flex;align-items:center;justify-content:space-between;min-height:36px}
+.form-dialog-body .prep-lines:empty{display:none}
+.cal-head-add[hidden]{display:none}

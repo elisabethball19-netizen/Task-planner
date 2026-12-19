@@ -63,3 +63,4 @@ RULES
 53. Select all / Deselect all are Meal Rotation's two tick-box icons (ticked box, box with a dash), not text links or buttons. [her ask 2026-12-19, S21]
 54. Day circles are true circles, never ovals. [her note 2026-12-19, S30]
 55. A choice made of a few kinds is one-tap buttons plus a plain sentence saying what will happen, showing only the fields that kind needs; nothing asks a question it doesn't need. [her pick 2026-12-19, D15]
+56. Lists of small items inside an editor (steps, links, prep tasks) follow Meal Rotation's To-dos: a + on the heading's right, one plain line per item ('name · detail'), a tap opens a small Add/Edit window; no inline text boxes or X buttons per row. (Her note 2026-12-19.)
