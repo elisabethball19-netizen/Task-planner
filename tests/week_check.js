@@ -174,7 +174,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(daily === 3 && (await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Tomorrow' && await p.locator('.days-collapsible').count() === 3 && await p.textContent('.days-label') === 'Rest of the week', `${T}: Today shows Today and Tomorrow cards, 3 Every day tasks, the rest of the week closed (${daily})`);
     ok(await p.textContent('.days-open .days-chip') === 'Wed16', `${T}: the Today card has a Wednesday chip`);
     const todayPlanned = await p.locator('.days-card[data-day="2"] .days-planned .days-task.planned').count();
-    ok(await p.locator('.days-tab').count() === 0, `${T}: no Every day / Planned labels`);
+    ok(await p.locator('.days-tab').count() === 0 && (await p.locator('.days-card[data-day="2"] .days-group-label').allTextContents()).join('|') === 'Daily tasks|Planned tasks', `${T}: small Daily tasks / Planned tasks headings, no label column`);
     ok(await p.locator('.days-card[data-day="2"] .days-planned .days-task.day-tint-2').count() === todayPlanned && await p.locator('.days-daily .days-task.planned').count() === 0, `${T}: planned tasks are tinted with the day's colour, Every day ones are not`);
     ok(todayPlanned === await p.evaluate(() => dayEntries(appData, 2).length), `${T}: Today's Planned row matches the week (${todayPlanned})`);
     await p.click('.days-collapsible >> nth=0'); ok(await p.locator('.days-collapsible[open]').count() === 1, `${T}: a later day opens`);
@@ -192,7 +192,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok((await order())[0] === 'Dinner prep', `${T}: done stays in place by default`);
     await p.click('#settings'); await p.click('[data-settings-group=today] summary'); await p.click('#doneToBottom'); await p.click('#settingsDone');
     const doneNames = await p.evaluate(() => [...everyDayTasks(appData, '2026-12-16').filter(t => t.lastDone === '2026-12-16').map(t => t.name), ...dayEntries(appData, 2).filter(e => e.done).map(e => entryName(appData, e))]);
-    ok(await p.evaluate(() => appData.settings.doneToBottom) === true && !(await order()).includes('Dinner prep') && await p.locator('.days-card[data-day="2"] .days-group').last().getAttribute('class') === 'days-group days-done' && JSON.stringify(await last()) === JSON.stringify(doneNames), `${T}: the setting moves all done tasks into one Completed group at the very bottom (${await last()})`);
+    ok(await p.evaluate(() => appData.settings.doneToBottom) === true && !(await order()).includes('Dinner prep') && await p.locator('.days-card[data-day="2"] .days-group').last().getAttribute('class') === 'days-group days-done' && JSON.stringify(await last()) === JSON.stringify(doneNames) && await p.locator('.days-card[data-day="2"] .days-done .days-group-label').textContent() === 'Completed tasks', `${T}: the setting moves all done tasks into one Completed group at the very bottom (${await last()})`);
     await p.click('[data-action=show-done]');
     ok(await p.locator('.days-done').count() === 0 && await p.getAttribute('[data-action=show-done]', 'aria-label') === 'Show done tasks', `${T}: the eye hides done tasks`);
     await p.reload(); ok(await p.locator('.days-done').count() === 0, `${T}: hidden stays hidden after reopening`);

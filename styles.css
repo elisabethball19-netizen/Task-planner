@@ -282,3 +282,7 @@ input.preference-switch:checked::after{left:17px}
 .day-tint-0{background:color-mix(in srgb,var(--day-0) 45%,#fff)}.day-tint-1{background:color-mix(in srgb,var(--day-1) 45%,#fff)}.day-tint-2{background:color-mix(in srgb,var(--day-2) 45%,#fff)}.day-tint-3{background:color-mix(in srgb,var(--day-3) 45%,#fff)}.day-tint-4{background:color-mix(in srgb,var(--day-4) 45%,#fff)}.day-tint-5{background:color-mix(in srgb,var(--day-5) 45%,#fff)}.day-tint-6{background:color-mix(in srgb,var(--day-6) 45%,#fff)}
 .days-done .days-task.planned{margin:0 -12px}
 .days-task-actions{padding-left:44px}
+/* Small group heading, same style as the group name above a task on This Week (.plan-task-group) */
+.days-group-label{margin:0;padding:6px 0 0;font-size:10px;line-height:13px;letter-spacing:.6px;text-transform:uppercase;color:#4a5563}
+.days-planned{padding-top:0}
+.days-planned>.days-group-label{padding-top:6px}

@@ -96,7 +96,8 @@ function dayList(day, daily, planned) {
   const groups = [['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...daily, ...planned].filter(x => x.done) : []]]
     .filter(([, list]) => list.length);
   if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length ? 'All done' : 'Nothing planned'}</span></div>`;
-  return groups.map(([kind, list]) => `<div class="days-group days-${kind}">${list.map(x => todayRow(x, day)).join('')}</div>`).join('');
+  const labels = { daily: 'Daily tasks', planned: 'Planned tasks', done: 'Completed tasks' };
+  return groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => todayRow(x, day)).join('')}</div>`).join('');
 }
 function plannedItems(day) {
   return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true }));
