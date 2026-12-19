@@ -20,7 +20,7 @@ S1 PHONE TEST (2026-12-18)
 - Her ask (2026-12-18 20:37): an 'All bought' reset on Restock that clears the whole To buy list in one tap, with Undo (since the meal hand-off in D9 is one-way, she shops from the meal list and clears Restock in one go). Build with the item 1 fix.
 - Item 3: passed, except the phone keyboard covers the bottom half of the Edit supply dialog (Save and Delete hidden). Fix after the checklist for every dialog with a text box (check the task and group editors too, and how Meal Rotation keeps dialogs above the keyboard).
 - Item 4: passed.
-- Fixed together in v19: a switch left of each supply name (on = on To buy) replaces the buttons; All bought next to the To buy heading with one Undo (v20: a tick-all icon left of the To buy heading, above the tick boxes, her pick); every form dialog fits above the keyboard (copied from Meal Rotation's recipe import pop-up).
+- Fixed together in v19: a switch left of each supply name (on = on To buy) replaces the buttons; All bought next to the To buy heading with one Undo (v20: a tick-all icon left of the To buy heading, her pick; v21: the heading is replaced by a 'Reset all' row, since the icon beside small caps read as a label); every form dialog fits above the keyboard (copied from Meal Rotation's recipe import pop-up).
 
 O1 PHONE TEST (2026-12-18): 5 of 5 passed (after cutting 2 redundant items).
 - Items 4 and 5: app and test icons' arrow ring didn't match Meal Rotation's. Fixed in v2: icons now made from Meal Rotation's own icon images (scripts/make_icons.py), fork and spoon swapped for a check. Awaiting her look on the phone.
