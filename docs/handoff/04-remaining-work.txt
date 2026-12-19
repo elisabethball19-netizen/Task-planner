@@ -22,6 +22,10 @@ S6 Quick add (her ask 2026-12-19 07:27 PT): a + at the bottom right on every scr
 S7 Search tasks (same message): a search box on All tasks, matching task and group names as she types. Built v39.
 O14 Weekdays in the task editor (same message): 'On which days?' chips Mon-Sun for Every day and When it's its turn tasks (task.days); Every day tasks only show on picked days, rhythm tasks only land on them (frequent turns move to the nearest picked day). Built v39.
 S8 Tasks page tabs look like Meal Rotation's Breakfast / Lunch / Dinner folder tabs (her ask 2026-12-19 07:30 PT). Built v39.
+
+FEEDBACK ON v34-v39 (2026-12-19 morning, collecting; fix together when she's done)
+- S9 Trip and Company prep lists (screenshots 09:11 PT): show like Meal Rotation's recipe editor To-dos: a list of rows ('name · N days before'), each row tappable to edit one item, a + beside the heading to add one item at a time; no wall of inputs. Applies to the trip/company dialog summary and the prep list dialog.
+- S10 Section headers in these dialogs (Kind, From, To, Before each trip, Prep tasks) match the meal editor's header size and weight (Notes, To-dos, Tags).
 S3 Load her notebook tasks (2026-12-18, hold: she first adds a few by hand to test how intuitive it is): about 40 tasks (set days, every day, spread, monthly, every 6 months, back-burner one-time group), list kept in project memory, not here (names are private, repo is public). Route: she sends a backup, Claude merges the tasks into a copy, she restores it.
 S1 Restock (go 2026-12-18): Restock List screen with a To buy list (tick box rows, a tap anywhere ticks it bought, Undo toast; first marked first) and All supplies A to Z (tap a name to edit or delete; Running low / On the list button); first-run card with 13 common supplies or Add my own; duplicate names refused. Built v18 (tests/restock_check.js); phone test 4 of 4 done; fixes v19-v22 phone-confirmed 2026-12-18 (switch, Reset all button, dialogs above keyboard).
 S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source list, named colors in styles.css); copy more icons as later screens need them.
