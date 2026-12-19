@@ -290,3 +290,5 @@ input.preference-switch:checked::after{left:17px}
 /* Completed group: one quiet grey band (her ask 2026-12-18), planned tints dropped inside it */
 .days-done{background:var(--done-bg)}
 .days-done .days-task.planned{background:transparent}
+/* v14 (her ask 2026-12-18): no colour on task rows; groups are told apart by their small heading and a thin line */
+.days-task.planned,.days-task-actions[class*=day-tint-],.days-group[class*=day-tint-],.days-done{background:transparent}

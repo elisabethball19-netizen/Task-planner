@@ -42,4 +42,4 @@ RULES
 32. Explanatory hints in dialogs are closable tips like Meal Rotation's: a small X hides them and an (i) in the dialog corner brings them back. [her v5 check 2026-12-18]
 33. Field labels ask plain questions in her words ("How long does it take you?", "When should it be scheduled?"), not one-word data names. [her v5 check 2026-12-18]
 34. On Today, anything that can be done gets a tick box beside its name, level with the first line when the name wraps (Meal Rotation's checkbox: 2px #444 border, drawn check, struck-through grey when done); no opening a menu just to mark done. This Week has no tick boxes (Done sits in the task's menu). [her O4 phone test and v9 look, 2026-12-18]
-35. Tell kinds of rows apart by colour and a thin divider, not by label columns that cost width (planned = lighter tint of the day colour, like Meal Rotation's sides). [her idea 2026-12-18]
+35. Tell kinds of rows apart with a small heading and a thin divider, not label columns that cost width and not background colours (tints looked busy and clashed with the day colours). Day colour stays on the date chip only. [her Today looks 2026-12-18]

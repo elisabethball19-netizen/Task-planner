@@ -175,7 +175,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.textContent('.days-open .days-chip') === 'Wed16', `${T}: the Today card has a Wednesday chip`);
     const todayPlanned = await p.locator('.days-card[data-day="2"] .days-planned .days-task.planned').count();
     ok(await p.locator('.days-tab').count() === 0 && (await p.locator('.days-card[data-day="2"] .days-group-label').allTextContents()).join('|') === 'Daily tasks|Planned tasks', `${T}: small Daily tasks / Planned tasks headings, no label column`);
-    ok(await p.locator('.days-card[data-day="2"] .days-planned .days-task.day-tint-2').count() === todayPlanned && await p.locator('.days-daily .days-task.planned').count() === 0, `${T}: planned tasks are tinted with the day's colour, Every day ones are not`);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.days-group, .days-task')].every(el => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)')), `${T}: no colour behind task rows or groups`);
     ok(todayPlanned === await p.evaluate(() => dayEntries(appData, 2).length), `${T}: Today's Planned row matches the week (${todayPlanned})`);
     await p.click('.days-collapsible >> nth=0'); ok(await p.locator('.days-collapsible[open]').count() === 1, `${T}: a later day opens`);
     await p.click('.days-collapsible >> nth=0 >> summary');

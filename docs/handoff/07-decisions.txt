@@ -1,4 +1,5 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 Today rows have no background colours: groups are separated by small headings (Daily, Planned, Completed tasks) and a thin line. WHY: tints felt busy and the completed grey was too close to Saturday's colour.
 2026-12-18 Today cards have no row labels: Every day tasks plain, planned tasks on a lighter tint of the day colour, a thin line between groups; done-to-bottom puts all done tasks in one Completed group at the very bottom. WHY: the labels took a quarter of the width; her colour idea.
 2026-12-18 Today is the clean view she works from (tick boxes, eye to hide done, optional 'done to the bottom' in Settings > Today); This Week is her task manager (no tick boxes, Done in the task menu). WHY: her v9 look.
 2026-12-18 Today looks like Meal Rotation's Menu page (Today and Tomorrow cards, weekday chip, label column, rest of the week closed); tick boxes mark done; 'Move to another day' is 'Reschedule'. WHY: her O4 phone test.
