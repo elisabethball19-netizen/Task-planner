@@ -76,6 +76,8 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   let left = budget * (7 - startDay) / 7 - keep.filter(e => !e.skipped && e.day >= startDay).reduce((n, e) => n + minutesOf(e), 0);
   const load = Array(7).fill(0);
   keep.forEach(e => { if (!e.skipped) load[e.day] += minutesOf(e); });
+  // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
+  for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d)); load[d] += b === Infinity ? 1e9 : b; }
   const chosen = [];
   const candidates = planCandidates(data, weekStart, startDay).filter(c => !kept.has(`${c.task.id}:${c.partId}`))
     .map((c, i) => ({ ...c, i }))

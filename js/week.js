@@ -40,6 +40,13 @@ function entryLine(entry) {
   if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done']]) : actionButtons([['done', 'check', 'Done'], ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
+// O11: a reminder or busy day on This Week's card; a tap opens it in the Plan ahead editor.
+function eventLine(item) {
+  const e = item.event;
+  return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="edit-event" data-event-id="${e.id}">
+    <span class="plan-task-group">${item.busy ? 'Busy' : 'Reminder'}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(e.name)}</span>
+    ${item.busy ? `<span class="plan-task-minutes">${escapeHtml(busyText(e))}</span>` : ''}</button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
+}
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week']];
 function actionButtons(list) {
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}">${icon(ic)}<span>${text}</span></button>`).join('');
@@ -56,14 +63,15 @@ function dayCard(day, today) {
     const done = entries.filter(e => e.done).map(e => entryName(appData, e));
     return `<section class="${cls}" data-day="${day}">${head}<div class="day-tasks"><p class="past-day-line">${done.length ? `${icon('check')}${escapeHtml(done.join(', '))}` : '<span class="day-empty">—</span>'}</p></div></section>`;
   }
-  const lines = entries.map(entryLine).join('');
-  return `<section class="${cls}" data-day="${day}">${head}<div class="day-tasks">${lines || '<p class="day-empty">Nothing planned</p>'}</div></section>`;
+  const lines = entries.map(entryLine).join(''), events = calendarItemsFor(appData, date, today).filter(x => x.date === date).map(eventLine).join('');
+  return `<section class="${cls}" data-day="${day}">${head}<div class="day-tasks">${events}${lines || (events ? '' : '<p class="day-empty">Nothing planned</p>')}</div></section>`;
 }
 
 function renderWeek(main) {
   refreshWeek();
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">This Week’s Tasks</h2>
-    ${appData.week ? `<button type="button" class="iconbtn" data-action="replan" title="Re-plan the days left" aria-label="Re-plan the days left">${icon('shuffle')}</button>` : ''}</div>`;
+    ${appData.week ? `<button type="button" class="iconbtn" data-action="replan" title="Re-plan the days left" aria-label="Re-plan the days left">${icon('shuffle')}</button>` : ''}
+    <button type="button" class="iconbtn" data-action="plan-ahead" title="Plan ahead" aria-label="Plan ahead">${icon('week')}</button></div>`;
   if (!appData.week) { main.innerHTML = head + (needsWelcome() ? welcomeCard() : '<p class="empty-note">Nothing planned yet. Add tasks in Tasks.</p>'); return; }
   const today = todayString(), nudge = appData.week.nudge;
   const bar = `<div class="week-bar"><span class="week-planned">${plannedText(plannedMinutes(appData))}</span>
@@ -81,6 +89,8 @@ function dayChip(date) {
 }
 function todayRow(item, day) {
   const { key, name, done, minutes, actions: withActions, planned } = item;
+  // O11: a busy day is a plain line (nothing to tick); a tap opens it.
+  if (item.busy) return `<div class="days-task days-busy" data-line="${escapeHtml(key)}"><button type="button" class="days-task-hit days-busy-hit" data-action="edit-event" data-event-id="${item.eventId}"><span class="days-busy-icon">${icon('week')}</span><span class="days-task-name">${escapeHtml(name)}</span><span class="days-task-min">${escapeHtml(item.busyText)}</span></button><span class="days-task-more-space" aria-hidden="true"></span></div>`;
   const isOpen = withActions && openEntry === key && !done, safe = escapeHtml(name);
   // Planned tasks sit on a lighter tint of the day's colour (like the sides on Meal Rotation's week page).
   // The whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
@@ -107,13 +117,19 @@ function setMealTick(id, done) {
   if (!writeMealTicks(ticks)) showAppMessage('That tick could not be saved.');
   renderView();
 }
-function dayList(day, daily, planned, meal = []) {
+// O11: reminders (tick rows, key r:<eventId>|<its day>) and busy days (plain lines) for one day card.
+function calendarItems(date, today) {
+  return calendarItemsFor(appData, date, today).map(x => x.busy
+    ? { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false }
+    : { key: `r:${x.event.id}|${x.date}`, name: x.date < today ? `${x.event.name} (${eventDateText(x.date, today)})` : x.event.name, done: x.done, minutes: null, actions: false, planned: false });
+}
+function dayList(day, daily, planned, meal = [], calendar = []) {
   const hide = appStorage.read(HIDE_DONE_KEY, false), bottom = appData.settings.doneToBottom;
   const keep = list => list.filter(x => !(hide && x.done) && !(bottom && x.done));
-  const groups = [['meal', keep(meal)], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...meal, ...daily, ...planned].filter(x => x.done) : []]]
+  const groups = [['calendar', keep(calendar)], ['meal', keep(meal)], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...calendar, ...meal, ...daily, ...planned].filter(x => x.done) : []]]
     .filter(([, list]) => list.length);
-  if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length || meal.length ? 'All done' : 'Nothing planned'}</span></div>`;
-  const labels = { daily: 'Daily tasks', meal: 'Meal prep', planned: 'Planned tasks', done: 'Completed tasks' };
+  if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length || meal.length || calendar.length ? 'All done' : 'Nothing planned'}</span></div>`;
+  const labels = { calendar: 'Calendar', daily: 'Daily tasks', meal: 'Meal prep', planned: 'Planned tasks', done: 'Completed tasks' };
   return groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => todayRow(x, day)).join('')}</div>`).join('');
 }
 function plannedItems(day) {
@@ -141,16 +157,16 @@ function renderToday(main) {
     return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
-  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)])}</section>`;
+  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today))}</section>`;
   const tomorrow = addDays(today, 1);
-  html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow), meals(tomorrow))}</section>`;
+  html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow), meals(tomorrow), calendarItems(tomorrow, today))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);
   html += '<p class="days-label">Next five days</p>';
   for (let k = 2; k < 7; k++) {
-    const date = addDays(today, k), items = itemsFor(date), mealList = meals(date), names = [...mealList, ...items].filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
+    const date = addDays(today, k), items = itemsFor(date), mealList = meals(date), cal = calendarItems(date, today), names = [...cal, ...mealList, ...items].filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
     if (nextWeek(date) && !nextWeek(addDays(date, -1))) html += '<p class="days-label days-label-sub">Next week (not planned yet)</p>';
     const isOpen = open.has(date), day = daysBetween(appData.week.weekStart, date);
-    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span><span class="days-name days-open-name">${WEEKDAYS[weekdayOf(date)]}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items, mealList)}</details>`;
+    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span><span class="days-name days-open-name">${WEEKDAYS[weekdayOf(date)]}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items, mealList, cal)}</details>`;
   }
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
   main.querySelectorAll('.days-collapsible').forEach(card => card.addEventListener('toggle', () => {
@@ -326,6 +342,7 @@ function handleWeekChange(event) {
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
   if (kind === 'p') { if (box.checked) previewDone(...id.split(':')); return true; }
   if (kind === 'm') { setMealTick(id, box.checked); return true; }
+  if (kind === 'r') { setReminderDone(id, box.checked); return true; }
   if (box.checked) kind === 'd' ? everyDayDone(id) : entryDone(id);
   else kind === 'd' ? everyDayNotDone(id) : entryNotDone(id);
   return true;
@@ -345,6 +362,8 @@ function handleWeekClick(event) {
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;
     case 'replan': replan(); break;
+    case 'plan-ahead': openPlanAhead(); break;
+    case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e) openEventDialog(e); break; }
     default: return false;
   }
   return true;

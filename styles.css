@@ -337,3 +337,28 @@ details.days-collapsible[open]>summary .days-summary{display:none}
 details.days-collapsible[open]>summary .days-open-name{display:block}
 /* Version number, top right in line with the icons (her ask 2026-12-18) */
 .app-version{margin-left:auto;align-self:center;font-size:12px;color:#777;user-select:none}
+/* O11 Plan ahead: month calendar copied from Meal Rotation's plan date pop-up (.plan-ahead-cal-*, styles.css v847) */
+.cal-head{display:flex;align-items:center;justify-content:space-between}
+.cal-head strong{font-size:15px}
+.cal-head .iconbtn{color:#444}
+.cal-head .iconbtn:disabled{color:#c3c9d0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-dow{font-size:11px;color:#8a939e;padding:2px 0}
+.cal-day{min-height:36px;border:0;border-radius:999px;background:transparent;color:#242424;font-size:14px;padding:0}
+.cal-day:disabled{color:#c3c9d0}
+.cal-day.is-today{box-shadow:inset 0 0 0 1px #9aa8b8}
+.cal-day.has-event{text-decoration:underline;text-decoration-color:#74a28b;text-decoration-thickness:2px;text-underline-offset:3px}
+.cal-day[aria-pressed=true]{background:var(--sage-active);color:#fff;font-weight:600}
+.cal-section{display:flex;flex-direction:column;margin-top:6px;border-top:1px solid #ececec}
+.cal-section:empty{display:none}
+.cal-event{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:7px 0;border:0;border-bottom:1px solid #eef1f4;background:transparent;color:inherit;font:inherit;text-align:left}
+.cal-event-date{font-size:12px;color:var(--text-secondary)}
+.cal-event-name{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.cal-event-tag{font-size:12px;color:var(--text-secondary)}
+.cal-none{margin:4px 0;font-size:14px;color:#999}
+.quick-choices{display:flex;flex-wrap:wrap;gap:6px}
+/* Calendar lines on the day cards: This Week (no chevron, same space kept) and Today (busy days have no tick box) */
+.plan-task-toggle-space{flex:0 0 44px}
+.days-busy-hit{border:0;background:transparent;padding:0;color:inherit;font:inherit;text-align:left}
+.days-busy-icon{flex:0 0 22px;height:22px;margin-top:5px;color:#555}
+.days-busy-icon svg{display:block;width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}

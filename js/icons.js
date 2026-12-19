@@ -14,6 +14,7 @@
    doneEarlier                 - a filled tick box (her ask 2026-12-18), drawn to match Meal Rotation's checkbox
    show                        - Meal Rotation's hide (eye) without its slash, same stroke style (Today: show done tasks)
    chevronRight                - Settings sub-arrow (left-side nested toggle)
+   chevronLeft                 - the same arrow turned round (Plan ahead: previous month, like Meal Rotation's 'left')
    resume                      - new: a play triangle in the same stroke style (Meal Rotation has none) */
 const ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',
@@ -38,6 +39,7 @@ const ICONS = {
   shuffle: '<path d="M3 6h3c4 0 6.5 12 11 12h4M3 18h3c4 0 6.5-12 11-12h4M18.5 3.5 21 6l-2.5 2.5M18.5 15.5 21 18l-2.5 2.5"/>',
   show: '<path d="M2.5 12c1-2 4.5-6 9.5-6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6s-8.5-4-9.5-6z"/><circle cx="12" cy="12" r="3"/>',
   doneEarlier: '<rect x="4" y="4" width="16" height="16" rx="3.5" fill="currentColor" stroke="currentColor"/><path d="M8 12.3l2.8 2.8 5.4-5.8" stroke="#fff" stroke-width="2.2"/>',
-  chevronRight: '<path d="m9 6 6 6-6 6"/>'
+  chevronRight: '<path d="m9 6 6 6-6 6"/>',
+  chevronLeft: '<path d="m15 6-6 6 6 6"/>'
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }
