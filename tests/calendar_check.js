@@ -237,6 +237,15 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.evaluate(() => commitChange('Delete plan', d => { d.events = d.events.filter(e => e.id !== 'tt'); }));
     await p.click('#bottomNav [data-view=week]');
     await p.screenshot({ path: `${shots}/${T}-o12-week-360.png`, fullPage: true });
+    // Daily tasks card under the week (her ask 2026-12-19)
+    ok((await p.locator('.daily-card .daily-card-name').allTextContents()).join() === (await p.evaluate(() => everyDayTasks(appData, '2026-12-16').map(t => t.name).join())) && await p.locator('.day-cards + .daily-card').count() === 1, `${T}: This Week ends with the Daily tasks card listing every daily task`);
+    await p.locator('.daily-card-row').first().click();
+    ok(await top().getAttribute('aria-label') === 'Edit task', `${T}: a daily task opens from the card`);
+    await top().locator('[aria-label=Cancel]').click();
+    await p.click('[data-action=add-daily]');
+    ok(await top().getAttribute('aria-label') === 'New task' && await top().locator('input[name=kind][value=always]').isChecked(), `${T}: + on the card starts a new Every day task`);
+    await top().locator('[aria-label=Cancel]').click();
+    await p.locator('.daily-card').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-daily-card-360.png` });
     // Saved under the app's own key and in the backup's data
     ok(await p.evaluate(() => JSON.parse(appStorage.read ? localStorage.getItem(STORAGE_PREFIX + 'data') : '{}').events.length) === 3, `${T}: events are saved with the rest of the data`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll`);

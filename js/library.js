@@ -129,8 +129,8 @@ function openGroupDialog(group = null) {
   });
 }
 
-function openTaskDialog(task = null, groupId = null) {
-  const draft = clone(task || makeTask({ groupId }));
+function openTaskDialog(task = null, groupId = null, preset = {}) {
+  const draft = clone(task || makeTask({ groupId, ...preset }));
   let readForm = null;
   const dialog = openFormDialog({
     title: task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',

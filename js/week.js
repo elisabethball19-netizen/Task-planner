@@ -77,7 +77,17 @@ function renderWeek(main) {
   const today = todayString(), nudge = appData.week.nudge;
   const bar = `<div class="week-bar"><span class="week-planned">${plannedText(plannedMinutes(appData))}</span>
     <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
-  main.innerHTML = head + bar + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>`;
+  main.innerHTML = head + bar + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+}
+/* Her ask 2026-12-19: the Every day tasks listed under the week, like the Other meals card at the bottom of
+   Meal Rotation's week page (.extra-meals-card: soft green card, bold title with +, rows split by thin lines).
+   A tap on a row opens the task; + adds a new Every day task. */
+function dailyTasksCard(today) {
+  const tasks = everyDayTasks(appData, today);
+  const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}</span><span class="plan-task-minutes">${taskMinutes(t)} min</span></button>`).join('');
+  return `<section class="daily-card" aria-label="Daily tasks"><div class="daily-card-head"><strong>Daily tasks</strong>
+    <button type="button" class="iconbtn" data-action="add-daily" title="Add a daily task" aria-label="Add a daily task">${icon('plus')}</button></div>
+    ${rows || '<p class="daily-card-empty">No daily tasks yet.</p>'}</section>`;
 }
 
 /* Today, laid out like Meal Rotation's Menu page (.days-card): a Today card and a Tomorrow card with a
@@ -367,6 +377,8 @@ function handleWeekClick(event) {
     case 'nudge': setNudge(button.dataset.nudge); break;
     case 'replan': replan(); break;
     case 'plan-ahead': openPlanAhead(); break;
+    case 'edit-daily': { const t = findTask(button.dataset.taskId); if (t) openTaskDialog(t); break; }
+    case 'add-daily': openTaskDialog(null, null, { kind: 'always', every: 1, unit: 'day' }); break;
     case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e) openEventDialog(e); break; }
     default: return false;
   }
