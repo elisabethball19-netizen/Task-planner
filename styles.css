@@ -366,11 +366,6 @@ details.days-collapsible[open]>summary .days-open-name{display:block}
 .cal-dates{display:flex;flex-direction:column;gap:12px}
 .kind-choices{display:grid;grid-template-columns:1fr 1fr}
 .prep-list{gap:10px}
-.prep-row{display:flex;flex-direction:column;gap:4px;padding-bottom:8px;border-bottom:1px solid #eef1f4}
-.prep-row-numbers{display:flex;align-items:center;gap:6px}
-.prep-row-numbers .field-number{width:54px;flex:0 0 54px}
-.prep-row-numbers .field-word{white-space:nowrap}
-.prep-row-numbers .iconbtn{margin-left:auto;flex:0 0 40px;width:40px;height:40px;color:#444}
 .keep-list{display:flex;flex-direction:column}
 .keep-note{color:var(--text-secondary);font-size:calc(12px * var(--text-factor,1));margin-left:4px}
 .cover-text{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.4}
@@ -451,3 +446,25 @@ body:has(.form-dialog) #selectionBar{visibility:hidden}
 body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has(#settingsPanel:not([hidden])) .quick-add-fab{display:none}
 #view{padding-bottom:60px}
 .tl-search{width:100%;box-sizing:border-box;margin:0 0 8px}
+
+/* Plan ahead dialogs, feedback 2026-12-19 (S9-S14, O15). Section headers match Meal Rotation's recipe editor
+   (Notes, To-dos, Tags: 17px, 600, #242424, + at the right of the To-dos header). */
+.cal-section-head{display:flex;align-items:center;justify-content:space-between;min-height:36px;margin-top:6px}
+.cal-section-title{font-size:calc(17px * var(--text-factor,1));font-weight:600;color:#242424}
+.cal-head-add{width:40px;height:40px;margin-right:-6px;color:#444}
+.cal-dialog>.cal-dates .field,.cal-dialog>.field{gap:6px}
+/* Prep tasks as Meal Rotation's To-do lines: plain text rows, a tap edits one */
+.prep-lines{display:flex;flex-direction:column}
+.prep-line{display:block;width:100%;min-height:40px;padding:8px 0 8px 14px;border:0;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));line-height:1.35;color:#333;cursor:pointer;overflow-wrap:anywhere}
+.prep-numbers{display:flex;align-items:center;gap:10px}
+.text-link{align-self:flex-start;min-height:40px;padding:4px 0;border:0;background:none;font:inherit;font-size:calc(14px * var(--text-factor,1));color:#3a424b;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cal-ends{display:flex;align-items:center;gap:12px;margin-top:4px}
+/* How busy: Meal Rotation's Scale row (equal buttons, picked one green) and an Other box with unit buttons like its Edit to-do */
+.busy-grid{display:flex;gap:6px}
+.busy-option{flex:1 1 0;min-width:0;min-height:44px;padding:8px 0;border:1px solid #d3d9df;border-radius:7px;background:#f1f1f1;color:#242424;font:inherit;font-size:calc(15px * var(--text-factor,1));text-align:center;cursor:pointer}
+.busy-option[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c}
+.busy-other{display:flex;align-items:center;gap:10px;margin-top:6px}
+.busy-other .field-number{width:72px;flex:0 0 72px}
+.segmented{display:flex;gap:3px;padding:2px}
+.segmented button{min-height:38px;padding:6px 10px;border:1px solid #e2e2e2;border-radius:5px;background:#fafafa;color:#626262;font:inherit;font-size:calc(14px * var(--text-factor,1));font-weight:400}
+.segmented button[aria-pressed=true]{background:#fff;border-color:#aaa;box-shadow:0 1px 3px #0002;color:#242424;font-weight:600}

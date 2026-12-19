@@ -52,3 +52,7 @@ RULES
 42. A closed day card's summary wraps to two lines; an open day card's header shows the weekday, not the summary again. [her O10 phone test 2026-12-18]
 43. The app's version number shows small and grey at the top right, in line with the top icons, as in Meal Rotation. [her ask 2026-12-18]
 44. Switching between views of one page (Groups / All tasks / To-do lists) uses folder tabs like Meal Rotation's meal tabs, not Busy week-style buttons. Source: her note 2026-12-19.
+45. A list inside an editor (prep tasks and the like) shows as plain text lines like Meal Rotation's recipe To-dos: tap a line to edit it in a small window, a + by the section header adds one at a time; never a wall of inputs. [her note 2026-12-19, S9]
+46. Section headers in editors match Meal Rotation's recipe editor headers (Notes, To-dos, Tags): 17px, semibold, #242424. [her note 2026-12-19, S10]
+47. A long list of choices shows only the few likeliest (picked ones first) with a 'See all' text link that opens the rest in a pop-up. [her note 2026-12-19, S11]
+48. Every explanatory tip in a dialog is closable. [her note 2026-12-19, S12]

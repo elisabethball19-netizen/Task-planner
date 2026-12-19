@@ -138,7 +138,7 @@ function setMealTick(id, done) {
 // O11: reminders (tick rows, key r:<eventId>|<its day>) and busy days (plain lines) for one day card.
 function calendarItems(date, today) {
   return calendarItemsFor(appData, date, today).map(x => x.prep
-    ? { key: `q:${x.event.id}|${x.prep.id}`, name: `${x.prep.name} (${x.event.name})`, done: x.done, minutes: Number(x.prep.minutes) || null, actions: false, planned: false }
+    ? { key: `q:${x.event.id}|${x.prep.id}|${x.start}`, name: `${x.prep.name} (${x.event.name})`, done: x.done, minutes: Number(x.prep.minutes) || null, actions: false, planned: false }
     : x.busy
     ? { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false }
     : { key: `r:${x.event.id}|${x.date}`, name: x.date < today ? `${x.event.name} (${eventDateText(x.date, today)})` : x.event.name, done: x.done, minutes: null, actions: false, planned: false });

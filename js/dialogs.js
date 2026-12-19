@@ -108,7 +108,7 @@ function dismissibleTip(host, el, id) {
     const restore = document.createElement('button'); restore.type = 'button'; restore.className = 'tip-restore';
     restore.title = 'Show tips for this screen'; restore.setAttribute('aria-label', 'Show tips for this screen'); restore.hidden = true;
     restore.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
-    host._syncTips = () => { const hidden = readHiddenTips(), any = host._tips.some(t => hidden[t.id]); restore.hidden = !any; host.classList.toggle('tip-has-restore', any); };
+    host._syncTips = () => { const hidden = readHiddenTips(), any = host._tips.filter(t => host.contains(t.el)).some(t => hidden[t.id]); restore.hidden = !any; host.classList.toggle('tip-has-restore', any); };
     restore.onclick = event => {
       event.preventDefault(); event.stopPropagation();
       const hidden = readHiddenTips(); host._tips.forEach(t => { delete hidden[t.id]; t.el.classList.remove('tip-closed'); });
@@ -124,7 +124,7 @@ function dismissibleTip(host, el, id) {
     const hidden = readHiddenTips(); hidden[id] = true; appStorage.write(HIDDEN_TIPS_KEY, hidden);
     el.classList.add('tip-closed'); host._syncTips();
   };
-  el.append(x); host._tips.push({ id, el });
+  el.append(x); host._tips = host._tips.filter(t => host.contains(t.el)); host._tips.push({ id, el });
   if (readHiddenTips()[id]) el.classList.add('tip-closed');
   host._syncTips();
   return el;
