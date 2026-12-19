@@ -15,6 +15,7 @@
   --banner-border:#d5e6da;
   --banner-text:#2b4337;
   --amber:#b07808;           /* set state outline */
+  --done-bg:#eef3ef;          /* completed group, Meal Rotation's 'Other meals this week' card (.extra-meals-card) */
   /* Day card pastels, Monday to Sunday, copied from Meal Rotation's This Week's Dinners cards */
   --day-0:#d1dcea; --day-1:#d1dec0; --day-2:#f6deaa; --day-3:#e0cde4; --day-4:#edc2b3; --day-5:#c9e5dc; --day-6:#e9c5cc;
   --amber-fill:#fff3c4;      /* set state fill */
@@ -286,3 +287,6 @@ input.preference-switch:checked::after{left:17px}
 .days-group-label{margin:0;padding:6px 0 0;font-size:10px;line-height:13px;letter-spacing:.6px;text-transform:uppercase;color:#4a5563}
 .days-planned{padding-top:0}
 .days-planned>.days-group-label{padding-top:6px}
+/* Completed group: one quiet grey band (her ask 2026-12-18), planned tints dropped inside it */
+.days-done{background:var(--done-bg)}
+.days-done .days-task.planned{background:transparent}
