@@ -9,6 +9,7 @@ O3 Task library: groups she names (Weekly groups and Other groups, 'Use for week
 O4 Ranking and week (go 2026-12-18): staleness rank, learned time budget (start 2 h/week, last 4 weeks) with Busy/Light, 0.8 floor, seasonal months, steps ranked on their own; This Week day cards (spread lighter days first, Move, Not this week, undone moves to today, Re-plan); one-tap Done with Undo; Every day tasks on Today; Schedule for one-time tasks. Implemented/code-checked 2026-12-18 v8 (tests/week_check.js, 95+ checks), awaiting phone test. Starter 'Bathrooms quick clean' changed from always-shown to weekly on its turn, since 'Every day' now means daily.
 O5 Today and pocket of time: "I have a few minutes" (10/15/30/60, combine short tasks, Not now), "Earlier day" in the Undo toast, next few tasks on Today (one-tap done moved into O4).
 O7 Time a task (her idea 2026-12-18 15:44, 'at some point'): a start/stop timer on a task (for example cleaning bathrooms) so the minutes she actually took replace or update the task's minutes. Discuss before building: where the timer lives (Today, task row), whether it also marks the task done, whether it updates minutes once or averages recent times, and splittable tasks timing one part.
+O8 Week start day (her wish 2026-12-18, 'at some point'): choose which day the week starts on, like Meal Rotation's setting; plan, day cards, rank-as-of-week-end and budget weeks all follow it.
 O6 Packing lists (her request 2026-12-18 15:21): a packing task scheduled in the days before a trip, with a master packing list (every item for every kind of trip: camping, visiting family, international) to pick from for each trip, like the Meal Rotation grocery editor; each trip keeps its own list. Needs one-off tasks on a date (see D6). Idea to discuss: tag master items by trip type so picking a type preselects them.
 S1 Restock: "running low" on supplies, Restock checklist.
 S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source list, named colors in styles.css); copy more icons as later screens need them.
@@ -23,6 +24,9 @@ O3 PHONE TEST (2026-12-18)
 - Item 3: passed. She expected a task given a date to move to the bottom of Active.
 - Fixed together in v5: starter and empty-start go to Task Groups; dialog body leaves room for the scroll bar and the focus outline; app choice list for group, unit and day; months start all selected; nothing focused on open; 'Parts' renamed 'Steps' with a hint, step minutes optional; Active and Paused sorted least recently done first.
 - v5 follow-up (2 of 2 passed): she asked for closer rows in the choice list, an X on the steps hint like Meal Rotation, 'How long does it take you?' for Minutes, 'When should it be scheduled?' for When it shows, and 'Every day' for Always show it. Built v6.
+
+O4 PHONE TEST (2026-12-18)
+- Item 1 (day cards look): passed. Rename 'Move to another day' to 'Reschedule' (also the Move dialog title). Fix after the checklist.
 
 DISCUSSION
 D1 Starting capacity before there is history (for example 3 hours a week), and how many weeks to learn from.
