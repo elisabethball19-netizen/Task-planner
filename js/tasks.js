@@ -4,7 +4,8 @@
      kind ('turn' = when it's its turn, 'always' = every day (rhythm unused), 'pinned' = on a set day),
      pinnedDay (0 = Monday ... 6 = Sunday, only for 'pinned'), months ([] = all year, else 1-12),
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
-     paused (true = in Paused), changedAt }
+     days (weekdays it may be done on, 0 = Monday ... 6 = Sunday; missing or [] = any day; for 'turn' and 'always', her ask 2026-12-19),
+     dueDate (one-time tasks from Quick add: 'YYYY-MM-DD' to plan it on, or null), paused (true = in Paused), changedAt }
    Group shape: { id, name, weekly (false = Other groups: one-time tasks, rhythm fields unused), changedAt }
    A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
    part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */
@@ -60,9 +61,20 @@ function validateTask(task, groups) {
       if (timed + untimed > task.minutes) throw Error('The steps with minutes use up the whole task. Raise the task’s minutes or give every step its minutes.');
     }
   } else check(task.minutes, 'How long');
+  if (task.days !== undefined && (!Array.isArray(task.days) || task.days.some(d => !Number.isInteger(d) || d < 0 || d > 6))) throw Error('The days are not valid.');
   if (task.lastDone !== null && !isDateString(task.lastDone)) throw Error('The last-done date is not valid.');
 }
 
+// Weekdays a task may land on (all seven when none are picked). Set-day tasks use their own day.
+function taskDays(task) { return Array.isArray(task.days) && task.days.length && task.days.length < 7 ? task.days : [0, 1, 2, 3, 4, 5, 6]; }
+function allowedOn(task, weekday) { return task.kind === 'pinned' || taskDays(task).includes(weekday); }
+const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// "Mon–Sat", "Mon, Wed, Fri" or '' for every day.
+function daysText(task) {
+  const d = taskDays(task); if (d.length === 7) return '';
+  const runs = []; for (const x of [...d].sort()) { const last = runs[runs.length - 1]; if (last && x === last[1] + 1) last[1] = x; else runs.push([x, x]); }
+  return runs.map(([a, b]) => a === b ? SHORT_DAYS[a] : b === a + 1 ? `${SHORT_DAYS[a]}, ${SHORT_DAYS[b]}` : `${SHORT_DAYS[a]}–${SHORT_DAYS[b]}`).join(', ');
+}
 function taskMinutes(task) {
   if (!task.parts.length) return task.minutes;
   return task.parts.some(p => p.minutes === null) ? task.minutes : task.parts.reduce((sum, p) => sum + p.minutes, 0);
@@ -107,6 +119,7 @@ function taskSummary(task, weekly = true) {
   if (!weekly) return `${taskMinutes(task)} min`;
   const bits = [task.kind === 'always' ? 'Every day' : rhythmText(task), `${taskMinutes(task)} min`];
   if (task.kind === 'pinned') bits.push(`${WEEKDAYS[task.pinnedDay]}s`);
+  else if (daysText(task)) bits.push(daysText(task));
   const months = monthsText(task.months);
   if (months) bits.push(months);
   return bits.join(' · ');

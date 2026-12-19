@@ -34,6 +34,20 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(r.last.startsWith('Daily,Pack,A mop'), `least recently done first, never done at the top (${r.last})`);
     ok(r.group.startsWith('b dishes,c fresh,Daily,A mop'), `by group in the library's order (${r.group})`);
     ok(r.kitchen15 === 'b dishes,c fresh,Daily' && r.oneTime === 'Pack' && r.always === 'Daily' && r.paused === 'Paused one' && r.all === 6, `filters: group and time, kind, paused (${r.kitchen15})`);
+    // Weekdays (her ask 2026-12-19)
+    const w = await p.evaluate(() => {
+      const g = makeGroup('Home'), T = (name, f) => makeTask({ groupId: g.id, name, minutes: 20, ...f });
+      const d = { ...emptyData(), groups: [g], tasks: [T('Daily not Sun', { kind: 'always', every: 1, unit: 'day', days: [0, 1, 2, 3, 4, 5] }), ...Array.from({ length: 8 }, (_, i) => T('Weekend only ' + i, { days: [5, 6] })), T('Two-daily weekdays', { every: 2, unit: 'day', minutes: 5, days: [0, 1, 2, 3, 4] })] };
+      const plan = makeWeekPlan(d, '2026-12-14'), dw = { ...d, week: plan };
+      return { sun: everyDayTasks(d, '2026-12-20').length, sat: everyDayTasks(d, '2026-12-19').length,
+        weekend: plan.entries.filter(e => entryName(dw, e).startsWith('Weekend')).every(e => e.day >= 5),
+        often: plan.entries.filter(e => entryName(dw, e) === 'Two-daily weekdays').map(e => e.day).join(),
+        text: [daysText(d.tasks[0]), daysText(d.tasks[1]), daysText({ days: [0, 2, 4] }), daysText({})].join('|') };
+    });
+    ok(w.sun === 0 && w.sat === 1, 'an Every day task set to Mon–Sat is off on Sunday');
+    ok(w.weekend, 'tasks limited to weekend days are only planned on Saturday and Sunday');
+    ok(w.often.split(',').every(x => Number(x) <= 4) && new Set(w.often.split(',')).size === w.often.split(',').length, `frequent tasks keep to their days, never twice on one day (${w.often})`);
+    ok(w.text === 'Mon–Sat|Sat, Sun|Mon, Wed, Fri|', `days read as short text (${w.text})`);
   }
   for (const page of ['index.html', 'test.html']) {
     const T = page.replace('.html', '');
@@ -131,8 +145,54 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => appData.tasks.length) === before - 1 && await p.evaluate(() => appData.todoLists[0].taskIds.length) === 2, `${T}: Delete removes the task and takes it off lists`);
     await p.click('#undo'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.tasks.length) === before && await p.evaluate(() => appData.todoLists[0].taskIds.length) === 3, `${T}: Undo brings it back on its list`);
+    // Search
+    await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]');
+    await p.fill('.tl-search', 'towel');
+    ok((await p.locator('.tl-title').allTextContents()).join() === 'Change towels' && await p.evaluate(() => document.activeElement?.classList.contains('tl-search')), `${T}: search narrows the list as she types, keyboard stays`);
+    await p.fill('.tl-search', 'kitchen');
+    ok(await p.locator('.tl-row').count() > 1, `${T}: search also matches the group name`);
+    await p.fill('.tl-search', '');
+    // Weekdays in the editor
+    await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
+    ok(await top().locator('[data-weekday]').count() === 7 && (await top().locator('[data-weekdays-note]').textContent()) === '(any day)', `${T}: the editor shows the seven days, all on`);
+    await top().locator('[data-weekday="6"]').click();
+    await p.screenshot({ path: `${shots}/${T}-editor-weekdays-360.png` });
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(JSON.stringify(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dishes and kitchen reset').days)) === '[0,1,2,3,4,5]' && (await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).textContent()).includes('Every day'), `${T}: Mon–Sat saves on a daily task`);
+    await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
+    for (let i = 0; i < 6; i++) await top().locator(`[data-weekday="${i}"]`).click();
+    await top().locator('[aria-label=Save]').click();
+    ok((await top().locator('.form-dialog-error').textContent()) === 'Pick at least one day.', `${T}: at least one day is needed`);
+    await top().locator('[aria-label=Cancel]').click();
+    // Quick add from any page
+    await p.click('#bottomNav [data-view=today]');
+    ok(await p.locator('#quickAdd').isVisible(), `${T}: Quick add shows on Today`);
+    await p.click('#quickAdd');
+    ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-when=today]').getAttribute('aria-pressed') === 'true', `${T}: Quick add opens with Today picked`);
+    ok(!(await p.locator('#quickAdd').isVisible()), `${T}: the + hides behind the dialog`);
+    await top().locator('[aria-label="Add task"]').click();
+    ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a name is needed`);
+    await top().locator('[data-field=name]').fill('Return the library books');
+    await p.screenshot({ path: `${shots}/${T}-quickadd-360.png` });
+    await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
+    ok(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Return the library books' }).count() === 1 && (await p.textContent('.undo-toast')).includes('today'), `${T}: a quick task for today lands on Today`);
+    const qa = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Return the library books'), g = appData.groups.find(x => x.id === t.groupId); return `${g.name}/${isWeeklyGroup(g)}/${t.dueDate}`; });
+    ok(qa === 'Trips and projects/false/2026-12-16', `${T}: it goes in the one-time group with its date (${qa})`);
+    await p.click('#undo'); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => !appData.tasks.some(x => x.name === 'Return the library books')), `${T}: one Undo takes it back`);
+    // A later date: planned when that week comes
+    await p.click('#bottomNav [data-view=week]'); await p.click('#quickAdd');
+    await top().locator('[data-field=name]').fill('Renew passports'); await top().locator('[data-when=date]').click();
+    await top().locator('[data-cal=next]').click(); await top().locator('.cal-day[data-date="2027-01-06"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('[data-when=date]').textContent()) === 'Wed, Jan 6, 2027', `${T}: a picked date shows on its button`);
+    await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
+    const later = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Renew passports'); const w = makeWeekPlan(appData, '2027-01-04'); return [appData.week.entries.some(e => e.taskId === t.id), w.entries.filter(e => e.taskId === t.id).map(e => e.day + ':' + e.oneTime).join()]; });
+    ok(later[0] === false && later[1] === '2:true', `${T}: a later date isn't on this week, and lands on its day when that week is planned (${later})`);
+    await p.click('[data-tab=all]').catch(() => {});
     // Bar goes away on other screens
-    await row('Change towels').locator('.tl-check').check(); await p.click('#bottomNav [data-view=today]');
+    await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]'); await row('Change towels').locator('.tl-check').check();
+    ok(!(await p.locator('#quickAdd').isVisible()), `${T}: the + steps aside while the bar is up`);
+    await p.click('#bottomNav [data-view=today]');
     ok(await p.locator('#selectionBar').count() === 0, `${T}: the bar only shows on All tasks`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);

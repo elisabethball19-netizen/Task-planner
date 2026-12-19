@@ -96,8 +96,13 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const times = r < 7 ? Math.max(1, Math.floor((7 - startDay) / r)) : 1;
     if (c.minutes * times > left) continue;
     // O12: a turn that falls on a trip day is left out.
-    const days = Array.from({ length: times }, (_, k) => times > 1 ? Math.min(6, startDay + Math.round(k * r)) : null)
-      .filter(day => day === null || !isTripDay(data, addDays(weekStart, day)));
+    // Her ask 2026-12-19: only on the weekdays the task allows (each turn moves to the nearest allowed day, never twice on one day).
+    const ok = day => !isTripDay(data, addDays(weekStart, day)) && allowedOn(c.task, weekdayOf(addDays(weekStart, day)));
+    const open = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= startDay && ok(d));
+    if (!open.length) continue;
+    const days = times > 1
+      ? [...new Set(Array.from({ length: times }, (_, k) => Math.min(6, startDay + Math.round(k * r))).map(day => open.reduce((best, d) => Math.abs(d - day) < Math.abs(best - day) ? d : best, open[0])))]
+      : [null];
     for (const day of days) chosen.push({ c, day });
     left -= c.minutes * days.length;
   }
@@ -105,14 +110,22 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   const floating = chosen.filter(x => x.day === null).sort((a, b) => b.c.minutes - a.c.minutes);
   chosen.filter(x => x.day !== null && x.c.task.kind !== 'pinned').forEach(x => { load[x.day] += x.c.minutes; });
   for (const x of floating) {
-    let best = startDay;
-    for (let d = startDay; d < 7; d++) if (load[d] < load[best]) best = d;
+    let best = -1;
+    for (let d = startDay; d < 7; d++) if (allowedOn(x.c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || load[d] < load[best])) best = d;
+    if (best < 0) { x.day = -1; continue; }
     x.day = best; load[best] += x.c.minutes;
   }
   // O12: when every day left is a trip day, nothing floats onto them.
   const tripDay = new Set([0, 1, 2, 3, 4, 5, 6].filter(d => isTripDay(data, addDays(weekStart, d))));
   for (const x of floating) if (tripDay.has(x.day)) x.day = -1;
-  return chosen.filter(x => x.day !== -1).map(x => newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day }));
+  // Quick add one-time tasks with a date in this week go on that day (her ask 2026-12-19).
+  const planned = new Set(keep.map(e => e.taskId));
+  for (const t of data.tasks) {
+    if (t.paused || !t.dueDate || t.lastDone || planned.has(t.id) || isWeeklyGroup(data.groups.find(g => g.id === t.groupId))) continue;
+    const day = daysBetween(weekStart, t.dueDate);
+    if (day >= startDay && day <= 6) chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: true });
+  }
+  return chosen.filter(x => x.day !== -1).map(x => newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: !!x.oneTime }));
 }
 
 function makeWeekPlan(data, today, nudge = null) {
@@ -238,7 +251,7 @@ function plannedMinutes(data) { return (data.week?.entries || []).filter(e => !e
 // Every day tasks for Today, with whether each is done today.
 function everyDayTasks(data, today) {
   const month = parseDate(today).getMonth() + 1, groups = new Map(data.groups.map(g => [g.id, g]));
-  return data.tasks.filter(t => !t.paused && isEveryDayTask(t) && isWeeklyGroup(groups.get(t.groupId)) && taskActiveIn(t, [month]));
+  return data.tasks.filter(t => !t.paused && isEveryDayTask(t) && isWeeklyGroup(groups.get(t.groupId)) && taskActiveIn(t, [month]) && allowedOn(t, weekdayOf(today)));
 }
 
 // "About 2 hours planned", calm and rounded.

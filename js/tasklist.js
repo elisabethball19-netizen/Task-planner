@@ -23,7 +23,9 @@ function upNextRank(data, task, today) {
 }
 function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
   const v = { ...TASK_LIST_DEFAULTS, ...view }, groups = new Map(data.groups.map((g, i) => [g.id, { g, i }]));
-  const rows = data.tasks.filter(t => (v.status === 'all' || (v.status === 'paused') === !!t.paused)
+  const q = String(v.q || '').trim().toLowerCase();
+  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || (groups.get(t.groupId)?.g.name || '').toLowerCase().includes(q))
+    && (v.status === 'all' || (v.status === 'paused') === !!t.paused)
     && (v.group === 'all' || t.groupId === v.group)
     && (v.time === 'any' || taskMinutes(t) <= Number(v.time))
     && (v.kind === 'all' || taskKindKey(data, t) === v.kind));
@@ -63,16 +65,18 @@ function unmarkTaskDone(d, logIds) {
 /* ---------- screens ---------- */
 const TASK_LIST_VIEW_KEY = 'ui:taskListView', LIBRARY_TAB_KEY = 'ui:libraryTab';
 const taskSelection = new Set();
+let taskSearch = '';   // the search box on All tasks (screen state, cleared when the app restarts)
+function currentListView() { return { ...taskListView(), q: taskSearch }; }
 function taskListView() { const v = appStorage.read(TASK_LIST_VIEW_KEY, {}); return { ...TASK_LIST_DEFAULTS, ...(v && typeof v === 'object' ? v : {}) }; }
 function libraryTab() { const t = appStorage.read(LIBRARY_TAB_KEY, 'groups'); return ['groups', 'all', 'lists'].includes(t) ? t : 'groups'; }
 function libraryTabs(tab) {
   return `<div class="library-tabs" role="tablist">${[['groups', 'Groups'], ['all', 'All tasks'], ['lists', 'To-do lists']].map(([k, t]) =>
-    `<button type="button" class="week-nudge" role="tab" data-action="library-tab" data-tab="${k}" aria-selected="${tab === k}" aria-pressed="${tab === k}">${t}</button>`).join('')}</div>`;
+    `<button type="button" class="library-tab" role="tab" data-action="library-tab" data-tab="${k}" aria-selected="${tab === k}" aria-pressed="${tab === k}">${t}</button>`).join('')}</div>`;
 }
 function choiceLabel(list, value) { return (list.find(([v]) => String(v) === String(value)) || list[0])[1]; }
 
 function renderTaskList(main, tab) {
-  const today = todayString(), view = taskListView(), rows = taskListRows(appData, today, view);
+  const today = todayString(), view = currentListView(), rows = taskListRows(appData, today, view);
   for (const id of [...taskSelection]) if (!appData.tasks.some(t => t.id === id)) taskSelection.delete(id);
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">All Tasks</h2>
     <button type="button" class="iconbtn" data-action="tl-add" title="Add task" aria-label="Add task">${icon('plus')}</button></div>`;
@@ -84,7 +88,8 @@ function renderTaskList(main, tab) {
   const select = rows.length ? `<div class="tl-select-line"><span class="tl-count">${rows.length === 1 ? '1 task' : `${rows.length} tasks`}</span>
     <button type="button" class="tl-link" data-action="tl-select-all">${rows.every(t => taskSelection.has(t.id)) ? 'Clear all' : 'Select all'}</button></div>` : '';
   const list = rows.map(t => taskListRow(t, today)).join('') || '<p class="empty-note">No tasks match.</p>';
-  main.innerHTML = head + libraryTabs(tab) + controls + select + `<div class="tl-list">${list}</div>`;
+  const search = `<input type="search" class="field-input tl-search" data-action-input="tl-search" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(taskSearch)}">`;
+  main.innerHTML = head + libraryTabs(tab) + search + controls + `<div class="tl-results">${select}<div class="tl-list">${list}</div></div>`;
   renderSelectionBar();
 }
 function taskListRow(task, today) {
@@ -294,7 +299,7 @@ function handleTaskListClick(event) {
     case 'tl-sort': openChoiceDialog({ title: 'Sort by', choices: TASK_LIST_SORTS.map(([value, label]) => ({ value, label })), value: taskListView().sort, onPick: sort => setTaskListView({ sort }) }); break;
     case 'tl-filter': openTaskListFilter(); break;
     case 'tl-select-all': {
-      const rows = taskListRows(appData, todayString(), taskListView());
+      const rows = taskListRows(appData, todayString(), currentListView());
       if (rows.every(t => taskSelection.has(t.id))) rows.forEach(t => taskSelection.delete(t.id)); else rows.forEach(t => taskSelection.add(t.id));
       renderView(); break;
     }
@@ -316,10 +321,73 @@ function handleTaskListClick(event) {
   }
   return true;
 }
+// Typing in the search box redraws only the results, so the keyboard stays up.
+function handleTaskListInput(event) {
+  if (!event.target.matches('[data-action-input=tl-search]')) return false;
+  taskSearch = event.target.value;
+  const today = todayString(), rows = taskListRows(appData, today, currentListView()), box = document.querySelector('.tl-results');
+  if (box) box.innerHTML = (rows.length ? `<div class="tl-select-line"><span class="tl-count">${rows.length === 1 ? '1 task' : `${rows.length} tasks`}</span><button type="button" class="tl-link" data-action="tl-select-all">${rows.every(t => taskSelection.has(t.id)) ? 'Clear all' : 'Select all'}</button></div>` : '')
+    + `<div class="tl-list">${rows.map(t => taskListRow(t, today)).join('') || '<p class="empty-note">No tasks match.</p>'}</div>`;
+  return true;
+}
+
+/* Quick add (her ask 2026-12-19): a one-time task from any page, by the + at the bottom right (like Meal Rotation's
+   corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It goes in an Other group
+   (one-time tasks); "One-time tasks" is made the first time if there is none. A date in this week puts it on that
+   day's card; a later date is planned when that week comes (task.dueDate). */
+function openQuickAdd() {
+  const today = todayString(), others = appData.groups.filter(g => !isWeeklyGroup(g));
+  const draft = { when: 'today', date: today, groupId: others[0]?.id || null };
+  const whenText = () => draft.when === 'date' ? eventDateText(draft.date) : 'Pick a date';
+  const dialog = openFormDialog({
+    title: 'Quick add', saveLabel: 'Add task',
+    build: body => {
+      const draw = () => {
+        const name = body.querySelector('[data-field=name]')?.value ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? String(DEFAULT_MINUTES);
+        body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="What needs doing?" value="${escapeHtml(name)}">
+          <div class="field"><span class="field-label">When</span><div class="quick-choices kind-choices">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', whenText()], ['none', 'No date']].map(([k, t]) =>
+            `<button type="button" class="week-nudge" data-when="${k}" aria-pressed="${draft.when === k}">${escapeHtml(t)}</button>`).join('')}</div></div>
+          <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
+          ${others.length > 1 ? `<div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || '', 'Group')}</div>` : ''}`;
+      };
+      body.addEventListener('click', e => {
+        const w = e.target.closest('[data-when]'), g = e.target.closest('[data-field=group]');
+        if (w) {
+          if (w.dataset.when === 'date') { openDatePicker(draft.when === 'date' ? draft.date : addDays(today, 2), picked => { draft.when = 'date'; draft.date = picked; draw(); }); return; }
+          draft.when = w.dataset.when; draw();
+        } else if (g) openChoiceDialog({ title: 'Group', choices: others.map(x => ({ value: x.id, label: x.name })), value: draft.groupId, onPick: v => { draft.groupId = v; draw(); } });
+      });
+      draw();
+    },
+    onSave: () => {
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = Number(dialog.panel.querySelector('[data-field=minutes]').value);
+      if (!name) throw Error('Give the task a name.');
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error('How long must be from 1 to 600 minutes.');
+      const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
+      let label = '';
+      const ok = commitChange('Quick add', d => {
+        let groupId = draft.groupId;
+        if (!groupId || !d.groups.some(g => g.id === groupId)) { const g = makeGroup('One-time tasks', false); d.groups.push(g); groupId = g.id; }
+        const task = makeTask({ groupId, name, minutes, dueDate });
+        d.tasks.push(task); d.settings.setupDone = true;
+        if (dueDate) {
+          ensureWeek(d, today);
+          const day = daysBetween(d.week.weekStart, dueDate);
+          if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));
+        }
+        label = !dueDate ? 'added to One-time tasks' : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
+      });
+      if (ok) afterDialogClosed(() => showUndoToast(`${name}: ${label}`));
+      return ok;
+    }
+  });
+  return dialog;
+}
+
 function handleTaskListChange(event) {
   const sel = event.target.closest('[data-select]');
   if (sel) { sel.checked ? taskSelection.add(sel.dataset.select) : taskSelection.delete(sel.dataset.select); sel.closest('.tl-row')?.classList.toggle('selected', sel.checked); renderSelectionBar();
-    const all = document.querySelector('[data-action=tl-select-all]'); if (all) { const rows = taskListRows(appData, todayString(), taskListView()); all.textContent = rows.every(t => taskSelection.has(t.id)) ? 'Clear all' : 'Select all'; } return true; }
+    const all = document.querySelector('[data-action=tl-select-all]'); if (all) { const rows = taskListRows(appData, todayString(), currentListView()); all.textContent = rows.every(t => taskSelection.has(t.id)) ? 'Clear all' : 'Select all'; } return true; }
   const tick = event.target.closest('[data-list-tick]');
   if (tick) { const [listId, taskId] = tick.dataset.listTick.split('|'); setListTick(listId, taskId, tick.checked); return true; }
   return false;

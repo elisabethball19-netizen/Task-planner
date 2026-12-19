@@ -131,7 +131,7 @@ function easeBusyDays(data, today) {
     for (const e of movable) {
       const m = entryMinutes(data, e);
       let best = null;
-      for (const t of days) if (t !== d && !isTripDay(data, dateOf(t)) && (best === null || load[t] < load[best])) best = t;
+      for (const t of days) if (t !== d && !isTripDay(data, dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && (best === null || load[t] < load[best])) best = t;
       if (best === null || load[best] + m >= load[d]) continue;
       load[d] -= m; load[best] += m; e.day = best; touch(e); moved++;
     }

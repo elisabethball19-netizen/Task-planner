@@ -51,3 +51,4 @@ RULES
 41. An action that works on a whole list is a labelled button by the list's heading, never a row styled like the list's own items. [her S1 v21 look 2026-12-18]
 42. A closed day card's summary wraps to two lines; an open day card's header shows the weekday, not the summary again. [her O10 phone test 2026-12-18]
 43. The app's version number shows small and grey at the top right, in line with the top icons, as in Meal Rotation. [her ask 2026-12-18]
+44. Switching between views of one page (Groups / All tasks / To-do lists) uses folder tabs like Meal Rotation's meal tabs, not Busy week-style buttons. Source: her note 2026-12-19.

@@ -123,7 +123,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('[data-field=name]', LONG); await p.fill('[data-field=every]', '0'); await save();
     ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 0 refused`);
     await p.fill('[data-field=every]', '1.5'); await save(); ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 1.5 refused`);
-    ok((await p.locator('.month-chip[aria-pressed=true]').count()) === 12 && await p.textContent('[data-months-note]') === '(all year)', `${T}: a new task starts with all 12 months selected`);
+    ok((await p.locator('.month-chip[data-month][aria-pressed=true]').count()) === 12 && await p.textContent('[data-months-note]') === '(all year)', `${T}: a new task starts with all 12 months selected`);
     await p.fill('[data-field=every]', '3'); await pick('unit', 'Months');
     ok(await p.textContent('[data-field=unit] .field-picker-text') === 'months', `${T}: unit shows the pick`); await p.fill('[data-field=minutes]', '0'); await save();
     ok(await err() === 'How long must be from 1 to 600 minutes.', `${T}: 0 minutes refused`);

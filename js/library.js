@@ -146,6 +146,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         <fieldset class="field radio-list" data-weekly-only><legend class="field-label">When should it be scheduled?</legend>
           ${[['turn', 'When it’s its turn'], ['always', 'Every day'], ['pinned', 'On a set day']].map(([k, text]) => `<label class="radio-option"><input type="radio" name="kind" value="${k}"${draft.kind === k ? ' checked' : ''}><span>${text}</span></label>`).join('')}
           <div data-day-field${draft.kind === 'pinned' ? '' : ' hidden'}>${pickerButton('day', draft.pinnedDay ?? 0, WEEKDAYS[draft.pinnedDay ?? 0], 'Day')}</div></fieldset>
+        <div class="field" data-weekly-only data-weekdays-field><span class="field-label">On which days? <span class="field-note" data-weekdays-note></span></span>
+          <div class="month-chips weekday-chips">${SHORT_DAYS.map((d, i) => `<button type="button" class="month-chip" data-weekday="${i}" aria-pressed="${taskDays(draft).includes(i)}">${d}</button>`).join('')}</div></div>
         <div class="field" data-weekly-only data-often-field><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
           <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.every}">
           ${pickerButton('unit', draft.unit, draft.unit + 's', 'Days, weeks, months or years')}</div></div>
@@ -153,9 +155,11 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field"><span class="field-label">Steps</span><p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="parts-list" data-parts></div>
           <button type="button" class="add-part" data-action="add-part">${icon('plus')}<span>Add step</span></button></div>`;
-      const months = () => [...body.querySelectorAll('.month-chip[aria-pressed=true]')].map(b => Number(b.dataset.month));
+      const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
+      const weekdays = () => [...body.querySelectorAll('[data-weekday][aria-pressed=true]')].map(b => Number(b.dataset.weekday));
       const refresh = () => {
         const m = months(); body.querySelector('[data-months-note]').textContent = m.length === 12 ? '(all year)' : '';
+        body.querySelector('[data-weekdays-note]').textContent = weekdays().length === 7 ? '(any day)' : '';
         // With steps, the minutes box is the whole task; when every step has minutes it shows their total.
         readParts();
         const minutesBox = body.querySelector('[data-field=minutes]'), allTimed = draft.parts.length && draft.parts.every(p => p.minutes !== null);
@@ -167,6 +171,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         // Tasks in other groups are one-time: no rhythm, day or months.
         const weekly = isWeeklyGroup(findGroup(body.querySelector('[data-field=group]').dataset.value));
         body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
+        // Picked weekdays apply to Every day and When it's its turn; a set-day task has its one day.
+        if (body.querySelector('input[name=kind]:checked')?.value === 'pinned') body.querySelector('[data-weekdays-field]').hidden = true;
         // 'Every day' needs no rhythm of its own.
         if (body.querySelector('input[name=kind]:checked')?.value === 'always') body.querySelector('[data-often-field]').hidden = true;
       };
@@ -189,6 +195,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         day: { title: 'Day', choices: () => WEEKDAYS.map((d, i) => ({ value: i, label: d })) }
       };
       body.addEventListener('click', event => {
+        const dayChip = event.target.closest('[data-weekday]');
+        if (dayChip) { dayChip.setAttribute('aria-pressed', String(dayChip.getAttribute('aria-pressed') !== 'true')); refresh(); return; }
         const chip = event.target.closest('.month-chip');
         if (chip) { chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true')); refresh(); return; }
         const picker = event.target.closest('.field-picker');
@@ -226,6 +234,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         draft.pinnedDay = draft.kind === 'pinned' ? Number(body.querySelector('[data-field=day]').dataset.value) : null;
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
         const m = months(); draft.months = m.length === 12 ? [] : m;
+        const w = weekdays();
+        if (draft.kind !== 'pinned' && !w.length && isWeeklyGroup(findGroup(draft.groupId))) throw Error('Pick at least one day.');
+        if (draft.kind === 'pinned' || w.length === 7 || !w.length) delete draft.days; else draft.days = w;
         if (!m.length && isWeeklyGroup(findGroup(draft.groupId))) throw Error('Pick at least one month.');
         draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));
         if (draft.parts.length && draft.parts.every(p => p.minutes !== null)) draft.minutes = taskMinutes(draft);
