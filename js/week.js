@@ -26,20 +26,22 @@ function doneBox(key, done, name) {
 }
 
 function entryLine(entry) {
-  const key = `e:${entry.id}`, task = entryTask(appData, entry), isOpen = openEntry === key && !entry.done;
+  const key = `e:${entry.id}`, task = entryTask(appData, entry), isOpen = openEntry === key;
   const group = appData.groups.find(g => g.id === task.groupId), name = entryName(appData, entry), safe = escapeHtml(name);
+  // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
-    <div class="plan-task-line">${doneBox(key, entry.done, name)}<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-      <span class="plan-task-group">${escapeHtml(group?.name || '')}</span><span class="plan-task-title">${safe}</span>
+    <div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
+      <span class="plan-task-group">${escapeHtml(group?.name || '')}</span><span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       <span class="plan-task-minutes">${entryMinutes(appData, entry)} min</span></button>
-      ${entry.done ? '' : `<button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>`}</div>`;
-  if (isOpen) html += `<div class="task-actions plan-task-actions">${entryActions()}</div>`;
+      <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
+  if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done']]) : actionButtons([['done', 'check', 'Done'], ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
-function entryActions() {
-  return [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week']].map(([action, ic, text]) =>
-    `<button type="button" class="task-action" data-action="${action}">${icon(ic)}<span>${text}</span></button>`).join('');
+const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week']];
+function actionButtons(list) {
+  return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}">${icon(ic)}<span>${text}</span></button>`).join('');
 }
+function entryActions() { return actionButtons(ENTRY_ACTIONS); }
 
 function dayCard(day, today) {
   const date = addDays(appData.week.weekStart, day), todayIdx = dayIndex(today);
@@ -82,20 +84,35 @@ function todayRow(key, name, done, minutes, withActions) {
   if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${entryActions()}</div>`;
   return html;
 }
+const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (screen state, not undoable)
 function daysRow(label, rows) { return rows ? `<div class="days-row"><span class="days-tab">${label}</span><div class="days-tasks">${rows}</div></div>` : ''; }
-function plannedRows(day) {
-  return dayEntries(appData, day).map(e => todayRow(`e:${e.id}`, entryName(appData, e), e.done, entryMinutes(appData, e), true)).join('');
+// Done tasks drop to the bottom (Settings > Today) and hide behind the eye; the order is otherwise kept.
+function arrangeDone(items) {
+  const hide = appStorage.read(HIDE_DONE_KEY, false);
+  let list = hide ? items.filter(x => !x.done) : items;
+  if (appData.settings.doneToBottom) list = [...list.filter(x => !x.done), ...list.filter(x => x.done)];
+  return list;
 }
+function rowsFor(items) { return arrangeDone(items).map(x => todayRow(x.key, x.name, x.done, x.minutes, x.actions)).join(''); }
+function plannedItems(day) {
+  return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true }));
+}
+function plannedRows(day) { return rowsFor(plannedItems(day)); }
 function renderToday(main) {
   refreshWeek();
-  const head = '<h2 class="view-page-title" tabindex="-1">Today</h2>';
+  const hidden = appStorage.read(HIDE_DONE_KEY, false);
+  const eye = `<button type="button" class="iconbtn" data-action="show-done" aria-pressed="${hidden}" title="${hidden ? 'Show done tasks' : 'Hide done tasks'}" aria-label="${hidden ? 'Show done tasks' : 'Hide done tasks'}">${icon(hidden ? 'hide' : 'show')}</button>`;
+  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Today</h2>${appData.week && !needsWelcome() ? eye : ''}</div>`;
   if (needsWelcome()) { main.innerHTML = head + `<p class="view-subtitle">${escapeHtml(todayHeading())}</p>` + welcomeCard(); return; }
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }
   const today = todayString(), todayIdx = dayIndex(today);
-  const daily = everyDayTasks(appData, today).map(t => todayRow(`d:${t.id}`, t.name, t.lastDone === today, taskMinutes(t), false)).join('');
+  const dailyItems = everyDayTasks(appData, today).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false }));
+  const daily = rowsFor(dailyItems), planned = plannedRows(todayIdx);
   const none = '<div class="days-row"><span class="days-none">Nothing planned</span></div>';
+  const allHidden = '<div class="days-row"><span class="days-none">All done</span></div>';
+  const anyItems = dailyItems.length || plannedItems(todayIdx).length;
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>
-    ${(daily || plannedRows(todayIdx)) ? daysRow('Every day', daily) + daysRow('Planned', plannedRows(todayIdx)) : none}</section>`;
+    ${daily || planned ? daysRow('Every day', daily) + daysRow('Planned', planned) : anyItems ? allHidden : none}</section>`;
   if (todayIdx < 6) {
     const rows = plannedRows(todayIdx + 1);
     html += `<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(addDays(today, 1))}<div class="days-name">Tomorrow</div></div>${rows ? daysRow('Planned', rows) : none}</section>`;
@@ -103,7 +120,7 @@ function renderToday(main) {
   const open = readSet(OPEN_DAYS_KEY);
   for (let day = todayIdx + 2; day < 7; day++) {
     if (day === todayIdx + 2) html += '<p class="days-label">Rest of the week</p>';
-    const date = addDays(appData.week.weekStart, day), names = dayEntries(appData, day).map(e => entryName(appData, e)).join(' · ');
+    const date = addDays(appData.week.weekStart, day), names = arrangeDone(plannedItems(day)).map(x => x.name).join(' · ');
     const rows = plannedRows(day), isOpen = open.has(date);
     html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${rows ? daysRow('Planned', rows) : none}</details>`;
   }
@@ -134,9 +151,8 @@ function findEntry(d, id) { return d.week?.entries.find(e => e.id === id); }
 
 function entryDone(id) {
   const name = entryName(appData, findEntry(appData, id)), today = todayString();
-  if (commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today); e.done = true; e.doneDate = today; touch(e); })) {
-    openEntry = null;
-  }
+  openEntry = null;
+  commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today); e.done = true; e.doneDate = today; touch(e); });
 }
 function entryNotDone(id) {
   openEntry = null;
@@ -205,6 +221,9 @@ function handleWeekClick(event) {
     case 'toggle-line': openEntry = openEntry === line ? null : line; renderView(); break;
     case 'move': entryMove(id); break;
     case 'skip': entrySkip(id); break;
+    case 'done': entryDone(id); break;
+    case 'not-done': entryNotDone(id); break;
+    case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;
     case 'replan': replan(); break;
     default: return false;

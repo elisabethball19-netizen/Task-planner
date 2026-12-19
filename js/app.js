@@ -30,6 +30,8 @@ function renderTopActions() {
       <div class="settings-group-content"><p class="muted">Save or restore all your tasks, groups, supplies and settings.</p>
         <div class="settings-backup-controls"><button type="button" id="saveBackup">Save backup</button><button type="button" id="restoreBackup">Restore backup</button></div>
       </div></details>
+    <details class="settings-group" data-settings-group="today"><summary>Today${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
+      <div class="settings-group-content"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="doneToBottom"><span>Move done tasks to the bottom of the list</span></label></div></details>
     <div class="settings-footer"><button type="button" id="settingsDone" aria-label="Close settings" title="Close settings">${icon('check')}</button><button type="button" id="settingsCancel" aria-label="Close settings" title="Close settings">${icon('close')}</button></div>
   </div>`;
   updateTopActions();
@@ -37,6 +39,7 @@ function renderTopActions() {
 
 // Undo/Redo look muted when there is nothing to undo or redo. Help has no content yet.
 function updateTopActions() {
+  const sw = document.getElementById('doneToBottom'); if (sw) sw.checked = !!appData.settings.doneToBottom;
   document.getElementById('undo').disabled = !canUndo();
   document.getElementById('redo').disabled = !canRedo();
   document.getElementById('help').disabled = true;
@@ -108,6 +111,9 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'settingsDone' || button.id === 'settingsCancel') closeSettings();
   else if (button.id === 'saveBackup') saveBackup();
   else if (button.id === 'restoreBackup') chooseBackupFile();
+});
+document.getElementById('topActions').addEventListener('change', event => {
+  if (event.target.id === 'doneToBottom') { const on = event.target.checked; commitChange('Today setting', d => { d.settings.doneToBottom = on; }); }
 });
 window.addEventListener('popstate', event => {
   setSettingsShown(!!event.state?.settings);

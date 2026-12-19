@@ -124,17 +124,20 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Done, Undo, Not done
     const first = await p.evaluate(() => { const e = dayEntries(appData, 2)[0]; return { id: e.id, name: entryName(appData, e), taskId: e.taskId }; });
     await lineOf(first.name).locator('.plan-task-toggle').click();
-    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Reschedule|Not this week', `${T}: a task opens to Reschedule and Not this week`);
-    await lineOf(first.name).locator('.done-check').check();
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Done|Reschedule|Not this week', `${T}: a task opens to Done, Reschedule, Not this week`);
+    ok(await p.locator('.day-cards .done-check').count() === 0, `${T}: This Week has no tick boxes`);
+    await lineOf(first.name).locator('[data-action=done]').click();
     const t1 = await p.evaluate(id => appData.tasks.find(t => t.id === id), first.taskId);
-    ok(t1.lastDone === '2026-12-16' && await p.evaluate(() => appData.doneLog.length) === 1 && await lineOf(first.name).locator('.done-check:checked').count() === 1, `${T}: Done sets last done to today, logs it and shows a check`);
-    ok(await lineOf(first.name).locator('.done-check').isChecked() && await lineOf(first.name).locator('.plan-task-toggle').count() === 0 && !(await p.locator('.undo-toast').allTextContents()).join().includes('done'), `${T}: the tick box marks it done, the line closes, no toast`);
+    ok(t1.lastDone === '2026-12-16' && await p.evaluate(() => appData.doneLog.length) === 1 && await lineOf(first.name).locator('.plan-task-check').count() === 1, `${T}: Done sets last done to today, logs it and shows a check`);
+    ok(!(await lineOf(first.name).locator('.task-actions').count()), `${T}: the menu closes after Done`);
     await p.click('#undo');
     ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && await p.evaluate(() => appData.doneLog.length) === 0, `${T}: Undo takes the done back`);
     await p.click('#redo');
-    await lineOf(first.name).locator('.done-check').uncheck();
+    await lineOf(first.name).locator('.plan-task-toggle').click();
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join() === 'Not done', `${T}: a done task offers Not done`);
+    await lineOf(first.name).locator('[data-action=not-done]').click();
     ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && !(await p.evaluate(id => appData.week.entries.find(e => e.id === id).done, first.id)), `${T}: Not done restores the earlier last-done date`);
-    await lineOf(first.name).locator('.done-check').check();
+    await lineOf(first.name).locator('.plan-task-toggle').click(); await lineOf(first.name).locator('[data-action=done]').click();
 
     // Move, with Back and X
     const second = await p.evaluate(() => { const e = appData.week.entries.find(x => !x.done && x.day < 6); return { id: e.id, name: entryName(appData, e), day: e.day }; });
@@ -181,6 +184,22 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone) === null, `${T}: Not done on an Every day task`);
     await dayLine('Dinner prep').locator('.done-check').check();
     ok(await dayLine('Dinner prep').locator('.done-check').isChecked(), `${T}: it shows ticked`);
+    // Done to the bottom (setting) and the eye
+    const order = () => p.locator('.days-card[data-day="2"] .days-row:has(.days-tab:text-is("Every day")) .days-task-name').allTextContents();
+    ok((await order())[0] === 'Dinner prep', `${T}: done stays in place by default`);
+    await p.click('#settings'); await p.click('[data-settings-group=today] summary'); await p.click('#doneToBottom'); await p.click('#settingsDone');
+    ok(await p.evaluate(() => appData.settings.doneToBottom) === true && (await order()).at(-1) === 'Dinner prep', `${T}: the setting moves done tasks to the bottom`);
+    await p.click('[data-action=show-done]');
+    ok(!(await order()).includes('Dinner prep') && await p.getAttribute('[data-action=show-done]', 'aria-label') === 'Show done tasks', `${T}: the eye hides done tasks`);
+    await p.reload(); ok(!(await order()).includes('Dinner prep'), `${T}: hidden stays hidden after reopening`);
+    await p.click('[data-action=show-done]'); ok((await order()).includes('Dinner prep'), `${T}: the eye shows them again`);
+    await p.click('#settings'); if (!(await p.isVisible('#doneToBottom'))) await p.click('[data-settings-group=today] summary'); await p.click('#doneToBottom'); await p.click('#settingsDone');
+    ok(!(await p.evaluate(() => appData.settings.doneToBottom)) && (await order())[0] === 'Dinner prep', `${T}: turning the setting off puts done tasks back in place`);
+    await p.click('#undo'); ok(await p.evaluate(() => appData.settings.doneToBottom) === true, `${T}: Undo reaches the setting`); await p.click('#redo');
+    // Tick box level with the first line of a wrapped name
+    const align = await p.evaluate(() => { const row = [...document.querySelectorAll('.days-task')].find(r => r.querySelector('.days-task-name').getBoundingClientRect().height > 30);
+      if (!row) return null; const box = row.querySelector('.done-check').getBoundingClientRect(), name = row.querySelector('.days-task-name').getBoundingClientRect(); return Math.round(box.top - name.top); });
+    ok(align !== null && align >= 2 && align <= 8, `${T}: on a wrapped name the tick box sits by the first line (${align}px below its top)`);
     // Reschedule from Today
     const tName = await p.evaluate(() => { const e = dayEntries(appData, 3)[0]; return e && entryName(appData, e); });
     if (tName) { await dayLine(tName).locator('[data-action=toggle-line]').click(); await p.click('.days-task-actions [data-action=move]');

@@ -10,7 +10,8 @@
    check, close                - dialog Save / Cancel
    plus                        - "Add another meal"
    edit, trash, pause          - Meal Groups: Edit group / Edit recipe, Delete group, Pause recipe
-   move, hide, shuffle         - rotation.js appIconSvg: move, hide, shuffle (This Week: Move to another day, Not this week, Re-plan)
+   move, hide, shuffle         - rotation.js appIconSvg: move, hide, shuffle (This Week: Reschedule, Not this week, Re-plan)
+   show                        - Meal Rotation's hide (eye) without its slash, same stroke style (Today: show done tasks)
    chevronRight                - Settings sub-arrow (left-side nested toggle)
    resume                      - new: a play triangle in the same stroke style (Meal Rotation has none) */
 const ICONS = {
@@ -34,6 +35,7 @@ const ICONS = {
   move: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
   hide: '<path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-2.6 3.3M6.6 6.7A14 14 0 0 0 2.5 12c1 2 4.5 6 9.5 6 1.5 0 2.9-.4 4.1-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   shuffle: '<path d="M3 6h3c4 0 6.5 12 11 12h4M3 18h3c4 0 6.5-12 11-12h4M18.5 3.5 21 6l-2.5 2.5M18.5 15.5 21 18l-2.5 2.5"/>',
+  show: '<path d="M2.5 12c1-2 4.5-6 9.5-6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6s-8.5-4-9.5-6z"/><circle cx="12" cy="12" r="3"/>',
   chevronRight: '<path d="m9 6 6 6-6 6"/>'
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }
