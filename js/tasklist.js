@@ -75,21 +75,32 @@ function libraryTabs(tab) {
 }
 function choiceLabel(list, value) { return (list.find(([v]) => String(v) === String(value)) || list[0])[1]; }
 
+function listFilters(view) {
+  return [view.group !== 'all' && (findGroup(view.group)?.name || ''), view.time !== 'any' && choiceLabel(TASK_LIST_TIMES, view.time),
+    view.kind !== 'all' && choiceLabel(TASK_LIST_KINDS, view.kind), view.status !== 'active' && choiceLabel(TASK_LIST_STATUS, view.status)].filter(Boolean);
+}
+// Count line above the list: how many tasks (and which filters), or how many are ticked; select all / deselect all
+// icons on the right (Meal Rotation's grocerySelectionIcon pair, her ask 2026-12-19, S21).
+function selectLine(rows, view) {
+  if (!rows.length) return '';
+  const picked = rows.filter(t => taskSelection.has(t.id)).length, filters = listFilters(view);
+  const text = picked ? `${picked} of ${rows.length} selected` : [rows.length === 1 ? '1 task' : `${rows.length} tasks`, ...filters].join(' · ');
+  return `<div class="tl-select-line"><span class="tl-count" role="status">${escapeHtml(text)}</span>
+    <button type="button" class="iconbtn tick-all" data-action="tl-select-all" title="Select all" aria-label="Select all">${icon('selectAll')}</button>
+    <button type="button" class="iconbtn tick-all" data-action="tl-deselect-all" title="Deselect all" aria-label="Deselect all"${picked ? '' : ' disabled'}>${icon('deselectAll')}</button></div>`;
+}
 function renderTaskList(main, tab) {
   const today = todayString(), view = currentListView(), rows = taskListRows(appData, today, view);
   for (const id of [...taskSelection]) if (!appData.tasks.some(t => t.id === id)) taskSelection.delete(id);
+  // Sort and Filter are icons beside the + and open bottom sheets (her ask 2026-12-19, S19, like Meal Groups' sort sheet).
+  const filtered = listFilters(view).length > 0;
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">All Tasks</h2>
+    <button type="button" class="iconbtn" data-action="tl-sort" title="Sort" aria-label="Sort: ${escapeHtml(choiceLabel(TASK_LIST_SORTS, view.sort))}">${icon('sort')}</button>
+    <button type="button" class="iconbtn${filtered ? ' filter-on' : ''}" data-action="tl-filter" title="Filter" aria-label="Filter${filtered ? ' (on)' : ''}" aria-pressed="${filtered}">${icon('filter')}</button>
     <button type="button" class="iconbtn" data-action="tl-add" title="Add task" aria-label="Add task">${icon('plus')}</button></div>`;
-  const filters = [view.group !== 'all' && (findGroup(view.group)?.name || ''), view.time !== 'any' && choiceLabel(TASK_LIST_TIMES, view.time),
-    view.kind !== 'all' && choiceLabel(TASK_LIST_KINDS, view.kind), view.status !== 'active' && choiceLabel(TASK_LIST_STATUS, view.status)].filter(Boolean);
-  const controls = `<div class="tl-controls">
-    <button type="button" class="field-input field-picker tl-picker" data-action="tl-sort" aria-label="Sort: ${escapeHtml(choiceLabel(TASK_LIST_SORTS, view.sort))}"><span class="field-picker-text"><span class="tl-picker-label">Sort</span> ${escapeHtml(choiceLabel(TASK_LIST_SORTS, view.sort))}</span>${icon('chevronDown')}</button>
-    <button type="button" class="field-input field-picker tl-picker" data-action="tl-filter" aria-label="Filter: ${escapeHtml(filters.join(', ') || 'All tasks')}"><span class="field-picker-text"><span class="tl-picker-label">Filter</span> ${escapeHtml(filters.length ? filters.join(' · ') : 'All')}</span>${icon('chevronDown')}</button></div>`;
-  const select = rows.length ? `<div class="tl-select-line"><span class="tl-count">${rows.length === 1 ? '1 task' : `${rows.length} tasks`}</span>
-    <button type="button" class="tl-link" data-action="tl-select-all">${rows.every(t => taskSelection.has(t.id)) ? 'Clear all' : 'Select all'}</button></div>` : '';
   const list = rows.map(t => taskListRow(t, today)).join('') || '<p class="empty-note">No tasks match.</p>';
   const search = `<input type="search" class="field-input tl-search" data-action-input="tl-search" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(taskSearch)}">`;
-  main.innerHTML = head + libraryTabs(tab) + search + controls + `<div class="tl-results">${select}<div class="tl-list">${list}</div></div>`;
+  main.innerHTML = head + libraryTabs(tab) + search + `<div class="tl-results">${selectLine(rows, view)}<div class="tl-list">${list}</div></div>`;
   renderSelectionBar();
 }
 function taskListRow(task, today) {
@@ -101,8 +112,13 @@ function taskListRow(task, today) {
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="done-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
     <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title">${safe}${displaySetting('showMinutes') ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span><span class="tl-meta">${escapeHtml(bits.join(' · '))}</span></button></div>`;
 }
+function refreshSelectLine() {
+  const line = document.querySelector('.tl-select-line'); if (!line) return;
+  line.outerHTML = selectLine(taskListRows(appData, todayString(), currentListView()), currentListView());
+}
 
-// The bar at the bottom while tasks are ticked (Meal Rotation's selection bar: count, then labelled icon buttons).
+// The floating bar while tasks are ticked, copied from Meal Rotation's #recipeBulkToolbar (her note 2026-12-19, S17):
+// a pale green pill above the bottom edge, icons with small labels under them, and Close (X) last.
 function renderSelectionBar() {
   let bar = document.getElementById('selectionBar');
   const show = currentView === 'tasks' && libraryTab() === 'all' && taskSelection.size > 0;
@@ -110,9 +126,8 @@ function renderSelectionBar() {
   if (!show) { bar?.remove(); return; }
   const picked = [...taskSelection].map(findTask).filter(Boolean), allPaused = picked.every(t => t.paused);
   if (!bar) { bar = document.createElement('section'); bar.id = 'selectionBar'; bar.setAttribute('aria-label', 'Selected tasks'); document.body.append(bar); bar.addEventListener('click', handleTaskListClick); }
-  const b = (action, ic, text) => `<button type="button" class="sel-action" data-action="${action}">${icon(ic)}<span>${text}</span></button>`;
-  bar.innerHTML = `<div class="sel-head"><span class="sel-count" role="status">${picked.length} selected</span><button type="button" class="iconbtn" data-action="tl-clear" title="Clear selection" aria-label="Clear selection">${icon('close')}</button></div>
-    <div class="sel-actions">${b('tl-batch-edit', 'edit', 'Edit')}${b('tl-to-list', 'tasks', 'To-do list')}${b('tl-done', 'check', 'Done today')}${b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}${b('tl-delete', 'trash', 'Delete')}</div>`;
+  const b = (action, ic, text, label = text) => `<button type="button" class="sel-action" data-action="${action}" aria-label="${label}">${icon(ic)}<span>${text}</span></button>`;
+  bar.innerHTML = `${b('tl-batch-edit', 'edit', 'Edit')}${b('tl-to-list', 'tasks', 'To-do list')}${b('tl-done', 'check', 'Done', 'Done today')}${b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}${b('tl-delete', 'trash', 'Delete')}${b('tl-clear', 'close', 'Close', 'Close selection')}`;
 }
 
 function renderTodoLists(main, tab) {
@@ -124,37 +139,71 @@ function renderTodoLists(main, tab) {
   main.innerHTML = head + libraryTabs(tab) + body;
   renderSelectionBar();
 }
+// With more than one list, each list folds (her ask 2026-12-19, S20): the name row is the toggle, with the
+// right-side chevron (UI rule: down, flips up when open). Which lists are open is remembered on this phone.
+const OPEN_LISTS_KEY = 'ui:openTodoLists';
 function todoListCard(list) {
   const tasks = listTasks(appData, list), ticked = tasks.filter(t => list.ticks?.[t.id]).length;
+  const folds = (appData.todoLists || []).length > 1, isOpen = !folds || readSet(OPEN_LISTS_KEY).has(list.id), name = escapeHtml(list.name);
   const rows = tasks.map(t => { const tick = list.ticks?.[t.id], safe = escapeHtml(t.name);
     return `<div class="restock-item tdl-item${tick ? ' done' : ''}" data-task-id="${t.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-list-tick="${list.id}|${t.id}"${tick ? ' checked' : ''} aria-label="${tick ? 'Done' : 'Mark done'}: ${safe}"><span class="restock-name">${safe}</span>${displaySetting('showMinutes') ? `<span class="days-task-min">${taskMinutes(t)} min</span>` : ''}</label></div>`; }).join('');
   const minutes = tasks.reduce((n, t) => n + taskMinutes(t), 0);
-  return `<section class="tdl-card" data-list-id="${list.id}"><div class="tdl-head"><strong class="tdl-name">${escapeHtml(list.name)}</strong>
-      ${ticked ? '<button type="button" class="week-nudge" data-action="tdl-reset">Reset ticks</button>' : ''}
-      <button type="button" class="iconbtn" data-action="tdl-edit" title="Edit list" aria-label="Edit list ${escapeHtml(list.name)}">${icon('edit')}</button></div>
-    ${tasks.length ? `<p class="tdl-sub">${tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}${displaySetting('showMinutes') ? ` · ${plannedText(minutes).replace(' planned', '').replace('About', 'about')}` : ''}</p>` : ''}
-    ${rows || '<p class="restock-empty">No tasks on this list.</p>'}</section>`;
+  const sub = tasks.length ? `${ticked ? `${ticked} of ${tasks.length} done` : tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}${displaySetting('showMinutes') ? ` · ${plannedText(minutes).replace(' planned', '').replace('About', 'about')}` : ''}` : '';
+  const title = folds ? `<button type="button" class="tdl-toggle" data-action="tdl-toggle" aria-expanded="${isOpen}"><strong class="tdl-name">${name}</strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>`
+    : `<strong class="tdl-name">${name}</strong>`;
+  // Select all / deselect all icons in place of Reset ticks (her ask 2026-12-19, S21).
+  const tools = isOpen ? `${tasks.length ? `<button type="button" class="iconbtn tick-all" data-action="tdl-tick-all" title="Select all" aria-label="Select all on ${name}"${ticked === tasks.length ? ' disabled' : ''}>${icon('selectAll')}</button>
+      <button type="button" class="iconbtn tick-all" data-action="tdl-reset" title="Deselect all" aria-label="Deselect all on ${name}"${ticked ? '' : ' disabled'}>${icon('deselectAll')}</button>` : ''}
+      <button type="button" class="iconbtn" data-action="tdl-edit" title="Edit list" aria-label="Edit list ${name}">${icon('edit')}</button>` : '';
+  return `<section class="tdl-card${folds ? ' folds' : ''}${isOpen ? ' open' : ''}" data-list-id="${list.id}"><div class="tdl-head">${title}${folds ? '' : tools}</div>
+    ${sub ? `<p class="tdl-sub">${sub}</p>` : ''}
+    ${isOpen ? `${folds ? `<div class="tdl-tools">${tools}</div>` : ''}${rows || '<p class="restock-empty">No tasks on this list.</p>'}` : ''}</section>`;
+}
+// Select all on a list: every unticked task is marked done today, in one Undo step.
+function tickWholeList(listId) {
+  const today = todayString(), l = appData.todoLists.find(x => x.id === listId); if (!l) return;
+  const todo = listTasks(appData, l).filter(t => !l.ticks?.[t.id]); if (!todo.length) return;
+  if (commitChange('Tick all', d => {
+    const dl = d.todoLists.find(x => x.id === listId); dl.ticks = { ...(dl.ticks || {}) };
+    for (const t of todo) dl.ticks[t.id] = { date: today, logIds: markTaskDoneToday(d, t.id, today) };
+    touch(dl);
+  })) showUndoToast(`${l.name}: all done`);
 }
 
 /* ---------- changes and dialogs ---------- */
 function setTaskListView(patch) { appStorage.write(TASK_LIST_VIEW_KEY, { ...taskListView(), ...patch }); renderView(); }
-function openTaskListFilter() {
-  const view = taskListView(), draft = { ...view };
-  const groups = [['all', 'All groups'], ...appData.groups.map(g => [g.id, g.name])];
-  const section = (key, label, list) => `<div class="field"><span class="field-label">${label}</span><div class="quick-choices">${list.map(([v, t]) =>
-    `<button type="button" class="week-nudge" data-filter="${key}" data-value="${escapeHtml(String(v))}" aria-pressed="${String(draft[key]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div></div>`;
-  openFormDialog({
-    title: 'Filter tasks', saveLabel: 'Show these', deleteLabel: 'Clear filters',
+// Bottom sheets (her ask 2026-12-19, S19), like Meal Groups' sort sheet: a tap on a row sorts and closes.
+function openTaskListSort() {
+  const now = taskListView().sort;
+  const dialog = openFormDialog({
+    title: 'Sort by', sheet: true, noSave: true,
     build: body => {
-      body.innerHTML = section('group', 'Group', groups) + section('time', 'Time', TASK_LIST_TIMES) + section('kind', 'Kind', TASK_LIST_KINDS) + section('status', 'Show', TASK_LIST_STATUS);
+      body.innerHTML = `<div class="sheet-choices" role="radiogroup" aria-label="Sort by">${TASK_LIST_SORTS.map(([v, t]) =>
+        `<label class="sheet-choice"><input type="radio" name="tl-sort" value="${escapeHtml(String(v))}"${String(v) === String(now) ? ' checked' : ''}><span>${escapeHtml(t)}</span></label>`).join('')}</div>`;
+      body.addEventListener('change', e => { const r = e.target.closest('input[name=tl-sort]'); if (!r) return; setTaskListView({ sort: TASK_LIST_SORTS.find(([v]) => String(v) === r.value)[0] }); dialog.close(); });
+    }
+  });
+  return dialog;
+}
+// Filter sheet: each tap applies at once (the list behind updates); Clear filters puts everything back.
+function openTaskListFilter() {
+  const groups = [['all', 'All groups'], ...appData.groups.map(g => [g.id, g.name])];
+  const section = (view, key, label, list) => `<div class="field sheet-section"><span class="cal-section-title">${label}</span><div class="quick-choices">${list.map(([v, t]) =>
+    `<button type="button" class="week-nudge" data-filter="${key}" data-value="${escapeHtml(String(v))}" aria-pressed="${String(view[key]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div></div>`;
+  return openFormDialog({
+    title: 'Filter tasks', sheet: true, noSave: true,
+    build: body => {
+      const draw = () => { const view = taskListView();
+        body.innerHTML = section(view, 'group', 'Group', groups) + section(view, 'time', 'Time', TASK_LIST_TIMES) + section(view, 'kind', 'Kind', TASK_LIST_KINDS) + section(view, 'status', 'Show', TASK_LIST_STATUS)
+          + (listFilters(view).length ? '<button type="button" class="text-link sheet-clear" data-action="clear-filters">Clear filters</button>' : ''); };
       body.addEventListener('click', e => {
+        if (e.target.closest('[data-action=clear-filters]')) { setTaskListView({ group: 'all', time: 'any', kind: 'all', status: 'active' }); draw(); return; }
         const b = e.target.closest('[data-filter]'); if (!b) return;
-        draft[b.dataset.filter] = b.dataset.value;
-        body.querySelectorAll(`[data-filter="${b.dataset.filter}"]`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        const key = b.dataset.filter, v = b.dataset.value;
+        setTaskListView({ [key]: key === 'time' && v !== 'any' ? Number(v) : v }); draw();
       });
-    },
-    onSave: () => { setTaskListView({ group: draft.group, time: draft.time === 'any' ? 'any' : Number(draft.time), kind: draft.kind, status: draft.status }); },
-    onDelete: () => { setTaskListView({ group: 'all', time: 'any', kind: 'all', status: 'active' }); }
+      draw();
+    }
   });
 }
 
@@ -297,13 +346,10 @@ function handleTaskListClick(event) {
     case 'library-tab': appStorage.write(LIBRARY_TAB_KEY, button.dataset.tab); renderView(); window.scrollTo(0, 0); break;
     case 'tl-add': openTaskDialog(null); break;
     case 'tl-open': { const t = findTask(taskId); if (t) openTaskDialog(t); break; }
-    case 'tl-sort': openChoiceDialog({ title: 'Sort by', choices: TASK_LIST_SORTS.map(([value, label]) => ({ value, label })), value: taskListView().sort, onPick: sort => setTaskListView({ sort }) }); break;
+    case 'tl-sort': openTaskListSort(); break;
     case 'tl-filter': openTaskListFilter(); break;
-    case 'tl-select-all': {
-      const rows = taskListRows(appData, todayString(), currentListView());
-      if (rows.every(t => taskSelection.has(t.id))) rows.forEach(t => taskSelection.delete(t.id)); else rows.forEach(t => taskSelection.add(t.id));
-      renderView(); break;
-    }
+    case 'tl-select-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.add(t.id)); renderView(); break;
+    case 'tl-deselect-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.delete(t.id)); renderView(); break;
     case 'tl-clear': taskSelection.clear(); renderView(); break;
     case 'tl-batch-edit': openBatchEdit(); break;
     case 'tl-to-list': openAddToList(); break;
@@ -313,9 +359,11 @@ function handleTaskListClick(event) {
     case 'tl-delete': batchDelete(); break;
     case 'tdl-add': openListNameDialog(null, []); break;
     case 'tdl-edit': { const l = appData.todoLists.find(x => x.id === listId); if (l) openListNameDialog(l); break; }
+    case 'tdl-toggle': { const open = readSet(OPEN_LISTS_KEY); open.has(listId) ? open.delete(listId) : open.add(listId); writeSet(OPEN_LISTS_KEY, open); renderView(); break; }
+    case 'tdl-tick-all': tickWholeList(listId); break;
     case 'tdl-reset': {
       const l = appData.todoLists.find(x => x.id === listId);
-      if (l && commitChange('Reset ticks', d => { touch(Object.assign(d.todoLists.find(x => x.id === listId), { ticks: {} })); })) showUndoToast(`${l.name}: ticks cleared`);
+      if (l && commitChange('Clear ticks', d => { touch(Object.assign(d.todoLists.find(x => x.id === listId), { ticks: {} })); })) showUndoToast(`${l.name}: ticks cleared`);
       break;
     }
     default: return false;
@@ -327,7 +375,7 @@ function handleTaskListInput(event) {
   if (!event.target.matches('[data-action-input=tl-search]')) return false;
   taskSearch = event.target.value;
   const today = todayString(), rows = taskListRows(appData, today, currentListView()), box = document.querySelector('.tl-results');
-  if (box) box.innerHTML = (rows.length ? `<div class="tl-select-line"><span class="tl-count">${rows.length === 1 ? '1 task' : `${rows.length} tasks`}</span><button type="button" class="tl-link" data-action="tl-select-all">${rows.every(t => taskSelection.has(t.id)) ? 'Clear all' : 'Select all'}</button></div>` : '')
+  if (box) box.innerHTML = selectLine(rows, currentListView())
     + `<div class="tl-list">${rows.map(t => taskListRow(t, today)).join('') || '<p class="empty-note">No tasks match.</p>'}</div>`;
   return true;
 }
@@ -387,8 +435,7 @@ function openQuickAdd() {
 
 function handleTaskListChange(event) {
   const sel = event.target.closest('[data-select]');
-  if (sel) { sel.checked ? taskSelection.add(sel.dataset.select) : taskSelection.delete(sel.dataset.select); sel.closest('.tl-row')?.classList.toggle('selected', sel.checked); renderSelectionBar();
-    const all = document.querySelector('[data-action=tl-select-all]'); if (all) { const rows = taskListRows(appData, todayString(), currentListView()); all.textContent = rows.every(t => taskSelection.has(t.id)) ? 'Clear all' : 'Select all'; } return true; }
+  if (sel) { sel.checked ? taskSelection.add(sel.dataset.select) : taskSelection.delete(sel.dataset.select); sel.closest('.tl-row')?.classList.toggle('selected', sel.checked); renderSelectionBar(); refreshSelectLine(); return true; }
   const tick = event.target.closest('[data-list-tick]');
   if (tick) { const [listId, taskId] = tick.dataset.listTick.split('|'); setListTick(listId, taskId, tick.checked); return true; }
   return false;

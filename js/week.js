@@ -55,7 +55,8 @@ function entryMeta(entry, task) {
   if (!displaySetting('showLastDone')) return '';
   return `<span class="plan-task-minutes">${escapeHtml(last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet')}</span>`;
 }
-const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week']];
+// Edit opens the task editor from any open task card (her ask 2026-12-19, S23).
+const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week'], ['edit-entry', 'edit', 'Edit task']];
 function actionButtons(list) {
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}">${icon(ic)}<span>${text}</span></button>`).join('');
 }
@@ -380,6 +381,7 @@ function handleWeekClick(event) {
     case 'pocket': openPocket(); break;
     case 'skip': entrySkip(id); break;
     case 'done': entryDone(id); break;
+    case 'edit-entry': { const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
     case 'not-done': entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;

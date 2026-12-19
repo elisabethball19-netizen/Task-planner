@@ -150,7 +150,11 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a name is needed`);
     await top().locator('[data-field=name]').fill(LONG);
+    ok((await top().locator('.field-hint', { hasText: 'Happens once.' }).count()) === 1 && await top().locator('[data-ends][disabled]').count() === 2 && await top().locator('[data-ends][aria-pressed=true]').count() === 0, `${T}: Ends shows muted and off when it doesn't repeat`);
+    const h0 = await top().locator('.form-dialog-body').evaluate(b => b.scrollHeight);
     await top().locator('[data-repeat=year]').click();
+    const h1 = await top().locator('.form-dialog-body').evaluate(b => b.scrollHeight);
+    ok(h0 === h1, `${T}: picking a repeat doesn't change the editor's height (${h0}, ${h1})`);
     ok(await top().locator('[data-repeat=year]').getAttribute('aria-pressed') === 'true' && (await top().locator('.field-hint', { hasText: 'Every year on' }).textContent()).startsWith('Every year on Dec 18') && await top().locator('[data-ends]').count() === 2, `${T}: Repeat offers every year, says which day, and an optional end`);
     await p.screenshot({ path: `${shots}/${T}-o11-reminder-editor-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);

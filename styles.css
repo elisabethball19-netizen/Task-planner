@@ -217,7 +217,9 @@ input.preference-switch:checked::after{left:17px}
 .week-planned{flex:1 1 100%;min-width:0;margin-top:-4px;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}
 .week-nudges{display:flex;gap:6px}
 .week-nudge{min-height:34px;padding:4px 10px;font-size:calc(14px * var(--text-factor,1));background:#fafafa;border:1px solid #e2e2e2;border-radius:5px;color:#626262;font-size:calc(14px * var(--text-factor,1));font-weight:400}
-.week-nudge[aria-pressed=true]{background:#fff;border-color:#aaa;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
+/* Every picked button looks the same: Scale-style green with a light shadow (her note 2026-12-19, UI rule 50) */
+.week-nudge[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
+.week-nudge:disabled{opacity:.45;cursor:default}
 .day-cards{padding:0 0 5px}
 .day-card{display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:9px;align-items:stretch;margin:0 0 4px;padding:2px 9px 2px 0;border-radius:8px;color:var(--text)}
 .day-0{background:var(--day-0)}.day-1{background:var(--day-1)}.day-2{background:var(--day-2)}.day-3{background:var(--day-3)}.day-4{background:var(--day-4)}.day-5{background:var(--day-5)}.day-6{background:var(--day-6)}
@@ -406,13 +408,8 @@ body.icons-only .task-action{justify-content:center;min-height:40px}
 .library-tab{flex:0 1 auto;min-width:0;min-height:44px;padding:8px 14px;margin-bottom:1px;border:1px solid #bdc5cb;border-bottom:0;border-radius:10px 10px 0 0;background:#eef0f2;box-shadow:0 -1px 3px #23303c15;color:#3a424b;font-size:calc(15px * var(--text-factor,1));white-space:nowrap}
 .library-tab[aria-selected=true]{margin-bottom:0;padding-bottom:9px;border-color:#b9c0c8;background:#fff;box-shadow:none;color:#23303c;font-weight:650}
 /* All tasks: sort and filter pickers, a compact list with tick boxes */
-.tl-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
-.tl-picker{min-height:40px;padding:6px 8px 6px 10px;font-size:calc(14px * var(--text-factor,1))}
-.tl-picker .field-picker-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl-picker-label{color:var(--text-secondary)}
 .tl-select-line{display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:0 2px}
 .tl-count{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
-.tl-link{border:0;background:transparent;padding:6px 2px;color:var(--nav-current);font-size:calc(14px * var(--text-factor,1));font-weight:600}
 .tl-list{border-top:1px solid #eee}
 .tl-row{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:0 2px;border-bottom:1px solid #eee}
 .tl-row>.tl-check{margin-top:10px}
@@ -421,18 +418,22 @@ body.icons-only .task-action{justify-content:center;min-height:40px}
 .tl-title{font-size:calc(15px * var(--text-factor,1));line-height:1.3;overflow-wrap:anywhere}
 .tl-meta{font-size:calc(12px * var(--text-factor,1));line-height:1.35;color:var(--text-secondary)}
 /* Selection bar above the bottom nav, after Meal Rotation's #recipeBulkToolbar (white, blue-grey top line, soft shadow) */
-#selectionBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(71px + env(safe-area-inset-bottom,0px));z-index:30;width:100%;max-width:760px;box-sizing:border-box;padding:2px 8px 4px;background:#fff;border-top:2px solid #8fa0b3;box-shadow:0 -4px 14px #2633423a}
-body.has-selection #view{padding-bottom:110px}
-body:has(.form-dialog) #selectionBar{visibility:hidden}
-.sel-head{display:flex;align-items:center;justify-content:space-between;padding:0 0 0 8px}
-.sel-count{font-size:calc(14px * var(--text-factor,1));font-weight:600;color:#2f3b48}
-.sel-actions{display:flex;justify-content:space-between;gap:2px}
-.sel-action{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;padding:4px 2px;border:0;border-radius:8px;background:transparent;color:#2f3b48;font-size:calc(12px * var(--text-factor,1))}
-.sel-action svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+/* Selection bar, copied from Meal Rotation's #recipeBulkToolbar (v419-v600): a pale green pill floating above the
+   bottom edge, labels under the icons, Close last. The bottom nav steps aside while tasks are ticked, as on Meal Groups. */
+#selectionBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;width:auto;max-width:calc(100% - 24px);box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:6px 8px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
+body.has-selection #bottomNav{display:none}
+body.has-selection #view{padding-bottom:96px}
+body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
+.sel-action{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;min-height:46px;padding:4px 6px;border:0;border-radius:14px;background:transparent;color:#2f3b48;font-size:calc(12.5px * var(--text-factor,1));line-height:1.2}
+.sel-action:active{background:#e3efe7}
+.sel-action svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .sel-action span{white-space:nowrap}
-/* To-do lists: one card per list (like a group card), tick rows like the Restock list */
 .tdl-card{margin:0 0 10px;padding:2px 12px 6px;border:1px solid #e2e2e2;border-radius:12px;background:#fff}
-.tdl-head{display:flex;align-items:center;gap:6px;min-height:44px}
+.tdl-head{display:flex;align-items:center;gap:2px;min-height:44px}
+.tdl-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.tdl-toggle svg{flex:0 0 22px;width:22px;height:22px;margin-left:auto;stroke:#555;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tdl-tools{display:flex;justify-content:flex-end;gap:2px;margin:-2px -6px 2px 0}
+.tdl-tools .iconbtn,.tdl-head .iconbtn{width:40px;height:40px;color:#444}
 .tdl-name{flex:1;min-width:0;font-size:calc(16px * var(--text-factor,1));font-weight:650;overflow-wrap:anywhere}
 .tdl-head .iconbtn{color:#444}
 .tdl-sub{margin:-6px 0 4px;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
@@ -459,15 +460,16 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .prep-numbers{display:flex;align-items:center;gap:10px}
 .text-link{align-self:flex-start;min-height:40px;padding:4px 0;border:0;background:none;font:inherit;font-size:calc(14px * var(--text-factor,1));color:#3a424b;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cal-ends{display:flex;align-items:center;gap:12px;margin-top:4px}
+.cal-ends.off .field-word{color:var(--text-secondary)}
 /* How busy: Meal Rotation's Scale row (equal buttons, picked one green) and an Other box with unit buttons like its Edit to-do */
 .busy-grid{display:flex;gap:6px}
 .busy-option{flex:1 1 0;min-width:0;min-height:44px;padding:8px 0;border:1px solid #d3d9df;border-radius:7px;background:#f1f1f1;color:#242424;font:inherit;font-size:calc(15px * var(--text-factor,1));text-align:center;cursor:pointer}
-.busy-option[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c}
+.busy-option[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;font-weight:600}
 .busy-other{display:flex;align-items:center;gap:10px;margin-top:6px}
 .busy-other .field-number{width:72px;flex:0 0 72px}
 .segmented{display:flex;gap:3px;padding:2px}
 .segmented button{min-height:38px;padding:6px 10px;border:1px solid #e2e2e2;border-radius:5px;background:#fafafa;color:#626262;font:inherit;font-size:calc(14px * var(--text-factor,1));font-weight:400}
-.segmented button[aria-pressed=true]{background:#fff;border-color:#aaa;box-shadow:0 1px 3px #0002;color:#242424;font-weight:600}
+.segmented button[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;color:#242424;font-weight:600}
 /* Day circles in the task editor's Schedule (D14), copied from Meal Rotation's onboarding 'Which nights do you cook?'
    (.example-night-chip in .onboarding-cook-days): picked days filled with their day colour, the rest struck through. */
 .day-circles{display:flex;flex-wrap:nowrap;gap:4px}
@@ -475,3 +477,30 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .day-circle[aria-pressed=true]{border:1px solid transparent;color:#2b3440;text-decoration:none;font-weight:600}
 .day-circle-0[aria-pressed=true]{background:var(--day-0)}.day-circle-1[aria-pressed=true]{background:var(--day-1)}.day-circle-2[aria-pressed=true]{background:var(--day-2)}.day-circle-3[aria-pressed=true]{background:var(--day-3)}.day-circle-4[aria-pressed=true]{background:var(--day-4)}.day-circle-5[aria-pressed=true]{background:var(--day-5)}.day-circle-6[aria-pressed=true]{background:var(--day-6)}
 .tl-minutes{color:var(--text-secondary);font-weight:400}
+
+/* Select all / deselect all icons (Meal Rotation's grocerySelectionIcon pair, S21) */
+.tl-select-line{gap:2px}
+.tl-select-line .tl-count{flex:1;min-width:0;overflow-wrap:anywhere}
+.iconbtn.tick-all{width:40px;height:40px;color:#444}
+.iconbtn.tick-all svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn.tick-all:disabled{opacity:.35}
+/* Filter on: the funnel turns green with a small dot, so a narrowed list is never a surprise */
+.page-title-row .iconbtn.filter-on{color:var(--nav-current);position:relative}
+.page-title-row .iconbtn.filter-on::after{content:'';position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--nav-current)}
+
+/* Bottom sheet, copied from Meal Rotation's .recipe-timer-dialog.bottom-sheet and makeBottomSheet: anchored to the
+   bottom, rounded top, grab handle, title with an X; rows are radio rows with thin lines between (.keep-meal-choice). */
+.form-dialog.bottom-sheet{align-items:flex-end;padding:0}
+.bottom-sheet .form-dialog-panel{max-width:760px;max-height:85dvh;gap:6px;padding:6px 24px calc(14px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;animation:sheet-up .2s ease-out;transition:transform .2s}
+@keyframes sheet-up{from{transform:translateY(100%)}to{transform:none}}
+.sheet-handle{flex:0 0 auto;box-sizing:content-box;width:40px;height:5px;margin:4px auto 2px;border:6px solid transparent;border-width:6px 30px;border-radius:3px;background:#d0d4da;background-clip:padding-box;touch-action:none}
+.sheet-header{flex:0 0 auto;display:flex;align-items:center;gap:8px;touch-action:none}
+.sheet-header .form-dialog-title{flex:1;min-width:0}
+.sheet-header .iconbtn{width:44px;height:44px;margin-right:-10px;color:#444}
+.sheet-choices{display:flex;flex-direction:column}
+.sheet-choice{display:flex;align-items:center;gap:16px;min-height:54px;margin:0;padding:0 4px;border-bottom:1px solid #e6e8eb;font-size:calc(16px * var(--text-factor,1));overflow-wrap:anywhere}
+.sheet-choice:last-child{border-bottom:0}
+.sheet-choice:active{background:#e3efe7}
+.sheet-choice input{flex:0 0 20px;width:20px;height:20px;margin:0;accent-color:var(--sage-active)}
+.sheet-section{padding:4px 0 6px}
+.sheet-clear{align-self:flex-start;margin:4px 0 2px}

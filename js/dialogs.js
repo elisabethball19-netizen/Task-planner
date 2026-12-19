@@ -27,7 +27,9 @@ function showUndoToast(message) {
    white rounded panel, bold title, fields, and an icon row at the bottom (check, trash, X).
    Opening is a history step, so Android Back cancels it. Returns { panel, close }. */
 const openDialogs = [];
-function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', noSave = false }) {
+/* sheet: true makes it a bottom sheet like Meal Rotation's sort and menu sheets (compactMealDialog(..., {sheet:true}),
+   makeBottomSheet): anchored to the bottom, a grab handle, the title with an X, no check row; drag the handle down to close. */
+function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', noSave = false, sheet = false }) {
   const overlay = document.createElement('div'); overlay.className = 'form-dialog';
   overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', label);
   const panel = document.createElement('div'); panel.className = 'form-dialog-panel';
@@ -39,7 +41,17 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   const save = iconButton('check', saveLabel); if (!noSave) actions.append(save);
   let remove = null; if (onDelete) { remove = iconButton('trash', deleteLabel); actions.append(remove); }
   const cancel = iconButton('close', 'Cancel'); actions.append(cancel);
-  panel.append(heading, body, error, actions); overlay.append(panel);
+  if (sheet) {
+    overlay.classList.add('bottom-sheet');
+    const handle = document.createElement('div'); handle.className = 'sheet-handle'; handle.setAttribute('aria-hidden', 'true');
+    const head = document.createElement('div'); head.className = 'sheet-header'; head.append(heading, cancel);
+    panel.append(handle, head, body, error); overlay.append(panel);
+    let startY = null, dy = 0;
+    const down = e => { if (e.target.closest('button')) return; startY = e.clientY; dy = 0; panel.style.transition = 'none'; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
+    const move = e => { if (startY == null) return; dy = Math.max(0, e.clientY - startY); panel.style.transform = dy ? `translateY(${dy}px)` : ''; };
+    const up = () => { if (startY == null) return; startY = null; panel.style.transition = ''; if (dy > 70) close(); else panel.style.transform = ''; };
+    for (const el of [handle, head]) { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
+  } else { panel.append(heading, body, error, actions); overlay.append(panel); }
   const entry = { overlay, closed: false };
   const close = () => {
     if (entry.closed) return; entry.closed = true;

@@ -319,9 +319,11 @@ function openEventDialog(event, date, after = null) {
           ? `<div class="cal-dates"><div class="field">${sectionHead('From')}${dateButton('date', draft.date, 'From')}</div><div class="field">${sectionHead('To')}${dateButton('endDate', draft.endDate, 'To')}</div></div>`
           : `<div class="field">${sectionHead('Date')}${dateButton('date', draft.date, 'Date')}</div>`;
         const repeatHtml = `<div class="field">${sectionHead('Repeat')}<div class="quick-choices kind-choices">${REPEAT_CHOICES.map(([k, t]) => `<button type="button" class="week-nudge" data-repeat="${k}" aria-pressed="${draft.repeat === k}">${t}</button>`).join('')}</div>
-          ${draft.repeat !== 'none' ? `<p class="field-hint">${escapeHtml(repeatLine())}</p>
-            <div class="cal-ends"><span class="field-word">Ends</span><div class="quick-choices"><button type="button" class="week-nudge" data-ends="never" aria-pressed="${draft.ends === 'never'}">Never</button><button type="button" class="week-nudge" data-ends="date" aria-pressed="${draft.ends === 'date'}">On a date</button></div></div>
-            ${draft.ends === 'date' ? dateButton('repeatUntil', draft.repeatUntil || draft.date, 'Last time') : ''}` : ''}</div>`;
+          ${(() => { // Ends always shows, muted and off when it doesn't repeat, so nothing jumps (her note 2026-12-19)
+            const off = draft.repeat === 'none', dis = off ? ' disabled' : '';
+            return `<p class="field-hint">${escapeHtml(off ? 'Happens once.' : repeatLine())}</p>
+            <div class="cal-ends${off ? ' off' : ''}"><span class="field-word">Ends</span><div class="quick-choices"><button type="button" class="week-nudge" data-ends="never" aria-pressed="${!off && draft.ends === 'never'}"${dis}>Never</button><button type="button" class="week-nudge" data-ends="date" aria-pressed="${!off && draft.ends === 'date'}"${dis}>On a date</button></div></div>
+            ${!off && draft.ends === 'date' ? dateButton('repeatUntil', draft.repeatUntil || draft.date, 'Last time') : ''}`; })()}</div>`;
         if (draft.kind !== 'busy') html += repeatHtml;
         if (draft.kind === 'busy') {
           html += `<div class="field">${sectionHead('How busy')}<div class="busy-grid">${BUSY_CHOICES.map(([v, t]) => `<button type="button" class="busy-option" data-busy="${v}" aria-pressed="${String(draft.busy) === String(v)}">${t}</button>`).join('')}</div>

@@ -68,6 +68,14 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => new Set(appData.tasks.flatMap(t => [t.id, ...t.parts.map(x => x.id)])).size === appData.tasks.length + appData.tasks.reduce((n, t) => n + t.parts.length, 0)), `${T}: all ids unique, parts included`);
     await p.click('.undo-toast button'); ok((await count()).t === 0 && await p.isVisible('.welcome-card'), `${T}: Undo on the toast removes the starter tasks`);
     await p.click('#redo'); ok((await count()).t === 27, `${T}: Redo adds them back`);
+    // S22: search on Groups
+    await p.fill('.tl-search', 'towel'); await p.waitForTimeout(60);
+    ok(await p.locator('.group-card').count() === 1 && await p.locator('.group-card .task-row').count() === 1 && (await p.textContent('.group-card .task-name')).includes('towels') && await p.evaluate(() => document.activeElement?.classList.contains('tl-search')), `${T}: Groups search shows only the matching group, opened, with just that task; keyboard stays`);
+    await p.screenshot({ path: `${shots}/${T}-groups-search-360.png` });
+    await p.fill('.tl-search', 'kitchen'); await p.waitForTimeout(60);
+    ok(await p.locator('.group-card', { hasText: 'Kitchen' }).first().locator('.task-row').count() === await p.evaluate(() => appData.tasks.filter(t => t.groupId === appData.groups.find(g => g.name === 'Kitchen').id).length), `${T}: a group name shows all its tasks`);
+    await p.fill('.tl-search', 'zzzz'); ok((await p.textContent('.lib-results')).includes('No tasks match'), `${T}: no match says so`);
+    await p.fill('.tl-search', ''); await p.waitForTimeout(60); ok(await p.locator('.group-kind').count() === 2, `${T}: clearing the search brings the groups back`);
     await p.click('#bottomNav [data-view=today]'); ok(!(await p.isVisible('.welcome-card')), `${T}: Today card gone after setup`);
     await p.click('#bottomNav [data-view=tasks]');
     ok(await p.locator('.group-card').count() === 9 && await p.locator('.group-card.open').count() === 0, `${T}: 9 closed group cards`);

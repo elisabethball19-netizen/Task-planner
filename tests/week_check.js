@@ -138,7 +138,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Done, Undo, Not done
     const first = await p.evaluate(() => { const e = dayEntries(appData, 2)[0]; return { id: e.id, name: entryName(appData, e), taskId: e.taskId }; });
     await lineOf(first.name).locator('.plan-task-toggle').click();
-    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Done|Reschedule|Not this week', `${T}: a task opens to Done, Reschedule, Not this week`);
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Done|Reschedule|Not this week|Edit task', `${T}: a task opens to Done, Reschedule, Not this week, Edit task`);
+    await lineOf(first.name).locator('[data-action=edit-entry]').click(); await p.waitForTimeout(80);
+    ok(await p.locator('.form-dialog').count() === 1 && await p.locator('.form-dialog [data-field=name]').inputValue() === await p.evaluate(id => appData.tasks.find(t => t.id === id).name, first.taskId), `${T}: Edit task opens that task's editor`);
+    await p.locator('.form-dialog [aria-label=Cancel]').click(); await p.waitForTimeout(80);
     ok(await p.locator('.day-cards .done-check').count() === 0, `${T}: This Week has no tick boxes`);
     await lineOf(first.name).locator('[data-action=done]').click();
     const t1 = await p.evaluate(id => appData.tasks.find(t => t.id === id), first.taskId);

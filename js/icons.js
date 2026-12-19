@@ -15,7 +15,10 @@
    show                        - Meal Rotation's hide (eye) without its slash, same stroke style (Today: show done tasks)
    chevronRight                - Settings sub-arrow (left-side nested toggle)
    chevronLeft                 - the same arrow turned round (Plan ahead: previous month, like Meal Rotation's 'left')
-   resume                      - new: a play triangle in the same stroke style (Meal Rotation has none) */
+   resume                      - new: a play triangle in the same stroke style (Meal Rotation has none)
+   sort                        - Meal Groups sort button (lines getting shorter, arrow down)
+   selectAll, deselectAll      - Meal Rotation grocerySelectionIcon: select all (ticked box) / deselect all (box with a dash)
+   filter                      - new: a funnel in the same stroke style (Meal Rotation has no filter button) */
 const ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',
   redo: '<path d="M15 14 20 9l-5-5"/><path d="M20 9h-9a6 6 0 0 0 0 12h2"/>',
@@ -40,6 +43,10 @@ const ICONS = {
   show: '<path d="M2.5 12c1-2 4.5-6 9.5-6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6s-8.5-4-9.5-6z"/><circle cx="12" cy="12" r="3"/>',
   doneEarlier: '<rect x="4" y="4" width="16" height="16" rx="3.5" fill="currentColor" stroke="currentColor"/><path d="M8 12.3l2.8 2.8 5.4-5.8" stroke="#fff" stroke-width="2.2"/>',
   chevronRight: '<path d="m9 6 6 6-6 6"/>',
-  chevronLeft: '<path d="m15 6-6 6 6 6"/>'
+  chevronLeft: '<path d="m15 6-6 6 6 6"/>',
+  sort: '<path d="M3 6h13M3 12h9M3 18h5M18 8v10m0 0-3-3m3 3 3-3"/>',
+  filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
+  selectAll: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',
+  deselectAll: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12h10"/>'
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }

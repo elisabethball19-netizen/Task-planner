@@ -28,6 +28,22 @@ function renderLibrary(main) {
   if (tab === 'all') { renderTaskList(main, tab); return; }
   if (tab === 'lists') { renderTodoLists(main, tab); return; }
   if (!appData.groups.length) { main.innerHTML = head + libraryTabs(tab) + '<p class="empty-note">No groups yet.</p>'; return; }
+  // Search box at the top (her ask 2026-12-19, S22), the same box as All tasks.
+  const search = `<input type="search" class="field-input tl-search" data-action-input="group-search" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(groupSearch)}">`;
+  main.innerHTML = head + libraryTabs(tab) + search + `<div class="lib-results">${groupResults()}</div>`;
+}
+let groupSearch = '';   // the search box on Groups (screen state)
+// While searching, only groups with a matching task (or a matching group name) show, opened, with just those tasks.
+function groupSearchTasks(group, q) {
+  const tasks = groupTasks(appData, group.id);
+  return group.name.toLowerCase().includes(q) ? tasks : tasks.filter(t => t.name.toLowerCase().includes(q) || t.parts.some(p => p.name.toLowerCase().includes(q)));
+}
+function groupResults() {
+  const q = groupSearch.trim().toLowerCase();
+  if (q) {
+    const hits = appData.groups.map(g => [g, groupSearchTasks(g, q)]).filter(([, list]) => list.length);
+    return hits.map(([g, list]) => groupCard(g, true, list)).join('') || '<p class="empty-note">No tasks match.</p>';
+  }
   const open = readSet(OPEN_GROUPS_KEY), closedKinds = readSet(CLOSED_KINDS_KEY);
   // Two sections like Meal Groups: weekly groups (tasks on a rhythm) and other groups (one-time tasks).
   const kind = (key, label, groups) => {
@@ -36,11 +52,18 @@ function renderLibrary(main) {
       ${icon(shown ? 'chevronUp' : 'chevronDown')}<span class="group-kind-name">${label}</span><span class="group-kind-count">${groups.length} group${groups.length === 1 ? '' : 's'}</span></button>
       ${shown ? groups.map(group => groupCard(group, open.has(group.id))).join('') || '<p class="section-empty">No groups yet.</p>' : ''}</section>`;
   };
-  main.innerHTML = head + libraryTabs(tab) + kind('weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)) + kind('other', 'Other groups', appData.groups.filter(g => !isWeeklyGroup(g)));
+  return kind('weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)) + kind('other', 'Other groups', appData.groups.filter(g => !isWeeklyGroup(g)));
+}
+// Typing redraws only the results, so the keyboard stays up.
+function handleGroupSearchInput(event) {
+  if (!event.target.matches('[data-action-input=group-search]')) return false;
+  groupSearch = event.target.value;
+  const box = document.querySelector('.lib-results'); if (box) box.innerHTML = groupResults();
+  return true;
 }
 
-function groupCard(group, isOpen) {
-  const tasks = sortByLastDone(groupTasks(appData, group.id)), active = tasks.filter(t => !t.paused), paused = tasks.filter(t => t.paused);
+function groupCard(group, isOpen, matches = null) {
+  const tasks = sortByLastDone(matches || groupTasks(appData, group.id)), active = tasks.filter(t => !t.paused), paused = tasks.filter(t => t.paused);
   const name = escapeHtml(group.name);
   let html = `<section class="group-card${isOpen ? ' open' : ''}" data-group-id="${group.id}">
     <div class="group-header"><button type="button" class="group-title" data-action="toggle-group" aria-expanded="${isOpen}">
@@ -50,7 +73,7 @@ function groupCard(group, isOpen) {
   if (!isOpen) return html + '</section>';
   const sections = readSet(OPEN_SECTIONS_KEY);
   const section = (key, label, list, openByDefault, withAdd) => {
-    const marker = `${group.id}:${key}`, isOpenSection = openByDefault ? !sections.has(marker) : sections.has(marker);
+    const marker = `${group.id}:${key}`, isOpenSection = matches ? list.length > 0 : openByDefault ? !sections.has(marker) : sections.has(marker);
     return `<div class="task-section"><div class="section-head"><button type="button" class="section-label" data-action="toggle-section" data-section="${key}" aria-expanded="${isOpenSection}" aria-label="${name}: ${label} (${list.length} task${list.length === 1 ? '' : 's'})">
       <span class="section-arrow${isOpenSection ? ' open' : ''}">${icon('chevronRight')}</span><span class="section-name">${label}</span><span class="section-count">(${list.length})</span></button>
       ${withAdd ? `<button type="button" class="iconbtn section-add" data-action="add-task" title="Add task" aria-label="Add task to ${name}">${icon('plus')}</button>` : ''}</div>

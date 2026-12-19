@@ -24,7 +24,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v41';
+const APP_VERSION = 'v42';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -136,7 +136,7 @@ document.getElementById('bottomNav').addEventListener('click', event => {
   if (button) showView(button.dataset.view);
 });
 document.getElementById('view').addEventListener('click', event => { handleTaskListClick(event) || handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
-document.getElementById('view').addEventListener('input', handleTaskListInput);
+document.getElementById('view').addEventListener('input', e => handleTaskListInput(e) || handleGroupSearchInput(e));
 // Quick add: the + at the bottom right on every screen (her ask 2026-12-19).
 {
   const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
