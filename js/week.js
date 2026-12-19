@@ -86,7 +86,7 @@ function todayRow(item, day) {
   // The whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
   // planned tasks keep a small chevron on the right for Done earlier / Reschedule / Not this week.
   let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="days-task-hit">${doneBox(key, done, name)}`;
-  html += `<span class="days-task-name">${safe}</span><span class="days-task-min">${minutes} min</span></label>`;
+  html += `<span class="days-task-name">${safe}</span>${minutes == null ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
   html += withActions && !done ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : '<span class="days-task-more-space" aria-hidden="true"></span>';
   html += '</div>';
   if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(TODAY_ACTIONS)}</div>`;
@@ -96,18 +96,25 @@ const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (scr
 /* A day's list in up to three groups, no labels: Every day (plain), Planned (tinted), and, when
    Settings > Today > done to the bottom is on, one Completed group at the very bottom. A thin line
    separates the groups. The eye hides done tasks wherever they are. */
-// D10: Meal Rotation's to-dos for today, read-only (tick them in Meal Rotation).
-function mealRow(item) {
-  return `<div class="days-task meal-todo"><span class="meal-todo-mark" aria-hidden="true"></span><span class="days-task-name">${escapeHtml(item.text)}</span></div>`;
+// D10: Meal Rotation's to-dos for today, as tick rows; a tick goes back to Meal Rotation (her choice 2026-12-18).
+function mealItems(today) {
+  return mealTodoItems(readMealHandoff(), today, readMealTicks()).map(x => ({ key: `m:${x.id}`, name: x.text, done: x.done, minutes: null, actions: false, planned: false }));
+}
+function setMealTick(id, done) {
+  const cutoff = Date.now() - 14 * 86400000;
+  const ticks = readMealTicks().filter(t => t.id !== id && new Date(t.at).getTime() > cutoff);
+  ticks.push({ id, done, at: new Date().toISOString() });
+  if (!writeMealTicks(ticks)) showAppMessage('That tick could not be saved.');
+  renderView();
 }
 function dayList(day, daily, planned, meal = []) {
   const hide = appStorage.read(HIDE_DONE_KEY, false), bottom = appData.settings.doneToBottom;
   const keep = list => list.filter(x => !(hide && x.done) && !(bottom && x.done));
-  const groups = [['meal', meal], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...daily, ...planned].filter(x => x.done) : []]]
+  const groups = [['meal', keep(meal)], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...meal, ...daily, ...planned].filter(x => x.done) : []]]
     .filter(([, list]) => list.length);
-  if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length ? 'All done' : 'Nothing planned'}</span></div>`;
-  const labels = { daily: 'Daily tasks', meal: 'Meal to-dos (tick in Meal Rotation)', planned: 'Planned tasks', done: 'Completed tasks' };
-  return groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => kind === 'meal' ? mealRow(x) : todayRow(x, day)).join('')}</div>`).join('');
+  if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length || meal.length ? 'All done' : 'Nothing planned'}</span></div>`;
+  const labels = { daily: 'Daily tasks', meal: 'Dinner prep', planned: 'Planned tasks', done: 'Completed tasks' };
+  return groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => todayRow(x, day)).join('')}</div>`).join('');
 }
 function plannedItems(day) {
   return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true }));
@@ -132,7 +139,7 @@ function renderToday(main) {
     return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
-  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), mealTodoItems(readMealHandoff(), today))}</section>`;
+  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), mealItems(today))}</section>`;
   const tomorrow = addDays(today, 1);
   html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);
@@ -316,6 +323,7 @@ function handleWeekChange(event) {
   const box = event.target.closest('[data-check]'); if (!box) return false;
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
   if (kind === 'p') { if (box.checked) previewDone(...id.split(':')); return true; }
+  if (kind === 'm') { setMealTick(id, box.checked); return true; }
   if (box.checked) kind === 'd' ? everyDayDone(id) : entryDone(id);
   else kind === 'd' ? everyDayNotDone(id) : entryNotDone(id);
   return true;

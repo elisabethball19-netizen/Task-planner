@@ -10,6 +10,16 @@ const MEAL_TODOS_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:
 function readMealHandoff() {
   try { const raw = window.localStorage.getItem(MEAL_TODOS_KEY); return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
 }
+/* Ticks made here go back to Meal Rotation through a second hand-off key, written only by this app (her choice
+   2026-12-18: tick in both apps). { app:'task-planner', version:1, writtenAt, ticks:[{ id, done, at }] }.
+   The test version writes only into the meal test app's sandbox. Not part of either backup. */
+const MEAL_TICKS_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:mealTodoTicks' : 'sharedHandoffV1:mealTodoTicks';
+function readMealTicks() {
+  try { const v = JSON.parse(window.localStorage.getItem(MEAL_TICKS_KEY) || 'null'); return v && v.app === 'task-planner' && Array.isArray(v.ticks) ? v.ticks : []; } catch (_) { return []; }
+}
+function writeMealTicks(ticks) {
+  try { window.localStorage.setItem(MEAL_TICKS_KEY, JSON.stringify({ app: 'task-planner', version: 1, writtenAt: new Date().toISOString(), ticks })); return true; } catch (_) { return false; }
+}
 
 const appStorage = {
   read(key, fallback = null) {

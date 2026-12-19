@@ -18,7 +18,7 @@ S1 Restock (go 2026-12-18): Restock List screen with a To buy list (tick box row
 S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source list, named colors in styles.css); copy more icons as later screens need them.
 
 D10 PHONE TEST (2026-12-18, with Meal Rotation v842)
-- Item 1: the to-dos show. She wants them checkable, and the group heading to read just 'Dinner prep'. Ticking choice (task app only, or flowing back to Meal Rotation) asked on a card.
+- Item 1: the to-dos show. She wants them checkable, and the group heading to read just 'Dinner prep'. Her card choice: tick in both apps. Built v28: heading 'Dinner prep'; tick rows (no minutes); ticks written to 'sharedHandoffV1:mealTodoTicks' ({app:'task-planner', version:1, writtenAt, ticks:[{id, done, at}]}, 14 days kept; test.html writes only the meal test sandbox copy); a tick shows at once and wins until Meal Rotation writes a newer hand-off; tapping again unticks (no Undo step). Meal side (read ticks) is meal v843, waiting on her go there.
 
 O10 PHONE TEST (2026-12-18)
 - Item 1: passed, but an open future day should show just the weekday name in its header (not the task list again); a closed day's list should wrap to two lines instead of cutting off at one. Fix after the checklist.

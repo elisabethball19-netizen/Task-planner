@@ -335,8 +335,3 @@ input.preference-switch:checked::after{left:17px}
 .days-open-name{display:none;flex:1;min-width:0}
 details.days-collapsible[open]>summary .days-summary{display:none}
 details.days-collapsible[open]>summary .days-open-name{display:block}
-/* D10: Meal Rotation to-dos on Today: read-only rows, a small dot where the tick box would be. */
-.meal-todo{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:0}
-.meal-todo-mark{flex:none;width:22px;height:22px;margin-top:4px;display:flex;align-items:center;justify-content:center}
-.meal-todo-mark::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--sage)}
-.meal-todo .days-task-name{color:var(--text)}
