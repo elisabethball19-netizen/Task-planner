@@ -135,21 +135,29 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   // O12: when every day left is a trip day, nothing floats onto them.
   const tripDay = new Set([0, 1, 2, 3, 4, 5, 6].filter(d => isTripDay(data, addDays(weekStart, d))));
   for (const x of floating) if (tripDay.has(x.day)) x.day = -1;
-  // O9 linked tasks. 'needs' (mop needs sweep): only on a day its main task is planned (or the day after), never
-  // alone; it waits for the next one. 'with' (towels with laundry): on the main task's day when both are this week,
-  // even a couple of days early; otherwise on its own like any task.
+  // O9 linked tasks, placed once the main tasks' days are known. A strict link (Roughly off: mop the same day as
+  // sweep, fold 1 day after wash, feed starter 1 day before bread) only goes on the plan with its main task and
+  // waits otherwise; a day that falls outside this week comes from a set-day or exact-date main task in the week
+  // next door (her ask: starter on the last day of the week before Monday's bread). A loose link (Roughly on: towels
+  // with laundry) keeps its own rhythm and goes on the linked day when both are this week, a couple of days early.
   const leaderDays = id => [...new Set([...chosen.filter(x => x.c.task.id === id && x.day >= 0).map(x => x.day),
-    ...keep.filter(e => e.taskId === id && !e.skipped && !e.done && e.day >= startDay).map(e => e.day)])].sort((a, b) => a - b);
+    ...keep.filter(e => e.taskId === id && !e.skipped && e.day >= 0).map(e => e.day)])].sort((a, b) => a - b);
+  const placeable = day => day >= startDay && day <= 6 && !isTripDay(data, addDays(weekStart, day));
   for (const c of linked) {
-    const link = c.task.link, days = leaderDays(link.taskId), r = rhythmDays(c.task);
-    if (link.mode === 'needs') {
-      if (c.rank < RANK_FLOOR || !days.length) continue;
-      const lead = days[0], day = Math.min(6, lead + (link.next ? 1 : 0));
-      if (isTripDay(data, addDays(weekStart, day))) continue;
-      chosen.push({ c, day, after: { taskId: link.taskId, day: lead } }); left -= c.minutes; load[day] += c.minutes;
+    const link = c.task.link, r = rhythmDays(c.task), shift = (link.before ? -1 : 1) * Math.max(0, link.days || 0);
+    const leader = data.tasks.find(t => t.id === link.taskId);
+    let targets = leaderDays(link.taskId).map(d => ({ day: d + shift, lead: d })).filter(t => placeable(t.day));
+    // Next door: a fixed main task in the week before (after-links) or after (before-links).
+    if (!targets.length && shift && leader && !leader.paused) {
+      const next = shift < 0, from = addDays(weekStart, next ? 7 : -7), dates = fixedDates(leader, from, addDays(from, 6));
+      targets = dates.map(date => ({ day: daysBetween(weekStart, addDays(date, shift)), lead: null })).filter(t => placeable(t.day));
+    }
+    if (!link.roughly) {
+      if (c.rank < RANK_FLOOR || !targets.length) continue;
+      const t = targets[0]; chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead } }); left -= c.minutes; load[t.day] += c.minutes;
       continue;
     }
-    if (days.length && c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) { chosen.push({ c, day: days[0], after: { taskId: link.taskId, day: days[0], soft: true } }); left -= c.minutes; load[days[0]] += c.minutes; continue; }
+    if (targets.length && c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) { const t = targets[0]; chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead, soft: true } }); left -= c.minutes; load[t.day] += c.minutes; continue; }
     if (c.rank < RANK_FLOOR || c.minutes > left) continue;
     let best = -1;
     for (let d = startDay; d < 7; d++) if (!isTripDay(data, addDays(weekStart, d)) && allowedOn(c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || load[d] < load[best])) best = d;
@@ -166,13 +174,21 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   const made = chosen.filter(x => x.day !== -1).map(x => ({ x, e: newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: !!x.oneTime }) }));
   // A linked task sits just after its main task in the list (so it shows right below it on the day card); a
   // 'needs' one remembers which entry it follows, so moving or skipping that entry carries it along.
-  const out = made.filter(m => !m.x.after).map(m => m.e);
-  for (const { x, e } of made.filter(m => m.x.after)) {
-    const lead = [...out, ...keep].find(o => o.taskId === x.after.taskId && o.day === x.after.day && !o.skipped);
+  const isLinked = m => m.x.after !== undefined;
+  const out = made.filter(m => !isLinked(m)).map(m => m.e);
+  for (const { x, e } of made.filter(isLinked)) {
+    const lead = x.after && [...out, ...keep].find(o => o.taskId === x.after.taskId && o.day === x.after.day && !o.skipped);
     if (lead && !x.after.soft) e.linkedTo = lead.id;
     const at = lead ? out.lastIndexOf(out.filter(o => o.taskId === lead.taskId && o.day === lead.day).pop()) : -1;
     if (at >= 0) { let i = at + 1; while (out[i]?.linkedTo === lead.id || (out[i] && out[i].day === lead.day && linkLeaderId(data, out[i]) === lead.taskId)) i++; out.splice(i, 0, e); } else out.push(e);
   }
+  return out;
+}
+// The dates a set-day or exact-date task falls on between two dates (flexible tasks have none: they aren't known ahead).
+function fixedDates(task, from, to) {
+  if (task.kind === 'interval') return intervalDates(task, from, to);
+  if (task.kind !== 'pinned') return [];
+  const out = []; for (let d = from; d <= to; d = addDays(d, 1)) if (pinnedDays(task).includes(weekdayOf(d))) out.push(d);
   return out;
 }
 function linkLeaderId(data, entry) { return data.tasks.find(t => t.id === entry.taskId)?.link?.taskId || null; }

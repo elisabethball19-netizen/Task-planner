@@ -1,5 +1,5 @@
-/* Logic checks for O9 linked tasks: "needs it first" (mop after sweep, fold the day after wash) and "goes with it"
-   (towels on laundry day): planning, waiting, moving and skipping together, the task editor, Undo. Fixed clock (Mon 2026-12-14).
+/* Logic checks for O9 linked tasks: strict links (mop the same day as sweep, fold 1 day after wash, starter 1 day before
+   bread, across weeks) and Roughly links (towels on laundry day): planning, waiting, moving and skipping together, the task editor, Undo. Fixed clock (Mon 2026-12-14).
    Run from the repo root: node tests/link_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -24,11 +24,11 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       const out = {}; const g = makeGroup('Home');
       const T = (name, f) => makeTask({ groupId: g.id, name, minutes: 10, ...f });
       const sweep = T('Sweep', { kind: 'pinned', days: [2], pinnedDay: 2, lastDone: '2026-12-01' });
-      const mop = T('Mop', { lastDone: '2026-12-01', link: { taskId: sweep.id, mode: 'needs', next: false } });
+      const mop = T('Mop', { lastDone: '2026-12-01', link: { taskId: sweep.id, roughly: false, days: 0, before: false } });
       const wash = T('Wash', { kind: 'pinned', days: [1], pinnedDay: 1, lastDone: '2026-12-01' });
-      const fold = T('Fold', { lastDone: '2026-12-01', link: { taskId: wash.id, mode: 'needs', next: true } });
-      const towels = T('Towels', { lastDone: '2026-12-09', link: { taskId: wash.id, mode: 'with' } });
-      const lone = T('Lone', { lastDone: '2026-12-01', link: { taskId: 'gone', mode: 'needs' } });
+      const fold = T('Fold', { lastDone: '2026-12-01', link: { taskId: wash.id, roughly: false, days: 1, before: false } });
+      const towels = T('Towels', { lastDone: '2026-12-09', link: { taskId: wash.id, roughly: true, days: 0 } });
+      const lone = T('Lone', { lastDone: '2026-12-01', link: { taskId: 'gone', roughly: false, days: 0 } });
       const data = { ...emptyData(), groups: [g], tasks: [sweep, mop, wash, fold, towels, lone] };
       const nm = (d, e) => d.tasks.find(t => t.id === e.taskId).name;
       const with_ = (id, f) => ({ ...data, tasks: data.tasks.map(t => t.id === id ? { ...t, ...f } : t) });
@@ -42,9 +42,26 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       out.freshMop = makeWeekPlan(with_(mop.id, { lastDone: '2026-12-17' }), '2026-12-14').entries.some(e => nm(data, e) === 'Mop');
       appData = { ...data, week: w };
       out.wed = dayEntries(appData, 2).map(e => nm(data, e)).join(',');
-      out.leader = [linkLeader(data, mop)?.name, linkLeader(data, lone), linkLeader(data, { ...mop, link: { taskId: mop.id, mode: 'needs' } })].join();
+      out.leader = [linkLeader(data, mop)?.name, linkLeader(data, lone), linkLeader(data, { ...mop, link: { taskId: mop.id, days: 0 } })].join();
+      // Feed starter 1 day before Monday bread: bread on the week's first day puts the starter on the last day of the week before
+      const bread = T('Bread', { kind: 'pinned', days: [0], pinnedDay: 0, lastDone: '2026-12-01' });
+      const starter = T('Starter', { lastDone: '2026-12-01', link: { taskId: bread.id, roughly: false, days: 1, before: true } });
+      const db = { ...emptyData(), groups: [g], tasks: [bread, starter] };
+      const wb = makeWeekPlan(db, '2026-12-14');
+      out.starter = wb.entries.map(e => `${nm(db, e)}@${e.day}`).join(',');
+      const thu = { ...db, tasks: [{ ...bread, days: [4], pinnedDay: 4 }, starter] };
+      out.starterThu = makeWeekPlan(thu, '2026-12-14').entries.map(e => `${nm(db, e)}@${e.day}${e.linkedTo ? '>' : ''}`).join(',');
+      const sun = { ...data, tasks: [{ ...wash, days: [6], pinnedDay: 6 }, fold] };
+      out.foldMon = makeWeekPlan(sun, '2026-12-14').entries.map(e => `${nm(data, e)}@${e.day}`).join(',');
+      out.old = JSON.stringify(normalizeData({ ...emptyData(), tasks: [{ ...mop, link: { taskId: 'x', mode: 'needs', next: true } }, { ...towels, link: { taskId: 'y', mode: 'with', next: false } }] }).tasks.map(t => t.link));
+      out.text = [linkText({ days: 0 }, 'Sweep'), linkText({ days: 1 }, 'Wash'), linkText({ days: 2, before: true }, 'Bread')].join('|');
       return out;
     });
+    ok(r.starter === 'Bread@0,Starter@6', `a before-link crosses into the week before: starter on Sunday for next Monday's bread (${r.starter})`);
+    ok(r.starterThu === 'Bread@4,Starter@3>', `1 day before a Thursday main task lands on Wednesday (${r.starterThu})`);
+    ok(r.foldMon === 'Wash@6,Fold@0', `an after-link crosses into the next week: fold on Monday for last Sunday's wash (${r.foldMon})`);
+    ok(r.old === '[{"taskId":"x","roughly":false,"days":1,"before":false},{"taskId":"y","roughly":true,"days":0,"before":false}]', `v46 links carry over (${r.old})`);
+    ok(r.text === 'the same day as Sweep|1 day after Wash|2 days before Bread', `link wording (${r.text})`);
     ok(r.plan === 'Sweep@2,Mop@2>Sweep,Wash@1,Fold@2>Wash,Towels@1,Lone@0', `needs-first tasks go with their main task (same day / next day), goes-with tasks join its day, a broken link plans on its own (${r.plan})`);
     ok(r.wed === 'Sweep,Mop,Fold', `on the day card a linked task sits right after its main task (${r.wed})`);
     ok(!r.noSweep.includes('Mop') && r.alone === '1,false', `with no sweeping planned, mopping waits; towels still go on their own, folding waits for washing (${r.noSweep} / ${r.alone})`);
@@ -66,18 +83,21 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.locator('.tl-row', { hasText: mopName }).locator('.tl-name').click();
     ok(await top().locator('[data-field=link]').isVisible() && !(await top().locator('[data-link-opts]').isVisible()), `${T}: Linked to shows Nothing with its options hidden`);
     await top().locator('[data-field=link]').click(); await top().locator('.choice-option', { hasText: lead }).first().click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(await top().locator('[data-link-mode=needs]').getAttribute('aria-pressed') === 'true' && (await top().locator('[data-link-summary]').textContent()).startsWith(`Only planned when ${lead} is, the same day`), `${T}: picking a task offers Needs it first, Same day, with a sentence`);
-    await top().locator('[data-link-next="1"]').click();
-    ok((await top().locator('[data-link-summary]').textContent()).includes('the next day'), `${T}: Next day changes the sentence`);
-    await top().locator('[data-link-mode=with]').click();
-    ok(!(await top().locator('[data-link-next-row]').isVisible()) && (await top().locator('[data-link-summary]').textContent()).startsWith('Keeps its own schedule'), `${T}: Goes with it hides Same day / Next day`);
-    await top().locator('[data-link-mode=needs]').click();
+    ok(!(await top().locator('[data-field=link-roughly]').isChecked()) && await top().locator('[data-field=link-days]').inputValue() === '0' && await top().locator('[data-link-same]').isVisible() && !(await top().locator('[data-link-side]').isVisible())
+      && (await top().locator('[data-link-summary]').textContent()).startsWith(`Only planned with ${lead}, on the same day, just after it`), `${T}: picking a task shows Roughly off, 0 'the same day as', with a sentence`);
+    await top().locator('[data-field=link-days]').fill('1');
+    ok(await top().locator('[data-link-side]').isVisible() && (await top().locator('[data-link-word]').textContent()) === 'day' && (await top().locator('[data-link-summary]').textContent()).includes('1 day after it'), `${T}: 1 shows 'day' with after / before`);
+    await top().locator('[data-link-before="1"]').click();
+    ok((await top().locator('[data-link-summary]').textContent()).includes('1 day before it'), `${T}: before changes the sentence`);
+    await top().locator('[data-field=link-roughly]').check();
+    ok((await top().locator('[data-link-summary]').textContent()).startsWith(`Keeps its own schedule, but goes 1 day before ${lead}`), `${T}: Roughly makes it a loose link`);
+    await top().locator('[data-field=link-roughly]').uncheck(); await top().locator('[data-link-before="0"]').click();
     await p.screenshot({ path: `${shots}/${T}-link-editor-360.png` });
     await top().locator('[data-sched-mode=days]').click(); ok(!(await top().locator('[data-field=link]').isVisible()), `${T}: links are only for Roughly tasks`);
     await top().locator('[data-sched-mode=turn]').click();
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    const link = await p.evaluate(n => JSON.stringify((({ mode, next }) => ({ mode, next }))(appData.tasks.find(t => t.name === n).link)), mopName);
-    ok(link === '{"mode":"needs","next":true}', `${T}: the link saves (${link})`);
+    const link = await p.evaluate(n => JSON.stringify((({ roughly, days, before }) => ({ roughly, days, before }))(appData.tasks.find(t => t.name === n).link)), mopName);
+    ok(link === '{"roughly":false,"days":1,"before":false}', `${T}: the link saves (${link})`);
     ok((await p.locator('.tl-row', { hasText: mopName }).textContent()).length > 0, `${T}: still listed`);
     await p.click('#undo'); await p.waitForTimeout(60);
     ok(await p.evaluate(n => !appData.tasks.find(t => t.name === n).link, mopName), `${T}: Undo takes the link off`);
@@ -86,7 +106,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.evaluate(() => {
       commitChange('test week', d => {
         const sweep = d.tasks.find(t => t.name !== 'Mop floors' && t.kind === 'turn' && d.groups.find(g => g.id === t.groupId)?.name === 'Floors');
-        d.tasks.forEach(t => { if (t.name === 'Mop floors') Object.assign(t, { link: { taskId: sweep.id, mode: 'needs', next: false } }); });
+        d.tasks.forEach(t => { if (t.name === 'Mop floors') Object.assign(t, { link: { taskId: sweep.id, roughly: false, days: 0, before: false } }); });
         const se = newEntry({ taskId: sweep.id, day: 2 }), me = newEntry({ taskId: d.tasks.find(t => t.name === 'Mop floors').id, day: 2, linkedTo: se.id });
         d.week = { ...d.week, entries: [se, me] };
       });

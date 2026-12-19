@@ -515,7 +515,9 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .task-action:disabled{opacity:.4;cursor:default}
 /* Linked to (O9) */
 .link-opts{display:flex;flex-direction:column;gap:6px;margin-top:4px}
-.link-opts[hidden],[data-link-next-row][hidden]{display:none}
+.link-opts[hidden],[data-link-side][hidden],[data-link-same][hidden],[data-link-word][hidden]{display:none}
+.link-days-row{flex-wrap:nowrap}
+.link-days-row .link-choices{flex:1}
 .link-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .link-choices .week-nudge{min-height:40px;white-space:nowrap;font-size:calc(15px * var(--text-factor,1))}
 /* Each part of the line under a task wraps as a whole ('Last done Dec 19' never splits, her note 2026-12-19, S31) */

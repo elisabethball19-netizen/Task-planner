@@ -10,10 +10,10 @@
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
      days (0 = Monday ... 6 = Sunday; 'turn' and 'always': days it may go on, missing or [] = any day; 'pinned': its days),
      dueDate (one-time tasks from Quick add: 'YYYY-MM-DD' to plan it on, or null), paused (true = in Paused),
-     link (O9, her design 2026-12-19; missing = none): { taskId, mode, next }. mode 'needs' = only planned when that task
-       is planned (mop needs sweep): the same day just after it, or the next day when next is true; it waits for it.
-       mode 'with' = keeps its own rhythm, but goes on that task's day when both are in the week (towels with laundry),
-       and comes along a couple of days early then. changedAt }
+     link (O9, her design 2026-12-19; missing = none): { taskId, roughly, days, before }: goes `days` days after (or
+       before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
+       1 day after wash, feed starter 1 day before bread); it waits for it. roughly true = keeps its own rhythm, but goes
+       on the linked day when both are in the week, a couple of days early if need be (towels with laundry). changedAt }
    Group shape: { id, name, weekly (false = Other groups: one-time tasks, rhythm fields unused), changedAt }
    A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
    part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */
@@ -51,6 +51,11 @@ function linkLeader(data, task) {
   const l = task.link?.taskId && data.tasks.find(t => t.id === task.link.taskId);
   if (!l || l.id === task.id || l.kind === 'always' || l.link?.taskId === task.id) return null;
   return isWeeklyGroup(data.groups.find(g => g.id === l.groupId)) ? l : null;
+}
+// '1 day after Wash laundry', 'the same day as Sweep floors' (O9).
+function linkText(link, leaderName) {
+  const n = Math.max(0, link.days || 0);
+  return n ? `${n} day${n === 1 ? '' : 's'} ${link.before ? 'before' : 'after'} ${leaderName}` : `the same day as ${leaderName}`;
 }
 // Throws a plain-language Error when a task cannot be saved.
 function validateTask(task, groups) {

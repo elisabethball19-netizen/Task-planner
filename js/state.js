@@ -61,6 +61,8 @@ function normalizeData(data) {
     while ((base.getDay() + 6) % 7 !== t.pinnedDay) base.setDate(base.getDate() + 1);
     return { ...t, kind: 'interval', startDate: localDateString(base) };
   });
+  // O9 v47: links became { taskId, roughly, days, before } (v46 had mode 'needs' / 'with' and next).
+  out.tasks = out.tasks.map(t => !t?.link?.mode ? t : { ...t, link: { taskId: t.link.taskId, roughly: t.link.mode === 'with', days: t.link.next ? 1 : 0, before: false } });
   out.version = DATA_VERSION;
   return out;
 }
