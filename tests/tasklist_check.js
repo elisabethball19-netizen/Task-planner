@@ -88,14 +88,14 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('#selectionBar').count() === 0, `${T}: no bar until something is ticked`);
     const row = n => p.locator('.tl-row', { hasText: n });
     await row('Clean the microwave').locator('.tl-check').check(); await row('Change towels').locator('.tl-check').check();
-    ok((await p.textContent('.tl-count')) === `2 of ${active} selected` && (await p.locator('#selectionBar .sel-action span').allTextContents()).join('|') === 'Edit|To-do list|Done|Pause|Delete|Close', `${T}: ticking brings up the bar with Edit, To-do list, Done, Pause, Delete, Close`);
+    ok((await p.textContent('.tl-count')) === `2 of ${active} selected` && (await p.locator('#selectionBar .sel-action span').allTextContents()).join('|') === 'Edit|To-do list|Done|Pause|Delete', `${T}: ticking brings up the bar with Edit, To-do list, Done, Pause, Delete`);
     const bar = await p.locator('#selectionBar').boundingBox();
     ok(bar.x >= 11 && bar.x + bar.width <= 360 - 11 && await p.evaluate(() => getComputedStyle(document.getElementById('selectionBar')).borderRadius) === '999px' && !(await p.locator('#bottomNav').isVisible()), `${T}: the bar is a floating pill that fits at 360px (${Math.round(bar.x)}-${Math.round(bar.x + bar.width)}), nav steps aside`);
     await p.screenshot({ path: `${shots}/${T}-tasklist-selected-360.png` });
     await p.click('[data-action=tl-select-all]'); ok(await p.locator('.tl-check:checked').count() === active, `${T}: select all ticks every task shown`);
     await p.click('[data-action=tl-deselect-all]'); ok(await p.locator('.tl-check:checked').count() === 0 && await p.locator('#selectionBar').count() === 0 && await p.locator('[data-action=tl-deselect-all][disabled]').count() === 1, `${T}: deselect all clears them and the bar goes`);
     await row('Clean the microwave').locator('.tl-check').check(); await row('Change towels').locator('.tl-check').check();
-    await p.click('#selectionBar [data-action=tl-clear]'); ok(await p.locator('#selectionBar').count() === 0 && await p.locator('#bottomNav').isVisible(), `${T}: Close on the bar clears the ticks`);
+    await p.click('[data-action=tl-deselect-all]'); ok(await p.locator('#selectionBar').count() === 0 && await p.locator('#bottomNav').isVisible(), `${T}: deselect all closes the bar and brings the nav back`);
     await row('Clean the microwave').locator('.tl-check').check(); await row('Change towels').locator('.tl-check').check();
     // Batch edit minutes and kind
     await p.click('[data-action=tl-batch-edit]');
@@ -242,7 +242,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(!(await p.locator('#quickAdd').isVisible()), `${T}: the + steps aside while the bar is up`);
     await p.click('[data-tab=groups]');
     ok(await p.locator('#selectionBar').count() === 0 && await p.locator('#bottomNav').isVisible(), `${T}: the bar only shows on All tasks (nav back on Groups)`);
-    await p.click('[data-tab=all]'); await p.click('#selectionBar [data-action=tl-clear]'); await p.click('#bottomNav [data-view=today]');
+    await p.click('[data-tab=all]'); await p.click('[data-action=tl-deselect-all]'); await p.click('#bottomNav [data-view=today]');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();

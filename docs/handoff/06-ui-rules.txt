@@ -58,7 +58,7 @@ RULES
 48. Every explanatory tip in a dialog is closable. [her note 2026-12-19, S12]
 49. Weekday pickers use Meal Rotation's onboarding day circles (day colours when on, struck through with a dashed edge when off). [her ask 2026-12-19, O16]
 50. Every picked option button looks the same: Scale-style green (#e9f4ee, border #3f7a5c) with a light shadow; muted and untappable when it doesn't apply, never hidden (so nothing jumps). [her note 2026-12-19, S24/S25]
-51. A selection bar is Meal Rotation's floating pale green pill (icon over label, Close last); the bottom nav steps aside while it is up. [her note 2026-12-19, S17]
+51. A selection bar is Meal Rotation's floating pale green pill (icon over label); the bottom nav steps aside while it is up. No Close button when a Deselect all icon is on screen (it closes the bar). [her note 2026-12-19, S17, S32]
 52. Sort and Filter are header icons that open bottom sheets (handle, title, X; sort rows apply and close; filter taps apply at once). [her ask 2026-12-19, S19]
 53. Select all / Deselect all are Meal Rotation's two tick-box icons (ticked box, box with a dash), not text links or buttons. [her ask 2026-12-19, S21]
 54. Day circles are true circles, never ovals. [her note 2026-12-19, S30]

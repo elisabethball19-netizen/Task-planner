@@ -1,6 +1,6 @@
 /* Copied from Meal Rotation's service-worker.js (2026-12-18); only names and the file list changed. */
 /* Bump this version when changing the offline app shell. */
-const SHELL_VERSION = 'v47';
+const SHELL_VERSION = 'v48';
 const CACHE_PREFIX = `task-planner-shell:${self.registration.scope}:`;
 const CACHE_NAME = CACHE_PREFIX + SHELL_VERSION;
 const SHELL_FILES = [

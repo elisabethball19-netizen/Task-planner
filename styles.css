@@ -425,7 +425,7 @@ body.icons-only .task-action{justify-content:center;min-height:40px}
 body.has-selection #bottomNav{display:none}
 body.has-selection #view{padding-bottom:96px}
 body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
-.sel-action{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;min-height:46px;padding:4px 6px;border:0;border-radius:14px;background:transparent;color:#2f3b48;font-size:calc(12.5px * var(--text-factor,1));line-height:1.2}
+.sel-action{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;min-height:46px;padding:4px 10px;border:0;border-radius:14px;background:transparent;color:#2f3b48;font-size:calc(12.5px * var(--text-factor,1));line-height:1.2}
 .sel-action:active{background:#e3efe7}
 .sel-action svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .sel-action span{white-space:nowrap}

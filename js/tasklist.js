@@ -118,7 +118,8 @@ function refreshSelectLine() {
 }
 
 // The floating bar while tasks are ticked, copied from Meal Rotation's #recipeBulkToolbar (her note 2026-12-19, S17):
-// a pale green pill above the bottom edge, icons with small labels under them, and Close (X) last.
+// a pale green pill above the bottom edge, icons with small labels under them. No Close: the Deselect all icon
+// above the list closes it (her pick 2026-12-19, S32: the bar was cramped).
 function renderSelectionBar() {
   let bar = document.getElementById('selectionBar');
   const show = currentView === 'tasks' && libraryTab() === 'all' && taskSelection.size > 0;
@@ -127,7 +128,7 @@ function renderSelectionBar() {
   const picked = [...taskSelection].map(findTask).filter(Boolean), allPaused = picked.every(t => t.paused);
   if (!bar) { bar = document.createElement('section'); bar.id = 'selectionBar'; bar.setAttribute('aria-label', 'Selected tasks'); document.body.append(bar); bar.addEventListener('click', handleTaskListClick); }
   const b = (action, ic, text, label = text) => `<button type="button" class="sel-action" data-action="${action}" aria-label="${label}">${icon(ic)}<span>${text}</span></button>`;
-  bar.innerHTML = `${b('tl-batch-edit', 'edit', 'Edit')}${b('tl-to-list', 'tasks', 'To-do list')}${b('tl-done', 'check', 'Done', 'Done today')}${b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}${b('tl-delete', 'trash', 'Delete')}${b('tl-clear', 'close', 'Close', 'Close selection')}`;
+  bar.innerHTML = `${b('tl-batch-edit', 'edit', 'Edit')}${b('tl-to-list', 'tasks', 'To-do list')}${b('tl-done', 'check', 'Done', 'Done today')}${b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}${b('tl-delete', 'trash', 'Delete')}`;
 }
 
 function renderTodoLists(main, tab) {
