@@ -170,3 +170,40 @@ function plannedText(minutes) {
   const text = halves % 1 ? `${whole || ''}½` : String(whole);
   return `About ${text} hour${halves > 1 ? 's' : ''} planned`;
 }
+
+/* Pocket of time ("I have a few minutes"): what fits in the minutes she has, most due first.
+   This week's undone tasks come first, then anything else on a rhythm that is due (rank 0.8 or more).
+   When the best fit is short, a second task that still fits is added, so two short tasks fill the time.
+   Returns a list of options; "Not now" just shows the next one (nothing is counted against a task). */
+function pocketOptions(data, today, minutes) {
+  const weekStart = weekStartOf(today), todayIdx = dayIndex(today);
+  const weekItems = (data.week?.weekStart === weekStart ? data.week.entries : [])
+    .filter(e => !e.done && !e.skipped && e.day >= todayIdx && entryTask(data, e))
+    .map(e => {
+      const task = entryTask(data, e), part = e.partId && task.parts.find(p => p.id === e.partId);
+      return { entryId: e.id, taskId: task.id, partId: e.partId, minutes: entryMinutes(data, e), rank: rankOn(task, (part || task).lastDone, today) + 10 };
+    });
+  const planned = new Set(weekItems.map(x => `${x.taskId}:${x.partId}`));
+  const doneThisWeek = new Set((data.week?.entries || []).filter(e => e.done).map(e => `${e.taskId}:${e.partId}`));
+  const pool = planCandidates(data, weekStart, todayIdx)
+    .filter(c => !planned.has(`${c.task.id}:${c.partId}`) && !doneThisWeek.has(`${c.task.id}:${c.partId}`))
+    .map(c => ({ entryId: null, taskId: c.task.id, partId: c.partId, minutes: c.minutes, rank: rankOn(c.task, c.lastDone, today) }))
+    .filter(x => x.rank >= RANK_FLOOR);
+  const items = [...weekItems, ...pool].map((x, i) => ({ ...x, i })).sort((a, b) => b.rank - a.rank || a.i - b.i).filter(x => x.minutes <= minutes);
+  const options = [], seen = new Set();
+  for (const x of items) {
+    const option = [x];
+    if (x.minutes <= minutes / 2) {
+      const partner = items.find(y => y !== x && y.taskId !== x.taskId && x.minutes + y.minutes <= minutes);
+      if (partner) option.push(partner);
+    }
+    const key = option.map(o => `${o.taskId}:${o.partId}`).sort().join('|');
+    if (seen.has(key)) continue;
+    seen.add(key); options.push(option);
+  }
+  return options;
+}
+function pocketItemName(data, item) {
+  const task = data.tasks.find(t => t.id === item.taskId), part = item.partId && task.parts.find(p => p.id === item.partId);
+  return part ? `${task.name}: ${part.name}` : task.name;
+}

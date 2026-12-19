@@ -27,7 +27,7 @@ function showUndoToast(message) {
    white rounded panel, bold title, fields, and an icon row at the bottom (check, trash, X).
    Opening is a history step, so Android Back cancels it. Returns { panel, close }. */
 const openDialogs = [];
-function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete' }) {
+function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save' }) {
   const overlay = document.createElement('div'); overlay.className = 'form-dialog';
   overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', label);
   const panel = document.createElement('div'); panel.className = 'form-dialog-panel';
@@ -36,7 +36,7 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   const error = document.createElement('p'); error.className = 'form-dialog-error'; error.setAttribute('role', 'status');
   const actions = document.createElement('div'); actions.className = 'form-dialog-actions';
   const iconButton = (name, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'iconbtn'; b.title = text; b.setAttribute('aria-label', text); b.innerHTML = icon(name); return b; };
-  const save = iconButton('check', 'Save'); actions.append(save);
+  const save = iconButton('check', saveLabel); actions.append(save);
   let remove = null; if (onDelete) { remove = iconButton('trash', deleteLabel); actions.append(remove); }
   const cancel = iconButton('close', 'Cancel'); actions.append(cancel);
   panel.append(heading, body, error, actions); overlay.append(panel);
@@ -69,6 +69,12 @@ window.addEventListener('popstate', event => {
   while (openDialogs.length > depth) openDialogs[openDialogs.length - 1].close();
   event.stopImmediatePropagation();
 });
+
+// Runs fn once the dialog that is closing has left history (so a follow-up dialog stacks cleanly).
+function afterDialogClosed(fn) {
+  if (history.state?.taskPlannerDialog) window.addEventListener('popstate', () => setTimeout(fn, 0), { once: true });
+  else setTimeout(fn, 0);
+}
 
 /* Choice list in place of the phone's own pop-up list (Meal Rotation's meal-dialog-radio-choices):
    a dialog of radio rows; tapping a row selects it and the check carries it out (UI rule 21). */

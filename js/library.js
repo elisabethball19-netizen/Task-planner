@@ -70,6 +70,7 @@ function taskRow(task) {
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>
+      ${!task.paused ? `<button type="button" class="task-action" data-action="done-today">${icon('check')}<span>Done today</span></button>` : ''}
       ${!task.paused && !isWeeklyGroup(findGroup(task.groupId)) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : ''}</div>`;
   }
   return html + '</div>';
@@ -292,6 +293,7 @@ function handleLibraryClick(event) {
     case 'pause': setTaskPaused(taskId, true); break;
     case 'resume': setTaskPaused(taskId, false); break;
     case 'schedule': if (task) scheduleTask(taskId); break;
+    case 'done-today': if (task) doneFromLibrary(taskId); break;
     default: return false;
   }
   return true;

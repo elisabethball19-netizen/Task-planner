@@ -42,6 +42,7 @@ function actionButtons(list) {
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}">${icon(ic)}<span>${text}</span></button>`).join('');
 }
 function entryActions() { return actionButtons(ENTRY_ACTIONS); }
+const TODAY_ACTIONS = [['earlier', 'week', 'Done on an earlier day'], ...ENTRY_ACTIONS];
 
 function dayCard(day, today) {
   const date = addDays(appData.week.weekStart, day), todayIdx = dayIndex(today);
@@ -79,11 +80,13 @@ function todayRow(item, day) {
   const { key, name, done, minutes, actions: withActions, planned } = item;
   const isOpen = withActions && openEntry === key && !done, safe = escapeHtml(name);
   // Planned tasks sit on a lighter tint of the day's colour (like the sides on Meal Rotation's week page).
-  let html = `<div class="days-task${done ? ' done' : ''}${planned ? ` planned day-tint-${day}` : ''}" data-line="${escapeHtml(key)}">${doneBox(key, done, name)}`;
-  html += withActions && !done ? `<button type="button" class="days-task-name" data-action="toggle-line" aria-expanded="${isOpen}">${safe}</button>`
-    : `<span class="days-task-name">${safe}</span>`;
-  html += `<span class="days-task-min">${minutes} min</span></div>`;
-  if (isOpen) html += `<div class="task-actions days-task-actions${planned ? ` day-tint-${day}` : ''}" data-line="${escapeHtml(key)}">${entryActions()}</div>`;
+  // The whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
+  // planned tasks keep a small chevron on the right for Done earlier / Reschedule / Not this week.
+  let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="days-task-hit">${doneBox(key, done, name)}`;
+  html += `<span class="days-task-name">${safe}</span><span class="days-task-min">${minutes} min</span></label>`;
+  html += withActions && !done ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : '<span class="days-task-more-space" aria-hidden="true"></span>';
+  html += '</div>';
+  if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(TODAY_ACTIONS)}</div>`;
   return html;
 }
 const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (screen state, not undoable)
@@ -106,7 +109,8 @@ function renderToday(main) {
   refreshWeek();
   const hidden = appStorage.read(HIDE_DONE_KEY, false);
   const eye = `<button type="button" class="iconbtn" data-action="show-done" aria-pressed="${hidden}" title="${hidden ? 'Show done tasks' : 'Hide done tasks'}" aria-label="${hidden ? 'Show done tasks' : 'Hide done tasks'}">${icon(hidden ? 'hide' : 'show')}</button>`;
-  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Today</h2>${appData.week && !needsWelcome() ? eye : ''}</div>`;
+  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Today</h2>${appData.week && !needsWelcome() ? eye : ''}</div>`
+    + (appData.week && !needsWelcome() ? `<button type="button" class="pocket-btn" data-action="pocket">${icon('resume')}<span>I have a few minutes</span></button>` : '');
   if (needsWelcome()) { main.innerHTML = head + `<p class="view-subtitle">${escapeHtml(todayHeading())}</p>` + welcomeCard(); return; }
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }
   const today = todayString(), todayIdx = dayIndex(today);
@@ -133,7 +137,8 @@ function renderToday(main) {
 function markDone(d, taskId, partId, everyDay, today) {
   const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
   const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone });
-  target.lastDone = today; touch(target); if (part) touch(task);
+  // A backdated done never makes the last-done date older.
+  if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
   d.doneLog.push(log); d.doneLog = d.doneLog.slice(-1000);
   return log.id;
 }
@@ -203,6 +208,71 @@ function scheduleTask(taskId) {
   } });
 }
 
+// Done on an earlier day (backdating), from Today's task menu: yesterday back to a week ago.
+function entryDoneEarlier(id) {
+  const today = todayString();
+  const choices = [1, 2, 3, 4, 5, 6].map(k => { const date = addDays(today, -k), d = parseDate(date);
+    return { value: date, label: k === 1 ? 'Yesterday' : `${WEEKDAYS[(d.getDay() + 6) % 7]}, ${MONTHS[d.getMonth()]} ${d.getDate()}` }; });
+  openChoiceDialog({ title: 'Done on', choices, value: choices[0].value, onPick: date => {
+    openEntry = null;
+    commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date); e.done = true; e.doneDate = date; touch(e); });
+  } });
+}
+
+/* "I have a few minutes": pick 10/15/30/60, then see what fits (js/plan.js pocketOptions).
+   Do this puts it on Today's list, where she ticks it when done; Not now shows the next fit. */
+const POCKET_MINUTES = [10, 15, 30, 60];
+function openPocket() {
+  openChoiceDialog({ title: 'How much time do you have?', choices: POCKET_MINUTES.map(m => ({ value: m, label: `${m} minutes` })), value: 15,
+    onPick: minutes => afterDialogClosed(() => showPocket(minutes)) });
+}
+function showPocket(minutes) {
+  const today = todayString(), options = pocketOptions(appData, today, minutes);
+  let index = 0;
+  const dialog = openFormDialog({
+    title: `In ${minutes} minutes`, saveLabel: 'Do this',
+    build: body => {
+      const draw = () => {
+        if (!options.length) { body.innerHTML = '<p class="pocket-empty">Nothing else fits in that time right now. Enjoy the break.</p>'; return; }
+        const option = options[index];
+        body.innerHTML = `<div class="pocket-option">${option.map(item => {
+          const task = appData.tasks.find(t => t.id === item.taskId), group = appData.groups.find(g => g.id === task.groupId);
+          return `<div class="pocket-item"><span class="plan-task-group">${escapeHtml(group?.name || '')}</span><span class="pocket-name">${escapeHtml(pocketItemName(appData, item))}</span><span class="plan-task-minutes">${item.minutes} min</span></div>`;
+        }).join('')}</div>${options.length > 1 ? '<button type="button" class="pocket-next" data-pocket="next">Not now, show another</button>' : ''}`;
+      };
+      body.addEventListener('click', event => { if (event.target.closest('[data-pocket=next]')) { index = (index + 1) % options.length; draw(); } });
+      draw();
+    },
+    onSave: () => {
+      if (!options.length) return true;
+      const option = options[index];
+      return commitChange('Plan for today', d => {
+        ensureWeek(d, today);
+        const todayIdx = dayIndex(today);
+        for (const item of option) {
+          const e = item.entryId && findEntry(d, item.entryId);
+          if (e) touch(Object.assign(e, { day: todayIdx }));
+          else d.week.entries.push(newEntry({ taskId: item.taskId, partId: item.partId, day: todayIdx }));
+        }
+      }) && (showUndoToast(option.length > 1 ? 'Added to today' : `${pocketItemName(appData, option[0])}: added to today`), true);
+    }
+  });
+  return dialog;
+}
+
+// Done today from Task Groups, planned or not; a planned entry this week is ticked too.
+function doneFromLibrary(taskId) {
+  const task = findTask(taskId), today = todayString();
+  if (commitChange('Done', d => {
+    const t = d.tasks.find(x => x.id === taskId), parts = t.parts.length ? t.parts.map(p => p.id) : [null];
+    for (const partId of parts) {
+      const logId = markDone(d, taskId, partId, isEveryDayTask(t), today);
+      const e = d.week?.entries.find(x => x.taskId === taskId && x.partId === partId && !x.done && !x.skipped);
+      if (e) touch(Object.assign(e, { done: true, doneDate: today, doneLogId: logId }));
+    }
+  })) showUndoToast(`${task.name} done`);
+}
+
 /* ---------- taps ---------- */
 function handleWeekChange(event) {
   const box = event.target.closest('[data-check]'); if (!box) return false;
@@ -218,6 +288,8 @@ function handleWeekClick(event) {
   switch (action) {
     case 'toggle-line': openEntry = openEntry === line ? null : line; renderView(); break;
     case 'move': entryMove(id); break;
+    case 'earlier': entryDoneEarlier(id); break;
+    case 'pocket': openPocket(); break;
     case 'skip': entrySkip(id); break;
     case 'done': entryDone(id); break;
     case 'not-done': entryNotDone(id); break;

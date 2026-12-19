@@ -10,4 +10,4 @@ Status: app shell (O1), data layer (O2) and task library (O3). Start with [CLAUD
 - `pwa.js`, `service-worker.js`, `manifest*.webmanifest`, `icons/` installable app and offline support. Bump `SHELL_VERSION` in `service-worker.js` on every change to app files.
 
 ## Checks
-No build. Serve the folder (`python3 -m http.server`) and open `index.html` or `test.html`. Browser checks: `node tests/shell_check.js`, `node tests/data_check.js` and `node tests/library_check.js`, `node tests/week_check.js` (needs Playwright, which is preinstalled in Claude cloud sessions).
+No build. Serve the folder (`python3 -m http.server`) and open `index.html` or `test.html`. Browser checks: `node tests/shell_check.js`, `node tests/data_check.js` and `node tests/library_check.js`, `node tests/week_check.js`, `node tests/pocket_check.js` (needs Playwright, which is preinstalled in Claude cloud sessions).

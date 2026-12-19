@@ -292,3 +292,19 @@ input.preference-switch:checked::after{left:17px}
 .days-done .days-task.planned{background:transparent}
 /* v14 (her ask 2026-12-18): no colour on task rows; groups are told apart by their small heading and a thin line */
 .days-task.planned,.days-task-actions[class*=day-tint-],.days-group[class*=day-tint-],.days-done{background:transparent}
+/* "I have a few minutes" (button styled like the welcome card's secondary button) and its suggestion dialog */
+.pocket-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin:0 0 10px;padding:10px 15px;border:1px solid #cfd5dd;border-radius:11px;background:#fff;color:var(--nav-current);font-size:15px;font-weight:600}
+.pocket-btn svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pocket-option{display:flex;flex-direction:column;gap:2px}
+.pocket-item{display:flex;flex-direction:column;gap:1px;padding:8px 0}
+.pocket-item+.pocket-item{border-top:1px solid #ececec}
+.pocket-name{font-size:18px;line-height:1.3;color:#000;overflow-wrap:anywhere}
+.pocket-next{align-self:flex-start;min-height:40px;padding:6px 0;border:0;background:transparent;color:#3a424b;font-size:14px;text-decoration:underline}
+.pocket-empty{margin:0;font-size:15px;color:var(--text-secondary)}
+/* Whole Today row ticks the task; chevron for more */
+.days-task{align-items:flex-start}
+.days-task-hit{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.days-task-hit>.done-check{margin-top:5px}
+.days-task-more{flex:0 0 36px;width:36px;height:36px;margin:-2px -8px 0 0;color:#555}
+.days-task-more svg{width:20px;height:20px}
+.days-task-more-space{flex:0 0 28px}
