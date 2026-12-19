@@ -1,10 +1,11 @@
 # Usage: python3 scripts/make_icons.py <meal-rotation clone>/icons icons   (reads Meal Rotation, never writes there)
+#        python3 scripts/make_icons.py <meal-rotation clone>/icons today/icons sun   (Today's icons: a sun instead of the check)
 # Task Planner icons made from Meal Rotation's own icons: keep the ring, frame and cream badge,
 # remove the fork and spoon, draw a check in the same green.
 import sys
 from collections import deque
 from PIL import Image,ImageDraw
-src,out=sys.argv[1],sys.argv[2]
+src,out=sys.argv[1],sys.argv[2];glyph=sys.argv[3] if len(sys.argv)>3 else 'check'
 GREEN=(2,68,44,255)
 def cream(p): return p[3]>200 and p[0]>225 and p[1]>215 and p[2]>200 and p[0]-p[2]<40
 def make(name):
@@ -28,9 +29,18 @@ def make(name):
     # check mark, drawn at 4x and scaled down for smooth edges
     k=4;layer=Image.new('RGBA',(W*k,H*k),(0,0,0,0));d=ImageDraw.Draw(layer)
     s=r/120*k;X,Y=cx*k,cy*k
-    pts=[(X-60*s,Y+4*s),(X-17*s,Y+47*s),(X+62*s,Y-42*s)];w=int(36*s)
-    d.line(pts,fill=GREEN,width=w,joint='curve')
-    for p in (pts[0],pts[2]): d.ellipse([p[0]-w/2,p[1]-w/2,p[0]+w/2,p[1]+w/2],fill=GREEN)
+    if glyph=='sun':
+        # sun: a ring and eight rounded rays, same green and stroke weight as the check
+        import math
+        w=int(22*s);R=30*s;d.ellipse([X-R-w/2,Y-R-w/2,X+R+w/2,Y+R+w/2],outline=GREEN,width=w)
+        for i in range(8):
+            a=math.pi/4*i;p1=(X+math.cos(a)*58*s,Y+math.sin(a)*58*s);p2=(X+math.cos(a)*80*s,Y+math.sin(a)*80*s)
+            d.line([p1,p2],fill=GREEN,width=w)
+            for p in (p1,p2): d.ellipse([p[0]-w/2,p[1]-w/2,p[0]+w/2,p[1]+w/2],fill=GREEN)
+    else:
+        pts=[(X-60*s,Y+4*s),(X-17*s,Y+47*s),(X+62*s,Y-42*s)];w=int(36*s)
+        d.line(pts,fill=GREEN,width=w,joint='curve')
+        for p in (pts[0],pts[2]): d.ellipse([p[0]-w/2,p[1]-w/2,p[0]+w/2,p[1]+w/2],fill=GREEN)
     im.alpha_composite(layer.resize((W,H),Image.LANCZOS));return im
 for pre in ('','test-'):
     big=make(pre+'icon-512.png')

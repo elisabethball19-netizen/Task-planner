@@ -1,0 +1,89 @@
+/* Today: a read-only page with today's meal and today's to-dos (her ask 2026-12-19).
+   No editing, no scheduling. The only taps: tick boxes (saved straight into Task Planner, and meal to-dos back to
+   Meal Rotation through the same hand-off as Task Planner's Today), and the meal names, which open Meal Rotation.
+   It loads Task Planner's own files (../js), so the list is exactly Today's list in Task Planner, built by the same
+   functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
+   Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
+   The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
+const TODAY_VERSION = 'v1';   // keep equal to SHELL_VERSION in today/service-worker.js
+const MEAL_APP_URL = APP_IS_TEST ? 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/';
+const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
+
+// From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+const DISPLAY_DEFAULTS = { textSize: 'normal', showMinutes: true, showLastDone: false, showActionLabels: true, showMealTodos: true };
+function displaySetting(key) { const v = appData.settings[key]; return v === undefined ? DISPLAY_DEFAULTS[key] : v; }
+
+/* Today's meals from the hand-off: [{ date, planId, plan, name, sides:[] }], every meal tab, in tab order.
+   Only rows for today's date count, so an old hand-off never shows yesterday's dinner. */
+function todaysMeals(handoff, today) {
+  if (!handoff || handoff.app !== 'meal-rotation' || handoff.version !== 1 || !Array.isArray(handoff.meals)) return null;
+  // A hand-off written more than 6 days ago does not reach today: say so instead of 'No meal planned'.
+  if (typeof handoff.today !== 'string' || !isDateString(handoff.today) || handoff.today > today || daysBetween(handoff.today, today) > 6) return null;
+  return handoff.meals.filter(m => m && m.date === today && typeof m.name === 'string' && m.name.trim())
+    .map(m => ({ plan: typeof m.plan === 'string' ? m.plan.trim() : '', name: m.name.trim(), sides: (Array.isArray(m.sides) ? m.sides : []).filter(s => typeof s === 'string' && s.trim()).map(s => s.trim()) }));
+}
+
+// The top card: like Saturday's card on Meal Rotation's This Week's Dinners, without the group label and chevron.
+function mealCard(today) {
+  const date = parseDate(today), weekday = weekdayOf(today), meals = todaysMeals(readMealHandoff(), today);
+  const head = `<div class="plan-date" title="${escapeHtml(date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${WEEKDAYS[weekday].slice(0, 3).toUpperCase()}</strong><span>${date.getDate()}</span></div>`;
+  const link = (text, cls) => `<a class="${cls}" href="${MEAL_APP_URL}">${escapeHtml(text)}</a>`;
+  // The tab name (Breakfast, Dinner) shows only when meals from more than one tab are on today, once per tab.
+  const many = !!meals && new Set(meals.map(m => m.plan)).size > 1;
+  const body = meals && meals.length
+    ? meals.map((m, i) => `<div class="today-meal">${many && m.plan && m.plan !== meals[i - 1]?.plan ? `<span class="plan-task-group">${escapeHtml(m.plan)}</span>` : ''}${link(m.name, 'today-meal-name')}${m.sides.map(s => `<span class="today-side">– ${link(s, 'today-side-name')}</span>`).join('')}</div>`).join('')
+    : `<p class="day-empty">${meals ? 'No meal planned' : link('Open Meal Rotation to see today’s meal', 'today-meal-open')}</p>`;
+  return `<section class="day-card today-card today-meal-card day-${weekday}" aria-label="Today’s meal">${head}<div class="today-meals">${body}</div></section>`;
+}
+
+// Today's to-dos: the same groups and order as the list under Today in Task Planner (js/week.js renderToday),
+// with no chevrons and nothing to open.
+function todoCard(today) {
+  if (needsWelcome() || !appData.week) return '<section class="days-card today-todos"><div class="days-group"><span class="days-none">Nothing planned</span></div></section>';
+  const todayIdx = todayIndex(today);
+  const everyDay = everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false, mealPrep: isMealPrepTask(t) }));
+  const planned = plannedItems(todayIdx).map(x => ({ ...x, actions: false }));
+  const calendar = calendarItems(today, today);
+  return `<section class="days-card today-todos">${dayList(todayIdx, everyDay.filter(x => !x.mealPrep), planned, [...everyDay.filter(x => x.mealPrep), ...mealItems(today)], calendar)}</section>`;
+}
+
+function links() {
+  return `<nav class="today-links" aria-label="Apps">
+    <a class="today-link" href="${TASK_APP_URL}"><img src="../icons/${APP_IS_TEST ? 'test-' : ''}icon-192.png" alt="" width="28" height="28"><span>Task Planner</span></a>
+    <a class="today-link" href="${MEAL_APP_URL}"><img src="./icons/meal-icon-192.png" alt="" width="28" height="28"><span>Meal Rotation</span></a></nav>`;
+}
+
+// Called by js/week.js after a meal to-do tick, and here after every change.
+function renderView() {
+  const main = document.getElementById('view');
+  if (dataLoadNote) { main.innerHTML = `<p class="empty-note">${escapeHtml(dataLoadNote)}</p>` + links(); return; }
+  refreshWeek();   // as Task Planner does when it opens: plans a new week or moves undone tasks to today
+  const today = todayString();
+  document.body.dataset.textSize = displaySetting('textSize');
+  main.innerHTML = `<div class="today-version"><span class="app-version">${TODAY_VERSION}</span></div>${mealCard(today)}${todoCard(today)}${links()}`;
+}
+
+// Always work from what is saved now: Task Planner or Meal Rotation may have changed it while this page was open.
+function reload() { undoStack = []; redoStack = []; loadData(); renderView(); }
+
+document.getElementById('view').addEventListener('change', event => {
+  const box = event.target.closest('[data-check]'); if (!box) return;
+  const key = box.dataset.check;
+  loadData();
+  const line = { d: () => appData.tasks.some(t => t.id === key.slice(2)), e: () => !!findEntry(appData, key.slice(2)) }[key[0]];
+  // A task removed or re-planned in Task Planner meanwhile: show the list as it is now instead.
+  if (line && !line()) { renderView(); return; }
+  handleWeekChange(event);
+});
+// Busy days and other lines have nothing to open here.
+document.getElementById('view').addEventListener('click', event => { if (event.target.closest('button[data-action]')) event.preventDefault(); });
+onDataChange(renderView);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
+window.addEventListener('pageshow', event => { if (event.persisted) reload(); });
+window.addEventListener('storage', event => { if (event.key === null || event.key === STORAGE_PREFIX + DATA_KEY || event.key === MEAL_TODOS_KEY || event.key === MEAL_TICKS_KEY) reload(); });
+
+loadData();
+renderView();

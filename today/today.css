@@ -1,0 +1,29 @@
+/* Today (today/): only what Task Planner's styles.css does not already have. Colours and sizes come from there;
+   the meal card copies Meal Rotation's today card on This Week's Dinners (.plan-meal-card: 46px day column,
+   measured on her phone screenshot 2026-12-19: meal name 18px weight 400, sides 14px #34383c after a grey dash, 10px padding, today outlined). */
+body.today-app{padding-bottom:24px}
+body.today-app #view{padding-bottom:0}
+.today-version{display:flex;justify-content:flex-end;min-height:20px;margin:0 2px 6px}
+
+.today-meal-card{min-height:72px;padding:10px 9px 10px 0;margin-bottom:10px}
+.today-meal-card .plan-date{justify-content:center;padding-top:1px}
+.today-meals{align-self:center;min-width:0;display:flex;flex-direction:column;gap:8px}
+.today-meal{display:flex;flex-direction:column;min-width:0}
+.today-meal>.plan-task-group{margin:0 0 2px}
+.today-meal a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.today-meal-name{align-self:flex-start;font-size:calc(18px * var(--text-factor,1));font-weight:400;line-height:1.3;color:#000;overflow-wrap:anywhere}
+.today-side{margin:3px 0 0;font-size:calc(14px * var(--text-factor,1));font-weight:400;line-height:1.3;color:#637080;overflow-wrap:anywhere}
+.today-meal .today-side-name{color:#34383c}
+.today-meal-card .day-empty{padding:8px 0}
+.today-meal-open{color:var(--nav-current);font-weight:600;text-decoration:none}
+
+/* The to-do list has no chevrons here, so the space kept for them goes, and busy days are plain lines. */
+.today-todos .days-task-more-space{display:none}
+.today-todos .days-busy-hit{pointer-events:none;cursor:default}
+
+/* Links to the two apps, outlined like Task Planner's "I have a few minutes" button. */
+.today-links{display:flex;gap:10px;margin-top:16px}
+.today-link{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 10px;border:1px solid #cfd5dd;border-radius:11px;background:#fff;color:var(--nav-current);font-size:calc(15px * var(--text-factor,1));font-weight:600;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.today-link img{flex:none;width:28px;height:28px;border-radius:7px}
+.today-link span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:340px){.today-links{flex-direction:column}}
