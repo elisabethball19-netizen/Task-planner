@@ -167,7 +167,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .radio-option input{width:18px;height:18px;margin:0;flex:0 0 18px;accent-color:var(--sage-active)}
 .month-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .month-chip{min-height:36px;padding:0;border:1px solid #cfd5dd;border-radius:8px;background:#fff;color:#3a424b;font-size:calc(13px * var(--text-factor,1))}
-.month-chip[aria-pressed=true]{background:var(--sage-tint);border-color:#74a28b;color:var(--nav-current);font-weight:650}
+.month-chip[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
 .parts-list{display:flex;flex-direction:column;gap:8px}
 .parts-list:empty{display:none}
 .part-row{display:flex;align-items:center;gap:6px}
