@@ -38,3 +38,4 @@ HANDOFF SYSTEM
 CLAUDE.md = short entry point. 01 vision and agreed design. 02 this file. 03 accepted behavior once built. 04 numbered open items, one line each. 06 UI rules. 07 dated decisions. docs/concept-note.txt = original concept (history).
 Update only changed facts; remove superseded conflicts; move finished items out of 04 into a history file once there is one.
 For a sizeable batch, write one scoped GitHub issue (behavior, edge cases, wording, exclusions, preservation rules, checks); for a small batch the approved chat description is enough.
+- Number every list of questions (1, 2, 3) so she can answer by number (her note 2026-12-18 23:12).
