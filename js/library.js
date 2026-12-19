@@ -152,6 +152,7 @@ function textField(label, value = '', attrs = '') {
   return `<label class="field"><span class="field-label">${label}</span><input type="text" class="field-input" value="${escapeHtml(value)}" ${attrs}></label>`;
 }
 
+const capitalize = t => t.charAt(0).toUpperCase() + t.slice(1);
 // A field heading with a + on the right, like Meal Rotation's To-dos heading (her ask 2026-12-19).
 function editorHead(title, action, label) {
   return `<div class="field-head"><span class="field-label">${escapeHtml(title)}</span><button type="button" class="iconbtn cal-head-add" data-action="${action}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${icon('plus')}</button></div>`;
@@ -321,10 +322,10 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           body.querySelector('[data-often-field]').hidden = mode() === 'days';
           body.querySelector('[data-sched-summary]').textContent = summary();
           // O9: links are for Roughly tasks. Shown like Meal Rotation's To-dos (her ask 2026-12-19): a + by the heading,
-          // one line per link ('Vacuum the main floor · 2 days before'); a tap opens it in its own small window.
+          // one line per link in the sentence's words ('A few days after Clean the microwave', her note 2026-12-19); a tap opens it in its own small window.
           body.querySelector('[data-link-field]').hidden = mode() !== 'turn';
           const leader = linkDraft && findTask(linkDraft.taskId);
-          body.querySelector('[data-links]').innerHTML = leader ? `<button type="button" class="prep-line" data-action="edit-link">${escapeHtml(`${leader.name} · ${linkTiming(linkDraft)}`)}</button>` : '';
+          body.querySelector('[data-links]').innerHTML = leader ? `<button type="button" class="prep-line" data-action="edit-link">${escapeHtml(capitalize(linkText(linkDraft, leader.name)))}</button>` : '';
           body.querySelector('[data-action=add-link]').hidden = !!leader;
         }
       };

@@ -59,12 +59,6 @@ function linkText(link, leaderName) {
   if (link.roughly) return n ? `a few days ${side} ${leaderName}` : `within a day or two of ${leaderName}`;
   return !n ? `the same day as ${leaderName}` : n === 1 ? `the day ${side} ${leaderName}` : `${n} days ${side} ${leaderName}`;
 }
-// The short timing on a link's line in the editor: 'Same day', '2 days before', 'Within a day or two'.
-function linkTiming(link) {
-  const n = Math.max(0, link.days || 0), side = link.before ? 'before' : 'after';
-  if (link.roughly) return n ? `A few days ${side}` : 'Within a day or two';
-  return !n ? 'Same day' : `${n} day${n === 1 ? '' : 's'} ${side}`;
-}
 // Throws a plain-language Error when a task cannot be saved.
 function validateTask(task, groups) {
   if (!String(task.name || '').trim()) throw Error('Give the task a name.');
