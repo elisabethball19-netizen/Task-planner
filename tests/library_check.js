@@ -127,8 +127,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('[data-field=every]', '3'); await pick('unit', 'Months');
     ok(await p.textContent('[data-field=unit] .field-picker-text') === 'months', `${T}: unit shows the pick`); await p.fill('[data-field=minutes]', '0'); await save();
     ok(await err() === 'How long must be from 1 to 600 minutes.', `${T}: 0 minutes refused`);
-    await p.check('input[name=kind][value=always]');
-    ok(!(await p.isVisible('[data-field=every]')) && await p.textContent('input[name=kind][value=always] + span') === 'Every day', `${T}: Every day hides How often`);
+    ok((await p.locator('input[name=kind]').evaluateAll(r => r.map(x => x.nextElementSibling.textContent))).join('|') === 'Let the app decide when to schedule it|Schedule days|Schedule intervals' && await p.textContent('.radio-list legend') === 'Schedule', `${T}: Schedule offers the three choices in her words`);
+    ok(await p.isVisible('[data-turn-day="0"]') && await p.locator('[data-turn-day][aria-pressed=true]').count() === 7 && await p.textContent('[data-turn-note]') === '(any day)', `${T}: Let the app decide shows the seven day circles, all on`);
+    await p.check('input[name=kind][value=days]');
+    ok(!(await p.isVisible('[data-field=every]')) && await p.isVisible('[data-set-day="0"]') && !(await p.isVisible('[data-turn-day="0"]')), `${T}: Schedule days hides How often and shows its own day circles`);
     ok(await p.isVisible('[data-steps-hint]') && !(await p.isVisible('.tip-restore')), `${T}: the steps tip shows, no (i) yet`);
     await p.click('[data-steps-hint] .tip-x');
     ok(!(await p.isVisible('[data-steps-hint]')) && await p.isVisible('.tip-restore'), `${T}: X hides the tip and shows the (i)`);
@@ -136,16 +138,16 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-steps-hint] .tip-x');
     ok(await p.evaluate(() => readHiddenTips()['task-steps'] === true), `${T}: a closed tip is remembered`);
     await p.fill('[data-field=minutes]', '25');
-    await p.check('input[name=kind][value=pinned]'); ok(await p.isVisible('[data-field=every]'), `${T}: How often comes back off Every day`); ok(await p.isVisible('[data-field=day]'), `${T}: set day shows the day picker`);
-    await pick('day', 'Saturday');
+    await save(); ok(await err() === 'Pick the days for this task.', `${T}: Schedule days needs a day`);
+    await p.click('[data-set-day="5"]');
     for (let m = 2; m <= 10; m++) await p.click(`.month-chip[data-month="${m}"]`);
     ok(await p.textContent('[data-months-note]') === '', `${T}: picking months drops the all-year note`);
     await p.screenshot({ path: `${shots}/${T}-o3-new-task-360.png` });
     await save();
     ok(!(await p.isVisible('.form-dialog')), `${T}: valid task saves`);
     const t1 = await p.evaluate(n => appData.tasks.find(t => t.name === n), LONG);
-    ok(t1 && t1.every === 3 && t1.unit === 'month' && t1.minutes === 25 && t1.kind === 'pinned' && t1.pinnedDay === 5 && JSON.stringify(t1.months) === '[1,11,12]' && t1.lastDone === null && !t1.paused, `${T}: task fields saved exactly`);
-    ok(await p.locator('.group-card.open .task-summary').first().textContent() === 'Every 3 months · 25 min · Saturdays · Nov–Jan', `${T}: row summary (${await p.locator('.group-card.open .task-summary').first().textContent()})`);
+    ok(t1 && t1.every === 1 && t1.unit === 'week' && t1.minutes === 25 && t1.kind === 'pinned' && t1.pinnedDay === 5 && JSON.stringify(t1.days) === '[5]' && JSON.stringify(t1.months) === '[1,11,12]' && t1.lastDone === null && !t1.paused, `${T}: task fields saved exactly (Saturdays, every week)`);
+    ok(await p.locator('.group-card.open .task-summary').first().textContent() === 'Saturdays · 25 min · Nov–Jan', `${T}: row summary (${await p.locator('.group-card.open .task-summary').first().textContent()})`);
     await p.screenshot({ path: `${shots}/${T}-o3-long-task-360.png` });
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: long task name does not scroll sideways`);
     // Edit: parts; split keeps total; unchanged save adds no Undo step
@@ -174,7 +176,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.part-row').count() === 2 && await p.inputValue('.part-row[data-index="1"] [data-part=name]') === 'Downstairs', `${T}: removing a step keeps the others' typing`);
     ok(await p.inputValue('[data-field=minutes]') === '35' && await p.textContent('[data-minutes-note]') === '(from the steps)', `${T}: with every step timed, minutes show their total`);
     await p.screenshot({ path: `${shots}/${T}-o3-steps-360.png` });
-    await p.click('input[name=kind][value=turn]'); ok(!(await p.isVisible('[data-field=day]')), `${T}: day picker hides again`);
+    await p.click('input[name=kind][value=turn]'); ok(!(await p.isVisible('[data-set-day="0"]')) && await p.isVisible('[data-field=every]'), `${T}: back to Let the app decide: its days and How often show`);
     await save();
     const t2 = await p.evaluate(i => appData.tasks.find(t => t.id === i), id);
     ok(t2.parts.length === 2 && t2.minutes === 35 && t2.kind === 'turn' && t2.pinnedDay === null && t2.parts.every(x => x.id && x.changedAt), `${T}: parts saved, minutes 35, kind back to its turn`);

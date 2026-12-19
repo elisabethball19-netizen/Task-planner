@@ -65,14 +65,14 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.screenshot({ path: `${shots}/${T}-tasklist-360.png` });
     // Sort A to Z
     await p.click('[data-action=tl-sort]'); await top().locator('.choice-option', { hasText: 'A to Z' }).click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    const az = await p.locator('.tl-title').allTextContents();
+    const az = (await p.locator('.tl-title').allTextContents()).map(x => x.replace(/ \(\d+ min\)$/, ''));
     ok(JSON.stringify(az) === JSON.stringify([...az].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))) && (await p.textContent('[data-action=tl-sort]')).includes('A to Z'), `${T}: Sort A to Z`);
     // Filter Kitchen, 15 min or less
     await p.click('[data-action=tl-filter]'); await top().locator('[data-filter=group]', { hasText: 'Kitchen' }).click(); await top().locator('[data-filter=time][data-value="15"]').click();
     await p.screenshot({ path: `${shots}/${T}-tasklist-filter-360.png` });
     await top().locator('[aria-label="Show these"]').click(); await p.waitForTimeout(80);
     const kitchen = await p.evaluate(() => { const g = appData.groups.find(x => x.name === 'Kitchen'); return appData.tasks.filter(t => t.groupId === g.id && !t.paused && taskMinutes(t) <= 15).map(t => t.name).sort().join(); });
-    ok((await p.locator('.tl-title').allTextContents()).sort().join() === kitchen && (await p.textContent('[data-action=tl-filter]')).includes('Kitchen · 15 min or less'), `${T}: Filter by group and time (${kitchen})`);
+    ok((await p.locator('.tl-title').allTextContents()).map(x => x.replace(/ \(\d+ min\)$/, '')).sort().join() === kitchen && (await p.textContent('[data-action=tl-filter]')).includes('Kitchen · 15 min or less'), `${T}: Filter by group and time (${kitchen})`);
     await p.click('[data-action=tl-filter]'); await top().locator('[aria-label="Clear filters"]').click(); await p.waitForTimeout(80);
     ok(await p.locator('.tl-row').count() === active, `${T}: Clear filters shows everything again`);
     // Tick two: the bar comes up
@@ -88,7 +88,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.screenshot({ path: `${shots}/${T}-tasklist-batch-360.png` });
     await top().locator('[aria-label=Apply]').click(); await p.waitForTimeout(120);
     const edited = await p.evaluate(() => appData.tasks.filter(t => ['Clean the microwave', 'Change towels'].includes(t.name)).map(t => `${t.minutes}/${t.kind}/${t.pinnedDay}/${t.every}${t.unit}`).join());
-    ok(edited === '25/pinned/0/1month,25/pinned/0/1week', `${T}: batch edit changes only what was set (${edited})`);
+    ok(edited === '25/pinned/0/1week,25/pinned/0/1week', `${T}: batch edit changes only what was set (${edited})`);
     await p.click('#undo'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Change towels').minutes) === 5, `${T}: one Undo takes back the whole batch`);
     // Bad value changes nothing
@@ -148,22 +148,40 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Search
     await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]');
     await p.fill('.tl-search', 'towel');
-    ok((await p.locator('.tl-title').allTextContents()).join() === 'Change towels' && await p.evaluate(() => document.activeElement?.classList.contains('tl-search')), `${T}: search narrows the list as she types, keyboard stays`);
+    ok((await p.locator('.tl-title').allTextContents()).map(x => x.replace(/ \(\d+ min\)$/, '')).join() === 'Change towels' && await p.evaluate(() => document.activeElement?.classList.contains('tl-search')), `${T}: search narrows the list as she types, keyboard stays`);
     await p.fill('.tl-search', 'kitchen');
     ok(await p.locator('.tl-row').count() > 1, `${T}: search also matches the group name`);
     await p.fill('.tl-search', '');
-    // Weekdays in the editor
+    // Schedule in the editor (D14): days, daily with 6+ days, set days, intervals
+    const dishes = () => p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Dishes and kitchen reset'); return `${t.kind}/${JSON.stringify(t.days || null)}/${t.startDate || ''}/${t.every}${t.unit}`; });
     await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
-    ok(await top().locator('[data-weekday]').count() === 7 && (await top().locator('[data-weekdays-note]').textContent()) === '(any day)', `${T}: the editor shows the seven days, all on`);
-    await top().locator('[data-weekday="6"]').click();
-    await p.screenshot({ path: `${shots}/${T}-editor-weekdays-360.png` });
+    ok(await top().locator('input[name=kind][value=days]').isChecked() && await top().locator('[data-set-day][aria-pressed=true]').count() === 7 && (await top().locator('[data-days-note]').textContent()) === '(a daily task)', `${T}: a daily task opens as Schedule days with all seven circles on`);
+    await top().locator('[data-set-day="6"]').click();
+    await p.screenshot({ path: `${shots}/${T}-editor-schedule-days-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(JSON.stringify(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dishes and kitchen reset').days)) === '[0,1,2,3,4,5]' && (await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).textContent()).includes('Every day'), `${T}: Mon–Sat saves on a daily task`);
+    ok(await dishes() === 'always/[0,1,2,3,4,5]//1day' && (await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).textContent()).includes('Mon–Sat'), `${T}: Mon–Sat stays a daily task (${await dishes()})`);
     await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
-    for (let i = 0; i < 6; i++) await top().locator(`[data-weekday="${i}"]`).click();
+    for (let i = 0; i < 4; i++) await top().locator(`[data-set-day="${i}"]`).click();
+    ok((await top().locator('[data-days-note]').textContent()) === '', `${T}: under six days it is no longer daily`);
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await dishes() === 'pinned/[4,5]//1week' && (await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).textContent()).includes('Fri, Sat'), `${T}: Fri and Sat make a set-days task (${await dishes()})`);
+    await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
+    await top().locator('[data-set-day="4"]').click(); await top().locator('[data-set-day="5"]').click();
     await top().locator('[aria-label=Save]').click();
-    ok((await top().locator('.form-dialog-error').textContent()) === 'Pick at least one day.', `${T}: at least one day is needed`);
-    await top().locator('[aria-label=Cancel]').click();
+    ok((await top().locator('.form-dialog-error').textContent()) === 'Pick the days for this task.', `${T}: at least one day is needed`);
+    await top().locator('input[name=kind][value=interval]').check();
+    ok(await top().locator('[data-field=start]').isVisible() && await top().locator('[data-field=every]').isVisible() && !(await top().locator('[data-set-day="0"]').isVisible()), `${T}: Schedule intervals shows How often and a first date`);
+    await top().locator('[data-field=every]').fill('2'); await top().locator('[data-field=unit]').click(); await top().locator('.choice-option', { hasText: 'Weeks' }).click(); await top().locator('[aria-label=Save]').click();
+    await top().locator('[data-field=start]').click(); await top().locator('.cal-day[data-date="2026-12-18"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('[data-field=start] .field-picker-text').textContent()) === 'Fri, Dec 18', `${T}: the first date can be picked`);
+    await p.screenshot({ path: `${shots}/${T}-editor-schedule-interval-360.png` });
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await dishes() === 'interval/null/2026-12-18/2week' && (await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).textContent()).includes('Every 2 weeks from Dec 18'), `${T}: an interval task saves its rhythm and first date (${await dishes()})`);
+    await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
+    await top().locator('input[name=kind][value=turn]').check(); await top().locator('[data-turn-day="6"]').click();
+    await p.screenshot({ path: `${shots}/${T}-editor-schedule-turn-360.png` });
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await dishes() === 'turn/[0,1,2,3,4,5]//2week', `${T}: Let the app decide keeps the days left on (${await dishes()})`);
     // Quick add from any page
     await p.click('#bottomNav [data-view=today]');
     ok(await p.locator('#quickAdd').isVisible(), `${T}: Quick add shows on Today`);

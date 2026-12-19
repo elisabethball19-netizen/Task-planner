@@ -56,3 +56,4 @@ RULES
 46. Section headers in editors match Meal Rotation's recipe editor headers (Notes, To-dos, Tags): 17px, semibold, #242424. [her note 2026-12-19, S10]
 47. A long list of choices shows only the few likeliest (picked ones first) with a 'See all' text link that opens the rest in a pop-up. [her note 2026-12-19, S11]
 48. Every explanatory tip in a dialog is closable. [her note 2026-12-19, S12]
+49. Weekday pickers use Meal Rotation's onboarding day circles (day colours when on, struck through with a dashed edge when off). [her ask 2026-12-19, O16]

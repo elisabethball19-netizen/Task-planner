@@ -35,6 +35,8 @@ function rankOn(task, lastDone, date) { return lastDone ? Math.max(0, daysBetwee
 
 function taskActiveIn(task, months) { return !task.months.length || months.some(m => task.months.includes(m)); }
 function isEveryDayTask(task) { return task.kind === 'always'; }
+// Tasks that keep their day: Schedule days and Schedule intervals (never moved to spread the week).
+const FIXED_KINDS = ['pinned', 'interval'];
 
 // Everything that could go on this week's cards: whole tasks, or each step of a split task.
 function planCandidates(data, weekStart, startDay) {
@@ -84,14 +86,27 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     // Most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
     .sort((a, b) => b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
   for (const c of candidates) {
+    if (c.task.kind === 'pinned') {
+      // Schedule days (D14): on each picked day still ahead, every week, even past the budget; nothing on a trip day (O12).
+      for (const wd of pinnedDays(c.task)) {
+        const day = offsetOfWeekday(weekStart, wd);
+        if (day < startDay || isTripDay(data, addDays(weekStart, day))) continue;
+        chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes;
+      }
+      continue;
+    }
+    if (c.task.kind === 'interval') {
+      // Schedule intervals (D14): on the exact date, never moved, even past the budget (her answer 2026-12-19).
+      // One done early (within half its rhythm before the date) is left out; nothing on a trip day.
+      for (const date of intervalDates(c.task, addDays(weekStart, startDay), addDays(weekStart, 6))) {
+        if (isTripDay(data, date) || (c.lastDone && c.lastDone <= date && daysBetween(c.lastDone, date) < rhythmDays(c.task) / 2)) continue;
+        const day = daysBetween(weekStart, date);
+        chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes;
+      }
+      continue;
+    }
     if (c.rank < RANK_FLOOR) continue;
     const r = rhythmDays(c.task);
-    if (c.task.kind === 'pinned') {
-      // Set-day tasks go on their day when it is still ahead, even past the budget.
-      const pinned = offsetOfWeekday(weekStart, c.task.pinnedDay);
-      if (pinned < startDay || isTripDay(data, addDays(weekStart, pinned))) continue;   // O12: nothing on a trip day
-      chosen.push({ c, day: pinned }); left -= c.minutes; load[pinned] += c.minutes; continue;
-    }
     // A rhythm shorter than a week (every 2 days...) can come up more than once.
     const times = r < 7 ? Math.max(1, Math.floor((7 - startDay) / r)) : 1;
     if (c.minutes * times > left) continue;
@@ -108,7 +123,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   }
   // Spread the rest so the lighter days fill first: biggest first, each on the lightest day (earliest on a tie).
   const floating = chosen.filter(x => x.day === null).sort((a, b) => b.c.minutes - a.c.minutes);
-  chosen.filter(x => x.day !== null && x.c.task.kind !== 'pinned').forEach(x => { load[x.day] += x.c.minutes; });
+  chosen.filter(x => x.day !== null && !FIXED_KINDS.includes(x.c.task.kind)).forEach(x => { load[x.day] += x.c.minutes; });
   for (const x of floating) {
     let best = -1;
     for (let d = startDay; d < 7; d++) if (allowedOn(x.c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || load[d] < load[best])) best = d;

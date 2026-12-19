@@ -468,3 +468,10 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .segmented{display:flex;gap:3px;padding:2px}
 .segmented button{min-height:38px;padding:6px 10px;border:1px solid #e2e2e2;border-radius:5px;background:#fafafa;color:#626262;font:inherit;font-size:calc(14px * var(--text-factor,1));font-weight:400}
 .segmented button[aria-pressed=true]{background:#fff;border-color:#aaa;box-shadow:0 1px 3px #0002;color:#242424;font-weight:600}
+/* Day circles in the task editor's Schedule (D14), copied from Meal Rotation's onboarding 'Which nights do you cook?'
+   (.example-night-chip in .onboarding-cook-days): picked days filled with their day colour, the rest struck through. */
+.day-circles{display:flex;flex-wrap:nowrap;gap:4px}
+.day-circle{flex:1 1 0;min-width:0;min-height:44px;padding:7px 0 10px;border:1px dashed #c9d2de;border-radius:999px;background:#fff;color:#9aa4b1;text-decoration:line-through;font:inherit;font-size:calc(14px * var(--text-factor,1));text-align:center;cursor:pointer}
+.day-circle[aria-pressed=true]{border:1px solid transparent;color:#2b3440;text-decoration:none;font-weight:600}
+.day-circle-0[aria-pressed=true]{background:var(--day-0)}.day-circle-1[aria-pressed=true]{background:var(--day-1)}.day-circle-2[aria-pressed=true]{background:var(--day-2)}.day-circle-3[aria-pressed=true]{background:var(--day-3)}.day-circle-4[aria-pressed=true]{background:var(--day-4)}.day-circle-5[aria-pressed=true]{background:var(--day-5)}.day-circle-6[aria-pressed=true]{background:var(--day-6)}
+.tl-minutes{color:var(--text-secondary);font-weight:400}

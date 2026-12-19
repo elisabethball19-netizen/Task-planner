@@ -8,7 +8,7 @@
    ticks for next time and keeps the dates. The plain functions come first; the screens and dialogs follow. */
 const TASK_LIST_SORTS = [['next', 'Up next'], ['last', 'Least recently done'], ['az', 'A to Z'], ['short', 'Shortest first'], ['long', 'Longest first'], ['group', 'Group']];
 const TASK_LIST_TIMES = [['any', 'Any time'], [10, '10 min or less'], [15, '15 min or less'], [30, '30 min or less'], [60, '1 hour or less']];
-const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Every day'], ['turn', 'When it’s its turn'], ['pinned', 'On a set day'], ['oneTime', 'One-time']];
+const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Daily'], ['turn', 'App decides'], ['pinned', 'Set days'], ['interval', 'Intervals'], ['oneTime', 'One-time']];
 const TASK_LIST_STATUS = [['active', 'Active'], ['paused', 'Paused'], ['all', 'Active and paused']];
 const TASK_LIST_DEFAULTS = { sort: 'next', group: 'all', time: 'any', kind: 'all', status: 'active' };
 
@@ -94,11 +94,12 @@ function renderTaskList(main, tab) {
 }
 function taskListRow(task, today) {
   const group = findGroup(task.groupId), weekly = isWeeklyGroup(group), last = taskLastDone(task);
-  const bits = [group?.name, weekly ? (task.kind === 'always' ? 'Every day' : rhythmText(task)) : 'One-time', displaySetting('showMinutes') ? `${taskMinutes(task)} min` : '',
+  // Minutes in brackets after the name (her ask 2026-12-19, S18), not on the line under it.
+  const bits = [group?.name, weekly ? scheduleText(task) : 'One-time',
     weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="done-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
-    <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title">${safe}</span><span class="tl-meta">${escapeHtml(bits.join(' · '))}</span></button></div>`;
+    <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title">${safe}${displaySetting('showMinutes') ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span><span class="tl-meta">${escapeHtml(bits.join(' · '))}</span></button></div>`;
 }
 
 // The bar at the bottom while tasks are ticked (Meal Rotation's selection bar: count, then labelled icon buttons).
@@ -165,13 +166,13 @@ function openBatchEdit() {
     title: picked.length === 1 ? 'Edit 1 task' : `Edit ${picked.length} tasks`, saveLabel: 'Apply',
     build: body => {
       const draw = () => {
-        const kinds = [[null, 'Keep as is'], ['turn', 'When it’s its turn'], ['always', 'Every day'], ['pinned', 'On a set day']];
+        const kinds = [[null, 'Keep as is'], ['turn', 'Let the app decide'], ['always', 'Every day'], ['pinned', 'On a set day']];
         body.innerHTML = `<p class="field-hint">Change only what you want; the rest stays as it is.</p>
           <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId ?? '', draft.groupId ? findGroup(draft.groupId)?.name : 'Keep as is', 'Group')}</div>
           <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" placeholder="–" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
           <div class="field"><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" placeholder="–" aria-label="How many" value="${draft.every}">
             ${pickerButton('unit', draft.unit ?? '', draft.unit ? draft.unit + 's' : 'Keep', 'Days, weeks, months or years')}</div></div>
-          <div class="field"><span class="field-label">When should it be scheduled?</span><div class="quick-choices">${kinds.map(([k, t]) => `<button type="button" class="week-nudge" data-kind="${k ?? ''}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
+          <div class="field"><span class="field-label">Schedule</span><div class="quick-choices">${kinds.map(([k, t]) => `<button type="button" class="week-nudge" data-kind="${k ?? ''}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
             ${draft.kind === 'pinned' ? pickerButton('day', draft.pinnedDay, WEEKDAYS[draft.pinnedDay], 'Day') : ''}</div>`;
       };
       const keep = () => { draft.minutes = body.querySelector('[data-field=minutes]').value.trim(); draft.every = body.querySelector('[data-field=every]').value.trim(); };
@@ -196,7 +197,7 @@ function openBatchEdit() {
       if (minutes) changes.minutes = Number(minutes);
       if (every) changes.every = Number(every);
       if (draft.unit) changes.unit = draft.unit;
-      if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; }
+      if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
       if (!Object.keys(changes).length) return true;
       // Check every task first, so one bad value changes nothing.
       const edited = picked.map(t => {

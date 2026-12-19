@@ -51,6 +51,16 @@ function normalizeData(data) {
   if (!Array.isArray(out.doneLog)) out.doneLog = [];
   if (!Array.isArray(out.weekHistory)) out.weekHistory = [];
   if (out.week === undefined) out.week = null;
+  // D14 (2026-12-19): set-day tasks now come every week on their days. An older set-day task with a longer rhythm
+  // (every 2 weeks on Monday) becomes Schedule intervals from its next turn on that weekday (same result each load).
+  out.tasks = out.tasks.map(t => {
+    const span = t && t.kind === 'pinned' ? (t.every || 1) * ({ day: 1, week: 7, month: 30.44, year: 365.25 }[t.unit] || 7) : 0;
+    if (span <= 7 || !Number.isInteger(t.pinnedDay)) return t;
+    const base = new Date((t.lastDone || localDateString(new Date(t.changedAt || Date.now()))) + 'T12:00:00');
+    if (t.lastDone) base.setDate(base.getDate() + Math.round(span));
+    while ((base.getDay() + 6) % 7 !== t.pinnedDay) base.setDate(base.getDate() + 1);
+    return { ...t, kind: 'interval', startDate: localDateString(base) };
+  });
   out.version = DATA_VERSION;
   return out;
 }

@@ -180,7 +180,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await p.locator('.form-dialog').count() === 0, `${T}: Back closes Plan ahead`);
     // This Week lines
     const card = n => p.locator(`.day-card[data-day="${n}"]`);
-    ok((await card(2).locator('.plan-event .plan-task-group').textContent()) === 'Busy' && (await card(4).locator('.plan-event .plan-task-title').textContent()) === LONG, `${T}: This Week shows the busy day and the reminder on their cards`);
+    ok((await card(2).locator('.plan-event .plan-task-group').textContent()) === 'Busy · All day' && (await card(4).locator('.plan-event .plan-task-title').textContent()) === LONG, `${T}: This Week shows the busy day and the reminder on their cards`);
     await p.screenshot({ path: `${shots}/${T}-o11-week-360.png`, fullPage: true });
     // Undo takes the busy day and the moves back together
     await p.click('#undo'); await p.waitForTimeout(80);
@@ -289,7 +289,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().getAttribute('aria-label') === 'Edit task', `${T}: a daily task opens from the card`);
     await top().locator('[aria-label=Cancel]').click();
     await p.click('[data-action=add-daily]');
-    ok(await top().getAttribute('aria-label') === 'New task' && await top().locator('input[name=kind][value=always]').isChecked(), `${T}: + on the card starts a new Every day task`);
+    ok(await top().getAttribute('aria-label') === 'New task' && await top().locator('input[name=kind][value=days]').isChecked() && await top().locator('[data-set-day][aria-pressed=true]').count() === 7, `${T}: + on the card starts a new daily task (Schedule days, all seven)`);
     await top().locator('[aria-label=Cancel]').click();
     await p.locator('.daily-card').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-daily-card-360.png` });
     // Saved under the app's own key and in the backup's data

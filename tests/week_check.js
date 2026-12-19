@@ -60,6 +60,16 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       out.pastPinned = w4.entries.filter(e => entryName(d4w, e) === 'Monday job').length;
       out.steps = w4.entries.filter(e => e.partId).map(e => entryName(d4w, e) + ' ' + entryMinutes(d4w, e)).sort();
       out.twoDaily = w4.entries.filter(e => entryName(d4w, e) === 'Two-daily').map(e => e.day);
+      // D14: set days (several days, every week even when just done), exact intervals, old long set-day tasks
+      const d8 = data();
+      d8.tasks = [T('Tue Thu', { kind: 'pinned', days: [1, 3], pinnedDay: 1, lastDone: '2026-12-15' }), T('Fortnight', { kind: 'interval', every: 2, unit: 'week', startDate: '2026-12-03' }),
+        T('Early', { kind: 'interval', every: 2, unit: 'week', startDate: '2026-12-03', lastDone: '2026-12-14' }), T('Monthly 31', { kind: 'interval', every: 1, unit: 'month', startDate: '2026-10-31' })];
+      const w8 = makeWeekPlan(d8, '2026-12-14'), d8w = { ...d8, week: w8 }, days8 = n => w8.entries.filter(e => entryName(d8w, e) === n).map(e => e.day).join();
+      out.d14 = { tueThu: days8('Tue Thu'), fortnight: days8('Fortnight'), early: days8('Early'), monthly: days8('Monthly 31') };
+      out.d14Dates = intervalDates({ every: 1, unit: 'month', startDate: '2026-10-31' }, '2026-11-01', '2027-03-31').join();
+      const old = normalizeData({ ...emptyData(), tasks: [{ ...T('Old'), kind: 'pinned', pinnedDay: 4, every: 2, unit: 'week', lastDone: '2026-12-01' }, { ...T('Weekly'), kind: 'pinned', pinnedDay: 4, every: 1, unit: 'week' }] }).tasks;
+      out.d14Old = old.map(t => t.kind + ':' + (t.startDate || '')).join();
+      out.d14Text = [scheduleText(d8.tasks[0]), scheduleText(d8.tasks[1]), scheduleText({ kind: 'always', days: [0, 1, 2, 3, 4, 5] }), scheduleText({ kind: 'pinned', pinnedDay: 0 })].join('|');
       out.startDay = [w4.startDay, w4.entries.every(e => e.day >= 2)];
       // Undone tasks move to today; a new week starts fresh and remembers the last one
       const d5 = data(); d5.tasks = [T('A'), T('B')];
@@ -86,6 +96,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(r.b3 === 108, `a week started on Thursday counts as a full week (${r.b3})`);
     ok(r.busy === 72 && r.light === 168, `Busy week and Light week scale the budget (${r.busy}/${r.light})`);
     ok(r.fill.n === 8 && r.fill.oldestFirst && Math.max(...r.fill.load) - Math.min(...r.fill.load) <= 1, `budget fills most-due first and spreads evenly (${JSON.stringify(r.fill)})`);
+    ok(r.d14.tueThu === '1,3' && r.d14.fortnight === '3' && r.d14.early === '' && r.d14.monthly === '', `D14: set days land on each picked day every week; an interval lands on its exact date, not when done just before (${JSON.stringify(r.d14)})`);
+    ok(r.d14Dates === '2026-11-30,2026-12-31,2027-01-31,2027-02-28,2027-03-31', `a monthly interval on the 31st falls on the last day of shorter months (${r.d14Dates})`);
+    ok(r.d14Old === 'interval:2026-12-18,pinned:', `an older every-2-weeks set-day task becomes an interval from its next turn; a weekly one stays (${r.d14Old})`);
+    ok(r.d14Text === 'Tue, Thu|Every 2 weeks from Dec 3|Mon–Sat|Mondays', `schedule text (${r.d14Text})`);
     ok(JSON.stringify(r.pinned) === '[5]' && r.pastPinned === 0, `a set-day task goes on its day; a set day already past is skipped`);
     ok(JSON.stringify(r.steps) === JSON.stringify(['Split: A 10', 'Split: B 20']), `steps plan on their own, an untimed step gets the rest of the time (${r.steps})`);
     ok(JSON.stringify(r.twoDaily) === '[2,4]', `an every-2-days task comes up more than once (${r.twoDaily})`);

@@ -1,16 +1,20 @@
 /* Task library data: groups and tasks, plain functions only (no screen code).
    Task shape:
    { id, groupId, name, every, unit ('day'|'week'|'month'|'year'), minutes,
-     kind ('turn' = when it's its turn, 'always' = every day (rhythm unused), 'pinned' = on a set day),
-     pinnedDay (0 = Monday ... 6 = Sunday, only for 'pinned'), months ([] = all year, else 1-12),
+     kind (the Schedule choice, her design 2026-12-19, D14): 'turn' = Let the app decide when to schedule it (rhythm,
+       on the days left ticked), 'always' / 'pinned' = Schedule days ('always' when 6 or 7 days are picked: a daily task,
+       not counted in the week's hours; 'pinned' otherwise: on each picked day every week), 'interval' = Schedule
+       intervals (exactly every `every` `unit`s from startDate, on the date),
+     pinnedDay (first picked day of a 'pinned' task, kept for older code and backups), startDate ('interval': first date),
+     months ([] = all year, else 1-12),
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
-     days (weekdays it may be done on, 0 = Monday ... 6 = Sunday; missing or [] = any day; for 'turn' and 'always', her ask 2026-12-19),
+     days (0 = Monday ... 6 = Sunday; 'turn' and 'always': days it may go on, missing or [] = any day; 'pinned': its days),
      dueDate (one-time tasks from Quick add: 'YYYY-MM-DD' to plan it on, or null), paused (true = in Paused), changedAt }
    Group shape: { id, name, weekly (false = Other groups: one-time tasks, rhythm fields unused), changedAt }
    A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
    part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */
 const UNITS = ['day', 'week', 'month', 'year'];
-const KINDS = ['turn', 'always', 'pinned'];
+const KINDS = ['turn', 'always', 'pinned', 'interval'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DEFAULT_MINUTES = 15;
@@ -44,7 +48,8 @@ function validateTask(task, groups) {
   if (!Number.isInteger(task.every) || task.every < 1 || task.every > 999) throw Error('How often must be a whole number from 1 to 999.');
   if (!UNITS.includes(task.unit)) throw Error('Pick days, weeks, months or years.');
   if (!KINDS.includes(task.kind)) throw Error('Pick when the task shows.');
-  if (task.kind === 'pinned' && !(Number.isInteger(task.pinnedDay) && task.pinnedDay >= 0 && task.pinnedDay <= 6)) throw Error('Pick the day for this task.');
+  if (task.kind === 'pinned' && !(pinnedDays(task).length && pinnedDays(task).every(d => Number.isInteger(d) && d >= 0 && d <= 6))) throw Error('Pick the days for this task.');
+  if (task.kind === 'interval' && !isDateString(task.startDate)) throw Error('Pick the first date.');
   if (!Array.isArray(task.months) || task.months.some(m => !Number.isInteger(m) || m < 1 || m > 12)) throw Error('The active months are not valid.');
   if (!Array.isArray(task.parts)) throw Error('The steps are not valid.');
   const check = (minutes, what) => { if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error(`${what} must be from 1 to 600 minutes.`); };
@@ -67,13 +72,33 @@ function validateTask(task, groups) {
 
 // Weekdays a task may land on (all seven when none are picked). Set-day tasks use their own day.
 function taskDays(task) { return Array.isArray(task.days) && task.days.length && task.days.length < 7 ? task.days : [0, 1, 2, 3, 4, 5, 6]; }
-function allowedOn(task, weekday) { return task.kind === 'pinned' || taskDays(task).includes(weekday); }
+// The days a Schedule days task goes on (older set-day tasks have only pinnedDay).
+function pinnedDays(task) { return Array.isArray(task.days) && task.days.length ? [...task.days].sort() : Number.isInteger(task.pinnedDay) ? [task.pinnedDay] : []; }
+function allowedOn(task, weekday) { return task.kind === 'interval' || (task.kind === 'pinned' ? pinnedDays(task) : taskDays(task)).includes(weekday); }
+// Dates an interval task falls on from `from` to `to` (exact: every N days, weeks, months or years from its start).
+function intervalDates(task, from, to) {
+  const out = [], start = task.startDate; if (!isDateString(start)) return out;
+  const n = Math.max(1, task.every || 1);
+  const at = k => task.unit === 'day' ? addDays(start, n * k) : task.unit === 'week' ? addDays(start, 7 * n * k)
+    : task.unit === 'month' ? addMonthsClamped(start, n * k) : dateInYear(start, Number(start.slice(0, 4)) + n * k);
+  // Jump close to `from` first, then walk.
+  const approx = from > start ? Math.max(0, Math.floor(daysBetween(start, from) / (rhythmDays(task) || 1)) - 1) : 0;
+  for (let k = approx; k < approx + 4000; k++) { const d = at(k); if (d > to) break; if (d >= from) out.push(d); }
+  return out;
+}
 const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // "Mon–Sat", "Mon, Wed, Fri" or '' for every day.
 function daysText(task) {
   const d = taskDays(task); if (d.length === 7) return '';
   const runs = []; for (const x of [...d].sort()) { const last = runs[runs.length - 1]; if (last && x === last[1] + 1) last[1] = x; else runs.push([x, x]); }
   return runs.map(([a, b]) => a === b ? SHORT_DAYS[a] : b === a + 1 ? `${SHORT_DAYS[a]}, ${SHORT_DAYS[b]}` : `${SHORT_DAYS[a]}–${SHORT_DAYS[b]}`).join(', ');
+}
+// How a task is scheduled, in a few words: 'Every 2 weeks', 'Every day', 'Mon–Sat', 'Mondays', 'Every 6 months from Jan 5'.
+function scheduleText(task) {
+  if (task.kind === 'always') return daysText(task) || 'Every day';
+  if (task.kind === 'pinned') { const d = pinnedDays(task); return d.length === 1 ? `${WEEKDAYS[d[0]]}s` : daysText({ days: d }); }
+  if (task.kind === 'interval') return `${rhythmText(task)} from ${friendlyDate(task.startDate)}`;
+  return rhythmText(task);
 }
 function taskMinutes(task) {
   if (!task.parts.length) return task.minutes;
@@ -117,9 +142,8 @@ function friendlyDate(value, today = new Date()) {
 // One short line under a task's name: rhythm, minutes and any day or months.
 function taskSummary(task, weekly = true) {
   if (!weekly) return `${taskMinutes(task)} min`;
-  const bits = [task.kind === 'always' ? 'Every day' : rhythmText(task), `${taskMinutes(task)} min`];
-  if (task.kind === 'pinned') bits.push(`${WEEKDAYS[task.pinnedDay]}s`);
-  else if (daysText(task)) bits.push(daysText(task));
+  const bits = [scheduleText(task), `${taskMinutes(task)} min`];
+  if (task.kind === 'turn' && daysText(task)) bits.push(daysText(task));
   const months = monthsText(task.months);
   if (months) bits.push(months);
   return bits.join(' · ');

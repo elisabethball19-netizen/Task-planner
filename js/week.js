@@ -34,7 +34,7 @@ function entryLine(entry) {
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     <div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-      <span class="plan-task-group">${escapeHtml(group?.name || '')}</span><span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
+      <span class="plan-task-group">${escapeHtml([group?.name || '', displaySetting('showMinutes') ? `${entryMinutes(appData, entry)} min` : ''].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
   if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done']]) : actionButtons([['done', 'check', 'Done'], ...ENTRY_ACTIONS])}</div>`;
@@ -45,14 +45,15 @@ function eventLine(item) {
   const e = item.event, title = item.prep ? `${item.prep.name} (${e.name})` : e.name;
   const note = item.prep ? (item.prep.minutes && displaySetting('showMinutes') ? `${item.prep.minutes} min` : '') : e.kind === 'busy' ? busyText(e) : '';
   return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="edit-event" data-event-id="${e.id}">
-    <span class="plan-task-group">${item.prep ? 'Prep' : KIND_LABEL[e.kind]}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
-    ${note ? `<span class="plan-task-minutes">${escapeHtml(note)}</span>` : ''}</button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
+    <span class="plan-task-group">${escapeHtml([item.prep ? 'Prep' : KIND_LABEL[e.kind], note].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
+    </button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
 }
-// The small line under a task on This Week: minutes and, when turned on, the last done date (Settings > Display > Task cards).
+// Minutes sit on the group line ('KITCHEN · 10 MIN', her note 2026-12-19, S16), so a task is two lines.
+// The small line under it is only the last done date, when turned on (Settings > Display > Task cards).
 function entryMeta(entry, task) {
   const part = entry.partId && task.parts.find(p => p.id === entry.partId), last = (part || task).lastDone;
-  const bits = [displaySetting('showMinutes') ? `${entryMinutes(appData, entry)} min` : '', displaySetting('showLastDone') ? (last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet') : ''].filter(Boolean);
-  return bits.length ? `<span class="plan-task-minutes">${escapeHtml(bits.join(' · '))}</span>` : '';
+  if (!displaySetting('showLastDone')) return '';
+  return `<span class="plan-task-minutes">${escapeHtml(last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet')}</span>`;
 }
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week']];
 function actionButtons(list) {

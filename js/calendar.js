@@ -178,9 +178,9 @@ function easeBusyDays(data, today) {
   for (const d of days) {
     if (!busyMinutesOn(data, dateOf(d))) continue;
     // Away: tasks that can't move to another day this week are left for next time (Not this week, undoable).
-    if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || entryTask(data, e).kind === 'pinned' || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime) return; e.skipped = true; touch(e); moved++; });
+    if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime) return; e.skipped = true; touch(e); moved++; });
     const company = !!rangeOn(data, dateOf(d), 'company');
-    const movable = live.filter(e => e.day === d && !e.skipped && !e.oneTime && entryTask(data, e).kind !== 'pinned' && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
+    const movable = live.filter(e => e.day === d && !e.skipped && !e.oneTime && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     for (const e of movable) {
       const m = entryMinutes(data, e);
