@@ -52,10 +52,12 @@ function linkLeader(data, task) {
   if (!l || l.id === task.id || l.kind === 'always' || l.link?.taskId === task.id) return null;
   return isWeeklyGroup(data.groups.find(g => g.id === l.groupId)) ? l : null;
 }
-// '1 day after Wash laundry', 'the same day as Sweep floors' (O9).
+// Her wording (2026-12-19): 'the same day as Sweep floors', 'the day after Wash laundry', '3 days before Make bread';
+// Roughly: 'within a day or two of Wash laundry', 'a few days before Make bread' (O9).
 function linkText(link, leaderName) {
-  const n = Math.max(0, link.days || 0);
-  return n ? `${n} day${n === 1 ? '' : 's'} ${link.before ? 'before' : 'after'} ${leaderName}` : `the same day as ${leaderName}`;
+  const n = Math.max(0, link.days || 0), side = link.before ? 'before' : 'after';
+  if (link.roughly) return n ? `a few days ${side} ${leaderName}` : `within a day or two of ${leaderName}`;
+  return !n ? `the same day as ${leaderName}` : n === 1 ? `the day ${side} ${leaderName}` : `${n} days ${side} ${leaderName}`;
 }
 // Throws a plain-language Error when a task cannot be saved.
 function validateTask(task, groups) {

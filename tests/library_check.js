@@ -199,7 +199,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-action=add-part]'); await p.fill('.part-row[data-index="1"] [data-part=name]', 'Downstairs'); await p.fill('.part-row[data-index="1"] [data-part=minutes]', '20');
     await p.click('[data-action=add-part]'); await p.fill('.part-row[data-index="2"] [data-part=name]', 'Remove me');
     await p.click('.part-row[data-index="2"] [data-action=remove-part]');
-    ok(await p.locator('.part-row').count() === 2 && await p.inputValue('.part-row[data-index="1"] [data-part=name]') === 'Downstairs', `${T}: removing a step keeps the others' typing`);
+    ok(await p.locator('[data-parts] .part-row').count() === 2 && await p.inputValue('.part-row[data-index="1"] [data-part=name]') === 'Downstairs', `${T}: removing a step keeps the others' typing`);
     ok(await p.inputValue('[data-field=minutes]') === '35' && await p.textContent('[data-minutes-note]') === '(from the steps)', `${T}: with every step timed, minutes show their total`);
     await p.screenshot({ path: `${shots}/${T}-o3-steps-360.png` });
     await p.click('[data-sched-mode=turn]'); ok(!(await p.isVisible('[data-set-day="0"]')) && await p.isVisible('[data-field=every]'), `${T}: back to Roughly: How often shows`);

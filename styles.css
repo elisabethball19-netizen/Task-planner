@@ -169,7 +169,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .month-chip{min-height:36px;padding:0;border:1px solid #cfd5dd;border-radius:8px;background:#fff;color:#3a424b;font-size:calc(13px * var(--text-factor,1))}
 .month-chip[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
 .parts-list{display:flex;flex-direction:column;gap:8px}
-.parts-list:empty{display:none}
+.parts-list:empty,.parts-list[hidden],.link-opts[hidden],.add-part[hidden]{display:none}
 .part-row{display:flex;align-items:center;gap:6px}
 .part-row .field-input:first-child{flex:1;min-width:0}
 .part-row .field-number{width:64px;flex:0 0 64px}

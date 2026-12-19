@@ -157,7 +157,19 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
       const t = targets[0]; chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead } }); left -= c.minutes; load[t.day] += c.minutes;
       continue;
     }
-    if (targets.length && c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) { const t = targets[0]; chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead, soft: true } }); left -= c.minutes; load[t.day] += c.minutes; continue; }
+    // Roughly (her wording 2026-12-19): within a day or two of the linked day, on the lightest of those days, never on
+    // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it).
+    if (c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) {
+      const near = [];
+      for (const t of targetsAll(leaderDays(link.taskId), shift, leader, weekStart)) for (let d = t.day - 2; d <= t.day + 2; d++) {
+        if (!placeable(d) || (t.lead !== null && (shift < 0 ? d >= t.lead : shift > 0 ? d <= t.lead : false))) continue;
+        near.push({ d, gap: Math.abs(d - t.day), lead: t.lead });
+      }
+      if (near.length) {
+        const best = near.sort((a, b) => load[a.d] - load[b.d] || a.gap - b.gap || a.d - b.d)[0];
+        chosen.push({ c, day: best.d, after: best.lead === null ? null : { taskId: link.taskId, day: best.lead, soft: true } }); left -= c.minutes; load[best.d] += c.minutes; continue;
+      }
+    }
     if (c.rank < RANK_FLOOR || c.minutes > left) continue;
     let best = -1;
     for (let d = startDay; d < 7; d++) if (!isTripDay(data, addDays(weekStart, d)) && allowedOn(c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || load[d] < load[best])) best = d;
@@ -181,6 +193,16 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     if (lead && !x.after.soft) e.linkedTo = lead.id;
     const at = lead ? out.lastIndexOf(out.filter(o => o.taskId === lead.taskId && o.day === lead.day).pop()) : -1;
     if (at >= 0) { let i = at + 1; while (out[i]?.linkedTo === lead.id || (out[i] && out[i].day === lead.day && linkLeaderId(data, out[i]) === lead.taskId)) i++; out.splice(i, 0, e); } else out.push(e);
+  }
+  return out;
+}
+// Linked days for a Roughly link, before the window is applied: this week's main-task days shifted, and the
+// week next door's fixed ones (lead null). Days may fall outside 0-6 here; the caller keeps the placeable ones.
+function targetsAll(days, shift, leader, weekStart) {
+  const out = days.map(d => ({ day: d + shift, lead: d }));
+  if (leader && !leader.paused && (leader.kind === 'pinned' || leader.kind === 'interval')) for (const off of [-7, 7]) {
+    const from = addDays(weekStart, off);
+    for (const date of fixedDates(leader, from, addDays(from, 6))) out.push({ day: daysBetween(weekStart, addDays(date, shift)), lead: null });
   }
   return out;
 }

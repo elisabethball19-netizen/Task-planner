@@ -83,11 +83,11 @@ function groupCard(group, isOpen, matches = null) {
   return html + '</section>';
 }
 
-// 'The same day as Sweep floors' / '1 day after Wash laundry' / 'Roughly the same day as Wash laundry' on the task's line (O9).
+// 'The same day as Sweep floors' / 'The day after Wash laundry' / 'Within a day or two of Wash laundry' on the task's line (O9).
 function linkNote(task) {
   const l = linkLeader(appData, task); if (!l) return '';
   const t = linkText(task.link, l.name);
-  return ` · <span class="tl-bit">${escapeHtml((task.link.roughly ? 'Roughly ' : '') + (task.link.roughly ? t : t[0].toUpperCase() + t.slice(1)))}</span>`;
+  return ` · <span class="tl-bit">${escapeHtml(t[0].toUpperCase() + t.slice(1))}</span>`;
 }
 function taskRow(task) {
   const isOpen = openTaskRow === task.id, name = escapeHtml(task.name);
@@ -192,13 +192,16 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           <div data-turn-days${draft.kind === 'turn' && taskDays(draft).length < 7 ? '' : ' hidden'}><span class="field-label">On these days <span class="field-note" data-turn-note></span></span>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div></div>
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">Days <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
         <div class="field" data-weekly-only data-sched="interval"><span class="field-label">From</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="From"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
-        <div class="field" data-weekly-only data-link-field><span class="field-label">Linked to</span>${pickerButton('link', draft.link?.taskId && findTask(draft.link.taskId) ? draft.link.taskId : '', (draft.link?.taskId && findTask(draft.link.taskId)?.name) || 'Nothing', 'Linked to')}
+        <div class="field" data-weekly-only data-link-field><span class="field-label">Linked to</span>
+          <div class="parts-list" data-link-row><div class="part-row">${pickerButton('link', draft.link?.taskId && findTask(draft.link.taskId) ? draft.link.taskId : '', (draft.link?.taskId && findTask(draft.link.taskId)?.name) || '', 'Linked to')}
+            <button type="button" class="iconbtn" data-action="remove-link" title="Remove link" aria-label="Remove link">${icon('close')}</button></div></div>
           <div class="link-opts" data-link-opts>
             <label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${draft.link?.roughly ? ' checked' : ''}><span>Roughly</span></label>
             <div class="field-row link-days-row"><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${Math.max(0, draft.link?.days || 0)}">
               <span class="field-word" data-link-same>the same day as</span>
               <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${[['0', 'after'], ['1', 'before']].map(([k, t]) => `<button type="button" class="week-nudge" data-link-before="${k}" aria-pressed="${String(draft.link?.before ? 1 : 0) === k}">${t}</button>`).join('')}</div></div>
-            <p class="sched-summary" data-link-summary role="status"></p></div></div>
+            <p class="sched-summary" data-link-summary role="status"></p></div>
+          <button type="button" class="add-part" data-action="add-link">${icon('plus')}<span>Link task</span></button></div>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field"><span class="field-label">Steps</span><p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="parts-list" data-parts></div>
@@ -239,18 +242,17 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           // O9: links are for Roughly tasks; the sentence says what the link does.
           const lf = body.querySelector('[data-link-field]'); lf.hidden = mode() !== 'turn';
           const leaderId = body.querySelector('[data-field=link]').dataset.value, leader = leaderId && findTask(leaderId);
-          body.querySelector('[data-link-opts]').hidden = !leader;
+          // Shown like Steps (her ask 2026-12-19): '+ Link task' when nothing is linked, else a row with an X.
+          body.querySelector('[data-link-opts]').hidden = !leader; body.querySelector('[data-link-row]').hidden = !leader;
+          body.querySelector('[data-action=add-link]').hidden = !!leader;
           if (leader) {
             const roughly = body.querySelector('[data-field=link-roughly]').checked, n = Math.max(0, Math.floor(Number(body.querySelector('[data-field=link-days]').value) || 0));
             const before = body.querySelector('[data-link-before="1"]').getAttribute('aria-pressed') === 'true';
             // 0 reads 'the same day as' in place of 'days before / after' (her note 2026-12-19).
             body.querySelector('[data-link-same]').hidden = n !== 0; body.querySelector('[data-link-word]').hidden = n === 0; body.querySelector('[data-link-side]').hidden = n === 0;
             body.querySelector('[data-link-word]').textContent = n === 1 ? 'day' : 'days';
-            const every = Number(body.querySelector('[data-field=every]').value) || 1, unit = body.querySelector('[data-field=unit]').dataset.value;
-            const when = linkText({ days: n, before }, leader.name), faster = !roughly && rhythmDays({ every, unit }) < rhythmDays(leader);
-            body.querySelector('[data-link-summary]').textContent = roughly
-              ? `Keeps its own schedule, but goes ${n ? when : 'on ' + when} when both are planned that week, even a couple of days early.`
-              : `Only planned with ${leader.name}, ${n ? when.replace(` ${leader.name}`, ' it') : 'on the same day, just after it'}. When it's due before then, it waits.${faster ? ` It can't come more often than ${leader.name}.` : ''}`;
+            // Her wording (2026-12-19): one short sentence, 'Scheduled the day after Wash laundry'.
+            body.querySelector('[data-link-summary]').textContent = `Scheduled ${linkText({ days: n, before, roughly }, leader.name)}`;
           }
         }
       };
@@ -261,7 +263,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           <button type="button" class="iconbtn" data-action="remove-part" title="Remove step" aria-label="Remove step ${i + 1}">${icon('close')}</button></div>`).join('');
         refresh();
       };
-      const readParts = () => body.querySelectorAll('.part-row').forEach(row => {
+      const readParts = () => body.querySelectorAll('[data-parts] .part-row').forEach(row => {
         const p = draft.parts[Number(row.dataset.index)];
         const minutes = row.querySelector('[data-part=minutes]').value.trim();
         p.name = row.querySelector('[data-part=name]').value; p.minutes = minutes === '' ? null : Number(minutes);
@@ -269,7 +271,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
       // Group, unit and day open the app's own choice list instead of the phone's pop-up list.
       const pickers = {
         group: { title: 'Group', choices: () => appData.groups.map(g => ({ value: g.id, label: g.name })) },
-        link: { title: 'Linked to', choices: () => [{ value: '', label: 'Nothing' }, ...appData.tasks.filter(t => t.id !== draft.id && !t.paused && t.kind !== 'always' && t.link?.taskId !== draft.id && isWeeklyGroup(findGroup(t.groupId))).map(t => ({ value: t.id, label: t.name }))] },
+        link: { title: 'Link to a task', choices: () => [...appData.tasks.filter(t => t.id !== draft.id && !t.paused && t.kind !== 'always' && t.link?.taskId !== draft.id && isWeeklyGroup(findGroup(t.groupId))).map(t => ({ value: t.id, label: t.name }))] },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
       body.addEventListener('click', event => {
@@ -287,7 +289,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           openDatePicker(startField.dataset.value, picked => { startField.dataset.value = picked; startField.querySelector('.field-picker-text').textContent = eventDateText(picked); refresh(); });
           return;
         }
-        const picker = event.target.closest('.field-picker');
+        const linkPicker = body.querySelector('[data-field=link]');
+        if (event.target.closest('[data-action=remove-link]')) { linkPicker.dataset.value = ''; refresh(); return; }
+        const picker = event.target.closest('[data-action=add-link]') ? linkPicker : event.target.closest('.field-picker');
         if (picker) {
           const spec = pickers[picker.dataset.field], choices = spec.choices();
           openChoiceDialog({ title: spec.title, choices, value: picker.dataset.value, onPick: value => {
