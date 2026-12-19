@@ -61,7 +61,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok(JSON.stringify(a) === JSON.stringify(b) && b.length >= 3, `${T}: the same groups and tasks as Task Planner's Today (${b.join(' | ')})`);
     ok(await p.locator('.today-todos .days-task-more, .today-todos .plan-task-toggle, .today-todos details').count() === 0 && await p.locator('.today-todos input:not(.done-check), .today-todos textarea').count() === 0, `${T}: no chevrons and nothing to edit`);
     ok(await p.locator('.today-todos .days-task-min').count() > 0, `${T}: minutes shown, as in Task Planner`);
-    ok((await p.textContent('.today-meal-name')) === 'Pernil' && (await p.textContent('.today-side')) === '– Pernil rice ala Moi' && await p.locator('.today-meal-card .plan-task-group').count() === 0, `${T}: today's meal and side, no group label for a single meal tab`);
+    ok((await p.textContent('.today-meal-name')) === 'Pernil' && (await p.textContent('.today-side')) === '– Pernil rice ala Moi' && (await p.textContent('.today-meal-card .plan-task-group')) === 'Today’s dinner', `${T}: today's meal and side under a 'Today’s dinner' label`);
     ok(await p.$$eval('.today-meal a', a => a.every(x => x.href === a[0].href)) && await p.getAttribute('.today-meal-name', 'href') === mealUrl, `${T}: the meal and the side open Meal Rotation`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll at 360px`);
 
@@ -104,9 +104,9 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     // Meal hand-off cases.
     const set = async h => { await p.evaluate(([k, v]) => localStorage.setItem(k, v), [mealKey, JSON.stringify(h)]); await p.reload(); };
     await set(H({ meals: [{ date: '2026-12-19', planId: 'b', plan: 'Breakfast', name: 'Oatmeal', sides: [] }, { date: '2026-12-19', planId: 'p1', plan: 'Dinner', name: LONG, sides: ['Pernil rice ala Moi with a long side name that wraps onto two lines', 'Green salad'] }] }));
-    ok((await p.locator('.today-meal-card .plan-task-group').allTextContents()).join() === 'Breakfast,Dinner' && await p.locator('.today-side').count() === 2, `${T}: two meal tabs today: each labelled, in tab order, every side listed`);
+    ok((await p.locator('.today-meal-card .plan-task-group').allTextContents()).join() === 'Today’s breakfast,Today’s dinner' && await p.locator('.today-side').count() === 2, `${T}: two meal tabs today: each labelled, in tab order, every side listed`);
     await set(H({ meals: [{ date: '2026-12-19', planId: 'p1', plan: 'Dinner', mealId: '1', name: 'Pernil', sides: [] }, { date: '2026-12-19', planId: 'p1', plan: 'Dinner', mealId: '2', name: 'Salad', sides: [] }] }));
-    ok(await p.locator('.today-meal-card .plan-task-group').count() === 0 && (await p.locator('.today-meal-name').allTextContents()).join() === 'Pernil,Salad', `${T}: two meals on one tab: both, no tab label`);
+    ok(await p.locator('.today-meal-card .plan-task-group').count() === 1 && (await p.locator('.today-meal-name').allTextContents()).join() === 'Pernil,Salad', `${T}: two meals on one tab: both, one label`);
     await set(H({ meals: [{ date: '2026-12-19', planId: 'b', plan: 'Breakfast', name: 'Oatmeal', sides: [] }, { date: '2026-12-19', planId: 'p1', plan: 'Dinner', name: LONG, sides: ['Pernil rice ala Moi with a long side name that wraps onto two lines', 'Green salad'] }] }));
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: long names wrap, no sideways scroll`);
     await p.screenshot({ path: `${shots}/today-${page.replace('.html', '')}-long-360.png`, fullPage: true });
