@@ -1,4 +1,5 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 Task editor order: Group, How long, When should it be scheduled?, How often, Active months, Steps. WHY: picking Every day hides How often below the choice, so nothing above jumps (her ok).
 2026-12-18 Task editor wording: 'How long does it take you?' (was Minutes), 'When should it be scheduled?' (was When it shows), 'Every day' (was Always show it; hides How often). WHY: her v5 check; plainer.
 2026-12-18 Task 'parts' are called 'Steps' in the app, with a one-line hint until the first step is added; step minutes are optional (untimed steps share what is left of the task's minutes). WHY: 'parts' confused her; she does not always know a step's time.
 2026-12-18 Task lists sort least recently done first, so a task just done drops to the bottom. WHY: her O3 phone test expectation; matches the staleness ranking.

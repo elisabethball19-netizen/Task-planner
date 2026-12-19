@@ -136,13 +136,13 @@ function openTaskDialog(task = null, groupId = null) {
       body.innerHTML = `
         <input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="Task name" value="${escapeHtml(draft.name)}">
         <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || 'Pick a group', 'Group')}</div>
-        <div class="field" data-weekly-only data-often-field><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
-          <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.every}">
-          ${pickerButton('unit', draft.unit, draft.unit + 's', 'Days, weeks, months or years')}</div></div>
         <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
         <fieldset class="field radio-list" data-weekly-only><legend class="field-label">When should it be scheduled?</legend>
           ${[['turn', 'When it’s its turn'], ['always', 'Every day'], ['pinned', 'On a set day']].map(([k, text]) => `<label class="radio-option"><input type="radio" name="kind" value="${k}"${draft.kind === k ? ' checked' : ''}><span>${text}</span></label>`).join('')}
           <div data-day-field${draft.kind === 'pinned' ? '' : ' hidden'}>${pickerButton('day', draft.pinnedDay ?? 0, WEEKDAYS[draft.pinnedDay ?? 0], 'Day')}</div></fieldset>
+        <div class="field" data-weekly-only data-often-field><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
+          <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.every}">
+          ${pickerButton('unit', draft.unit, draft.unit + 's', 'Days, weeks, months or years')}</div></div>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field"><span class="field-label">Steps</span><p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="parts-list" data-parts></div>
