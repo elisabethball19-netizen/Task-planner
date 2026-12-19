@@ -31,6 +31,7 @@ O4 PHONE TEST (2026-12-18)
 - Item 3 (Today): she wants Today to look like Meal Rotation's Menu page, and a tick box next to each task name so Done needs no opening.
 - Fixed together in v9: 'Reschedule' (and 'Reschedule to' dialog); tick boxes on This Week and Today (tick = done, untick = not done, no toast); Today rebuilt like the Menu page (Today and Tomorrow cards with weekday chip, Every day / Planned rows, rest of the week as closed cards).
 - v9 look: she asked for a setting to move done tasks to the bottom on Today, an eye to hide/show done tasks, tick boxes level with the first line of a wrapped name, and NO tick boxes on This Week (This Week is her task manager; Today is the clean view she works from). Built v10: Settings > Today switch, eye on Today, Done back in This Week's task menu.
+- After O4 (her idea in the project chat 2026-12-18): drop the Every day / Planned label column (names get full width); planned tasks on a lighter tint of the day colour, Every day tasks plain, thin line between groups; with done-to-bottom on, one Completed group at the very bottom of the card. Built v11, awaiting her look.
 DISCUSSION
 D1 Starting capacity before there is history (for example 3 hours a week), and how many weeks to learn from.
 D2 Whether a task's supplies list is worth having in version 1 or waits.
