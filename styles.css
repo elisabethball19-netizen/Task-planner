@@ -326,6 +326,7 @@ input.preference-switch:checked::after{left:17px}
 .supply-name{flex:1;min-width:0;padding:6px 0;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;line-height:1.35;text-align:left;overflow-wrap:anywhere}
 .supply-item{gap:10px}
 .supply-item>.preference-switch{margin-left:0}
-.restock-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.restock-all{flex:none;margin-top:6px}
+.restock-head{display:flex;align-items:center;gap:0}
+.restock-head>.restock-label{padding-left:0}
+.restock-all{flex:none;width:34px;height:34px;margin:4px 0 0 -6px;padding:5px;color:#444}
 .restock-welcome .welcome-copy{margin-top:0}

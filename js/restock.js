@@ -28,8 +28,9 @@ function renderRestock(main) {
   const all = suppliesByName(appData).map(s => `<div class="supply-item" data-supply-id="${s.id}">
       <input type="checkbox" class="preference-switch" role="switch" data-low="${s.id}" aria-label="Running low: ${escapeHtml(s.name)}"${s.low ? ' checked' : ''}>
       <button type="button" class="supply-name" data-action="edit-supply" aria-label="Edit ${escapeHtml(s.name)}">${escapeHtml(s.name)}</button></div>`).join('');
-  const allBought = low.length ? '<button type="button" class="week-nudge restock-all" data-action="all-bought">All bought</button>' : '';
-  main.innerHTML = head + `<div class="restock-head"><p class="days-group-label restock-label">To buy</p>${allBought}</div><div class="restock-list">${toBuy}</div>
+  // Tick all: one tap marks the whole list bought (her S1 phone test, 2026-12-18; icon from Meal Rotation's select all).
+  const allBought = low.length ? `<button type="button" class="iconbtn restock-all" data-action="all-bought" title="All bought" aria-label="All bought">${icon('selectAll')}</button>` : '';
+  main.innerHTML = head + `<div class="restock-head">${allBought}<p class="days-group-label restock-label">To buy</p></div><div class="restock-list">${toBuy}</div>
     <p class="days-group-label restock-label">All supplies</p><div class="supply-list">${all}</div>`;
 }
 
