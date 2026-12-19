@@ -171,7 +171,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('#bottomNav [data-view=today]');
     const dayLine = name => p.locator(`.days-task:has(.days-task-name:text-is("${name}"))`);
     const daily = await p.locator('.days-card[data-day="2"] .days-daily .days-task').count();
-    ok(daily === 3 && (await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Tomorrow' && await p.locator('.days-collapsible').count() === 3 && await p.textContent('.days-label') === 'Rest of the week', `${T}: Today shows Today and Tomorrow cards, 3 Every day tasks, the rest of the week closed (${daily})`);
+    ok(daily === 3 && (await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Tomorrow' && await p.locator('.days-collapsible').count() === 5 && await p.textContent('.days-label') === 'Next five days', `${T}: Today shows Today and Tomorrow cards, 3 Every day tasks, the next five days closed (${daily})`);
     ok(await p.textContent('.days-open .days-chip') === 'Wed16', `${T}: the Today card has a Wednesday chip`);
     const todayPlanned = await p.locator('.days-card[data-day="2"] .days-planned .days-task.planned').count();
     ok(await p.locator('.days-tab').count() === 0 && (await p.locator('.days-card[data-day="2"] .days-group-label').allTextContents()).join('|') === 'Daily tasks|Planned tasks', `${T}: small Daily tasks / Planned tasks headings, no label column`);

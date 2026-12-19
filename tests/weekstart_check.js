@@ -83,7 +83,29 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.reload(); await p.click('#bottomNav [data-view=week]');
     ok((await p.locator('.day-cards .plan-date strong').first().textContent()) === 'SUN', `${T}: the setting survives a reload`);
     await p.click('#bottomNav [data-view=today]');
-    ok(await p.locator('.days-card').count() >= 2 && await p.locator(".days-collapsible").count() === 2, `${T}: Today shows Today, Tomorrow and Friday and Saturday left in the week (${await p.locator('.days-collapsible').count()})`);
+    // O10: Today rolls 7 days (Wed 16 .. Tue 22) whatever the week start; Sun 20 on are next week's preview.
+    const chips = await p.locator('.days-card .days-chip b').allTextContents();
+    ok(chips.join(',') === '16,17,18,19,20,21,22' && await p.locator('.days-collapsible').count() === 5, `${T}: Today shows 7 rolling days, Today and Tomorrow open, 5 closed (${chips})`);
+    ok((await p.locator('.days-label').allTextContents()).join('|') === 'Next five days|Next week (not planned yet)', `${T}: next week's days are labelled as not planned yet`);
+    const prevNames = await p.locator('.days-collapsible[data-date="2026-12-21"] .days-task-name').allTextContents();
+    const pv = await p.evaluate(() => { const w = previewNextWeek(appData, todayString()); return { start: w.weekStart, n: w.entries.length, saved: appData.week.weekStart }; });
+    ok(pv.start === '2026-12-20' && pv.saved === '2026-12-13', `${T}: the preview is next week (${pv.start}, ${pv.n} tasks) and nothing about it is saved`);
+    const card = p.locator('.days-collapsible').filter({ has: p.locator('.days-task') }).last();
+    if (await card.count()) {
+      await card.locator('summary').click();
+      const name = (await card.locator('.days-task-name').first().textContent());
+      await card.locator('.days-task-hit').first().click(); await p.waitForTimeout(80);
+      const r = await p.evaluate(n => { const e = appData.week.entries.find(x => x.done && entryName(appData, x) === n); return e && { day: e.day, date: e.doneDate }; }, name);
+      ok(r && r.date === '2026-12-16' && r.day === 3, `${T}: ticking a preview task (${name}) does it today and puts it on today's list as done`);
+      ok((await p.locator('.days-open').first().locator('.days-task.done .days-task-name').allTextContents()).includes(name), `${T}: it shows as done on Today`);
+      await p.click('#topActions #undo'); await p.waitForTimeout(80);
+      ok(!(await p.evaluate(n => appData.week.entries.some(x => x.done && entryName(appData, x) === n), name)), `${T}: Undo takes it back`);
+    } else ok(false, `${T}: preview had no tasks to tick (${prevNames})`);
+    await p.screenshot({ path: `${shots}/${T}-o10-today-360.png`, fullPage: true });
+    // Last day of the week: tomorrow is already next week
+    await p.clock.setFixedTime(new Date('2026-12-19T10:00:00')); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});
+    const labels2 = await p.locator('.days-label').allTextContents();
+    ok(labels2[0] === 'Next week (not planned yet)' && await p.locator('.days-open').count() === 2 && await p.locator('.days-collapsible').count() === 5, `${T}: on the week's last day Tomorrow is next week's preview (${labels2})`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();
   }

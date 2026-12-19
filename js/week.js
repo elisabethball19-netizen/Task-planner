@@ -118,16 +118,26 @@ function renderToday(main) {
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }
   const today = todayString(), todayIdx = todayIndex(today);
   const dailyItems = everyDayTasks(appData, today).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false }));
-  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, plannedItems(todayIdx))}</section>`;
-  if (todayIdx < 6) {
-    html += `<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(addDays(today, 1))}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], plannedItems(todayIdx + 1))}</section>`;
-  }
+  // O10: always 7 days, rolling (her ask 2026-12-18, like Meal Rotation's Menu): Today and Tomorrow open,
+  // the next five closed. Days in next week show the preview plan (js/plan.js previewNextWeek).
+  let preview;
+  const itemsFor = date => {
+    const day = daysBetween(appData.week.weekStart, date);
+    if (day <= 6) return plannedItems(day);
+    preview = preview === undefined ? previewNextWeek(appData, today) : preview;
+    return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true }));
+  };
+  const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
+  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today))}</section>`;
+  const tomorrow = addDays(today, 1);
+  html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);
-  for (let day = todayIdx + 2; day < 7; day++) {
-    if (day === todayIdx + 2) html += '<p class="days-label">Rest of the week</p>';
-    const date = addDays(appData.week.weekStart, day), names = plannedItems(day).filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
-    const isOpen = open.has(date);
-    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], plannedItems(day))}</details>`;
+  html += '<p class="days-label">Next five days</p>';
+  for (let k = 2; k < 7; k++) {
+    const date = addDays(today, k), items = itemsFor(date), names = items.filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
+    if (nextWeek(date) && !nextWeek(addDays(date, -1))) html += '<p class="days-label days-label-sub">Next week (not planned yet)</p>';
+    const isOpen = open.has(date), day = daysBetween(appData.week.weekStart, date);
+    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items)}</details>`;
   }
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
   main.querySelectorAll('.days-collapsible').forEach(card => card.addEventListener('toggle', () => {
@@ -159,6 +169,16 @@ function entryDone(id) {
   const name = entryName(appData, findEntry(appData, id)), today = todayString();
   openEntry = null;
   commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today); e.done = true; e.doneDate = today; touch(e); });
+}
+// O10: ticking a task from next week's preview does it today: it joins today's list as done.
+function previewDone(taskId, partId) {
+  const today = todayString(); partId = partId || null;
+  if (!findTask(taskId)) return;
+  commitChange('Done', d => {
+    ensureWeek(d, today);
+    const logId = markDone(d, taskId, partId, false, today);
+    d.week.entries.push(newEntry({ taskId, partId, day: dayIndex(today, firstWeekday(d)), done: true, doneDate: today, doneLogId: logId }));
+  });
 }
 function entryNotDone(id) {
   openEntry = null;
@@ -291,6 +311,7 @@ function doneFromLibrary(taskId) {
 function handleWeekChange(event) {
   const box = event.target.closest('[data-check]'); if (!box) return false;
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
+  if (kind === 'p') { if (box.checked) previewDone(...id.split(':')); return true; }
   if (box.checked) kind === 'd' ? everyDayDone(id) : entryDone(id);
   else kind === 'd' ? everyDayNotDone(id) : entryNotDone(id);
   return true;
