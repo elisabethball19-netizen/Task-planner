@@ -36,6 +36,7 @@ v40-v41 RECHECK (2026-12-19 11:16 PT, 6 items)
 - 2 of 6 (busy day) look notes, built v42: S24 every picked button looks the same (Scale-style green with a light shadow: Kind, Repeat, Ends, How busy, Hours/Minutes, nudges, filters); S25 Ends always shows under Repeat, muted and off for Doesn't repeat ('Happens once.'), so picking a repeat no longer makes the editor jump.
 - 3 of 6 (trip) PASS with one note: S26 From and To dates side by side on one line (her note 11:33 PT, screenshot). Fix after the recheck.
 - O17 Assign tasks to a day (her ask 11:59 PT): tap the day box on a This Week card to pick tasks for that day (pop-up: search, likeliest first, See all, tick boxes). Proposed: this week only; a task already planned elsewhere moves. Awaiting her answers and go.
+- S27 Today: a done task keeps its chevron, muted and untappable, instead of losing it (her note 12:04 PT, screenshot; same idea as UI rule 50). Fix after the recheck.
 
 FEEDBACK ON v34-v39 (2026-12-19 morning; all built v40, her go 10:29 PT 'get started on them all', awaiting her phone check)
 - S9 Trip and Company prep lists (screenshots 09:11 PT): show like Meal Rotation's recipe editor To-dos: a list of rows ('name · N days before'), each row tappable to edit one item, a + beside the heading to add one item at a time; no wall of inputs. Applies to the trip/company dialog summary and the prep list dialog.
