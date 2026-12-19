@@ -194,9 +194,17 @@ input.preference-switch:checked::after{left:17px}
 .field-picker svg{flex:0 0 20px;width:20px;height:20px;stroke:#555;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .field-picker[hidden],[data-day-field][hidden]{display:none}
 [data-day-field]{margin-top:4px}
-.choice-list{display:flex;flex-direction:column;gap:8px}
-.choice-option{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:9px 0;margin:0;font-size:16px;overflow-wrap:anywhere}
+.choice-list{display:flex;flex-direction:column;gap:0}
+.choice-option{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:8px 0;margin:0;font-size:16px;overflow-wrap:anywhere}
 .choice-option input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--sage-active)}
 .field-hint{margin:0;font-size:13px;line-height:1.4;color:var(--text-secondary)}
-.field-hint[hidden]{display:none}
+.field-hint[hidden],.field-hint.tip-closed{display:none}
 .field-input[readonly]{background:#f4f5f6;color:#555}
+/* Closable tip, copied from Meal Rotation (.tip-x, .tip-line, .tip-restore) */
+.form-dialog-panel{position:relative}
+.tip-line{position:relative;padding-right:28px}
+.tip-x{position:absolute;right:0;top:-3px;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:#7a828a;cursor:pointer;border-radius:50%}
+.tip-x:hover,.tip-x:focus-visible{color:#242424;background:#0000000d}
+.tip-restore{position:absolute;top:18px;right:16px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:#5f6b73;cursor:pointer;border-radius:50%;z-index:3}
+.tip-restore[hidden]{display:none!important}
+.tip-has-restore>.form-dialog-title{padding-right:38px}

@@ -1,7 +1,7 @@
 /* Task library data: groups and tasks, plain functions only (no screen code).
    Task shape:
    { id, groupId, name, every, unit ('day'|'week'|'month'|'year'), minutes,
-     kind ('turn' = when it's its turn, 'always' = always shown, 'pinned' = on a set day),
+     kind ('turn' = when it's its turn, 'always' = every day (rhythm unused), 'pinned' = on a set day),
      pinnedDay (0 = Monday ... 6 = Sunday, only for 'pinned'), months ([] = all year, else 1-12),
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
      paused (true = in Paused), changedAt }
@@ -55,11 +55,11 @@ function validateTask(task, groups) {
     });
     const untimed = task.parts.filter(p => p.minutes === null).length;
     if (untimed) {
-      check(task.minutes, 'Minutes');
+      check(task.minutes, 'How long');
       const timed = task.parts.reduce((sum, p) => sum + (p.minutes ?? 0), 0);
       if (timed + untimed > task.minutes) throw Error('The steps with minutes use up the whole task. Raise the task’s minutes or give every step its minutes.');
     }
-  } else check(task.minutes, 'Minutes');
+  } else check(task.minutes, 'How long');
   if (task.lastDone !== null && !isDateString(task.lastDone)) throw Error('The last-done date is not valid.');
 }
 
@@ -105,9 +105,8 @@ function friendlyDate(value, today = new Date()) {
 // One short line under a task's name: rhythm, minutes and any day or months.
 function taskSummary(task, weekly = true) {
   if (!weekly) return `${taskMinutes(task)} min`;
-  const bits = [rhythmText(task), `${taskMinutes(task)} min`];
+  const bits = [task.kind === 'always' ? 'Every day' : rhythmText(task), `${taskMinutes(task)} min`];
   if (task.kind === 'pinned') bits.push(`${WEEKDAYS[task.pinnedDay]}s`);
-  if (task.kind === 'always') bits.push('Always shown');
   const months = monthsText(task.months);
   if (months) bits.push(months);
   return bits.join(' · ');

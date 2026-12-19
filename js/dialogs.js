@@ -90,3 +90,36 @@ function openChoiceDialog({ title, choices, value, onPick }) {
 function pickerButton(field, value, text, label) {
   return `<button type="button" class="field-input field-picker" data-field="${field}" data-value="${escapeHtml(String(value))}" aria-label="${escapeHtml(label)}: ${escapeHtml(text)}"><span class="field-picker-text">${escapeHtml(text)}</span>${icon('chevronDown')}</button>`;
 }
+
+/* Closable tip, copied from Meal Rotation's dismissibleTip (state.js): a small X hides the tip and
+   remembers it; an (i) button in the dialog's top corner brings the tips for that dialog back. */
+const HIDDEN_TIPS_KEY = 'ui:hiddenTips';
+function readHiddenTips() { const v = appStorage.read(HIDDEN_TIPS_KEY, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+function dismissibleTip(host, el, id) {
+  if (!host || !el) return el;
+  if (!host._tips) {
+    host._tips = [];
+    const restore = document.createElement('button'); restore.type = 'button'; restore.className = 'tip-restore';
+    restore.title = 'Show tips for this screen'; restore.setAttribute('aria-label', 'Show tips for this screen'); restore.hidden = true;
+    restore.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+    host._syncTips = () => { const hidden = readHiddenTips(), any = host._tips.some(t => hidden[t.id]); restore.hidden = !any; host.classList.toggle('tip-has-restore', any); };
+    restore.onclick = event => {
+      event.preventDefault(); event.stopPropagation();
+      const hidden = readHiddenTips(); host._tips.forEach(t => { delete hidden[t.id]; t.el.classList.remove('tip-closed'); });
+      appStorage.write(HIDDEN_TIPS_KEY, hidden); host._syncTips();
+    };
+    host.append(restore);
+  }
+  el.classList.add('tip-line');
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'tip-x'; x.title = 'Hide this tip'; x.setAttribute('aria-label', 'Hide this tip');
+  x.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  x.onclick = event => {
+    event.preventDefault(); event.stopPropagation();
+    const hidden = readHiddenTips(); hidden[id] = true; appStorage.write(HIDDEN_TIPS_KEY, hidden);
+    el.classList.add('tip-closed'); host._syncTips();
+  };
+  el.append(x); host._tips.push({ id, el });
+  if (readHiddenTips()[id]) el.classList.add('tip-closed');
+  host._syncTips();
+  return el;
+}

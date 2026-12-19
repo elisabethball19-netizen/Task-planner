@@ -136,12 +136,12 @@ function openTaskDialog(task = null, groupId = null) {
       body.innerHTML = `
         <input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="Task name" value="${escapeHtml(draft.name)}">
         <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || 'Pick a group', 'Group')}</div>
-        <div class="field" data-weekly-only><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
+        <div class="field" data-weekly-only data-often-field><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
           <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.every}">
           ${pickerButton('unit', draft.unit, draft.unit + 's', 'Days, weeks, months or years')}</div></div>
-        <label class="field" data-minutes-field><span class="field-label">Minutes <span class="field-note" data-minutes-note></span></span><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" value="${draft.minutes}"></label>
-        <fieldset class="field radio-list" data-weekly-only><legend class="field-label">When it shows</legend>
-          ${[['turn', 'When it’s its turn'], ['always', 'Always show it'], ['pinned', 'On a set day']].map(([k, text]) => `<label class="radio-option"><input type="radio" name="kind" value="${k}"${draft.kind === k ? ' checked' : ''}><span>${text}</span></label>`).join('')}
+        <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
+        <fieldset class="field radio-list" data-weekly-only><legend class="field-label">When should it be scheduled?</legend>
+          ${[['turn', 'When it’s its turn'], ['always', 'Every day'], ['pinned', 'On a set day']].map(([k, text]) => `<label class="radio-option"><input type="radio" name="kind" value="${k}"${draft.kind === k ? ' checked' : ''}><span>${text}</span></label>`).join('')}
           <div data-day-field${draft.kind === 'pinned' ? '' : ' hidden'}>${pickerButton('day', draft.pinnedDay ?? 0, WEEKDAYS[draft.pinnedDay ?? 0], 'Day')}</div></fieldset>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
@@ -161,6 +161,8 @@ function openTaskDialog(task = null, groupId = null) {
         // Tasks in other groups are one-time: no rhythm, day or months.
         const weekly = isWeeklyGroup(findGroup(body.querySelector('[data-field=group]').dataset.value));
         body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
+        // 'Every day' needs no rhythm of its own.
+        if (body.querySelector('input[name=kind]:checked')?.value === 'always') body.querySelector('[data-often-field]').hidden = true;
       };
       const renderParts = () => {
         body.querySelector('[data-parts]').innerHTML = draft.parts.map((p, i) => `<div class="part-row" data-index="${i}">
@@ -206,6 +208,7 @@ function openTaskDialog(task = null, groupId = null) {
       body.addEventListener('change', refresh);
       body.addEventListener('input', event => { if (event.target.matches('[data-part=minutes]')) refresh(); });
       renderParts();
+      dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-steps-hint]'), 'task-steps');
       readForm = () => {
         readParts();
         draft.name = body.querySelector('[data-field=name]').value.trim();
