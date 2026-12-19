@@ -2,9 +2,10 @@
    "today" view all come from the same answers. Agreed rules: docs/handoff/01-app-vision.txt.
 
    Week plan shape (data.week):
-   { id, weekStart ('YYYY-MM-DD', a Monday), startDay (0 = Monday, first day the plan covers),
+   { id, weekStart ('YYYY-MM-DD', the first day of the week: Monday unless settings.weekStartDay says otherwise, O8),
+     startDay (0 = the week's first day; the first day the plan covers),
      budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'),
-     entries: [{ id, taskId, partId (null for a whole task), day (0-6), done, doneDate, doneLogId,
+     entries: [{ id, taskId, partId (null for a whole task), day (0-6 counted from weekStart, not a weekday), done, doneDate, doneLogId,
                  prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups), changedAt }],
      changedAt }
    Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
@@ -20,8 +21,13 @@ function parseDate(value) { const [y, m, d] = value.split('-').map(Number); retu
 function addDays(value, days) { const d = parseDate(value); d.setDate(d.getDate() + days); return localDateString(d); }
 function daysBetween(from, to) { return Math.round((parseDate(to) - parseDate(from)) / 86400000); }
 // Weeks run Monday to Sunday, like Meal Rotation's plan.
-function weekStartOf(today) { const d = parseDate(today); return addDays(today, -((d.getDay() + 6) % 7)); }
-function dayIndex(today) { return daysBetween(weekStartOf(today), today); }
+// Weekdays are 0 = Monday ... 6 = Sunday everywhere (task pinnedDay, settings.weekStartDay, WEEKDAYS).
+function weekdayOf(date) { return (parseDate(date).getDay() + 6) % 7; }
+function firstWeekday(data) { const v = data?.settings?.weekStartDay; return Number.isInteger(v) && v >= 0 && v <= 6 ? v : 0; }
+function weekStartOf(today, first = 0) { return addDays(today, -((weekdayOf(today) - first + 7) % 7)); }
+function dayIndex(today, first = 0) { return daysBetween(weekStartOf(today, first), today); }
+// Where a weekday falls in the week that starts on weekStart (pinned tasks).
+function offsetOfWeekday(weekStart, weekday) { return (weekday - weekdayOf(weekStart) + 7) % 7; }
 function rhythmDays(task) { return task.every * RHYTHM_DAYS[task.unit]; }
 
 // How due something is on a given day: 1 = its turn, 1.5 = half a rhythm past. Never done counts as its turn.
@@ -80,8 +86,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const r = rhythmDays(c.task);
     if (c.task.kind === 'pinned') {
       // Set-day tasks go on their day when it is still ahead, even past the budget.
-      if (c.task.pinnedDay < startDay) continue;
-      chosen.push({ c, day: c.task.pinnedDay }); left -= c.minutes; load[c.task.pinnedDay] += c.minutes; continue;
+      const pinned = offsetOfWeekday(weekStart, c.task.pinnedDay);
+      if (pinned < startDay) continue;
+      chosen.push({ c, day: pinned }); left -= c.minutes; load[pinned] += c.minutes; continue;
     }
     // A rhythm shorter than a week (every 2 days...) can come up more than once.
     const times = r < 7 ? Math.max(1, Math.floor((7 - startDay) / r)) : 1;
@@ -101,14 +108,14 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
 }
 
 function makeWeekPlan(data, today, nudge = null) {
-  const weekStart = weekStartOf(today), startDay = dayIndex(today);
+  const first = firstWeekday(data), weekStart = weekStartOf(today, first), startDay = dayIndex(today, first);
   const budget = Math.round(learnedBudget(data, weekStart) * (NUDGE[nudge] || 1));
   return { id: newId(), weekStart, startDay, budget, nudge, entries: fillWeek(data, weekStart, startDay, budget), changedAt: Date.now() };
 }
 
 // Re-plan the days still ahead (today on): done entries and scheduled one-time tasks stay.
 function replanWeek(data, week, today, nudge = week.nudge) {
-  const todayIdx = dayIndex(today);
+  const todayIdx = daysBetween(week.weekStart, today);
   const base = Math.round(learnedBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
   // 'Not this week' sticks through a re-plan.
   const keep = week.entries.filter(e => e.done || e.oneTime || e.skipped || e.day < todayIdx);
@@ -118,7 +125,7 @@ function replanWeek(data, week, today, nudge = week.nudge) {
 
 // Undone tasks from days already past move to today (the app does this by itself, nothing is counted).
 function rollForward(week, today) {
-  const todayIdx = dayIndex(today);
+  const todayIdx = daysBetween(week.weekStart, today);
   let moved = false;
   for (const e of week.entries) if (!e.done && !e.skipped && e.day < todayIdx) { e.day = todayIdx; e.changedAt = Date.now(); moved = true; }
   return moved;
@@ -126,7 +133,7 @@ function rollForward(week, today) {
 
 // Brings data.week up to date for today. Returns true when anything changed.
 function ensureWeek(data, today) {
-  const weekStart = weekStartOf(today);
+  const weekStart = weekStartOf(today, firstWeekday(data));
   if (data.week && data.week.weekStart === weekStart) return rollForward(data.week, today);
   if (data.week) {
     const live = data.week.entries.filter(e => !e.skipped && entryTask(data, e));
@@ -134,6 +141,24 @@ function ensureWeek(data, today) {
     data.weekHistory = data.weekHistory.slice(-12);
   }
   data.week = makeWeekPlan(data, today);
+  return true;
+}
+
+/* O8: after the week start day changes (data.settings.weekStartDay already set), the current week becomes the
+   week that holds today under the new start. Entries whose dates fall in it keep their dates; the days from
+   today on are re-planned (as Re-plan does). No week history is written for the part-week left behind. */
+function changeWeekStart(data, today) {
+  const old = data.week, weekStart = weekStartOf(today, firstWeekday(data));
+  if (!old || old.weekStart === weekStart) return false;
+  const end = addDays(weekStart, 6), entries = [];
+  for (const e of old.entries) {
+    const date = addDays(old.weekStart, e.day);
+    if (date >= weekStart && date <= end) entries.push({ ...e, day: daysBetween(weekStart, date), changedAt: Date.now() });
+  }
+  const startDay = Math.max(0, Math.min(dayIndex(today, firstWeekday(data)), daysBetween(weekStart, addDays(old.weekStart, old.startDay))));
+  const week = { ...old, id: newId(), weekStart, startDay, entries, changedAt: Date.now() };
+  rollForward(week, today);
+  data.week = replanWeek(data, week, today);
   return true;
 }
 
@@ -176,7 +201,7 @@ function plannedText(minutes) {
    When the best fit is short, a second task that still fits is added, so two short tasks fill the time.
    Returns a list of options; "Not now" just shows the next one (nothing is counted against a task). */
 function pocketOptions(data, today, minutes) {
-  const weekStart = weekStartOf(today), todayIdx = dayIndex(today);
+  const first = firstWeekday(data), weekStart = weekStartOf(today, first), todayIdx = dayIndex(today, first);
   const weekItems = (data.week?.weekStart === weekStart ? data.week.entries : [])
     .filter(e => !e.done && !e.skipped && e.day >= todayIdx && entryTask(data, e))
     .map(e => {

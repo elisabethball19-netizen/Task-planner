@@ -9,16 +9,19 @@ function todayString() { return localDateString(); }
 function refreshWeek() {
   if (needsWelcome() || !appData.tasks.length) return;
   const today = todayString(), week = appData.week;
-  const stale = !week || week.weekStart !== weekStartOf(today) || !week.entries.length
-    || week.entries.some(e => !e.done && !e.skipped && e.day < dayIndex(today));
+  const stale = !week || week.weekStart !== weekStartOf(today, firstWeekday(appData)) || !week.entries.length
+    || week.entries.some(e => !e.done && !e.skipped && e.day < todayIndex(today));
   if (!stale) return;
   saveQuietly(d => {
-    if (d.week && d.week.weekStart === weekStartOf(today) && !d.week.entries.length) d.week = makeWeekPlan(d, today, d.week.nudge);
+    if (d.week && d.week.weekStart === weekStartOf(today, firstWeekday(d)) && !d.week.entries.length) d.week = makeWeekPlan(d, today, d.week.nudge);
     else ensureWeek(d, today);
   });
 }
 
-function dayLabel(day, short = false) { const name = WEEKDAYS[day]; return short ? name.slice(0, 3).toUpperCase() : name; }
+// Week days are counted from the week's first day (O8), so names and colours come from the date.
+function todayIndex(today) { return dayIndex(today, firstWeekday(appData)); }
+function weekdayAt(day) { return weekdayOf(addDays(appData.week.weekStart, day)); }
+function dayLabel(day, short = false) { const name = WEEKDAYS[weekdayAt(day)]; return short ? name.slice(0, 3).toUpperCase() : name; }
 
 // A tick box like Meal Rotation's to-do rows: ticking marks the task done today, unticking takes it back.
 function doneBox(key, done, name) {
@@ -45,9 +48,9 @@ function entryActions() { return actionButtons(ENTRY_ACTIONS); }
 const TODAY_ACTIONS = [['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS];
 
 function dayCard(day, today) {
-  const date = addDays(appData.week.weekStart, day), todayIdx = dayIndex(today);
+  const date = addDays(appData.week.weekStart, day), todayIdx = todayIndex(today);
   const entries = dayEntries(appData, day), past = day < todayIdx;
-  const cls = ['day-card', `day-${day}`, day === todayIdx ? 'today-card' : '', past ? 'past-day' : ''].filter(Boolean).join(' ');
+  const cls = ['day-card', `day-${weekdayAt(day)}`, day === todayIdx ? 'today-card' : '', past ? 'past-day' : ''].filter(Boolean).join(' ');
   const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span></div>`;
   if (past) {
     const done = entries.filter(e => e.done).map(e => entryName(appData, e));
@@ -113,7 +116,7 @@ function renderToday(main) {
     + (appData.week && !needsWelcome() ? `<button type="button" class="pocket-btn" data-action="pocket">${icon('resume')}<span>I have a few minutes</span></button>` : '');
   if (needsWelcome()) { main.innerHTML = head + `<p class="view-subtitle">${escapeHtml(todayHeading())}</p>` + welcomeCard(); return; }
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }
-  const today = todayString(), todayIdx = dayIndex(today);
+  const today = todayString(), todayIdx = todayIndex(today);
   const dailyItems = everyDayTasks(appData, today).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false }));
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, plannedItems(todayIdx))}</section>`;
   if (todayIdx < 6) {
@@ -174,10 +177,10 @@ function entrySkip(id) {
   const name = entryName(appData, findEntry(appData, id));
   if (commitChange('Not this week', d => { touch(Object.assign(findEntry(d, id), { skipped: true })); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
 }
-// Days she can still move to or schedule on: today through Sunday.
+// Days she can still move to or schedule on: today through the week's last day.
 function dayChoices() {
-  const todayIdx = dayIndex(todayString());
-  return [0, 1, 2, 3, 4, 5, 6].filter(d => d >= todayIdx).map(d => ({ value: d, label: d === todayIdx ? `Today (${WEEKDAYS[d]})` : WEEKDAYS[d] }));
+  const todayIdx = todayIndex(todayString());
+  return [0, 1, 2, 3, 4, 5, 6].filter(d => d >= todayIdx).map(d => ({ value: d, label: d === todayIdx ? `Today (${dayLabel(d)})` : dayLabel(d) }));
 }
 function entryMove(id) {
   const entry = findEntry(appData, id);
@@ -198,13 +201,13 @@ function replan() {
 function scheduleTask(taskId) {
   const today = todayString(); refreshWeek();
   const existing = appData.week?.entries.find(e => e.taskId === taskId && e.oneTime && !e.done && !e.skipped);
-  openChoiceDialog({ title: 'Schedule for', choices: dayChoices(), value: existing ? existing.day : dayIndex(today), onPick: day => {
+  openChoiceDialog({ title: 'Schedule for', choices: dayChoices(), value: existing ? existing.day : todayIndex(today), onPick: day => {
     const task = findTask(taskId);
     if (commitChange('Schedule task', d => {
-      if (!d.week || d.week.weekStart !== weekStartOf(today)) ensureWeek(d, today);
+      if (!d.week || d.week.weekStart !== weekStartOf(today, firstWeekday(d))) ensureWeek(d, today);
       const e = d.week.entries.find(x => x.taskId === taskId && x.oneTime && !x.done && !x.skipped);
       if (e) touch(Object.assign(e, { day })); else d.week.entries.push(newEntry({ taskId, day, oneTime: true }));
-    })) showUndoToast(`${task.name}: ${day === dayIndex(today) ? 'today' : WEEKDAYS[day]}`);
+    })) showUndoToast(`${task.name}: ${day === todayIndex(today) ? 'today' : dayLabel(day)}`);
   } });
 }
 
@@ -259,7 +262,7 @@ function showPocket(minutes) {
       const option = options[index];
       return commitChange('Plan for today', d => {
         ensureWeek(d, today);
-        const todayIdx = dayIndex(today);
+        const todayIdx = todayIndex(today);
         for (const item of option) {
           const e = item.entryId && findEntry(d, item.entryId);
           if (e) touch(Object.assign(e, { day: todayIdx }));

@@ -329,3 +329,4 @@ input.preference-switch:checked::after{left:17px}
 .restock-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px}
 .restock-all{flex:none}
 .restock-welcome .welcome-copy{margin-top:0}
+.settings-field{display:flex;flex-direction:column;gap:6px}
