@@ -4,7 +4,7 @@
      kind ('turn' = when it's its turn, 'always' = every day (rhythm unused), 'pinned' = on a set day),
      pinnedDay (0 = Monday ... 6 = Sunday, only for 'pinned'), months ([] = all year, else 1-12),
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
-     paused (true = in Paused), mealPrep (true = an Every day task shown under Meal prep on Today, her ask 2026-12-18), changedAt }
+     paused (true = in Paused), changedAt }
    Group shape: { id, name, weekly (false = Other groups: one-time tasks, rhythm fields unused), changedAt }
    A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
    part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */
@@ -117,6 +117,9 @@ function sortByLastDone(tasks) {
   return tasks.map((task, i) => ({ task, i, done: taskLastDone(task) || '' }))
     .sort((a, b) => a.done < b.done ? -1 : a.done > b.done ? 1 : a.i - b.i).map(x => x.task);
 }
+// Every day tasks about a meal (Dinner prep, Lunch boxes...) sit under Meal prep on Today, no setting
+// (her ask 2026-12-18: "Just put it under meal prep and be done with it").
+function isMealPrepTask(task) { return task.kind === 'always' && /\b(dinners?|lunch(es)?|breakfasts?|meals?)\b/i.test(task.name || ''); }
 function groupTasks(data, groupId) { return data.tasks.filter(t => t.groupId === groupId); }
 
 /* Starter tasks (draft defaults from docs/handoff/01-app-vision.txt; she edits freely). */

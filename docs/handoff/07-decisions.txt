@@ -34,3 +34,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-18 Start the task app now in its own project and repo, alongside Meal Rotation; one chat per app, no overlapping batches. WHY: she wants to use it now.
 2026-12-18 New small codebase that borrows Meal Rotation's shell, look, components and data-safety patterns; no copy-and-strip, no shared library. WHY: meal logic runs through nearly all Meal Rotation code; a shared base would mean refactoring Meal Rotation.
 2026-11-20 Parked until Meal Rotation had traction (superseded 2026-12-18).
+2026-12-18 No Meal prep setting: Every day tasks named for a meal (dinner, lunch, breakfast, meal) go under Meal prep on Today by themselves; the v30 switch is removed (v33). WHY: her words, 'I don't like having a setting for that. Just put it under meal prep and be done with it.'

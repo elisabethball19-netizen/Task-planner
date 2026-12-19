@@ -24,7 +24,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v32';
+const APP_VERSION = 'v33';
 
 function renderTopActions() {
   document.getElementById('topActions').innerHTML = TOP_ACTIONS.map(a =>

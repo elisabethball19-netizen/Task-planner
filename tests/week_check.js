@@ -170,11 +170,11 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Today: Every day tasks and today's card
     await p.click('#bottomNav [data-view=today]');
     const dayLine = name => p.locator(`.days-task:has(.days-task-name:text-is("${name}"))`);
-    const daily = await p.locator('.days-card[data-day="2"] .days-daily .days-task').count();
+    const daily = await p.locator('.days-card[data-day="2"] .days-daily .days-task, .days-card[data-day="2"] .days-meal .days-task').count();
     ok(daily === 3 && (await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Tomorrow' && await p.locator('.days-collapsible').count() === 5 && await p.textContent('.days-label') === 'Next five days', `${T}: Today shows Today and Tomorrow cards, 3 Every day tasks, the next five days closed (${daily})`);
     ok(await p.textContent('.days-open .days-chip') === 'Wed16', `${T}: the Today card has a Wednesday chip`);
     const todayPlanned = await p.locator('.days-card[data-day="2"] .days-planned .days-task.planned').count();
-    ok(await p.locator('.days-tab').count() === 0 && (await p.locator('.days-card[data-day="2"] .days-group-label').allTextContents()).join('|') === 'Daily tasks|Planned tasks', `${T}: small Daily tasks / Planned tasks headings, no label column`);
+    ok(await p.locator('.days-tab').count() === 0 && (await p.locator('.days-card[data-day="2"] .days-group-label').allTextContents()).join('|') === 'Meal prep|Daily tasks|Planned tasks', `${T}: small Meal prep / Daily tasks / Planned tasks headings, no label column`);
     ok(await p.evaluate(() => [...document.querySelectorAll('.days-group, .days-task')].every(el => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)')), `${T}: no colour behind task rows or groups`);
     ok(todayPlanned === await p.evaluate(() => dayEntries(appData, 2).length), `${T}: Today's Planned row matches the week (${todayPlanned})`);
     await p.click('.days-collapsible >> nth=0'); ok(await p.locator('.days-collapsible[open]').count() === 1, `${T}: a later day opens`);
@@ -191,7 +191,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await dayLine('Laundry load').locator('.days-task-min').click();
     ok(!(await dayLine('Laundry load').locator('.done-check').isChecked()), `${T}: tapping the minutes unticks it again`);
     // Done to the bottom (setting) and the eye
-    const order = () => p.locator('.days-card[data-day="2"] .days-daily .days-task-name').allTextContents();
+    const order = () => p.locator('.days-card[data-day="2"] .days-meal .days-task-name').allTextContents();
     const last = () => p.locator('.days-card[data-day="2"] .days-group').last().locator('.days-task-name').allTextContents();
     ok((await order())[0] === 'Dinner prep', `${T}: done stays in place by default`);
     await p.click('#settings'); await p.click('[data-settings-group=today] summary'); await p.click('#doneToBottom'); await p.click('#settingsDone');

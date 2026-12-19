@@ -56,13 +56,13 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));
     await p.goto(`${base}/${page}`);
     await p.click('[data-action=starter]'); await p.click('#bottomNav [data-view=today]');
-    ok(await p.locator('.days-meal').count() === 0, `${T}: no meal group when Meal Rotation has written nothing`);
+    ok((await p.locator('.days-open').first().locator('.days-meal .days-task-name').allTextContents()).join() === 'Dinner prep', `${T}: only Dinner prep under Meal prep when Meal Rotation has written nothing`);
     await p.evaluate(([k, v]) => localStorage.setItem(k, v), [other, JSON.stringify(H())]); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});
-    ok(await p.locator('.days-meal').count() === 0, `${T}: the other version's hand-off is never read`);
+    ok((await p.locator('.days-open').first().locator('.days-meal .days-task-name').allTextContents()).join() === 'Dinner prep', `${T}: the other version's hand-off is never read`);
     await p.evaluate(([k, v]) => localStorage.setItem(k, v), [own, JSON.stringify(H())]); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});
     const first = p.locator('.days-open').first();
-    ok((await first.locator('.days-meal .days-task-name').allTextContents()).join('|') === 'Marinate tonight’s dinner|Pickle onions' && (await first.locator('.days-meal .days-group-label').textContent()) === 'Meal prep', `${T}: Today shows the meal to-dos under Meal prep`);
-    ok(await first.locator('.days-meal .done-check').count() === 2 && await first.locator('.days-meal .days-task.done').count() === 1 && await first.locator('.days-meal .days-task-min').count() === 0 && (await p.locator('.days-open').nth(1).locator('.days-meal .days-task-name').allTextContents()).join() === 'Defrost the chicken (Curry)', `${T}: tick rows (done one ticked), no minutes; tomorrow's due to-do on Tomorrow`);
+    ok((await first.locator('.days-meal .days-task-name').allTextContents()).join('|') === 'Dinner prep|Marinate tonight’s dinner|Pickle onions' && (await first.locator('.days-meal .days-group-label').textContent()) === 'Meal prep', `${T}: Today shows the meal to-dos under Meal prep`);
+    ok(await first.locator('.days-meal .done-check').count() === 3 && await first.locator('.days-meal .days-task.done').count() === 1 && await first.locator('.days-meal .days-task-min').count() === 1 && (await p.locator('.days-open').nth(1).locator('.days-meal .days-task-name').allTextContents()).join() === 'Defrost the chicken (Curry)', `${T}: tick rows (done one ticked), minutes only on Dinner prep; tomorrow's due to-do on Tomorrow`);
     const groups = await first.locator('.days-group-label').allTextContents();
     ok(groups[0] === 'Meal prep' && groups[1] === 'Daily tasks', `${T}: meal to-dos are listed first (${groups})`);
     await p.screenshot({ path: `${shots}/${T}-d10-today-360.png` });
@@ -80,18 +80,15 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => renderView());
     ok(await p.locator('.days-open').first().locator('.days-meal .days-task.done').count() === 2, `${T}: once Meal Rotation writes again, its state shows`);
     await p.evaluate(() => commitChange('Today setting', d => { d.settings.doneToBottom = true; }));
-    ok(await p.locator('.days-open').first().locator('.days-meal').count() === 0 && (await p.locator('.days-open').first().locator('.days-done .days-task-name').allTextContents()).includes('Pickle onions'), `${T}: with done to the bottom, ticked meal to-dos join Completed tasks`);
-    // Meal prep switch: an Every day task can move into Meal prep (her ask 2026-12-18)
+    ok(!(await p.locator('.days-open').first().locator('.days-meal').textContent()).includes('Pickle onions') && (await p.locator('.days-open').first().locator('.days-done .days-task-name').allTextContents()).includes('Pickle onions'), `${T}: with done to the bottom, ticked meal to-dos join Completed tasks`);
+    // Meal prep: Every day tasks about a meal go there by themselves, no setting (her ask 2026-12-18 22:57)
     await p.evaluate(() => commitChange('Today setting', d => { d.settings.doneToBottom = false; }));
     await p.click('#bottomNav [data-view=tasks]');
     await p.evaluate(() => openTaskDialog(appData.tasks.find(t => t.name === 'Dinner prep')));
     const dlg = p.locator('.form-dialog').last();
-    ok(await dlg.locator('[data-mealprep-field]').isVisible(), `${T}: Every day tasks offer Show under Meal prep on Today`);
-    await dlg.locator('input[name=kind][value=turn]').check();
-    ok(!(await dlg.locator('[data-mealprep-field]').isVisible()), `${T}: other kinds do not`);
-    await dlg.locator('input[name=kind][value=always]').check();
-    await dlg.locator('[data-field=mealPrep]').check(); await dlg.locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').mealPrep === true), `${T}: the switch saves`);
+    ok(await dlg.locator('[data-mealprep-field], [data-field=mealPrep]').count() === 0 && !(await dlg.textContent()).includes('Meal prep'), `${T}: the task editor has no Meal prep setting`);
+    await dlg.locator('[aria-label=Cancel], [aria-label=Close]').first().click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => [isMealPrepTask({ kind: 'always', name: 'Dinner prep' }), isMealPrepTask({ kind: 'always', name: 'Pack lunches' }), isMealPrepTask({ kind: 'always', name: 'Dishes and kitchen reset' }), isMealPrepTask({ kind: 'turn', name: 'Dinner prep' }), isMealPrepTask({ kind: 'always', name: 'Dinnerware polish' })].join()) === 'true,true,false,false,false', `${T}: only Every day tasks named for a meal go under Meal prep`);
     await p.click('#bottomNav [data-view=today]');
     const prep = await p.locator('.days-open').first().locator('.days-meal .days-task-name').allTextContents();
     const daily = await p.locator('.days-open').first().locator('.days-daily .days-task-name').allTextContents();
@@ -113,7 +110,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await a.goto(`${base}/index.html`); await a.click('[data-action=starter]'); await a.click('#bottomNav [data-view=today]');
     await b.goto(`${base}/index.html`);
     await b.evaluate(v => localStorage.setItem('sharedHandoffV1:mealTodos', v), JSON.stringify(H())); await a.waitForTimeout(150);
-    ok(await a.locator('.days-open').first().locator('.days-meal .days-task-name').count() === 2, 'a write from another tab shows on Today right away');
+    ok(await a.locator('.days-open').first().locator('.days-meal .days-task-name').count() === 3, 'a write from another tab shows on Today right away');
     await ctx.close();
   }
   await browser.close(); server.close();
