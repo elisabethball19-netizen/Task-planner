@@ -89,14 +89,17 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     if (c.task.kind === 'pinned') {
       // Set-day tasks go on their day when it is still ahead, even past the budget.
       const pinned = offsetOfWeekday(weekStart, c.task.pinnedDay);
-      if (pinned < startDay) continue;
+      if (pinned < startDay || isTripDay(data, addDays(weekStart, pinned))) continue;   // O12: nothing on a trip day
       chosen.push({ c, day: pinned }); left -= c.minutes; load[pinned] += c.minutes; continue;
     }
     // A rhythm shorter than a week (every 2 days...) can come up more than once.
     const times = r < 7 ? Math.max(1, Math.floor((7 - startDay) / r)) : 1;
     if (c.minutes * times > left) continue;
-    for (let k = 0; k < times; k++) chosen.push({ c, day: times > 1 ? Math.min(6, startDay + Math.round(k * r)) : null });
-    left -= c.minutes * times;
+    // O12: a turn that falls on a trip day is left out.
+    const days = Array.from({ length: times }, (_, k) => times > 1 ? Math.min(6, startDay + Math.round(k * r)) : null)
+      .filter(day => day === null || !isTripDay(data, addDays(weekStart, day)));
+    for (const day of days) chosen.push({ c, day });
+    left -= c.minutes * days.length;
   }
   // Spread the rest so the lighter days fill first: biggest first, each on the lightest day (earliest on a tie).
   const floating = chosen.filter(x => x.day === null).sort((a, b) => b.c.minutes - a.c.minutes);
@@ -106,7 +109,10 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     for (let d = startDay; d < 7; d++) if (load[d] < load[best]) best = d;
     x.day = best; load[best] += x.c.minutes;
   }
-  return chosen.map(x => newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day }));
+  // O12: when every day left is a trip day, nothing floats onto them.
+  const tripDay = new Set([0, 1, 2, 3, 4, 5, 6].filter(d => isTripDay(data, addDays(weekStart, d))));
+  for (const x of floating) if (tripDay.has(x.day)) x.day = -1;
+  return chosen.filter(x => x.day !== -1).map(x => newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day }));
 }
 
 function makeWeekPlan(data, today, nudge = null) {

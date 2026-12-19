@@ -55,6 +55,34 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       out.pastUntouched = d4.week.entries.filter(e => e.day === 1).length === 1;
       // Old data without events reads fine
       out.old = normalizeData({ version: 1, groups: [], tasks: [], supplies: [], settings: {}, week: null, doneLog: [], weekHistory: [], changedAt: 0 }).events.length === 0;
+      // O12 trips and company
+      const d5 = { ...emptyData(), groups: [g], tasks: [...Array.from({ length: 10 }, (_, i) => T('F' + i)), T('Fri job', { kind: 'pinned', pinnedDay: 4 }), T('Every 2 days', { every: 2, unit: 'day', minutes: 5 }), T('Daily', { kind: 'always', every: 1, unit: 'day' })] };
+      d5.events = [{ id: 'trip', kind: 'trip', name: 'Lake Tahoe', date: '2026-12-17', endDate: '2026-12-19', done: {}, changedAt: 1 }];
+      const w5 = makeWeekPlan(d5, '2026-12-14'), nm = e => d5.tasks.find(t => t.id === e.taskId).name;
+      out.trip = { onTrip: w5.entries.filter(e => e.day >= 3 && e.day <= 5).length, fri: w5.entries.some(e => nm(e) === 'Fri job'), often: w5.entries.filter(e => nm(e) === 'Every 2 days').map(e => e.day).join() };
+      out.tripEvery = [everyDayFilter(d5, '2026-12-18')(d5.tasks[12]), everyDayFilter(d5, '2026-12-16')(d5.tasks[12])].join();
+      out.prep = prepItems(d5, d5.events[0]).map(x => x.date).join();
+      out.prepWait = calendarItemsFor(d5, '2026-12-16', '2026-12-16').filter(x => x.prep).map(x => x.prep.id).join();
+      out.prepWaitAfter = calendarItemsFor(d5, '2026-12-18', '2026-12-18').filter(x => x.prep).length;
+      out.prepLoad = busyMinutesOn(d5, '2026-12-16');
+      d5.events[0].done = { 'prep:trip-pack': '2026-12-16' };
+      out.prepLoadDone = busyMinutesOn(d5, '2026-12-16');
+      // Company: lighter, only picked Every day tasks; its kept tasks don't move
+      const d6 = { ...emptyData(), groups: [g], tasks: Array.from({ length: 10 }, (_, i) => T('C' + i)) };
+      const pc = makeWeekPlan(d6, '2026-12-14');
+      d6.events = [{ id: 'co', kind: 'company', name: 'Grandma', date: '2026-12-20', endDate: '2026-12-20', done: {}, changedAt: 1 }];
+      d6.prepLists = [{ id: 'pl', kind: 'company', prep: [], keep: [d6.tasks[0].id], changedAt: 1 }];
+      const wc = makeWeekPlan(d6, '2026-12-14');
+      out.company = { before: pc.entries.filter(e => e.day === 6).length, after: wc.entries.filter(e => e.day === 6).length };
+      out.companyEvery = [everyDayFilter(d6, '2026-12-20')(d6.tasks[0]), everyDayFilter(d6, '2026-12-20')(d6.tasks[1])].join();
+      d6.week = { id: 'w6', weekStart: '2026-12-14', startDay: 0, budget: 300, nudge: null, changedAt: 1, entries: [newEntry({ taskId: d6.tasks[0].id, day: 6 }), newEntry({ taskId: d6.tasks[1].id, day: 6 })] };
+      easeBusyDays(d6, '2026-12-16');
+      out.companyKeep = d6.week.entries.map(e => e.day).join();
+      // A trip added mid-week: floating tasks move off, a set-day task on it is left for next time
+      const d7 = { ...emptyData(), groups: [g], tasks: [T('Float'), T('Pin', { kind: 'pinned', pinnedDay: 4 })] };
+      d7.week = { id: 'w7', weekStart: '2026-12-14', startDay: 0, budget: 300, nudge: null, changedAt: 1, entries: [newEntry({ taskId: d7.tasks[0].id, day: 4 }), newEntry({ taskId: d7.tasks[1].id, day: 4 })] };
+      d7.events = [{ id: 't7', kind: 'trip', name: 'Away', date: '2026-12-18', endDate: '2026-12-18', done: {}, changedAt: 1 }];
+      out.tripEase = [easeBusyDays(d7, '2026-12-16'), d7.week.entries[0].day, d7.week.entries[1].skipped].join();
       return out;
     });
     ok(r.occ === 'true,true,false,false,true,true', `yearly reminders repeat each year from their first date, one-time ones don't, Feb 29 falls on Feb 28 (${r.occ})`);
@@ -66,6 +94,16 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.spread.plain > 0 && r.spread.allDay === 0 && r.spread.twoHours < r.spread.plain && r.spread.total === r.spread.plainTotal, `spreading skips an all-day busy day and puts less on a 2-hour one (${JSON.stringify(r.spread)})`);
     ok(r.eased === 2 && r.stay === 'Done one,Often,Once,Pinned' && r.movedTo && r.pastUntouched, `a busy day moves only tasks that can move, to days from today on (${r.eased}: ${r.stay})`);
     ok(r.old, 'older saved data gets an empty calendar');
+    ok(r.trip.onTrip === 0 && !r.trip.fri && !r.trip.often.split(',').some(d => d >= 3 && d <= 5), `nothing is planned on trip days: no spread tasks, no set-day task, no frequent turns (${JSON.stringify(r.trip)})`);
+    ok(r.tripEvery === 'false,true', 'Every day tasks are off on trip days');
+    ok(r.prep === '2026-12-03,2026-12-10,2026-12-14,2026-12-16', `starter trip prep lands 14, 7, 3 and 1 days before (${r.prep})`);
+    ok(r.prepWait === 'trip-car,trip-mail,trip-laundry,trip-pack' && r.prepWaitAfter === 0, `prep not ticked waits on Today until the trip starts (${r.prepWait})`);
+    ok(r.prepLoad === 60 && r.prepLoadDone === 0, `a prep task's minutes count on its day until it's ticked (${r.prepLoad}, ${r.prepLoadDone})`);
+    ok(r.company.after < r.company.before || r.company.before === 0, `company days get fewer tasks (${JSON.stringify(r.company)})`);
+    ok(r.companyEvery === 'true,false', 'while company is here only the picked Every day tasks show');
+    ok(r.companyKeep.startsWith('6,') && !r.companyKeep.endsWith(',6'), `a kept task stays on a company day, others move (${r.companyKeep})`);
+    ok(r.tripEase === '2,2,true', `a trip added mid-week moves floating tasks off and leaves a set-day task for next time (${r.tripEase})`);
+
   }
   for (const page of ['index.html', 'test.html']) {
     const T = page.replace('.html', '');
@@ -151,8 +189,56 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok((await top().locator('[data-field=date] .field-picker-text').textContent()) === 'Tue, Jan 5, 2027', `${T}: the picked date shows in the editor`);
     await p.goBack(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(() => appData.events.find(e => e.yearly).date) === '2026-12-18', `${T}: Back cancels the editor`);
+    // O12: a trip with its list and the cover question
+    await p.click('[data-action=plan-ahead]');
+    await top().locator('.cal-day[data-date="2026-12-25"]').click(); await top().locator('[data-action=add-event]').click();
+    await top().locator('[data-kind=trip]').click();
+    ok(await top().locator('[data-field=endDate]').count() === 1 && (await top().locator('.cal-prep-summary').textContent()).includes('Get the car tuned up (14 days before)'), `${T}: Trip has From and To and shows the starter trip list`);
+    await top().locator('[data-field=name]').fill('Lake Tahoe with the whole family for the holidays');
+    await top().locator('[data-field=endDate]').click();
+    ok(await top().locator('.cal-day[data-date="2026-12-24"]').isDisabled() && !(await top().locator('.cal-day[data-date="2026-12-27"]').isDisabled()), `${T}: To can't be before From`);
+    await top().locator('.cal-day[data-date="2026-12-28"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
+    await top().locator('[data-action=edit-prep]').click();
+    ok(await top().getAttribute('aria-label') === 'Trip list' && await top().locator('.prep-row').count() === 4, `${T}: the trip list opens with the starter prep tasks`);
+    await top().locator('[data-action=add-prep]').click();
+    await top().locator('.prep-row').last().locator('[data-prep=name]').fill('Charge the tablets'); await top().locator('.prep-row').last().locator('[data-prep=days]').fill('1');
+    await top().locator('.switch-option', { hasText: 'Laundry load' }).locator('input').check();
+    await p.waitForTimeout(250); await p.screenshot({ path: `${shots}/${T}-o12-trip-list-360.png` });
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('.cal-prep-summary').textContent()).includes('Charge the tablets (1 day before)'), `${T}: the edited list shows in the trip editor`);
+    await p.screenshot({ path: `${shots}/${T}-o12-trip-editor-360.png` });
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150);
+    ok(await top().getAttribute('aria-label') === 'While you’re away' && (await top().textContent()).includes('Laundry load'), `${T}: saving a new trip asks about arranging cover for what can't wait`);
+    await p.screenshot({ path: `${shots}/${T}-o12-cover-360.png` });
+    await top().locator('[aria-label="Add Arrange cover task"]').click(); await p.waitForTimeout(120);
+    const trip = await p.evaluate(() => appData.events.find(e => e.kind === 'trip'));
+    ok(trip.date === '2026-12-25' && trip.endDate === '2026-12-28' && trip.extraPrep?.[0]?.name === 'Arrange cover: Laundry load' && trip.extraPrep[0].daysBefore === 7, `${T}: the trip saves, with an Arrange cover task a week before`);
+    ok(await p.evaluate(() => prepListFor(appData, 'trip').prep.length) === 5, `${T}: the trip list is saved for every trip`);
+    ok((await top().locator('[data-coming] .cal-event', { hasText: 'Lake Tahoe' }).locator('.cal-event-date').textContent()) === 'Fri, Dec 25 – Mon, Dec 28', `${T}: Coming up shows the trip's dates`);
+    await p.screenshot({ path: `${shots}/${T}-o12-plan-ahead-360.png` });
+    await p.goBack(); await p.waitForTimeout(80);
+    // Company today and tomorrow: Today shows only the picked daily tasks, lighter plan
+    await p.evaluate(() => commitChange('Add plan', d => {
+      d.events.push(touch({ id: 'co', kind: 'company', name: 'Grandma and Grandpa', date: '2026-12-16', endDate: '2026-12-17', done: {} }));
+      d.prepLists.push(touch({ id: 'cl', kind: 'company', prep: [{ id: 'c1', name: 'Prepare the guest room', minutes: 30, daysBefore: 0 }], keep: [d.tasks.find(t => t.name === 'Dishes and kitchen reset').id] }));
+    }));
+    await p.click('#bottomNav [data-view=today]');
+    const tc = p.locator('.days-open').first();
+    ok((await tc.locator('.days-daily .days-task-name').allTextContents()).join() === 'Dishes and kitchen reset' && await tc.locator('.days-meal .days-task', { hasText: 'Dinner prep' }).count() === 0, `${T}: with company here, Today shows only the daily tasks she picked`);
+    ok(await tc.locator('.days-calendar .days-busy', { hasText: 'Grandma' }).count() === 1 && await tc.locator('.days-calendar .days-task', { hasText: 'Prepare the guest room (Grandma and Grandpa)' }).locator('.done-check').count() === 1, `${T}: the visit and its prep task show under Calendar`);
+    await p.screenshot({ path: `${shots}/${T}-o12-today-company-360.png` });
+    await tc.locator('.days-task', { hasText: 'Prepare the guest room' }).locator('.days-task-name').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.events.find(e => e.id === 'co').done['prep:c1']) === '2026-12-16', `${T}: ticking a prep task marks it done`);
+    await p.click('#undo'); await p.waitForTimeout(80);
+    ok(!(await p.evaluate(() => appData.events.find(e => e.id === 'co').done['prep:c1'])), `${T}: Undo unticks it`);
+    // A trip today: no daily tasks
+    await p.evaluate(() => commitChange('Add plan', d => { d.events = d.events.filter(e => e.id !== 'co'); d.events.push(touch({ id: 'tt', kind: 'trip', name: 'Day trip', date: '2026-12-16', endDate: '2026-12-16', done: {} })); }));
+    ok(await p.locator('.days-open').first().locator('.days-daily, .days-meal').count() === 0 && await p.locator('.days-open').first().locator('.days-busy', { hasText: 'Day trip' }).count() === 1, `${T}: on a trip day Today has no daily tasks`);
+    await p.evaluate(() => commitChange('Delete plan', d => { d.events = d.events.filter(e => e.id !== 'tt'); }));
+    await p.click('#bottomNav [data-view=week]');
+    await p.screenshot({ path: `${shots}/${T}-o12-week-360.png`, fullPage: true });
     // Saved under the app's own key and in the backup's data
-    ok(await p.evaluate(() => JSON.parse(appStorage.read ? localStorage.getItem(STORAGE_PREFIX + 'data') : '{}').events.length) === 2, `${T}: events are saved with the rest of the data`);
+    ok(await p.evaluate(() => JSON.parse(appStorage.read ? localStorage.getItem(STORAGE_PREFIX + 'data') : '{}').events.length) === 3, `${T}: events are saved with the rest of the data`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();

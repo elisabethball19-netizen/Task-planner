@@ -42,10 +42,11 @@ function entryLine(entry) {
 }
 // O11: a reminder or busy day on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
-  const e = item.event;
+  const e = item.event, title = item.prep ? `${item.prep.name} (${e.name})` : e.name;
+  const note = item.prep ? (item.prep.minutes ? `${item.prep.minutes} min` : '') : e.kind === 'busy' ? busyText(e) : '';
   return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="edit-event" data-event-id="${e.id}">
-    <span class="plan-task-group">${item.busy ? 'Busy' : 'Reminder'}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(e.name)}</span>
-    ${item.busy ? `<span class="plan-task-minutes">${escapeHtml(busyText(e))}</span>` : ''}</button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
+    <span class="plan-task-group">${item.prep ? 'Prep' : KIND_LABEL[e.kind]}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
+    ${note ? `<span class="plan-task-minutes">${escapeHtml(note)}</span>` : ''}</button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
 }
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week']];
 function actionButtons(list) {
@@ -119,7 +120,9 @@ function setMealTick(id, done) {
 }
 // O11: reminders (tick rows, key r:<eventId>|<its day>) and busy days (plain lines) for one day card.
 function calendarItems(date, today) {
-  return calendarItemsFor(appData, date, today).map(x => x.busy
+  return calendarItemsFor(appData, date, today).map(x => x.prep
+    ? { key: `q:${x.event.id}|${x.prep.id}`, name: `${x.prep.name} (${x.event.name})`, done: x.done, minutes: Number(x.prep.minutes) || null, actions: false, planned: false }
+    : x.busy
     ? { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false }
     : { key: `r:${x.event.id}|${x.date}`, name: x.date < today ? `${x.event.name} (${eventDateText(x.date, today)})` : x.event.name, done: x.done, minutes: null, actions: false, planned: false });
 }
@@ -144,7 +147,7 @@ function renderToday(main) {
   if (needsWelcome()) { main.innerHTML = head + `<p class="view-subtitle">${escapeHtml(todayHeading())}</p>` + welcomeCard(); return; }
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }
   const today = todayString(), todayIdx = todayIndex(today);
-  const everyDay = everyDayTasks(appData, today).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false, mealPrep: isMealPrepTask(t) }));
+  const everyDay = everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false, mealPrep: isMealPrepTask(t) }));
   const dailyItems = everyDay.filter(x => !x.mealPrep), prepItems = everyDay.filter(x => x.mealPrep);
   // O10: always 7 days, rolling (her ask 2026-12-18, like Meal Rotation's Menu): Today and Tomorrow open,
   // the next five closed. Days in next week show the preview plan (js/plan.js previewNextWeek).
@@ -343,6 +346,7 @@ function handleWeekChange(event) {
   if (kind === 'p') { if (box.checked) previewDone(...id.split(':')); return true; }
   if (kind === 'm') { setMealTick(id, box.checked); return true; }
   if (kind === 'r') { setReminderDone(id, box.checked); return true; }
+  if (kind === 'q') { setPrepDone(id, box.checked); return true; }
   if (box.checked) kind === 'd' ? everyDayDone(id) : entryDone(id);
   else kind === 'd' ? everyDayNotDone(id) : entryNotDone(id);
   return true;

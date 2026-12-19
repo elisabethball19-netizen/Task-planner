@@ -362,3 +362,15 @@ details.days-collapsible[open]>summary .days-open-name{display:block}
 .days-busy-hit{border:0;background:transparent;padding:0;color:inherit;font:inherit;text-align:left}
 .days-busy-icon{flex:0 0 22px;height:22px;margin-top:5px;color:#555}
 .days-busy-icon svg{display:block;width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+/* O12: trip and company dates side by side; the prep list rows wrap their numbers under the name */
+.cal-dates{display:flex;flex-direction:column;gap:12px}
+.kind-choices{display:grid;grid-template-columns:1fr 1fr}
+.prep-list{gap:10px}
+.prep-row{display:flex;flex-direction:column;gap:4px;padding-bottom:8px;border-bottom:1px solid #eef1f4}
+.prep-row-numbers{display:flex;align-items:center;gap:6px}
+.prep-row-numbers .field-number{width:54px;flex:0 0 54px}
+.prep-row-numbers .field-word{white-space:nowrap}
+.prep-row-numbers .iconbtn{margin-left:auto;flex:0 0 40px;width:40px;height:40px;color:#444}
+.keep-list{display:flex;flex-direction:column}
+.keep-note{color:var(--text-secondary);font-size:12px;margin-left:4px}
+.cover-text{margin:0;font-size:15px;line-height:1.4}
