@@ -24,7 +24,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v37';
+const APP_VERSION = 'v38';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -116,6 +116,7 @@ function renderView() {
       <p class="empty-note">${escapeHtml(view.empty)}</p>`;
   }
   main.dataset.view = view.id;
+  renderSelectionBar();   // the All tasks selection bar shows only on that tab
 }
 
 function showView(id, { push = true } = {}) {
@@ -134,8 +135,8 @@ document.getElementById('bottomNav').addEventListener('click', event => {
   const button = event.target.closest('button[data-view]');
   if (button) showView(button.dataset.view);
 });
-document.getElementById('view').addEventListener('click', event => { handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
-document.getElementById('view').addEventListener('change', event => { handleWeekChange(event) || handleRestockChange(event); });
+document.getElementById('view').addEventListener('click', event => { handleTaskListClick(event) || handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
+document.getElementById('view').addEventListener('change', event => { handleTaskListChange(event) || handleWeekChange(event) || handleRestockChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();

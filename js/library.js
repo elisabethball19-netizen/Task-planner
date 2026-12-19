@@ -23,7 +23,11 @@ function renderLibrary(main) {
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Task Groups</h2>
     <button type="button" class="iconbtn" data-action="add-group" title="Add group" aria-label="Add group">${icon('plus')}</button></div>`;
   if (needsWelcome()) { main.innerHTML = head + welcomeCard(); return; }
-  if (!appData.groups.length) { main.innerHTML = head + '<p class="empty-note">No groups yet.</p>'; return; }
+  // Her ask 2026-12-19: All tasks and To-do lists sit beside Groups (js/tasklist.js).
+  const tab = libraryTab();
+  if (tab === 'all') { renderTaskList(main, tab); return; }
+  if (tab === 'lists') { renderTodoLists(main, tab); return; }
+  if (!appData.groups.length) { main.innerHTML = head + libraryTabs(tab) + '<p class="empty-note">No groups yet.</p>'; return; }
   const open = readSet(OPEN_GROUPS_KEY), closedKinds = readSet(CLOSED_KINDS_KEY);
   // Two sections like Meal Groups: weekly groups (tasks on a rhythm) and other groups (one-time tasks).
   const kind = (key, label, groups) => {
@@ -32,7 +36,7 @@ function renderLibrary(main) {
       ${icon(shown ? 'chevronUp' : 'chevronDown')}<span class="group-kind-name">${label}</span><span class="group-kind-count">${groups.length} group${groups.length === 1 ? '' : 's'}</span></button>
       ${shown ? groups.map(group => groupCard(group, open.has(group.id))).join('') || '<p class="section-empty">No groups yet.</p>' : ''}</section>`;
   };
-  main.innerHTML = head + kind('weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)) + kind('other', 'Other groups', appData.groups.filter(g => !isWeeklyGroup(g)));
+  main.innerHTML = head + libraryTabs(tab) + kind('weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)) + kind('other', 'Other groups', appData.groups.filter(g => !isWeeklyGroup(g)));
 }
 
 function groupCard(group, isOpen) {

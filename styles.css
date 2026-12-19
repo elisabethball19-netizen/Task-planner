@@ -404,3 +404,40 @@ body.icons-only .task-action{justify-content:center;min-height:40px}
 .text-size-options .radio-row{display:flex;align-items:center;gap:10px;min-height:34px;font-size:calc(14px * var(--text-factor,1));line-height:1.3}
 .text-size-options input[type=radio]{width:18px;height:18px;min-width:18px;margin:0;flex:0 0 18px;accent-color:#327453}
 .settings-subgroup-content .switch-option+.field-hint,.settings-subgroup-content .setting-hint{margin:-4px 0 4px 56px}
+/* Tasks page tabs: Groups / All tasks / To-do lists (one-tap buttons like Busy week / Light week) */
+.library-tabs{display:flex;gap:6px;margin:0 0 10px}
+.library-tabs .week-nudge{flex:1}
+/* All tasks: sort and filter pickers, a compact list with tick boxes */
+.tl-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
+.tl-picker{min-height:40px;padding:6px 8px 6px 10px;font-size:calc(14px * var(--text-factor,1))}
+.tl-picker .field-picker-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-picker-label{color:var(--text-secondary)}
+.tl-select-line{display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:0 2px}
+.tl-count{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+.tl-link{border:0;background:transparent;padding:6px 2px;color:var(--nav-current);font-size:calc(14px * var(--text-factor,1));font-weight:600}
+.tl-list{border-top:1px solid #eee}
+.tl-row{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:0 2px;border-bottom:1px solid #eee}
+.tl-row>.tl-check{margin-top:10px}
+.tl-row.selected{background:#f0f7f3}
+.tl-name{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:7px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.tl-title{font-size:calc(15px * var(--text-factor,1));line-height:1.3;overflow-wrap:anywhere}
+.tl-meta{font-size:calc(12px * var(--text-factor,1));line-height:1.35;color:var(--text-secondary)}
+/* Selection bar above the bottom nav, after Meal Rotation's #recipeBulkToolbar (white, blue-grey top line, soft shadow) */
+#selectionBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(71px + env(safe-area-inset-bottom,0px));z-index:30;width:100%;max-width:760px;box-sizing:border-box;padding:2px 8px 4px;background:#fff;border-top:2px solid #8fa0b3;box-shadow:0 -4px 14px #2633423a}
+body.has-selection #view{padding-bottom:110px}
+body:has(.form-dialog) #selectionBar{visibility:hidden}
+.sel-head{display:flex;align-items:center;justify-content:space-between;padding:0 0 0 8px}
+.sel-count{font-size:calc(14px * var(--text-factor,1));font-weight:600;color:#2f3b48}
+.sel-actions{display:flex;justify-content:space-between;gap:2px}
+.sel-action{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;padding:4px 2px;border:0;border-radius:8px;background:transparent;color:#2f3b48;font-size:calc(12px * var(--text-factor,1))}
+.sel-action svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sel-action span{white-space:nowrap}
+/* To-do lists: one card per list (like a group card), tick rows like the Restock list */
+.tdl-card{margin:0 0 10px;padding:2px 12px 6px;border:1px solid #e2e2e2;border-radius:12px;background:#fff}
+.tdl-head{display:flex;align-items:center;gap:6px;min-height:44px}
+.tdl-name{flex:1;min-width:0;font-size:calc(16px * var(--text-factor,1));font-weight:650;overflow-wrap:anywhere}
+.tdl-head .iconbtn{color:#444}
+.tdl-sub{margin:-6px 0 4px;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
+.tdl-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
+.tdl-item .days-task-min{margin-left:auto;padding-top:0;align-self:center}
+.tdl-edit-name{flex:1;min-width:0;font-size:calc(15px * var(--text-factor,1));overflow-wrap:anywhere}

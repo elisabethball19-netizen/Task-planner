@@ -72,7 +72,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.screenshot({ path: `${shots}/${T}-s1-switch-360.png` });
     await p.click('[data-action=all-bought]'); await p.waitForTimeout(50);
     ok((await toBuy()).length === 0 && (await stored()).every(s => !s.low) && (await toast()).includes('3 items bought'), `${T}: All bought clears the list in one tap with an Undo toast`);
-    ok(await p.locator('[data-action=all-bought]').count() === 0 && await p.locator('.preference-switch:checked').count() === 0, `${T}: All bought hides and every switch is off`);
+    ok(await p.locator('[data-action=all-bought]').count() === 0 && await p.locator('#view .preference-switch:checked').count() === 0, `${T}: All bought hides and every switch is off`);
     await undo(); ok((await toBuy()).length === 3 && (await toBuy())[0] === 'Trash bags', `${T}: one Undo brings the whole list back in order`);
     // Keyboard: dialog fits the visible area
     await p.click('[data-action=add-supply]');
