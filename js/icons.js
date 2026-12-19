@@ -16,6 +16,7 @@
    chevronRight                - Settings sub-arrow (left-side nested toggle)
    chevronLeft                 - the same arrow turned round (Plan ahead: previous month, like Meal Rotation's 'left')
    resume                      - new: a play triangle in the same stroke style (Meal Rotation has none)
+   skip                        - Meal Rotation serving.js 'skip-meal' (calendar with an X): Not this week
    sort                        - Meal Groups sort button (lines getting shorter, arrow down)
    selectAll, deselectAll      - Meal Rotation grocerySelectionIcon: select all (ticked box) / deselect all (box with a dash)
    filter                      - new: a funnel in the same stroke style (Meal Rotation has no filter button) */
@@ -44,6 +45,7 @@ const ICONS = {
   doneEarlier: '<rect x="4" y="4" width="16" height="16" rx="3.5" fill="currentColor" stroke="currentColor"/><path d="M8 12.3l2.8 2.8 5.4-5.8" stroke="#fff" stroke-width="2.2"/>',
   chevronRight: '<path d="m9 6 6 6-6 6"/>',
   chevronLeft: '<path d="m15 6-6 6 6 6"/>',
+  skip: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9.5 12.5l5 5M14.5 12.5l-5 5"/>',
   sort: '<path d="M3 6h13M3 12h9M3 18h5M18 8v10m0 0-3-3m3 3 3-3"/>',
   filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
   selectAll: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',

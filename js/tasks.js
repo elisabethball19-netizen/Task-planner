@@ -98,7 +98,8 @@ function scheduleText(task) {
   if (task.kind === 'always') return daysText(task) || 'Every day';
   if (task.kind === 'pinned') { const d = pinnedDays(task); return d.length === 1 ? `${WEEKDAYS[d[0]]}s` : daysText({ days: d }); }
   if (task.kind === 'interval') return `${rhythmText(task)} from ${friendlyDate(task.startDate)}`;
-  return rhythmText(task);
+  // Flexible tasks read 'Roughly every 2 weeks' (her pick 2026-12-19, D15): the app picks a light day near when it's due.
+  return `Roughly ${rhythmText(task).replace(/^E/, 'e')}`;
 }
 function taskMinutes(task) {
   if (!task.parts.length) return task.minutes;

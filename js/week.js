@@ -37,7 +37,7 @@ function entryLine(entry) {
       <span class="plan-task-group">${escapeHtml([group?.name || '', displaySetting('showMinutes') ? `${entryMinutes(appData, entry)} min` : ''].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done']]) : actionButtons([['done', 'check', 'Done'], ...ENTRY_ACTIONS])}</div>`;
+  if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
 // O11: a reminder or busy day on This Week's card; a tap opens it in the Plan ahead editor.
@@ -56,9 +56,11 @@ function entryMeta(entry, task) {
   return `<span class="plan-task-minutes">${escapeHtml(last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet')}</span>`;
 }
 // Edit opens the task editor from any open task card (her ask 2026-12-19, S23).
-const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week'], ['edit-entry', 'edit', 'Edit task']];
-function actionButtons(list) {
-  return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}">${icon(ic)}<span>${text}</span></button>`).join('');
+// Not this week uses Meal Rotation's Skip meal icon (her note 2026-12-19, S28).
+const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task']];
+function actionButtons(list, onlyEdit = false) {
+  // A done task's menu still opens; everything but Edit task is muted (her note 2026-12-19, S27).
+  return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${onlyEdit && action !== 'edit-entry' ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
 function entryActions() { return actionButtons(ENTRY_ACTIONS); }
 const TODAY_ACTIONS = [['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS];
@@ -110,15 +112,15 @@ function todayRow(item, day) {
   const { key, name, done, minutes, actions: withActions, planned } = item;
   // O11: a busy day is a plain line (nothing to tick); a tap opens it.
   if (item.busy) return `<div class="days-task days-busy" data-line="${escapeHtml(key)}"><button type="button" class="days-task-hit days-busy-hit" data-action="edit-event" data-event-id="${item.eventId}"><span class="days-busy-icon">${icon('week')}</span><span class="days-task-name">${escapeHtml(name)}</span><span class="days-task-min">${escapeHtml(item.busyText)}</span></button><span class="days-task-more-space" aria-hidden="true"></span></div>`;
-  const isOpen = withActions && openEntry === key && !done, safe = escapeHtml(name);
+  const isOpen = withActions && openEntry === key, safe = escapeHtml(name);
   // Planned tasks sit on a lighter tint of the day's colour (like the sides on Meal Rotation's week page).
   // The whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
   // planned tasks keep a small chevron on the right for Done earlier / Reschedule / Not this week.
   let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="days-task-hit">${doneBox(key, done, name)}`;
   html += `<span class="days-task-name">${safe}</span>${minutes == null || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
-  html += withActions && !done ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : '<span class="days-task-more-space" aria-hidden="true"></span>';
+  html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : '<span class="days-task-more-space" aria-hidden="true"></span>';
   html += '</div>';
-  if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(TODAY_ACTIONS)}</div>`;
+  if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(TODAY_ACTIONS, done)}</div>`;
   return html;
 }
 const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (screen state, not undoable)

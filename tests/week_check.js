@@ -151,7 +151,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && await p.evaluate(() => appData.doneLog.length) === 0, `${T}: Undo takes the done back`);
     await p.click('#redo');
     await lineOf(first.name).locator('.plan-task-toggle').click();
-    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join() === 'Not done', `${T}: a done task offers Not done`);
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join() === 'Not done,Edit task', `${T}: a done task offers Not done and Edit task`);
     await lineOf(first.name).locator('[data-action=not-done]').click();
     ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && !(await p.evaluate(id => appData.week.entries.find(e => e.id === id).done, first.id)), `${T}: Not done restores the earlier last-done date`);
     await lineOf(first.name).locator('.plan-task-toggle').click(); await lineOf(first.name).locator('[data-action=done]').click();

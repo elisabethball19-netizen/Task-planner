@@ -365,7 +365,8 @@ details.days-collapsible[open]>summary .days-open-name{display:block}
 .days-busy-icon{flex:0 0 22px;height:22px;margin-top:5px;color:#555}
 .days-busy-icon svg{display:block;width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 /* O12: trip and company dates side by side; the prep list rows wrap their numbers under the name */
-.cal-dates{display:flex;flex-direction:column;gap:12px}
+.cal-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cal-dates>.field{min-width:0}
 .kind-choices{display:grid;grid-template-columns:1fr 1fr}
 .prep-list{gap:10px}
 .keep-list{display:flex;flex-direction:column}
@@ -472,8 +473,8 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .segmented button[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;color:#242424;font-weight:600}
 /* Day circles in the task editor's Schedule (D14), copied from Meal Rotation's onboarding 'Which nights do you cook?'
    (.example-night-chip in .onboarding-cook-days): picked days filled with their day colour, the rest struck through. */
-.day-circles{display:flex;flex-wrap:nowrap;gap:4px}
-.day-circle{flex:1 1 0;min-width:0;min-height:44px;padding:7px 0 10px;border:1px dashed #c9d2de;border-radius:999px;background:#fff;color:#9aa4b1;text-decoration:line-through;font:inherit;font-size:calc(14px * var(--text-factor,1));text-align:center;cursor:pointer}
+.day-circles{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:4px}
+.day-circle{flex:1 1 0;min-width:0;max-width:46px;aspect-ratio:1;display:grid;place-items:center;padding:0;border:1px dashed #c9d2de;border-radius:50%;background:#fff;color:#9aa4b1;text-decoration:line-through;font:inherit;font-size:calc(13px * var(--text-factor,1));text-align:center;cursor:pointer}
 .day-circle[aria-pressed=true]{border:1px solid transparent;color:#2b3440;text-decoration:none;font-weight:600}
 .day-circle-0[aria-pressed=true]{background:var(--day-0)}.day-circle-1[aria-pressed=true]{background:var(--day-1)}.day-circle-2[aria-pressed=true]{background:var(--day-2)}.day-circle-3[aria-pressed=true]{background:var(--day-3)}.day-circle-4[aria-pressed=true]{background:var(--day-4)}.day-circle-5[aria-pressed=true]{background:var(--day-5)}.day-circle-6[aria-pressed=true]{background:var(--day-6)}
 .tl-minutes{color:var(--text-secondary);font-weight:400}
@@ -504,3 +505,11 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .sheet-choice input{flex:0 0 20px;width:20px;height:20px;margin:0;accent-color:var(--sage-active)}
 .sheet-section{padding:4px 0 6px}
 .sheet-clear{align-self:flex-start;margin:4px 0 2px}
+
+/* Schedule (D15): three one-tap buttons and the sentence that says what will happen */
+.sched-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sched-choices .week-nudge{min-height:40px;padding:4px 4px;white-space:nowrap;font-size:calc(15px * var(--text-factor,1))}
+.sched-summary{margin:2px 0 0;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#3a424b}
+[data-turn-days][hidden]{display:none}
+[data-turn-days]{display:flex;flex-direction:column;gap:5px}
+.task-action:disabled{opacity:.4;cursor:default}

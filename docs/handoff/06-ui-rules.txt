@@ -61,3 +61,5 @@ RULES
 51. A selection bar is Meal Rotation's floating pale green pill (icon over label, Close last); the bottom nav steps aside while it is up. [her note 2026-12-19, S17]
 52. Sort and Filter are header icons that open bottom sheets (handle, title, X; sort rows apply and close; filter taps apply at once). [her ask 2026-12-19, S19]
 53. Select all / Deselect all are Meal Rotation's two tick-box icons (ticked box, box with a dash), not text links or buttons. [her ask 2026-12-19, S21]
+54. Day circles are true circles, never ovals. [her note 2026-12-19, S30]
+55. A choice made of a few kinds is one-tap buttons plus a plain sentence saying what will happen, showing only the fields that kind needs; nothing asks a question it doesn't need. [her pick 2026-12-19, D15]
