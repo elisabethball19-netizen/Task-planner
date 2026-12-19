@@ -24,7 +24,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v43';
+const APP_VERSION = 'v44';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -176,13 +176,21 @@ window.addEventListener('popstate', event => {
 onDataChange(() => { updateTopActions(); renderView(); });
 // Coming back to the app on a later day moves undone tasks to today (or plans the new week).
 let shownDay = localDateString();
+// The Today app (today/) ticks tasks in this same saved data. When it was changed there (or in another tab), the saved
+// copy is loaded again on return, and Undo starts fresh, so an Undo here can never take back a tick made in Today.
+function reloadIfChangedElsewhere() {
+  let saved = null; try { saved = window.localStorage.getItem(STORAGE_PREFIX + DATA_KEY); } catch (_) { return false; }
+  if (saved == null || saved === JSON.stringify(appData)) return false;
+  loadData(); undoStack = []; redoStack = []; updateTopActions(); renderView(); return true;
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
+  if (reloadIfChangedElsewhere()) { shownDay = localDateString(); return; }
   if (localDateString() !== shownDay) { shownDay = localDateString(); renderView(); }
   else if (currentView === 'today') renderView();   // D10: Meal Rotation may have new to-dos
 });
 // D10: Meal Rotation open in another tab of the same browser writes its to-dos; show them right away.
-window.addEventListener('storage', event => { if (event.key === MEAL_TODOS_KEY && currentView === 'today') renderView(); });
+window.addEventListener('storage', event => { if (event.key === STORAGE_PREFIX + DATA_KEY) reloadIfChangedElsewhere(); else if (event.key === MEAL_TODOS_KEY && currentView === 'today') renderView(); });
 
 // The app always opens on Today (agreed 2026-12-18).
 loadData();
