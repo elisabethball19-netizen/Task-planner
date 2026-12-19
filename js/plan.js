@@ -177,25 +177,35 @@ function previewNextWeek(data, today) {
   return makeWeekPlan(copy, addDays(week.weekStart, 7));
 }
 
-/* D10: the meal to-dos to show on Today, from Meal Rotation's hand-off (shape agreed 2026-12-18:
+/* D10: the meal to-dos for one day card, from Meal Rotation's hand-off (shape agreed 2026-12-18:
    { app:'meal-rotation', version:1, writtenAt, today, todos:[{ id, text, task, meal, mealDate, due, done }], upcoming:[...] }).
-   Same day: its Today's To-Do as written (done ones included). Older: upcoming tasks due by today for meals
-   today or later. Nothing when the hand-off is over 7 days old or unreadable. ticks: this app's own ticks
-   ([{ id, done, at }]); a tick newer than the hand-off wins until Meal Rotation has caught up. */
+   Each to-do shows on the day it is DUE (her ask 2026-12-18 22:44), not the day of the meal. Today's card: to-dos due
+   today or earlier for meals not yet past (Meal Rotation's own wording when its hand-off is from today). A later
+   day: the not-done to-dos due that day, as "task (meal)", since Meal Rotation's wording is worded for its today.
+   Nothing when the hand-off is over 7 days old or unreadable. ticks: this app's own ticks ([{ id, done, at }]);
+   a tick newer than the hand-off wins until Meal Rotation has caught up. */
 const MEAL_TODOS_MAX_AGE_DAYS = 7;
-function mealTodoItems(handoff, today, ticks = []) {
+function mealTodoItems(handoff, today, ticks = [], date = today) {
   if (!handoff || handoff.app !== 'meal-rotation' || handoff.version !== 1) return [];
   const written = new Date(handoff.writtenAt);
-  if (isNaN(written) || daysBetween(localDateString(written), today) > MEAL_TODOS_MAX_AGE_DAYS) return [];
-  const valid = item => item && typeof item === 'object' && typeof item.id === 'string';
-  const seen = new Set(), keep = x => !seen.has(x.id) && seen.add(x.id);
+  if (isNaN(written) || daysBetween(localDateString(written), today) > MEAL_TODOS_MAX_AGE_DAYS || date < today) return [];
+  const valid = x => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.due === 'string';
+  const named = x => typeof x.task === 'string' && x.task.trim();
+  const plain = x => x.meal ? `${x.task.trim()} (${String(x.meal).trim()})` : x.task.trim();
   const newer = new Map(ticks.filter(t => t && typeof t.id === 'string' && new Date(t.at) > written).map(t => [t.id, !!t.done]));
   const done = x => newer.has(x.id) ? newer.get(x.id) : !!x.done;
-  if (handoff.today === today && Array.isArray(handoff.todos))
-    return handoff.todos.filter(valid).filter(keep).filter(x => typeof x.text === 'string' && x.text.trim()).map(x => ({ id: x.id, text: x.text.trim(), done: done(x) }));
-  if (!Array.isArray(handoff.upcoming)) return [];
-  return handoff.upcoming.filter(valid).filter(x => !x.done && typeof x.task === 'string' && x.task.trim() && x.due <= today && x.mealDate >= today).filter(keep)
-    .map(x => ({ id: x.id, text: x.meal ? `${x.task.trim()} (${String(x.meal).trim()})` : x.task.trim(), done: done(x) }));
+  const sameDay = handoff.today === today, todos = sameDay && Array.isArray(handoff.todos) ? handoff.todos.filter(valid) : [];
+  const upcoming = Array.isArray(handoff.upcoming) ? handoff.upcoming.filter(valid) : [];
+  const seen = new Set(), out = [];
+  const add = (x, text) => { if (!seen.has(x.id) && text) { seen.add(x.id); out.push({ id: x.id, text, done: done(x) }); } };
+  if (date === today) {
+    todos.filter(x => x.due <= today).forEach(x => add(x, typeof x.text === 'string' && x.text.trim() ? x.text.trim() : named(x) && plain(x)));
+    if (!sameDay) upcoming.filter(x => !x.done && named(x) && x.due <= today && (x.mealDate || today) >= today).forEach(x => add(x, plain(x)));
+  } else {
+    [...todos, ...upcoming].filter(x => x.due === date && !x.done && named(x)).forEach(x => add(x, plain(x)));
+    todos.filter(x => x.due === date && x.done && named(x)).forEach(x => add(x, plain(x)));
+  }
+  return out;
 }
 
 function entryTask(data, entry) {

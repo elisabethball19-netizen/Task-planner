@@ -4,7 +4,7 @@
      kind ('turn' = when it's its turn, 'always' = every day (rhythm unused), 'pinned' = on a set day),
      pinnedDay (0 = Monday ... 6 = Sunday, only for 'pinned'), months ([] = all year, else 1-12),
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
-     paused (true = in Paused), changedAt }
+     paused (true = in Paused), mealPrep (true = an Every day task shown under Meal prep on Today, her ask 2026-12-18), changedAt }
    Group shape: { id, name, weekly (false = Other groups: one-time tasks, rhythm fields unused), changedAt }
    A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
    part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */

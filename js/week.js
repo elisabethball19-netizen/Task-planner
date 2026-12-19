@@ -97,8 +97,8 @@ const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (scr
    Settings > Today > done to the bottom is on, one Completed group at the very bottom. A thin line
    separates the groups. The eye hides done tasks wherever they are. */
 // D10: Meal Rotation's to-dos for today, as tick rows; a tick goes back to Meal Rotation (her choice 2026-12-18).
-function mealItems(today) {
-  return mealTodoItems(readMealHandoff(), today, readMealTicks()).map(x => ({ key: `m:${x.id}`, name: x.text, done: x.done, minutes: null, actions: false, planned: false }));
+function mealItems(today, date = today, handoff = readMealHandoff(), ticks = readMealTicks()) {
+  return mealTodoItems(handoff, today, ticks, date).map(x => ({ key: `m:${x.id}`, name: x.text, done: x.done, minutes: null, actions: false, planned: false }));
 }
 function setMealTick(id, done) {
   const cutoff = Date.now() - 14 * 86400000;
@@ -113,7 +113,7 @@ function dayList(day, daily, planned, meal = []) {
   const groups = [['meal', keep(meal)], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...meal, ...daily, ...planned].filter(x => x.done) : []]]
     .filter(([, list]) => list.length);
   if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length || meal.length ? 'All done' : 'Nothing planned'}</span></div>`;
-  const labels = { daily: 'Daily tasks', meal: 'Dinner prep', planned: 'Planned tasks', done: 'Completed tasks' };
+  const labels = { daily: 'Daily tasks', meal: 'Meal prep', planned: 'Planned tasks', done: 'Completed tasks' };
   return groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => todayRow(x, day)).join('')}</div>`).join('');
 }
 function plannedItems(day) {
@@ -128,10 +128,12 @@ function renderToday(main) {
   if (needsWelcome()) { main.innerHTML = head + `<p class="view-subtitle">${escapeHtml(todayHeading())}</p>` + welcomeCard(); return; }
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }
   const today = todayString(), todayIdx = todayIndex(today);
-  const dailyItems = everyDayTasks(appData, today).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false }));
+  const everyDay = everyDayTasks(appData, today).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false, mealPrep: !!t.mealPrep }));
+  const dailyItems = everyDay.filter(x => !x.mealPrep), prepItems = everyDay.filter(x => x.mealPrep);
   // O10: always 7 days, rolling (her ask 2026-12-18, like Meal Rotation's Menu): Today and Tomorrow open,
   // the next five closed. Days in next week show the preview plan (js/plan.js previewNextWeek).
   let preview;
+  const handoff = readMealHandoff(), ticks = readMealTicks(), meals = date => mealItems(today, date, handoff, ticks);
   const itemsFor = date => {
     const day = daysBetween(appData.week.weekStart, date);
     if (day <= 6) return plannedItems(day);
@@ -139,16 +141,16 @@ function renderToday(main) {
     return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
-  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), mealItems(today))}</section>`;
+  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)])}</section>`;
   const tomorrow = addDays(today, 1);
-  html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow))}</section>`;
+  html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow), meals(tomorrow))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);
   html += '<p class="days-label">Next five days</p>';
   for (let k = 2; k < 7; k++) {
-    const date = addDays(today, k), items = itemsFor(date), names = items.filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
+    const date = addDays(today, k), items = itemsFor(date), mealList = meals(date), names = [...mealList, ...items].filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
     if (nextWeek(date) && !nextWeek(addDays(date, -1))) html += '<p class="days-label days-label-sub">Next week (not planned yet)</p>';
     const isOpen = open.has(date), day = daysBetween(appData.week.weekStart, date);
-    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span><span class="days-name days-open-name">${WEEKDAYS[weekdayOf(date)]}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items)}</details>`;
+    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span><span class="days-name days-open-name">${WEEKDAYS[weekdayOf(date)]}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items, mealList)}</details>`;
   }
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
   main.querySelectorAll('.days-collapsible').forEach(card => card.addEventListener('toggle', () => {

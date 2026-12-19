@@ -1,4 +1,5 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 Meal to-dos show on the day they are due; the Today section is 'Meal prep'; Every day tasks can join it with a switch in the task editor (her go). WHY: her ask; a switch instead of matching names.
 2026-12-18 Meal to-dos tick in both apps (her card choice): Task Planner writes its ticks to the shared key 'sharedHandoffV1:mealTodoTicks', the one key it writes without the taskPlanner prefix; heading reads 'Dinner prep'. WHY: a tick only one app knows about leaves done to-dos showing in the other.
 2026-12-18 D10 meal to-dos show on Today, read-only, under 'Meal to-dos (tick in Meal Rotation)', listed first (her ask); Today card only. WHY: her one-way ask; ticking stays in the app that owns them.
 2026-12-18 O10: Today rolls 7 days (Today, Tomorrow, Next five days closed) whatever day the week starts; next week's days show a preview plan, labelled not planned yet; This Week stays one week. WHY: she always wants to see a few days ahead, like Meal Rotation's Menu.

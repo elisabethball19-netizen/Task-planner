@@ -31,12 +31,19 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         doneFlags: mealTodoItems(h, '2026-12-16').map(i => i.done).join('|'),
         tickNew: mealTodoItems(h, '2026-12-16', [{ id: 'a', done: true, at: '2026-12-16T09:30:00.000Z' }]).map(i => i.done).join('|'),
         tickOld: mealTodoItems(h, '2026-12-16', [{ id: 'a', done: true, at: '2026-12-16T08:00:00.000Z' }]).map(i => i.done).join('|'),
+        tomorrowCard: mealTodoItems(h, '2026-12-16', [], '2026-12-17').map(i => i.text).join('|'),
+        earlyTodo: (() => { const x = { ...h, todos: [...h.todos, { id: 'f', text: 'Soak beans for tomorrow’s dinner', task: 'Soak beans', meal: 'Chili', mealDate: '2026-12-18', due: '2026-12-17', done: false }] };
+          return mealTodoItems(x, '2026-12-16').map(i => i.text).join('|') + ' / ' + mealTodoItems(x, '2026-12-16', [], '2026-12-17').map(i => i.text).join('|'); })(),
+        past: mealTodoItems(h, '2026-12-16', [], '2026-12-15').length,
         none: t(null, '2026-12-16'), broken: t({ ...h, todos: 'nope', upcoming: [null, 5] }, '2026-12-16'), dup: t({ ...h, todos: [h.todos[0]] , upcoming: [] }, '2026-12-16') + '/' + t({ ...h, todos: [h.todos[0], h.todos[0]] }, '2026-12-16') };
     }, H());
     ok(r.same === 'Marinate tonight’s dinner|Pickle onions', `same day: Meal Rotation's own wording, done ones included (${r.same})`);
     ok(r.doneFlags === 'false|true' && r.tickNew === 'true|true' && r.tickOld === 'false|true', `done follows Meal Rotation, and a newer tick here wins (${r.doneFlags} / ${r.tickNew} / ${r.tickOld})`);
     ok(r.next === 'Defrost the chicken (Curry)', `another day: upcoming tasks due by today for meals today or later (${r.next})`);
     ok(r.later === 'Feed the starter (Bread)', `meals already past are dropped (${r.later})`);
+    ok(r.tomorrowCard === 'Defrost the chicken (Curry)', `a to-do due tomorrow goes on Tomorrow's card (${r.tomorrowCard})`);
+    ok(r.earlyTodo === 'Marinate tonight’s dinner|Pickle onions / Soak beans (Chili)|Defrost the chicken (Curry)', `to-dos show on the day they are due, not before (${r.earlyTodo})`);
+    ok(r.past === 0, 'no meal to-dos on days already past');
     ok(r.stale === '' && r.wrongApp === '' && r.none === '' && r.broken === '', 'stale (over 7 days), wrong app, missing or broken hand-offs show nothing');
     ok(r.dup === 'Marinate tonight’s dinner/Marinate tonight’s dinner', 'the same to-do never shows twice');
     await p.context().close();
@@ -54,10 +61,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await p.locator('.days-meal').count() === 0, `${T}: the other version's hand-off is never read`);
     await p.evaluate(([k, v]) => localStorage.setItem(k, v), [own, JSON.stringify(H())]); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});
     const first = p.locator('.days-open').first();
-    ok((await first.locator('.days-meal .days-task-name').allTextContents()).join('|') === 'Marinate tonight’s dinner|Pickle onions' && (await first.locator('.days-meal .days-group-label').textContent()) === 'Dinner prep', `${T}: Today shows the meal to-dos under Dinner prep`);
-    ok(await first.locator('.days-meal .done-check').count() === 2 && await first.locator('.days-meal .days-task.done').count() === 1 && await first.locator('.days-meal .days-task-min').count() === 0 && await p.locator('.days-open').nth(1).locator('.days-meal').count() === 0, `${T}: tick rows (done one ticked), no minutes, Today only`);
+    ok((await first.locator('.days-meal .days-task-name').allTextContents()).join('|') === 'Marinate tonight’s dinner|Pickle onions' && (await first.locator('.days-meal .days-group-label').textContent()) === 'Meal prep', `${T}: Today shows the meal to-dos under Meal prep`);
+    ok(await first.locator('.days-meal .done-check').count() === 2 && await first.locator('.days-meal .days-task.done').count() === 1 && await first.locator('.days-meal .days-task-min').count() === 0 && (await p.locator('.days-open').nth(1).locator('.days-meal .days-task-name').allTextContents()).join() === 'Defrost the chicken (Curry)', `${T}: tick rows (done one ticked), no minutes; tomorrow's due to-do on Tomorrow`);
     const groups = await first.locator('.days-group-label').allTextContents();
-    ok(groups[0] === 'Dinner prep' && groups[1] === 'Daily tasks', `${T}: meal to-dos are listed first (${groups})`);
+    ok(groups[0] === 'Meal prep' && groups[1] === 'Daily tasks', `${T}: meal to-dos are listed first (${groups})`);
     await p.screenshot({ path: `${shots}/${T}-d10-today-360.png` });
     const before = await p.evaluate(() => JSON.stringify(appData));
     await first.locator('.days-meal .days-task', { hasText: 'Marinate' }).locator('.days-task-name').click(); await p.waitForTimeout(80);
@@ -74,6 +81,25 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await p.locator('.days-open').first().locator('.days-meal .days-task.done').count() === 2, `${T}: once Meal Rotation writes again, its state shows`);
     await p.evaluate(() => commitChange('Today setting', d => { d.settings.doneToBottom = true; }));
     ok(await p.locator('.days-open').first().locator('.days-meal').count() === 0 && (await p.locator('.days-open').first().locator('.days-done .days-task-name').allTextContents()).includes('Pickle onions'), `${T}: with done to the bottom, ticked meal to-dos join Completed tasks`);
+    // Meal prep switch: an Every day task can move into Meal prep (her ask 2026-12-18)
+    await p.evaluate(() => commitChange('Today setting', d => { d.settings.doneToBottom = false; }));
+    await p.click('#bottomNav [data-view=tasks]');
+    await p.evaluate(() => openTaskDialog(appData.tasks.find(t => t.name === 'Dinner prep')));
+    const dlg = p.locator('.form-dialog').last();
+    ok(await dlg.locator('[data-mealprep-field]').isVisible(), `${T}: Every day tasks offer Show under Meal prep on Today`);
+    await dlg.locator('input[name=kind][value=turn]').check();
+    ok(!(await dlg.locator('[data-mealprep-field]').isVisible()), `${T}: other kinds do not`);
+    await dlg.locator('input[name=kind][value=always]').check();
+    await dlg.locator('[data-field=mealPrep]').check(); await dlg.locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').mealPrep === true), `${T}: the switch saves`);
+    await p.click('#bottomNav [data-view=today]');
+    const prep = await p.locator('.days-open').first().locator('.days-meal .days-task-name').allTextContents();
+    const daily = await p.locator('.days-open').first().locator('.days-daily .days-task-name').allTextContents();
+    ok(prep[0] === 'Dinner prep' && prep.length === 3 && !daily.includes('Dinner prep'), `${T}: Dinner prep moves to Meal prep, first, with the meal to-dos (${prep})`);
+    await p.screenshot({ path: `${shots}/${T}-mealprep-today-360.png` });
+    await p.locator('.days-open').first().locator('.days-meal .days-task', { hasText: 'Dinner prep' }).locator('.days-task-name').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone === '2026-12-16'), `${T}: ticking it there marks the Every day task done`);
+    await p.click('#topActions #undo'); await p.waitForTimeout(50);
     ok(!(await p.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('taskPlanner') && localStorage.getItem(k).includes('Marinate')))), `${T}: meal to-dos and ticks are never saved into this app's data or backup`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
@@ -87,7 +113,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await a.goto(`${base}/index.html`); await a.click('[data-action=starter]'); await a.click('#bottomNav [data-view=today]');
     await b.goto(`${base}/index.html`);
     await b.evaluate(v => localStorage.setItem('sharedHandoffV1:mealTodos', v), JSON.stringify(H())); await a.waitForTimeout(150);
-    ok(await a.locator('.days-meal .days-task-name').count() === 2, 'a write from another tab shows on Today right away');
+    ok(await a.locator('.days-open').first().locator('.days-meal .days-task-name').count() === 2, 'a write from another tab shows on Today right away');
     await ctx.close();
   }
   await browser.close(); server.close();
