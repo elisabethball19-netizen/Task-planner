@@ -99,6 +99,7 @@ document.getElementById('bottomNav').addEventListener('click', event => {
   if (button) showView(button.dataset.view);
 });
 document.getElementById('view').addEventListener('click', event => { handleLibraryClick(event) || handleWeekClick(event); });
+document.getElementById('view').addEventListener('change', event => { handleWeekChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();

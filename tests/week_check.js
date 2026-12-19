@@ -124,19 +124,17 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Done, Undo, Not done
     const first = await p.evaluate(() => { const e = dayEntries(appData, 2)[0]; return { id: e.id, name: entryName(appData, e), taskId: e.taskId }; });
     await lineOf(first.name).locator('.plan-task-toggle').click();
-    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Done|Move to another day|Not this week', `${T}: a task opens to Done, Move, Not this week`);
-    await lineOf(first.name).locator('[data-action=done]').click();
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Reschedule|Not this week', `${T}: a task opens to Reschedule and Not this week`);
+    await lineOf(first.name).locator('.done-check').check();
     const t1 = await p.evaluate(id => appData.tasks.find(t => t.id === id), first.taskId);
-    ok(t1.lastDone === '2026-12-16' && await p.evaluate(() => appData.doneLog.length) === 1 && await lineOf(first.name).locator('.plan-task-check').count() === 1, `${T}: Done sets last done to today, logs it and shows a check`);
-    ok(await p.textContent('.undo-toast span') === `${first.name} done`, `${T}: Done shows an Undo toast`);
-    await p.click('.undo-toast button');
+    ok(t1.lastDone === '2026-12-16' && await p.evaluate(() => appData.doneLog.length) === 1 && await lineOf(first.name).locator('.done-check:checked').count() === 1, `${T}: Done sets last done to today, logs it and shows a check`);
+    ok(await lineOf(first.name).locator('.done-check').isChecked() && await lineOf(first.name).locator('.plan-task-toggle').count() === 0 && !(await p.locator('.undo-toast').allTextContents()).join().includes('done'), `${T}: the tick box marks it done, the line closes, no toast`);
+    await p.click('#undo');
     ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && await p.evaluate(() => appData.doneLog.length) === 0, `${T}: Undo takes the done back`);
     await p.click('#redo');
-    await lineOf(first.name).locator('.plan-task-toggle').click();
-    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join() === 'Not done', `${T}: a done task offers Not done`);
-    await lineOf(first.name).locator('[data-action=not-done]').click();
+    await lineOf(first.name).locator('.done-check').uncheck();
     ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && !(await p.evaluate(id => appData.week.entries.find(e => e.id === id).done, first.id)), `${T}: Not done restores the earlier last-done date`);
-    await lineOf(first.name).locator('.plan-task-toggle').click(); await lineOf(first.name).locator('[data-action=done]').click();
+    await lineOf(first.name).locator('.done-check').check();
 
     // Move, with Back and X
     const second = await p.evaluate(() => { const e = appData.week.entries.find(x => !x.done && x.day < 6); return { id: e.id, name: entryName(appData, e), day: e.day }; });
@@ -168,14 +166,25 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
 
     // Today: Every day tasks and today's card
     await p.click('#bottomNav [data-view=today]');
-    const daily = await p.locator('.plan-task-group:has-text("every day")').count();
-    ok(daily === 3 && await p.locator('.day-card').count() === 1 && await p.locator('.day-card.today-card').count() === 1, `${T}: Today shows today's card with the 3 Every day tasks (${daily})`);
-    await lineOf('Dinner prep').locator('.plan-task-toggle').click(); await lineOf('Dinner prep').locator('[data-action=done]').click();
+    const dayLine = name => p.locator(`.days-task:has(.days-task-name:text-is("${name}"))`);
+    const daily = await p.locator('.days-row:has(.days-tab:text-is("Every day")) .days-task').count();
+    ok(daily === 3 && (await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Tomorrow' && await p.locator('.days-collapsible').count() === 3 && await p.textContent('.days-label') === 'Rest of the week', `${T}: Today shows Today and Tomorrow cards, 3 Every day tasks, the rest of the week closed (${daily})`);
+    ok(await p.textContent('.days-open .days-chip') === 'Wed16', `${T}: the Today card has a Wednesday chip`);
+    const todayPlanned = await p.locator('.days-card[data-day="2"] .days-row:has(.days-tab:text-is("Planned")) .days-task').count();
+    ok(todayPlanned === await p.evaluate(() => dayEntries(appData, 2).length), `${T}: Today's Planned row matches the week (${todayPlanned})`);
+    await p.click('.days-collapsible >> nth=0'); ok(await p.locator('.days-collapsible[open]').count() === 1, `${T}: a later day opens`);
+    await p.click('.days-collapsible >> nth=0 >> summary');
+    await dayLine('Dinner prep').locator('.done-check').check();
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone) === '2026-12-16' && await p.evaluate(() => appData.doneLog.some(l => l.everyDay)), `${T}: an Every day task can be marked done (logged as Every day)`);
     await p.screenshot({ path: `${shots}/${T}-o4-today-360.png`, fullPage: true });
-    await lineOf('Dinner prep').locator('.plan-task-toggle').click(); await lineOf('Dinner prep').locator('[data-action=not-done]').click();
+    await dayLine('Dinner prep').locator('.done-check').uncheck();
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone) === null, `${T}: Not done on an Every day task`);
-    await lineOf('Dinner prep').locator('.plan-task-toggle').click(); await lineOf('Dinner prep').locator('[data-action=done]').click();
+    await dayLine('Dinner prep').locator('.done-check').check();
+    ok(await dayLine('Dinner prep').locator('.done-check').isChecked(), `${T}: it shows ticked`);
+    // Reschedule from Today
+    const tName = await p.evaluate(() => { const e = dayEntries(appData, 3)[0]; return e && entryName(appData, e); });
+    if (tName) { await dayLine(tName).locator('[data-action=toggle-line]').click(); await p.click('.days-task-actions [data-action=move]');
+      ok(await top().locator('.form-dialog-title').textContent() === 'Reschedule to', `${T}: Reschedule opens from Today`); await top().locator('[aria-label=Cancel]').click(); }
 
     // Schedule a one-time task
     await p.click('#bottomNav [data-view=tasks]');

@@ -6,7 +6,7 @@ BUILD (proposed, not approved)
 O1 App shell: phone-confirmed 2026-12-18 (icon fix v2 awaiting her look).
 O2 State layer: taskPlanner-prefixed storage, stable IDs, last-changed times, atomic saves, Undo/Redo, versioned backup export and import. Phone-confirmed 2026-12-18 v3 (settings panel, backup download; restore on the phone skipped as covered by tests/data_check.js).
 O3 Task library: groups she names (Weekly groups and Other groups, 'Use for weekly tasks' switch), Active/Paused, task editor (name, group, rhythm, minutes, kind, pinned day, active months, parts), last-done dialog, pause/resume, delete with Undo, first-run card with starter tasks. Phone-tested 2026-12-18 v4 (3 items) and v5 (2 items, passed); wording and tip tweaks built v6 (tests/library_check.js, 190 checks), awaiting her look. Not in O3: reordering groups or tasks, marking done (O5), Schedule for one-time tasks (O4).
-O4 Ranking and week (go 2026-12-18): staleness rank, learned time budget (start 2 h/week, last 4 weeks) with Busy/Light, 0.8 floor, seasonal months, steps ranked on their own; This Week day cards (spread lighter days first, Move, Not this week, undone moves to today, Re-plan); one-tap Done with Undo; Every day tasks on Today; Schedule for one-time tasks. Implemented/code-checked 2026-12-18 v8 (tests/week_check.js, 95+ checks), awaiting phone test. Starter 'Bathrooms quick clean' changed from always-shown to weekly on its turn, since 'Every day' now means daily.
+O4 Ranking and week (go 2026-12-18): staleness rank, learned time budget (start 2 h/week, last 4 weeks) with Busy/Light, 0.8 floor, seasonal months, steps ranked on their own; This Week day cards (spread lighter days first, Move, Not this week, undone moves to today, Re-plan); one-tap Done with Undo; Every day tasks on Today; Schedule for one-time tasks. Phone-tested 2026-12-18 v8 (3 items); fixes built v9, awaiting her look. Starter 'Bathrooms quick clean' changed from always-shown to weekly on its turn, since 'Every day' now means daily.
 O5 Today and pocket of time: "I have a few minutes" (10/15/30/60, combine short tasks, Not now), "Earlier day" in the Undo toast, next few tasks on Today (one-tap done moved into O4).
 O7 Time a task (her idea 2026-12-18 15:44, 'at some point'): a start/stop timer on a task (for example cleaning bathrooms) so the minutes she actually took replace or update the task's minutes. Discuss before building: where the timer lives (Today, task row), whether it also marks the task done, whether it updates minutes once or averages recent times, and splittable tasks timing one part.
 O8 Week start day (her wish 2026-12-18, 'at some point'): choose which day the week starts on, like Meal Rotation's setting; plan, day cards, rank-as-of-week-end and budget weeks all follow it.
@@ -27,7 +27,9 @@ O3 PHONE TEST (2026-12-18)
 
 O4 PHONE TEST (2026-12-18)
 - Item 1 (day cards look): passed. Rename 'Move to another day' to 'Reschedule' (also the Move dialog title). Fix after the checklist.
-
+- Item 2 (Done feel): passed.
+- Item 3 (Today): she wants Today to look like Meal Rotation's Menu page, and a tick box next to each task name so Done needs no opening.
+- Fixed together in v9: 'Reschedule' (and 'Reschedule to' dialog); tick boxes on This Week and Today (tick = done, untick = not done, no toast); Today rebuilt like the Menu page (Today and Tomorrow cards with weekday chip, Every day / Planned rows, rest of the week as closed cards).
 DISCUSSION
 D1 Starting capacity before there is history (for example 3 hours a week), and how many weeks to learn from.
 D2 Whether a task's supplies list is worth having in version 1 or waits.
