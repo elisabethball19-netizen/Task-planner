@@ -269,6 +269,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
   const dialog = openFormDialog({
     title: task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
+      body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `
         <input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="Task name" value="${escapeHtml(draft.name)}">
         <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || 'Pick a group', 'Group')}</div>
