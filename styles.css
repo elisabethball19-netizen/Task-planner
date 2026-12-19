@@ -308,3 +308,10 @@ input.preference-switch:checked::after{left:17px}
 .days-task-more{flex:0 0 36px;width:36px;height:36px;margin:-2px -8px 0 0;color:#555}
 .days-task-more svg{width:20px;height:20px}
 .days-task-more-space{flex:0 0 28px}
+/* One-tap time buttons (styled like the Busy week / Light week buttons) */
+.pocket-times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pocket-time{min-height:48px;padding:6px 4px;background:#fafafa;border:1px solid #e2e2e2;border-radius:8px;color:var(--text);font-size:16px}
+.pocket-time:active{background:#fff;border-color:#aaa;box-shadow:0 1px 3px #0002}
+/* Action icons sit level with the first line of their label (her ask 2026-12-18) */
+.task-action{align-items:flex-start;padding-top:8px;padding-bottom:8px;line-height:20px}
+.task-action svg{margin-top:0}

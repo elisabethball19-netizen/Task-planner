@@ -27,7 +27,7 @@ function showUndoToast(message) {
    white rounded panel, bold title, fields, and an icon row at the bottom (check, trash, X).
    Opening is a history step, so Android Back cancels it. Returns { panel, close }. */
 const openDialogs = [];
-function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save' }) {
+function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', noSave = false }) {
   const overlay = document.createElement('div'); overlay.className = 'form-dialog';
   overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', label);
   const panel = document.createElement('div'); panel.className = 'form-dialog-panel';
@@ -36,7 +36,7 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   const error = document.createElement('p'); error.className = 'form-dialog-error'; error.setAttribute('role', 'status');
   const actions = document.createElement('div'); actions.className = 'form-dialog-actions';
   const iconButton = (name, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'iconbtn'; b.title = text; b.setAttribute('aria-label', text); b.innerHTML = icon(name); return b; };
-  const save = iconButton('check', saveLabel); actions.append(save);
+  const save = iconButton('check', saveLabel); if (!noSave) actions.append(save);
   let remove = null; if (onDelete) { remove = iconButton('trash', deleteLabel); actions.append(remove); }
   const cancel = iconButton('close', 'Cancel'); actions.append(cancel);
   panel.append(heading, body, error, actions); overlay.append(panel);

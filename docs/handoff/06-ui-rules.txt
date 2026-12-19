@@ -44,3 +44,5 @@ RULES
 34. On Today, anything that can be done gets a tick box beside its name, level with the first line when the name wraps (Meal Rotation's checkbox: 2px #444 border, drawn check, struck-through grey when done); no opening a menu just to mark done. This Week has no tick boxes (Done sits in the task's menu). [her O4 phone test and v9 look, 2026-12-18]
 35. Tell kinds of rows apart with a small heading and a thin divider, not label columns that cost width and not background colours (tints looked busy and clashed with the day colours). Day colour stays on the date chip only. [her Today looks 2026-12-18]
 36. On Today a tap anywhere on a task row ticks it; extra actions sit behind a small chevron on the right, and rows without one keep the same space so minutes line up. [her ask 2026-12-18]
+37. Icons in action rows sit level with the first line of their label, like tick boxes. [her O5 phone test 2026-12-18]
+38. A short list of quick choices (like how many minutes) is plain buttons that act on one tap, not radio rows plus a check. [her O5 phone test 2026-12-18]

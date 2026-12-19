@@ -42,7 +42,7 @@ function actionButtons(list) {
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}">${icon(ic)}<span>${text}</span></button>`).join('');
 }
 function entryActions() { return actionButtons(ENTRY_ACTIONS); }
-const TODAY_ACTIONS = [['earlier', 'week', 'Done on an earlier day'], ...ENTRY_ACTIONS];
+const TODAY_ACTIONS = [['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS];
 
 function dayCard(day, today) {
   const date = addDays(appData.week.weekStart, day), todayIdx = dayIndex(today);
@@ -221,10 +221,21 @@ function entryDoneEarlier(id) {
 
 /* "I have a few minutes": pick 10/15/30/60, then see what fits (js/plan.js pocketOptions).
    Do this puts it on Today's list, where she ticks it when done; Not now shows the next fit. */
-const POCKET_MINUTES = [10, 15, 30, 60];
+const POCKET_MINUTES = [5, 10, 15, 30, 60];
+// One tap on a time goes straight to the suggestion (her ask 2026-12-18): plain buttons, no radio and check.
 function openPocket() {
-  openChoiceDialog({ title: 'How much time do you have?', choices: POCKET_MINUTES.map(m => ({ value: m, label: `${m} minutes` })), value: 15,
-    onPick: minutes => afterDialogClosed(() => showPocket(minutes)) });
+  const dialog = openFormDialog({
+    title: 'How much time do you have?', noSave: true,
+    build: body => {
+      body.innerHTML = `<div class="pocket-times">${POCKET_MINUTES.map(m => `<button type="button" class="pocket-time" data-minutes="${m}">${m} min</button>`).join('')}</div>`;
+      body.addEventListener('click', event => {
+        const b = event.target.closest('[data-minutes]'); if (!b) return;
+        const minutes = Number(b.dataset.minutes);
+        afterDialogClosed(() => showPocket(minutes)); dialog.close();
+      });
+    },
+    onSave: () => true
+  });
 }
 function showPocket(minutes) {
   const today = todayString(), options = pocketOptions(appData, today, minutes);
@@ -238,7 +249,7 @@ function showPocket(minutes) {
         body.innerHTML = `<div class="pocket-option">${option.map(item => {
           const task = appData.tasks.find(t => t.id === item.taskId), group = appData.groups.find(g => g.id === task.groupId);
           return `<div class="pocket-item"><span class="plan-task-group">${escapeHtml(group?.name || '')}</span><span class="pocket-name">${escapeHtml(pocketItemName(appData, item))}</span><span class="plan-task-minutes">${item.minutes} min</span></div>`;
-        }).join('')}</div>${options.length > 1 ? '<button type="button" class="pocket-next" data-pocket="next">Not now, show another</button>' : ''}`;
+        }).join('')}</div>${options.length > 1 ? '<button type="button" class="pocket-next" data-pocket="next">Show me a different task</button>' : ''}`;
       };
       body.addEventListener('click', event => { if (event.target.closest('[data-pocket=next]')) { index = (index + 1) % options.length; draw(); } });
       draw();

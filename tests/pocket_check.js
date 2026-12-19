@@ -44,8 +44,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('[data-action=starter]'); await p.click('#bottomNav [data-view=today]');
     ok(await p.isVisible('.pocket-btn') && (await p.textContent('.pocket-btn')).trim() === 'I have a few minutes', `${T}: Today shows I have a few minutes`);
     await p.click('.pocket-btn');
-    ok((await top().locator('.choice-option span').allTextContents()).join('|') === '10 minutes|15 minutes|30 minutes|60 minutes', `${T}: 10, 15, 30 or 60 minutes`);
-    await top().locator('.choice-option:has(span:text-is("15 minutes"))').click(); await top().locator('[aria-label=Save]').click();
+    ok((await top().locator('.pocket-time').allTextContents()).join('|') === '5 min|10 min|15 min|30 min|60 min' && await top().locator('[aria-label=Save]').count() === 0, `${T}: 5, 10, 15, 30 or 60 minutes as plain buttons, no check`);
+    await p.screenshot({ path: `${shots}/${T}-o5-times-360.png` });
+    await top().locator('[data-minutes="15"]').click();
     await p.waitForSelector('.form-dialog .pocket-option');
     ok(await p.locator('.form-dialog').count() === 1 && await top().locator('.form-dialog-title').textContent() === 'In 15 minutes', `${T}: the suggestion opens on its own (one dialog)`);
     const mins = async () => (await top().locator('.plan-task-minutes').allTextContents()).reduce((n, t) => n + parseInt(t), 0);
@@ -54,12 +55,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.screenshot({ path: `${shots}/${T}-o5-pocket-360.png` });
     await top().locator('[data-pocket=next]').click();
     const second = await top().locator('.pocket-name').allTextContents();
-    ok(JSON.stringify(second) !== JSON.stringify(first) && await mins() <= 15, `${T}: Not now shows another (${second})`);
+    ok(JSON.stringify(second) !== JSON.stringify(first) && await mins() <= 15 && await top().locator('[data-pocket=next]').textContent() === 'Show me a different task', `${T}: Show me a different task shows another (${second})`);
     await p.goBack(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 0 && await p.textContent('h2') === 'Today', `${T}: Back closes it and stays on Today`);
+    await p.click('.pocket-btn'); await p.goBack(); await p.waitForTimeout(80);
+    ok(await p.locator('.form-dialog').count() === 0 && await p.textContent('h2') === 'Today', `${T}: Back closes the time buttons too`);
     ok(await p.evaluate(() => undoStack.length) === 1, `${T}: looking adds no Undo step`);
     // Do this
-    await p.click('.pocket-btn'); await top().locator('.choice-option:has(span:text-is("30 minutes"))').click(); await top().locator('[aria-label=Save]').click();
+    await p.click('.pocket-btn'); await top().locator('[data-minutes="30"]').click();
     await p.waitForSelector('.form-dialog .pocket-option');
     const chosen = await top().locator('.pocket-name').allTextContents();
     await top().locator('[aria-label="Do this"]').click();
@@ -71,7 +74,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const name = (await p.locator('.days-card[data-day="2"] .days-planned .days-task-name').allTextContents())[0];
     const row = p.locator(`.days-card[data-day="2"] .days-task:has(.days-task-name:text-is("${name}"))`);
     await row.locator('[data-action=toggle-line]').click();
-    ok((await p.locator('.days-task-actions .task-action span').allTextContents()).join('|') === 'Done on an earlier day|Reschedule|Not this week', `${T}: Today's task menu offers Done on an earlier day`);
+    ok((await p.locator('.days-task-actions .task-action span').allTextContents()).join('|') === 'Done earlier|Reschedule|Not this week', `${T}: Today's task menu offers Done earlier`);
+    const iconTop = await p.evaluate(() => [...document.querySelectorAll('.days-task-actions .task-action')].map(b => Math.round(b.querySelector('svg').getBoundingClientRect().top - b.querySelector('span').getBoundingClientRect().top)));
+    ok(iconTop.every(d => Math.abs(d) <= 2), `${T}: action icons sit level with the first line of their label (${iconTop})`);
+    await p.screenshot({ path: `${shots}/${T}-o5-menu-360.png` });
     await p.click('.days-task-actions [data-action=earlier]');
     ok((await top().locator('.choice-option span').allTextContents())[0] === 'Yesterday' && await top().locator('.choice-option').count() === 6, `${T}: earlier days go back a week`);
     await top().locator('[aria-label=Save]').click();
