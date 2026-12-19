@@ -315,3 +315,15 @@ input.preference-switch:checked::after{left:17px}
 /* Action icons sit level with the first line of their label (her ask 2026-12-18) */
 .task-action{align-items:flex-start;padding-top:8px;padding-bottom:8px;line-height:20px}
 .task-action svg{margin-top:0}
+/* Restock List, copied from Meal Rotation's shopping list rows (.master-grocery-item: 40px, 5px 0, 1px #eee line) */
+.restock-label{padding:8px 2px 2px}
+.restock-list,.supply-list{margin:0 0 8px}
+.restock-item,.supply-item{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px 0;border-bottom:1px solid #eee}
+.restock-hit{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.restock-hit>.done-check{margin-top:1px}
+.restock-name{flex:1;min-width:0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.restock-empty{margin:0;padding:10px 0;font-size:14px;color:var(--text-secondary)}
+.supply-name{flex:1;min-width:0;padding:6px 0;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;line-height:1.35;text-align:left;overflow-wrap:anywhere}
+.supply-low{flex:none;min-height:34px;padding:4px 10px;background:#fafafa;border:1px solid #e2e2e2;border-radius:5px;color:#626262;font-size:14px}
+.supply-low[aria-pressed=true]{background:#fff;border-color:#aaa;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
+.restock-welcome .welcome-copy{margin-top:0}

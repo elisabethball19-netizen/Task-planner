@@ -1,5 +1,5 @@
 /* App shell: top action bar, settings panel, bottom navigation and the four screens.
-   Today and This Week live in js/week.js, Task Groups in js/library.js; Restock fills in with S1. */
+   Today and This Week live in js/week.js, Task Groups in js/library.js, Restock in js/restock.js. */
 const VIEWS = [
   { id: 'today', nav: 'Today', icon: 'today' },
   { id: 'week', nav: 'This Week', icon: 'week', title: 'This Week’s Tasks', empty: 'Nothing planned yet.' },
@@ -76,6 +76,8 @@ function renderView() {
     renderToday(main);
   } else if (view.id === 'week') {
     renderWeek(main);
+  } else if (view.id === 'restock') {
+    renderRestock(main);
   } else if (view.id === 'tasks') {
     renderLibrary(main);
   } else {
@@ -101,8 +103,8 @@ document.getElementById('bottomNav').addEventListener('click', event => {
   const button = event.target.closest('button[data-view]');
   if (button) showView(button.dataset.view);
 });
-document.getElementById('view').addEventListener('click', event => { handleLibraryClick(event) || handleWeekClick(event); });
-document.getElementById('view').addEventListener('change', event => { handleWeekChange(event); });
+document.getElementById('view').addEventListener('click', event => { handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
+document.getElementById('view').addEventListener('change', event => { handleWeekChange(event) || handleRestockChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();

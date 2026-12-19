@@ -1,0 +1,74 @@
+/* Restock (S1): household supplies and the list of what is running low.
+   Supply shape (data.supplies): { id, name, low (true = on the Restock list), lowSince (time it was marked), changedAt }
+   Version 1 is one tap: "Running low" puts a supply on the list; ticking it there means bought. No usage counting.
+   The list itself comes from restockList(), a plain function. The look copies Meal Rotation's shopping list
+   (.master-grocery-item rows: 40px, 5px padding, thin #eee line, tick box then name). */
+const STARTER_SUPPLIES = ['Dish soap', 'Dishwasher pods', 'Laundry detergent', 'All-purpose cleaner', 'Glass cleaner', 'Toilet cleaner',
+  'Sponges', 'Paper towels', 'Toilet paper', 'Trash bags', 'Furnace filters', 'Light bulbs', 'Batteries'];
+
+function makeSupply(name) { return touch({ id: newId(), name, low: false, lowSince: null }); }
+// What to buy, oldest first (the thing that ran low first is at the top).
+function restockList(data) { return data.supplies.filter(s => s.low).sort((a, b) => (a.lowSince || 0) - (b.lowSince || 0)); }
+function suppliesByName(data) { return [...data.supplies].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })); }
+function findSupply(id) { return appData.supplies.find(s => s.id === id); }
+
+function renderRestock(main) {
+  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Restock List</h2>
+    <button type="button" class="iconbtn" data-action="add-supply" title="Add supply" aria-label="Add supply">${icon('plus')}</button></div>`;
+  if (!appData.supplies.length) {
+    main.innerHTML = head + `<section class="welcome-card restock-welcome"><p class="welcome-copy">Keep a list of the cleaning products and household stock you buy. Tap “Running low” when something is nearly out and it goes on this list.</p>
+      <div class="welcome-actions"><button type="button" class="welcome-primary" data-action="starter-supplies">Add common supplies</button>
+      <button type="button" class="welcome-secondary" data-action="add-supply">Add my own</button></div></section>`;
+    return;
+  }
+  const low = restockList(appData);
+  const toBuy = low.length ? low.map(s => `<div class="restock-item" data-supply-id="${s.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-bought="${s.id}" aria-label="Bought: ${escapeHtml(s.name)}"><span class="restock-name">${escapeHtml(s.name)}</span></label></div>`).join('')
+    : '<p class="restock-empty">Nothing to buy right now.</p>';
+  const all = suppliesByName(appData).map(s => `<div class="supply-item" data-supply-id="${s.id}">
+      <button type="button" class="supply-name" data-action="edit-supply" aria-label="Edit ${escapeHtml(s.name)}">${escapeHtml(s.name)}</button>
+      <button type="button" class="supply-low" data-action="toggle-low" aria-pressed="${s.low}">${s.low ? 'On the list' : 'Running low'}</button></div>`).join('');
+  main.innerHTML = head + `<p class="days-group-label restock-label">To buy</p><div class="restock-list">${toBuy}</div>
+    <p class="days-group-label restock-label">All supplies</p><div class="supply-list">${all}</div>`;
+}
+
+function setLow(id, low, label = low ? 'Running low' : 'Off the list') {
+  if (!findSupply(id)) return false;
+  return commitChange(label, d => { touch(Object.assign(d.supplies.find(s => s.id === id), { low, lowSince: low ? Date.now() : null })); });
+}
+
+function openSupplyDialog(supply = null) {
+  const dialog = openFormDialog({
+    title: supply ? 'Edit supply' : 'New supply', deleteLabel: 'Delete supply',
+    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Supply name" placeholder="Supply name" value="${escapeHtml(supply?.name || '')}">`; },
+    onSave: () => {
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim();
+      if (!name) throw Error('Give the supply a name.');
+      const clash = appData.supplies.find(s => s.id !== supply?.id && s.name.toLowerCase() === name.toLowerCase());
+      if (clash) throw Error(`${clash.name} is already on your supplies.`);
+      if (supply) return name === supply.name || commitChange('Edit supply', d => { touch(Object.assign(d.supplies.find(s => s.id === supply.id), { name })); });
+      return commitChange('Add supply', d => { d.supplies.push(makeSupply(name)); });
+    },
+    onDelete: supply ? () => {
+      if (commitChange('Delete supply', d => { d.supplies = d.supplies.filter(s => s.id !== supply.id); })) showUndoToast(`${supply.name} deleted`);
+    } : null
+  });
+}
+
+function handleRestockClick(event) {
+  const button = event.target.closest('[data-action]'); if (!button) return false;
+  const id = button.closest('[data-supply-id]')?.dataset.supplyId;
+  switch (button.dataset.action) {
+    case 'add-supply': openSupplyDialog(); break;
+    case 'starter-supplies': commitChange('Add common supplies', d => { STARTER_SUPPLIES.forEach(n => d.supplies.push(makeSupply(n))); }) && showUndoToast('Common supplies added'); break;
+    case 'edit-supply': openSupplyDialog(findSupply(id)); break;
+    case 'toggle-low': setLow(id, !findSupply(id).low); break;
+    default: return false;
+  }
+  return true;
+}
+function handleRestockChange(event) {
+  const box = event.target.closest('[data-bought]'); if (!box) return false;
+  const supply = findSupply(box.dataset.bought);
+  if (box.checked && setLow(supply.id, false, 'Bought')) showUndoToast(`${supply.name}: bought`);
+  return true;
+}
