@@ -29,9 +29,9 @@ function renderRestock(main) {
       <input type="checkbox" class="preference-switch" role="switch" data-low="${s.id}" aria-label="Running low: ${escapeHtml(s.name)}"${s.low ? ' checked' : ''}>
       <button type="button" class="supply-name" data-action="edit-supply" aria-label="Edit ${escapeHtml(s.name)}">${escapeHtml(s.name)}</button></div>`).join('');
   // Tick all: one tap marks the whole list bought (her S1 phone test, 2026-12-18; icon from Meal Rotation's select all).
-  // Named "Reset all" and drawn as a row, not a heading (her v20 look, 2026-12-18).
-  const allBought = low.length ? `<button type="button" class="restock-all" data-action="all-bought">${icon('selectAll')}<span>Reset all</span></button>` : '';
-  main.innerHTML = head + `<div class="restock-head">${allBought}</div><div class="restock-list">${toBuy}</div>
+  // "Reset all" is a button beside the To buy heading, like Busy week / Light week (her v21 look, 2026-12-18).
+  const allBought = low.length ? '<button type="button" class="week-nudge restock-all" data-action="all-bought">Reset all</button>' : '';
+  main.innerHTML = head + `<div class="restock-head"><p class="days-group-label restock-label">To buy</p>${allBought}</div><div class="restock-list">${toBuy}</div>
     <p class="days-group-label restock-label">All supplies</p><div class="supply-list">${all}</div>`;
 }
 

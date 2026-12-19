@@ -1,4 +1,5 @@
 DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides something.)
+2026-12-18 v22: Restock reset is a plain 'Reset all' button right of the To buy heading (her ask; the tick-all row looked like another item).
 2026-12-18 v21: the tick-all row reads 'Reset all' and replaces the To buy heading (her ask). Earlier the same day: Restock 'All bought' is a tick-all icon (Meal Rotation's select-all tick box) left of the To buy heading, not a text button or the meal all-switches toggle. WHY: ticking already means bought there.
 2026-12-18 Restock to meal groceries (D9), if built, is one-way for now; Restock gets an 'All bought' reset that clears To buy in one tap. WHY: simplest hand-off; one tap stands in for bought syncing back.
 2026-12-18 S1 Restock built (her go): one tap Running low puts a supply on To buy; ticking it there means bought and takes it off (supply stays in All supplies); 13 common supplies offered on first run. WHY: v1 supplies agreed as one tap, no usage counting; ticking matches the meal shopping list.
