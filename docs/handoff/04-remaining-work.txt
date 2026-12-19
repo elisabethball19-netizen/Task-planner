@@ -17,6 +17,9 @@ S3 Load her notebook tasks (2026-12-18, hold: she first adds a few by hand to te
 S1 Restock (go 2026-12-18): Restock List screen with a To buy list (tick box rows, a tap anywhere ticks it bought, Undo toast; first marked first) and All supplies A to Z (tap a name to edit or delete; Running low / On the list button); first-run card with 13 common supplies or Add my own; duplicate names refused. Built v18 (tests/restock_check.js); phone test 4 of 4 done; fixes v19-v22 phone-confirmed 2026-12-18 (switch, Reset all button, dialogs above keyboard).
 S2 Borrowed look: shell icons and colors copied 2026-12-18 (js/icons.js source list, named colors in styles.css); copy more icons as later screens need them.
 
+D10 PHONE TEST (2026-12-18, with Meal Rotation v842)
+- Item 1: the to-dos show. She wants them checkable, and the group heading to read just 'Dinner prep'. Ticking choice (task app only, or flowing back to Meal Rotation) asked on a card.
+
 O10 PHONE TEST (2026-12-18)
 - Item 1: passed, but an open future day should show just the weekday name in its header (not the task list again); a closed day's list should wrap to two lines instead of cutting off at one. Fix after the checklist.
 - Item 2 (ticking a next-week task): passed.
