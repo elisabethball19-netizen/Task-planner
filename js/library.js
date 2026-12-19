@@ -83,6 +83,11 @@ function groupCard(group, isOpen, matches = null) {
   return html + '</section>';
 }
 
+// 'After Sweep floors' / 'With Wash laundry' on the task's line (O9).
+function linkNote(task) {
+  const l = linkLeader(appData, task); if (!l) return '';
+  return ` · <span class="tl-bit">${escapeHtml(`${task.link.mode === 'needs' ? (task.link.next ? 'Day after' : 'After') : 'With'} ${l.name}`)}</span>`;
+}
 function taskRow(task) {
   const isOpen = openTaskRow === task.id, name = escapeHtml(task.name);
   const done = task.parts.length && task.parts.some(p => p.lastDone) && task.parts.some(p => !p.lastDone)
@@ -90,7 +95,7 @@ function taskRow(task) {
   let html = `<div class="task-row${isOpen ? ' open' : ''}" data-task-id="${task.id}">
     <div class="task-name-line"><button type="button" class="task-name" data-action="toggle-task">${name}</button>
       <button type="button" class="iconbtn task-toggle" data-action="toggle-task" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${name}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
-    <div class="task-summary">${escapeHtml(taskSummary(task, isWeeklyGroup(findGroup(task.groupId))))}</div>
+    <div class="task-summary">${taskSummary(task, isWeeklyGroup(findGroup(task.groupId))).split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}${linkNote(task)}</div>
     <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>`;
   if (isOpen) {
     const pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
@@ -186,6 +191,10 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           <div data-turn-days${draft.kind === 'turn' && taskDays(draft).length < 7 ? '' : ' hidden'}><span class="field-label">On these days <span class="field-note" data-turn-note></span></span>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div></div>
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">Days <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
         <div class="field" data-weekly-only data-sched="interval"><span class="field-label">From</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="From"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
+        <div class="field" data-weekly-only data-link-field><span class="field-label">Linked to</span>${pickerButton('link', draft.link?.taskId && findTask(draft.link.taskId) ? draft.link.taskId : '', (draft.link?.taskId && findTask(draft.link.taskId)?.name) || 'Nothing', 'Linked to')}
+          <div class="link-opts" data-link-opts><div class="quick-choices link-choices">${[['needs', 'Needs it first'], ['with', 'Goes with it']].map(([k, t]) => `<button type="button" class="week-nudge" data-link-mode="${k}" aria-pressed="${(draft.link?.mode || 'needs') === k}">${t}</button>`).join('')}</div>
+          <div class="quick-choices link-choices" data-link-next-row>${[['0', 'Same day'], ['1', 'Next day']].map(([k, t]) => `<button type="button" class="week-nudge" data-link-next="${k}" aria-pressed="${String(draft.link?.next ? 1 : 0) === k}">${t}</button>`).join('')}</div>
+          <p class="sched-summary" data-link-summary role="status"></p></div></div>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field"><span class="field-label">Steps</span><p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="parts-list" data-parts></div>
@@ -223,6 +232,19 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
           body.querySelectorAll('[data-sched]').forEach(el => { el.hidden = el.dataset.sched !== mode(); });
           body.querySelector('[data-often-field]').hidden = mode() === 'days';
           body.querySelector('[data-sched-summary]').textContent = summary();
+          // O9: links are for Roughly tasks; the sentence says what the link does.
+          const lf = body.querySelector('[data-link-field]'); lf.hidden = mode() !== 'turn';
+          const leaderId = body.querySelector('[data-field=link]').dataset.value, leader = leaderId && findTask(leaderId);
+          body.querySelector('[data-link-opts]').hidden = !leader;
+          if (leader) {
+            const lm = body.querySelector('[data-link-mode][aria-pressed=true]')?.dataset.linkMode || 'needs', next = body.querySelector('[data-link-next="1"]').getAttribute('aria-pressed') === 'true';
+            body.querySelector('[data-link-next-row]').hidden = lm !== 'needs';
+            const every = Number(body.querySelector('[data-field=every]').value) || 1, unit = body.querySelector('[data-field=unit]').dataset.value;
+            const faster = lm === 'needs' && rhythmDays({ every, unit }) < rhythmDays(leader);
+            body.querySelector('[data-link-summary]').textContent = lm === 'needs'
+              ? `Only planned when ${leader.name} is, ${next ? 'the next day' : 'the same day, just after it'}. When it's due before then, it waits.${faster ? ` It can't come more often than ${leader.name}.` : ''}`
+              : `Keeps its own schedule, but goes on ${leader.name}'s day when both are planned that week, even a couple of days early.`;
+          }
         }
       };
       const renderParts = () => {
@@ -240,9 +262,12 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
       // Group, unit and day open the app's own choice list instead of the phone's pop-up list.
       const pickers = {
         group: { title: 'Group', choices: () => appData.groups.map(g => ({ value: g.id, label: g.name })) },
+        link: { title: 'Linked to', choices: () => [{ value: '', label: 'Nothing' }, ...appData.tasks.filter(t => t.id !== draft.id && !t.paused && t.kind !== 'always' && t.link?.taskId !== draft.id && isWeeklyGroup(findGroup(t.groupId))).map(t => ({ value: t.id, label: t.name }))] },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
       body.addEventListener('click', event => {
+        const lmode = event.target.closest('[data-link-mode],[data-link-next]');
+        if (lmode) { const attr = lmode.dataset.linkMode ? 'data-link-mode' : 'data-link-next'; body.querySelectorAll(`[${attr}]`).forEach(b => b.setAttribute('aria-pressed', String(b === lmode))); refresh(); return; }
         const sched = event.target.closest('[data-sched-mode]');
         if (sched) { body.querySelectorAll('[data-sched-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === sched))); refresh(); return; }
         if (event.target.closest('[data-action=turn-days]')) { event.target.closest('[data-action=turn-days]').hidden = true; body.querySelector('[data-turn-days]').hidden = false; return; }
@@ -289,6 +314,14 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         const weeklyGroup = isWeeklyGroup(findGroup(draft.groupId)), m0 = mode();
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
         const m = months(); draft.months = m.length === 12 ? [] : m;
+        delete draft.link;
+        if (weeklyGroup && m0 === 'turn') {
+          const leaderId = body.querySelector('[data-field=link]').dataset.value;
+          if (leaderId && findTask(leaderId)) {
+            const lm = body.querySelector('[data-link-mode][aria-pressed=true]')?.dataset.linkMode || 'needs';
+            draft.link = { taskId: leaderId, mode: lm, next: lm === 'needs' && body.querySelector('[data-link-next="1"]').getAttribute('aria-pressed') === 'true' };
+          }
+        }
         if (weeklyGroup) {
           delete draft.days; delete draft.startDate; draft.pinnedDay = null;
           if (m0 === 'turn') {

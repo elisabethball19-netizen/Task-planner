@@ -1,0 +1,119 @@
+/* Logic checks for O9 linked tasks: "needs it first" (mop after sweep, fold the day after wash) and "goes with it"
+   (towels on laundry day): planning, waiting, moving and skipping together, the task editor, Undo. Fixed clock (Mon 2026-12-14).
+   Run from the repo root: node tests/link_check.js */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG = 'Call the state park office to reserve our two summer camping spots by the lake before they sell out';
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  // Plain functions
+  {
+    const p = await (await browser.newContext()).newPage(); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/test.html`);
+    const r = await p.evaluate(() => {
+      const out = {}; const g = makeGroup('Home');
+      const T = (name, f) => makeTask({ groupId: g.id, name, minutes: 10, ...f });
+      const sweep = T('Sweep', { kind: 'pinned', days: [2], pinnedDay: 2, lastDone: '2026-12-01' });
+      const mop = T('Mop', { lastDone: '2026-12-01', link: { taskId: sweep.id, mode: 'needs', next: false } });
+      const wash = T('Wash', { kind: 'pinned', days: [1], pinnedDay: 1, lastDone: '2026-12-01' });
+      const fold = T('Fold', { lastDone: '2026-12-01', link: { taskId: wash.id, mode: 'needs', next: true } });
+      const towels = T('Towels', { lastDone: '2026-12-09', link: { taskId: wash.id, mode: 'with' } });
+      const lone = T('Lone', { lastDone: '2026-12-01', link: { taskId: 'gone', mode: 'needs' } });
+      const data = { ...emptyData(), groups: [g], tasks: [sweep, mop, wash, fold, towels, lone] };
+      const nm = (d, e) => d.tasks.find(t => t.id === e.taskId).name;
+      const with_ = (id, f) => ({ ...data, tasks: data.tasks.map(t => t.id === id ? { ...t, ...f } : t) });
+      const w = makeWeekPlan(data, '2026-12-14');
+      out.plan = w.entries.map(e => `${nm(data, e)}@${e.day}${e.linkedTo ? '>' + nm(data, w.entries.find(x => x.id === e.linkedTo)) : ''}`).join(',');
+      out.noSweep = makeWeekPlan(with_(sweep.id, { paused: true }), '2026-12-14').entries.map(e => nm(data, e)).join(',');
+      out.towelsFresh = makeWeekPlan(with_(towels.id, { lastDone: '2026-12-17' }), '2026-12-14').entries.some(e => nm(data, e) === 'Towels');
+      const d4 = { ...data, tasks: data.tasks.map(t => t.id === wash.id ? { ...t, paused: true } : t.id === towels.id ? { ...t, lastDone: '2026-12-01' } : t) };
+      const w4 = makeWeekPlan(d4, '2026-12-14');
+      out.alone = [w4.entries.filter(e => nm(d4, e) === 'Towels').length, w4.entries.some(e => nm(d4, e) === 'Fold')].join();
+      out.freshMop = makeWeekPlan(with_(mop.id, { lastDone: '2026-12-17' }), '2026-12-14').entries.some(e => nm(data, e) === 'Mop');
+      appData = { ...data, week: w };
+      out.wed = dayEntries(appData, 2).map(e => nm(data, e)).join(',');
+      out.leader = [linkLeader(data, mop)?.name, linkLeader(data, lone), linkLeader(data, { ...mop, link: { taskId: mop.id, mode: 'needs' } })].join();
+      return out;
+    });
+    ok(r.plan === 'Sweep@2,Mop@2>Sweep,Wash@1,Fold@2>Wash,Towels@1,Lone@0', `needs-first tasks go with their main task (same day / next day), goes-with tasks join its day, a broken link plans on its own (${r.plan})`);
+    ok(r.wed === 'Sweep,Mop,Fold', `on the day card a linked task sits right after its main task (${r.wed})`);
+    ok(!r.noSweep.includes('Mop') && r.alone === '1,false', `with no sweeping planned, mopping waits; towels still go on their own, folding waits for washing (${r.noSweep} / ${r.alone})`);
+    ok(r.towelsFresh === false && r.freshMop === false, 'a linked task that is far from due is not pulled in');
+    ok(r.leader === 'Sweep,,', 'linkLeader: the main task, nothing for a missing task or a link to itself');
+  }
+  for (const page of ['index.html', 'test.html']) {
+    const T = page.replace('.html', '');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-14T09:00:00'));
+    await p.goto(`${base}/${page}`);
+    await p.click('[data-action=starter]');
+    const top = () => p.locator('.form-dialog').last();
+    // Link in the editor: Mop floors needs Vacuum ... first
+    await p.click('[data-tab=all]').catch(() => {});
+    await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]');
+    const mopName = 'Mop floors', lead = await p.evaluate(() => appData.tasks.find(t => t.kind === 'turn' && t.name !== 'Mop floors' && appData.groups.find(g => g.id === t.groupId)?.name === 'Floors')?.name);
+    await p.locator('.tl-row', { hasText: mopName }).locator('.tl-name').click();
+    ok(await top().locator('[data-field=link]').isVisible() && !(await top().locator('[data-link-opts]').isVisible()), `${T}: Linked to shows Nothing with its options hidden`);
+    await top().locator('[data-field=link]').click(); await top().locator('.choice-option', { hasText: lead }).first().click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await top().locator('[data-link-mode=needs]').getAttribute('aria-pressed') === 'true' && (await top().locator('[data-link-summary]').textContent()).startsWith(`Only planned when ${lead} is, the same day`), `${T}: picking a task offers Needs it first, Same day, with a sentence`);
+    await top().locator('[data-link-next="1"]').click();
+    ok((await top().locator('[data-link-summary]').textContent()).includes('the next day'), `${T}: Next day changes the sentence`);
+    await top().locator('[data-link-mode=with]').click();
+    ok(!(await top().locator('[data-link-next-row]').isVisible()) && (await top().locator('[data-link-summary]').textContent()).startsWith('Keeps its own schedule'), `${T}: Goes with it hides Same day / Next day`);
+    await top().locator('[data-link-mode=needs]').click();
+    await p.screenshot({ path: `${shots}/${T}-link-editor-360.png` });
+    await top().locator('[data-sched-mode=days]').click(); ok(!(await top().locator('[data-field=link]').isVisible()), `${T}: links are only for Roughly tasks`);
+    await top().locator('[data-sched-mode=turn]').click();
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    const link = await p.evaluate(n => JSON.stringify((({ mode, next }) => ({ mode, next }))(appData.tasks.find(t => t.name === n).link)), mopName);
+    ok(link === '{"mode":"needs","next":true}', `${T}: the link saves (${link})`);
+    ok((await p.locator('.tl-row', { hasText: mopName }).textContent()).length > 0, `${T}: still listed`);
+    await p.click('#undo'); await p.waitForTimeout(60);
+    ok(await p.evaluate(n => !appData.tasks.find(t => t.name === n).link, mopName), `${T}: Undo takes the link off`);
+    await p.click('#redo'); await p.waitForTimeout(60);
+    // Move and skip on This Week: set up a known week
+    await p.evaluate(() => {
+      commitChange('test week', d => {
+        const sweep = d.tasks.find(t => t.name !== 'Mop floors' && t.kind === 'turn' && d.groups.find(g => g.id === t.groupId)?.name === 'Floors');
+        d.tasks.forEach(t => { if (t.name === 'Mop floors') Object.assign(t, { link: { taskId: sweep.id, mode: 'needs', next: false } }); });
+        const se = newEntry({ taskId: sweep.id, day: 2 }), me = newEntry({ taskId: d.tasks.find(t => t.name === 'Mop floors').id, day: 2, linkedTo: se.id });
+        d.week = { ...d.week, entries: [se, me] };
+      });
+    });
+    await p.click('#bottomNav [data-view=week]');
+    const days = () => p.evaluate(() => appData.week.entries.map(e => `${appData.tasks.find(t => t.id === e.taskId).name === 'Mop floors' ? 'M' : 'S'}${e.day}${e.skipped ? 'x' : ''}`).join());
+    ok(await days() === 'S2,M2', `${T}: set up (${await days()})`);
+    const leadName = await p.evaluate(() => appData.tasks.find(t => t.id === appData.week.entries[0].taskId).name);
+    const lineOf = name => p.locator(`.plan-task:has(.plan-task-title:text-is("${name}"))`);
+    await lineOf(leadName).locator('.plan-task-toggle').click(); await lineOf(leadName).locator('[data-action=move]').click();
+    await top().locator('.choice-option').filter({ hasText: /Fri/ }).click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await days() === 'S4,M4', `${T}: moving the main task moves the one that needs it (${await days()})`);
+    await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=move]').click();
+    await top().locator('.choice-option').filter({ hasText: /Sat/ }).click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await days() === 'S4,M5', `${T}: moving the follower leaves the main task (${await days()})`);
+    await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=skip]').click(); await p.waitForTimeout(80);
+    ok(await days() === 'S4,M5x', `${T}: skipping the follower leaves the main task (${await days()})`);
+    await p.click('#undo'); await p.waitForTimeout(60);
+    await lineOf(leadName).locator('.plan-task-toggle').click(); await lineOf(leadName).locator('[data-action=skip]').click(); await p.waitForTimeout(80);
+    ok(await days() === 'S4x,M5x', `${T}: skipping the main task skips the one that needs it (${await days()})`);
+    await p.click('#undo'); await p.waitForTimeout(60);
+    ok(await days() === 'S4,M5', `${T}: one Undo brings both back`);
+    // Groups line shows the link
+    await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=groups]');
+    ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+  console.log(failures ? `${failures} check(s) failed` : 'All checks passed'); process.exit(failures ? 1 : 0);
+})();

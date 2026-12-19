@@ -248,7 +248,8 @@ function everyDayNotDone(taskId) {
 }
 function entrySkip(id) {
   const name = entryName(appData, findEntry(appData, id));
-  if (commitChange('Not this week', d => { touch(Object.assign(findEntry(d, id), { skipped: true })); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
+  // A task that needs this one first (mop after sweep, O9) is skipped with it; skipping the follower leaves the main task.
+  if (commitChange('Not this week', d => { touch(Object.assign(findEntry(d, id), { skipped: true })); linkedEntries(d.week, id).forEach(e => touch(Object.assign(e, { skipped: true }))); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
 }
 // Days she can still move to or schedule on: today through the week's last day.
 function dayChoices() {
@@ -259,7 +260,11 @@ function entryMove(id) {
   const entry = findEntry(appData, id);
   openChoiceDialog({ title: 'Reschedule to', choices: dayChoices(), value: entry.day, onPick: day => {
     openEntry = null;
-    if (day !== entry.day) commitChange('Move task', d => { touch(Object.assign(findEntry(d, id), { day })); });
+    // Tasks that need this one first move with it, keeping their gap (same day or the next day, O9).
+    if (day !== entry.day) commitChange('Move task', d => {
+      linkedEntries(d.week, id).forEach(e => touch(Object.assign(e, { day: Math.min(6, day + Math.max(0, e.day - entry.day)) })));
+      touch(Object.assign(findEntry(d, id), { day }));
+    });
   } });
 }
 function setNudge(value) {

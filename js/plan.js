@@ -80,12 +80,14 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   keep.forEach(e => { if (!e.skipped) load[e.day] += minutesOf(e); });
   // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
   for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d)); load[d] += b === Infinity ? 1e9 : b; }
-  const chosen = [];
+  const chosen = [], linked = [];
   const candidates = planCandidates(data, weekStart, startDay).filter(c => !kept.has(`${c.task.id}:${c.partId}`))
     .map((c, i) => ({ ...c, i }))
     // Most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
     .sort((a, b) => b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
   for (const c of candidates) {
+    // O9: linked tasks are placed once their main task's days are known (below).
+    if (linkLeader(data, c.task)) { linked.push(c); continue; }
     if (c.task.kind === 'pinned') {
       // Schedule days (D14): on each picked day still ahead, every week, even past the budget; nothing on a trip day (O12).
       for (const wd of pinnedDays(c.task)) {
@@ -133,6 +135,27 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   // O12: when every day left is a trip day, nothing floats onto them.
   const tripDay = new Set([0, 1, 2, 3, 4, 5, 6].filter(d => isTripDay(data, addDays(weekStart, d))));
   for (const x of floating) if (tripDay.has(x.day)) x.day = -1;
+  // O9 linked tasks. 'needs' (mop needs sweep): only on a day its main task is planned (or the day after), never
+  // alone; it waits for the next one. 'with' (towels with laundry): on the main task's day when both are this week,
+  // even a couple of days early; otherwise on its own like any task.
+  const leaderDays = id => [...new Set([...chosen.filter(x => x.c.task.id === id && x.day >= 0).map(x => x.day),
+    ...keep.filter(e => e.taskId === id && !e.skipped && !e.done && e.day >= startDay).map(e => e.day)])].sort((a, b) => a - b);
+  for (const c of linked) {
+    const link = c.task.link, days = leaderDays(link.taskId), r = rhythmDays(c.task);
+    if (link.mode === 'needs') {
+      if (c.rank < RANK_FLOOR || !days.length) continue;
+      const lead = days[0], day = Math.min(6, lead + (link.next ? 1 : 0));
+      if (isTripDay(data, addDays(weekStart, day))) continue;
+      chosen.push({ c, day, after: { taskId: link.taskId, day: lead } }); left -= c.minutes; load[day] += c.minutes;
+      continue;
+    }
+    if (days.length && c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) { chosen.push({ c, day: days[0], after: { taskId: link.taskId, day: days[0], soft: true } }); left -= c.minutes; load[days[0]] += c.minutes; continue; }
+    if (c.rank < RANK_FLOOR || c.minutes > left) continue;
+    let best = -1;
+    for (let d = startDay; d < 7; d++) if (!isTripDay(data, addDays(weekStart, d)) && allowedOn(c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || load[d] < load[best])) best = d;
+    if (best < 0) continue;
+    chosen.push({ c, day: best }); left -= c.minutes; load[best] += c.minutes;
+  }
   // Quick add one-time tasks with a date in this week go on that day (her ask 2026-12-19).
   const planned = new Set(keep.map(e => e.taskId));
   for (const t of data.tasks) {
@@ -140,8 +163,21 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const day = daysBetween(weekStart, t.dueDate);
     if (day >= startDay && day <= 6) chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: true });
   }
-  return chosen.filter(x => x.day !== -1).map(x => newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: !!x.oneTime }));
+  const made = chosen.filter(x => x.day !== -1).map(x => ({ x, e: newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: !!x.oneTime }) }));
+  // A linked task sits just after its main task in the list (so it shows right below it on the day card); a
+  // 'needs' one remembers which entry it follows, so moving or skipping that entry carries it along.
+  const out = made.filter(m => !m.x.after).map(m => m.e);
+  for (const { x, e } of made.filter(m => m.x.after)) {
+    const lead = [...out, ...keep].find(o => o.taskId === x.after.taskId && o.day === x.after.day && !o.skipped);
+    if (lead && !x.after.soft) e.linkedTo = lead.id;
+    const at = lead ? out.lastIndexOf(out.filter(o => o.taskId === lead.taskId && o.day === lead.day).pop()) : -1;
+    if (at >= 0) { let i = at + 1; while (out[i]?.linkedTo === lead.id || (out[i] && out[i].day === lead.day && linkLeaderId(data, out[i]) === lead.taskId)) i++; out.splice(i, 0, e); } else out.push(e);
+  }
+  return out;
 }
+function linkLeaderId(data, entry) { return data.tasks.find(t => t.id === entry.taskId)?.link?.taskId || null; }
+// Entries that must move or be skipped with this one (O9 'needs' links).
+function linkedEntries(week, entryId) { return (week?.entries || []).filter(e => e.linkedTo === entryId && !e.done); }
 
 function makeWeekPlan(data, today, nudge = null) {
   const first = firstWeekday(data), weekStart = weekStartOf(today, first), startDay = dayIndex(today, first);
