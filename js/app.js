@@ -1,5 +1,5 @@
 /* App shell: top action bar, settings panel, bottom navigation and the four screens.
-   Today, This Week and Restock fill in with O4, O5 and S1; Task Groups lives in js/library.js. */
+   Today and This Week live in js/week.js, Task Groups in js/library.js; Restock fills in with S1. */
 const VIEWS = [
   { id: 'today', nav: 'Today', icon: 'today' },
   { id: 'week', nav: 'This Week', icon: 'week', title: 'This Week’s Tasks', empty: 'Nothing planned yet.' },
@@ -70,9 +70,9 @@ function renderView() {
   const view = VIEWS.find(v => v.id === currentView) || VIEWS[0];
   const main = document.getElementById('view');
   if (view.id === 'today') {
-    main.innerHTML = `<h2 class="view-page-title" tabindex="-1">Today</h2>
-      <p class="view-subtitle">${escapeHtml(todayHeading())}</p>
-      ${needsWelcome() ? welcomeCard() : '<p class="empty-note">Nothing planned yet.</p>'}`;
+    renderToday(main);
+  } else if (view.id === 'week') {
+    renderWeek(main);
   } else if (view.id === 'tasks') {
     renderLibrary(main);
   } else {
@@ -98,7 +98,7 @@ document.getElementById('bottomNav').addEventListener('click', event => {
   const button = event.target.closest('button[data-view]');
   if (button) showView(button.dataset.view);
 });
-document.getElementById('view').addEventListener('click', event => { handleLibraryClick(event); });
+document.getElementById('view').addEventListener('click', event => { handleLibraryClick(event) || handleWeekClick(event); });
 document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();
@@ -113,6 +113,9 @@ window.addEventListener('popstate', event => {
   showView(event.state?.taskPlannerView || 'today', { push: false });
 });
 onDataChange(() => { updateTopActions(); renderView(); });
+// Coming back to the app on a later day moves undone tasks to today (or plans the new week).
+let shownDay = localDateString();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && localDateString() !== shownDay) { shownDay = localDateString(); renderView(); } });
 
 // The app always opens on Today (agreed 2026-12-18).
 loadData();

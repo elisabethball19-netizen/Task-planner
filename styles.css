@@ -15,6 +15,8 @@
   --banner-border:#d5e6da;
   --banner-text:#2b4337;
   --amber:#b07808;           /* set state outline */
+  /* Day card pastels, Monday to Sunday, copied from Meal Rotation's This Week's Dinners cards */
+  --day-0:#d1dcea; --day-1:#d1dec0; --day-2:#f6deaa; --day-3:#e0cde4; --day-4:#edc2b3; --day-5:#c9e5dc; --day-6:#e9c5cc;
   --amber-fill:#fff3c4;      /* set state fill */
   --divider:#dedede;
   --divider-light:#eee;
@@ -208,3 +210,34 @@ input.preference-switch:checked::after{left:17px}
 .tip-restore{position:absolute;top:18px;right:16px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:#5f6b73;cursor:pointer;border-radius:50%;z-index:3}
 .tip-restore[hidden]{display:none!important}
 .tip-has-restore>.form-dialog-title{padding-right:38px}
+/* This Week and Today day cards, copied from Meal Rotation's .plan-meal-card (day column 46px, 8px radius,
+   one pastel per weekday, today outlined, past days slim) and its week selector buttons. */
+.week-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.week-planned{flex:1 1 100%;min-width:0;margin-top:-4px;font-size:14px;color:var(--text-secondary)}
+.week-nudges{display:flex;gap:6px}
+.week-nudge{min-height:34px;padding:4px 10px;font-size:14px;background:#fafafa;border:1px solid #e2e2e2;border-radius:5px;color:#626262;font-size:14px;font-weight:400}
+.week-nudge[aria-pressed=true]{background:#fff;border-color:#aaa;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
+.day-cards{padding:0 0 5px}
+.day-card{display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:9px;align-items:stretch;margin:0 0 4px;padding:2px 9px 2px 0;border-radius:8px;color:var(--text)}
+.day-0{background:var(--day-0)}.day-1{background:var(--day-1)}.day-2{background:var(--day-2)}.day-3{background:var(--day-3)}.day-4{background:var(--day-4)}.day-5{background:var(--day-5)}.day-6{background:var(--day-6)}
+.day-card.today-card{padding:6px 9px 6px 0;margin-bottom:8px;box-shadow:inset 0 0 0 2px rgba(61,74,90,.3)}
+.plan-date{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;padding:1px 5px;border-right:1px solid #56626c24;color:#3c4850}
+.today-card .plan-date{justify-content:flex-start;padding-top:8px}
+.plan-date strong{font-size:14px;line-height:1.2;font-weight:650;letter-spacing:.02em}
+.plan-date span{font-size:13px;line-height:1.3}
+.day-tasks{min-width:0;display:flex;flex-direction:column;justify-content:center}
+.day-empty{margin:0;padding:12px 0;font-size:14px;color:var(--text-secondary)}
+.past-day .plan-date{transform:scale(.9);min-height:40px}
+.past-day-line{display:flex;align-items:center;gap:6px;margin:0;min-width:0;font-size:15px;color:#4a5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.past-day-line svg{flex:0 0 16px;width:16px;height:16px;stroke:var(--sage-active);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.past-day .day-empty{padding:0}
+.plan-task+.plan-task{border-top:1px solid #56626c24}
+.plan-task-line{display:flex;align-items:center;gap:4px;min-height:48px}
+.plan-task-name{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 0;border:0;background:transparent;color:inherit;text-align:left;font:inherit}
+.plan-task-group{font-size:10px;line-height:13px;letter-spacing:.6px;text-transform:uppercase;color:#4a5563}
+.plan-task-title{display:flex;align-items:flex-start;gap:5px;font-size:18px;line-height:1.3;color:#000;overflow-wrap:anywhere}
+.plan-task-minutes{font-size:11px;line-height:15px;color:var(--text-secondary)}
+.plan-task.done .plan-task-title{color:#4a5563}
+.plan-task-check svg{display:block;width:18px;height:18px;margin-top:3px;stroke:var(--sage-active);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.plan-task-toggle{flex:0 0 44px;width:44px;height:42px;color:#444}
+.plan-task-actions{margin:0;padding:0 0 6px}

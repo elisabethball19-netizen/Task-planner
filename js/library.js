@@ -69,7 +69,8 @@ function taskRow(task) {
     const pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
-      <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button></div>`;
+      <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>
+      ${!task.paused && !isWeeklyGroup(findGroup(task.groupId)) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : ''}</div>`;
   }
   return html + '</div>';
 }
@@ -290,6 +291,7 @@ function handleLibraryClick(event) {
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
     case 'pause': setTaskPaused(taskId, true); break;
     case 'resume': setTaskPaused(taskId, false); break;
+    case 'schedule': if (task) scheduleTask(taskId); break;
     default: return false;
   }
   return true;

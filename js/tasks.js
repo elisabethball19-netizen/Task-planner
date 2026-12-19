@@ -130,7 +130,7 @@ const STARTER_GROUPS = [
     ['Clean the microwave', 1, 'month', 5],
     ['Clean the oven', 3, 'month', 30]]],
   ['Bathrooms', [
-    ['Bathrooms quick clean', 1, 'week', 20, { kind: 'always' }],
+    ['Bathrooms quick clean', 1, 'week', 20],
     ['Change towels', 1, 'week', 5]]],
   ['Floors', [
     ['Vacuum the main floor', 1, 'week', 30],

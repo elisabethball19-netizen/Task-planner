@@ -8,7 +8,9 @@ const PRE_RESTORE_KEY = 'beforeLastRestore'; // the data as it was before the la
 const UNDO_LIMIT = 50;
 
 function emptyData() {
-  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], settings: {}, changedAt: 0 };
+  // week: this week's plan (js/plan.js); doneLog: every finished task or step, for learning her time;
+  // weekHistory: one line per finished week ({ weekStart, budget, allDone }).
+  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], settings: {}, week: null, doneLog: [], weekHistory: [], changedAt: 0 };
 }
 
 function newId() {
@@ -34,6 +36,8 @@ function validateData(data) {
     }
   }
   if (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings)) throw Error('The data has no settings.');
+  if (!Array.isArray(data.doneLog) || !Array.isArray(data.weekHistory)) throw Error('The data has no done history.');
+  if (data.week !== null && (typeof data.week !== 'object' || !Array.isArray(data.week.entries) || !isDateString(data.week.weekStart))) throw Error('This week’s plan is not valid.');
 }
 
 // Fills in anything an older document is missing, without changing what is there.
@@ -44,6 +48,9 @@ function normalizeData(data) {
   const out = { ...base, ...data };
   for (const list of RECORD_LISTS) if (!Array.isArray(out[list])) out[list] = [];
   if (!out.settings || typeof out.settings !== 'object') out.settings = {};
+  if (!Array.isArray(out.doneLog)) out.doneLog = [];
+  if (!Array.isArray(out.weekHistory)) out.weekHistory = [];
+  if (out.week === undefined) out.week = null;
   out.version = DATA_VERSION;
   return out;
 }
@@ -94,6 +101,17 @@ function commitChange(label, change) {
   if (undoStack.length > UNDO_LIMIT) undoStack.shift();
   redoStack = [];
   notifyChange();
+  return true;
+}
+
+// A change the app makes by itself (planning a new week, moving undone tasks to today). It saves like any
+// change but adds no Undo step: it is not something she did, and it is made again if Undo goes back past it.
+function saveQuietly(change) {
+  const draft = clone(appData);
+  try { change(draft); validateData(draft); } catch (_) { return false; }
+  draft.changedAt = Date.now();
+  if (!writeData(draft)) return false;
+  appData = draft;
   return true;
 }
 

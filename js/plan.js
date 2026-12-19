@@ -1,0 +1,172 @@
+/* Week planning: plain functions only (no screen code), so Today, This Week and a future shared
+   "today" view all come from the same answers. Agreed rules: docs/handoff/01-app-vision.txt.
+
+   Week plan shape (data.week):
+   { id, weekStart ('YYYY-MM-DD', a Monday), startDay (0 = Monday, first day the plan covers),
+     budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'),
+     entries: [{ id, taskId, partId (null for a whole task), day (0-6), done, doneDate, doneLogId,
+                 prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups), changedAt }],
+     changedAt }
+   Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
+   Done log (data.doneLog): [{ id, taskId, partId, date, minutes, everyDay, changedAt }] */
+const START_BUDGET = 120;          // minutes a week before there is any history (her decision 2026-12-18)
+const LEARN_WEEKS = 4;             // weeks of history the budget learns from
+const MIN_BUDGET = 30;
+const RANK_FLOOR = 0.8;            // below this a task is too fresh to plan, even in a light week
+const NUDGE = { busy: 0.6, light: 1.4 };
+const RHYTHM_DAYS = { day: 1, week: 7, month: 30.44, year: 365.25 };
+
+function parseDate(value) { const [y, m, d] = value.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDays(value, days) { const d = parseDate(value); d.setDate(d.getDate() + days); return localDateString(d); }
+function daysBetween(from, to) { return Math.round((parseDate(to) - parseDate(from)) / 86400000); }
+// Weeks run Monday to Sunday, like Meal Rotation's plan.
+function weekStartOf(today) { const d = parseDate(today); return addDays(today, -((d.getDay() + 6) % 7)); }
+function dayIndex(today) { return daysBetween(weekStartOf(today), today); }
+function rhythmDays(task) { return task.every * RHYTHM_DAYS[task.unit]; }
+
+// How due something is on a given day: 1 = its turn, 1.5 = half a rhythm past. Never done counts as its turn.
+function rankOn(task, lastDone, date) { return lastDone ? Math.max(0, daysBetween(lastDone, date)) / rhythmDays(task) : 1; }
+
+function taskActiveIn(task, months) { return !task.months.length || months.some(m => task.months.includes(m)); }
+function isEveryDayTask(task) { return task.kind === 'always'; }
+
+// Everything that could go on this week's cards: whole tasks, or each step of a split task.
+function planCandidates(data, weekStart, startDay) {
+  const groups = new Map(data.groups.map(g => [g.id, g]));
+  const lastDay = addDays(weekStart, 6), months = [...new Set([addDays(weekStart, startDay), lastDay].map(d => parseDate(d).getMonth() + 1))];
+  const out = [];
+  for (const task of data.tasks) {
+    if (task.paused || !isWeeklyGroup(groups.get(task.groupId)) || isEveryDayTask(task) || !taskActiveIn(task, months)) continue;
+    const pieces = task.parts.length ? task.parts.map(p => ({ partId: p.id, lastDone: p.lastDone, minutes: partMinutes(task, p) }))
+      : [{ partId: null, lastDone: task.lastDone, minutes: task.minutes }];
+    for (const piece of pieces) out.push({ task, ...piece, rank: rankOn(task, piece.lastDone, lastDay) });
+  }
+  return out;
+}
+
+// Minutes she finished in each of the last 4 weeks (Every day tasks left out). A week first planned
+// mid-week is scaled up to a full week; a week where she finished everything planned counts at least its
+// budget, so the budget can grow. Weeks with nothing finished (not used, away) count as the starting
+// value, so a slow start or a week off does not shrink the plan.
+function learnedBudget(data, weekStart) {
+  let total = 0;
+  for (let i = 1; i <= LEARN_WEEKS; i++) {
+    const start = addDays(weekStart, -7 * i), end = addDays(start, 6);
+    const history = data.weekHistory.find(h => h.weekStart === start);
+    const finished = data.doneLog.filter(d => !d.everyDay && d.date >= start && d.date <= end).reduce((n, d) => n + d.minutes, 0);
+    const scaled = finished * 7 / (7 - (history?.startDay || 0));
+    total += !finished ? START_BUDGET : history?.allDone ? Math.max(scaled, history.budget) : scaled;
+  }
+  return Math.max(MIN_BUDGET, Math.round(total / LEARN_WEEKS));
+}
+
+function newEntry(fields) { return { id: newId(), partId: null, done: false, doneDate: null, doneLogId: null, prevLastDone: null, skipped: false, oneTime: false, ...fields, changedAt: Date.now() }; }
+
+/* Fills days startDay..6 of the week. keep: entries that stay as they are (done ones, scheduled one-time
+   tasks); their minutes come off the budget and their tasks are not planned twice. */
+function fillWeek(data, weekStart, startDay, budget, keep = []) {
+  const kept = new Set(keep.map(e => `${e.taskId}:${e.partId}`));
+  const minutesOf = entry => entryMinutes(data, entry);
+  let left = budget * (7 - startDay) / 7 - keep.filter(e => !e.skipped && e.day >= startDay).reduce((n, e) => n + minutesOf(e), 0);
+  const load = Array(7).fill(0);
+  keep.forEach(e => { if (!e.skipped) load[e.day] += minutesOf(e); });
+  const chosen = [];
+  const candidates = planCandidates(data, weekStart, startDay).filter(c => !kept.has(`${c.task.id}:${c.partId}`))
+    .map((c, i) => ({ ...c, i }))
+    // Most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
+    .sort((a, b) => b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
+  for (const c of candidates) {
+    if (c.rank < RANK_FLOOR) continue;
+    const r = rhythmDays(c.task);
+    if (c.task.kind === 'pinned') {
+      // Set-day tasks go on their day when it is still ahead, even past the budget.
+      if (c.task.pinnedDay < startDay) continue;
+      chosen.push({ c, day: c.task.pinnedDay }); left -= c.minutes; load[c.task.pinnedDay] += c.minutes; continue;
+    }
+    // A rhythm shorter than a week (every 2 days...) can come up more than once.
+    const times = r < 7 ? Math.max(1, Math.floor((7 - startDay) / r)) : 1;
+    if (c.minutes * times > left) continue;
+    for (let k = 0; k < times; k++) chosen.push({ c, day: times > 1 ? Math.min(6, startDay + Math.round(k * r)) : null });
+    left -= c.minutes * times;
+  }
+  // Spread the rest so the lighter days fill first: biggest first, each on the lightest day (earliest on a tie).
+  const floating = chosen.filter(x => x.day === null).sort((a, b) => b.c.minutes - a.c.minutes);
+  chosen.filter(x => x.day !== null && x.c.task.kind !== 'pinned').forEach(x => { load[x.day] += x.c.minutes; });
+  for (const x of floating) {
+    let best = startDay;
+    for (let d = startDay; d < 7; d++) if (load[d] < load[best]) best = d;
+    x.day = best; load[best] += x.c.minutes;
+  }
+  return chosen.map(x => newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day }));
+}
+
+function makeWeekPlan(data, today, nudge = null) {
+  const weekStart = weekStartOf(today), startDay = dayIndex(today);
+  const budget = Math.round(learnedBudget(data, weekStart) * (NUDGE[nudge] || 1));
+  return { id: newId(), weekStart, startDay, budget, nudge, entries: fillWeek(data, weekStart, startDay, budget), changedAt: Date.now() };
+}
+
+// Re-plan the days still ahead (today on): done entries and scheduled one-time tasks stay.
+function replanWeek(data, week, today, nudge = week.nudge) {
+  const todayIdx = dayIndex(today);
+  const base = Math.round(learnedBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
+  // 'Not this week' sticks through a re-plan.
+  const keep = week.entries.filter(e => e.done || e.oneTime || e.skipped || e.day < todayIdx);
+  const fresh = fillWeek(data, week.weekStart, todayIdx, base, keep);
+  return { ...week, budget: base, nudge, entries: [...keep, ...fresh], changedAt: Date.now() };
+}
+
+// Undone tasks from days already past move to today (the app does this by itself, nothing is counted).
+function rollForward(week, today) {
+  const todayIdx = dayIndex(today);
+  let moved = false;
+  for (const e of week.entries) if (!e.done && !e.skipped && e.day < todayIdx) { e.day = todayIdx; e.changedAt = Date.now(); moved = true; }
+  return moved;
+}
+
+// Brings data.week up to date for today. Returns true when anything changed.
+function ensureWeek(data, today) {
+  const weekStart = weekStartOf(today);
+  if (data.week && data.week.weekStart === weekStart) return rollForward(data.week, today);
+  if (data.week) {
+    const live = data.week.entries.filter(e => !e.skipped && entryTask(data, e));
+    data.weekHistory.push({ weekStart: data.week.weekStart, startDay: data.week.startDay, budget: data.week.budget, allDone: live.length > 0 && live.every(e => e.done) });
+    data.weekHistory = data.weekHistory.slice(-12);
+  }
+  data.week = makeWeekPlan(data, today);
+  return true;
+}
+
+function entryTask(data, entry) {
+  const task = data.tasks.find(t => t.id === entry.taskId);
+  if (!task || task.paused) return null;
+  if (entry.partId && !task.parts.some(p => p.id === entry.partId)) return null;
+  return task;
+}
+function entryMinutes(data, entry) {
+  const task = data.tasks.find(t => t.id === entry.taskId); if (!task) return 0;
+  const part = entry.partId && task.parts.find(p => p.id === entry.partId);
+  return part ? partMinutes(task, part) : taskMinutes(task);
+}
+function entryName(data, entry) {
+  const task = entryTask(data, entry); if (!task) return '';
+  const part = entry.partId && task.parts.find(p => p.id === entry.partId);
+  return part ? `${task.name}: ${part.name}` : task.name;
+}
+// The day's visible entries, in the order they were planned.
+function dayEntries(data, day) { return (data.week?.entries || []).filter(e => e.day === day && !e.skipped && entryTask(data, e)); }
+function plannedMinutes(data) { return (data.week?.entries || []).filter(e => !e.skipped && entryTask(data, e)).reduce((n, e) => n + entryMinutes(data, e), 0); }
+// Every day tasks for Today, with whether each is done today.
+function everyDayTasks(data, today) {
+  const month = parseDate(today).getMonth() + 1, groups = new Map(data.groups.map(g => [g.id, g]));
+  return data.tasks.filter(t => !t.paused && isEveryDayTask(t) && isWeeklyGroup(groups.get(t.groupId)) && taskActiveIn(t, [month]));
+}
+
+// "About 2 hours planned", calm and rounded.
+function plannedText(minutes) {
+  if (!minutes) return 'Nothing planned';
+  if (minutes < 55) return `About ${Math.max(5, Math.round(minutes / 5) * 5)} minutes planned`;
+  const halves = Math.round(minutes / 30) / 2, whole = Math.floor(halves);
+  const text = halves % 1 ? `${whole || ''}½` : String(whole);
+  return `About ${text} hour${halves > 1 ? 's' : ''} planned`;
+}

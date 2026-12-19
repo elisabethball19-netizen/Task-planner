@@ -14,6 +14,7 @@ SCHEDULING (agreed 2026-12-18)
 - The week's shortlist fills from the top of the ranking until weekly capacity runs out. Tasks under about 0.8 are skipped even in a light week, so nothing gets done twice too soon.
 - Capacity is learned from minutes she actually finished over the last few weeks (starting value until there is history), with an optional "busy week" / "light week" nudge that scales it down or up. She never has to type a capacity.
 - This week is day cards like the Meal Rotation plan (her decision 2026-12-18; replaces the earlier undated shortlist). The app spreads the week's tasks across days by minutes so no day gets stacked; she can move any task. An unfinished task slides to the next day. "I have a few minutes" can still pull any task early.
+- Time budget detail (O4 build 2026-12-18): average of the last 4 weeks' finished minutes; a week with nothing finished counts as the 2-hour start value, a week first planned mid-week is scaled to a full week, and a week where everything planned was done counts at least its budget. Busy x0.6, Light x1.4. Rank is taken as of the week's Sunday, so a weekly task done mid-week last week still comes up this week. Ties: the more frequent task first.
 - Carry-forward needs no rule: an unfinished task keeps rising in rank.
 - Seasonal tasks have active months (gutters: Apr-May and Oct-Nov); outside them they are never pulled in.
 - Splittable tasks: a parent task with parts. Each part keeps its own last-done and minutes and shares the parent's rhythm. The parent ranks by its stalest part and counts as fresh only when every part is.
@@ -38,7 +39,7 @@ LATER, NOT VERSION 1
 People cards (sizes with checked date and re-check rhythm, birthdays, allergies, gift ideas), household facts, check-ups, calendar-aware capacity (only if launched), the "manage my home" hub (only if launched; keep outputs computable so a shared today view stays possible).
 
 STARTER TASKS (draft defaults; she edits freely; minutes are rough)
-Always shown: dinner prep (daily, 30), dishes / kitchen reset (daily, 15), laundry load (daily, 15), bathrooms quick clean (weekly minimum, 20).
+Always shown: dinner prep (daily, 30), dishes / kitchen reset (daily, 15), laundry load (daily, 15), bathrooms quick clean moved to weekly on its turn (2026-12-18: 'Every day' now means daily).
 Weekly: vacuum main floor (30), wipe kitchen counters and stove (10), change towels (5), empty trash and recycling (10), tidy entry (10).
 Every 2 weeks: mop floors (split by zone: kitchen, entry, bathrooms; 10 each), change bed sheets (20), dust living areas (15).
 Monthly: clean fridge (20), clean microwave (5), wipe baseboards (split by room; 10 each), clean mirrors and glass (10).

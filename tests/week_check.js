@@ -1,0 +1,230 @@
+/* Logic checks for the week plan (O4): ranking, time budget, Busy/Light, spreading, set days, months,
+   steps, undone tasks moving to today, new weeks, and the This Week and Today screens (Done, Not done,
+   Move, Not this week, Re-plan, Schedule, Every day tasks, Undo, Back). Both app files, fixed clock.
+   Run from the repo root: node tests/week_check.js */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room, including the very top one';
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  // Plain planning functions
+  {
+    const p = await (await browser.newContext()).newPage(); await p.goto(`${base}/index.html`);
+    const r = await p.evaluate(() => {
+      const g = makeGroup('Home'), other = makeGroup('Trips', false);
+      const T = (name, fields) => makeTask({ groupId: g.id, name, ...fields });
+      const data = () => ({ ...emptyData(), groups: [g, other], tasks: [] });
+      const out = {};
+      out.ws = [weekStartOf('2026-12-16'), dayIndex('2026-12-16'), weekStartOf('2026-12-20'), dayIndex('2026-12-20'), weekStartOf('2026-12-14')];
+      out.rank = [rankOn({ every: 1, unit: 'week' }, '2026-12-09', '2026-12-16'), rankOn({ every: 1, unit: 'week' }, null, '2026-12-16'), rankOn({ every: 2, unit: 'week' }, '2026-12-13', '2026-12-20')];
+      // Floor, months, paused, every day and other-group tasks
+      const d1 = data();
+      d1.tasks = [T('Weekly', { lastDone: '2026-12-13' }), T('Fresh', { every: 2, lastDone: '2026-12-13' }), T('Summer', { months: [6, 7] }), T('Winter', { months: [12] }),
+        T('Paused', { paused: true }), T('Daily', { kind: 'always', every: 1, unit: 'day' }), makeTask({ groupId: other.id, name: 'Pack' })];
+      const w1 = makeWeekPlan(d1, '2026-12-14');
+      out.names1 = w1.entries.map(e => entryName({ ...d1, week: w1 }, e)).sort();
+      // Budget: start value, learned, all-done week counts at least its budget, nudges
+      const d2 = data();
+      out.b0 = learnedBudget(d2, '2026-12-14');
+      d2.doneLog = [{ date: '2026-12-08', minutes: 60, everyDay: false }, { date: '2026-12-01', minutes: 90, everyDay: false }, { date: '2026-12-02', minutes: 500, everyDay: true }];
+      out.b1 = learnedBudget(d2, '2026-12-14');
+      d2.weekHistory = [{ weekStart: '2026-12-07', budget: 120, allDone: true }];
+      out.b2 = learnedBudget(d2, '2026-12-14');
+      d2.weekHistory = [{ weekStart: '2026-12-07', startDay: 3, budget: 120, allDone: false }]; d2.doneLog = [{ date: '2026-12-10', minutes: 40, everyDay: false }];
+      out.b3 = learnedBudget(d2, '2026-12-14');
+      out.busy = makeWeekPlan(data(), '2026-12-14', 'busy').budget; out.light = makeWeekPlan(data(), '2026-12-14', 'light').budget;
+      // Budget fills by rank; spread lighter days first; set days; steps; short rhythms
+      const d3 = data();
+      d3.tasks = Array.from({ length: 12 }, (_, i) => T('Task ' + i, { minutes: 15, lastDone: '2026-12-0' + (1 + (i % 9)) }));
+      const w3 = makeWeekPlan(d3, '2026-12-14');
+      const load = [0, 1, 2, 3, 4, 5, 6].map(day => w3.entries.filter(e => e.day === day).length);
+      out.fill = { n: w3.entries.length, load, oldestFirst: w3.entries.every(e => d3.tasks.find(t => t.id === e.taskId).lastDone <= '2026-12-08') };
+      const d4 = data();
+      d4.tasks = [T('Saturday job', { kind: 'pinned', pinnedDay: 5, minutes: 20 }), T('Monday job', { kind: 'pinned', pinnedDay: 0 }),
+        T('Split', { parts: [{ name: 'A', minutes: 10 }, { name: 'B', minutes: null }], minutes: 30 }), T('Two-daily', { every: 2, unit: 'day', minutes: 5 })];
+      const w4 = makeWeekPlan(d4, '2026-12-16');
+      const d4w = { ...d4, week: w4 };
+      out.pinned = w4.entries.filter(e => entryName(d4w, e) === 'Saturday job').map(e => e.day);
+      out.pastPinned = w4.entries.filter(e => entryName(d4w, e) === 'Monday job').length;
+      out.steps = w4.entries.filter(e => e.partId).map(e => entryName(d4w, e) + ' ' + entryMinutes(d4w, e)).sort();
+      out.twoDaily = w4.entries.filter(e => entryName(d4w, e) === 'Two-daily').map(e => e.day);
+      out.startDay = [w4.startDay, w4.entries.every(e => e.day >= 2)];
+      // Undone tasks move to today; a new week starts fresh and remembers the last one
+      const d5 = data(); d5.tasks = [T('A'), T('B')];
+      d5.week = makeWeekPlan(d5, '2026-12-14');
+      d5.week.entries.forEach((e, i) => { e.day = 0; e.done = i === 0; });
+      out.moved = [rollForward(d5.week, '2026-12-16'), d5.week.entries.map(e => e.day).join()];
+      out.sameWeek = ensureWeek(d5, '2026-12-16');
+      ensureWeek(d5, '2026-12-21');
+      out.newWeek = [d5.week.weekStart, JSON.stringify(d5.weekHistory), d5.week.entries.length];
+      // Re-plan keeps done, Not this week and scheduled one-time tasks
+      const d6 = data(); d6.tasks = [T('A', { minutes: 20 }), T('B', { minutes: 20 }), T('C', { minutes: 20 }), makeTask({ groupId: other.id, name: 'Pack' })];
+      d6.week = makeWeekPlan(d6, '2026-12-14');
+      const [ea, eb] = d6.week.entries; ea.done = true; eb.skipped = true;
+      d6.week.entries.push(newEntry({ taskId: d6.tasks[3].id, day: 6, oneTime: true }));
+      const w6 = replanWeek(d6, d6.week, '2026-12-16');
+      out.replan = { done: w6.entries.some(e => e.id === ea.id && e.done), skipped: w6.entries.filter(e => e.taskId === eb.taskId).every(e => e.skipped), oneTime: w6.entries.some(e => e.oneTime && e.day === 6), noDupes: new Set(w6.entries.map(e => e.taskId + e.partId)).size === w6.entries.length };
+      out.text = [0, 10, 45, 60, 85, 100, 240].map(plannedText);
+      return out;
+    });
+    ok(JSON.stringify(r.ws) === JSON.stringify(['2026-12-14', 2, '2026-12-14', 6, '2026-12-14']), `weeks run Monday to Sunday (${r.ws})`);
+    ok(r.rank[0] === 1 && r.rank[1] === 1 && r.rank[2] === 0.5, `rank: a week since a weekly task is 1, never done is 1 (${r.rank})`);
+    ok(JSON.stringify(r.names1) === JSON.stringify(['Weekly', 'Winter']), `plan skips too-fresh, out-of-season, paused, Every day and one-time tasks (${r.names1})`);
+    ok(r.b0 === 120 && r.b1 === 98 && r.b2 === 113, `time budget: 2 hours to start; learned from finished minutes, unused weeks count as 2 hours, an all-done week counts its budget (${r.b0}/${r.b1}/${r.b2})`);
+    ok(r.b3 === 108, `a week started on Thursday counts as a full week (${r.b3})`);
+    ok(r.busy === 72 && r.light === 168, `Busy week and Light week scale the budget (${r.busy}/${r.light})`);
+    ok(r.fill.n === 8 && r.fill.oldestFirst && Math.max(...r.fill.load) - Math.min(...r.fill.load) <= 1, `budget fills most-due first and spreads evenly (${JSON.stringify(r.fill)})`);
+    ok(JSON.stringify(r.pinned) === '[5]' && r.pastPinned === 0, `a set-day task goes on its day; a set day already past is skipped`);
+    ok(JSON.stringify(r.steps) === JSON.stringify(['Split: A 10', 'Split: B 20']), `steps plan on their own, an untimed step gets the rest of the time (${r.steps})`);
+    ok(JSON.stringify(r.twoDaily) === '[2,4]', `an every-2-days task comes up more than once (${r.twoDaily})`);
+    ok(r.startDay[0] === 2 && r.startDay[1], 'a week first planned on Wednesday only fills Wednesday on');
+    ok(r.moved[0] === true && r.moved[1] === '0,2', `undone tasks move to today, done ones stay (${r.moved})`);
+    ok(r.sameWeek === false, 'nothing changes later the same day');
+    ok(r.newWeek[0] === '2026-12-21' && r.newWeek[1].includes('"weekStart":"2026-12-14"') && r.newWeek[1].includes('"allDone":false') && r.newWeek[2] === 2, `a new week is planned and the old one remembered (${r.newWeek})`);
+    ok(r.replan.done && r.replan.skipped && r.replan.oneTime && r.replan.noDupes, `Re-plan keeps done, Not this week and scheduled tasks (${JSON.stringify(r.replan)})`);
+    ok(JSON.stringify(r.text) === JSON.stringify(['Nothing planned', 'About 10 minutes planned', 'About 45 minutes planned', 'About 1 hour planned', 'About 1½ hours planned', 'About 1½ hours planned', 'About 4 hours planned']), `planned wording (${r.text})`);
+    await p.context().close();
+  }
+
+  for (const page of ['index.html', 'test.html']) {
+    const T = page.replace('.html', '');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));   // a Wednesday
+    await p.goto(`${base}/${page}`);
+    const top = () => p.locator('.form-dialog').last();
+    const week = () => p.evaluate(() => appData.week);
+    const lineOf = name => p.locator(`.plan-task:has(.plan-task-title:text-is("${name}"))`);
+    ok(await p.isVisible('.welcome-card') && await p.evaluate(() => appData.week === null), `${T}: no plan before there are tasks`);
+    await p.click('#bottomNav [data-view=week]');
+    ok(await p.isVisible('.welcome-card'), `${T}: This Week shows the first-run card too`);
+    await p.click('[data-action=starter]');
+    await p.click('#bottomNav [data-view=week]');
+    const w = await week();
+    ok(w && w.weekStart === '2026-12-14' && w.startDay === 2 && w.entries.length > 0 && w.entries.every(e => e.day >= 2), `${T}: the week is planned on first open, from today on`);
+    ok(await p.locator('.day-card').count() === 7 && await p.locator('.day-card.today-card').getAttribute('data-day') === '2' && await p.locator('.day-card.past-day').count() === 2, `${T}: 7 day cards, today outlined, Monday and Tuesday slim`);
+    ok(await p.evaluate(() => !appData.week.entries.some(e => appData.tasks.find(t => t.id === e.taskId).kind === 'always')), `${T}: Every day tasks are not on the cards`);
+    ok(await p.textContent('.week-planned') === plannedLabel(await p.evaluate(() => plannedMinutes(appData))), `${T}: planned line shows (${await p.textContent('.week-planned')})`);
+    ok(await p.evaluate(() => undoStack.length) === 1, `${T}: planning the week adds no Undo step`);
+    await p.screenshot({ path: `${shots}/${T}-o4-week-360.png`, fullPage: true });
+    ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: no sideways scroll`);
+
+    // Done, Undo, Not done
+    const first = await p.evaluate(() => { const e = dayEntries(appData, 2)[0]; return { id: e.id, name: entryName(appData, e), taskId: e.taskId }; });
+    await lineOf(first.name).locator('.plan-task-toggle').click();
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Done|Move to another day|Not this week', `${T}: a task opens to Done, Move, Not this week`);
+    await lineOf(first.name).locator('[data-action=done]').click();
+    const t1 = await p.evaluate(id => appData.tasks.find(t => t.id === id), first.taskId);
+    ok(t1.lastDone === '2026-12-16' && await p.evaluate(() => appData.doneLog.length) === 1 && await lineOf(first.name).locator('.plan-task-check').count() === 1, `${T}: Done sets last done to today, logs it and shows a check`);
+    ok(await p.textContent('.undo-toast span') === `${first.name} done`, `${T}: Done shows an Undo toast`);
+    await p.click('.undo-toast button');
+    ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && await p.evaluate(() => appData.doneLog.length) === 0, `${T}: Undo takes the done back`);
+    await p.click('#redo');
+    await lineOf(first.name).locator('.plan-task-toggle').click();
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join() === 'Not done', `${T}: a done task offers Not done`);
+    await lineOf(first.name).locator('[data-action=not-done]').click();
+    ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && !(await p.evaluate(id => appData.week.entries.find(e => e.id === id).done, first.id)), `${T}: Not done restores the earlier last-done date`);
+    await lineOf(first.name).locator('.plan-task-toggle').click(); await lineOf(first.name).locator('[data-action=done]').click();
+
+    // Move, with Back and X
+    const second = await p.evaluate(() => { const e = appData.week.entries.find(x => !x.done && x.day < 6); return { id: e.id, name: entryName(appData, e), day: e.day }; });
+    await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=move]').click();
+    ok((await top().locator('.choice-option span').allTextContents()).join('|') === 'Today (Wednesday)|Thursday|Friday|Saturday|Sunday', `${T}: Move offers today through Sunday`);
+    await top().locator('.choice-option:has(span:text-is("Sunday"))').click(); await p.goBack(); await p.waitForTimeout(50);
+    ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, second.id) === second.day, `${T}: Back closes Move without moving`);
+    await lineOf(second.name).locator('[data-action=move]').click();
+    await top().locator('.choice-option:has(span:text-is("Sunday"))').click(); await top().locator('[aria-label=Save]').click();
+    ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, second.id) === 6 && await p.locator(`.day-card[data-day="6"] .plan-task-title:text-is("${second.name}")`).count() === 1, `${T}: Move puts it on Sunday's card`);
+    await p.click('#undo'); ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, second.id) === second.day, `${T}: Undo moves it back`);
+
+    // Not this week
+    const before = await p.evaluate(() => plannedMinutes(appData));
+    await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=skip]').click();
+    ok(await lineOf(second.name).count() === 0 && await p.evaluate(() => plannedMinutes(appData)) < before && await p.textContent('.undo-toast span') === `${second.name}: not this week`, `${T}: Not this week takes it off the cards, with Undo`);
+    await p.click('[data-action=replan]');
+    ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.skipped, second.id) === true && await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.done, first.id) === true && await p.textContent('.undo-toast span') === 'Days left re-planned', `${T}: Re-plan keeps done and Not this week`);
+    await p.click('#undo');
+
+    // Busy and Light
+    const usual = (await week()).budget;
+    await p.click('[data-nudge=busy]');
+    ok((await week()).nudge === 'busy' && (await week()).budget === Math.round(usual * 0.6) && await p.getAttribute('[data-nudge=busy]', 'aria-pressed') === 'true', `${T}: Busy week lowers the budget and re-plans`);
+    ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.done, first.id) === true, `${T}: done tasks stay through Busy week`);
+    await p.click('[data-nudge=light]'); ok((await week()).nudge === 'light' && (await week()).budget === Math.round(usual * 1.4), `${T}: Light week raises it`);
+    await p.click('[data-nudge=light]'); ok((await week()).nudge === null && (await week()).budget === usual, `${T}: tapping it again goes back to a usual week`);
+    await p.click('[data-nudge=busy]'); await p.screenshot({ path: `${shots}/${T}-o4-week-busy-360.png` }); await p.click('#undo');
+
+    // Today: Every day tasks and today's card
+    await p.click('#bottomNav [data-view=today]');
+    const daily = await p.locator('.plan-task-group:has-text("every day")').count();
+    ok(daily === 3 && await p.locator('.day-card').count() === 1 && await p.locator('.day-card.today-card').count() === 1, `${T}: Today shows today's card with the 3 Every day tasks (${daily})`);
+    await lineOf('Dinner prep').locator('.plan-task-toggle').click(); await lineOf('Dinner prep').locator('[data-action=done]').click();
+    ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone) === '2026-12-16' && await p.evaluate(() => appData.doneLog.some(l => l.everyDay)), `${T}: an Every day task can be marked done (logged as Every day)`);
+    await p.screenshot({ path: `${shots}/${T}-o4-today-360.png`, fullPage: true });
+    await lineOf('Dinner prep').locator('.plan-task-toggle').click(); await lineOf('Dinner prep').locator('[data-action=not-done]').click();
+    ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone) === null, `${T}: Not done on an Every day task`);
+    await lineOf('Dinner prep').locator('.plan-task-toggle').click(); await lineOf('Dinner prep').locator('[data-action=done]').click();
+
+    // Schedule a one-time task
+    await p.click('#bottomNav [data-view=tasks]');
+    await p.click('[data-kind=other] [data-action=toggle-group]'); await p.click('[data-kind=other] .task-toggle');
+    ok(await p.isVisible('[data-kind=other] [data-action=schedule]') && !(await p.isVisible('[data-kind=weekly] [data-action=schedule]')), `${T}: Schedule shows for one-time tasks only`);
+    await p.click('[data-kind=other] [data-action=schedule]');
+    await top().locator('.choice-option:has(span:text-is("Saturday"))').click(); await top().locator('[aria-label=Save]').click();
+    ok(await p.evaluate(() => appData.week.entries.filter(e => e.oneTime && e.day === 5).length) === 1 && await p.textContent('.undo-toast span') === 'Pack for a trip: Saturday', `${T}: Schedule puts the trip packing on Saturday`);
+    await p.click('[data-kind=other] [data-action=schedule]');
+    await top().locator('.choice-option:has(span:text-is("Friday"))').click(); await top().locator('[aria-label=Save]').click();
+    ok(await p.evaluate(() => appData.week.entries.filter(e => e.oneTime).map(e => e.day).join()) === '4', `${T}: scheduling again moves it instead of adding a second`);
+    await p.click('#bottomNav [data-view=week]');
+    ok(await p.locator('.day-card[data-day="4"] .plan-task-title:text-is("Pack for a trip")').count() === 1, `${T}: it shows on Friday's card`);
+    // Long names wrap
+    await p.evaluate(n => commitChange('Rename', d => { const e = d.week.entries.find(x => x.day === 4 && !x.oneTime) || d.week.entries[0]; touch(Object.assign(d.tasks.find(t => t.id === e.taskId), { name: n })); }), LONG);
+    await p.screenshot({ path: `${shots}/${T}-o4-week-long-360.png`, fullPage: true });
+    ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: a long task name wraps without sideways scroll`);
+    // Pausing a task takes it off the cards
+    const pausedId = await p.evaluate(() => appData.week.entries.find(e => !e.done && !e.oneTime && !e.skipped).taskId);
+    await p.evaluate(id => setTaskPaused(id, true), pausedId);
+    ok(await p.evaluate(id => [0,1,2,3,4,5,6].every(d => !dayEntries(appData, d).some(e => e.taskId === id)), pausedId), `${T}: a paused task leaves the cards`);
+    await p.click('#undo');
+
+    // The next day: undone tasks from Wednesday move to Thursday; done stays on Wednesday
+    const wedUndone = await p.evaluate(() => appData.week.entries.filter(e => e.day === 2 && !e.done && !e.skipped).map(e => e.id));
+    await p.clock.setFixedTime(new Date('2026-12-17T09:00:00')); await p.reload();
+    await p.click('#bottomNav [data-view=week]');
+    ok(await p.evaluate(ids => ids.every(id => appData.week.entries.find(e => e.id === id).day === 3), wedUndone) && await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, first.id) === 2, `${T}: next day, undone tasks move to today and done ones stay (${wedUndone.length} moved)`);
+    ok(await p.locator('.day-card[data-day="2"].past-day .past-day-line').textContent() === first.name || (await p.locator('.day-card[data-day="2"] .past-day-line').textContent()).includes(first.name), `${T}: Wednesday's slim row shows what was done`);
+    ok(await p.locator('.day-card.today-card').getAttribute('data-day') === '3', `${T}: Thursday is outlined now`);
+    // Next Monday: a new week
+    await p.clock.setFixedTime(new Date('2026-12-21T08:00:00')); await p.reload();
+    const nw = await week();
+    ok(nw.weekStart === '2026-12-21' && nw.startDay === 0 && await p.evaluate(() => appData.weekHistory.length) === 1 && nw.entries.every(e => !e.done), `${T}: a new week is planned on Monday and last week is remembered`);
+    await p.click('#bottomNav [data-view=week]'); await p.screenshot({ path: `${shots}/${T}-o4-new-week-360.png`, fullPage: true });
+    // Survives reload and a backup round trip
+    const snapshot = await p.evaluate(() => JSON.stringify(appData));
+    await p.reload(); ok(await p.evaluate(() => JSON.stringify(appData)) === snapshot, `${T}: the week survives reload`);
+    ok(await p.evaluate(() => JSON.stringify(readBackupText(JSON.stringify(makeBackup()))) === JSON.stringify(appData)), `${T}: backup round trip keeps the week and done history`);
+    ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+  console.log(failures ? `${failures} check(s) failed` : 'All checks passed'); process.exit(failures ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
+
+function plannedLabel(minutes) {
+  if (!minutes) return 'Nothing planned';
+  if (minutes < 55) return `About ${Math.max(5, Math.round(minutes / 5) * 5)} minutes planned`;
+  const halves = Math.round(minutes / 30) / 2, whole = Math.floor(halves);
+  return `About ${halves % 1 ? `${whole || ''}½` : whole} hour${halves > 1 ? 's' : ''} planned`;
+}
