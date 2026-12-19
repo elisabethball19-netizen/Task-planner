@@ -35,7 +35,7 @@ function entryLine(entry) {
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     <div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
       <span class="plan-task-group">${escapeHtml(group?.name || '')}</span><span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
-      <span class="plan-task-minutes">${entryMinutes(appData, entry)} min</span></button>
+      ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
   if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done']]) : actionButtons([['done', 'check', 'Done'], ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
@@ -43,10 +43,16 @@ function entryLine(entry) {
 // O11: a reminder or busy day on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
   const e = item.event, title = item.prep ? `${item.prep.name} (${e.name})` : e.name;
-  const note = item.prep ? (item.prep.minutes ? `${item.prep.minutes} min` : '') : e.kind === 'busy' ? busyText(e) : '';
+  const note = item.prep ? (item.prep.minutes && displaySetting('showMinutes') ? `${item.prep.minutes} min` : '') : e.kind === 'busy' ? busyText(e) : '';
   return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="edit-event" data-event-id="${e.id}">
     <span class="plan-task-group">${item.prep ? 'Prep' : KIND_LABEL[e.kind]}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
     ${note ? `<span class="plan-task-minutes">${escapeHtml(note)}</span>` : ''}</button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
+}
+// The small line under a task on This Week: minutes and, when turned on, the last done date (Settings > Display > Task cards).
+function entryMeta(entry, task) {
+  const part = entry.partId && task.parts.find(p => p.id === entry.partId), last = (part || task).lastDone;
+  const bits = [displaySetting('showMinutes') ? `${entryMinutes(appData, entry)} min` : '', displaySetting('showLastDone') ? (last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet') : ''].filter(Boolean);
+  return bits.length ? `<span class="plan-task-minutes">${escapeHtml(bits.join(' · '))}</span>` : '';
 }
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'hide', 'Not this week']];
 function actionButtons(list) {
@@ -84,7 +90,7 @@ function renderWeek(main) {
    A tap on a row opens the task; + adds a new Every day task. */
 function dailyTasksCard(today) {
   const tasks = everyDayTasks(appData, today);
-  const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}</span><span class="plan-task-minutes">${taskMinutes(t)} min</span></button>`).join('');
+  const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}</span>${displaySetting('showMinutes') ? `<span class="plan-task-minutes">${taskMinutes(t)} min</span>` : ''}</button>`).join('');
   return `<section class="daily-card" aria-label="Daily tasks"><div class="daily-card-head"><strong>Daily tasks</strong>
     <button type="button" class="iconbtn" data-action="add-daily" title="Add a daily task" aria-label="Add a daily task">${icon('plus')}</button></div>
     ${rows || '<p class="daily-card-empty">No daily tasks yet.</p>'}</section>`;
@@ -107,7 +113,7 @@ function todayRow(item, day) {
   // The whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
   // planned tasks keep a small chevron on the right for Done earlier / Reschedule / Not this week.
   let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="days-task-hit">${doneBox(key, done, name)}`;
-  html += `<span class="days-task-name">${safe}</span>${minutes == null ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
+  html += `<span class="days-task-name">${safe}</span>${minutes == null || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
   html += withActions && !done ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : '<span class="days-task-more-space" aria-hidden="true"></span>';
   html += '</div>';
   if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(TODAY_ACTIONS)}</div>`;
@@ -119,6 +125,7 @@ const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (scr
    separates the groups. The eye hides done tasks wherever they are. */
 // D10: Meal Rotation's to-dos for today, as tick rows; a tick goes back to Meal Rotation (her choice 2026-12-18).
 function mealItems(today, date = today, handoff = readMealHandoff(), ticks = readMealTicks()) {
+  if (!displaySetting('showMealTodos')) return [];   // Settings > Display > Meal to-dos
   return mealTodoItems(handoff, today, ticks, date).map(x => ({ key: `m:${x.id}`, name: x.text, done: x.done, minutes: null, actions: false, planned: false }));
 }
 function setMealTick(id, done) {

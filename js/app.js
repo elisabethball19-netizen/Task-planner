@@ -24,20 +24,38 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v36';
+const APP_VERSION = 'v37';
 
+/* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
+   Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
+   Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
+const DISPLAY_DEFAULTS = { textSize: 'normal', showMinutes: true, showLastDone: false, showActionLabels: true, showMealTodos: true };
+function displaySetting(key) { const v = appData.settings[key]; return v === undefined ? DISPLAY_DEFAULTS[key] : v; }
+function displaySettingsHtml() {
+  const sub = (key, title, inner) => `<details class="settings-subgroup" data-display-section="${key}"><summary><svg class="settings-subarrow" viewBox="0 0 24 24" aria-hidden="true">${ICONS.chevronRight}</svg><span>${title}</span></summary><div class="settings-subgroup-content">${inner}</div></details>`;
+  const sw = (key, text) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-setting="${key}"><span>${text}</span></label>`;
+  return sub('general', 'General', `<fieldset class="text-size-options"><legend class="text-size-label">Text Size</legend>${[['normal', 'Normal'], ['large', 'Large'], ['extra', 'Extra Large']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="textSize" value="${v}">${t}</label>`).join('')}</fieldset>`)
+    + sub('cards', 'Task cards', sw('showMinutes', 'Show minutes') + sw('showLastDone', 'Show last done dates') + sw('showActionLabels', 'Show labels on task actions') + '<p class="field-hint setting-hint">Turn off to show only the icons.</p>')
+    + sub('meal', 'Meal to-dos', sw('showMealTodos', 'Show meal to-dos from Meal Rotation') + '<p class="field-hint setting-hint">Make-ahead reminders from your meal plan, under Meal prep on Today.</p>');
+}
+function applyDisplaySettings() {
+  document.body.dataset.textSize = displaySetting('textSize');
+  document.body.classList.toggle('icons-only', !displaySetting('showActionLabels'));
+}
 function renderTopActions() {
   document.getElementById('topActions').innerHTML = TOP_ACTIONS.map(a =>
     `<button type="button" id="${a.id}" class="iconbtn" title="${a.label}" aria-label="${a.label}"${a.id === 'settings' ? ' aria-expanded="false"' : ''}>${icon(a.id)}</button>`
   ).join('') + `<span class="app-version" aria-label="Version ${APP_VERSION}">${APP_VERSION}</span><div id="settingsPanel" class="settings-panel" hidden>
-    <details class="settings-group" data-settings-group="backups"><summary>Backups${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
-      <div class="settings-group-content"><p class="muted">Save or restore all your tasks, groups, supplies and settings.</p>
-        <div class="settings-backup-controls"><button type="button" id="saveBackup">Save backup</button><button type="button" id="restoreBackup">Restore backup</button></div>
-      </div></details>
     <details class="settings-group" data-settings-group="today"><summary>Today${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="doneToBottom"><span>Move done tasks to the bottom of the list</span></label></div></details>
     <details class="settings-group" data-settings-group="week"><summary>This Week${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><div class="settings-field"><span class="field-label" id="weekStartLabel">Week starts on</span><div id="weekStartSlot"></div></div></div></details>
+    <details class="settings-group" data-settings-group="display"><summary>Display${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
+      <div class="settings-group-content">${displaySettingsHtml()}</div></details>
+    <details class="settings-group" data-settings-group="backups"><summary>Backups${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
+      <div class="settings-group-content"><p class="muted">Save or restore all your tasks, groups, supplies and settings.</p>
+        <div class="settings-backup-controls"><button type="button" id="saveBackup">Save backup</button><button type="button" id="restoreBackup">Restore backup</button></div>
+      </div></details>
     <div class="settings-footer"><button type="button" id="settingsDone" aria-label="Close settings" title="Close settings">${icon('check')}</button><button type="button" id="settingsCancel" aria-label="Close settings" title="Close settings">${icon('close')}</button></div>
   </div>`;
   updateTopActions();
@@ -46,6 +64,11 @@ function renderTopActions() {
 // Undo/Redo look muted when there is nothing to undo or redo. Help has no content yet.
 function updateTopActions() {
   const sw = document.getElementById('doneToBottom'); if (sw) sw.checked = !!appData.settings.doneToBottom;
+  document.querySelectorAll('#settingsPanel [data-setting]').forEach(el => { el.checked = !!displaySetting(el.dataset.setting); });
+  document.querySelectorAll('#settingsPanel input[name=textSize]').forEach(el => { el.checked = el.value === displaySetting('textSize'); });
+  applyDisplaySettings();
+  // Like Meal Rotation: one Display section open at a time.
+  document.querySelectorAll('#settingsPanel .settings-subgroup').forEach(d => { if (!d.dataset.wired) { d.dataset.wired = '1'; d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('#settingsPanel .settings-subgroup[open]').forEach(o => { if (o !== d) o.open = false; }); }); } });
   const slot = document.getElementById('weekStartSlot');
   if (slot) { const first = firstWeekday(appData); slot.innerHTML = pickerButton('weekStart', first, WEEKDAYS[first], 'Week starts on'); slot.firstElementChild.id = 'weekStartPicker'; }
   document.getElementById('undo').disabled = !canUndo();
@@ -133,6 +156,9 @@ function pickWeekStart() {
   } });
 }
 document.getElementById('topActions').addEventListener('change', event => {
+  const key = event.target.dataset?.setting;
+  if (key) { const on = event.target.checked; commitChange('Display setting', d => { d.settings[key] = on; }); return; }
+  if (event.target.name === 'textSize' && event.target.checked) { const v = event.target.value; commitChange('Text size', d => { d.settings.textSize = v; }); return; }
   if (event.target.id === 'doneToBottom') { const on = event.target.checked; commitChange('Today setting', d => { d.settings.doneToBottom = on; }); }
 });
 window.addEventListener('popstate', event => {
