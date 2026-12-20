@@ -568,7 +568,7 @@ button.plan-date:active{background:#0000000a}
 .pack-count{flex:none;padding-top:2px;color:var(--sage-active)}
 .pack-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
 .pack-item.done .pack-count{color:#9aa3a0}
-.pack-actions{padding:0 0 6px 32px;border-bottom:1px solid #eee}
+.pack-actions{margin-right:0;padding:0 0 6px 32px;border-bottom:1px solid #eee}
 .pack-used{color:var(--sage-active);font-size:calc(12px * var(--text-factor,1));white-space:nowrap}
 .pack-section-name{padding:0;border:0;background:none;font-family:inherit;text-align:left;cursor:pointer}
 .pack-section-name:disabled{cursor:default;color:#242424}

@@ -235,7 +235,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-field=name]').fill('socks');
     ok(await top().locator('[data-pack-section]').isHidden(), `${T}: an item already on the master list needs no section`);
     await top().locator('[data-field=name]').fill('Bug spray');
-    ok(await top().locator('[data-pack-section]').isVisible() && await top().locator('[data-trip][aria-pressed=true]').count() === 1, `${T}: a new item asks for its section; the trip is picked`);
+    ok(await top().locator('[data-pack-section]').isVisible() && (await top().locator('.field-hint', { hasText: 'For Family reunion' }).count()) === 1 && await top().locator('[data-trip]').count() === 0, `${T}: a new item asks for its section; one trip is named, not a lone button`);
     await p.screenshot({ path: `${shots}/${T}-o6-quick-add-360.png` });
     await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(100);
     ok(await p.evaluate(() => appData.packItems.some(i => i.name === 'Bug spray') && Object.values(appData.events[0].packing)[0].items.some(x => x.name === 'Bug spray')) && (await p.textContent('.undo-toast')).includes('Bug spray'), `${T}: Quick add puts it on the trip and the master list`);

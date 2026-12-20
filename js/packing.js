@@ -168,13 +168,15 @@ function openPackingList(eventId, start = null, after = null) {
     const kinds = appData.tripTypes.map(t => `<button type="button" class="week-nudge" data-pack-type="${t.id}" aria-pressed="${t.id === type?.id}">${escapeHtml(t.name)}</button>`).join('');
     let html = `<p class="pack-trip"><strong>${escapeHtml(event.name)}</strong><span>${escapeHtml(packDateText(event, start))}</span></p>
       <div class="field">${sectionHead('Kind of trip')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-action="new-kind">${icon('plus')}<span>New kind</span></button></div>
-      ${type && type.learnedFrom === packKey(event, start) ? `<p class="field-hint" data-learn-tip>The items on this list become your ${escapeHtml(type.name)} list, ready for your next ${escapeHtml(type.name)} trip.</p>` : ''}
-      ${!appData.tripTypes.length ? '<p class="field-hint" data-kind-tip>Name the kind of trip, like Camping. Your first list for a kind is remembered for the next trip of that kind.</p>' : ''}</div>`;
+      ${type && type.learnedFrom === packKey(event, start) ? `<p class="field-hint" data-learn-tip>This list becomes your ${escapeHtml(type.name)} list for next time.</p>` : ''}
+      ${!appData.tripTypes.length ? '<p class="field-hint" data-kind-tip>Name the kind of trip, like Camping. Your next trip of that kind starts from this list.</p>' : ''}</div>`;
     // Notes for this kind of trip (her ask 2026-12-19 20:28)
     const notes = packNotes(type);
-    html += `<div class="field">${sectionHead('Notes', type ? { action: 'add-note', label: 'Add a note' } : null)}<div class="prep-lines">${type
+    const notesHtml = `<div class="field">${sectionHead('Notes', type ? { action: 'add-note', label: 'Add a note' } : null)}<div class="prep-lines">${type
       ? notes.map(n => `<button type="button" class="prep-line" data-note-id="${n.id}">${escapeHtml([n.date ? eventDateText(n.date) : '', n.text].filter(Boolean).join(' · '))}${n.used ? ` <span class="pack-used">${n.used === 'pack' ? 'On the packing list' : 'Prep task added'}</span>` : ''}</button>`).join('') || `<p class="cal-none">No notes for ${escapeHtml(type.name)} trips yet.</p>`
       : '<p class="cal-none">Pick a kind of trip to keep notes for next time.</p>'}</div></div>`;
+    // Notes from earlier trips come first, to read while building the list; with none yet they wait at the bottom.
+    if (notes.length) html += notesHtml;
     const update = packTypeDiffers(appData, event, start) ? `<button type="button" class="week-nudge restock-all" data-action="update-kind">Update ${escapeHtml(type.name)} list</button>` : '';
     html += `<div class="field"><div class="cal-section-head"><span class="cal-section-title">To pack</span><span class="pack-head-tools">${update}<button type="button" class="iconbtn cal-head-add" data-action="add-items" title="Add items" aria-label="Add items">${icon('plus')}</button></span></div>`;
     if (!rows.length) html += `<p class="cal-none">${appData.packItems.length ? 'Nothing on this list yet. Tap + to pick from your master list.' : 'Nothing yet. Tap + to add what you’ll take.'}</p>`;
@@ -184,11 +186,11 @@ function openPackingList(eventId, start = null, after = null) {
       const full = r.got >= r.need, safe = escapeHtml(r.name), isOpen = openRow === r.entry.id;
       html += `<div class="restock-item pack-item${full ? ' done' : ''}" data-pack-entry="${r.entry.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-pack-tick="${r.entry.id}"${full ? ' checked' : ''} aria-label="${full ? 'Packed' : 'Pack'}: ${safe}${r.counted ? `, ${r.got} of ${r.need}` : ''}"><span class="restock-name">${safe}</span>${r.counted ? `<span class="days-task-min pack-count">${r.got} of ${r.need}</span>` : ''}</label>
         <button type="button" class="iconbtn days-task-more" data-action="pack-row" aria-expanded="${isOpen}" title="More for this item" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-      if (isOpen) html += `<div class="task-actions pack-actions" data-pack-entry="${r.entry.id}">${[...(r.counted ? [['pack-less', 'undo', 'Untick one', r.got === 0], ['pack-all', 'selectAll', 'Tick all', full]] : []), ['pack-count', 'edit', 'How many'], ['pack-remove', 'close', 'Remove from this trip']]
+      if (isOpen) html += `<div class="task-actions pack-actions" data-pack-entry="${r.entry.id}">${[...(r.counted ? [['pack-less', 'undo', 'Untick one', r.got === 0], ['pack-all', 'selectAll', 'Tick all', full]] : []), ['pack-count', 'edit', 'How many'], ['pack-remove', 'close', 'Remove']]
         .map(([a, ic, t, off]) => `<button type="button" class="task-action" data-action="${a}"${off ? ' disabled' : ''}>${icon(ic)}<span>${t}</span></button>`).join('')}</div>`;
     }
     if (section !== undefined) html += '</div>';
-    html += `</div><button type="button" class="text-link" data-action="master">Master packing list (${appData.packItems.length})</button>`;
+    html += `</div>${notes.length ? '' : notesHtml}<button type="button" class="text-link" data-action="master">Master packing list (${appData.packItems.length})</button>`;
     body.innerHTML = html;
     const panel = body.closest('.form-dialog-panel');
     dismissibleTip(panel, body.querySelector('[data-learn-tip]'), 'pack-learn');
