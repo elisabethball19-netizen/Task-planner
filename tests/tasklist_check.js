@@ -182,7 +182,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('.tl-search', 'kitchen');
     ok(await p.locator('.tl-row').count() > 1, `${T}: search also matches the group name`);
     const allRows = await p.evaluate(() => appData.tasks.length);
-    ok(await p.isVisible('.search-line .search-clear') && await p.evaluate(() => [...document.styleSheets].some(sh => [...sh.cssRules].some(r => r.selectorText === '.tl-search::-webkit-search-cancel-button' && r.style.display === 'none'))), `${T}: a large X beside the search bar, no small x inside it`);
+    ok(await p.isVisible('.search-line .search-clear') && await p.evaluate(() => { const x = document.querySelector('.search-clear').getBoundingClientRect(), box = document.querySelector('.tl-search').getBoundingClientRect(); return x.left > box.left && x.right <= box.right && x.top >= box.top && x.bottom <= box.bottom && x.width === 34; }) && await p.evaluate(() => [...document.styleSheets].some(sh => [...sh.cssRules].some(r => r.selectorText === '.tl-search::-webkit-search-cancel-button' && r.style.display === 'none'))), `${T}: the clear X sits inside the search bar (the phone's own small x hidden)`);
     await p.click('.search-clear'); await p.waitForTimeout(60);
     ok(await p.inputValue('.tl-search') === '' && await p.isVisible('.tl-search') && await p.locator('.tl-row').count() === allRows && !(await p.evaluate(() => document.activeElement?.classList.contains('tl-search'))), `${T}: the X clears the search and keeps the bar`);
     await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'towel'); await p.waitForTimeout(60);

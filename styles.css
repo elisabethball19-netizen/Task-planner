@@ -526,10 +526,13 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .field-head{display:flex;align-items:center;justify-content:space-between;min-height:36px}
 .form-dialog-body .prep-lines:empty{display:none}
 .cal-head-add[hidden]{display:none}
-/* v52: search bar with a large X beside it, no inner clear x (Meal Rotation v872 .groups-page-filter-row / .groups-search-clear) */
-.search-line{display:flex;align-items:center;gap:6px;margin:0 0 8px}
-.search-line>.tl-search{flex:1 1 auto;min-width:0;margin:0}
-.search-clear{flex:0 0 44px;width:44px;height:44px;color:#333}
+/* Search bar with its clear X inside the box at the right, medium size (her note 2026-12-20: back inside, bigger than
+   the phone's own tiny x, smaller than v52's 44px button beside the bar). The phone's own x stays hidden. */
+.search-line{position:relative;display:flex;align-items:center;margin:0 0 8px}
+.search-line>.tl-search{flex:1 1 auto;min-width:0;margin:0;padding-right:40px}
+.search-clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;padding:0;color:#555}
+.search-clear svg{width:18px;height:18px;stroke-width:2}
+.search-line>.tl-search:placeholder-shown+.search-clear{display:none}
 .tl-search::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
 /* v53: Edit task headings match Meal Rotation's recipe editor headings (To-dos, Notes: 17px, 600, #242424), her note 2026-12-19 */
 .task-editor .field-label{font-size:calc(17px * var(--text-factor,1));font-weight:600;color:#242424}
