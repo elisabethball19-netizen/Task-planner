@@ -223,6 +223,16 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-field=name]').fill('sock');
     ok(await top().locator('[data-pick]').count() === 1 && await top().locator('[data-new-row]').isVisible(), `${T}: typing filters the list`);
     await top().locator('[data-field=name]').fill('');
+    // Tapping a name opens it for this trip (v78); the switch alone adds it
+    await top().locator('[data-edit-pick]', { hasText: 'Rain jacket' }).click(); await p.waitForTimeout(60);
+    ok(await top().getAttribute('aria-label') === 'Edit for this trip' && await top().locator('[data-action=trip-count]').count() === 0, `${T}: tapping an item's name in Add opens Edit for this trip`);
+    await top().locator('[data-field=item-name]').fill('Rain shell'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(60);
+    const pick = top().locator('.pack-pick', { hasText: 'Rain shell' });
+    ok(await pick.count() === 1 && (await pick.textContent()).includes('this trip') && await pick.locator('[data-pick]').isChecked() && await p.evaluate(() => appData.packItems.some(i => i.name === 'Rain jacket')), `${T}: a trip-only edit in Add picks the item and marks it 'this trip'; the master list is unchanged`);
+    await p.screenshot({ path: `${shots}/${T}-o6-add-edited-360.png` });
+    await pick.locator('[data-edit-pick]').click(); await p.waitForTimeout(60);
+    await top().locator('[data-field=item-name]').fill('Rain jacket'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(60);
+    ok(!(await top().locator('.pack-pick', { hasText: 'Rain jacket' }).textContent()).includes('this trip'), `${T}: changing it back clears the trip-only change`);
     for (const x of await top().locator('[data-pick]').all()) await x.check();
     await top().locator('[aria-label=Add]').click(); await p.waitForTimeout(200);
     ok(await top().getAttribute('aria-label') === 'Daily items' && (await top().locator('.cover-text').textContent()) === 'This trip is 3 days. Pack 3 of each daily item?' && (await top().locator('.field-hint').textContent()).includes('Socks'), `${T}: adding a daily item asks once: This trip is 3 days. Pack 3 of each daily item?`);
@@ -233,12 +243,33 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await socks.locator('.done-check').click(); await socks.locator('.done-check').click();
     ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '2 of 3' && !(await top().locator('.pack-item', { hasText: 'Socks' }).locator('.done-check').isChecked()), `${T}: each tap ticks one sock (2 of 3, box not full yet)`);
     await top().locator('.pack-item', { hasText: 'Socks' }).locator('[data-action=pack-row]').click();
-    ok(await top().locator('.pack-actions .task-action').count() === 4, `${T}: the row's menu has Untick one, Tick all, How many, Remove`);
+    ok(await top().locator('.pack-actions .task-action').count() === 4, `${T}: the row's menu has Untick one, Tick all, Edit, Remove`);
     await top().locator('[data-action=pack-all]').click();
     ok(await top().locator('.pack-item', { hasText: 'Socks' }).evaluate(n => n.classList.contains('done')) && await top().locator('[data-action=pack-all]').isDisabled(), `${T}: Tick all fills it`);
-    await top().locator('[data-action=pack-count]').click();
+    await top().locator('[data-action=pack-edit]').click(); await p.waitForTimeout(60);
+    ok(await top().getAttribute('aria-label') === 'Edit for this trip' && await top().locator('[data-field=to-master]:not(:checked)').count() === 1 && await top().locator('[aria-label="Delete item"]').count() === 0, `${T}: Edit opens the item for this trip, Also save to the master list off, no Delete`);
+    await top().locator('[data-action=trip-count]').click();
     await top().locator('[data-field=count]').fill('6'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '3 of 6', `${T}: How many changes this trip's number (3 of 6)`);
+    ok((await top().locator('[data-action=trip-count]').textContent()) === '6', `${T}: How many for this trip shows the new number in the edit window`);
+    // A trip-only change: rename and make it just one; the master list keeps Socks as it was
+    await top().locator('[data-field=item-name]').fill('Wool socks'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await top().locator('.pack-item', { hasText: 'Wool socks' }).count() === 1 && await p.evaluate(() => appData.packItems.some(i => i.name === 'Socks') && !appData.packItems.some(i => i.name === 'Wool socks')), `${T}: a trip-only edit renames it on this trip, not on the master list`);
+    ok((await top().locator('.pack-item', { hasText: 'Wool socks' }).locator('.pack-count').textContent()) === '3 of 6', `${T}: How many changes this trip's number (3 of 6)`);
+    if (!(await top().locator('[data-action=pack-edit]').count())) await top().locator('.pack-item', { hasText: 'Wool socks' }).locator('[data-action=pack-row]').click();
+    await top().locator('[data-action=pack-edit]').click(); await p.waitForTimeout(60);
+    ok(await top().locator('[data-field=item-name]').inputValue() === 'Wool socks', `${T}: editing again starts from this trip's version`);
+    await top().locator('[data-field=item-name]').fill('Socks'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => !Object.values(appData.events.find(e => e.id === 'trip1').packing)[0].items.some(x => x.over)), `${T}: changing it back to the master version leaves no trip-only change`);
+    // Also save to the master list
+    if (!(await top().locator('[data-action=pack-edit]').count())) await top().locator('.pack-item', { hasText: 'Socks' }).locator('[data-action=pack-row]').click();
+    await top().locator('[data-action=pack-edit]').click(); await p.waitForTimeout(60);
+    await top().locator('[data-field=item-name]').fill('Socks (warm)'); await top().locator('[data-field=to-master]').check(); await p.waitForTimeout(60);
+    ok((await top().locator('.pack-to-master .field-hint').textContent()).includes('Every trip'), `${T}: the switch says every trip gets the change`);
+    await p.screenshot({ path: `${shots}/${T}-o6-edit-for-trip-360.png` });
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.packItems.some(i => i.name === 'Socks (warm)')) && await top().locator('.pack-item', { hasText: 'Socks (warm)' }).count() === 1, `${T}: with the switch on, the master list changes too`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.packItems.some(i => i.name === 'Socks')) && await top().locator('.pack-item', { hasText: 'Socks (warm)' }).count() === 0, `${T}: one Undo takes the master change back`);
     // Notes
     await top().locator('[data-action=add-note]').click();
     await top().locator('[data-field=note]').fill('We needed more covers'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);

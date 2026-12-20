@@ -615,3 +615,6 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 /* Packing window from the top bar (v77): a trip row is its name, then dates and how much is packed. */
 .pack-hub-trip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
 .pack-hub-trip span{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+/* Add to packing list (v78): the switch adds the item, the name opens it to edit for this trip. */
+.pack-pick-name{flex:1;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pack-to-master{margin-top:4px;padding-top:10px;border-top:1px solid var(--divider-light)}
