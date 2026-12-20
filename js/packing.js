@@ -469,13 +469,22 @@ function openPackCountDialog(eventId, start, entryId, after) {
    ('Socks · 1 per day + 1') that open the item window, then the kinds of trip. */
 function openMasterPackList(after = null) {
   let body;
+  const openSecs = new Set();   // S40: which sections are open while the window is
   const draw = () => {
     const sections = packSections(appData), order = new Map(sections.map((s, i) => [s.id, i]));
     const bySection = id => appData.packItems.filter(i => (order.has(i.sectionId) ? i.sectionId : null) === id).sort((a, b) => a.name.localeCompare(b.name));
     const line = i => `<button type="button" class="prep-line" data-item-id="${i.id}">${escapeHtml([i.name, itemNote(appData, i)].filter(Boolean).join(' · '))}</button>`;
-    const block = (id, name) => `<div class="field"><div class="cal-section-head"><button type="button" class="cal-section-title pack-section-name" ${id ? `data-section-id="${id}" aria-label="Rename ${escapeHtml(name)}"` : 'disabled'}>${escapeHtml(name)}</button>
-      <button type="button" class="iconbtn cal-head-add" data-action="add-item" data-section="${id || ''}" title="Add to ${escapeHtml(name)}" aria-label="Add to ${escapeHtml(name)}">${icon('plus')}</button></div>
-      <div class="prep-lines">${bySection(id).map(line).join('')}</div></div>`;
+    /* S40 (her note 2026-12-20 2:28 PM): sections fold like Meal Rotation's Master grocery list categories (grocery.js
+       catHeader: a right arrow that turns down, the name over a count, a divider; all start closed). + adds to the
+       section and opens it; Edit section (rename, delete) sits at the end of an open section. */
+    const block = (id, name) => {
+      const key = id || 'other', open = openSecs.has(key), items = bySection(id), n = items.length, label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
+      return `<div class="pack-fold" data-fold-key="${key}"><div class="pack-fold-head" aria-expanded="${open}">
+        <button type="button" class="pack-fold-chevbtn" data-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
+        <button type="button" class="pack-fold-toggle" data-fold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${n === 1 ? '1 item' : n ? `${n} items` : 'No items yet'}</span></button>
+        <button type="button" class="iconbtn cal-head-add" data-action="add-item" data-section="${id || ''}" title="Add to ${escapeHtml(name)}" aria-label="Add to ${escapeHtml(name)}">${icon('plus')}</button></div>
+        ${open ? `<div class="prep-lines pack-fold-items">${items.map(line).join('')}${id ? `<button type="button" class="text-link pack-section-edit" data-section-id="${id}" aria-label="Edit section ${escapeHtml(name)}">Edit section</button>` : ''}</div>` : ''}</div>`;
+    };
     const other = bySection(null);
     const people = peopleList(appData);
     body.innerHTML = `${appData.packItems.length ? '' : '<p class="field-hint" data-master-tip>Add everything you might take on any trip. For each trip you’ll pick from this list.</p>'}
@@ -491,11 +500,12 @@ function openMasterPackList(after = null) {
     build: b => {
       body = b; b.classList.add('cal-dialog', 'pack-dialog');
       b.addEventListener('click', e => {
-        const item = e.target.closest('[data-item-id]'), sec = e.target.closest('[data-section-id]'), kind = e.target.closest('[data-kind-id]'), btn = e.target.closest('[data-action]');
-        if (item) openPackItemDialog(appData.packItems.find(i => i.id === item.dataset.itemId), null, redraw);
+        const item = e.target.closest('[data-item-id]'), sec = e.target.closest('[data-section-id]'), kind = e.target.closest('[data-kind-id]'), btn = e.target.closest('[data-action]'), fold = e.target.closest('[data-fold]');
+        if (fold) { const k = fold.dataset.fold; openSecs.has(k) ? openSecs.delete(k) : openSecs.add(k); draw(); }
+        else if (item) openPackItemDialog(appData.packItems.find(i => i.id === item.dataset.itemId), null, redraw);
         else if (sec) openPackSectionDialog(packSections(appData).find(s => s.id === sec.dataset.sectionId), redraw);
         else if (kind) openTripTypeDialog(appData.tripTypes.find(t => t.id === kind.dataset.kindId), redraw);
-        else if (btn?.dataset.action === 'add-item') openPackItemDialog(null, btn.dataset.section || null, redraw);
+        else if (btn?.dataset.action === 'add-item') { openSecs.add(btn.dataset.section || 'other'); draw(); openPackItemDialog(null, btn.dataset.section || null, redraw); }
         else if (btn?.dataset.action === 'add-section') openPackSectionDialog(null, redraw);
         else if (btn?.dataset.action === 'add-kind') openTripTypeDialog(null, redraw);
         else if (btn?.dataset.action === 'people') openPeopleDialog(redraw);

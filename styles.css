@@ -620,3 +620,24 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 /* Add to packing list (v78): the switch adds the item, the name opens it to edit for this trip. */
 .pack-pick-name{flex:1;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pack-to-master{margin-top:4px;padding-top:10px;border-top:1px solid var(--divider-light)}
+/* S39 (her note 2026-12-20): a prep task's name on its own line, its scheduling under it (like .pack-hub-trip) */
+.prep-line.prep-line-two{display:flex;flex-direction:column;gap:1px}
+.prep-line-two .prep-line-sep{display:none}
+.prep-line-two .prep-line-name{font-size:calc(15px * var(--text-factor,1));color:#333}
+.prep-line-two .prep-line-sub{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+/* S40 (her note 2026-12-20): Master packing list sections fold like Meal Rotation's Master grocery list categories
+   (styles.css .ingredient-master-cat*: 52px rows, 16px/600 name over a 13px count, a divider, items indented 8px) */
+.pack-fold-head{display:flex;align-items:center;gap:6px;min-height:52px;border-bottom:1px solid #e3e6e8}
+.pack-fold-chevbtn{flex:none;min-width:28px;min-height:40px;padding:4px 2px 4px 0;border:0;background:transparent;display:grid;place-items:center;color:#333}
+.pack-fold-chevron{display:grid;place-items:center;transition:transform .15s}
+.pack-fold-chevron svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pack-fold-chevbtn[aria-expanded="true"] .pack-fold-chevron{transform:rotate(90deg)}
+.pack-fold-toggle{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:8px 0;border:0;background:transparent;text-align:left;font:inherit;color:inherit}
+.pack-fold-name{font-size:calc(16px * var(--text-factor,1));font-weight:600;line-height:1.3;color:#242424;overflow-wrap:anywhere}
+.pack-fold-count{font-size:calc(13px * var(--text-factor,1));color:#4a5563}
+.pack-fold-items{padding:4px 0 8px 8px;border-bottom:1px solid #e3e6e8}
+.pack-fold-items .pack-section-edit{align-self:flex-start;margin:4px 0 0 18px}
+/* A window over another with the keyboard up (her S38 phone check 2026-12-20): it sits on the keyboard bar, not in the
+   middle with the window below showing through, and its last field keeps a little room above the bar */
+.form-dialog.keyboard-bar-on{align-items:flex-end}
+.form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:14px}

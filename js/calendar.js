@@ -275,6 +275,12 @@ const sectionHead = (title, add) => `<div class="cal-section-head"><span class="
 const daysBeforeText = n => n === 0 ? 'same day' : n === 1 ? '1 day before' : `${n} days before`;
 // Each detail keeps its words together (no '20 / min' break at the end of a line).
 function prepLineText(p, extra) { return [p.name, ...[daysBeforeText(Number(p.daysBefore) || 0), p.minutes ? `${p.minutes} min` : '', extra ? 'this trip only' : ''].filter(Boolean).map(x => x.replace(/ /g, '\u00a0'))].join(' · '); }
+/* S39 (her note 2026-12-20 2:28 PM): the name on its own line, the scheduling on a smaller grey line under it, like the
+   Packing hub's trip rows. A hidden ' · ' keeps the row's text the same as prepLineText for screen readers and checks. */
+function prepLineHtml(p, extra) {
+  const sub = prepLineText({ ...p, name: '' }, extra).replace(/^ · /, '');
+  return `<span class="prep-line-name">${escapeHtml(p.name)}</span><span class="prep-line-sep"> · </span><span class="prep-line-sub">${escapeHtml(sub)}</span>`;
+}
 // Tasks for the Keep doing / Can't wait list, likeliest first: picked ones, then Every day, then the ones that come round most often.
 function keepCandidates(data, keep) {
   return data.tasks.filter(t => !t.paused && isWeeklyGroup(data.groups.find(g => g.id === t.groupId)))
@@ -342,8 +348,8 @@ function openEventDialog(event, date, after = null, kind = 'reminder') {
               <button type="button" class="prep-line" data-action="pack-master">${escapeHtml(`Master packing list · ${appData.packItems.length === 1 ? '1 item' : `${appData.packItems.length} items`}`)}</button></div></div>`;
           }
           html += `<div class="field">${sectionHead(PREP_LIST_TITLE[draft.kind], { action: 'add-prep', label: 'Add prep task' })}
-            <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line" data-prep-index="${i}">${escapeHtml(prepLineText(p))}</button>`).join('')}
-            ${draft.extraPrep.map((p, i) => `<button type="button" class="prep-line" data-extra-index="${i}">${escapeHtml(prepLineText(p, true))}</button>`).join('')}
+            <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line prep-line-two" data-prep-index="${i}">${prepLineHtml(p)}</button>`).join('')}
+            ${draft.extraPrep.map((p, i) => `<button type="button" class="prep-line prep-line-two" data-extra-index="${i}">${prepLineHtml(p, true)}</button>`).join('')}
             ${l.prep.length + draft.extraPrep.length ? '' : '<p class="cal-none">No prep tasks yet.</p>'}</div></div>${packHtml}
             <div class="field">${sectionHead(KEEP_TITLE[draft.kind])}<p class="field-hint" data-keep-tip>${KEEP_HINT[draft.kind]}</p>
             <div class="keep-list">${shown.map(t => keepSwitch(t, l.keep)).join('') || '<p class="cal-none">No tasks yet.</p>'}</div>
@@ -514,7 +520,7 @@ function openPrepListDialog(kind, after = null) {
   const draw = () => {
     const cands = keepCandidates(appData, l.keep), shown = cands.filter((t, i) => l.keep.has(t.id) || i < KEEP_SHORTLIST);
     body.innerHTML = `<div class="field">${sectionHead('Prep tasks', { action: 'add-prep', label: 'Add prep task' })}
-      <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line" data-prep-index="${i}">${escapeHtml(prepLineText(p))}</button>`).join('')
+      <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line prep-line-two" data-prep-index="${i}">${prepLineHtml(p)}</button>`).join('')
         || '<p class="cal-none">No prep tasks yet.</p>'}</div></div>
       <div class="field">${sectionHead(KEEP_TITLE[kind])}<p class="field-hint" data-keep-tip>${KEEP_HINT[kind]}</p>
       <div class="keep-list">${shown.map(t => keepSwitch(t, l.keep)).join('') || '<p class="cal-none">No tasks yet.</p>'}</div>

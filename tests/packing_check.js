@@ -381,7 +381,8 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-going]').nth(1).uncheck(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok((await top().locator('.pack-going').textContent()) === 'Who’s going: Elisabeth, Alexandra Rose' && await top().locator('[data-pack-view]').count() === 4, `${T}: Who's going leaves Mark at home`);
     // Item window: Who is it for
-    await top().locator('[data-action=master]').click(); await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).click();
+    await top().locator('[data-action=master]').click(); await top().locator('.pack-fold-toggle', { hasText: 'Clothes' }).click();   // S40: sections start closed
+    await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).click();
     ok(await top().locator('[data-who-person]').count() === 3 && await top().locator('[data-who-person]:checked').count() === 0 && (await top().locator('[data-who-tip]').textContent()).includes('leave everyone off'), `${T}: Who is it for is a list of the family's names, none ticked for a shared item, with the shared tip`);
     ok(await top().locator('[data-who-group]').count() === 3 && (await top().locator('[data-who-groups]').textContent()).includes('Little ones (2 and under)Nobody yet'), `${T}: Adults / Kids / Little ones switches sit above the names, with who is in each`);
     await top().locator('[data-who-group=adults]').check(); await p.waitForTimeout(60);

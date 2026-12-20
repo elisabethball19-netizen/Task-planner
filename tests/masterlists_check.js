@@ -41,6 +41,24 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().locator('.form-dialog-title').textContent() === 'Master packing list', `${T}: the packing row opens the Master packing list`);
     await p.goBack(); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 0 && await p.locator('#settingsPanel').isVisible(), `${T}: Back closes the window and leaves Settings open`);
+    // S40: sections fold like Meal Rotation's Master grocery list, all closed at first; + opens its section
+    await p.evaluate(() => commitChange('Add to master packing list', d => { const c = packSections(d)[0]; for (const n of ['Socks', 'Belt']) d.packItems.push(touch({ id: newId(), name: n, sectionId: c.id, who: [] })); }));
+    await p.click('[data-master-list=packing]'); await p.waitForTimeout(80);
+    const heads = await top().locator('.pack-fold-toggle').allTextContents();
+    ok(heads[0] === 'Clothes2 items' && heads[1] === 'ToiletriesNo items yet' && await top().locator('.prep-line[data-item-id]').count() === 0, `${T}: sections start closed with a count (${heads.slice(0, 2).join(' / ')})`);
+    await top().locator('.pack-fold-chevbtn').first().click();
+    ok((await top().locator('.prep-line[data-item-id]').allTextContents()).join('|') === 'Belt|Socks' && await top().locator('.pack-fold-chevbtn').first().getAttribute('aria-expanded') === 'true' && await top().locator('.pack-section-edit').count() === 1, `${T}: the arrow opens a section: its items A to Z and Edit section`);
+    const turned = await top().locator('.pack-fold-chevron').first().evaluate(e => getComputedStyle(e).transform);
+    ok(turned !== 'none', `${T}: the arrow turns down when open`);
+    await p.screenshot({ path: `${shots}/${T}-master-packing-folds-360.png` });
+    await top().locator('.pack-fold-toggle').first().click();
+    ok(await top().locator('.prep-line[data-item-id]').count() === 0, `${T}: tapping the name closes it again`);
+    await top().locator('[data-action=add-item]').nth(1).click(); await top().locator('[data-field=names]').fill('Toothbrush'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('.prep-line[data-item-id]').allTextContents()).join('|').startsWith('Toothbrush') && (await top().locator('.pack-fold-toggle').nth(1).textContent()) === 'Toiletries1 item', `${T}: + adds to its section and opens it`);
+    await top().locator('.pack-section-edit').click();
+    ok(await top().locator('.form-dialog-title').textContent() === 'Edit section', `${T}: Edit section opens the rename window`);
+    await top().locator('[data-dialog-act=cancel]').click(); await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(80);
+    await p.click('#undo'); await p.waitForTimeout(60); await p.click('#undo'); await p.waitForTimeout(60);
     await p.evaluate(() => commitChange('Add to master packing list', d => { d.packItems.push(touch({ id: newId(), name: 'Socks', sectionId: null })); }));
     ok((await rows())[0] === 'Master packing list · 1 item', `${T}: the packing count follows a change`);
     await p.click('#undo'); await p.waitForTimeout(80);
@@ -50,6 +68,9 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.click('[data-master-list=trip]');
     ok(await top().locator('.form-dialog-title').textContent() === 'Before each trip', `${T}: trip row opens Before each trip`);
     ok(await top().locator('.prep-line').count() === 4 && await top().locator('.keep-list .switch-option').count() > 0, `${T}: it shows the 4 starter prep tasks and the Can't wait switches`);
+    // S39: the name on its own line, the scheduling on a smaller grey line under it
+    const two = await top().locator('.prep-line').first().evaluate(l => { const n = l.querySelector('.prep-line-name'), d = l.querySelector('.prep-line-sub'); return n && d && n.textContent === 'Get the car tuned up' && d.textContent.replace(/\u00a0/g, ' ') === '14 days before · 60 min' && d.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 1 && parseFloat(getComputedStyle(d).fontSize) < parseFloat(getComputedStyle(n).fontSize); });
+    ok(two, `${T}: the prep task's name sits on its own line with its scheduling under it`);
     ok(await p.evaluate(() => document.activeElement === document.body || !document.activeElement.matches('input')), `${T}: nothing is focused on open`);
     await top().locator('[data-action=add-prep]').click();
     await top().locator('[data-prep=name]').fill(LONG); await top().locator('[data-prep=days]').fill('5'); await top().locator('[data-prep=minutes]').fill('15');
@@ -61,6 +82,15 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.screenshot({ path: `${shots}/${T}-before-each-trip-360.png` });
     const fits = await p.evaluate(() => { const d = [...document.querySelectorAll('.form-dialog-panel')].at(-1); return d.scrollWidth <= d.clientWidth + 1 && [...d.querySelectorAll('.prep-line')].every(l => l.getBoundingClientRect().right <= d.getBoundingClientRect().right + 0.5); });
     ok(fits, `${T}: a long prep task wraps inside the window at 360px`);
+    // A window over this one with the keyboard up (her phone check 2026-12-20): it sits right on the keyboard bar
+    await top().locator('[data-action=add-prep]').click(); await top().locator('[data-prep=name]').focus();
+    await p.evaluate(() => { Object.defineProperty(visualViewport, 'height', { value: 420, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(150);
+    const kb = await p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), u = ps.at(-2).getBoundingClientRect(), bar = document.querySelector('.keyboard-bar').getBoundingClientRect(), last = [...ps.at(-1).querySelectorAll('input')].at(-1).getBoundingClientRect();
+      return { meets: Math.abs(t.bottom - bar.top) < 1, under: u.bottom <= bar.bottom + 1, field: last.bottom <= bar.top - 8, top: t.top >= 0 }; });
+    ok(kb.meets && kb.under && kb.field && kb.top, `${T}: with the keyboard up the Add prep task window meets the keyboard bar, nothing from the window below shows between (${JSON.stringify(kb)})`);
+    await p.screenshot({ path: `${shots}/${T}-add-prep-keyboard-360.png` });
+    await p.evaluate(() => { delete visualViewport.height; Object.defineProperty(visualViewport, 'height', { get: () => innerHeight, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
+    await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(60);
     await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
     let t = await trip();
     ok(t.prep.length === 5 && t.prep[4].name === LONG && t.prep[4].daysBefore === 5 && t.prep[4].minutes === 15 && t.keep.includes(firstKeep), `${T}: Save keeps the new prep task and the switch`);
