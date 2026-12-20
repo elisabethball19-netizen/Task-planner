@@ -148,6 +148,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .form-dialog-error:empty{display:none}
 .form-dialog-actions{flex-shrink:0;display:flex;align-items:center;justify-content:space-evenly;gap:16px;padding-top:8px;border-top:1px solid #e3e5e8}
 .form-dialog.keyboard-bar-on .form-dialog-actions{display:none}
+/* The window meets the bar like Meal Rotation's Edit recipe page: square bottom, no white strip, the fields scroll right up to the bar */
+.form-dialog.keyboard-bar-on .form-dialog-panel{border-radius:16px 16px 0 0;padding-bottom:0}
+.form-dialog.keyboard-bar-on .form-dialog-error:empty{display:none}
 /* Keyboard bar: copied from Meal Rotation v882 (.meal-editor-keyboard-bar, D17), her ask 2026-12-20 */
 .keyboard-bar{position:fixed;left:0;right:0;height:40px;box-sizing:border-box;z-index:13010;display:flex;align-items:center;justify-content:center;gap:56px;background:#f7f7f7;border-top:1px solid #ddd}
 .keyboard-bar[hidden],.keyboard-bar button[hidden]{display:none!important}

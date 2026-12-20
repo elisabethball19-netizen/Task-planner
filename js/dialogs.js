@@ -186,7 +186,7 @@ function dismissibleTip(host, el, id) {
       const panel = overlay.querySelector('.form-dialog-panel'), withBar = overlay === barFor;
       overlay.classList.toggle('keyboard-bar-on', withBar);
       if (keyboard) {
-        const pad = 8 + (withBar ? BAR : 0);
+        const pad = withBar ? BAR : 8; // with the bar, the window runs right down to it (her note 2026-12-20: no gap, nothing cut off)
         Object.assign(overlay.style, { top: vv.offsetTop + 'px', bottom: 'auto', height: vv.height + 'px', paddingTop: '8px', paddingBottom: pad + 'px' });
         if (panel) panel.style.maxHeight = (vv.height - 8 - pad) + 'px';
         const el = document.activeElement;
