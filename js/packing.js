@@ -44,7 +44,7 @@ function findPackItemByName(data, name) { const k = packNameKey(name); return k 
 // Items saved by v62-v65 with an amount 'per day' read as one per day; a v62 set number reads as just one.
 const PACK_EACH_SECTIONS = ['pack-clothes', 'pack-toiletries', 'pack-medicine'];
 const PACK_DAILY_GUESS = /\b(socks?|underwear|undies|briefs|boxers|bras?|t-?shirts?|shirts?|tops?|tees?|pants|shorts|leggings|outfits?|diapers?|onesies?)\b/i;
-function guessDaily(name) { return PACK_DAILY_GUESS.test(name || ''); }
+function guessDaily(name) { return PACK_DAILY_GUESS.test(name || '') && !/\b(bags?|pails?|covers?|hangers?)\b/i.test(name || ''); }   // 'Diaper bag' isn't daily
 function itemDaily(item) { return item ? (item.daily ?? item.amount?.per === 'day') : false; }
 // 'each', 'shared' or a person's id (a person no longer there reads as each).
 function itemWho(data, item) {
@@ -152,6 +152,22 @@ function packAfter(d, event, start, list) {
   event.done = { ...(event.done || {}) };
   if (all && !event.done[k]) { event.done[k] = todayString(); list.autoPack = true; }
   else if (!all && list.autoPack && event.done[k]) { delete event.done[k]; list.autoPack = false; }
+}
+/* Lines pasted under '## Before each trip' join the trip prep list (the same for every trip, js/calendar.js).
+   'Water plants (1 day before, 10 min)'; no brackets = the day before. A name already there is skipped. */
+let prepAdded = 0;
+function addTripPrep(d, lines) {
+  if (!Array.isArray(d.prepLists)) d.prepLists = [];
+  let rec = d.prepLists.find(x => x.kind === 'trip');
+  if (!rec) { const l = prepListFor(d, 'trip'); rec = { id: newId(), kind: 'trip', prep: l.prep.map(p => ({ ...p })), keep: [...l.keep] }; d.prepLists.push(rec); }
+  rec.prep = rec.prep.map(p => ({ ...p }));
+  for (const line of lines) {
+    const m = line.match(/^(.*?)\s*\((\d+)\s+days?\s+before(?:,\s*(\d+)\s*min)?\)\s*$/i) || line.match(/^(.*?)\s*\((same day)(?:,\s*(\d+)\s*min)?\)\s*$/i);
+    const name = (m ? m[1] : line).trim(), days = m ? (/same/i.test(m[2]) ? 0 : Math.min(90, Number(m[2]))) : 1, minutes = m && m[3] ? Math.min(600, Number(m[3])) : null;
+    if (!name || rec.prep.some(p => packNameKey(p.name) === packNameKey(name))) continue;
+    rec.prep.push({ id: newId(), name, daysBefore: days, minutes }); prepAdded++;
+  }
+  touch(rec);
 }
 // One change to one trip's list, as one Undo step.
 function packChange(label, eventId, start, fn) {
@@ -474,24 +490,28 @@ function openPackItemDialog(item, sectionId, after = null) {
       if (!item) {
         const names = (draft.names || '').split('\n').map(s => s.trim()).filter(Boolean);
         if (!names.length) throw Error('Type at least one item.');
-        let added = 0;
+        let added = 0; prepAdded = 0;
         // A pasted list can carry its own sections: a line '## Clothes' (or 'Clothes:') puts the lines under it in
         // that section, made if it isn't there yet (her Google Tasks import, 2026-12-19).
         const ok = commitChange('Add to master packing list', d => {
           ensurePackSetup(d); const before = d.packItems.length;
-          let sec = draft.sectionId, batch = [];
-          const flush = () => { if (batch.length) addPackItems(d, batch, sec); batch = []; };
+          let sec = draft.sectionId, batch = [], prep = false;
+          const flush = () => { if (batch.length) prep ? addTripPrep(d, batch) : addPackItems(d, batch, sec); batch = []; };
           for (const line of names) {
             const head = line.match(/^#+\s*(.+)$/) || line.match(/^([^:]{1,40}):$/);
             if (!head) { batch.push(line.replace(/^[-*•]\s+/, '')); continue; }
             flush();
             const name = head[1].trim(), found = d.packSections.find(x => packNameKey(x.name) === packNameKey(name));
+            // '## Before each trip' lines go on the trip prep list instead (her yes 2026-12-19 22:12).
+            prep = /^before (each|every) trip$|^before you leave$/i.test(name);
+            if (prep) continue;
             if (packNameKey(name) === 'other') sec = null;
             else if (found) sec = found.id;
             else { const made = touch({ id: newId(), name }); d.packSections.push(made); sec = made.id; }
           }
           flush(); added = d.packItems.length - before;
         });
+        if (ok && prepAdded) { const n = prepAdded; prepAdded = 0; after?.(); afterDialogClosed(() => showUndoToast(`${added === 1 ? '1 item' : `${added} items`} and ${n === 1 ? '1 prep task' : `${n} prep tasks`} added`)); return true; }
         if (!ok) return false;
         after?.(); afterDialogClosed(() => showUndoToast(added === 1 ? '1 item added' : `${added} items added`)); return true;
       }

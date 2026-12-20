@@ -28,7 +28,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await p.goto(`${base}/test.html`);
     const r = await p.evaluate(() => {
       const out = {};
-      out.guess = ['Socks', 'T-shirts', 'Underwear', 'Hiking pants', 'Tent', 'Toothbrush', 'Sunscreen'].map(guessDaily).join();
+      out.guess = ['Socks', 'T-shirts', 'Underwear', 'Hiking pants', 'Tent', 'Toothbrush', 'Diaper bag for dirty diapers'].map(guessDaily).join();
       out.legacy = [itemDaily({ amount: { per: 'day', n: 1 } }), itemDaily({ amount: { per: 'trip', n: 2 } }), itemDaily({ daily: true }), itemDaily(null)].join();
       const camp = { id: 'camp', kind: 'trip', name: 'Camping', date: '2026-12-18', endDate: '2026-12-20', repeat: 'year', done: {}, changedAt: 1 };
       out.days = tripDays(camp);
@@ -186,6 +186,12 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     const imp = await p.evaluate(() => appData.packItems.slice(-4).map(i => `${i.name}:${packSectionName(appData, i.sectionId)}`).join() + '|' + appData.packSections.map(x => x.name).join());
     ok(imp === 'Diapers:Kids & baby,Pack n play:Kids & baby,Hoodies:Clothes,Mystery thing:Other|Clothes,Toiletries,Medicine,Electronics,Documents,Gear,Kids & baby', `${T}: a pasted list with headings fills its sections, makes new ones, skips repeats (${imp})`);
+    await top().locator('[data-action=add-item][data-section=pack-clothes]').click();
+    await top().locator('[data-field=names]').fill('## Before each trip\nWater plants (1 day before, 10 min)\nTurn down the water heater (same day, 5 min)\nWithdraw money\nPack (2 days before)\n## Gear\nCamping chairs');
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(120);
+    const prep = await p.evaluate(() => prepListFor(appData, 'trip').prep.map(x => `${x.name}:${x.daysBefore}:${x.minutes}`).join());
+    ok(prep.endsWith('Pack:1:60,Water plants:1:10,Turn down the water heater:0:5,Withdraw money:1:null') && await p.evaluate(() => appData.packItems.some(i => i.name === 'Camping chairs')) && (await p.textContent('.undo-toast')).includes('3 prep tasks'), `${T}: '## Before each trip' lines join the trip prep list (days and minutes read, repeats skipped) (${prep})`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.packItems.length === 4 && appData.packSections.length === 6), `${T}: one Undo takes the whole paste back`);
     ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).first().textContent()) === 'Socks · One per day' && (await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket', `${T}: Socks is guessed as one per day, Rain jacket as just one`);
