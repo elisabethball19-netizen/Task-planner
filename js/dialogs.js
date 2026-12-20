@@ -90,12 +90,18 @@ function afterDialogClosed(fn) {
 
 /* Choice list in place of the phone's own pop-up list (Meal Rotation's meal-dialog-radio-choices):
    a dialog of radio rows; tapping a row selects it and the check carries it out (UI rule 21). */
-function openChoiceDialog({ title, choices, value, onPick }) {
+function openChoiceDialog({ title, choices, value, onPick, search = false }) {
   const dialog = openFormDialog({
     title,
     build: body => {
-      body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(c =>
-        `<label class="choice-option"><input type="radio" name="choice" value="${escapeHtml(String(c.value))}"${String(c.value) === String(value) ? ' checked' : ''}><span>${escapeHtml(c.label)}</span></label>`).join('')}</div>`;
+      // search: the app's search bar (searchLine in js/library.js) above the list; it hides choices that don't match (her ask 2026-12-20).
+      body.innerHTML = `${search ? searchLine('choice-search', '') : ''}<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(c =>
+        `<label class="choice-option"><input type="radio" name="choice" value="${escapeHtml(String(c.value))}"${String(c.value) === String(value) ? ' checked' : ''}><span>${escapeHtml(c.label)}</span></label>`).join('')}</div>${search ? '<p class="empty-note choice-none" hidden>No tasks match.</p>' : ''}`;
+      if (search) body.querySelector('[data-action-input=choice-search]').addEventListener('input', event => {
+        const q = event.target.value.trim().toLowerCase(); let shown = 0;
+        body.querySelectorAll('.choice-option').forEach(o => { const hit = !q || o.textContent.toLowerCase().includes(q); o.hidden = !hit; shown += hit; });
+        body.querySelector('.choice-none').hidden = shown > 0;
+      });
     },
     onSave: () => {
       const picked = dialog.panel.querySelector('input[name=choice]:checked'); if (!picked) return true;

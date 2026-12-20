@@ -199,6 +199,7 @@ input.preference-switch:checked::after{left:17px}
 [data-day-field]{margin-top:4px}
 .choice-list{display:flex;flex-direction:column;gap:0}
 .choice-option{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:8px 0;margin:0;font-size:calc(16px * var(--text-factor,1));overflow-wrap:anywhere}
+.choice-option[hidden]{display:none}
 .choice-option input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--sage-active)}
 .field-hint{margin:0;font-size:calc(13px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary)}
 .field-hint[hidden],.field-hint.tip-closed{display:none}

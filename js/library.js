@@ -212,7 +212,7 @@ function openLinkDialog(link, selfId, onSave, onDelete = null) {
         if (picker) {
           const list = choices();
           if (!list.length) { dialog.showError('There are no other weekly tasks to link to yet.'); return; }
-          openChoiceDialog({ title: 'Link to a task', choices: list, value: picker.dataset.value, onPick: value => {
+          openChoiceDialog({ title: 'Link to a task', choices: list, value: picker.dataset.value, search: true, onPick: value => {
             const text = list.find(c => c.value === value).label;
             picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text; picker.classList.remove('picker-empty'); picker.setAttribute('aria-label', `Linked task: ${text}`); refresh();
           } });
