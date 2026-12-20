@@ -36,7 +36,7 @@ function renderLibrary(main) {
    (Meal Rotation v872's Meal Groups search, her ask 2026-12-19). Used on Groups and All tasks. */
 function searchLine(action, value) {
   return `<div class="search-line"><input type="search" class="field-input tl-search" data-action-input="${action}" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(value)}">
-    <button type="button" class="iconbtn search-clear" title="Clear search" aria-label="Clear search">${icon('close')}</button></div>`;
+    <button type="button" class="iconbtn search-clear" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 }
 document.addEventListener('click', event => {
   const clear = event.target.closest('.search-clear'); if (!clear) return;
