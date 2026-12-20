@@ -546,3 +546,7 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .task-editor .field-head{min-height:0}
 .task-editor .field-head .cal-head-add{margin:-10px -8px -10px 0}
 .field-picker.picker-empty .field-picker-text{color:#757575}
+/* v61 O17: the date on a day card is a button (Busy day / Light day / Don't schedule anything); the kind is a quiet first line */
+button.plan-date{border:0;border-right:1px solid #56626c24;background:none;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;align-self:stretch}
+button.plan-date:active{background:#0000000a}
+.day-kind-line{margin:6px 0 2px;font-size:calc(12px * var(--text-factor,1));font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary)}

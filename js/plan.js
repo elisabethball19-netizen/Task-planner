@@ -70,12 +70,29 @@ function learnedBudget(data, weekStart) {
 
 function newEntry(fields) { return { id: newId(), partId: null, done: false, doneDate: null, doneLogId: null, prevLastDone: null, skipped: false, oneTime: false, ...fields, changedAt: Date.now() }; }
 
+/* O17 day kinds (her ask 2026-12-19): a day marked Busy day plans about half the usual, Light day about half again
+   more, Don't schedule anything none of the app's own picks (Set days, Every day and Exact date tasks stay: her
+   answer 'keep them'). Saved in settings.dayKinds = { weekly: { weekday: kind }, dates: { 'YYYY-MM-DD': kind } };
+   a date (This week only) wins over its weekday (Every week). kind: 'normal' | 'busy' | 'light' | 'off'. */
+const DAY_KINDS = [['normal', 'Normal day'], ['busy', 'Busy day'], ['light', 'Light day'], ['off', "Don't schedule anything"]];
+const DAY_WEIGHT = { normal: 1, busy: 0.5, light: 1.5, off: 0 };
+function dayKindOn(data, date) {
+  const k = data.settings?.dayKinds;
+  return k?.dates?.[date] || k?.weekly?.[weekdayOf(date)] || 'normal';
+}
+function dayWeight(data, date) { return DAY_WEIGHT[dayKindOn(data, date)] ?? 1; }
+
 /* Fills days startDay..6 of the week. keep: entries that stay as they are (done ones, scheduled one-time
    tasks); their minutes come off the budget and their tasks are not planned twice. */
 function fillWeek(data, weekStart, startDay, budget, keep = []) {
   const kept = new Set(keep.map(e => `${e.taskId}:${e.partId}`));
   const minutesOf = entry => entryMinutes(data, entry);
-  let left = budget * (7 - startDay) / 7 - keep.filter(e => !e.skipped && e.day >= startDay).reduce((n, e) => n + minutesOf(e), 0);
+  // O17: each day's share of the budget follows its kind (a busy day half, a light day one and a half, none when off).
+  const w = [0, 1, 2, 3, 4, 5, 6].map(d => dayWeight(data, addDays(weekStart, d)));
+  const offDay = d => w[d] === 0;
+  // How full a day is for its kind: the planner puts the next task on the day with the lowest score.
+  const score = d => w[d] ? load[d] / w[d] : Infinity;
+  let left = budget * w.slice(startDay).reduce((a, b) => a + b, 0) / 7 - keep.filter(e => !e.skipped && e.day >= startDay).reduce((n, e) => n + minutesOf(e), 0);
   const load = Array(7).fill(0);
   keep.forEach(e => { if (!e.skipped) load[e.day] += minutesOf(e); });
   // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
@@ -114,7 +131,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     if (c.minutes * times > left) continue;
     // O12: a turn that falls on a trip day is left out.
     // Her ask 2026-12-19: only on the weekdays the task allows (each turn moves to the nearest allowed day, never twice on one day).
-    const ok = day => !isTripDay(data, addDays(weekStart, day)) && allowedOn(c.task, weekdayOf(addDays(weekStart, day)));
+    const ok = day => !offDay(day) && !isTripDay(data, addDays(weekStart, day)) && allowedOn(c.task, weekdayOf(addDays(weekStart, day)));
     const open = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= startDay && ok(d));
     if (!open.length) continue;
     const days = times > 1
@@ -128,7 +145,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   chosen.filter(x => x.day !== null && !FIXED_KINDS.includes(x.c.task.kind)).forEach(x => { load[x.day] += x.c.minutes; });
   for (const x of floating) {
     let best = -1;
-    for (let d = startDay; d < 7; d++) if (allowedOn(x.c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || load[d] < load[best])) best = d;
+    for (let d = startDay; d < 7; d++) if (!offDay(d) && allowedOn(x.c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || score(d) < score(best))) best = d;
     if (best < 0) { x.day = -1; continue; }
     x.day = best; load[best] += x.c.minutes;
   }
@@ -162,17 +179,17 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     if (c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) {
       const near = [];
       for (const t of targetsAll(leaderDays(link.taskId), shift, leader, weekStart)) for (let d = t.day - 2; d <= t.day + 2; d++) {
-        if (!placeable(d) || (t.lead !== null && (shift < 0 ? d >= t.lead : shift > 0 ? d <= t.lead : false))) continue;
+        if (!placeable(d) || offDay(d) || (t.lead !== null && (shift < 0 ? d >= t.lead : shift > 0 ? d <= t.lead : false))) continue;
         near.push({ d, gap: Math.abs(d - t.day), lead: t.lead });
       }
       if (near.length) {
-        const best = near.sort((a, b) => load[a.d] - load[b.d] || a.gap - b.gap || a.d - b.d)[0];
+        const best = near.sort((a, b) => score(a.d) - score(b.d) || a.gap - b.gap || a.d - b.d)[0];
         chosen.push({ c, day: best.d, after: best.lead === null ? null : { taskId: link.taskId, day: best.lead, soft: true } }); left -= c.minutes; load[best.d] += c.minutes; continue;
       }
     }
     if (c.rank < RANK_FLOOR || c.minutes > left) continue;
     let best = -1;
-    for (let d = startDay; d < 7; d++) if (!isTripDay(data, addDays(weekStart, d)) && allowedOn(c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || load[d] < load[best])) best = d;
+    for (let d = startDay; d < 7; d++) if (!offDay(d) && !isTripDay(data, addDays(weekStart, d)) && allowedOn(c.task, weekdayOf(addDays(weekStart, d))) && (best < 0 || score(d) < score(best))) best = d;
     if (best < 0) continue;
     chosen.push({ c, day: best }); left -= c.minutes; load[best] += c.minutes;
   }

@@ -75,7 +75,10 @@ function dayCard(day, today) {
     return `<section class="${cls}" data-day="${day}">${head}<div class="day-tasks"><p class="past-day-line">${done.length ? `${icon('check')}${escapeHtml(done.join(', '))}` : '<span class="day-empty">—</span>'}</p></div></section>`;
   }
   const lines = entries.map(entryLine).join(''), events = calendarItemsFor(appData, date, today).filter(x => x.date === date).map(eventLine).join('');
-  return `<section class="${cls}" data-day="${day}">${head}<div class="day-tasks">${events}${lines || (events ? '' : '<p class="day-empty">Nothing planned</p>')}</div></section>`;
+  // O17: a tap on the date picks Busy day / Light day / Don't schedule anything; the kind shows as a quiet first line.
+  const kind = dayKindOn(appData, date), kindLine = kind === 'normal' ? '' : `<p class="day-kind-line">${escapeHtml(DAY_KINDS.find(k => k[0] === kind)[1])}</p>`;
+  const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new"`).replace(/<\/div>$/, '</button>');
+  return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines || (events || kindLine ? '' : '<p class="day-empty">Nothing planned</p>')}</div></section>`;
 }
 
 function renderWeek(main) {
@@ -271,6 +274,37 @@ function setNudge(value) {
   const nudge = appData.week.nudge === value ? null : value, today = todayString(); openEntry = null;
   commitChange(nudge ? (nudge === 'busy' ? 'Busy week' : 'Light week') : 'Usual week', d => { d.week = replanWeek(d, d.week, today, nudge); });
 }
+/* O17 (her ask 2026-12-19): tap a day's date to mark it. Every week (that weekday from now on) or This week only
+   (that date); the days left are then re-planned, as Busy week / Light week do. */
+function openDayKind(day) {
+  const week = appData.week, date = addDays(week.weekStart, day), wd = weekdayOf(date), today = todayString();
+  const kinds = appData.settings.dayKinds || {}, onlyDate = !!kinds.dates?.[date];
+  let repeat = onlyDate ? 'date' : 'weekly';
+  const dialog = openFormDialog({
+    title: parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }), saveLabel: 'Save day',
+    build: body => {
+      const current = dayKindOn(appData, date);
+      body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
+        `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
+        <div class="quick-choices" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', 'This week only']].map(([k, t]) =>
+          `<button type="button" class="week-nudge" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;
+      body.addEventListener('click', e => { const b = e.target.closest('[data-day-repeat]'); if (!b) return; repeat = b.dataset.dayRepeat; body.querySelectorAll('[data-day-repeat]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+    },
+    onSave: () => {
+      const kind = dialog.panel.querySelector('input[name=day-kind]:checked')?.value || 'normal';
+      const label = DAY_KINDS.find(k => k[0] === kind)[1];
+      commitChange(label, d => {
+        const k = d.settings.dayKinds = { weekly: { ...(d.settings.dayKinds?.weekly || {}) }, dates: { ...(d.settings.dayKinds?.dates || {}) } };
+        // Dates before this week are no longer needed.
+        for (const old of Object.keys(k.dates)) if (old < d.week.weekStart) delete k.dates[old];
+        if (repeat === 'weekly') { delete k.dates[date]; if (kind === 'normal') delete k.weekly[wd]; else k.weekly[wd] = kind; }
+        else k.dates[date] = kind;
+        d.week = replanWeek(d, d.week, today);
+      });
+      openEntry = null;
+    }
+  });
+}
 function replan() {
   const today = todayString(); openEntry = null;
   if (commitChange('Re-plan', d => { d.week = replanWeek(d, d.week, today); })) showUndoToast('Days left re-planned');
@@ -393,6 +427,7 @@ function handleWeekClick(event) {
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;
     case 'replan': replan(); break;
+    case 'day-kind': openDayKind(Number(button.dataset.day)); break;
     case 'plan-ahead': openPlanAhead(); break;
     case 'edit-daily': { const t = findTask(button.dataset.taskId); if (t) openTaskDialog(t); break; }
     case 'add-daily': openTaskDialog(null, null, { kind: 'always', every: 1, unit: 'day' }); break;
