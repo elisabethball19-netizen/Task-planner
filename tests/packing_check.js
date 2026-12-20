@@ -181,7 +181,14 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-field=names]').fill('Socks\nT-shirts\n\nRain jacket');
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await top().locator('.prep-line[data-item-id]').count() === 4, `${T}: several items added at once, one per line`);
-    ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).textContent()) === 'Socks · One per day' && (await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket', `${T}: Socks is guessed as one per day, Rain jacket as just one`);
+    await top().locator('[data-action=add-item][data-section=pack-clothes]').click();
+    await top().locator('[data-field=names]').fill('## Kids & baby\nDiapers\n- Pack n play\n\nClothes:\nsocks\nHoodies\n# Other\nMystery thing');
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    const imp = await p.evaluate(() => appData.packItems.slice(-4).map(i => `${i.name}:${packSectionName(appData, i.sectionId)}`).join() + '|' + appData.packSections.map(x => x.name).join());
+    ok(imp === 'Diapers:Kids & baby,Pack n play:Kids & baby,Hoodies:Clothes,Mystery thing:Other|Clothes,Toiletries,Medicine,Electronics,Documents,Gear,Kids & baby', `${T}: a pasted list with headings fills its sections, makes new ones, skips repeats (${imp})`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.packItems.length === 4 && appData.packSections.length === 6), `${T}: one Undo takes the whole paste back`);
+    ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).first().textContent()) === 'Socks · One per day' && (await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket', `${T}: Socks is guessed as one per day, Rain jacket as just one`);
     await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).click();
     ok(await top().locator('[data-daily=true]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-who][disabled]').count() === 3 && await top().locator('[data-field=n]').count() === 0, `${T}: the item window has Just one / One per day (no number boxes); Who is it for is muted with no family yet`);
     await p.screenshot({ path: `${shots}/${T}-o6-edit-item-360.png` });

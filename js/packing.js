@@ -475,7 +475,23 @@ function openPackItemDialog(item, sectionId, after = null) {
         const names = (draft.names || '').split('\n').map(s => s.trim()).filter(Boolean);
         if (!names.length) throw Error('Type at least one item.');
         let added = 0;
-        const ok = commitChange('Add to master packing list', d => { ensurePackSetup(d); const before = d.packItems.length; addPackItems(d, names, draft.sectionId); added = d.packItems.length - before; });
+        // A pasted list can carry its own sections: a line '## Clothes' (or 'Clothes:') puts the lines under it in
+        // that section, made if it isn't there yet (her Google Tasks import, 2026-12-19).
+        const ok = commitChange('Add to master packing list', d => {
+          ensurePackSetup(d); const before = d.packItems.length;
+          let sec = draft.sectionId, batch = [];
+          const flush = () => { if (batch.length) addPackItems(d, batch, sec); batch = []; };
+          for (const line of names) {
+            const head = line.match(/^#+\s*(.+)$/) || line.match(/^([^:]{1,40}):$/);
+            if (!head) { batch.push(line.replace(/^[-*•]\s+/, '')); continue; }
+            flush();
+            const name = head[1].trim(), found = d.packSections.find(x => packNameKey(x.name) === packNameKey(name));
+            if (packNameKey(name) === 'other') sec = null;
+            else if (found) sec = found.id;
+            else { const made = touch({ id: newId(), name }); d.packSections.push(made); sec = made.id; }
+          }
+          flush(); added = d.packItems.length - before;
+        });
         if (!ok) return false;
         after?.(); afterDialogClosed(() => showUndoToast(added === 1 ? '1 item added' : `${added} items added`)); return true;
       }
