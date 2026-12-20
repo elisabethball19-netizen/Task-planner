@@ -45,7 +45,6 @@ function planCandidates(data, weekStart, startDay) {
   const out = [];
   for (const task of data.tasks) {
     if (task.paused || !isWeeklyGroup(groups.get(task.groupId)) || isEveryDayTask(task) || !taskActiveIn(task, months)) continue;
-    if (!task.lastDone && task.dueDate && task.dueDate >= weekStart) continue; // a repeating Quick add task waits for its first time (placed below)
     const pieces = task.parts.length ? task.parts.map(p => ({ partId: p.id, lastDone: p.lastDone, minutes: partMinutes(task, p) }))
       : [{ partId: null, lastDone: task.lastDone, minutes: task.minutes }];
     for (const piece of pieces) out.push({ task, ...piece, rank: rankOn(task, piece.lastDone, lastDay) });
@@ -197,12 +196,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   // Quick add one-time tasks with a date in this week go on that day (her ask 2026-12-19).
   const planned = new Set(keep.map(e => e.taskId));
   for (const t of data.tasks) {
-    // Repeating ones (Quick add's Repeats switch, 2026-12-20) go on their first day too, then follow their rhythm.
-    if (t.paused || !t.dueDate || t.lastDone || planned.has(t.id)) continue;
-    const weeklyTask = isWeeklyGroup(data.groups.find(g => g.id === t.groupId));
-    if (weeklyTask && t.kind !== 'turn') continue;
+    if (t.paused || !t.dueDate || t.lastDone || planned.has(t.id) || isWeeklyGroup(data.groups.find(g => g.id === t.groupId))) continue;
     const day = daysBetween(weekStart, t.dueDate);
-    if (day >= startDay && day <= 6) chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: !weeklyTask });
+    if (day >= startDay && day <= 6) chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: true });
   }
   const made = chosen.filter(x => x.day !== -1).map(x => ({ x, e: newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: !!x.oneTime }) }));
   // A linked task sits just after its main task in the list (so it shows right below it on the day card); a

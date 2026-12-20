@@ -387,8 +387,8 @@ function handleTaskListInput(event) {
    day's card; a later date is planned when that week comes (task.dueDate). */
 function openQuickAdd() {
   const today = todayString(), others = appData.groups.filter(g => !isWeeklyGroup(g)), weekly = appData.groups.filter(isWeeklyGroup);
-  // repeat (her ask 2026-12-20): the switch makes it a Roughly task on a rhythm in a weekly group; When is then its first time.
-  const draft = { when: 'today', date: today, groupId: others[0]?.id || null, weeklyId: weekly[0]?.id || null, mode: 'task', repeat: false, every: '1', unit: 'week' };
+  // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
+  const draft = { when: 'today', date: today, groupId: others[0]?.id || null, mode: 'task' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   const trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
@@ -399,7 +399,6 @@ function openQuickAdd() {
     build: body => {
       const draw = () => {
         const name = body.querySelector('[data-field=name]')?.value ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? String(DEFAULT_MINUTES);
-        draft.every = body.querySelector('[data-field=every]')?.value ?? draft.every;
         // Task / Packing list as folder tabs like the Tasks page (her ask 2026-12-20); only while a trip is coming up.
         const modes = trips.length ? `<div class="library-tabs" role="tablist">${[['task', 'Task'], ['pack', 'Packing list']].map(([k, t]) => `<button type="button" class="library-tab" role="tab" data-mode="${k}" aria-selected="${draft.mode === k}">${t}</button>`).join('')}</div>` : '';
         if (draft.mode === 'pack') {
@@ -409,13 +408,10 @@ function openQuickAdd() {
             <div class="field" data-pack-section${known ? ' hidden' : ''}><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
           return;
         }
-        const groups = draft.repeat ? weekly : others, groupId = draft.repeat ? draft.weeklyId : draft.groupId;
+        const groups = others, groupId = draft.groupId;
         body.innerHTML = modes + `<input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="What needs doing?" value="${escapeHtml(name)}">
-          <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="repeat"${draft.repeat ? ' checked' : ''}><span>Repeats</span></label>
-          ${draft.repeat ? `<div class="field"><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span>
-            <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${escapeHtml(draft.every)}">
-            ${pickerButton('unit', draft.unit, draft.unit + 's', 'Days, weeks, months or years')}</div></div>` : ''}
-          <div class="field"><span class="field-label">${draft.repeat ? 'First time' : 'When'}</span><div class="choice-list" role="radiogroup" aria-label="When">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', whenText()], ['none', draft.repeat ? 'No date, the app picks a day' : 'No date']].map(([k, t]) =>
+          <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="repeat"><span>Repeats</span></label>
+          <div class="field"><span class="field-label">When</span><div class="choice-list" role="radiogroup" aria-label="When">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', whenText()], ['none', 'No date']].map(([k, t]) =>
             `<label class="choice-option"><input type="radio" name="quick-when" data-when="${k}" value="${k}"${draft.when === k ? ' checked' : ''}><span>${escapeHtml(t)}</span></label>`).join('')}</div></div>
           <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
           ${groups.length > 1 ? `<div class="field"><span class="field-label">Group</span>${pickerButton('group', groupId, findGroup(groupId)?.name || '', 'Group')}</div>` : ''}`;
@@ -425,17 +421,25 @@ function openQuickAdd() {
         if (row) row.hidden = !!findPackItemByName(appData, e.target.value);
       });
       body.addEventListener('click', e => {
-        const rp = e.target.closest('[data-field=repeat]'), un = e.target.closest('[data-field=unit]');
-        if (rp) { draft.repeat = rp.checked; draw(); return; }
-        if (un) { openChoiceDialog({ title: 'How often', choices: UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), value: draft.unit, onPick: v => { draft.unit = v; draw(); } }); return; }
+        const rp = e.target.closest('[data-field=repeat]');
+        if (rp) {
+          const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
+          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}) };
+          dialog.close(); afterDialogClosed(() => openTaskDialog(null, weekly[0]?.id || null, preset)); return;
+        }
         const w = e.target.closest('[data-when]'), g = e.target.closest('[data-field=group]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
-        if (m) { draft.mode = m.dataset.mode; draw(); return; }
+        // The window keeps its height when switching tabs (her note 2026-12-20: no jumping smaller).
+        if (m) {
+          const panel = body.closest('.form-dialog-panel'), h = Math.max(panel.offsetHeight, Number(panel.dataset.keepHeight) || 0);
+          panel.dataset.keepHeight = h; panel.style.minHeight = `min(${h}px, 100%)`; body.style.flex = '1 1 auto';
+          draft.mode = m.dataset.mode; draw(); return;
+        }
         if (tr) { const [id, start] = tr.dataset.trip.split('|'); draft.trip = trips.find(x => x.event.id === id && x.start === start) || draft.trip; draw(); return; }
         if (sec) { openChoiceDialog({ title: 'Section', choices: [...packSections(appData).map(x => ({ value: x.id, label: x.name })), { value: '', label: 'Other' }], value: draft.sectionId || '', onPick: v => { draft.sectionId = v || null; draw(); } }); return; }
         if (w) {
           if (w.dataset.when === 'date') { e.preventDefault(); openDatePicker(draft.when === 'date' ? draft.date : addDays(today, 2), picked => { draft.when = 'date'; draft.date = picked; draw(); }); return; }
           draft.when = w.dataset.when; draw();
-        } else if (g) { const key = draft.repeat ? 'weeklyId' : 'groupId'; openChoiceDialog({ title: 'Group', choices: (draft.repeat ? weekly : others).map(x => ({ value: x.id, label: x.name })), value: draft[key], onPick: v => { draft[key] = v; draw(); } }); }
+        } else if (g) openChoiceDialog({ title: 'Group', choices: others.map(x => ({ value: x.id, label: x.name })), value: draft.groupId, onPick: v => { draft.groupId = v; draw(); } });
       });
       draw();
     },
@@ -451,21 +455,19 @@ function openQuickAdd() {
       const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = Number(dialog.panel.querySelector('[data-field=minutes]').value);
       if (!name) throw Error('Give the task a name.');
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error('How long must be from 1 to 600 minutes.');
-      const every = Number(dialog.panel.querySelector('[data-field=every]')?.value);
-      if (draft.repeat && (!Number.isInteger(every) || every < 1 || every > 999)) throw Error('How often must be a whole number from 1 to 999.');
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
       let label = '';
       const ok = commitChange('Quick add', d => {
-        let groupId = draft.repeat ? draft.weeklyId : draft.groupId;
-        if (!groupId || !d.groups.some(g => g.id === groupId)) { const g = draft.repeat ? makeGroup('Household') : makeGroup('One-time tasks', false); d.groups.push(g); groupId = g.id; }
-        const task = makeTask({ groupId, name, minutes, dueDate, ...(draft.repeat ? { every, unit: draft.unit } : {}) });
+        let groupId = draft.groupId;
+        if (!groupId || !d.groups.some(g => g.id === groupId)) { const g = makeGroup('One-time tasks', false); d.groups.push(g); groupId = g.id; }
+        const task = makeTask({ groupId, name, minutes, dueDate });
         d.tasks.push(task); d.settings.setupDone = true;
         if (dueDate) {
           ensureWeek(d, today);
           const day = daysBetween(d.week.weekStart, dueDate);
-          if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: !draft.repeat }));
+          if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));
         }
-        label = !dueDate ? (draft.repeat ? `added to ${d.groups.find(g => g.id === groupId).name}` : 'added to One-time tasks') : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
+        label = !dueDate ? 'added to One-time tasks' : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
       });
       if (ok) afterDialogClosed(() => showUndoToast(`${name}: ${label}`));
       return ok;

@@ -246,20 +246,13 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
     const later = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Renew passports'); const w = makeWeekPlan(appData, '2027-01-04'); return [appData.week.entries.some(e => e.taskId === t.id), w.entries.filter(e => e.taskId === t.id).map(e => e.day + ':' + e.oneTime).join()]; });
     ok(later[0] === false && later[1] === '2:true', `${T}: a later date isn't on this week, and lands on its day when that week is planned (${later})`);
-    // Repeats switch (2026-12-20): a Roughly task on a rhythm in a weekly group, first time on the picked date
-    await p.click('#quickAdd'); await top().locator('[data-field=name]').fill('Descale the kettle');
-    ok(await top().locator('[data-field=every]').count() === 0, `${T}: How often hides while Repeats is off`);
-    await top().locator('.switch-option', { hasText: 'Repeats' }).click(); await p.waitForTimeout(40);
-    ok(await top().locator('[data-field=every]').isVisible() && (await top().textContent()).includes('First time'), `${T}: Repeats shows How often and First time`);
-    await top().locator('[data-field=every]').fill('2'); await top().locator('[data-field=name]').fill('Descale the kettle');
-    await top().locator('[data-when=date]').click(); await top().locator('[data-cal=next]').click(); await top().locator('.cal-day[data-date="2027-01-06"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
-    ok(await top().locator('[data-field=every]').inputValue() === '2' && await top().locator('[data-field=repeat]').isChecked(), `${T}: the switch and How often survive picking a date`);
-    await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
-    const rep = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Descale the kettle'), g = appData.groups.find(x => x.id === t.groupId);
-      const early = makeWeekPlan(appData, '2026-12-28').entries.some(e => e.taskId === t.id), w = makeWeekPlan(appData, '2027-01-04').entries.filter(e => e.taskId === t.id).map(e => e.day + ':' + e.oneTime).join();
-      return `${isWeeklyGroup(g)}/${t.kind}/${t.every}${t.unit}/${early}/${w}`; });
-    ok(rep === 'true/turn/2week/false/2:false', `${T}: a repeating quick task waits for its first day, then is a normal weekly task (${rep})`);
-    await p.click('#undo'); await p.waitForTimeout(80);
+    // Repeats switch (2026-12-20): opens the full New task window with the name and minutes carried over
+    await p.click('#quickAdd'); await top().locator('[data-field=name]').fill('Descale the kettle'); await top().locator('[data-field=minutes]').fill('20');
+    await top().locator('.switch-option', { hasText: 'Repeats' }).click(); await p.waitForTimeout(150);
+    const full = await p.evaluate(() => { const d = [...document.querySelectorAll('.form-dialog')]; const t = d[d.length - 1]; return `${d.length}/${t.getAttribute('aria-label')}/${t.querySelector('[data-field=name]').value}/${t.querySelector('[data-field=minutes]').value}/${!!t.querySelector('[data-sched-mode]')}`; });
+    ok(full === '1/New task/Descale the kettle/20/true', `${T}: Repeats swaps Quick add for the full New task window (${full})`);
+    await p.goBack(); await p.waitForTimeout(120);
+    ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(() => !appData.tasks.some(x => x.name === 'Descale the kettle')), `${T}: Back from it adds nothing`);
     await p.click('[data-tab=all]').catch(() => {});
     // Bar goes away on other screens
     await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]'); await row('Change towels').locator('.tl-check').check();

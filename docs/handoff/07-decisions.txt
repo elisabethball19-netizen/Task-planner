@@ -73,3 +73,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-20 Packing gets its own front door (v77): a suitcase button in the top bar opens Packing (master list, then trips coming up). WHY: she couldn't find the master list or a trip's list behind Plan ahead > trip > Packing; picked over a Tasks tab or a fifth bottom button.
 2026-12-20 Links stay on Roughly tasks only (Set days / Every day tasks get none). WHY: her "roughly is okay" after I explained fixed-day tasks have no day to pick.
 2026-12-20 Quick add: Task / Packing list as tabs, When as radio buttons, a Repeats switch for a task on a rhythm (S37, v78). WHY: her notes on the v77 popup.
+2026-12-20 Quick add Repeats switch opens the full New task window instead of short repeat fields; Packing list tab keeps the window's height (v79). WHY: her notes on v78.
