@@ -38,9 +38,9 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   const error = document.createElement('p'); error.className = 'form-dialog-error'; error.setAttribute('role', 'status');
   const actions = document.createElement('div'); actions.className = 'form-dialog-actions';
   const iconButton = (name, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'iconbtn'; b.title = text; b.setAttribute('aria-label', text); b.innerHTML = icon(name); return b; };
-  const save = iconButton('check', saveLabel); if (!noSave) actions.append(save);
+  const save = iconButton('check', saveLabel); save.dataset.dialogAct = 'save'; if (!noSave) actions.append(save);
   let remove = null; if (onDelete) { remove = iconButton('trash', deleteLabel); actions.append(remove); }
-  const cancel = iconButton('close', 'Cancel'); actions.append(cancel);
+  const cancel = iconButton('close', 'Cancel'); cancel.dataset.dialogAct = 'cancel'; actions.append(cancel);
   if (sheet) {
     overlay.classList.add('bottom-sheet');
     const handle = document.createElement('div'); handle.className = 'sheet-handle'; handle.setAttribute('aria-hidden', 'true');
@@ -153,13 +153,38 @@ function dismissibleTip(host, el, id) {
    recipe import pop-up (import-export.js, v739): fit the overlay to the visible area while the keyboard is up. */
 (() => {
   const vv = window.visualViewport; if (!vv) return;
+  /* Keyboard bar, copied from Meal Rotation v882 (D17, ui.js .meal-editor-keyboard-bar): while the keyboard is up, the top
+     window's check / X row gives way to a slim bar just above the keyboard with a small check and X that press the real
+     ones (her ask 2026-12-20). The trash waits until the keyboard closes, as in Meal Rotation. */
+  const BAR = 40;
+  const bar = document.createElement('div'); bar.className = 'keyboard-bar'; bar.hidden = true;
+  bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Save or cancel');
+  for (const [act, label, path] of [['save', 'Save', 'M5 12l4 4L19 6'], ['cancel', 'Cancel', 'M18 6 6 18M6 6l12 12']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.barAct = act; b.setAttribute('aria-label', label);
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+    b.addEventListener('pointerdown', e => e.preventDefault()); // keeps the field focused until the tap lands
+    b.onclick = () => {
+      const real = bar._overlay?.querySelector(`.form-dialog-actions [data-dialog-act=${act}]`); if (!real) return;
+      if (bar._overlay.contains(document.activeElement)) document.activeElement.blur();
+      real.click();
+    };
+    bar.append(b);
+  }
   const fit = () => {
     const keyboard = innerHeight - vv.height > 120;
-    document.querySelectorAll('.form-dialog').forEach(overlay => {
-      const panel = overlay.querySelector('.form-dialog-panel');
+    const overlays = [...document.querySelectorAll('.form-dialog')];
+    const top = overlays[overlays.length - 1];
+    const barFor = keyboard && top && !top.classList.contains('bottom-sheet') && top.querySelector('.form-dialog-actions [data-dialog-act]') ? top : null;
+    if (!bar.isConnected) document.body.append(bar);
+    bar._overlay = barFor; bar.hidden = !barFor;
+    if (barFor) { bar.style.top = (vv.offsetTop + vv.height - BAR) + 'px'; bar.querySelector('[data-bar-act=save]').hidden = !barFor.querySelector('[data-dialog-act=save]'); }
+    overlays.forEach(overlay => {
+      const panel = overlay.querySelector('.form-dialog-panel'), withBar = overlay === barFor;
+      overlay.classList.toggle('keyboard-bar-on', withBar);
       if (keyboard) {
-        Object.assign(overlay.style, { top: vv.offsetTop + 'px', bottom: 'auto', height: vv.height + 'px', paddingTop: '8px', paddingBottom: '8px' });
-        if (panel) panel.style.maxHeight = (vv.height - 16) + 'px';
+        const pad = 8 + (withBar ? BAR : 0);
+        Object.assign(overlay.style, { top: vv.offsetTop + 'px', bottom: 'auto', height: vv.height + 'px', paddingTop: '8px', paddingBottom: pad + 'px' });
+        if (panel) panel.style.maxHeight = (vv.height - 8 - pad) + 'px';
         const el = document.activeElement;
         if (el && overlay.contains(el) && /^(TEXTAREA|INPUT)$/.test(el.tagName)) setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 50);
       } else {
@@ -170,4 +195,5 @@ function dismissibleTip(host, el, id) {
   };
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
   document.addEventListener('focusin', () => setTimeout(fit, 300));
+  new MutationObserver(() => { if (!bar.hidden) fit(); }).observe(document.body, { childList: true }); // a window opened or closed with the keyboard up
 })();

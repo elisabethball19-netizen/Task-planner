@@ -65,3 +65,4 @@ RULES
 55. A choice made of a few kinds is one-tap buttons plus a plain sentence saying what will happen, showing only the fields that kind needs; nothing asks a question it doesn't need. [her pick 2026-12-19, D15]
 56. Lists of small items inside an editor (steps, links, prep tasks) follow Meal Rotation's To-dos: a + on the heading's right, one plain line per item ('name · detail'), a tap opens a small Add/Edit window; no inline text boxes or X buttons per row. (Her note 2026-12-19.)
 57. Section headings inside the Edit task window match Meal Rotation's recipe editor headings (17px, weight 600, #242424). (Her note 2026-12-19.)
+58. With the keyboard up, a window's check / X row becomes the slim bar just above the keyboard, as in Meal Rotation's Edit recipe (40px, #f7f7f7, small 20px icons). Source: her note 2026-12-20, S36.

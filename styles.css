@@ -147,6 +147,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .form-dialog-error{margin:0;color:#a33;font-size:calc(13px * var(--text-factor,1))}
 .form-dialog-error:empty{display:none}
 .form-dialog-actions{flex-shrink:0;display:flex;align-items:center;justify-content:space-evenly;gap:16px;padding-top:8px;border-top:1px solid #e3e5e8}
+.form-dialog.keyboard-bar-on .form-dialog-actions{display:none}
+/* Keyboard bar: copied from Meal Rotation v882 (.meal-editor-keyboard-bar, D17), her ask 2026-12-20 */
+.keyboard-bar{position:fixed;left:0;right:0;height:40px;box-sizing:border-box;z-index:13010;display:flex;align-items:center;justify-content:center;gap:56px;background:#f7f7f7;border-top:1px solid #ddd}
+.keyboard-bar[hidden],.keyboard-bar button[hidden]{display:none!important}
+.keyboard-bar button{width:56px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:transparent;color:#242424}
 .form-dialog-actions .iconbtn{width:44px;height:44px;padding:6px;color:#444}
 .dialog-subtitle{margin:-4px 0 0;font-size:calc(16px * var(--text-factor,1));overflow-wrap:anywhere}
 .field{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;border:0;min-width:0}
