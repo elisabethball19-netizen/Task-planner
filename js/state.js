@@ -10,7 +10,7 @@ const UNDO_LIMIT = 50;
 function emptyData() {
   // week: this week's plan (js/plan.js); doneLog: every finished task or step, for learning her time;
   // weekHistory: one line per finished week ({ weekStart, budget, allDone }).
-  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], events: [], prepLists: [], todoLists: [], packSections: [], packItems: [], tripTypes: [], settings: {}, week: null, doneLog: [], weekHistory: [], changedAt: 0 };
+  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], events: [], prepLists: [], todoLists: [], packSections: [], packItems: [], tripTypes: [], settings: {}, week: null, doneLog: [], weekHistory: [], timer: null, changedAt: 0 };
 }
 
 function newId() {
@@ -51,6 +51,7 @@ function normalizeData(data) {
   if (!Array.isArray(out.doneLog)) out.doneLog = [];
   if (!Array.isArray(out.weekHistory)) out.weekHistory = [];
   if (out.week === undefined) out.week = null;
+  if (out.timer === undefined) out.timer = null;   // O7 js/timer.js
   // D14 (2026-12-19): set-day tasks now come every week on their days. An older set-day task with a longer rhythm
   // (every 2 weeks on Monday) becomes Schedule intervals from its next turn on that weekday (same result each load).
   out.tasks = out.tasks.map(t => {

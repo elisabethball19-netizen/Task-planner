@@ -74,7 +74,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const name = (await p.locator('.days-card[data-day="2"] .days-planned .days-task-name').allTextContents())[0];
     const row = p.locator(`.days-card[data-day="2"] .days-task:has(.days-task-name:text-is("${name}"))`);
     await row.locator('[data-action=toggle-line]').click();
-    ok((await p.locator('.days-task-actions .task-action span').allTextContents()).join('|') === 'Done earlier|Reschedule|Not this week|Edit task', `${T}: Today's task menu offers Done earlier and Edit task`);
+    ok((await p.locator('.days-task-actions .task-action span').allTextContents()).join('|') === 'Start timer|Done earlier|Reschedule|Not this week|Edit task', `${T}: Today's task menu offers Start timer, Done earlier and Edit task`);
     const iconTop = await p.evaluate(() => [...document.querySelectorAll('.days-task-actions .task-action')].map(b => Math.round(b.querySelector('svg').getBoundingClientRect().top - b.querySelector('span').getBoundingClientRect().top)));
     ok(iconTop.every(d => Math.abs(d) <= 2), `${T}: action icons sit level with the first line of their label (${iconTop})`);
     await p.screenshot({ path: `${shots}/${T}-o5-menu-360.png` });

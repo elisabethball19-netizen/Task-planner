@@ -24,7 +24,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v65';
+const APP_VERSION = 'v67';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -117,6 +117,7 @@ function renderView() {
   }
   main.dataset.view = view.id;
   renderSelectionBar();   // the All tasks selection bar shows only on that tab
+  if (typeof renderTimerBar === 'function') renderTimerBar();   // O7: the running timer's bar, on every page
 }
 
 function showView(id, { push = true } = {}) {

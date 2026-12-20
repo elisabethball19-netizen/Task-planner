@@ -38,6 +38,8 @@ function searchLine(action, value) {
   return `<div class="search-line"><input type="search" class="field-input tl-search" data-action-input="${action}" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(value)}">
     <button type="button" class="iconbtn search-clear" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 }
+// Keeps the box focused on press, so the X isn't hidden (by the blur) before the tap lands.
+document.addEventListener('pointerdown', event => { if (event.target.closest('.search-clear')) event.preventDefault(); });
 document.addEventListener('click', event => {
   const clear = event.target.closest('.search-clear'); if (!clear) return;
   const input = clear.parentElement.querySelector('input');
@@ -309,7 +311,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         const minutesBox = body.querySelector('[data-field=minutes]'), allTimed = draft.parts.length && draft.parts.every(p => p.minutes !== null);
         if (allTimed) minutesBox.value = draft.parts.reduce((sum, p) => sum + p.minutes, 0) || '';
         minutesBox.readOnly = !!allTimed;
-        body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : draft.parts.length ? '(whole task)' : '';
+        const typed = Number(minutesBox.value), timed = draft.timedRuns?.length && typed === task?.minutes;
+        // O7: minutes kept up by the timer say so until she types her own number.
+        body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : timed ? '(from your timer)' : draft.parts.length ? '(whole task)' : '';
         body.querySelector('[data-steps-hint]').hidden = draft.parts.length > 0;
         // Tasks in other groups are one-time: no rhythm, day or months.
         const weekly = isWeeklyGroup(findGroup(body.querySelector('[data-field=group]').dataset.value));
@@ -376,7 +380,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         }
       });
       body.addEventListener('change', refresh);
-      body.addEventListener('input', event => { if (event.target.matches('[data-field=every]')) refresh(); });
+      body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes]')) refresh(); });
       renderParts();
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-steps-hint]'), 'task-steps');
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
@@ -386,6 +390,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         draft.every = Number(body.querySelector('[data-field=every]').value);
         draft.unit = body.querySelector('[data-field=unit]').dataset.value;
         draft.minutes = Number(body.querySelector('[data-field=minutes]').value);
+        if (draft.timedRuns && draft.minutes !== task?.minutes) delete draft.timedRuns; // her own number starts the average over
         const weeklyGroup = isWeeklyGroup(findGroup(draft.groupId)), m0 = mode();
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
         const m = months(); draft.months = m.length === 12 ? [] : m;

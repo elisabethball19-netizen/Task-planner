@@ -37,6 +37,7 @@ const ICONS = {
   edit: '<path d="M4 20h16M6 16l10-10 3 3-10 10-4 1z"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5M12 2.5V5"/>',   // O7 stopwatch, drawn in the same 24px stroke style
   resume: '<path d="M8 5v14l11-7z"/>',
   chevronUp: '<path d="m6 15 6-6 6 6"/>',
   move: '<path d="M5 12h14m-6-6 6 6-6 6"/>',

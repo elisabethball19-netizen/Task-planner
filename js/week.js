@@ -37,7 +37,7 @@ function entryLine(entry) {
       <span class="plan-task-group">${escapeHtml([group?.name || '', displaySetting('showMinutes') ? `${entryMinutes(appData, entry)} min` : ''].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], ...ENTRY_ACTIONS])}</div>`;
+  if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
 // O11: a reminder or busy day on This Week's card; a tap opens it in the Plan ahead editor.
@@ -62,10 +62,11 @@ function entryMeta(entry, task) {
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task']];
 function actionButtons(list, onlyEdit = false) {
   // A done task's menu still opens; everything but Edit task is muted (her note 2026-12-19, S27).
-  return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${onlyEdit && action !== 'edit-entry' ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
+  return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${(onlyEdit && action !== 'edit-entry') || (action === 'timer' && appData.timer) ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
 function entryActions() { return actionButtons(ENTRY_ACTIONS); }
-const TODAY_ACTIONS = [['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS];
+const TIMER_ACTION = ['timer', 'timer', 'Start timer'];   // O7 js/timer.js
+const TODAY_ACTIONS = [TIMER_ACTION, ['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS];
 
 function dayCard(day, today) {
   const date = addDays(appData.week.weekStart, day), todayIdx = todayIndex(today);
@@ -427,6 +428,7 @@ function handleWeekClick(event) {
     case 'pocket': openPocket(); break;
     case 'skip': entrySkip(id); break;
     case 'done': entryDone(id); break;
+    case 'timer': startTimer(id); break;
     case 'edit-entry': { const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
     case 'not-done': entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
