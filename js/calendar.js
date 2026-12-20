@@ -240,7 +240,7 @@ function openPlanAhead(start = todayString()) {
     body.querySelector('[data-coming]').innerHTML = coming.length ? `<p class="days-group-label">Coming up</p>${coming.map(x => row(x.event, x.date, true)).join('')}` : '';
   };
   const dialog = openFormDialog({
-    title: 'Plan ahead', noSave: true,
+    title: 'Plan ahead', noSave: true, refresh: () => draw(),
     build: b => {
       body = b;
       b.innerHTML = '<div class="cal-month" data-month></div><div class="cal-section" data-day-plans></div><div class="cal-section" data-coming></div>';

@@ -135,7 +135,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(r.famTick === 'Socks:1/7|Socks:1/3', `ticks are per person; Everyone counts full bags (${r.famTick})`);
     ok(r.groupFill === 'Socks:3/3' && r.groupEmpty === 'Socks:0/3', `an Everyone tap fills every bag, a second empties them (${r.groupFill}, ${r.groupEmpty})`);
     ok(r.notGoing === 'Socks:0/2,Bug spray:1/1,Tent:0/1', `only the people going get bags; the bunny stays home (${r.notGoing})`);
-    ok(r.forgot === 'each|p0,p1', `removing a person: their own items become Each person, trips drop them (${r.forgot})`);
+    ok(r.forgot === '|p0,p1', `removing a person: an item just for them becomes shared, trips drop them (${r.forgot})`);
     ok(r.lastYear === 3, 'last year’s list stays as it was');
     ok(r.deleted, 'deleting a master item keeps it by name on trip lists (under Other) and drops it from the kind');
     ok(r.undone, 'Undo takes every packing change back, starter sections included');
@@ -196,7 +196,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await p.evaluate(() => appData.packItems.length === 4 && appData.packSections.length === 6), `${T}: one Undo takes the whole paste back`);
     ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).first().textContent()) === 'Socks · One per day' && (await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket', `${T}: Socks is guessed as one per day, Rain jacket as just one`);
     await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).click();
-    ok(await top().locator('[data-daily=true]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-who][disabled]').count() === 3 && await top().locator('[data-field=n]').count() === 0, `${T}: the item window has Just one / One per day (no number boxes); Who is it for is muted with no family yet`);
+    ok(await top().locator('[data-daily=true]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-who-person]').count() === 0 && (await top().locator('.cal-none', { hasText: 'Settings > People' }).count()) === 1 && await top().locator('[data-field=n]').count() === 0, `${T}: the item window has Just one / One per day (no number boxes); Who is it for points to Settings > People with no family yet`);
     await p.screenshot({ path: `${shots}/${T}-o6-edit-item-360.png` });
     await top().locator('.form-dialog-actions [aria-label=Cancel]').click(); await p.waitForTimeout(80);
     await p.screenshot({ path: `${shots}/${T}-o6-master-360.png`, fullPage: true });
@@ -297,6 +297,16 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(60);
     await p.screenshot({ path: `${shots}/${T}-o6-settings-people-360.png` });
     await p.click('#settingsDone'); await p.waitForTimeout(60);
+    // A pasted line can say who it's for, and pasting again updates items already there (v72)
+    await p.evaluate(() => openMasterPackList()); await p.waitForTimeout(80);
+    await top().locator('[data-action=add-item]').first().click();
+    await top().locator('[data-field=names]').fill('## Clothes\nSocks [everyone]\nRain jacket [shared]\nSun hat [Alexandra]\nMystery hat [nobody we know]');
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(100);
+    const tags = await p.evaluate(() => ['Socks', 'Rain jacket', 'Sun hat', 'Mystery hat'].map(n => whoText(appData, findPackItemByName(appData, n))).join());
+    ok(tags === 'Everyone,Shared,Alexandra Rose,Shared' && (await p.textContent('.undo-toast')).includes('2 items added, 1 item updated'), `${T}: [everyone] / [shared] / [a first name] on pasted lines set who; a name not in People changes nothing (${tags})`);
+    await p.evaluate(() => { undoChange(); }); await p.waitForTimeout(60);
+    await p.goBack(); await p.waitForTimeout(60);
+    await p.evaluate(() => commitChange('t', d => { touch(Object.assign(d.packItems.find(i => i.name === 'Socks'), { who: 'each' })); })); 
     await p.evaluate(() => openPackingList('trip1')); await p.waitForTimeout(150);
     if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
     ok((await top().locator('.pack-going').textContent()) === 'Who’s going: Everyone' && await top().locator('[data-pack-view]').count() === 5, `${T}: the list shows Who's going and Everyone / 3 names / Shared`);
@@ -305,7 +315,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-pack-view]', { hasText: 'Alexandra Rose' }).click();
     ok(await top().locator('[data-pack-view][aria-pressed=true]').textContent() === 'Alexandra Rose' && (await sock().locator('.pack-count').textContent()) === '0 of 6', `${T}: one person's bag: their own socks (0 of 6)`);
     await top().locator('[data-pack-view=shared]').click();
-    ok((await top().locator('.cal-none', { hasText: 'Nothing here for this bag' }).count()) === 1, `${T}: Shared is empty when every item is Clothes (each person)`);
+    ok(await sock().count() === 0 && await top().locator('.pack-item').count() > 0, `${T}: Shared holds the shared items, not anyone's socks`);
     await top().locator('[data-pack-view]', { hasText: 'Alexandra Rose' }).click();
     await sock().locator('.done-check').click();
     ok((await sock().locator('.pack-count').textContent()) === '1 of 6', `${T}: ticking in a person's bag counts for them`);
@@ -315,13 +325,21 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok((await top().locator('.pack-going').textContent()) === 'Who’s going: Elisabeth, Alexandra Rose' && await top().locator('[data-pack-view]').count() === 4, `${T}: Who's going leaves Mark at home`);
     // Item window: Who is it for
     await top().locator('[data-action=master]').click(); await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).click();
-    await top().locator('[data-who=one]').click();
-    ok(await top().locator('[data-who-person]').count() === 3, `${T}: Just for shows the family as one-tap buttons`);
-    await top().locator('[data-who-person]').nth(2).click();
+    ok(await top().locator('[data-who-person]').count() === 3 && await top().locator('[data-who-person]:checked').count() === 0 && (await top().locator('[data-who-tip]').textContent()).includes('leave everyone off'), `${T}: Who is it for is a list of the family's names, none ticked for a shared item, with the shared tip`);
+    await top().locator('[data-who-person]').nth(2).check();
     await p.screenshot({ path: `${shots}/${T}-o6-item-who-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket · Just for Alexandra Rose' && (await top().locator('[data-action=people]').textContent()) === 'Elisabeth, Mark, Alexandra Rose', `${T}: the master list shows who and the Family line`);
+    ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket · Alexandra Rose' && (await top().locator('[data-action=people]').textContent()) === 'Elisabeth, Mark, Alexandra Rose', `${T}: the master list shows who and the Family line`);
     await p.screenshot({ path: `${shots}/${T}-o6-master-family-360.png` });
+    // Delete an item, then Undo on the toast: it is back on the master list still open (her report 2026-12-20)
+    const rj = () => top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' });
+    await rj().click(); await top().locator('[aria-label="Delete item"]').click(); await p.waitForTimeout(100);
+    ok(await rj().count() === 0 && (await p.textContent('.undo-toast')).includes('Rain jacket deleted'), `${T}: deleting an item takes it off the master list`);
+    await p.click('.undo-toast button'); await p.waitForTimeout(100);
+    ok(await rj().count() === 1 && await p.locator('.form-dialog').count() >= 1, `${T}: Undo brings it back on the open master list`);
+    await p.evaluate(() => redoChange()); await p.waitForTimeout(80);
+    ok(await rj().count() === 0, `${T}: Redo takes it off again`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
     await p.goBack(); await p.waitForTimeout(80);
     ok(await top().locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${T}: the family list fits 360px`);
     await p.screenshot({ path: `${shots}/${T}-o6-everyone-360.png` });

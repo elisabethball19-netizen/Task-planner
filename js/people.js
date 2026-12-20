@@ -20,7 +20,7 @@ function openPeopleDialog(after = null) {
   let body;
   const draw = () => { body.innerHTML = peopleSettingsHtml(); after?.(); };
   const dialog = openFormDialog({
-    title: 'People', noSave: true,
+    title: 'People', noSave: true, refresh: () => { body.innerHTML = peopleSettingsHtml(); },
     build: b => {
       body = b; b.classList.add('cal-dialog');
       b.addEventListener('click', e => {
@@ -44,7 +44,12 @@ function openPersonDialog(person, after = null) {
       if (peopleList(appData).some(p => p.id !== person?.id && p.name.toLowerCase() === name.toLowerCase())) throw Error(`${name} is already on the list.`);
       const ok = commitChange(person ? 'Rename person' : 'Add person', d => {
         if (person) { const p = d.people.find(x => x.id === person.id); if (p) touch(Object.assign(p, { name })); }
-        else d.people.push(touch({ id: newId(), name }));
+        else {
+          // Packing items for everyone so far are for the new person too (v72).
+          const everyone = typeof itemWho === 'function' ? d.packItems.filter(i => d.people.length > 1 && itemWho(d, i).length === d.people.length) : [];
+          const p = touch({ id: newId(), name }); d.people.push(p);
+          everyone.forEach(i => touch(Object.assign(i, { who: [...itemWho({ ...d, people: d.people.slice(0, -1) }, i), p.id] })));
+        }
       });
       after?.(); return ok;
     },
