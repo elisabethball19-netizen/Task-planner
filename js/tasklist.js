@@ -387,21 +387,40 @@ function handleTaskListInput(event) {
    day's card; a later date is planned when that week comes (task.dueDate). */
 function openQuickAdd() {
   const today = todayString(), others = appData.groups.filter(g => !isWeeklyGroup(g));
-  const draft = { when: 'today', date: today, groupId: others[0]?.id || null };
+  const draft = { when: 'today', date: today, groupId: others[0]?.id || null, mode: 'task' };
+  // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
+  // Quick add can put an item on its packing list (and the master list) instead of adding a task.
+  const trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
+  draft.trip = trips[0] || null; draft.sectionId = trips.length ? packSections(appData)[0]?.id || null : null;
   const whenText = () => draft.when === 'date' ? eventDateText(draft.date) : 'Pick a date';
   const dialog = openFormDialog({
     title: 'Quick add', saveLabel: 'Add task',
     build: body => {
       const draw = () => {
         const name = body.querySelector('[data-field=name]')?.value ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? String(DEFAULT_MINUTES);
-        body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="What needs doing?" value="${escapeHtml(name)}">
+        const modes = trips.length ? `<div class="quick-choices kind-choices">${[['task', 'Task'], ['pack', 'Packing list']].map(([k, t]) => `<button type="button" class="week-nudge" data-mode="${k}" aria-pressed="${draft.mode === k}">${t}</button>`).join('')}</div>` : '';
+        if (draft.mode === 'pack') {
+          const known = findPackItemByName(appData, name);
+          body.innerHTML = modes + `<input type="text" class="field-input" data-field="name" aria-label="What to pack" placeholder="What to pack, like Bug spray" value="${escapeHtml(name)}">
+            <div class="field"><span class="field-label">Which trip?</span><div class="quick-choices">${trips.map(x => `<button type="button" class="week-nudge" data-trip="${x.event.id}|${x.start}" aria-pressed="${draft.trip.event.id === x.event.id && draft.trip.start === x.start}">${escapeHtml(`${x.event.name} · ${eventDateText(x.start)}`)}</button>`).join('')}</div></div>
+            <div class="field" data-pack-section${known ? ' hidden' : ''}><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
+          return;
+        }
+        body.innerHTML = modes + `<input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="What needs doing?" value="${escapeHtml(name)}">
           <div class="field"><span class="field-label">When</span><div class="quick-choices kind-choices">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', whenText()], ['none', 'No date']].map(([k, t]) =>
             `<button type="button" class="week-nudge" data-when="${k}" aria-pressed="${draft.when === k}">${escapeHtml(t)}</button>`).join('')}</div></div>
           <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
           ${others.length > 1 ? `<div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || '', 'Group')}</div>` : ''}`;
       };
+      body.addEventListener('input', e => {
+        const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
+        if (row) row.hidden = !!findPackItemByName(appData, e.target.value);
+      });
       body.addEventListener('click', e => {
-        const w = e.target.closest('[data-when]'), g = e.target.closest('[data-field=group]');
+        const w = e.target.closest('[data-when]'), g = e.target.closest('[data-field=group]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
+        if (m) { draft.mode = m.dataset.mode; draw(); return; }
+        if (tr) { const [id, start] = tr.dataset.trip.split('|'); draft.trip = trips.find(x => x.event.id === id && x.start === start) || draft.trip; draw(); return; }
+        if (sec) { openChoiceDialog({ title: 'Section', choices: [...packSections(appData).map(x => ({ value: x.id, label: x.name })), { value: '', label: 'Other' }], value: draft.sectionId || '', onPick: v => { draft.sectionId = v || null; draw(); } }); return; }
         if (w) {
           if (w.dataset.when === 'date') { openDatePicker(draft.when === 'date' ? draft.date : addDays(today, 2), picked => { draft.when = 'date'; draft.date = picked; draw(); }); return; }
           draft.when = w.dataset.when; draw();
@@ -410,6 +429,14 @@ function openQuickAdd() {
       draw();
     },
     onSave: () => {
+      if (draft.mode === 'pack') {
+        const name = dialog.panel.querySelector('[data-field=name]').value.trim(), trip = draft.trip;
+        if (!name) throw Error('Type what to pack.');
+        let item = '';
+        const ok = packChange('Add to packing list', trip.event.id, trip.start, (d, event, list) => { const ids = addPackItems(d, [name], draft.sectionId); addToTripList(d, list, ids); item = d.packItems.find(i => i.id === ids[0])?.name || name; });
+        if (ok) afterDialogClosed(() => showUndoToast(`${item}: on the ${trip.event.name} list`));
+        return ok;
+      }
       const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = Number(dialog.panel.querySelector('[data-field=minutes]').value);
       if (!name) throw Error('Give the task a name.');
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error('How long must be from 1 to 600 minutes.');

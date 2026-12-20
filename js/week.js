@@ -44,7 +44,9 @@ function entryLine(entry) {
 function eventLine(item) {
   const e = item.event, title = item.prep ? `${item.prep.name} (${e.name})` : e.name;
   const note = item.prep ? (item.prep.minutes && displaySetting('showMinutes') ? `${item.prep.minutes} min` : '') : e.kind === 'busy' ? busyText(e) : '';
-  return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="edit-event" data-event-id="${e.id}">
+  // O6: the trip's Pack task opens its packing list instead of the trip.
+  const pack = item.prep && e.kind === 'trip' && typeof openPackingList === 'function' && isPackPrep(item.prep);
+  return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" ${pack ? `data-action="open-packing" data-start="${item.start}"` : 'data-action="edit-event"'} data-event-id="${e.id}">
     <span class="plan-task-group">${escapeHtml([item.prep ? 'Prep' : KIND_LABEL[e.kind], note].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
     </button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
 }
@@ -121,7 +123,9 @@ function todayRow(item, day) {
   // planned tasks keep a small chevron on the right for Done earlier / Reschedule / Not this week.
   let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="days-task-hit">${doneBox(key, done, name)}`;
   html += `<span class="days-task-name">${safe}</span>${minutes == null || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
-  html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : '<span class="days-task-more-space" aria-hidden="true"></span>';
+  // O6: the trip's Pack task opens its packing list (the Today app has no packing list, so it keeps the space).
+  const packBtn = item.pack && typeof openPackingList === 'function' ? `<button type="button" class="iconbtn days-task-more" data-action="open-packing" data-event-id="${item.pack.eventId}" data-start="${item.pack.start}" title="Packing list" aria-label="Packing list for ${safe}">${icon('suitcase')}</button>` : '';
+  html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || '<span class="days-task-more-space" aria-hidden="true"></span>';
   html += '</div>';
   if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(TODAY_ACTIONS, done)}</div>`;
   return html;
@@ -145,7 +149,8 @@ function setMealTick(id, done) {
 // O11: reminders (tick rows, key r:<eventId>|<its day>) and busy days (plain lines) for one day card.
 function calendarItems(date, today) {
   return calendarItemsFor(appData, date, today).map(x => x.prep
-    ? { key: `q:${x.event.id}|${x.prep.id}|${x.start}`, name: `${x.prep.name} (${x.event.name})`, done: x.done, minutes: Number(x.prep.minutes) || null, actions: false, planned: false }
+    ? { key: `q:${x.event.id}|${x.prep.id}|${x.start}`, name: `${x.prep.name} (${x.event.name})`, done: x.done, minutes: Number(x.prep.minutes) || null, actions: false, planned: false,
+      pack: x.event.kind === 'trip' && typeof isPackPrep === 'function' && isPackPrep(x.prep) ? { eventId: x.event.id, start: x.start } : null }
     : x.busy
     ? { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false }
     : { key: `r:${x.event.id}|${x.date}`, name: x.date < today ? `${x.event.name} (${eventDateText(x.date, today)})` : x.event.name, done: x.done, minutes: null, actions: false, planned: false });
@@ -431,6 +436,7 @@ function handleWeekClick(event) {
     case 'plan-ahead': openPlanAhead(); break;
     case 'edit-daily': { const t = findTask(button.dataset.taskId); if (t) openTaskDialog(t); break; }
     case 'add-daily': openTaskDialog(null, null, { kind: 'always', every: 1, unit: 'day' }); break;
+    case 'open-packing': if (typeof openPackingList === 'function') openPackingList(button.dataset.eventId, button.dataset.start || null, renderView); break;
     case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e) openEventDialog(e); break; }
     default: return false;
   }

@@ -231,7 +231,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.click('[data-action=plan-ahead]');
     await top().locator('.cal-day[data-date="2026-12-25"]').click(); await top().locator('[data-action=add-event]').click();
     await top().locator('[data-kind=trip]').click();
-    ok(await top().locator('[data-field=endDate]').count() === 1 && (await top().locator('.prep-line').first().textContent()).replace(/\u00a0/g, ' ') === 'Get the car tuned up · 14 days before · 60 min' && await top().locator('.prep-line').count() === 4, `${T}: Trip has From and To and shows the starter trip list as lines`);
+    ok(await top().locator('[data-field=endDate]').count() === 1 && (await top().locator('.prep-lines:not(.pack-rows) .prep-line').first().textContent()).replace(/\u00a0/g, ' ') === 'Get the car tuned up · 14 days before · 60 min' && await top().locator('.prep-lines:not(.pack-rows) .prep-line').count() === 4, `${T}: Trip has From and To and shows the starter trip list as lines`);
     ok(await top().locator('.cal-section-title', { hasText: 'Before each trip' }).evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight].join()) === '17px,600' && await top().locator('.cal-head-add').count() === 1, `${T}: section headers are 17px semibold like the meal editor, with + by the prep header`);
     ok(await top().locator('.keep-list .switch-option').count() <= 5 && (await top().locator('.keep-list .switch-option').first().textContent()).includes('Every day') && (await top().locator('[data-action=all-keep]').textContent()).startsWith('See all tasks'), `${T}: Can't wait shows the likeliest few (Every day first) and See all tasks`);
     await top().locator('[data-field=name]').fill('Lake Tahoe with the whole family for the holidays');
@@ -243,13 +243,13 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.screenshot({ path: `${shots}/${T}-s9-add-prep-360.png` });
     await top().locator('[data-prep=name]').fill('Charge the tablets'); await top().locator('[data-prep=days]').fill('1'); await top().locator('[data-prep=minutes]').fill('5');
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok((await top().locator('.prep-line').last().textContent()).replace(/\u00a0/g, ' ') === 'Charge the tablets · 1 day before · 5 min', `${T}: the new prep task shows as a line`);
-    await top().locator('.prep-line', { hasText: 'Pack' }).click();
+    ok((await top().locator('.prep-lines:not(.pack-rows) .prep-line').last().textContent()).replace(/\u00a0/g, ' ') === 'Charge the tablets · 1 day before · 5 min', `${T}: the new prep task shows as a line`);
+    await top().locator('.prep-lines:not(.pack-rows) .prep-line', { hasText: 'Pack' }).click();
     ok(await top().getAttribute('aria-label') === 'Edit prep task' && await top().locator('[data-prep=days]').inputValue() === '1', `${T}: tapping a line opens it`);
     await top().locator('[data-prep=days]').fill('2'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok((await top().locator('.prep-line', { hasText: 'Pack' }).textContent()).replace(/\u00a0/g, ' ') === 'Pack · 2 days before · 60 min', `${T}: the edit shows`);
-    await top().locator('.prep-line', { hasText: 'mail' }).click(); await top().locator('[aria-label="Delete prep task"]').click(); await p.waitForTimeout(80);
-    ok(await top().locator('.prep-line').count() === 4 && await p.evaluate(() => prepListFor(appData, 'trip').prep.length) === 4 && await p.evaluate(() => !appData.prepLists?.length), `${T}: delete takes the line off; nothing saved until the trip is`);
+    ok((await top().locator('.prep-lines:not(.pack-rows) .prep-line', { hasText: 'Pack' }).textContent()).replace(/\u00a0/g, ' ') === 'Pack · 2 days before · 60 min', `${T}: the edit shows`);
+    await top().locator('.prep-lines:not(.pack-rows) .prep-line', { hasText: 'mail' }).click(); await top().locator('[aria-label="Delete prep task"]').click(); await p.waitForTimeout(80);
+    ok(await top().locator('.prep-lines:not(.pack-rows) .prep-line').count() === 4 && await p.evaluate(() => prepListFor(appData, 'trip').prep.length) === 4 && await p.evaluate(() => !appData.prepLists?.length), `${T}: delete takes the line off; nothing saved until the trip is`);
     await top().locator('[data-action=all-keep]').click();
     ok(await top().getAttribute('aria-label') === 'Can’t wait while you’re away' && await top().locator('.switch-option').count() > 5, `${T}: See all tasks opens every task in a pop-up`);
     await top().locator('.switch-option', { hasText: 'Laundry load' }).locator('input').check();

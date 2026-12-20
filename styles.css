@@ -550,3 +550,24 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 button.plan-date{border:0;border-right:1px solid #56626c24;background:none;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;align-self:stretch}
 button.plan-date:active{background:#0000000a}
 .day-kind-line{margin:6px 0 2px;font-size:calc(12px * var(--text-factor,1));font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-secondary)}
+/* O6 packing lists (js/packing.js): Restock's tick rows, Plan ahead's section heads and prep lines */
+.pack-trip{display:flex;flex-direction:column;gap:2px;margin:0}
+.pack-trip strong{font-size:calc(16px * var(--text-factor,1));font-weight:650;overflow-wrap:anywhere}
+.pack-trip span{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+.pack-kinds .week-nudge{min-height:40px;font-size:calc(15px * var(--text-factor,1))}
+.pack-new-kind{display:inline-flex;align-items:center;gap:4px}
+.pack-new-kind svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
+.pack-head-tools{display:flex;align-items:center;gap:4px}
+.pack-section{padding:10px 0 0}
+.pack-list{margin:0}
+.pack-item{gap:4px}
+.pack-item .days-task-more{margin:-4px -8px -4px 0}
+.pack-count{flex:none;padding-top:2px;color:var(--sage-active)}
+.pack-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
+.pack-item.done .pack-count{color:#9aa3a0}
+.pack-actions{padding:0 0 6px 32px;border-bottom:1px solid #eee}
+.pack-used{color:var(--sage-active);font-size:calc(12px * var(--text-factor,1));white-space:nowrap}
+.pack-section-name{padding:0;border:0;background:none;font-family:inherit;text-align:left;cursor:pointer}
+.pack-section-name:disabled{cursor:default;color:#242424}
+.pack-names{min-height:84px;resize:vertical;line-height:1.4}
+.pack-note-actions .week-nudge{min-height:40px;font-size:calc(15px * var(--text-factor,1))}

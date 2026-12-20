@@ -332,10 +332,18 @@ function openEventDialog(event, date, after = null) {
         } else if (range) {
           const l = listDraft(draft.kind), cands = keepCandidates(appData, l.keep);
           const shown = cands.filter((t, i) => l.keep.has(t.id) || i < KEEP_SHORTLIST);
+          let packHtml = '';
+          // O6: the trip's packing list and the master list (js/packing.js). A new trip gets its list once saved.
+          if (draft.kind === 'trip' && typeof openPackingList === 'function') {
+            const saved = event && event.kind === 'trip' ? appData.events.find(x => x.id === event.id) : null, start = saved && tripStartFor(saved, todayString()), n = saved ? (packList(saved, start)?.items.length || 0) : 0;
+            packHtml = `<div class="field">${sectionHead('Packing')}<div class="prep-lines pack-rows">
+              ${saved ? `<button type="button" class="prep-line" data-action="pack-trip">${escapeHtml(`Packing list for this trip · ${n === 1 ? '1 item' : `${n} items`}`)}</button>` : ''}
+              <button type="button" class="prep-line" data-action="pack-master">${escapeHtml(`Master packing list · ${appData.packItems.length === 1 ? '1 item' : `${appData.packItems.length} items`}`)}</button></div></div>`;
+          }
           html += `<div class="field">${sectionHead(draft.kind === 'trip' ? 'Before each trip' : 'Before company comes', { action: 'add-prep', label: 'Add prep task' })}
             <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line" data-prep-index="${i}">${escapeHtml(prepLineText(p))}</button>`).join('')}
             ${draft.extraPrep.map((p, i) => `<button type="button" class="prep-line" data-extra-index="${i}">${escapeHtml(prepLineText(p, true))}</button>`).join('')}
-            ${l.prep.length + draft.extraPrep.length ? '' : '<p class="cal-none">No prep tasks yet.</p>'}</div></div>
+            ${l.prep.length + draft.extraPrep.length ? '' : '<p class="cal-none">No prep tasks yet.</p>'}</div></div>${packHtml}
             <div class="field">${sectionHead(KEEP_TITLE[draft.kind])}<p class="field-hint" data-keep-tip>${KEEP_HINT[draft.kind]}</p>
             <div class="keep-list">${shown.map(t => keepSwitch(t, l.keep)).join('') || '<p class="cal-none">No tasks yet.</p>'}</div>
             ${cands.length > shown.length ? `<button type="button" class="text-link" data-action="all-keep">See all tasks (${cands.length})</button>` : ''}</div>`;
@@ -377,6 +385,10 @@ function openEventDialog(event, date, after = null) {
         } else if (action === 'add-prep') {
           const l = listDraft(draft.kind);
           openPrepItemDialog(null, draft.kind, next => { l.prep.push({ id: newId(), ...next }); l.changed = true; draw(); });
+        } else if (action === 'pack-trip') {
+          openPackingList(event.id, null, draw);
+        } else if (action === 'pack-master') {
+          openMasterPackList(draw);
         } else if (action === 'all-keep') {
           const l = listDraft(draft.kind);
           openKeepDialog(draft.kind, l.keep, keep => { l.keep = keep; l.changed = true; draw(); });
@@ -466,9 +478,9 @@ function offerCover(eventId, after) {
 
 /* One prep task of the trip or company list (Meal Rotation's Edit to-do window, S9 2026-12-19): name, days before,
    minutes. Nothing is saved here; the event dialog saves the list with the event. */
-function openPrepItemDialog(item, kind, onSave, onDelete = null) {
+function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null) {
   const dialog = openFormDialog({
-    title: item ? 'Edit prep task' : 'Add prep task', deleteLabel: 'Delete prep task',
+    title: title || (item ? 'Edit prep task' : 'Add prep task'), deleteLabel: 'Delete prep task',
     build: body => {
       body.classList.add('cal-dialog');
       body.innerHTML = `<input type="text" class="field-input" data-prep="name" aria-label="Prep task" placeholder="${kind === 'trip' ? 'Like Ask a neighbor to water the plants' : 'Like Wash the guest towels'}" value="${escapeHtml(item?.name || '')}">

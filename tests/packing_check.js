@@ -1,0 +1,254 @@
+/* Logic checks for O6 packing lists (js/packing.js): amounts, learned kinds of trip, one-at-a-time ticks, the Pack
+   prep task ticking itself, repeats, notes, deleting, old data and backups; then the screens on both app files:
+   Plan ahead's trip editor, the packing list, adding items, the master list, Today's Pack row, This Week, Quick add,
+   Undo and Back. Fixed clock (Wed 2026-12-16). Run from the repo root: node tests/packing_check.js */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG_TRIP = 'Family reunion at Aunt Margaret’s cabin on the far side of Lake Tahoe';
+const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces';
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  // Plain functions and changes
+  {
+    const p = await (await browser.newContext()).newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));
+    await p.goto(`${base}/test.html`);
+    const r = await p.evaluate(() => {
+      const out = {};
+      out.amount = [packAmount(null, 5), packAmount({ amount: { per: 'day', n: 1, plus: 1 } }, 5), packAmount({ amount: { per: 'trip', n: 2, plus: 0 } }, 5), packAmount({ amount: { per: 'day', n: 2, plus: 0 } }, 3), packAmount({ amount: { per: 'day', n: 30, plus: 0 } }, 10)].join();
+      out.amountText = [amountText({ amount: { per: 'day', n: 1, plus: 1 } }), amountText({ amount: { per: 'day', n: 2, plus: 0 } }), amountText({ amount: { per: 'trip', n: 2 } }), amountText({})].join('|');
+      const camp = { id: 'camp', kind: 'trip', name: 'Camping', date: '2026-12-18', endDate: '2026-12-20', repeat: 'year', done: {}, changedAt: 1 };
+      out.days = tripDays(camp);
+      out.startFor = [tripStartFor(camp, '2026-12-16'), tripStartFor(camp, '2026-12-19'), tripStartFor(camp, '2026-12-25')].join();
+      out.sectionsBefore = packSections(appData).map(s => s.name).join();
+      // Data: a trip that repeats every year
+      commitChange('seed', d => { d.events.push(touch({ ...camp })); });
+      const before = undoStack.length;
+      // A kind of trip, picked on the first trip: it starts learning from it
+      commitChange('kind', d => { d.tripTypes.push(touch({ id: 'k-camp', name: 'Camping', itemIds: [], learnedFrom: null, notes: [] })); });
+      packChange('Kind', 'camp', '2026-12-18', (d, e, l) => setTripType(d, e, '2026-12-18', l, 'k-camp'));
+      out.setup = appData.settings.packSetup === true && appData.packSections.length === 6 && appData.packSections.every(s => Number.isFinite(s.changedAt));
+      out.learning = appData.tripTypes[0].learnedFrom;
+      packChange('Add', 'camp', '2026-12-18', (d, e, l) => addToTripList(d, l, addPackItems(d, ['Socks', 'Tent', ' socks ', 'Bug spray'], 'pack-gear')));
+      out.dedupe = appData.packItems.map(i => i.name).join();
+      out.learned = appData.tripTypes[0].itemIds.length;
+      commitChange('amount', d => { touch(Object.assign(d.packItems.find(i => i.name === 'Socks'), { sectionId: 'pack-clothes', amount: { per: 'day', n: 1, plus: 1 } })); });
+      const ev = () => appData.events.find(e => e.id === 'camp'), rows = (s = '2026-12-18') => packRows(appData, ev(), s);
+      out.rows = rows().map(x => `${x.name}:${x.got}/${x.need}:${x.sectionId}`).join();
+      // Ticking Socks one at a time; a tap on a full row unticks it; Untick one; Tick all
+      const socks = rows().find(x => x.name === 'Socks').entry.id;
+      for (let i = 0; i < 3; i++) tickPack('camp', '2026-12-18', socks, 'tap');
+      out.three = rows().find(x => x.name === 'Socks').got;
+      tickPack('camp', '2026-12-18', socks, 'less'); out.less = rows().find(x => x.name === 'Socks').got;
+      tickPack('camp', '2026-12-18', socks, 'all'); out.all = rows().find(x => x.name === 'Socks').got;
+      tickPack('camp', '2026-12-18', socks, 'tap'); out.wrap = rows().find(x => x.name === 'Socks').got;
+      tickPack('camp', '2026-12-18', socks, 'all');
+      // Everything packed: the Pack prep task ticks itself; unticking one takes it back
+      const packKeyFirst = prepDoneKey(ev(), 'trip-pack', '2026-12-18');
+      out.packBefore = !!ev().done[packKeyFirst];
+      for (const x of rows()) if (x.got < x.need) tickPack('camp', '2026-12-18', x.entry.id, 'all');
+      out.packAfter = ev().done[packKeyFirst];
+      tickPack('camp', '2026-12-18', rows().find(x => x.name === 'Tent').entry.id, 'tap');
+      out.packUndone = !!ev().done[packKeyFirst];
+      // A Pack task she ticked herself stays ticked when something comes off
+      setPrepDone(`camp|trip-pack|2026-12-18`, true);
+      tickPack('camp', '2026-12-18', rows().find(x => x.name === 'Tent').entry.id, 'tap');
+      tickPack('camp', '2026-12-18', rows().find(x => x.name === 'Tent').entry.id, 'tap');
+      out.handTick = !!ev().done[packKeyFirst];
+      // This trip's own amount
+      packChange('count', 'camp', '2026-12-18', (d, e, l) => { l.items.find(x => x.id === socks).count = 7; });
+      out.own = rows().find(x => x.name === 'Socks').need + '/' + packAmount(appData.packItems.find(i => i.name === 'Socks'), 3);
+      // Next year's trip: a fresh list from the Camping items, nothing ticked, the kind stops learning
+      packChange('Kind', 'camp', '2027-12-18', (d, e, l) => setTripType(d, e, '2027-12-18', l, 'k-camp'));
+      out.next = rows('2027-12-18').map(x => `${x.name}:${x.got}/${x.need}`).join();
+      out.stopped = appData.tripTypes[0].learnedFrom;
+      out.differs0 = packTypeDiffers(appData, ev(), '2027-12-18');
+      packChange('Add', 'camp', '2027-12-18', (d, e, l) => addToTripList(d, l, addPackItems(d, ['Swimsuit'], 'pack-clothes')));
+      out.differs1 = packTypeDiffers(appData, ev(), '2027-12-18') && appData.tripTypes[0].itemIds.length === 3;
+      out.lastYear = rows().length;
+      // Deleting a master item: lists keep the name, the kind drops it
+      const tentId = appData.packItems.find(i => i.name === 'Tent').id;
+      commitChange('Delete packing item', d => { d.packItems = d.packItems.filter(i => i.id !== tentId); d.tripTypes.forEach(t => { t.itemIds = t.itemIds.filter(id => id !== tentId); touch(t); }); });
+      out.deleted = rows().some(x => x.name === 'Tent' && x.sectionId === null) && !appData.tripTypes[0].itemIds.includes(tentId);
+      // Undo walks it all back
+      while (undoStack.length > before) undoChange();
+      out.undone = appData.packItems.length === 0 && appData.tripTypes.length === 0 && !appData.events[0].packing && !appData.settings.packSetup;
+      // Upcoming trips for Quick add
+      out.upcoming = upcomingTrips(appData, '2026-12-16').map(x => x.event.name + '@' + x.start).join() + '|' + upcomingTrips(appData, '2026-12-19').length + upcomingTrips(appData, '2026-12-25').length;
+      // Old data and backups
+      out.old = (d => d.packItems.length === 0 && d.tripTypes.length === 0 && d.packSections.length === 0)(normalizeData({ version: 1, groups: [], tasks: [], supplies: [], settings: {}, week: null, doneLog: [], weekHistory: [], changedAt: 0 }));
+      out.pack = [isPackPrep({ id: 'trip-pack', name: 'x' }), isPackPrep({ id: 'z', name: 'Pack the car' }), isPackPrep({ id: 'z', name: 'Backpack repair' })].join();
+      return out;
+    });
+    ok(r.amount === ',6,2,6,99', `amounts: none, 1 per day + 1 for 5 days = 6, a set 2, 2 per day for 3 days = 6, capped at 99 (${r.amount})`);
+    ok(r.amountText === '1 per day + 1|2 per day|Take 2|', `amount words (${r.amountText})`);
+    ok(r.days === 3, 'Fri to Sun counts 3 days (days, not nights)');
+    ok(r.startFor === '2026-12-18,2026-12-18,2027-12-18', `the list is for the trip under way or the next one (${r.startFor})`);
+    ok(r.sectionsBefore === 'Clothes,Toiletries,Medicine,Electronics,Documents,Gear', 'starter sections');
+    ok(r.setup, 'the starter sections become records (with change times) at the first packing change');
+    ok(r.learning === 'camp@2026-12-18', 'the first trip of a new kind sets its items');
+    ok(r.dedupe === 'Socks,Tent,Bug spray', `a name already on the master list is reused, not doubled (${r.dedupe})`);
+    ok(r.learned === 3, 'the kind picks up the first trip’s items by itself');
+    ok(r.rows === 'Socks:0/4:pack-clothes,Bug spray:0/1:pack-gear,Tent:0/1:pack-gear', `rows by section then A to Z, Socks 1 per day + 1 for 3 days = 4 (${r.rows})`);
+    ok(r.three === 3 && r.less === 2 && r.all === 4 && r.wrap === 0, `one-at-a-time ticks: 3 taps = 3, Untick one = 2, Tick all = 4, a tap when full = 0 (${r.three},${r.less},${r.all},${r.wrap})`);
+    ok(!r.packBefore && r.packAfter === '2026-12-16' && !r.packUndone, 'everything packed ticks the Pack prep task; unpacking one unticks it');
+    ok(r.handTick, 'a Pack task ticked by hand stays ticked');
+    ok(r.own === '7/4', 'a trip’s own amount wins and leaves the master amount alone');
+    ok(r.next === 'Socks:0/4,Bug spray:0/1,Tent:0/1', `next year starts fresh from the Camping items, nothing ticked (${r.next})`);
+    ok(r.stopped === null && !r.differs0 && r.differs1, 'a second trip ends the learning; adding an item offers Update (kind unchanged until then)');
+    ok(r.lastYear === 3, 'last year’s list stays as it was');
+    ok(r.deleted, 'deleting a master item keeps it by name on trip lists (under Other) and drops it from the kind');
+    ok(r.undone, 'Undo takes every packing change back, starter sections included');
+    ok(r.upcoming === 'Camping@2026-12-18|10', `upcoming trips for Quick add: a trip under way counts, next year's is too far off (${r.upcoming})`);
+    ok(r.old, 'older data without packing lists reads fine');
+    ok(r.pack === 'true,true,false', 'the Pack prep task is the starter one or one named Pack …');
+    ok(!errors.length, `no page errors (${errors.join(' | ')})`);
+  }
+  // Screens, both app files
+  for (const page of ['index.html', 'test.html']) {
+    const T = page.replace('.html', '');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));
+    await p.goto(`${base}/${page}`);
+    await p.click('[data-action=starter]');
+    const top = () => p.locator('.form-dialog').last();
+    // A trip Thu-Sat: Pack is today (1 day before)
+    await p.evaluate(name => commitChange('Add plan', d => { d.events.push(touch({ id: 'trip1', kind: 'trip', name, date: '2026-12-17', endDate: '2026-12-19', repeat: 'none', repeatUntil: null, extraPrep: [], done: {} })); }), LONG_TRIP);
+    await p.click('#bottomNav [data-view=today]');
+    const packRow = p.locator('.days-open').first().locator('.days-task', { hasText: 'Pack (' });
+    ok(await packRow.count() === 1 && await packRow.locator('[data-action=open-packing]').count() === 1, `${T}: Today's Pack task has a suitcase button`);
+    await p.screenshot({ path: `${shots}/${T}-o6-today-pack-360.png` });
+    await packRow.locator('[data-action=open-packing]').click();
+    ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.pack-trip span').textContent()).includes('3 days'), `${T}: it opens the trip's packing list (3 days)`);
+    ok(await p.evaluate(() => !document.activeElement || !document.activeElement.matches('input,textarea')), `${T}: nothing focused on open`);
+    await p.screenshot({ path: `${shots}/${T}-o6-list-empty-360.png` });
+    // New kind of trip
+    await top().locator('[data-action=new-kind]').click();
+    await top().locator('[data-field=name]').fill('Camping'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await top().locator('[data-pack-type][aria-pressed=true]').textContent() === 'Camping' && await top().locator('[data-learn-tip]').count() === 1, `${T}: a new kind is picked for the trip, with the learning tip`);
+    // Add items: new ones typed, into a section
+    await top().locator('[data-action=add-items]').click();
+    ok(await top().getAttribute('aria-label') === 'Add to packing list', `${T}: + opens Add to packing list`);
+    await top().locator('[data-field=name]').fill(LONG_ITEM);
+    await top().locator('[data-field=section]').click(); await top().locator('.choice-option', { hasText: 'Clothes' }).click(); await top().locator('[aria-label=Save]').click();
+    await top().locator('[aria-label=Add]').click(); await p.waitForTimeout(80);
+    ok(await top().locator('.pack-item').count() === 1 && (await top().locator('.pack-section').first().textContent()) === 'Clothes', `${T}: a typed item is added to the trip and the master list, in its section`);
+    // Master list: add several at once, set an amount
+    await top().locator('[data-action=master]').click();
+    ok(await top().getAttribute('aria-label') === 'Master packing list' && await top().locator('[data-master-tip]').count() === 0, `${T}: the master list opens`);
+    await top().locator('[data-action=add-item][data-section=pack-clothes]').click();
+    await top().locator('[data-field=names]').fill('Socks\nT-shirts\n\nRain jacket');
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await top().locator('.prep-line[data-item-id]').count() === 4, `${T}: several items added at once, one per line`);
+    await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).click();
+    await top().locator('[data-mode=day]').click();
+    await top().locator('[data-field=plus]').fill('1');
+    ok((await top().locator('[data-sentence]').textContent()).startsWith('6 for a 5-day trip'), `${T}: the amount sentence says 6 for a 5-day trip`);
+    await p.screenshot({ path: `${shots}/${T}-o6-edit-item-360.png` });
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).textContent()) === 'Socks · 1 per day + 1', `${T}: the master line shows the amount`);
+    await p.screenshot({ path: `${shots}/${T}-o6-master-360.png`, fullPage: true });
+    await top().locator('.form-dialog-actions [aria-label=Cancel]').click(); await p.waitForTimeout(80);
+    // Back on the trip: pick Socks and the rest from the master list
+    await top().locator('[data-action=add-items]').click();
+    ok(await top().locator('[data-pick]').count() === 3, `${T}: Add lists only the master items not on the trip`);
+    await top().locator('[data-field=name]').fill('sock');
+    ok(await top().locator('[data-pick]').count() === 1 && await top().locator('[data-new-row]').isVisible(), `${T}: typing filters the list`);
+    await top().locator('[data-field=name]').fill('');
+    for (const x of await top().locator('[data-pick]').all()) await x.check();
+    await top().locator('[aria-label=Add]').click(); await p.waitForTimeout(80);
+    const socks = top().locator('.pack-item', { hasText: 'Socks' });
+    ok(await top().locator('.pack-item').count() === 4 && (await socks.locator('.pack-count').textContent()) === '0 of 4', `${T}: Socks shows 0 of 4 for 3 days`);
+    await socks.locator('.done-check').click(); await socks.locator('.done-check').click();
+    ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '2 of 4' && !(await top().locator('.pack-item', { hasText: 'Socks' }).locator('.done-check').isChecked()), `${T}: each tap ticks one sock (2 of 4, box not full yet)`);
+    await top().locator('.pack-item', { hasText: 'Socks' }).locator('[data-action=pack-row]').click();
+    ok(await top().locator('.pack-actions .task-action').count() === 4, `${T}: the row's menu has Untick one, Tick all, How many, Remove`);
+    await top().locator('[data-action=pack-all]').click();
+    ok(await top().locator('.pack-item', { hasText: 'Socks' }).evaluate(n => n.classList.contains('done')) && await top().locator('[data-action=pack-all]').isDisabled(), `${T}: Tick all fills it`);
+    await top().locator('[data-action=pack-count]').click();
+    await top().locator('[data-field=count]').fill('6'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '4 of 6', `${T}: How many changes this trip's amount (4 of 6)`);
+    // Notes
+    await top().locator('[data-action=add-note]').click();
+    await top().locator('[data-field=note]').fill('We needed more covers'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('.prep-line[data-note-id]').textContent()).includes('We needed more covers'), `${T}: a note is kept for Camping trips`);
+    await top().locator('.prep-line[data-note-id]').click();
+    await top().locator('[data-action=note-pack]').click(); await p.waitForTimeout(150);
+    ok(await top().getAttribute('aria-label') === 'Add to packing list' && (await top().locator('[data-field=name]').inputValue()) === 'We needed more covers', `${T}: Add to packing list opens Add with the note's words`);
+    await top().locator('[data-field=name]').fill('Extra blankets'); await top().locator('[aria-label=Add]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('.prep-line[data-note-id] .pack-used').textContent()) === 'On the packing list' && await top().locator('.pack-item', { hasText: 'Extra blankets' }).count() === 1, `${T}: the note is marked and the item is on the list`);
+    await top().locator('.prep-line[data-note-id]').click();
+    await top().locator('[data-action=note-prep]').click(); await p.waitForTimeout(150);
+    ok(await top().getAttribute('aria-label') === 'Add prep task', `${T}: Add as a prep task opens the prep task window`);
+    await top().locator('[data-prep=name]').fill('Wash the camping blankets'); await top().locator('[data-prep=days]').fill('3'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.events[0].extraPrep.some(x => x.name === 'Wash the camping blankets' && x.daysBefore === 3)), `${T}: it becomes a prep task for this trip`);
+    await p.screenshot({ path: `${shots}/${T}-o6-list-360.png`, fullPage: true });
+    // Pack everything: Today's Pack task ticks itself
+    for (let i = 0; i < 20 && await top().locator('.pack-item:not(.done)').count(); i++) {
+      const row = top().locator('.pack-item:not(.done)').first();
+      if (await row.locator('.pack-count').count()) { if (await row.locator('[data-action=pack-row]').getAttribute('aria-expanded') !== 'true') await row.locator('[data-action=pack-row]').click(); await top().locator('[data-action=pack-all]').click(); }
+      else await row.locator('.done-check').click();
+    }
+    ok(await top().locator('.pack-item:not(.done)').count() === 0, `${T}: everything packed`);
+    await p.goBack(); await p.waitForTimeout(80);
+    ok(await p.locator('.form-dialog').count() === 0, `${T}: Back closes the packing list`);
+    ok(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Pack (' }).locator('.done-check').isChecked(), `${T}: Today's Pack task is ticked`);
+    // Undo takes back the last tick, and Pack with it
+    await p.click('#undo'); await p.waitForTimeout(80);
+    ok(!(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Pack (' }).locator('.done-check').isChecked()), `${T}: Undo unpacks the last item and unticks Pack`);
+    // This Week: the Pack line opens the list
+    await p.click('#bottomNav [data-view=week]');
+    await p.locator('.plan-event [data-action=open-packing]').first().click();
+    ok(await top().getAttribute('aria-label') === 'Packing list', `${T}: This Week's Pack line opens the packing list`);
+    await p.goBack(); await p.waitForTimeout(80);
+    // Plan ahead's trip editor has the Packing rows
+    await p.click('[data-action=plan-ahead]'); await top().locator('[data-event-id=trip1]').first().click();
+    ok((await top().locator('[data-action=pack-trip]').textContent()).startsWith('Packing list for this trip ·') && (await top().locator('[data-action=pack-master]').textContent()).startsWith('Master packing list · 5 items'), `${T}: the trip editor shows Packing list for this trip and the master list`);
+    await p.screenshot({ path: `${shots}/${T}-o6-trip-editor-360.png`, fullPage: true });
+    await top().locator('[data-action=pack-trip]').click();
+    ok(await top().getAttribute('aria-label') === 'Packing list', `${T}: it opens the trip's list`);
+    await p.goBack(); await p.goBack(); await p.goBack(); await p.waitForTimeout(100);
+    ok(await p.locator('.form-dialog').count() === 0, `${T}: Back closes them one at a time`);
+    // A new trip in the editor: only the master list row (its own list comes once saved)
+    await p.click('[data-action=plan-ahead]'); await top().locator('[data-action=add-event]').click(); await top().locator('[data-kind=trip]').click();
+    ok(await top().locator('[data-action=pack-trip]').count() === 0 && await top().locator('[data-action=pack-master]').count() === 1, `${T}: a new trip shows only the master list row`);
+    await p.goBack(); await p.goBack(); await p.waitForTimeout(80);
+    // Quick add: Packing list
+    await p.click('.fab, [data-action=quick-add], .quick-add-fab').catch(() => {});
+    if (!(await p.locator('.form-dialog').count())) await p.evaluate(() => openQuickAdd());
+    ok(await top().locator('[data-mode=pack]').count() === 1, `${T}: Quick add offers Packing list when a trip is coming up`);
+    await top().locator('[data-mode=pack]').click();
+    await top().locator('[data-field=name]').fill('socks');
+    ok(await top().locator('[data-pack-section]').isHidden(), `${T}: an item already on the master list needs no section`);
+    await top().locator('[data-field=name]').fill('Bug spray');
+    ok(await top().locator('[data-pack-section]').isVisible() && await top().locator('[data-trip][aria-pressed=true]').count() === 1, `${T}: a new item asks for its section; the trip is picked`);
+    await p.screenshot({ path: `${shots}/${T}-o6-quick-add-360.png` });
+    await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(100);
+    ok(await p.evaluate(() => appData.packItems.some(i => i.name === 'Bug spray') && Object.values(appData.events[0].packing)[0].items.some(x => x.name === 'Bug spray')) && (await p.textContent('.undo-toast')).includes('Bug spray'), `${T}: Quick add puts it on the trip and the master list`);
+    // Backup keeps it all
+    const back = await p.evaluate(() => { const b = JSON.parse(JSON.stringify(appData)); const d = normalizeData(b); validateData(d); return d.packItems.length + ':' + d.tripTypes.length + ':' + d.packSections.length; });
+    ok(back === '6:1:6', `${T}: the saved data (and so a backup) holds items, kinds and sections (${back})`);
+    // Width: nothing scrolls sideways at 360px
+    await p.evaluate(() => openPackingList('trip1')); await p.waitForTimeout(80);
+    ok(await top().locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${T}: the packing list fits 360px`);
+    ok(!errors.length, `${T}: no page errors (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+  console.log(failures ? `\n${failures} FAILED` : '\nAll packing checks passed');
+  process.exit(failures ? 1 : 0);
+})();

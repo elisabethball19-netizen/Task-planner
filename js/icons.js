@@ -19,7 +19,8 @@
    skip                        - Meal Rotation serving.js 'skip-meal' (calendar with an X): Not this week
    sort                        - Meal Groups sort button (lines getting shorter, arrow down)
    selectAll, deselectAll      - Meal Rotation grocerySelectionIcon: select all (ticked box) / deselect all (box with a dash)
-   filter                      - new: a funnel in the same stroke style (Meal Rotation has no filter button) */
+   filter                      - new: a funnel in the same stroke style (Meal Rotation has no filter button)
+   suitcase                    - new: a suitcase in the same stroke style (Pack prep task opens the trip's packing list) */
 const ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',
   redo: '<path d="M15 14 20 9l-5-5"/><path d="M20 9h-9a6 6 0 0 0 0 12h2"/>',
@@ -49,6 +50,7 @@ const ICONS = {
   sort: '<path d="M3 6h13M3 12h9M3 18h5M18 8v10m0 0-3-3m3 3 3-3"/>',
   filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
   selectAll: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',
+  suitcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4.5h6V7M8 7v13M16 7v13"/>',
   deselectAll: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12h10"/>'
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }
