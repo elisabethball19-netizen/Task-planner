@@ -606,3 +606,9 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .settings-panel #peopleSlot .add-part{padding:4px 0;color:#3a424b;font-size:calc(14px * var(--text-factor,1))}
 .settings-panel #peopleSlot .people-lines{margin-bottom:2px}
 .timer-done{color:#242424}  /* her note 2026-12-20: a check mark in place of the Stop word */
+/* Who is it for (v76): age groups with who's in them today, then the names; a name its group covers is muted. */
+.switch-sub{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+.switch-option.is-muted{color:var(--text-secondary)}
+.switch-option.is-muted .preference-switch{opacity:.55}
+.pack-who-names{margin-top:6px;padding-top:6px;border-top:1px solid var(--divider-light)}
+.switch-option:has(.switch-sub){padding:3px 0}

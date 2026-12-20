@@ -102,6 +102,16 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
       out.notGoing = fam('all');
       commitChange('Delete person', d => { d.people = d.people.filter(p => p.id !== 'p2'); forgetPersonInPacking(d, 'p2'); });
       out.forgot = appData.packItems.find(i => i.id === toy).who + '|' + packList(ev(), '2026-12-18').people.join();
+      // Age groups (v76): birthdays put people in Adults / Kids / Little ones (2 and under) on the trip's date
+      commitChange('ages', d => { d.people.push(touch({ id: 'pk', name: 'Robin', birthday: '2020-03-01' }), touch({ id: 'pb', name: 'Chloe', birthday: '2024-12-19' })); });
+      out.ages = appData.people.map(x => ageOn(x, '2026-12-18')).join();
+      out.groups = ['adults', 'kids', 'little'].map(g => groupMembers(appData, g, '2026-12-18').join('+')).join('|') + '|' + groupMembers(appData, 'little', '2027-12-19').join('+');
+      const binky = addPackItemsNow('Binky', 'pack-gear', ['@little']), sack = addPackItemsNow('Backpack', 'pack-gear', ['@kids', 'p0']);
+      packChange('Add', 'camp', '2026-12-18', (d, e, l) => { l.people = null; addToTripList(d, l, [binky, sack]); });
+      out.groupRows = fam('all').split(',').filter(x => /Binky|Backpack/.test(x)).join() + '|' + fam('pb').split(',').filter(x => /Binky|Backpack/.test(x)).join() + '|' + fam('shared').includes('Binky');
+      out.groupText = whoText(appData, appData.packItems.find(i => i.id === sack), '2026-12-18') + '|' + whoText(appData, appData.packItems.find(i => i.id === binky), '2026-12-18');
+      out.tagGroups = [packTagWho(appData, 'little ones'), packTagWho(appData, 'Kids, Mom'), packTagWho(appData, 'adults')].map(x => x.join('+')).join('|');
+      out.grownUp = (() => { const it = { who: ['@little'] }; return itemWho(appData, it, '2027-12-19').length + ':' + itemShared(appData, it); })();
       // Undo walks it all back
       while (undoStack.length > before) undoChange();
       out.undone = appData.packItems.length === 0 && appData.tripTypes.length === 0 && !appData.events[0].packing && !appData.settings.packSetup;
@@ -135,6 +145,12 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(r.famTick === 'Socks:1/7|Socks:1/3', `ticks are per person; Everyone counts full bags (${r.famTick})`);
     ok(r.groupFill === 'Socks:3/3' && r.groupEmpty === 'Socks:0/3', `an Everyone tap fills every bag, a second empties them (${r.groupFill}, ${r.groupEmpty})`);
     ok(r.notGoing === 'Socks:0/2,Bug spray:1/1,Tent:0/1', `only the people going get bags; the bunny stays home (${r.notGoing})`);
+    ok(r.ages === ',,6,1', `ages from birthdays on the trip's date; no birthday, no age (${r.ages})`);
+    ok(r.groups === 'p0+p1|pk+pb|pb|', `Adults (no birthday counts as adult), Kids, Little ones 2 and under; a year on Chloe is 3 and out (${r.groups})`);
+    ok(r.groupRows === 'Backpack:0/3,Binky:0/1:Chloe|Backpack:0/1,Binky:0/1|false', `a Little ones item packs for Chloe only; Kids + Mom packs three bags; neither is shared (${r.groupRows})`);
+    ok(r.groupText === 'Kids, Mom|Little ones', `who reads as the group names plus anyone else (${r.groupText})`);
+    ok(r.tagGroups === '@little|@kids+p0|@adults', `paste tags [little ones] / [kids, Mom] / [adults] (${r.tagGroups})`);
+    ok(r.grownUp === '0:false', 'a Little ones item with nobody that young is for nobody, not shared');
     ok(r.forgot === '|p0,p1', `removing a person: an item just for them becomes shared, trips drop them (${r.forgot})`);
     ok(r.lastYear === 3, 'last year’s list stays as it was');
     ok(r.deleted, 'deleting a master item keeps it by name on trip lists (under Other) and drops it from the kind');
@@ -292,6 +308,16 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok((await p.locator('#peopleSlot .cal-none').count()) === 1, `${T}: Settings > People starts empty, with Add a person`);
     for (const n of ['Elisabeth', 'Mark', 'Alexandra Rose']) { await p.click('#peopleSlot [data-action=add-person]'); await top().locator('[data-field=name]').fill(n); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(60); }
     ok(await p.locator('#peopleSlot [data-person-id]').count() === 3 && await p.evaluate(() => appData.people.map(x => x.name).join()) === 'Elisabeth,Mark,Alexandra Rose', `${T}: three people added in Settings > People`);
+    // A birthday on a person (v76): optional, shows the age beside the name
+    await p.click('#peopleSlot [data-person-id]:nth-child(3)'); await p.waitForTimeout(60);
+    ok(await top().locator('input[type=date][data-field=birthday]').count() === 1, `${T}: the person window has an optional Birthday`);
+    await p.screenshot({ path: `${shots}/${T}-o6-person-birthday-360.png` });
+    await top().locator('[data-field=birthday]').fill('2030-01-01'); await top().locator('[aria-label=Save]').click();
+    ok((await top().locator('.form-dialog-error').textContent()).includes('future'), `${T}: a birthday in the future is refused`);
+    await top().locator('[data-field=birthday]').fill(await p.evaluate(() => addDays(todayString(), -365 * 2 - 10)));
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(60);
+    ok((await p.locator('#peopleSlot [data-person-id]').nth(2).textContent()) === 'Alexandra Rose · 2' && await p.evaluate(() => groupMembers(appData, 'little').length === 1), `${T}: Settings > People shows her age, and she is a Little one`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(60);
     await p.click('#peopleSlot [data-action=add-person]'); await top().locator('[data-field=name]').fill('mark'); await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()).includes('already'), `${T}: the same name twice is refused`);
     await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(60);
@@ -326,6 +352,10 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     // Item window: Who is it for
     await top().locator('[data-action=master]').click(); await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).click();
     ok(await top().locator('[data-who-person]').count() === 3 && await top().locator('[data-who-person]:checked').count() === 0 && (await top().locator('[data-who-tip]').textContent()).includes('leave everyone off'), `${T}: Who is it for is a list of the family's names, none ticked for a shared item, with the shared tip`);
+    ok(await top().locator('[data-who-group]').count() === 3 && (await top().locator('[data-who-groups]').textContent()).includes('Little ones (2 and under)Nobody yet'), `${T}: Adults / Kids / Little ones switches sit above the names, with who is in each`);
+    await top().locator('[data-who-group=adults]').check(); await p.waitForTimeout(60);
+    ok(await top().locator('[data-who-person]:disabled:checked').count() === 3, `${T}: ticking Adults ticks and mutes the names it covers (nobody has a birthday yet)`);
+    await top().locator('[data-who-group=adults]').uncheck(); await p.waitForTimeout(60);
     await top().locator('[data-who-person]').nth(2).check();
     await p.screenshot({ path: `${shots}/${T}-o6-item-who-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);

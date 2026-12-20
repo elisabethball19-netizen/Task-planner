@@ -46,31 +46,48 @@ const PACK_EACH_SECTIONS = ['pack-clothes', 'pack-toiletries', 'pack-medicine'];
 const PACK_DAILY_GUESS = /\b(socks?|underwear|undies|briefs|boxers|bras?|t-?shirts?|shirts?|tops?|tees?|pants|shorts|leggings|outfits?|diapers?|onesies?)\b/i;
 function guessDaily(name) { return PACK_DAILY_GUESS.test(name || '') && !/\b(bags?|pails?|covers?|hangers?)\b/i.test(name || ''); }   // 'Diaper bag' isn't daily
 function itemDaily(item) { return item ? (item.daily ?? item.amount?.per === 'day') : false; }
-/* Who an item is for, as person ids (v72, her ask 2026-12-19 22:22: a checklist of names, none ticked to start;
-   nobody ticked = shared). Older saves: 'each' = everyone, 'shared' = nobody, one id = just them, none = by section. */
-function itemWho(data, item) {
-  const all = peopleList(data).map(p => p.id);
+/* Who an item is for (v72, her ask 2026-12-19 22:22: a checklist of names, none ticked to start; nobody = shared).
+   item.who is a list of person ids and age groups ('@adults', '@kids', '@little', v76): a group means whoever is in it
+   on the date (the trip's start), from People birthdays. Older saves: 'each' = everyone, 'shared' = nobody, one id = just
+   them, none = by section. */
+function isWhoGroup(t) { return typeof t === 'string' && t.startsWith('@'); }
+function itemWhoRaw(data, item) {
   if (!item) return [];
-  const w = item.who ?? (PACK_EACH_SECTIONS.includes(item.sectionId) ? 'each' : 'shared');
-  if (Array.isArray(w)) return w.filter(id => all.includes(id));
+  const all = peopleList(data).map(p => p.id), w = item.who ?? (PACK_EACH_SECTIONS.includes(item.sectionId) ? 'each' : 'shared');
+  if (Array.isArray(w)) return w.filter(t => isWhoGroup(t) ? PEOPLE_GROUPS.some(g => '@' + g.id === t) : all.includes(t));
   return w === 'each' ? all : w === 'shared' ? [] : all.includes(w) ? [w] : all;
 }
-function whoText(data, item) {
-  const w = itemWho(data, item), n = peopleList(data).length;
-  return !w.length ? 'Shared' : w.length === n && n > 1 ? 'Everyone' : w.map(id => personName(data, id)).join(', ');
+// The person ids an item is for on a date, in People order.
+function itemWho(data, item, date = todayString()) {
+  const raw = itemWhoRaw(data, item), ids = new Set(raw.filter(t => !isWhoGroup(t)));
+  raw.filter(isWhoGroup).forEach(t => groupMembers(data, t.slice(1), date).forEach(id => ids.add(id)));
+  return peopleList(data).map(p => p.id).filter(id => ids.has(id));
 }
-// '[everyone]' / '[shared]' / '[Name, Name]' at the end of a pasted line. Everyone stays everyone as People grows.
-// Names match a person's full or first name; a tag naming nobody on the list changes nothing (null).
+// Shared: for nobody in particular (one for the family). An item for a group with nobody in it yet is not shared.
+function itemShared(data, item) { return !itemWhoRaw(data, item).length; }
+function whoText(data, item, date = todayString()) {
+  const raw = itemWhoRaw(data, item), people = peopleList(data);
+  if (!raw.length) return 'Shared';
+  const w = itemWho(data, item, date);
+  if (w.length === people.length && people.length > 1) return 'Everyone';
+  const groups = PEOPLE_GROUPS.filter(g => raw.includes('@' + g.id)), covered = new Set(groups.flatMap(g => groupMembers(data, g.id, date)));
+  return [...groups.map(g => g.name), ...raw.filter(t => !isWhoGroup(t) && !covered.has(t)).map(id => personName(data, id))].join(', ');
+}
+// '[everyone]' / '[shared]' / '[adults]' / '[kids]' / '[little ones]' / '[Name, Name]' at the end of a pasted line, mixed
+// as wanted ('[kids, Austin]'). Everyone stays everyone as People grows. Names match a person's full or first name;
+// a tag naming nothing known changes nothing (null).
+const PACK_TAG_GROUPS = { adults: 'adults', adult: 'adults', grownups: 'adults', kids: 'kids', kid: 'kids', children: 'kids', 'little ones': 'little', 'little one': 'little', little: 'little', babies: 'little', baby: 'little' };
 function packTagWho(data, tag) {
   const t = tag.trim().toLowerCase();
   if (/^(everyone|each|each person|all)$/.test(t)) return 'each';
   if (/^(shared|none|nobody|no one)?$/.test(t)) return [];
-  const people = peopleList(data), ids = [];
+  const people = peopleList(data), out = [];
   for (const n of t.split(/\s*(?:,|&|\band\b)\s*/).filter(Boolean)) {
+    if (PACK_TAG_GROUPS[n]) { const g = '@' + PACK_TAG_GROUPS[n]; if (!out.includes(g)) out.push(g); continue; }
     const p = people.find(x => x.name.toLowerCase() === n) || people.find(x => x.name.toLowerCase().split(/\s+/)[0] === n);
-    if (p && !ids.includes(p.id)) ids.push(p.id);
+    if (p && !out.includes(p.id)) out.push(p.id);
   }
-  return ids.length ? people.map(p => p.id).filter(id => ids.includes(id)) : null;
+  return out.length ? [...PEOPLE_GROUPS.map(g => '@' + g.id).filter(g => out.includes(g)), ...people.map(p => p.id).filter(id => out.includes(id))] : null;
 }
 function itemNote(data, item) { return [itemDaily(item) ? 'One per day' : '', peopleList(data).length ? whoText(data, item) : ''].filter(Boolean).join(' · '); }
 // The time of a trip a list is for: the one under way, else the next, else the last one.
@@ -84,9 +101,11 @@ function packList(event, start) { return event?.packing?.[start] || null; }
 // Who a trip is packing for: its picked people, or everyone (people added later join).
 function packGoing(data, list) { const all = peopleList(data).map(p => p.id); return list?.people ? list.people.filter(id => all.includes(id)) : all; }
 // The bags an item goes in on this trip: null = one shared, else a person's id for each.
-function packUnits(data, list, item) {
-  const going = packGoing(data, list), w = itemWho(data, item);
-  if (!going.length || !w.length) return [null];
+// date: the trip's start (age groups go by the ages then).
+function packUnits(data, list, item, date = todayString()) {
+  const going = packGoing(data, list);
+  if (!going.length || itemShared(data, item)) return [null];
+  const w = itemWho(data, item, date);
   return going.filter(id => w.includes(id));
 }
 function going1(data, list) { return packGoing(data, list).length; }
@@ -102,7 +121,7 @@ function packRows(data, event, start, view = 'all') {
   const order = new Map(packSections(data).map((s, i) => [s.id, i])), out = [];
   for (const entry of list.items) {
     const item = data.packItems.find(i => i.id === entry.itemId) || null, need = packNeed(data, event, entry, list);
-    const units = packUnits(data, list, item), base = { entry, item, name: item?.name || entry.name, need, sectionId: item && order.has(item.sectionId) ? item.sectionId : null };
+    const units = packUnits(data, list, item, start), base = { entry, item, name: item?.name || entry.name, need, sectionId: item && order.has(item.sectionId) ? item.sectionId : null };
     const unit = pid => ({ ...base, pid, got: Math.min(unitGot(entry, pid), need), counted: need > 1, group: false, who: '' });
     if (view === 'all') {
       if (units.length === 1) out.push({ ...unit(units[0]), who: units[0] && going1(data, list) > 1 ? personName(data, units[0]) : '' });
@@ -407,7 +426,7 @@ function openPackCountDialog(eventId, start, entryId, after) {
     build: body => {
       body.classList.add('cal-dialog');
       body.innerHTML = `<p class="pack-trip"><strong>${escapeHtml(item?.name || entry.name)}</strong></p>
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-field="count" inputmode="numeric" min="1" max="${PACK_MAX}" aria-label="How many for this trip" value="${packNeed(appData, event, entry, list)}"><span class="field-word">${packUnits(appData, list, item).length > 1 ? 'for each person' : 'for this trip'}</span></div>
+        <div class="prep-numbers"><input type="number" class="field-input field-number" data-field="count" inputmode="numeric" min="1" max="${PACK_MAX}" aria-label="How many for this trip" value="${packNeed(appData, event, entry, list)}"><span class="field-word">${packUnits(appData, list, item, start).length > 1 ? 'for each person' : 'for this trip'}</span></div>
         <p class="field-hint">${escapeHtml(itemDaily(item) ? `A daily item: ${master} on this trip.` : 'Usually just one.')}</p>
         ${item ? '<button type="button" class="text-link" data-action="edit-master">Change it on the master list</button>' : ''}`;
       body.addEventListener('click', e => { if (e.target.closest('[data-action=edit-master]')) openPackItemDialog(item, null, () => { dialog.close(); after?.(); }); });
@@ -467,9 +486,18 @@ function openMasterPackList(after = null) {
 /* Add (several at once, one per line) or edit one master item: name, section, how many (Just one / One per day,
    one-tap buttons and a sentence, UI rule 55), who it's for (Each person / Shared / Just for one person), and the
    kinds of trip it's on (optional; kinds learn from trips by themselves). New items get guessed defaults. */
+/* Who is it for: the age groups first (each with who is in it today), then the names. A name its ticked group already
+   covers shows ticked and muted. who: a Set of person ids and '@group' tokens. */
+function whoSwitchesHtml(who) {
+  const sw = (attr, on, label, sub = '', off = false) => `<label class="switch-option${off ? ' is-muted' : ''}"><input type="checkbox" class="preference-switch" role="switch" ${attr}${on ? ' checked' : ''}${off ? ' disabled' : ''}><span>${escapeHtml(label)}${sub ? `<span class="switch-sub">${escapeHtml(sub)}</span>` : ''}</span></label>`;
+  const covered = new Set(PEOPLE_GROUPS.filter(g => who.has('@' + g.id)).flatMap(g => groupMembers(appData, g.id)));
+  const groups = PEOPLE_GROUPS.map(g => { const m = groupMembers(appData, g.id).map(id => personName(appData, id)); return sw(`data-who-group="${g.id}"`, who.has('@' + g.id), g.id === 'little' ? 'Little ones (2 and under)' : g.name, m.length ? m.join(', ') : 'Nobody yet'); }).join('');
+  const names = peopleList(appData).map(p => sw(`data-who-person="${p.id}"`, who.has(p.id) || covered.has(p.id), p.name, '', covered.has(p.id))).join('');
+  return `<div class="keep-list" data-who-groups>${groups}</div><div class="keep-list pack-who-names">${names}</div>`;
+}
 function openPackItemDialog(item, sectionId, after = null) {
   const sections = packSections(appData), people = peopleList(appData);
-  const draft = { sectionId: item ? item.sectionId : sectionId, daily: itemDaily(item), who: new Set(item ? itemWho(appData, item) : []),
+  const draft = { sectionId: item ? item.sectionId : sectionId, daily: itemDaily(item), who: new Set(item ? itemWhoRaw(appData, item) : []),
     kinds: new Set(appData.tripTypes.filter(t => item && t.itemIds.includes(item.id)).map(t => t.id)) };
   let body;
   const read = () => { const n = body.querySelector('[data-field=item-name]'); if (n) draft.name = n.value; const m = body.querySelector('[data-field=names]'); if (m) draft.names = m.value; };
@@ -483,8 +511,7 @@ function openPackItemDialog(item, sectionId, after = null) {
         <p class="field-hint">${draft.daily ? 'As many as the trip has days. Each trip asks once, so you can change it.' : 'One, ticked off in one tap.'}</p></div>`;
       // Her ask 2026-12-19 22:22: a checklist of names, none ticked to start; a shared item has nobody ticked.
       html += `<div class="field">${sectionHead('Who is it for?')}<p class="field-hint" data-who-tip>If everyone shares it, like the tent, leave everyone off.</p>
-        <div class="keep-list">${people.map(p => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-who-person="${p.id}"${draft.who.has(p.id) ? ' checked' : ''}><span>${escapeHtml(p.name)}</span></label>`).join('')
-          || '<p class="cal-none">Add your family in Settings > People to pack for each person.</p>'}</div></div>`;
+        ${people.length ? whoSwitchesHtml(draft.who) : '<div class="keep-list"><p class="cal-none">Add your family in Settings > People to pack for each person.</p></div>'}</div>`;
       if (appData.tripTypes.length) html += `<div class="field">${sectionHead('Kinds of trip')}<div class="keep-list">${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
     }
     body.innerHTML = html;
@@ -501,7 +528,8 @@ function openPackItemDialog(item, sectionId, after = null) {
       });
       b.addEventListener('change', e => {
         const k = e.target.closest('[data-kind]'); if (k) k.checked ? draft.kinds.add(k.dataset.kind) : draft.kinds.delete(k.dataset.kind);
-        const w = e.target.closest('[data-who-person]'); if (w) w.checked ? draft.who.add(w.dataset.whoPerson) : draft.who.delete(w.dataset.whoPerson);
+        const w = e.target.closest('[data-who-person], [data-who-group]');
+        if (w) { const v = w.dataset.whoPerson || '@' + w.dataset.whoGroup; w.checked ? draft.who.add(v) : draft.who.delete(v); if (w.dataset.whoGroup) { read(); draw(); } }
       });
       draw();
     },
@@ -556,7 +584,7 @@ function openPackItemDialog(item, sectionId, after = null) {
       const ok = commitChange('Edit packing item', d => {
         ensurePackSetup(d);
         const it = d.packItems.find(i => i.id === item.id); if (!it) return;
-        Object.assign(it, { name, sectionId: draft.sectionId || null, daily: draft.daily, who: people.map(p => p.id).filter(id => draft.who.has(id)) }); delete it.amount; touch(it);
+        Object.assign(it, { name, sectionId: draft.sectionId || null, daily: draft.daily, who: [...PEOPLE_GROUPS.map(g => '@' + g.id), ...people.map(p => p.id)].filter(t => draft.who.has(t)) }); delete it.amount; touch(it);
         for (const t of d.tripTypes) {
           const has = t.itemIds.includes(it.id);
           if (draft.kinds.has(t.id) && !has) touch(Object.assign(t, { itemIds: [...t.itemIds, it.id] }));
