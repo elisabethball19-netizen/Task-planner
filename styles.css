@@ -605,6 +605,8 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .settings-panel #peopleSlot .prep-line,.settings-panel #peopleSlot .add-part{border:0;border-radius:0;background:none;padding:8px 0;font-size:calc(15px * var(--text-factor,1));color:#333}
 .settings-panel #peopleSlot .add-part{padding:4px 0;color:#3a424b;font-size:calc(14px * var(--text-factor,1))}
 .settings-panel #peopleSlot .people-lines{margin-bottom:2px}
+/* Settings > Master lists (2026-12-20): the same plain lines as Settings > People */
+.settings-panel #masterListsSlot .prep-line{border:0;border-radius:0;background:none;padding:8px 0;font-size:calc(15px * var(--text-factor,1));color:#333;text-align:left}
 .timer-done{color:#242424}  /* her note 2026-12-20: a check mark in place of the Stop word */
 /* Who is it for (v76): age groups with who's in them today, then the names; a name its group covers is muted. */
 .switch-sub{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}

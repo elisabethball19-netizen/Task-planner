@@ -25,7 +25,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v80';
+const APP_VERSION = 'v81';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -53,6 +53,8 @@ function renderTopActions() {
       <div class="settings-group-content"><div class="settings-field"><span class="field-label" id="weekStartLabel">Week starts on</span><div id="weekStartSlot"></div></div></div></details>
     <details class="settings-group" data-settings-group="people"><summary>People${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><div id="peopleSlot"></div></div></details>
+    <details class="settings-group" data-settings-group="lists"><summary>Master lists${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
+      <div class="settings-group-content"><div id="masterListsSlot"></div></div></details>
     <details class="settings-group" data-settings-group="display"><summary>Display${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content">${displaySettingsHtml()}</div></details>
     <details class="settings-group" data-settings-group="backups"><summary>Backups${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
@@ -73,6 +75,7 @@ function updateTopActions() {
   // Like Meal Rotation: one Display section open at a time.
   document.querySelectorAll('#settingsPanel .settings-subgroup').forEach(d => { if (!d.dataset.wired) { d.dataset.wired = '1'; d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('#settingsPanel .settings-subgroup[open]').forEach(o => { if (o !== d) o.open = false; }); }); } });
   if (typeof renderPeopleSlot === 'function') renderPeopleSlot();
+  renderMasterListsSlot();
   const slot = document.getElementById('weekStartSlot');
   if (slot) { const first = firstWeekday(appData); slot.innerHTML = pickerButton('weekStart', first, WEEKDAYS[first], 'Week starts on'); slot.firstElementChild.id = 'weekStartPicker'; }
   document.getElementById('undo').disabled = !canUndo();
@@ -86,6 +89,19 @@ function setSettingsShown(shown) {
   const gear = document.getElementById('settings');
   gear.setAttribute('aria-expanded', String(shown));
   gear.classList.toggle('active', shown);
+}
+/* Settings > Master lists (her ask 2026-12-20: every master list in one place, so she doesn't have to hunt for them).
+   Each row opens the same window as its other way in (the master packing list from Plan ahead and the suitcase; the trip
+   and company prep lists from a trip or visit); counts follow Undo/Redo because updateTopActions redraws the slot. */
+function renderMasterListsSlot() {
+  const slot = document.getElementById('masterListsSlot'); if (!slot) return;
+  const n = appData.packItems?.length || 0;
+  const row = (list, text) => `<button type="button" class="prep-line" data-master-list="${list}">${escapeHtml(text)}</button>`;
+  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}</div>`;
+}
+function openMasterList(list) {
+  if (list === 'packing') openMasterPackList();
+  else openPrepListDialog(list);
 }
 // Opening settings is a history step, so Android Back closes it (like a dialog).
 function openSettings() {
@@ -159,6 +175,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'saveBackup') saveBackup();
   else if (button.id === 'restoreBackup') chooseBackupFile();
   else if (button.id === 'weekStartPicker') pickWeekStart();
+  else if (button.dataset.masterList) openMasterList(button.dataset.masterList);
 });
 // O8: which day the week starts on (like Meal Rotation's setting). The week holding today is re-planned
 // from today in the same step, so one Undo puts both back.

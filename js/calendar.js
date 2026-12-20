@@ -270,6 +270,7 @@ const KIND_TITLE = { reminder: 'Edit reminder', busy: 'Edit busy day', trip: 'Ed
 const KEEP_TITLE = { trip: 'Can’t wait while you’re away', company: 'Keep doing while company’s here' };
 const KEEP_HINT = { trip: 'When you add a trip, you’ll be asked whether to add a task to arrange cover for these.', company: 'Daily tasks that stay on, and other tasks that never move off those days.' };
 const KEEP_SHORTLIST = 5;
+const PREP_LIST_TITLE = { trip: 'Before each trip', company: 'Before company comes' };
 const sectionHead = (title, add) => `<div class="cal-section-head"><span class="cal-section-title">${escapeHtml(title)}</span>${add ? `<button type="button" class="iconbtn cal-head-add" data-action="${add.action}" title="${escapeHtml(add.label)}" aria-label="${escapeHtml(add.label)}">${icon('plus')}</button>` : ''}</div>`;
 const daysBeforeText = n => n === 0 ? 'same day' : n === 1 ? '1 day before' : `${n} days before`;
 // Each detail keeps its words together (no '20 / min' break at the end of a line).
@@ -340,7 +341,7 @@ function openEventDialog(event, date, after = null, kind = 'reminder') {
               ${saved ? `<button type="button" class="prep-line" data-action="pack-trip">${escapeHtml(`Packing list for this trip · ${n === 1 ? '1 item' : `${n} items`}`)}</button>` : ''}
               <button type="button" class="prep-line" data-action="pack-master">${escapeHtml(`Master packing list · ${appData.packItems.length === 1 ? '1 item' : `${appData.packItems.length} items`}`)}</button></div></div>`;
           }
-          html += `<div class="field">${sectionHead(draft.kind === 'trip' ? 'Before each trip' : 'Before company comes', { action: 'add-prep', label: 'Add prep task' })}
+          html += `<div class="field">${sectionHead(PREP_LIST_TITLE[draft.kind], { action: 'add-prep', label: 'Add prep task' })}
             <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line" data-prep-index="${i}">${escapeHtml(prepLineText(p))}</button>`).join('')}
             ${draft.extraPrep.map((p, i) => `<button type="button" class="prep-line" data-extra-index="${i}">${escapeHtml(prepLineText(p, true))}</button>`).join('')}
             ${l.prep.length + draft.extraPrep.length ? '' : '<p class="cal-none">No prep tasks yet.</p>'}</div></div>${packHtml}
@@ -498,6 +499,57 @@ function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null) {
     onDelete: item && onDelete ? () => { onDelete(); return true; } : null
   });
   return dialog;
+}
+/* Settings > Master lists (her ask 2026-12-20: every master list reachable from Settings): the trip or company list on
+   its own, without opening a trip or visit. The same sections as in the event dialog (prep tasks, then Can't wait /
+   Keep doing); Save keeps both in one Undo step, X leaves them as they were. */
+function prepListSummary(kind) {
+  const n = prepListFor(appData, kind).prep.length;
+  return n === 1 ? '1 prep task' : `${n} prep tasks`;
+}
+function openPrepListDialog(kind, after = null) {
+  const saved = prepListFor(appData, kind);
+  const l = { prep: saved.prep.map(p => ({ ...p })), keep: new Set(saved.keep), changed: false };
+  let body;
+  const draw = () => {
+    const cands = keepCandidates(appData, l.keep), shown = cands.filter((t, i) => l.keep.has(t.id) || i < KEEP_SHORTLIST);
+    body.innerHTML = `<div class="field">${sectionHead('Prep tasks', { action: 'add-prep', label: 'Add prep task' })}
+      <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line" data-prep-index="${i}">${escapeHtml(prepLineText(p))}</button>`).join('')
+        || '<p class="cal-none">No prep tasks yet.</p>'}</div></div>
+      <div class="field">${sectionHead(KEEP_TITLE[kind])}<p class="field-hint" data-keep-tip>${KEEP_HINT[kind]}</p>
+      <div class="keep-list">${shown.map(t => keepSwitch(t, l.keep)).join('') || '<p class="cal-none">No tasks yet.</p>'}</div>
+      ${cands.length > shown.length ? `<button type="button" class="text-link" data-action="all-keep">See all tasks (${cands.length})</button>` : ''}</div>`;
+    dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-keep-tip]'), `cal-keep-${kind}`);
+  };
+  return openFormDialog({
+    title: PREP_LIST_TITLE[kind],
+    build: b => {
+      body = b; b.classList.add('cal-dialog');
+      b.addEventListener('click', e => {
+        const line = e.target.closest('[data-prep-index]'), action = e.target.closest('[data-action]')?.dataset.action;
+        if (line) {
+          const i = Number(line.dataset.prepIndex);
+          openPrepItemDialog(l.prep[i], kind, next => { l.prep[i] = { ...l.prep[i], ...next }; l.changed = true; draw(); }, () => { l.prep.splice(i, 1); l.changed = true; draw(); });
+        } else if (action === 'add-prep') openPrepItemDialog(null, kind, next => { l.prep.push({ id: newId(), ...next }); l.changed = true; draw(); });
+        else if (action === 'all-keep') openKeepDialog(kind, l.keep, keep => { l.keep = keep; l.changed = true; draw(); });
+      });
+      b.addEventListener('change', e => { const k = e.target.closest('[data-keep]'); if (!k) return; k.checked ? l.keep.add(k.dataset.keep) : l.keep.delete(k.dataset.keep); l.changed = true; });
+      draw();
+    },
+    onSave: () => {
+      if (!l.changed) return true;
+      const ok = commitChange(PREP_LIST_TITLE[kind], d => {
+        if (!Array.isArray(d.prepLists)) d.prepLists = [];
+        let rec = d.prepLists.find(x => x.kind === kind);
+        if (!rec) { rec = { id: newId(), kind }; d.prepLists.push(rec); }
+        const ids = new Set(d.tasks.map(t => t.id));
+        touch(Object.assign(rec, { prep: l.prep.map(p => ({ ...p })), keep: [...l.keep].filter(id => ids.has(id)) }));
+      });
+      if (!ok) return false;
+      after?.(); afterDialogClosed(() => showUndoToast(`${PREP_LIST_TITLE[kind]} saved`));
+      return true;
+    }
+  });
 }
 // Every task for the Keep doing / Can't wait list (the event dialog shows only the likeliest few, S11).
 function openKeepDialog(kind, keep, onSave) {
