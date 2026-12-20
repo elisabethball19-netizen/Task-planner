@@ -29,7 +29,11 @@ function showUndoToast(message) {
 const openDialogs = [];
 /* sheet: true makes it a bottom sheet like Meal Rotation's sort and menu sheets (compactMealDialog(..., {sheet:true}),
    makeBottomSheet): anchored to the bottom, a grab handle, the title with an X, no check row; drag the handle down to close. */
-function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', noSave = false, sheet = false }) {
+/* refresh: a list dialog's redraw, called after every change while it is open, so Undo (the toast or the top bar)
+   shows at once on the list still open, like an item deleted and brought back (her report 2026-12-20). */
+let dialogRefreshWired = false;
+function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', noSave = false, sheet = false, refresh = null }) {
+  if (!dialogRefreshWired && typeof onDataChange === 'function') { dialogRefreshWired = true; onDataChange(() => openDialogs.slice().forEach(d => { if (!d.closed) d.refresh?.(); })); }
   const overlay = document.createElement('div'); overlay.className = 'form-dialog';
   overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', label);
   const panel = document.createElement('div'); panel.className = 'form-dialog-panel';
@@ -52,7 +56,7 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
     const up = () => { if (startY == null) return; startY = null; panel.style.transition = ''; if (dy > 70) close(); else panel.style.transform = ''; };
     for (const el of [handle, head]) { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
   } else { panel.append(heading, body, error, actions); overlay.append(panel); }
-  const entry = { overlay, closed: false };
+  const entry = { overlay, closed: false, refresh };
   const close = () => {
     if (entry.closed) return; entry.closed = true;
     overlay.remove(); openDialogs.splice(openDialogs.indexOf(entry), 1);
