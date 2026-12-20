@@ -9,6 +9,7 @@ const VIEWS = [
 const TOP_ACTIONS = [
   { id: 'undo', label: 'Undo' },
   { id: 'redo', label: 'Redo' },
+  { id: 'packing', label: 'Packing', icon: 'suitcase' },
   { id: 'settings', label: 'Settings and backups' },
   { id: 'help', label: 'Help' }
 ];
@@ -24,7 +25,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v76';
+const APP_VERSION = 'v77';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -44,7 +45,7 @@ function applyDisplaySettings() {
 }
 function renderTopActions() {
   document.getElementById('topActions').innerHTML = TOP_ACTIONS.map(a =>
-    `<button type="button" id="${a.id}" class="iconbtn" title="${a.label}" aria-label="${a.label}"${a.id === 'settings' ? ' aria-expanded="false"' : ''}>${icon(a.id)}</button>`
+    `<button type="button" id="${a.id}" class="iconbtn" title="${a.label}" aria-label="${a.label}"${a.id === 'settings' ? ' aria-expanded="false"' : ''}>${icon(a.icon || a.id)}</button>`
   ).join('') + `<span class="app-version" aria-label="Version ${APP_VERSION}">${APP_VERSION}</span><div id="settingsPanel" class="settings-panel" hidden>
     <details class="settings-group" data-settings-group="today"><summary>Today${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="doneToBottom"><span>Move done tasks to the bottom of the list</span></label></div></details>
@@ -152,6 +153,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();
   else if (button.id === 'redo') redoChange();
+  else if (button.id === 'packing') { if (settingsOpen()) closeSettings(); openPackingHub(); }
   else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
   else if (button.id === 'settingsDone' || button.id === 'settingsCancel') closeSettings();
   else if (button.id === 'saveBackup') saveBackup();

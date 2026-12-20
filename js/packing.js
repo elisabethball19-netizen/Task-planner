@@ -486,6 +486,43 @@ function openMasterPackList(after = null) {
 /* Add (several at once, one per line) or edit one master item: name, section, how many (Just one / One per day,
    one-tap buttons and a sentence, UI rule 55), who it's for (Each person / Shared / Just for one person), and the
    kinds of trip it's on (optional; kinds learn from trips by themselves). New items get guessed defaults. */
+/* Packing (her pick 2026-12-20 11:32, 'super unintuitive, I can't find anything'): the suitcase in the top bar opens
+   this from any screen. The master list first, then each trip coming up within a year (soonest first) with how much is
+   packed, then + Add a trip. Each row opens the same windows as before. */
+const PACK_HUB_DAYS = 366;
+function packHubTrips(data, today = todayString()) { return upcomingTrips(data, today, PACK_HUB_DAYS); }
+function packedText(data, event, start) {
+  const rows = packRows(data, event, start);
+  if (!packList(event, start) || !rows.length) return 'Nothing on it yet';
+  const done = rows.filter(r => r.got >= r.need).length;
+  return done === rows.length ? 'All packed' : `${done} of ${rows.length} packed`;
+}
+function openPackingHub() {
+  let body;
+  const draw = () => {
+    const trips = packHubTrips(appData), n = appData.packItems.length;
+    body.innerHTML = `<div class="field"><div class="prep-lines"><button type="button" class="prep-line" data-action="hub-master">${escapeHtml(`Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}</button></div></div>
+      <div class="field">${sectionHead('Trips coming up', { action: 'hub-add-trip', label: 'Add a trip' })}<div class="prep-lines">${trips.map(({ event, start }) =>
+        `<button type="button" class="prep-line pack-hub-trip" data-event-id="${event.id}" data-start="${start}"><strong>${escapeHtml(event.name)}</strong><span>${escapeHtml(`${packDateText(event, start)} · ${packedText(appData, event, start)}`)}</span></button>`).join('')
+        || '<p class="cal-none">No trips in the next year. Add one with +.</p>'}</div></div>`;
+  };
+  const dialog = openFormDialog({
+    title: 'Packing', noSave: true, refresh: () => draw(),
+    build: b => {
+      body = b; b.classList.add('cal-dialog', 'pack-dialog');
+      b.addEventListener('click', e => {
+        const trip = e.target.closest('[data-event-id]'), btn = e.target.closest('[data-action]');
+        if (trip) openPackingList(trip.dataset.eventId, trip.dataset.start, draw);
+        else if (btn?.dataset.action === 'hub-master') openMasterPackList(draw);
+        else if (btn?.dataset.action === 'hub-add-trip') openEventDialog(null, todayString(), draw, 'trip');
+      });
+      draw();
+    },
+    onSave: () => true
+  });
+  return dialog;
+}
+
 /* Who is it for: the age groups first (each with who is in it today), then the names. A name its ticked group already
    covers shows ticked and muted. who: a Set of person ids and '@group' tokens. */
 function whoSwitchesHtml(who) {

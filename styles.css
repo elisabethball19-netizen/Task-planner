@@ -612,3 +612,6 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .switch-option.is-muted .preference-switch{opacity:.55}
 .pack-who-names{margin-top:6px;padding-top:6px;border-top:1px solid var(--divider-light)}
 .switch-option:has(.switch-sub){padding:3px 0}
+/* Packing window from the top bar (v77): a trip row is its name, then dates and how much is packed. */
+.pack-hub-trip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
+.pack-hub-trip span{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}

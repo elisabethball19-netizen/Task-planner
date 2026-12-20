@@ -373,6 +373,23 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await p.goBack(); await p.waitForTimeout(80);
     ok(await top().locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${T}: the family list fits 360px`);
     await p.screenshot({ path: `${shots}/${T}-o6-everyone-360.png` });
+    // The suitcase in the top bar opens Packing: the master list, then the trips coming up (v77)
+    while (await p.locator('.form-dialog').count()) { await p.goBack(); await p.waitForTimeout(60); }
+    await p.click('#packing'); await p.waitForTimeout(100);
+    ok(await top().getAttribute('aria-label') === 'Packing' && (await top().locator('[data-action=hub-master]').textContent()).startsWith('Master packing list ·') && await top().locator('.pack-hub-trip').count() >= 1, `${T}: the top-bar suitcase opens Packing with the master list and the trips coming up`);
+    ok(/packed|Nothing on it yet/.test(await top().locator('.pack-hub-trip').first().textContent()), `${T}: each trip row says how much is packed`);
+    await p.screenshot({ path: `${shots}/${T}-o6-packing-hub-360.png` });
+    await top().locator('.pack-hub-trip').first().click(); await p.waitForTimeout(100);
+    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
+    ok(await top().getAttribute('aria-label') === 'Packing list', `${T}: a trip row opens that trip's packing list`);
+    await p.goBack(); await p.waitForTimeout(80);
+    await top().locator('[data-action=hub-master]').click(); await p.waitForTimeout(80);
+    ok(await top().getAttribute('aria-label') === 'Master packing list', `${T}: the master row opens the master list`);
+    await p.goBack(); await p.waitForTimeout(80);
+    await top().locator('[data-action=hub-add-trip]').click(); await p.waitForTimeout(80);
+    ok(await top().locator('[data-kind=trip][aria-pressed=true]').count() === 1, `${T}: + Add a trip opens a new trip`);
+    await p.goBack(); await p.goBack(); await p.waitForTimeout(80);
+    ok(await p.locator('.form-dialog').count() === 0, `${T}: Back closes Packing`);
     ok(!errors.length, `${T}: no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }

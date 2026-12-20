@@ -285,9 +285,9 @@ const keepSwitch = (t, keep) => `<label class="switch-option"><input type="check
 /* New or edit: name, kind (one tap), date or dates, Repeat, then how busy (busy days) or the prep list and
    the Keep doing list (trips and company). The two lists are the same for every trip (or every visit); changes
    to them are saved with the event, in one Undo step. */
-function openEventDialog(event, date, after = null) {
+function openEventDialog(event, date, after = null, kind = 'reminder') {
   const draft = event ? { ...event, endDate: event.endDate || event.date, repeat: repeatOf(event), repeatUntil: event.repeatUntil || null, extraPrep: (event.extraPrep || []).map(p => ({ ...p })) }
-    : { kind: 'reminder', name: '', date, endDate: date, repeat: 'none', repeatUntil: null, busy: 120, extraPrep: [] };
+    : { kind, name: '', date, endDate: date, repeat: 'none', repeatUntil: null, busy: 120, extraPrep: [] };
   if (draft.kind !== 'busy') draft.busy = 120;
   draft.busyUnit = draft.busy !== 'day' && draft.busy % 60 ? 'minutes' : 'hours';
   draft.ends = draft.repeatUntil ? 'date' : 'never';
