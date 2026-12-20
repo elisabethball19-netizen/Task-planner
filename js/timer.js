@@ -1,5 +1,5 @@
 /* O7 task timer (her answers 2026-12-19): "Start timer" in a planned task's menu on Today and This Week. While it
-   runs, a bar above the bottom menu shows the task, the time counting up, Pause, Stop and Cancel; it lives in the
+   runs, a bar above the bottom menu shows the task, the time counting up, Pause, a check mark (Stop: done) and Cancel; it lives in the
    saved document (data.timer), so it carries on across pages and after the app is closed.
    Stop marks the task (or the one step on that line) done today with the minutes taken, with Undo; the task's (or
    step's) minutes become the average of its last 3 timed runs (target.timedRuns). Cancel throws the time away.
@@ -87,7 +87,7 @@ function renderTimerBar() {
   bar.innerHTML = `<span class="timer-icon" aria-hidden="true">${icon('timer')}</span>
     <span class="timer-text"><span class="timer-name">${escapeHtml(name)}</span><span class="timer-clock" role="timer">${timerClock(timerElapsed(t))}${paused ? ' · Paused' : ''}</span></span>
     <button type="button" class="iconbtn" data-timer="pause" title="${paused ? 'Resume' : 'Pause'}" aria-label="${paused ? 'Resume timer' : 'Pause timer'}">${icon(paused ? 'resume' : 'pause')}</button>
-    <button type="button" class="timer-stop" data-timer="stop" aria-label="Stop timer and mark done">Stop</button>
+    <button type="button" class="iconbtn timer-done" data-timer="stop" title="Done" aria-label="Stop timer and mark done">${icon('check')}</button>
     <button type="button" class="iconbtn" data-timer="cancel" title="Cancel timer" aria-label="Cancel timer">${icon('close')}</button>`;
   clearInterval(timerTick); timerTick = null;
   if (!paused) timerTick = setInterval(() => { const c = document.querySelector('#timerBar .timer-clock'); if (c && appData.timer) c.textContent = timerClock(timerElapsed(appData.timer)); }, 1000);
