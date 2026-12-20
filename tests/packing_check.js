@@ -28,8 +28,8 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await p.goto(`${base}/test.html`);
     const r = await p.evaluate(() => {
       const out = {};
-      out.amount = [packAmount(null, 5), packAmount({ amount: { per: 'day', n: 1, plus: 1 } }, 5), packAmount({ amount: { per: 'trip', n: 2, plus: 0 } }, 5), packAmount({ amount: { per: 'day', n: 2, plus: 0 } }, 3), packAmount({ amount: { per: 'day', n: 30, plus: 0 } }, 10)].join();
-      out.amountText = [amountText({ amount: { per: 'day', n: 1, plus: 1 } }), amountText({ amount: { per: 'day', n: 2, plus: 0 } }), amountText({ amount: { per: 'trip', n: 2 } }), amountText({})].join('|');
+      out.guess = ['Socks', 'T-shirts', 'Underwear', 'Hiking pants', 'Tent', 'Toothbrush', 'Sunscreen'].map(guessDaily).join();
+      out.legacy = [itemDaily({ amount: { per: 'day', n: 1 } }), itemDaily({ amount: { per: 'trip', n: 2 } }), itemDaily({ daily: true }), itemDaily(null)].join();
       const camp = { id: 'camp', kind: 'trip', name: 'Camping', date: '2026-12-18', endDate: '2026-12-20', repeat: 'year', done: {}, changedAt: 1 };
       out.days = tripDays(camp);
       out.startFor = [tripStartFor(camp, '2026-12-16'), tripStartFor(camp, '2026-12-19'), tripStartFor(camp, '2026-12-25')].join();
@@ -45,7 +45,11 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
       packChange('Add', 'camp', '2026-12-18', (d, e, l) => addToTripList(d, l, addPackItems(d, ['Socks', 'Tent', ' socks ', 'Bug spray'], 'pack-gear')));
       out.dedupe = appData.packItems.map(i => i.name).join();
       out.learned = appData.tripTypes[0].itemIds.length;
-      commitChange('amount', d => { touch(Object.assign(d.packItems.find(i => i.name === 'Socks'), { sectionId: 'pack-clothes', amount: { per: 'day', n: 1, plus: 1 } })); });
+      commitChange('daily', d => { touch(Object.assign(d.packItems.find(i => i.name === 'Socks'), { sectionId: 'pack-clothes', who: 'each' })); });
+      out.dailyGuessed = appData.packItems.find(i => i.name === 'Socks').daily === true && appData.packItems.find(i => i.name === 'Tent').daily === false;
+      out.ask = packAskDaily(appData, appData.events[0], '2026-12-18');
+      packChange('Daily items', 'camp', '2026-12-18', (d, e, l) => { l.daily = 4; l.dailyDays = tripDays(e); });
+      out.askAfter = packAskDaily(appData, appData.events[0], '2026-12-18');
       const ev = () => appData.events.find(e => e.id === 'camp'), rows = (s = '2026-12-18') => packRows(appData, ev(), s);
       out.rows = rows().map(x => `${x.name}:${x.got}/${x.need}:${x.sectionId}`).join();
       // Ticking Socks one at a time; a tap on a full row unticks it; Untick one; Tick all
@@ -70,7 +74,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
       out.handTick = !!ev().done[packKeyFirst];
       // This trip's own amount
       packChange('count', 'camp', '2026-12-18', (d, e, l) => { l.items.find(x => x.id === socks).count = 7; });
-      out.own = rows().find(x => x.name === 'Socks').need + '/' + packAmount(appData.packItems.find(i => i.name === 'Socks'), 3);
+      out.own = rows().find(x => x.name === 'Socks').need + '/' + packList(ev(), '2026-12-18').daily;
       // Next year's trip: a fresh list from the Camping items, nothing ticked, the kind stops learning
       packChange('Kind', 'camp', '2027-12-18', (d, e, l) => setTripType(d, e, '2027-12-18', l, 'k-camp'));
       out.next = rows('2027-12-18').map(x => `${x.name}:${x.got}/${x.need}`).join();
@@ -83,6 +87,21 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
       const tentId = appData.packItems.find(i => i.name === 'Tent').id;
       commitChange('Delete packing item', d => { d.packItems = d.packItems.filter(i => i.id !== tentId); d.tripTypes.forEach(t => { t.itemIds = t.itemIds.filter(id => id !== tentId); touch(t); }); });
       out.deleted = rows().some(x => x.name === 'Tent' && x.sectionId === null) && !appData.tripTypes[0].itemIds.includes(tentId);
+      // Family: each person, shared, just for one; who's going; one bag at a time; Everyone rows
+      commitChange('people', d => { ['Mom', 'Dad', 'Kid'].forEach((n, i) => d.people.push(touch({ id: 'p' + i, name: n }))); });
+      const toy = addPackItemsNow('Stuffed bunny', 'pack-gear', 'p2');
+      packChange('Add', 'camp', '2026-12-18', (d, e, l) => addToTripList(d, l, [toy]));
+      const fam = v => rows().length && packRows(appData, ev(), '2026-12-18', v).map(x => `${x.name}:${x.got}/${x.need}${x.who ? ':' + x.who : ''}`).join();
+      out.famAll = fam('all'); out.famKid = fam('p2'); out.famMom = fam('p0'); out.famShared = fam('shared');
+      const sk = rows().find(x => x.name === 'Socks').entry.id;
+      tickPack('camp', '2026-12-18', sk, 'tap', 'p0'); tickPack('camp', '2026-12-18', sk, 'all', 'p1');
+      out.famTick = fam('p0').split(',').find(x => x.startsWith('Socks')) + '|' + fam('all').split(',').find(x => x.startsWith('Socks'));
+      tickPack('camp', '2026-12-18', sk, 'tap', null, true); out.groupFill = fam('all').split(',').find(x => x.startsWith('Socks'));
+      tickPack('camp', '2026-12-18', sk, 'tap', null, true); out.groupEmpty = fam('all').split(',').find(x => x.startsWith('Socks'));
+      packChange('going', 'camp', '2026-12-18', (d, e, l) => { l.people = ['p0', 'p1']; });
+      out.notGoing = fam('all');
+      commitChange('Delete person', d => { d.people = d.people.filter(p => p.id !== 'p2'); forgetPersonInPacking(d, 'p2'); });
+      out.forgot = appData.packItems.find(i => i.id === toy).who + '|' + packList(ev(), '2026-12-18').people.join();
       // Undo walks it all back
       while (undoStack.length > before) undoChange();
       out.undone = appData.packItems.length === 0 && appData.tripTypes.length === 0 && !appData.events[0].packing && !appData.settings.packSetup;
@@ -92,9 +111,10 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
       out.old = (d => d.packItems.length === 0 && d.tripTypes.length === 0 && d.packSections.length === 0)(normalizeData({ version: 1, groups: [], tasks: [], supplies: [], settings: {}, week: null, doneLog: [], weekHistory: [], changedAt: 0 }));
       out.pack = [isPackPrep({ id: 'trip-pack', name: 'x' }), isPackPrep({ id: 'z', name: 'Pack the car' }), isPackPrep({ id: 'z', name: 'Backpack repair' })].join();
       return out;
+      function addPackItemsNow(name, sec, who) { let id; commitChange('x', d => { ensurePackSetup(d); id = addPackItems(d, [name], sec)[0]; d.packItems.find(i => i.id === id).who = who; }); return id; }
     });
-    ok(r.amount === ',6,2,6,99', `amounts: none, 1 per day + 1 for 5 days = 6, a set 2, 2 per day for 3 days = 6, capped at 99 (${r.amount})`);
-    ok(r.amountText === '1 per day + 1|2 per day|Take 2|', `amount words (${r.amountText})`);
+    ok(r.guess === 'true,true,true,true,false,false,false', `daily items guessed from their names (${r.guess})`);
+    ok(r.legacy === 'true,false,true,false', 'v62 per-day amounts read as one per day; a set number as just one');
     ok(r.days === 3, 'Fri to Sun counts 3 days (days, not nights)');
     ok(r.startFor === '2026-12-18,2026-12-18,2027-12-18', `the list is for the trip under way or the next one (${r.startFor})`);
     ok(r.sectionsBefore === 'Clothes,Toiletries,Medicine,Electronics,Documents,Gear', 'starter sections');
@@ -102,13 +122,20 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(r.learning === 'camp@2026-12-18', 'the first trip of a new kind sets its items');
     ok(r.dedupe === 'Socks,Tent,Bug spray', `a name already on the master list is reused, not doubled (${r.dedupe})`);
     ok(r.learned === 3, 'the kind picks up the first trip’s items by itself');
-    ok(r.rows === 'Socks:0/4:pack-clothes,Bug spray:0/1:pack-gear,Tent:0/1:pack-gear', `rows by section then A to Z, Socks 1 per day + 1 for 3 days = 4 (${r.rows})`);
+    ok(r.dailyGuessed && r.ask && !r.askAfter, 'Socks is guessed as daily; the trip asks about daily items once, until answered');
+    ok(r.rows === 'Socks:0/4:pack-clothes,Bug spray:0/1:pack-gear,Tent:0/1:pack-gear', `rows by section then A to Z, Socks 4 daily (${r.rows})`);
     ok(r.three === 3 && r.less === 2 && r.all === 4 && r.wrap === 0, `one-at-a-time ticks: 3 taps = 3, Untick one = 2, Tick all = 4, a tap when full = 0 (${r.three},${r.less},${r.all},${r.wrap})`);
     ok(!r.packBefore && r.packAfter === '2026-12-16' && !r.packUndone, 'everything packed ticks the Pack prep task; unpacking one unticks it');
     ok(r.handTick, 'a Pack task ticked by hand stays ticked');
     ok(r.own === '7/4', 'a trip’s own amount wins and leaves the master amount alone');
-    ok(r.next === 'Socks:0/4,Bug spray:0/1,Tent:0/1', `next year starts fresh from the Camping items, nothing ticked (${r.next})`);
+    ok(r.next === 'Socks:0/1,Bug spray:0/1,Tent:0/1', `next year starts fresh from the Camping items, nothing ticked (${r.next})`);
     ok(r.stopped === null && !r.differs0 && r.differs1, 'a second trip ends the learning; adding an item offers Update (kind unchanged until then)');
+    ok(r.famAll === 'Socks:0/3,Bug spray:1/1,Stuffed bunny:0/1:Kid,Tent:0/1', `Everyone: Socks for 3 people, shared items, the bunny just for Kid (${r.famAll})`);
+    ok(r.famKid === 'Socks:0/7,Stuffed bunny:0/1' && r.famMom === 'Socks:0/7' && r.famShared === 'Bug spray:1/1,Tent:0/1', `one bag at a time: Kid ${r.famKid}; Mom ${r.famMom}; Shared ${r.famShared}`);
+    ok(r.famTick === 'Socks:1/7|Socks:1/3', `ticks are per person; Everyone counts full bags (${r.famTick})`);
+    ok(r.groupFill === 'Socks:3/3' && r.groupEmpty === 'Socks:0/3', `an Everyone tap fills every bag, a second empties them (${r.groupFill}, ${r.groupEmpty})`);
+    ok(r.notGoing === 'Socks:0/2,Bug spray:1/1,Tent:0/1', `only the people going get bags; the bunny stays home (${r.notGoing})`);
+    ok(r.forgot === 'each|p0,p1', `removing a person: their own items become Each person, trips drop them (${r.forgot})`);
     ok(r.lastYear === 3, 'last year’s list stays as it was');
     ok(r.deleted, 'deleting a master item keeps it by name on trip lists (under Other) and drops it from the kind');
     ok(r.undone, 'Undo takes every packing change back, starter sections included');
@@ -154,13 +181,11 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-field=names]').fill('Socks\nT-shirts\n\nRain jacket');
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await top().locator('.prep-line[data-item-id]').count() === 4, `${T}: several items added at once, one per line`);
+    ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).textContent()) === 'Socks · One per day' && (await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket', `${T}: Socks is guessed as one per day, Rain jacket as just one`);
     await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).click();
-    await top().locator('[data-mode=day]').click();
-    await top().locator('[data-field=plus]').fill('1');
-    ok((await top().locator('[data-sentence]').textContent()).startsWith('6 for a 5-day trip'), `${T}: the amount sentence says 6 for a 5-day trip`);
+    ok(await top().locator('[data-daily=true]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-who][disabled]').count() === 3 && await top().locator('[data-field=n]').count() === 0, `${T}: the item window has Just one / One per day (no number boxes); Who is it for is muted with no family yet`);
     await p.screenshot({ path: `${shots}/${T}-o6-edit-item-360.png` });
-    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).textContent()) === 'Socks · 1 per day + 1', `${T}: the master line shows the amount`);
+    await top().locator('.form-dialog-actions [aria-label=Cancel]').click(); await p.waitForTimeout(80);
     await p.screenshot({ path: `${shots}/${T}-o6-master-360.png`, fullPage: true });
     await top().locator('.form-dialog-actions [aria-label=Cancel]').click(); await p.waitForTimeout(80);
     // Back on the trip: pick Socks and the rest from the master list
@@ -170,18 +195,21 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await top().locator('[data-pick]').count() === 1 && await top().locator('[data-new-row]').isVisible(), `${T}: typing filters the list`);
     await top().locator('[data-field=name]').fill('');
     for (const x of await top().locator('[data-pick]').all()) await x.check();
-    await top().locator('[aria-label=Add]').click(); await p.waitForTimeout(80);
+    await top().locator('[aria-label=Add]').click(); await p.waitForTimeout(200);
+    ok(await top().getAttribute('aria-label') === 'Daily items' && (await top().locator('.cover-text').textContent()) === 'This trip is 3 days. Pack 3 of each daily item?' && (await top().locator('.field-hint').textContent()).includes('Socks'), `${T}: adding a daily item asks once: This trip is 3 days. Pack 3 of each daily item?`);
+    await p.screenshot({ path: `${shots}/${T}-o6-daily-question-360.png` });
+    await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(80);
     const socks = top().locator('.pack-item', { hasText: 'Socks' });
-    ok(await top().locator('.pack-item').count() === 4 && (await socks.locator('.pack-count').textContent()) === '0 of 4', `${T}: Socks shows 0 of 4 for 3 days`);
+    ok(await top().getAttribute('aria-label') === 'Packing list' && await top().locator('.pack-item').count() === 4 && (await socks.locator('.pack-count').textContent()) === '0 of 3' && (await top().locator('[data-action=daily]').textContent()) === 'Daily items: 3 each', `${T}: Yes gives Socks 0 of 3, and the list says Daily items: 3 each`);
     await socks.locator('.done-check').click(); await socks.locator('.done-check').click();
-    ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '2 of 4' && !(await top().locator('.pack-item', { hasText: 'Socks' }).locator('.done-check').isChecked()), `${T}: each tap ticks one sock (2 of 4, box not full yet)`);
+    ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '2 of 3' && !(await top().locator('.pack-item', { hasText: 'Socks' }).locator('.done-check').isChecked()), `${T}: each tap ticks one sock (2 of 3, box not full yet)`);
     await top().locator('.pack-item', { hasText: 'Socks' }).locator('[data-action=pack-row]').click();
     ok(await top().locator('.pack-actions .task-action').count() === 4, `${T}: the row's menu has Untick one, Tick all, How many, Remove`);
     await top().locator('[data-action=pack-all]').click();
     ok(await top().locator('.pack-item', { hasText: 'Socks' }).evaluate(n => n.classList.contains('done')) && await top().locator('[data-action=pack-all]').isDisabled(), `${T}: Tick all fills it`);
     await top().locator('[data-action=pack-count]').click();
     await top().locator('[data-field=count]').fill('6'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '4 of 6', `${T}: How many changes this trip's amount (4 of 6)`);
+    ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '3 of 6', `${T}: How many changes this trip's number (3 of 6)`);
     // Notes
     await top().locator('[data-action=add-note]').click();
     await top().locator('[data-field=note]').fill('We needed more covers'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
@@ -245,6 +273,45 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     // Width: nothing scrolls sideways at 360px
     await p.evaluate(() => openPackingList('trip1')); await p.waitForTimeout(80);
     ok(await top().locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${T}: the packing list fits 360px`);
+    // People in Settings, then one bag at a time
+    await p.goBack(); await p.waitForTimeout(80);
+    await p.click('#settings'); await p.click('[data-settings-group=people] summary');
+    ok((await p.locator('#peopleSlot .cal-none').count()) === 1, `${T}: Settings > People starts empty, with Add a person`);
+    for (const n of ['Elisabeth', 'Mark', 'Alexandra Rose']) { await p.click('#peopleSlot [data-action=add-person]'); await top().locator('[data-field=name]').fill(n); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(60); }
+    ok(await p.locator('#peopleSlot [data-person-id]').count() === 3 && await p.evaluate(() => appData.people.map(x => x.name).join()) === 'Elisabeth,Mark,Alexandra Rose', `${T}: three people added in Settings > People`);
+    await p.click('#peopleSlot [data-action=add-person]'); await top().locator('[data-field=name]').fill('mark'); await top().locator('[aria-label=Save]').click();
+    ok((await top().locator('.form-dialog-error').textContent()).includes('already'), `${T}: the same name twice is refused`);
+    await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(60);
+    await p.screenshot({ path: `${shots}/${T}-o6-settings-people-360.png` });
+    await p.click('#settingsDone'); await p.waitForTimeout(60);
+    await p.evaluate(() => openPackingList('trip1')); await p.waitForTimeout(150);
+    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
+    ok((await top().locator('.pack-going').textContent()) === 'Who’s going: Everyone' && await top().locator('[data-pack-view]').count() === 5, `${T}: the list shows Who's going and Everyone / 3 names / Shared`);
+    const sock = () => top().locator('.pack-item', { hasText: 'Socks' });
+    ok((await sock().locator('.pack-count').textContent()) === '0 of 3 people', `${T}: Everyone shows Socks for 3 people`);
+    await top().locator('[data-pack-view]', { hasText: 'Alexandra Rose' }).click();
+    ok(await top().locator('[data-pack-view][aria-pressed=true]').textContent() === 'Alexandra Rose' && (await sock().locator('.pack-count').textContent()) === '0 of 6', `${T}: one person's bag: their own socks (0 of 6)`);
+    await top().locator('[data-pack-view=shared]').click();
+    ok((await top().locator('.cal-none', { hasText: 'Nothing here for this bag' }).count()) === 1, `${T}: Shared is empty when every item is Clothes (each person)`);
+    await top().locator('[data-pack-view]', { hasText: 'Alexandra Rose' }).click();
+    await sock().locator('.done-check').click();
+    ok((await sock().locator('.pack-count').textContent()) === '1 of 6', `${T}: ticking in a person's bag counts for them`);
+    await p.screenshot({ path: `${shots}/${T}-o6-person-bag-360.png` });
+    await top().locator('.pack-going').click();
+    await top().locator('[data-going]').nth(1).uncheck(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('.pack-going').textContent()) === 'Who’s going: Elisabeth, Alexandra Rose' && await top().locator('[data-pack-view]').count() === 4, `${T}: Who's going leaves Mark at home`);
+    // Item window: Who is it for
+    await top().locator('[data-action=master]').click(); await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).click();
+    await top().locator('[data-who=one]').click();
+    ok(await top().locator('[data-who-person]').count() === 3, `${T}: Just for shows the family as one-tap buttons`);
+    await top().locator('[data-who-person]').nth(2).click();
+    await p.screenshot({ path: `${shots}/${T}-o6-item-who-360.png` });
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket · Just for Alexandra Rose' && (await top().locator('[data-action=people]').textContent()) === 'Elisabeth, Mark, Alexandra Rose', `${T}: the master list shows who and the Family line`);
+    await p.screenshot({ path: `${shots}/${T}-o6-master-family-360.png` });
+    await p.goBack(); await p.waitForTimeout(80);
+    ok(await top().locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${T}: the family list fits 360px`);
+    await p.screenshot({ path: `${shots}/${T}-o6-everyone-360.png` });
     ok(!errors.length, `${T}: no page errors (${errors.join(' | ')})`);
     await ctx.close();
   }

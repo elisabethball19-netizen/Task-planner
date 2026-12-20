@@ -574,3 +574,13 @@ button.plan-date:active{background:#0000000a}
 .pack-section-name:disabled{cursor:default;color:#242424}
 .pack-names{min-height:84px;resize:vertical;line-height:1.4}
 .pack-note-actions .week-nudge{min-height:40px;font-size:calc(15px * var(--text-factor,1))}
+/* v66 family packing: Who's going line, whose-bag buttons, daily items link */
+.pack-going{padding-left:0}
+.pack-people .week-nudge{min-height:36px;font-size:calc(14px * var(--text-factor,1))}
+.pack-daily{min-height:32px;padding:0}
+.pack-inline-link{display:inline;min-height:0;padding:0;font-size:inherit}
+.people-lines .prep-line{padding-left:0}
+/* Settings > People: plain lines and + Add a person, as in Plan ahead (not the panel's boxed buttons) */
+.settings-panel #peopleSlot .prep-line,.settings-panel #peopleSlot .add-part{border:0;border-radius:0;background:none;padding:8px 0;font-size:calc(15px * var(--text-factor,1));color:#333}
+.settings-panel #peopleSlot .add-part{padding:4px 0;color:#3a424b;font-size:calc(14px * var(--text-factor,1))}
+.settings-panel #peopleSlot .people-lines{margin-bottom:2px}
