@@ -661,3 +661,48 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .pack-prep.is-off .restock-name{color:var(--text-secondary)}
 /* Update master list (v99): a tick box with its words, right under the name box. */
 .pack-update-master{display:flex;align-items:center;gap:10px;min-height:40px;margin-top:6px;font-size:calc(14px * var(--text-factor,1))}
+/* O19 Trips page, trip page and Trip settings (js/trips.js). Full pages: no bottom nav; Back arrow in the title row. */
+body.full-page-view #bottomNav{display:none}
+.trip-title-row{gap:2px}
+.trip-title-row .view-page-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.trip-back{flex:none;margin-left:-8px}
+.trip-dates{margin:-6px 0 12px;font-size:calc(14px * var(--text-factor,1));color:#56626c;overflow-wrap:anywhere}
+.trip-add{margin:0 0 10px}
+.trip-cards{margin:0 0 6px}
+.trip-card{display:grid;grid-template-columns:46px minmax(0,1fr) 24px;column-gap:9px;align-items:center;width:100%;margin:0 0 6px;padding:8px 6px 8px 0;border:0;border-radius:8px;text-align:left;font:inherit;color:var(--text);cursor:pointer}
+.trip-card .plan-date{align-self:stretch}
+.trip-card-body{display:flex;flex-direction:column;min-width:0}
+.trip-card-name{font-size:calc(17px * var(--text-factor,1));font-weight:600;line-height:1.25;color:#23303c;overflow-wrap:anywhere}
+.trip-card-line{font-size:calc(13px * var(--text-factor,1));line-height:1.35;color:#4a5563;margin-top:2px}
+.trip-card-chevron{display:grid;place-items:center;color:#56626c}
+.trip-card-chevron svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.trip-past{margin-top:6px}
+.trip-past-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eee}
+.trip-past-name{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;padding:4px 0;border:0;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));color:#333;cursor:pointer}
+.trip-past-name small,.trip-set-name small{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;line-height:1.35}
+.trip-copy{flex:none}
+.trip-master-lines{margin-top:12px}
+.trip-master-lines .prep-line{padding:10px 0;border-top:1px solid #eee;font-size:calc(15px * var(--text-factor,1))}
+.trip-bags{margin:0 0 4px}
+.trip-summary{margin:4px 0 2px;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
+.trip-rows{padding:0 0 4px 8px}
+.trip-row{cursor:pointer}
+.trip-row .restock-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.trip-row.done .restock-name{color:#8a9297;text-decoration:line-through}
+.trip-row-who{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;text-decoration:none}
+.trip-row-count{flex:none;margin-left:auto;font-size:calc(14px * var(--text-factor,1));color:#4a5563;white-space:nowrap}
+.trip-note-btn{width:100%;margin:2px 0 4px}
+.trip-note-hint{margin:0 0 12px}
+.trip-tabs .library-tab{padding-left:9px;padding-right:9px}
+.trip-set-rows{margin:0 0 6px}
+.trip-set-row{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;width:100%;min-height:48px;padding:8px 0;border:0;border-bottom:1px solid #eee;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));color:#242424;cursor:pointer}
+.trip-set-value{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;overflow-wrap:anywhere}
+.trip-done{width:100%;margin:18px 0 8px}
+.trip-pack-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.trip-set-items{padding:2px 0 6px 8px;border-bottom:1px solid #e3e6e8}
+.trip-set-item{display:flex;align-items:center;gap:6px;border-bottom:1px solid #f0f0f0}
+.trip-set-item:last-child{border-bottom:0}
+.trip-set-name{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;padding:8px 0;border:0;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));color:#242424;cursor:pointer;overflow-wrap:anywhere}
+.trip-prep{align-items:center;padding:2px 0;border-bottom:1px solid #f0f0f0}
+.trip-prep.is-off .trip-set-name>span{color:#8a9297}
+.trip-note{border-bottom:1px solid #f0f0f0}

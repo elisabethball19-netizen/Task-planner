@@ -179,7 +179,12 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     const packRow = p.locator('.days-open').first().locator('.days-task', { hasText: 'Pack (' });
     ok(await packRow.count() === 1 && await packRow.locator('[data-action=open-packing]').count() === 1, `${T}: Today's Pack task has a suitcase button`);
     await p.screenshot({ path: `${shots}/${T}-o6-today-pack-360.png` });
-    await packRow.locator('[data-action=open-packing]').click();
+    // O19 (v101): the Pack button now opens the trip's own page (tests/trips_check.js); the older trip window that the
+    // rest of this check covers is opened directly.
+    await packRow.locator('[data-action=open-packing]').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => currentView) === 'trip', `${T}: Today's Pack button opens the trip page (O19)`);
+    await p.goBack(); await p.waitForTimeout(80);
+    await p.evaluate(() => openPackingList('trip1', null, renderView)); await p.waitForTimeout(80);
     ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.pack-trip-dates').textContent()).includes('3 days'), `${T}: it opens the trip's packing list (3 days)`);
     ok(await p.evaluate(() => !document.activeElement || !document.activeElement.matches('input,textarea')), `${T}: nothing focused on open`);
     await p.screenshot({ path: `${shots}/${T}-o6-list-empty-360.png` });
@@ -304,14 +309,17 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(!(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Pack (' }).locator('.done-check').isChecked()), `${T}: Undo unpacks the last item and unticks Pack`);
     // This Week: the Pack line opens the list
     await p.click('#bottomNav [data-view=week]');
-    await p.locator('.plan-event [data-action=open-packing]').first().click();
-    ok(await top().getAttribute('aria-label') === 'Packing list', `${T}: This Week's Pack line opens the packing list`);
+    await p.locator('.plan-event [data-action=open-packing]').first().click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => currentView) === 'trip', `${T}: This Week's Pack line opens the trip page (O19)`);
     await p.goBack(); await p.waitForTimeout(80);
     // One trip window (v87): Plan ahead's trip opens it: dates (tap to edit the trip), Before you leave, then packing
-    await p.click('[data-action=plan-ahead]'); await top().locator('[data-event-id=trip1]').first().click(); await p.waitForTimeout(100);
+    await p.click('[data-action=plan-ahead]'); await top().locator('[data-event-id=trip1]').first().click(); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => currentView) === 'trip' && await p.locator('.form-dialog').count() === 0, `${T}: Plan ahead's trip closes the calendar and opens the trip page (O19)`);
+    await p.goBack(); await p.waitForTimeout(80);
+    await p.evaluate(() => openPackingList('trip1', null, renderView)); await p.waitForTimeout(100);
     if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
     ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.form-dialog-title').textContent()).startsWith('Family reunion') && (await top().locator('.pack-trip-dates').textContent()).includes('3 days') && (await top().locator('[data-action=edit-trip]').textContent()) === 'Edit trip: name, dates, repeat', `${T}: a trip in Plan ahead opens the one trip window, titled with the trip's name`);
-    ok(await top().locator('[data-prep-on]').count() === 0 && /^\d+ of \d+ on$/.test(await top().locator('.pack-prep-count').textContent()) && (await top().locator('.cal-section-title', { hasText: 'Packing list type' }).count()) === 1, `${T}: Before you leave starts folded, showing how many are on`);
+    ok(await top().locator('[data-prep-on]').count() === 0 && /^\d+ of \d+ on$/.test(await top().locator('.pack-prep-count').textContent()) && (await top().locator('.cal-section-title', { hasText: 'Trip kind' }).count()) === 1, `${T}: Before you leave starts folded, showing how many are on`);
     await top().locator('.pack-prep-toggle').click(); await p.waitForTimeout(60);
     ok(await top().locator('[data-prep-on]').count() >= 1 && await top().locator('.pack-prep-chevron').getAttribute('aria-expanded') === 'true', `${T}: tapping the heading opens it; each task has an on/off switch`);
     await p.screenshot({ path: `${shots}/${T}-o6-trip-window-360.png`, fullPage: true });
@@ -445,6 +453,9 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     // The suitcase in the top bar opens Packing: the master list, then the trips coming up (v77)
     while (await p.locator('.form-dialog').count()) { await p.goBack(); await p.waitForTimeout(60); }
     await p.click('#packing'); await p.waitForTimeout(100);
+    ok(await p.evaluate(() => currentView) === 'trips', `${T}: the top-bar suitcase opens the Trips page (O19)`);
+    await p.goBack(); await p.waitForTimeout(80);
+    await p.evaluate(() => openPackingHub()); await p.waitForTimeout(100);
     ok(await top().getAttribute('aria-label') === 'Packing' && (await top().locator('[data-action=hub-master]').textContent()).startsWith('Master packing list ·') && await top().locator('.pack-hub-trip').count() >= 1, `${T}: the top-bar suitcase opens Packing with the master list and the trips coming up`);
     ok(/packed|Nothing on it yet/.test(await top().locator('.pack-hub-trip').first().textContent()), `${T}: each trip row says how much is packed`);
     await p.screenshot({ path: `${shots}/${T}-o6-packing-hub-360.png` });

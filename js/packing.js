@@ -309,14 +309,14 @@ function openPackingList(eventId, start = null, after = null) {
         || '<p class="cal-none">No prep tasks yet. Tap + to add one.</p>'}</div>` : ''}</div>
       ${people.length ? `<button type="button" class="prep-line pack-going" data-action="who-going">${escapeHtml(`Who’s going: ${goingText}`)}</button>`
         : '<p class="field-hint" data-people-tip>Add your family to pack one person’s bag at a time. <button type="button" class="text-link pack-inline-link" data-action="people">Add your family</button></p>'}
-      <div class="field">${sectionHead('Packing list type')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-action="new-kind">${icon('plus')}<span>New type</span></button></div>
+      <div class="field">${sectionHead('Trip kind')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-action="new-kind">${icon('plus')}<span>New type</span></button></div>
       ${type && type.learnedFrom === packKey(event, start) ? `<p class="field-hint" data-learn-tip>This list becomes your ${escapeHtml(type.name)} list for next time.</p>` : ''}
       ${!appData.tripTypes.length ? '<p class="field-hint" data-kind-tip>Name this type of packing list, like Camping. Your next trip of that type starts from this list.</p>' : ''}</div>`;
     // Notes for this kind of trip (her ask 2026-12-19 20:28)
     const notes = packNotes(type);
     const notesHtml = `<div class="field">${sectionHead('Notes', type ? { action: 'add-note', label: 'Add a note' } : null)}<div class="prep-lines">${type
       ? notes.map(n => `<button type="button" class="prep-line" data-note-id="${n.id}">${escapeHtml([n.date ? eventDateText(n.date) : '', n.text].filter(Boolean).join(' · '))}${n.used ? ` <span class="pack-used">${n.used === 'pack' ? 'On the packing list' : 'Prep task added'}</span>` : ''}</button>`).join('') || `<p class="cal-none">No notes for ${escapeHtml(type.name)} yet.</p>`
-      : '<p class="cal-none">Pick a packing list type to keep notes for next time.</p>'}</div></div>`;
+      : '<p class="cal-none">Pick a trip kind to keep notes for next time.</p>'}</div></div>`;
     // Notes from earlier trips come first, to read while building the list; with none yet they wait at the bottom.
     if (notes.length) html += notesHtml;
     const update = packTypeDiffers(appData, event, start) ? `<button type="button" class="week-nudge restock-all" data-action="update-kind">Update ${escapeHtml(type.name)} list</button>` : '';
@@ -372,17 +372,17 @@ function openPackingList(eventId, start = null, after = null) {
         if (pv) { view = pv.dataset.packView; openRow = null; draw(); return; }
         if (kind) {
           const id = kind.dataset.packType, cur = packList(appData.events.find(x => x.id === eventId), start)?.typeId;
-          change(id === cur ? 'No packing list type' : 'Packing list type', (d, event, list) => { if (id === cur) list.typeId = null; else setTripType(d, event, start, list, id); });
+          change(id === cur ? 'No trip kind' : 'Trip kind', (d, event, list) => { if (id === cur) list.typeId = null; else setTripType(d, event, start, list, id); });
           return;
         }
         if (note) { const list = packList(appData.events.find(x => x.id === eventId), start); openPackNoteDialog(list?.typeId, note.dataset.noteId, eventId, start, draw); return; }
         if (!btn) return;
         switch (btn.dataset.action) {
-          case 'new-kind': openTripTypeDialog(null, typeId => change('Packing list type', (d, event, list) => setTripType(d, event, start, list, typeId))); break;
+          case 'new-kind': openTripTypeDialog(null, typeId => change('Trip kind', (d, event, list) => setTripType(d, event, start, list, typeId))); break;
           case 'add-note': openPackNoteDialog(packList(appData.events.find(x => x.id === eventId), start)?.typeId, null, eventId, start, draw); break;
           case 'update-kind': {
             let name = '';
-            change('Update packing list type', (d, event, list) => { const t = d.tripTypes.find(x => x.id === list.typeId); if (!t) return; name = t.name; touch(Object.assign(t, { itemIds: list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)) })); });
+            change('Update trip kind', (d, event, list) => { const t = d.tripTypes.find(x => x.id === list.typeId); if (!t) return; name = t.name; touch(Object.assign(t, { itemIds: list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)) })); });
             if (name) showUndoToast(`${name} list updated`);
             break;
           }
@@ -564,7 +564,7 @@ function openMasterPackList(after = null) {
       <div class="field">${sectionHead('Family')}<div class="prep-lines"><button type="button" class="prep-line" data-action="people">${escapeHtml(people.length ? people.map(p => p.name).join(', ') : 'Add your family')}</button></div></div>
       ${sections.map(s => block(s.id, s.name)).join('')}${other.length ? block(null, 'Other') : ''}
       <button type="button" class="add-part" data-action="add-section">${icon('plus')}<span>Add a section</span></button>
-      <div class="field">${sectionHead('Packing list types', { action: 'add-kind', label: 'Add a packing list type' })}<div class="prep-lines">${appData.tripTypes.map(t => `<button type="button" class="prep-line" data-kind-id="${t.id}">${escapeHtml(`${t.name} · ${t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length} items`)}</button>`).join('') || '<p class="cal-none">None yet. Pick or add one on a trip’s packing list.</p>'}</div></div>`;
+      <div class="field">${sectionHead('Trip kinds', { action: 'add-kind', label: 'Add a trip kind' })}<div class="prep-lines">${appData.tripTypes.map(t => `<button type="button" class="prep-line" data-kind-id="${t.id}">${escapeHtml(`${t.name} · ${t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length} items`)}</button>`).join('') || '<p class="cal-none">None yet. Pick or add one on a trip’s packing list.</p>'}</div></div>`;
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
   };
   const redraw = () => { draw(); after?.(); };
@@ -661,7 +661,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
         const ev = trip.entryId && appData.events.find(e => e.id === trip.eventId), en = ev && packList(ev, trip.start)?.items.find(x => x.id === trip.entryId);
         if (en) html += `<div class="field">${sectionHead('How many for this trip')}<div class="prep-lines"><button type="button" class="prep-line" data-action="trip-count">${escapeHtml(String(packNeed(appData, ev, en, packList(ev, trip.start))))}${packUnits(appData, packList(ev, trip.start), item, trip.start).length > 1 ? ' for each person' : ''}</button></div></div>`;
       }
-      else if (appData.tripTypes.length) html += `<div class="field">${sectionHead('Packing list types')}<div class="keep-list">${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
+      else if (appData.tripTypes.length) html += `<div class="field">${sectionHead('Trip kinds')}<div class="keep-list">${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
     }
     body.innerHTML = html;
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-who-tip]'), 'pack-who');
@@ -852,14 +852,14 @@ function openPackSectionDialog(section, after = null) {
 // New kind of trip (then picked on the trip that asked for it) or rename / delete one.
 function openTripTypeDialog(type, after = null) {
   const dialog = openFormDialog({
-    title: type ? 'Edit packing list type' : 'New packing list type', deleteLabel: 'Delete packing list type',
-    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Packing list type" placeholder="Like Camping" value="${escapeHtml(type?.name || '')}">`; },
+    title: type ? 'Edit trip kind' : 'New trip kind', deleteLabel: 'Delete trip kind',
+    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Trip kind" placeholder="Like Camping" value="${escapeHtml(type?.name || '')}">`; },
     onSave: () => {
       const name = dialog.panel.querySelector('[data-field=name]').value.trim();
       if (!name) throw Error('Give it a name, like Camping.');
-      if (appData.tripTypes.some(t => t.id !== type?.id && packNameKey(t.name) === packNameKey(name))) throw Error(`${name} is already a packing list type.`);
+      if (appData.tripTypes.some(t => t.id !== type?.id && packNameKey(t.name) === packNameKey(name))) throw Error(`${name} is already a trip kind.`);
       let id = type?.id;
-      const ok = commitChange(type ? 'Rename packing list type' : 'Add packing list type', d => {
+      const ok = commitChange(type ? 'Rename trip kind' : 'Add trip kind', d => {
         if (type) { const t = d.tripTypes.find(x => x.id === type.id); if (t) touch(Object.assign(t, { name })); }
         else { const t = touch({ id: newId(), name, itemIds: [], learnedFrom: null, notes: [] }); d.tripTypes.push(t); id = t.id; }
       });
@@ -868,7 +868,7 @@ function openTripTypeDialog(type, after = null) {
     },
     // Trips of this kind keep their lists; they just have no kind any more. Its notes go with it.
     onDelete: type ? () => {
-      if (!commitChange('Delete packing list type', d => {
+      if (!commitChange('Delete trip kind', d => {
         d.tripTypes = d.tripTypes.filter(t => t.id !== type.id);
         d.events.forEach(e => { if (!e.packing) return; let hit = false; const p = { ...e.packing }; for (const k of Object.keys(p)) if (p[k].typeId === type.id) { p[k] = { ...p[k], typeId: null }; hit = true; } if (hit) touch(Object.assign(e, { packing: p })); });
       })) return false;

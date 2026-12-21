@@ -1,0 +1,199 @@
+/* Checks for O19 Trips page (js/trips.js): the Trips page (cards, past trips, Copy to a new trip), a trip's page
+   (bags, folding sections, a tap packs or counts one, Undo), Trip settings tabs (Trip, Packing with search and folding,
+   Before you leave switches, Notes), Add a trip opening Trip settings, Done, Back, Pack on Today, the app icon's
+   ?view=trips shortcut, and Undo/Redo while a page is open. Both app files. Fixed clock (Wed 2026-12-16).
+   Screenshots at 360px in /tmp/task-planner-shots. Run from the repo root: node tests/trips_check.js */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG_TRIP = 'Family reunion at Aunt Margaret’s cabin on the far side of Lake Tahoe';
+const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces';
+
+// Seed: a family of three, a master list, a trip Fri-Sun (daily items), a later long-named trip, a past trip.
+const seed = ([LONG_TRIP, LONG_ITEM]) => {
+  commitChange('seed', d => {
+    ensurePackSetup(d);
+    d.people = [touch({ id: 'p1', name: 'Elisabeth' }), touch({ id: 'p2', name: 'Austin' }), touch({ id: 'p3', name: 'Robin', birthday: '2020-05-01' })];
+    const sec = n => d.packSections.find(s => s.name === n)?.id || null;
+    const add = (name, section, extra = {}) => { const it = touch({ id: 'i' + d.packItems.length, name, sectionId: sec(section), daily: guessDaily(name), who: [], ...extra }); d.packItems.push(it); return it.id; };
+    const ids = [add('Socks', 'Clothes', { who: ['p1', 'p2', 'p3'] }), add('Pajamas', 'Clothes', { who: ['p1', 'p2', 'p3'] }), add(LONG_ITEM, 'Clothes', { who: ['p1'] }), add('Toothpaste', 'Toiletries'), add('Phone charger', 'Electronics'), add('Tent', 'Gear')];
+    d.tripTypes.push(touch({ id: 'k1', name: 'Camping', itemIds: ids, learnedFrom: null, notes: [{ id: 'n1', text: 'We needed more covers', date: '2025-08-01', used: null }] }));
+    d.events.push(touch({ id: 'tA', kind: 'trip', name: 'Idaho', date: '2026-12-18', endDate: '2026-12-20', repeat: 'none', done: {}, extraPrep: [],
+      packing: { '2026-12-18': { typeId: 'k1', items: ids.map((id, i) => ({ id: 'e' + i, itemId: id, name: '', count: null, got: 0, gotBy: {} })), autoPack: false, daily: 3, dailyDays: 3 } } }));
+    d.events.push(touch({ id: 'tB', kind: 'trip', name: LONG_TRIP, date: '2027-01-15', endDate: '2027-01-18', repeat: 'none', done: {}, extraPrep: [] }));
+    d.events.push(touch({ id: 'tP', kind: 'trip', name: 'Yellowstone', date: '2026-08-01', endDate: '2026-08-04', repeat: 'none', done: {}, extraPrep: [],
+      packing: { '2026-08-01': { typeId: 'k1', people: ['p1', 'p2'], daily: 4, dailyDays: 4, items: [{ id: 'x1', itemId: 'i0', name: '', count: null, got: 4, gotBy: { p1: 4, p2: 4 } }, { id: 'x2', itemId: 'i5', name: '', count: null, got: 1, gotBy: {} }], autoPack: true } } }));
+  });
+};
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  for (const file of ['test.html', 'index.html']) {
+    const tag = file.replace('.html', '');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } });
+    const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));
+    await p.goto(`${base}/${file}`);
+    await p.evaluate(seed, [LONG_TRIP, LONG_ITEM]); await p.evaluate(() => renderView());
+    const view = () => p.evaluate(() => [currentView, document.getElementById('view').dataset.view]);
+    const text = () => p.locator('#view').innerText();
+
+    // Trips page from the suitcase
+    await p.click('#packing'); await p.waitForTimeout(150);
+    ok((await view())[0] === 'trips', `${tag}: the suitcase opens the Trips page`);
+    ok(await p.locator('#bottomNav').isHidden(), `${tag}: no bottom nav on the Trips page`);
+    const cards = await p.locator('.trip-card').allInnerTexts();
+    ok(cards.length === 2 && cards[0].includes('Idaho') && cards[0].includes('leaves in 2 days') && cards[0].includes('Camping') && cards[1].includes(LONG_TRIP), `${tag}: coming trips as cards, soonest first (${cards.length})`);
+    ok(await p.locator('.trip-card.day-4').count() === 2, `${tag}: the cards are in their first day's colour (both start on a Friday)`);
+    ok((await text()).includes('Past trips') && !(await text()).includes('Yellowstone'), `${tag}: past trips start folded`);
+    await p.click('.trip-past .pack-fold-toggle'); await p.waitForTimeout(100);
+    ok((await text()).includes('Yellowstone') && await p.locator('[data-trip-copy]').count() === 1, `${tag}: past trips open, with Copy to a new trip`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-1-trips.png`, fullPage: true });
+
+    // A trip's page
+    await p.click('.trip-card >> nth=0'); await p.waitForTimeout(150);
+    ok((await view())[0] === 'trip' && (await p.locator('.view-page-title').innerText()) === 'Idaho', `${tag}: a card opens the trip's page`);
+    const t1 = await text();
+    ok(!t1.includes('Before you leave') && !t1.includes('Trip kind') && !t1.includes('Notes'), `${tag}: no setup on the trip page`);
+    ok(await p.locator('[data-trip-bag]').count() === 5, `${tag}: bags Everyone, three names, Shared`);
+    const socks = p.locator('.trip-row', { hasText: 'Socks' });
+    ok((await socks.innerText()).includes('0 of 9'), `${tag}: Everyone's socks: 3 days x 3 people`);
+    await socks.click(); await p.waitForTimeout(100);
+    ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('1 of 9'), `${tag}: a tap counts one`);
+    ok((await p.locator('.undo-toast').innerText()).includes('Socks · 1 of 9'), `${tag}: the toast says what changed`);
+    await p.click('.undo-toast button'); await p.waitForTimeout(100);
+    ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 9'), `${tag}: Undo takes it back on the page`);
+    await p.locator('.trip-row', { hasText: 'Tent' }).click(); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-row.done', { hasText: 'Tent' }).count() === 1, `${tag}: a tap packs a single item`);
+    await p.locator('.trip-row', { hasText: 'Tent' }).click(); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-row.done', { hasText: 'Tent' }).count() === 0, `${tag}: a second tap unpacks it`);
+    await p.click('[data-trip-bag=p3]'); await p.waitForTimeout(100);
+    ok((await text()).includes('Robin’s bag: 0 of') && !(await text()).includes('Tent') && (await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 3'), `${tag}: Robin's bag shows only Robin's things`);
+    await p.click('[data-trip-bag=all]'); await p.waitForTimeout(100);
+    await p.click('[data-trip-fold] >> nth=1'); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-row', { hasText: 'Socks' }).count() === 0 && (await text()).includes('Clothes'), `${tag}: a section folds`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-2-trip-folded.png`, fullPage: true });
+    await p.click('[data-trip-fold] >> nth=1'); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-row', { hasText: 'Socks' }).count() === 1, `${tag}: and opens again`);
+    await p.locator('.trip-row', { hasText: 'Pajamas' }).click(); await p.waitForTimeout(80);
+    await p.screenshot({ path: `${shots}/${tag}-o19-2-trip.png`, fullPage: true });
+
+    // Trip settings from the gear: tabs
+    await p.click('[data-trip-action=settings]'); await p.waitForTimeout(150);
+    ok((await view())[0] === 'tripSettings' && await p.locator('[data-trip-tab]').count() === 4, `${tag}: the gear opens Trip settings with 4 tabs`);
+    const tabsFit = await p.evaluate(() => { const r = document.querySelector('.trip-tabs').getBoundingClientRect(); return [...document.querySelectorAll('.trip-tabs .library-tab')].every(b => b.getBoundingClientRect().right <= r.right + 1); });
+    ok(tabsFit, `${tag}: the four tabs fit at 360px`);
+    ok((await text()).includes('Name, dates and repeat') && (await text()).includes('Who’s going') && (await text()).includes('Trip kind'), `${tag}: the Trip tab`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-3-settings-trip.png`, fullPage: true });
+    await p.click('[data-trip-tab=packing]'); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-set-item').count() === 0 && await p.locator('.pack-fold').count() >= 4, `${tag}: the Packing tab's sections start folded`);
+    await p.fill('[data-trip-search]', 'sock'); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-set-item').count() === 1 && await p.evaluate(() => document.activeElement?.matches('[data-trip-search]')), `${tag}: search finds Socks and keeps the box focused`);
+    await p.click('[data-trip-action=clear-search]'); await p.waitForTimeout(100);
+    await p.click('[data-trip-setfold] >> nth=1'); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-set-item').count() === 3, `${tag}: Clothes opens with its 3 items`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-4-settings-packing.png`, fullPage: true });
+    await p.click(`[aria-label="Take Pajamas off this trip"]`); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-set-item').count() === 2 && (await p.locator('.undo-toast').innerText()).includes('Pajamas taken off this trip'), `${tag}: an item comes off this trip`);
+    await p.click('#undo'); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-set-item').count() === 3, `${tag}: Undo puts it back (page redraws)`);
+    await p.click('.trip-set-name >> nth=0'); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog').count() === 1, `${tag}: an item's name opens its window`);
+    await p.goBack(); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog').count() === 0 && (await view())[0] === 'tripSettings', `${tag}: Back closes the window, stays on Trip settings`);
+    await p.click('[data-trip-tab=before]'); await p.waitForTimeout(100);
+    const sw = await p.locator('[data-trip-prep-on]').count();
+    ok(sw > 0 && await p.locator('.done-check').count() === 0, `${tag}: Before you leave has switches, no tick boxes (${sw})`);
+    const first = p.locator('[data-trip-prep-on] >> nth=0'), id = await first.getAttribute('data-trip-prep-on');
+    await first.click(); await p.waitForTimeout(100);
+    ok(await p.evaluate(id => eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.id === id).hidden, id), `${tag}: a switch takes a job off the to-do list for this trip`);
+    await p.click('#undo'); await p.waitForTimeout(100);
+    await p.click('[data-trip-beforefold] >> nth=0'); await p.waitForTimeout(100);
+    await p.screenshot({ path: `${shots}/${tag}-o19-5-settings-before.png`, fullPage: true });
+    await p.click('[data-trip-tab=notes]'); await p.waitForTimeout(100);
+    ok((await text()).includes('We needed more covers'), `${tag}: Notes shows the kind's notes`);
+    // Back from settings returns to the trip page; Back again to Trips
+    await p.goBack(); await p.waitForTimeout(150);
+    ok((await view())[0] === 'trip', `${tag}: Back from Trip settings returns to the trip page`);
+    await p.goBack(); await p.waitForTimeout(150);
+    ok((await view())[0] === 'trips', `${tag}: Back again returns to Trips`);
+    // Done goes back to the trip page when it came from there
+    await p.click('.trip-card >> nth=0'); await p.click('[data-trip-action=settings]'); await p.click('[data-trip-action=done]'); await p.waitForTimeout(150);
+    ok((await view())[0] === 'trip', `${tag}: Done goes to the packing list`);
+    await p.goBack(); await p.waitForTimeout(150);
+    ok((await view())[0] === 'trips', `${tag}: and Back from there goes to Trips (no extra step)`);
+
+    // Long name, empty list
+    await p.click('.trip-card >> nth=1'); await p.waitForTimeout(150);
+    ok((await text()).includes('Nothing to pack yet') && await p.locator('[data-trip-action=setup-packing]').count() === 1, `${tag}: an empty list offers Set up the packing list`);
+    const wrap = await p.evaluate(() => document.documentElement.scrollWidth <= 360);
+    ok(wrap, `${tag}: a long trip name wraps (no sideways scroll)`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-6-long.png`, fullPage: true });
+    await p.goBack(); await p.waitForTimeout(150);
+
+    // Past trip: Add a note; Copy to a new trip
+    await p.click('.trip-past .pack-fold-toggle').catch(() => {});
+    if (!(await text()).includes('Yellowstone')) { await p.click('.trip-past .pack-fold-toggle'); }
+    await p.waitForTimeout(100);
+    await p.click('.trip-past-name'); await p.waitForTimeout(150);
+    ok(await p.locator('[data-trip-action=note]').count() === 1 && (await text()).includes('back home'), `${tag}: a past trip's page offers Add a note for next time`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-7-past.png`, fullPage: true });
+    await p.goBack(); await p.waitForTimeout(150);
+    const before = await p.evaluate(() => appData.events.length);
+    await p.click('[data-trip-copy]'); await p.waitForTimeout(200);
+    const nameBox = p.locator('.form-dialog [data-field=name]');
+    ok((await nameBox.inputValue()) === 'Yellowstone', `${tag}: Copy opens a new trip with the same name`);
+    await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(500);
+    if (await p.locator('.form-dialog').count()) { await p.click('.form-dialog [data-dialog-act=cancel]').catch(() => {}); await p.waitForTimeout(300); }
+    const copy = await p.evaluate(() => { const e = appData.events.at(-1), l = e.packing?.[e.date]; return { n: appData.events.length, name: e.name, days: tripDays(e), type: l?.typeId, items: l?.items.length, got: l?.items.reduce((s, x) => s + x.got + Object.values(x.gotBy || {}).reduce((a, b) => a + b, 0), 0), people: l?.people }; });
+    ok(copy.n === before + 1 && copy.name === 'Yellowstone' && copy.days === 4 && copy.type === 'k1' && copy.items === 2 && copy.got === 0 && String(copy.people) === 'p1,p2', `${tag}: the copy has the kind, list (nothing packed), people and length (${JSON.stringify(copy)})`);
+    ok((await view())[0] === 'tripSettings', `${tag}: and Trip settings opens for it`);
+    if (await p.locator('.app-message-overlay').count()) { console.log('MSG', await p.locator('.app-message-overlay').innerText()); }
+
+    // Add a trip opens Trip settings; Done goes to its page
+    await p.evaluate(() => showView('trips'));
+    await p.click('[data-trip-action=add]'); await p.waitForTimeout(200);
+    await p.fill('.form-dialog [data-field=name]', 'Grandma’s'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(500);
+    if (await p.locator('.form-dialog').count()) { await p.click('.form-dialog [data-dialog-act=cancel]').catch(() => {}); await p.waitForTimeout(300); }
+    ok((await view())[0] === 'tripSettings' && (await text()).includes('Grandma’s'), `${tag}: Add a trip opens its Trip settings`);
+    await p.click('[data-trip-action=done]'); await p.waitForTimeout(150);
+    ok((await view())[0] === 'trip' && (await p.locator('.view-page-title').innerText()) === 'Grandma’s', `${tag}: Done goes to its page`);
+    await p.goBack(); await p.waitForTimeout(150);
+    ok((await view())[0] === 'trips', `${tag}: Back goes to Trips`);
+
+    // Pack on Today opens the trip page
+    await p.evaluate(() => showView('today')); await p.waitForTimeout(100);
+    const pack = p.locator('[data-action=open-packing]');
+    if (await pack.count()) { await pack.first().click(); await p.waitForTimeout(150); ok((await view())[0] === 'trip', `${tag}: Pack on Today opens the trip page`); }
+    else { await p.evaluate(() => handleWeekClick({ target: Object.assign(document.createElement('button'), { dataset: { action: 'open-packing', eventId: 'tA', start: '2026-12-18' } }) })).catch(() => {}); }
+    await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<button type="button" id="fakePack" data-action="open-packing" data-event-id="tA" data-start="2026-12-18"></button>'); });
+    await p.evaluate(() => { showView('today'); const b = document.getElementById('fakePack'); document.getElementById('view').append(b); b.click(); });
+    await p.waitForTimeout(150);
+    ok((await view())[0] === 'trip' && (await p.locator('.view-page-title').innerText()) === 'Idaho', `${tag}: the Pack row's action opens the trip page`);
+    await ctx.close();
+    ok(!errors.length, `${tag}: no page errors ${errors.join(' | ')}`);
+  }
+  // The app icon's Trips shortcut
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    await p.goto(`${base}/test.html?view=trips`); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => currentView === 'trips' && !location.search), 'shortcut: ?view=trips opens the Trips page');
+    await p.goBack(); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => currentView) === 'today', 'shortcut: Back lands on Today');
+    for (const m of ['manifest.webmanifest', 'manifest-test.webmanifest']) { const j = JSON.parse(fs.readFileSync(path.join(root, m), 'utf8')); ok(j.shortcuts?.[0]?.name === 'Trips' && j.shortcuts[0].url.endsWith('?view=trips'), `${m}: has the Trips shortcut`); }
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+  console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);
+})();

@@ -100,6 +100,13 @@ window.addEventListener('popstate', event => {
   event.stopImmediatePropagation();
 });
 
+// Closes every open window (one history move back) and then runs fn, e.g. to go to another page (O19).
+function leaveDialogsThen(fn) {
+  const n = openDialogs.length; if (!n) { fn(); return; }
+  // Closed here first, so the history move back passes through the listeners (the dialogs' own one stops it otherwise).
+  while (openDialogs.length) openDialogs[openDialogs.length - 1].close();
+  window.addEventListener('popstate', () => setTimeout(fn, 0), { once: true }); history.go(-n);
+}
 // Runs fn once the dialog that is closing has left history (so a follow-up dialog stacks cleanly).
 function afterDialogClosed(fn) {
   if (history.state?.taskPlannerDialog) window.addEventListener('popstate', () => setTimeout(fn, 0), { once: true });

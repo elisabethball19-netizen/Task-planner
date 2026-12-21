@@ -301,7 +301,7 @@ function openPlanAhead(start = todayString()) {
         if (event.target.closest('[data-action=add-event]')) openEventDialog(null, state.selected, draw);
         const open = event.target.closest('[data-event-id]');
         // A trip opens its one trip window (dates, Before you leave, packing); the rest open their editor.
-        if (open) { const ev = appData.events.find(e => e.id === open.dataset.eventId); if (ev?.kind === 'trip' && typeof openPackingList === 'function') openPackingList(ev.id, occurrenceOn(ev, state.selected) || null, draw); else openEventDialog(ev, null, draw); }
+        if (open) { const ev = appData.events.find(e => e.id === open.dataset.eventId); if (ev?.kind === 'trip' && typeof openTripPage === 'function') leaveDialogsThen(() => openTripPage(ev.id, occurrenceOn(ev, state.selected) || null)); else openEventDialog(ev, null, draw); }
       });
       draw();
     },
@@ -345,9 +345,10 @@ const keepSwitch = (t, keep) => `<label class="switch-option"><input type="check
 /* New or edit: name, kind (one tap), date or dates, Repeat, then how busy (busy days) or the prep list and
    the Keep doing list (trips and company). The two lists are the same for every trip (or every visit); changes
    to them are saved with the event, in one Undo step. */
-function openEventDialog(event, date, after = null, kind = 'reminder') {
+// prefill (O19 Copy to a new trip): { name, days } for a new one. after gets the saved id.
+function openEventDialog(event, date, after = null, kind = 'reminder', prefill = null) {
   const draft = event ? { ...event, endDate: event.endDate || event.date, repeat: repeatOf(event), repeatUntil: event.repeatUntil || null, extraPrep: (event.extraPrep || []).map(p => ({ ...p })) }
-    : { kind, name: '', date, endDate: date, repeat: 'none', repeatUntil: null, busy: 120, guests: null, extraPrep: [] };
+    : { kind, name: prefill?.name || '', date, endDate: prefill?.days > 1 ? addDays(date, prefill.days - 1) : date, repeat: 'none', repeatUntil: null, busy: 120, guests: null, extraPrep: [] };
   draft.guestsRaw = Number.isInteger(draft.guests) && draft.guests > 0 ? String(draft.guests) : '';
   if (draft.kind !== 'busy') draft.busy = 120;
   draft.busyUnit = draft.busy !== 'day' && draft.busy % 60 ? 'minutes' : 'hours';
@@ -487,7 +488,7 @@ function openEventDialog(event, date, after = null, kind = 'reminder') {
         if (fields.kind !== 'reminder') moved = easeBusyDays(d, today);
       });
       if (!ok) return false;
-      after?.();
+      after?.(savedId);
       afterDialogClosed(() => {
         // Her ask 2026-12-18 23:15: adding a trip asks about arranging cover for the tasks that can't wait.
         if (!event && fields.kind === 'trip' && offerCover(savedId, after)) return;
