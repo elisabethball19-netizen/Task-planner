@@ -154,7 +154,7 @@ function tripMainTab(event, start) {
     <button type="button" class="welcome-primary trip-done" data-trip-action="done">Done: go to the packing list</button>`;
 }
 /* Packing tab (her ask 2026-12-21 7:52 AM, an easier way to add from the master list): the whole master list in folding
-   sections, a tick box on each item (ticked = on this trip), Add all / Take all off on each section's heading, search
+   sections, a switch on each item (on = on this trip; her note 8:32 AM: switches, not tick boxes, since this is setup), Add all / Take all off on each section's heading, search
    across it, a pencil on a ticked item to change it for this trip. Items on the trip that aren't on the master list show
    too. Each tick is one Undo step. */
 function tripPackingTab(event, start) {
@@ -165,7 +165,7 @@ function tripPackingTab(event, start) {
   const shown = rows.filter(r => !q || packNameKey(r.name).includes(q)), n = (list?.items || []).length;
   let html = `<div class="search-line"><input type="search" class="field-input tl-search" data-trip-search placeholder="Search your master list" aria-label="Search your master list" autocomplete="off" value="${escapeHtml(tripScreen.search)}">
     <button type="button" class="iconbtn search-clear" data-trip-action="clear-search" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <p class="trip-summary">${escapeHtml(`${n === 1 ? '1 item' : `${n} items`} on this trip. Tick what’s coming.`)}</p>
+    <p class="trip-summary">${escapeHtml(`${n === 1 ? '1 item' : `${n} items`} on this trip. Switch on what’s coming; you tick them off on the trip’s page.`)}</p>
     <div class="trip-pack-tools"><button type="button" class="add-part" data-trip-action="add-items">${icon('plus')}<span>Add new items</span></button>${packTypeDiffers(appData, event, start) ? `<button type="button" class="week-nudge restock-all" data-trip-action="update-kind">Update ${escapeHtml(type.name)} list</button>` : ''}</div>`;
   if (!rows.length) html += '<p class="cal-none">Your master list is empty. Add what you might take on any trip.</p>';
   const bySec = new Map();
@@ -180,7 +180,7 @@ function tripPackingTab(event, start) {
       ${open ? `<div class="trip-set-items">${items.map(({ item, entry, name: nm }) => {
         const note = [item ? itemNote(appData, item) : '', entry && entry.count != null ? `this trip: ${packNeed(appData, event, entry, list)}` : '', entry?.over ? 'changed for this trip' : ''].filter(Boolean).join(' · ');
         const id = item ? item.id : `entry:${entry.id}`;
-        return `<div class="trip-set-item${entry ? '' : ' is-off'}"><label class="trip-set-name trip-has"><input type="checkbox" class="done-check" data-trip-has="${escapeHtml(id)}"${entry ? ' checked' : ''} aria-label="${escapeHtml(`On this trip: ${nm}`)}"><span class="trip-has-text"><span>${escapeHtml(nm)}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span></label>
+        return `<div class="trip-set-item${entry ? '' : ' is-off'}"><label class="switch-option trip-set-name trip-has"><input type="checkbox" class="preference-switch" role="switch" data-trip-has="${escapeHtml(id)}"${entry ? ' checked' : ''} aria-label="${escapeHtml(`On this trip: ${nm}`)}"><span class="trip-has-text"><span>${escapeHtml(nm)}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span></label>
           ${entry ? `<button type="button" class="iconbtn" data-trip-entry="${escapeHtml(entry.id)}" title="Change ${escapeHtml(nm)} for this trip" aria-label="Change ${escapeHtml(nm)} for this trip">${icon('edit')}</button>` : ''}</div>`;
       }).join('')}</div>` : ''}</div>`;
   }
