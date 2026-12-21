@@ -5,13 +5,13 @@ const VIEWS = [
   { id: 'week', nav: 'This Week', icon: 'week', title: 'This Week’s Tasks', empty: 'Nothing planned yet.' },
   { id: 'tasks', nav: 'Tasks', icon: 'tasks', title: 'Task Groups', empty: 'No tasks yet.' },
   { id: 'restock', nav: 'Restock', icon: 'restock', title: 'Restock List', empty: 'Nothing to restock.' },
-  // O19: full pages out of the bottom nav (js/trips.js); their trip is in viewParams (kept in the history state).
-  { id: 'trips', page: true }, { id: 'trip', page: true }, { id: 'tripSettings', page: true }
+  // O19: the packing pages, out of the bottom nav (js/trips.js); their trip and tab are in viewParams (kept in the history state).
+  { id: 'trip', page: true }
 ];
 const TOP_ACTIONS = [
   { id: 'undo', label: 'Undo' },
   { id: 'redo', label: 'Redo' },
-  { id: 'packing', label: 'Trips', icon: 'suitcase' },
+  { id: 'packing', label: 'Packing', icon: 'suitcase' },
   { id: 'settings', label: 'Settings and backups' },
   { id: 'help', label: 'Help' }
 ];
@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v124';
+const APP_VERSION = 'v125';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -126,13 +126,15 @@ function leaveTripPages() {
 }
 function renderNav() {
   const onPage = !!VIEWS.find(v => v.id === currentView)?.page;
-  document.body.classList.toggle('full-page-view', onPage);
+  // Her design 2026-12-21 2:49 PM: while packing, the bottom bar is Pack / Organize / Prep / Notes (js/trips.js).
+  document.body.classList.toggle('packing-view', onPage);
   const pk = document.getElementById('packing');
   if (pk && pk.dataset.home !== String(onPage)) {
-    pk.dataset.home = String(onPage); const label = onPage ? 'Back to tasks' : 'Trips';
+    pk.dataset.home = String(onPage); const label = onPage ? 'Back to tasks' : 'Packing';
     pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'today' : 'suitcase');
   }
-  document.getElementById('bottomNav').innerHTML = VIEWS.filter(v => !v.page).map(v =>
+  document.getElementById('bottomNav').setAttribute('aria-label', onPage ? 'Packing' : 'Main navigation');
+  document.getElementById('bottomNav').innerHTML = onPage ? tripTabNav() : VIEWS.filter(v => !v.page).map(v =>
     `<button type="button" class="nav-btn${v.id === currentView ? ' current-view' : ''}" data-view="${v.id}" aria-label="${v.nav}"${v.id === currentView ? ' aria-current="page"' : ''}>${icon(v.icon)}<span>${v.nav}</span></button>`
   ).join('');
 }
@@ -148,12 +150,8 @@ function renderView() {
     renderRestock(main);
   } else if (view.id === 'tasks') {
     renderLibrary(main);
-  } else if (view.id === 'trips') {
-    renderTrips(main);
   } else if (view.id === 'trip') {
-    renderTrip(main);
-  } else if (view.id === 'tripSettings') {
-    renderTripSettings(main);
+    renderTripPage(main);
   } else {
     main.innerHTML = `<h2 class="view-page-title" tabindex="-1">${escapeHtml(view.title)}</h2>
       <p class="empty-note">${escapeHtml(view.empty)}</p>`;
@@ -185,6 +183,8 @@ function showView(id, { push = true, params, replace = false } = {}) {
 document.getElementById('bottomNav').addEventListener('click', event => {
   const button = event.target.closest('button[data-view]');
   if (button) showView(button.dataset.view);
+  const tab = event.target.closest('button[data-trip-nav]');
+  if (tab) openTripTab(tab.dataset.tripNav);
 });
 document.getElementById('view').addEventListener('click', event => { handleTripsClick(event) || handleTaskListClick(event) || handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
 document.getElementById('view').addEventListener('input', e => handleTripsInput(e) || handleTaskListInput(e) || handleGroupSearchInput(e));
@@ -192,14 +192,14 @@ document.getElementById('view').addEventListener('input', e => handleTripsInput(
 {
   const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
   fab.title = 'Quick add a task'; fab.setAttribute('aria-label', 'Quick add a task'); fab.innerHTML = icon('plus');
-  fab.addEventListener('click', () => { const t = ['trip', 'tripSettings'].includes(currentView) && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; openQuickAdd(t ? { mode: 'pack', trip: t } : currentView === 'trips' ? { mode: 'pack' } : {}); }); document.body.append(fab);
+  fab.addEventListener('click', () => { const t = currentView === 'trip' && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; openQuickAdd(t ? { mode: 'pack', trip: t } : currentView === 'trip' ? { mode: 'pack' } : {}); }); document.body.append(fab);
 }
 document.getElementById('view').addEventListener('change', event => { handleTripsChange(event) || handleTaskListChange(event) || handleWeekChange(event) || handleRestockChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();
   else if (button.id === 'redo') redoChange();
-  else if (button.id === 'packing') { if (VIEWS.find(v => v.id === currentView)?.page) leaveTripPages(); else openTripsPage(); }
+  else if (button.id === 'packing') { if (VIEWS.find(v => v.id === currentView)?.page) leaveTripPages(); else openPacking(); }
   else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
   else if (button.id === 'settingsDone' || button.id === 'settingsCancel') closeSettings();
   else if (button.id === 'saveBackup') saveBackup();
@@ -253,6 +253,6 @@ shareCalendar();
 history.replaceState({ taskPlannerView: 'today' }, '');
 renderTopActions();
 showView('today', { push: false });
-// O19: the app icon's Trips shortcut (manifest shortcuts) opens on Today with the Trips page on top, so Back lands on Today.
-if (new URLSearchParams(location.search).get('view') === 'trips') { history.replaceState({ taskPlannerView: 'today' }, '', location.pathname); openTripsPage(); }
+// O19: the app icon's Packing shortcut (manifest shortcuts) opens on Today with Pack on top, so Back lands on Today.
+if (['trips', 'packing'].includes(new URLSearchParams(location.search).get('view'))) { history.replaceState({ taskPlannerView: 'today' }, '', location.pathname); openPacking(); }
 if (dataLoadNote) showAppMessage(dataLoadNote);

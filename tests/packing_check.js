@@ -310,8 +310,9 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await p.evaluate(() => currentView) === 'trip', `${T}: This Week's Pack line opens the trip page (O19)`);
     await p.goBack(); await p.waitForTimeout(80);
     // One trip window (v87): Plan ahead's trip opens it: dates (tap to edit the trip), Before you leave, then packing
-    await p.click('[data-action=plan-ahead]'); await top().locator('[data-event-id=trip1]').first().click(); await p.waitForTimeout(150);
-    ok(await p.evaluate(() => currentView) === 'trip' && await p.locator('.form-dialog').count() === 0, `${T}: Plan ahead's trip closes the calendar and opens the trip page (O19)`);
+    // v125 (her design 2026-12-21): the row opens the trip's window; its suitcase opens Pack.
+    await p.click('[data-action=plan-ahead]'); await top().locator('[data-pack-trip=trip1]').first().click(); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => currentView + ':' + viewParams.eventId) === 'trip:trip1' && await p.locator('.form-dialog').count() === 0, `${T}: Plan ahead's suitcase closes the calendar and opens Pack (O19)`);
     await p.goBack(); await p.waitForTimeout(80);
     await p.evaluate(() => openPackingList('trip1', null, renderView)); await p.waitForTimeout(100);
     if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
@@ -450,7 +451,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     // The suitcase in the top bar opens Packing: the master list, then the trips coming up (v77)
     while (await p.locator('.form-dialog').count()) { await p.goBack(); await p.waitForTimeout(60); }
     await p.click('#packing'); await p.waitForTimeout(100);
-    ok(await p.evaluate(() => currentView) === 'trips', `${T}: the top-bar suitcase opens the Trips page (O19)`);
+    ok(await p.evaluate(() => currentView + ':' + (viewParams.tab || '')) === 'trip:pack', `${T}: the top-bar suitcase opens Pack for the next trip (O19)`);
     await p.goBack(); await p.waitForTimeout(80);
     await p.evaluate(() => openPackingHub()); await p.waitForTimeout(100);
     ok(await top().getAttribute('aria-label') === 'Packing' && (await top().locator('[data-action=hub-master]').textContent()).startsWith('Master packing list ·') && await top().locator('.pack-hub-trip').count() >= 1, `${T}: the top-bar suitcase opens Packing with the master list and the trips coming up`);

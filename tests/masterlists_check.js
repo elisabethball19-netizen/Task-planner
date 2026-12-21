@@ -150,10 +150,9 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.screenshot({ path: `${shots}/${T}-settings-master-lists-after-360.png` });
     // The trip editor shows the list saved from Settings
     await p.click('#settingsDone'); await p.waitForTimeout(100);
-    await p.evaluate(() => openEventDialog(null, '2026-12-20', null, 'trip'));
-    const lines = await top().locator('.prep-line').allTextContents();
-    ok(lines.some(l => l.startsWith(LONG.slice(0, 30))), `${T}: a new trip shows the prep task added in Settings`);
-    await top().locator('[data-dialog-act=cancel]').click();
+    // v125: a trip's window no longer lists prep jobs (they're under the suitcase, Prep); a new trip still gets the job.
+    const jobs = await p.evaluate(() => eventPrepAll(appData, { id: 'x', kind: 'trip', date: '2026-12-20', endDate: '2026-12-21', done: {}, extraPrep: [] }).map(x => x.prep.name));
+    ok(jobs.some(l => l.startsWith(LONG.slice(0, 30))), `${T}: a new trip gets the prep task added in Settings`);
     // Backup round trip keeps the lists
     const back = await p.evaluate(() => JSON.parse(JSON.stringify(appData.prepLists)));
     ok(back.length === 2 && back.every(r => r.id && r.changedAt), `${T}: both lists are records with an id and a changed time`);

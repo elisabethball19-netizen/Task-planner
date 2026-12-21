@@ -264,6 +264,35 @@ function setTripType(d, event, start, list, typeId) {
   addToTripList(d, list, kindItemsFor(d, type, tripWeather(event, start)));
   touch(type);
 }
+/* Trip details' Create packing list (her design 2026-12-21 2:58-3:31 PM): Start from another trip, Trip kind, Weather and
+   Who's going, saved with the trip in one change. pack: { from: { eventId, start } | null, typeId ('' = none), weather
+   ('' = the guess from the dates), people (ids, or null = everyone) }. Her yes 3:31 PM: unpacked, unchanged items come and
+   go to match; anything packed (or changed for this trip) stays. Returns { added, removed } (item counts). */
+function packUntouched(x) { return !(x.got || Object.values(x.gotBy || {}).some(Boolean)) && !x.over && x.count == null; }
+function applyTripFilters(d, event, start, list, pack) {
+  const was = new Set(list.items.map(x => x.id));
+  if (pack.from) {
+    const src = d.events.find(e => e.id === pack.from.eventId), from = src && packList(src, pack.from.start);
+    if (from) {
+      for (const x of from.items) if (!list.items.some(y => y.itemId === x.itemId)) { const c = { ...x, id: newId(), got: 0, gotBy: {} }; if (x.over) c.over = { ...x.over }; list.items.push(c); }
+      if (from.daily != null) list.daily = from.daily;
+      // Its trip-only prep changes come too, unless this trip has its own already.
+      if (src.id !== event.id && !Object.keys(event.prepOver || {}).length && !(event.extraPrep || []).length) { event.prepOver = JSON.parse(JSON.stringify(src.prepOver || {})); event.extraPrep = (src.extraPrep || []).map(p => ({ ...p, id: newId() })); }
+    }
+  }
+  const w = pack.weather || weatherGuess(start);
+  if (w !== tripWeather(event, start)) setTripWeather(d, event, start, list, w);
+  const typeId = pack.typeId || null;
+  if (typeId !== (list.typeId || null)) {
+    const old = list.typeId && d.tripTypes.find(t => t.id === list.typeId), next = typeId && d.tripTypes.find(t => t.id === typeId);
+    if (old) { const keep = new Set(next ? next.itemIds : []); list.items = list.items.filter(x => !(old.itemIds.includes(x.itemId) && !keep.has(x.itemId) && packUntouched(x))); }
+    if (next) setTripType(d, event, start, list, next.id); else list.typeId = null;
+  }
+  const all = peopleList(d).map(p => p.id), people = pack.people && !all.every(id => pack.people.includes(id)) ? all.filter(id => pack.people.includes(id)) : null;
+  if (people) list.people = people; else delete list.people;
+  const now = new Set(list.items.map(x => x.id));
+  return { added: [...now].filter(id => !was.has(id)).length, removed: [...was].filter(id => !now.has(id)).length };
+}
 // how: 'tap' (one more; a full one empties), 'less', 'all'. pid: whose bag (null = shared). group: an Everyone row
 // for several bags: a tap fills them all, or empties them all when they're all full.
 function tickPack(eventId, start, entryId, how, pid = null, group = false) {

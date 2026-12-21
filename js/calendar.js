@@ -282,8 +282,11 @@ function openPlanAhead(start = todayString()) {
   const state = { month: monthOf(start), selected: start, marked: date => eventsOn(appData, date).length > 0 };
   let body;
   const when = (e, date) => { if (!isRange(e)) return eventDateText(date); const s = occurrenceOn(e, date) || date; return `${eventDateText(s)} – ${eventDateText(addDays(s, spanDays(e)))}`; };
-  const row = (e, date, showDate) => `<button type="button" class="cal-event" data-event-id="${e.id}">
+  // Her design 2026-12-21 3:15 PM: a trip row taps open its trip details; the suitcase beside it opens its packing pages.
+  const row = (e, date, showDate) => { const s = isRange(e) ? occurrenceOn(e, date) || date : date;
+    const ev = `<button type="button" class="cal-event" data-event-id="${e.id}" data-start="${s}">
       ${showDate ? `<span class="cal-event-date">${escapeHtml(when(e, date))}</span>` : ''}<span class="cal-event-name">${escapeHtml(e.name)}</span><span class="cal-event-tag">${escapeHtml(eventTag(e))}</span></button>`;
+    return e.kind === 'trip' && typeof openTripPage === 'function' ? `<div class="cal-event-wrap">${ev}<button type="button" class="iconbtn cal-event-pack" data-pack-trip="${e.id}" data-start="${s}" title="${escapeHtml(`Packing for ${e.name}`)}" aria-label="${escapeHtml(`Packing for ${e.name}`)}">${icon('suitcase')}</button></div>` : ev; };
   const draw = () => {
     const today = todayString(), on = eventsOn(appData, state.selected), coming = upcomingEvents(appData, today);
     drawMonth(body.querySelector('[data-month]'), state);
@@ -300,9 +303,10 @@ function openPlanAhead(start = todayString()) {
       wireMonth(b.querySelector('[data-month]'), state, draw);
       b.addEventListener('click', event => {
         if (event.target.closest('[data-action=add-event]')) openEventDialog(null, state.selected, draw);
+        const pack = event.target.closest('[data-pack-trip]');
+        if (pack) { const id = pack.dataset.packTrip, s = pack.dataset.start; leaveDialogsThen(() => openTripPage(id, s)); return; }
         const open = event.target.closest('[data-event-id]');
-        // A trip opens its one trip window (dates, Before you leave, packing); the rest open their editor.
-        if (open) { const ev = appData.events.find(e => e.id === open.dataset.eventId); if (ev?.kind === 'trip' && typeof openTripPage === 'function') leaveDialogsThen(() => openTripPage(ev.id, occurrenceOn(ev, state.selected) || null)); else openEventDialog(ev, null, draw); }
+        if (open) { const ev = appData.events.find(e => e.id === open.dataset.eventId); if (ev) openEventDialog(ev, ev.kind === 'trip' ? open.dataset.start : null, draw); }
       });
       draw();
     },
@@ -316,7 +320,7 @@ const KIND_CHOICES = [['reminder', 'Reminder'], ['busy', 'Busy day'], ['trip', '
 const KIND_HINTS = {
   reminder: 'Reminders are scheduled as tasks on the day they’re due.',
   busy: 'Fewer tasks will be planned on your busy day.',
-  trip: 'Nothing gets planned while you’re away. Schedule your trip prep tasks below.',
+  trip: 'Nothing gets planned while you’re away. Your packing list and prep jobs are under the suitcase.',
   company: 'While company’s here, the only scheduled tasks will be the ones you pick. Schedule your company prep tasks below.'
 };
 const KIND_PLACEHOLDER = { reminder: 'What to do, like Reserve camping spots', busy: 'What’s on, like Piano lessons', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };
@@ -354,6 +358,9 @@ function openEventDialog(event, date, after = null, kind = 'reminder', prefill =
   if (draft.kind !== 'busy') draft.busy = 120;
   draft.busyUnit = draft.busy !== 'day' && draft.busy % 60 ? 'minutes' : 'hours';
   draft.ends = draft.repeatUntil ? 'date' : 'never';
+  // Trip details (her design 2026-12-21): date = the time of the trip opened (a repeating trip has a list for each).
+  const packStart = event?.kind === 'trip' ? (date && occurrenceOn(event, date) === date ? date : typeof tripStartFor === 'function' ? tripStartFor(event, todayString()) : event.date) : null;
+  if (typeof tripPackDraft === 'function') { draft.pack = tripPackDraft(event, packStart); draft.packWas = JSON.stringify(draft.pack); }
   const lists = {};
   const listDraft = kind => lists[kind] || (lists[kind] = (l => ({ prep: l.prep.map(p => ({ ...p })), keep: new Set(l.keep), changed: false }))(prepListFor(appData, kind)));
   const dateButton = (field, value, label) => `<button type="button" class="field-input field-picker" data-field="${field}" aria-label="${label}: ${escapeHtml(eventDateText(value))}"><span class="field-picker-text">${escapeHtml(eventDateText(value))}</span>${icon('week')}</button>`;
@@ -388,6 +395,7 @@ function openEventDialog(event, date, after = null, kind = 'reminder', prefill =
             <div class="cal-ends${off ? ' off' : ''}"><span class="field-word">Ends</span><div class="quick-choices"><button type="button" class="week-nudge" data-ends="never" aria-pressed="${!off && draft.ends === 'never'}"${dis}>Never</button><button type="button" class="week-nudge" data-ends="date" aria-pressed="${!off && draft.ends === 'date'}"${dis}>On a date</button></div></div>
             ${!off && draft.ends === 'date' ? dateButton('repeatUntil', draft.repeatUntil || draft.date, 'Last time') : ''}`; })()}</div>`;
         if (draft.kind !== 'busy') html += repeatHtml;
+        if (draft.kind === 'trip' && draft.pack && typeof tripFiltersHtml === 'function') html += tripFiltersHtml(draft, event);
         if (draft.kind === 'busy') {
           html += `<div class="field">${sectionHead('How busy')}<div class="busy-grid">${BUSY_CHOICES.map(([v, t]) => `<button type="button" class="busy-option" data-busy="${v}" aria-pressed="${String(draft.busy) === String(v)}">${t}</button>`).join('')}</div>
             <div class="busy-other"><span class="field-word">Other</span><input type="number" class="field-input field-number" data-field="busy-other" inputmode="decimal" min="0" step="any" aria-label="Other amount" value="${draft.busyRaw !== undefined && draft.busy !== 'day' ? escapeHtml(draft.busyRaw) : busyBox()}">
@@ -397,11 +405,11 @@ function openEventDialog(event, date, after = null, kind = 'reminder', prefill =
           if (draft.kind === 'company') html += `<div class="field">${sectionHead('How many guests')}<div class="prep-numbers"><input type="number" class="field-input field-number" data-field="guests" inputmode="numeric" min="1" max="50" aria-label="How many guests" placeholder="–" value="${escapeHtml(draft.guestsRaw)}"><span class="field-word">guests (optional)</span></div></div>`;
           const l = listDraft(draft.kind), cands = keepCandidates(appData, l.keep);
           const shown = cands.filter((t, i) => l.keep.has(t.id) || i < KEEP_SHORTLIST);
-          html += `<div class="field">${sectionHead(PREP_LIST_TITLE[draft.kind], { action: 'add-prep', label: 'Add prep task' })}
+          if (draft.kind === 'company') html += `<div class="field">${sectionHead(PREP_LIST_TITLE[draft.kind], { action: 'add-prep', label: 'Add prep task' })}
             <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line prep-line-two" data-prep-index="${i}">${prepLineHtml(p)}</button>`).join('')}
             ${draft.extraPrep.map((p, i) => `<button type="button" class="prep-line prep-line-two" data-extra-index="${i}">${prepLineHtml(p, true)}</button>`).join('')}
-            ${l.prep.length + draft.extraPrep.length ? '' : '<p class="cal-none">No prep tasks yet.</p>'}</div></div>
-            <div class="field">${sectionHead(KEEP_TITLE[draft.kind])}<p class="field-hint" data-keep-tip>${KEEP_HINT[draft.kind]}</p>
+            ${l.prep.length + draft.extraPrep.length ? '' : '<p class="cal-none">No prep tasks yet.</p>'}</div></div>`;
+          html += `<div class="field">${sectionHead(KEEP_TITLE[draft.kind])}<p class="field-hint" data-keep-tip>${KEEP_HINT[draft.kind]}</p>
             <div class="keep-list">${shown.map(t => keepSwitch(t, l.keep)).join('') || '<p class="cal-none">No tasks yet.</p>'}</div>
             ${cands.length > shown.length ? `<button type="button" class="text-link" data-action="all-keep">See all tasks (${cands.length})</button>` : ''}</div>`;
         }
@@ -416,6 +424,7 @@ function openEventDialog(event, date, after = null, kind = 'reminder', prefill =
       };
       b.addEventListener('click', e => {
         const t = e.target;
+        if (draft.kind === 'trip' && draft.pack && typeof tripFilterClick === 'function' && t.closest('[data-pack-filter]')) { keepName(); tripFilterClick(t, draft, draw); return; }
         const kind = t.closest('[data-kind]'), rep = t.closest('[data-repeat]'), ends = t.closest('[data-ends]'), busy = t.closest('[data-busy]'), unit = t.closest('[data-busy-unit]');
         const dateField = t.closest('[data-field=date],[data-field=endDate],[data-field=repeatUntil]'), prepLine = t.closest('[data-prep-index],[data-extra-index]'), action = t.closest('[data-action]')?.dataset.action;
         if (!(kind || rep || ends || busy || unit || dateField || prepLine || action)) return;
@@ -470,13 +479,22 @@ function openEventDialog(event, date, after = null, kind = 'reminder', prefill =
       const until = repeat !== 'none' && draft.ends === 'date' ? draft.repeatUntil : null;
       if (until && until < draft.date) throw Error('The last time can’t be before the first.');
       const fields = { kind: draft.kind, name, date: draft.date, repeat, repeatUntil: until, endDate: range ? draft.endDate : null, busy: draft.kind === 'busy' ? draft.busy : null, guests };
-      let moved = 0, savedId = event?.id;
+      let moved = 0, savedId = event?.id, packed = null;
       const ok = commitChange(event ? 'Edit plan' : 'Add plan', d => {
         if (!Array.isArray(d.events)) d.events = [];
         const target = event ? d.events.find(x => x.id === event.id) : null;
         const extra = range ? draft.extraPrep.map(p => ({ ...p })) : [];
+        const oldDate = target?.date;
         if (target) { delete target.yearly; touch(Object.assign(target, fields, { extraPrep: extra })); }
         else { const e = touch({ id: newId(), ...fields, extraPrep: extra, done: {} }); d.events.push(e); savedId = e.id; }
+        const saved = d.events.find(x => x.id === savedId);
+        // A one-time trip's packing list moves with its dates (it is kept under the trip's first day).
+        if (saved.kind === 'trip' && repeat === 'none' && oldDate && oldDate !== saved.date && saved.packing?.[oldDate] && !saved.packing[saved.date]) { const p = { ...saved.packing }; p[saved.date] = p[oldDate]; delete p[oldDate]; saved.packing = p; }
+        if (saved.kind === 'trip' && draft.pack && JSON.stringify(draft.pack) !== draft.packWas && typeof applyTripFilters === 'function') {
+          const s = repeat === 'none' ? saved.date : packStart && occurrenceOn(saved, packStart) === packStart ? packStart : tripStartFor(saved, today);
+          ensurePackSetup(d); const { list } = packListDraft(d, savedId, s);
+          packed = applyTripFilters(d, saved, s, list, draft.pack); packAfter(d, saved, s, list);
+        }
         // The trip and company lists are shared by every trip (or visit); saved here only when changed.
         for (const [kind, l] of Object.entries(lists)) {
           if (!l.changed) continue;
@@ -493,7 +511,8 @@ function openEventDialog(event, date, after = null, kind = 'reminder', prefill =
       afterDialogClosed(() => {
         // Her ask 2026-12-18 23:15: adding a trip asks about arranging cover for the tasks that can't wait.
         if (!event && fields.kind === 'trip' && offerCover(savedId, after)) return;
-        showUndoToast(moved ? `${name} saved. ${moved === 1 ? '1 task moved' : `${moved} tasks moved`} off ${range && rangeDays(fields) > 1 ? 'those days' : 'that day'}.` : `${name} saved`);
+        const items = packed && (packed.added || packed.removed) ? ` ${[packed.added ? `${packed.added === 1 ? '1 item' : `${packed.added} items`} added` : '', packed.removed ? `${packed.removed === 1 ? '1 item' : `${packed.removed} items`} taken off` : ''].filter(Boolean).join(', ')}.` : '';
+        showUndoToast(moved ? `${name} saved. ${moved === 1 ? '1 task moved' : `${moved} tasks moved`} off ${range && rangeDays(fields) > 1 ? 'those days' : 'that day'}.${items}` : items ? `${name} saved.${items}` : `${name} saved`);
       });
       return true;
     },

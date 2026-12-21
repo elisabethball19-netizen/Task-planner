@@ -441,7 +441,8 @@ function handleWeekClick(event) {
     case 'add-daily': openTaskDialog(null, null, { kind: 'always', every: 1, unit: 'day' }); break;
     // O19: Pack (and a trip's line) opens the trip's own page, straight to its packing list (her ask 2026-12-20 10:37 PM).
     case 'open-packing': if (typeof openTripPage === 'function') openTripPage(button.dataset.eventId, button.dataset.start || null); break;
-    case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e?.kind === 'trip' && typeof openTripPage === 'function') openTripPage(e.id, button.dataset.start || null); else if (e) openEventDialog(e); break; }
+    // Her rule 2026-12-21 2:44 PM: a trip opened from a calendar opens its trip details (packing is under the suitcase).
+    case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e) openEventDialog(e, e.kind === 'trip' ? button.dataset.start || null : null); break; }
     default: return false;
   }
   return true;
