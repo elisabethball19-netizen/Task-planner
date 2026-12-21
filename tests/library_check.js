@@ -100,14 +100,15 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-bucket=once] [data-action=toggle-group]');
     ok(await p.locator('.group-card.open').count() === 0, `${T}: tapping a section heading closes it`);
 
-    // Groups live in the ⋯ menu now (her yes 2026-12-20)
-    const menu = async item => { await p.click('[data-action=tasks-menu]'); await p.click(`.form-dialog [data-menu=${item}]`); await p.waitForTimeout(120); };
-    await p.click('[data-action=tasks-menu]');
-    ok((await p.locator('.form-dialog [data-menu]').allTextContents()).join('|') === 'Groups · 9|New group', `${T}: ⋯ offers Groups (with its count) and New group`);
-    await p.screenshot({ path: `${shots}/${T}-tasks-menu-360.png` });
-    await p.goBack(); await p.waitForTimeout(80);
+    // Pencil and + at the top, like Meal Groups (her ask 2026-12-21; replaced the ⋯ menu)
+    const menu = async item => { await p.click(item === 'groups' ? '[data-action=edit-groups]' : '.page-title-row [data-action=add-group]'); await p.waitForTimeout(120); };
+    ok(await p.locator('[data-action=tasks-menu]').count() === 0 && (await p.locator('.page-title-row .iconbtn').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).join('|') === 'Edit groups|New group', `${T}: the top of Tasks has a pencil and a +, no ⋯`);
+    await p.click('.bucket-card[data-bucket=weekly] [data-action=toggle-group]'); await p.click('.bucket-card[data-bucket=monthly] [data-action=toggle-group]');
+    ok((await p.locator('.group-card.open').evaluateAll(c => c.map(x => x.dataset.bucket))).join() === 'monthly', `${T}: opening a section closes the one that was open`);
+    await p.click('.bucket-card[data-bucket=monthly] [data-action=toggle-group]');
+    ok(await p.locator('.group-card.open').count() === 0, `${T}: tapping the open section closes it`);
     await menu('new-group');
-    ok(await p.isVisible('.form-dialog') && await p.textContent('.form-dialog-title') === 'New group', `${T}: ⋯ New group opens New group`);
+    ok(await p.isVisible('.form-dialog') && await p.textContent('.form-dialog-title') === 'New group', `${T}: + opens New group`);
     await p.click('.form-dialog [aria-label=Save]');
     ok(await p.textContent('.form-dialog-error') === 'Give the group a name.', `${T}: empty group name refused`);
     await p.fill('.form-dialog [data-field=name]', LONG); await p.click('.form-dialog [aria-label=Save]');
@@ -292,7 +293,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator(`.task-row[data-task-id="${vac}"].open`).count() === 1, `${T}: the paused task stays open where it moved`);
     ok(await p.textContent(`.task-row[data-task-id="${vac}"] [data-action=resume]`) === 'Resume', `${T}: a paused task offers Resume`);
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=resume]`);
-    ok(!(await p.evaluate(v => appData.tasks.find(t => t.id === v).paused, vac)) && await p.locator('.paused-card').count() === 0 && await p.locator(`${floors} .task-row[data-task-id="${vac}"]`).count() === 1, `${T}: Resume puts it back in its section and the Paused card goes`);
+    ok(!(await p.evaluate(v => appData.tasks.find(t => t.id === v).paused, vac)) && await p.locator('.paused-card').count() === 0 && await p.locator('.group-card.open').count() === 0 && await p.locator(`${floors} .group-count`).textContent() === ` (${inBucket})`, `${T}: Resume puts it back in its section and the Paused card goes (opening Paused had closed the others)`);
+    await p.click(`${floors} [data-action=toggle-group]`);
     await p.reload(); await p.click('#bottomNav [data-view=tasks]').catch(() => {});
     ok(await p.locator(`${floors} .task-row`).count() === inBucket && await p.locator(`${floors}.open`).count() === 1, `${T}: an open section stays open after a reload`);
 
@@ -302,7 +304,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=edit-task]`); await p.click('.form-dialog [aria-label="Delete task"]');
     ok((await count()).t === before.t - 1 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: task deleted with Undo toast`);
     await p.click('.undo-toast button'); ok((await count()).t === before.t, `${T}: Undo restores the task`);
-    await p.click('[data-action=tasks-menu]'); await p.click('.form-dialog [data-menu=groups]'); await p.waitForTimeout(120);
+    await p.click('[data-action=edit-groups]'); await p.waitForTimeout(120);
     await p.click(`.form-dialog [data-group-row="${await p.evaluate(() => appData.groups.find(g => g.name === 'Floors').id)}"]`); await top().locator('[aria-label="Delete group"]').click(); await p.waitForTimeout(120);
     ok(await p.locator('.form-dialog').count() === 1 && await p.locator('.form-dialog [data-group-row]').count() === before.g - 1, `${T}: deleting from Groups goes back to the list, one row fewer`);
     await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);

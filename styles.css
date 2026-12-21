@@ -512,8 +512,6 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .sheet-choice:last-child{border-bottom:0}
 .sheet-choice:active{background:#e3efe7}
 .sheet-choice input{flex:0 0 20px;width:20px;height:20px;margin:0;accent-color:var(--sage-active)}
-button.sheet-choice{width:100%;border:0;border-bottom:1px solid #e6e8eb;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-button.sheet-choice:last-child{border-bottom:0}
 .sheet-section{padding:4px 0 6px}
 .sheet-clear{align-self:flex-start;margin:4px 0 2px}
 

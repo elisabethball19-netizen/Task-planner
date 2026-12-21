@@ -20,7 +20,8 @@ function needsWelcome() { return !appData.settings.setupDone && !appData.groups.
 
 function renderLibrary(main) {
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Tasks</h2>
-    <button type="button" class="iconbtn" data-action="tasks-menu" title="More" aria-label="More options for Tasks">${icon('more')}</button></div>`;
+    <button type="button" class="iconbtn" data-action="edit-groups" title="Edit groups" aria-label="Edit groups">${icon('edit')}</button>
+    <button type="button" class="iconbtn" data-action="add-group" title="New group" aria-label="New group">${icon('plus')}</button></div>`;
   if (needsWelcome()) { main.innerHTML = head + welcomeCard(); return; }
   // Her ask 2026-12-19: All tasks and To-do lists sit beside Groups (js/tasklist.js).
   const tab = libraryTab();
@@ -88,19 +89,8 @@ function bucketCard(key, label, isOpen, tasks) {
   if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks).map(t => taskRow(t, true)).join('')}</div></div>`;
   return html + '</section>';
 }
-// The ⋯ menu on Tasks (her yes 2026-12-20): groups are managed here now that the page is sorted by how often.
-function openTasksMenu() {
-  const dialog = openFormDialog({
-    title: 'Tasks', sheet: true, noSave: true,
-    build: body => {
-      body.innerHTML = `<div class="sheet-choices">${[['groups', `Groups · ${appData.groups.length}`], ['new-group', 'New group']].map(([k, t]) =>
-        `<button type="button" class="sheet-choice sheet-row" data-menu="${k}">${escapeHtml(t)}</button>`).join('')}</div>`;
-      body.addEventListener('click', e => { const b = e.target.closest('[data-menu]'); if (!b) return; dialog.close(); afterDialogClosed(() => b.dataset.menu === 'groups' ? openGroupsList() : openGroupDialog()); });
-    }
-  });
-  return dialog;
-}
 // Every group as a plain line ('Kitchen · 5 tasks'), a tap opens Edit group; + on the heading adds one.
+// Opened by the pencil beside the + at the top of Tasks (her ask 2026-12-21: pencil and + like Meal Groups, no ⋯ menu).
 function openGroupsList() {
   let host = null;
   const draw = () => {
@@ -147,7 +137,8 @@ function taskRow(task, showGroup = false) {
 }
 
 /* ---------- changes ---------- */
-function setGroupOpen(id, open) { const s = readSet(OPEN_GROUPS_KEY); open ? s.add(id) : s.delete(id); writeSet(OPEN_GROUPS_KEY, s); }
+// Opening a section closes the others, like Meal Groups (her ask 2026-12-21).
+function setGroupOpen(id, open) { const s = open ? new Set() : readSet(OPEN_GROUPS_KEY); open ? s.add(id) : s.delete(id); writeSet(OPEN_GROUPS_KEY, s); }
 
 function findTask(id) { return appData.tasks.find(t => t.id === id); }
 function findGroup(id) { return appData.groups.find(g => g.id === id); }
@@ -508,7 +499,7 @@ function handleLibraryClick(event) {
     case 'start-empty': if (commitChange('Start empty', d => { d.settings.setupDone = true; })) showView('tasks'); break;
     case 'restore': chooseBackupFile(); break;
     case 'add-group': openGroupDialog(); break;
-    case 'tasks-menu': openTasksMenu(); break;
+    case 'edit-groups': openGroupsList(); break;
     case 'add-bucket': {
       const key = button.closest('[data-bucket]').dataset.bucket;
       if (key === 'once') openQuickAdd({ when: 'none' });
