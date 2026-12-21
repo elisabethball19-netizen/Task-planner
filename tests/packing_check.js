@@ -328,7 +328,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     // Prep tasks change right here (v91): this trip only, unless Also save to the master list
     const prepName = n => top().locator('[data-prep-edit]', { hasText: n });
     await prepName('Get the car tuned up').click(); await p.waitForTimeout(60);
-    ok(await top().locator('[data-prep=to-master].done-check:not(:checked)').count() === 1 && (await top().locator('.cal-section-title', { hasText: 'Prep task' }).count()) === 1, `${T}: tapping a prep task opens it: a Prep task heading, Update master list unticked`);
+    ok(await top().locator('[data-prep=to-master]').count() === 0 && (await top().locator('.cal-section-title', { hasText: 'Prep task' }).count()) === 1, `${T}: tapping a prep task opens it: a Prep task heading, no Update master list box (v111: the row's master list button)`);
     await top().locator('[data-prep=name]').fill('Get the van tuned up'); await top().locator('[data-prep=days]').fill('10'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok((await prepName('Get the van tuned up').textContent()).includes('this trip') && await p.evaluate(() => prepListFor(appData, 'trip').prep.some(x => x.name === 'Get the car tuned up')), `${T}: a trip-only change shows 'this trip'; the master list keeps the old task`);
     await top().locator('[data-action=add-trip-prep]').click(); await p.waitForTimeout(60);
@@ -338,8 +338,8 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[aria-label="Delete prep task"]').click(); await p.waitForTimeout(80);
     ok(!(await top().locator('.pack-prep', { hasText: 'Ask someone to take in the mail' }).locator('[data-prep-on]').isChecked()) && await p.evaluate(() => prepListFor(appData, 'trip').prep.some(x => x.name === 'Ask someone to take in the mail')) && (await p.textContent('.undo-toast')).includes('switched off for this trip'), `${T}: deleting a shared prep task here switches it off for this trip only`);
     await prepName('Do the laundry').click(); await p.waitForTimeout(60);
-    await top().locator('[data-prep=minutes]').fill('45'); await top().locator('[data-prep=to-master]').check(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(await p.evaluate(() => prepListFor(appData, 'trip').prep.find(x => x.name === 'Do the laundry for the trip').minutes === 45) && !(await prepName('Do the laundry').textContent()).includes('this trip'), `${T}: with the switch on, the master list changes too`);
+    await top().locator('[data-prep=minutes]').fill('45'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => prepListFor(appData, 'trip').prep.find(x => x.name === 'Do the laundry for the trip').minutes === 30), `${T}: a changed prep task changes this trip only`);
     await p.screenshot({ path: `${shots}/${T}-o6-trip-prep-edits-360.png`, fullPage: true });
     for (let i = 0; i < 4; i++) { await p.evaluate(() => undoChange()); await p.waitForTimeout(60); }
     ok(await prepName('Get the car tuned up').count() === 1 && await prepName('Ask someone to take in the mail').count() === 1 && await prepName('Pick up the rental car').count() === 0 && await p.evaluate(() => prepListFor(appData, 'trip').prep.find(x => x.name === 'Do the laundry for the trip').minutes === 30), `${T}: each change is one Undo step`);

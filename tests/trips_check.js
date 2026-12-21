@@ -172,6 +172,26 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(m2[0] === false && m2[1] === false && await p.locator('[data-trip-prep-master]').count() === 1, `${tag}: switching it back on for this trip only keeps the master off, with the button again`);
     await p.click('#undo'); await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(100);
     ok(await p.evaluate(id => !prepListFor(appData, 'trip').prep.find(x => x.id === id).off && !eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.id === id).hidden, id), `${tag}: Undo puts it all back`);
+    // v111 (her yes 9:22 AM): a job changed for this trip gets the master list button; the window has no Update master list box
+    {
+      const job = p.locator('[data-trip-prep] >> nth=1'), jid = await job.getAttribute('data-trip-prep');
+      await job.click(); await p.waitForTimeout(150);
+      ok(await p.locator('[data-prep=to-master]').count() === 0, `${tag}: the job window has no Update master list box`);
+      await p.fill('.form-dialog [data-prep=minutes]', '42'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(200);
+      ok(await p.locator(`[data-trip-prep-master="${jid}"]`).count() === 1 && await p.evaluate(id => prepListFor(appData, 'trip').prep.find(x => x.id === id).minutes !== 42, jid), `${tag}: a trip-only change shows the master list button on its row`);
+      await p.click(`[data-trip-prep-master="${jid}"]`); await p.waitForTimeout(150);
+      ok(await p.evaluate(id => prepListFor(appData, 'trip').prep.find(x => x.id === id).minutes === 42 && !appData.events.find(e => e.id === 'tA').prepOver?.[id]?.minutes, jid) && await p.locator(`[data-trip-prep-master="${jid}"]`).count() === 0 && (await text()).includes('is now saved to your master list'), `${tag}: the button saves the job to Before each trip`);
+      await p.click('#undo'); await p.waitForTimeout(100); await p.click('#undo'); await p.waitForTimeout(150);
+      ok(await p.evaluate(id => prepListFor(appData, 'trip').prep.find(x => x.id === id).minutes !== 42, jid), `${tag}: Undo takes it back`);
+      // A job added just for this trip
+      await p.click('[data-trip-action=add-prep]'); await p.waitForTimeout(150);
+      await p.fill('.form-dialog [data-prep=name]', 'Charge the camera'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(200);
+      const ex = p.locator('.trip-prep', { hasText: 'Charge the camera' }).locator('[data-trip-prep-master]');
+      ok(await ex.count() === 1, `${tag}: a job added for this trip has the button`);
+      await ex.click(); await p.waitForTimeout(150);
+      ok(await p.evaluate(() => prepListFor(appData, 'trip').prep.some(x => x.name === 'Charge the camera') && !(appData.events.find(e => e.id === 'tA').extraPrep || []).some(x => x.name === 'Charge the camera')) && await p.locator('.trip-prep', { hasText: 'Charge the camera' }).count() === 1, `${tag}: it joins Before each trip and stays on this trip once`);
+      await p.click('#undo'); await p.waitForTimeout(100); await p.click('#undo'); await p.waitForTimeout(150);
+    }
     await p.click('[data-trip-beforefold] >> nth=0'); await p.waitForTimeout(100);
     await p.screenshot({ path: `${shots}/${tag}-o19-5-settings-before.png`, fullPage: true });
     await p.click('#quickAdd'); await p.waitForTimeout(150);
