@@ -208,6 +208,7 @@ function reloadIfChangedElsewhere() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
+  shareCalendar();   // O20: a new day moves the window Meal Rotation reads
   if (reloadIfChangedElsewhere()) { shownDay = localDateString(); return; }
   if (localDateString() !== shownDay) { shownDay = localDateString(); renderView(); }
   else if (currentView === 'today') renderView();   // D10: Meal Rotation may have new to-dos
@@ -217,6 +218,7 @@ window.addEventListener('storage', event => { if (event.key === STORAGE_PREFIX +
 
 // The app always opens on Today (agreed 2026-12-18).
 loadData();
+shareCalendar();
 history.replaceState({ taskPlannerView: 'today' }, '');
 renderTopActions();
 showView('today', { push: false });

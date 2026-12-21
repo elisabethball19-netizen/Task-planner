@@ -173,7 +173,9 @@ const dismiss = async p => { const b = p.locator('.app-message button'); if (awa
   await p.goto(`${base}/test.html`); ok(!(await groups(p)).includes('Real only'), 'test version does not see real data');
   await addGroup(p, 'Test only');
   await p.goto(`${base}/index.html`); ok(!(await groups(p)).includes('Test only') && (await groups(p)).includes('Real only'), 'real version does not see test data');
-  ok(await p.evaluate(() => Object.keys(localStorage).every(k => k.startsWith('taskPlanner:') || k.startsWith('taskPlannerTest:'))), 'every saved key has the app prefix');
+  // The shared hand-off keys are the only exceptions (O20 added the calendar for Meal Rotation).
+  const shared = ['sharedHandoffV1:taskCalendar', 'mealRotationTestSandboxV1:sharedHandoffV1:taskCalendar', 'sharedHandoffV1:mealTodoTicks', 'mealRotationTestSandboxV1:sharedHandoffV1:mealTodoTicks'];
+  ok(await p.evaluate(shared => Object.keys(localStorage).every(k => k.startsWith('taskPlanner:') || k.startsWith('taskPlannerTest:') || shared.includes(k)), shared), 'every saved key has the app prefix (or is a shared hand-off key)');
   await browser.close(); server.close();
   console.log(failures ? `${failures} check(s) failed` : 'All checks passed'); process.exit(failures ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

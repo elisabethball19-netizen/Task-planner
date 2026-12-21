@@ -21,6 +21,17 @@ function writeMealTicks(ticks) {
   try { window.localStorage.setItem(MEAL_TICKS_KEY, JSON.stringify({ app: 'task-planner', version: 1, writtenAt: new Date().toISOString(), ticks })); return true; } catch (_) { return false; }
 }
 
+/* O20 (her answers 2026-12-20 4:32-4:39 PM): Task Planner's calendar for Meal Rotation, written only by this app,
+   read only by Meal Rotation (trips, company with guests, busy days). Shape: see calendarHandoff in js/calendar.js.
+   The test version writes only into the meal test app's sandbox. Not part of either backup. */
+const CALENDAR_HANDOFF_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:taskCalendar' : 'sharedHandoffV1:taskCalendar';
+let lastCalendarHandoff = null;
+function writeCalendarHandoff(handoff) {
+  const body = JSON.stringify(handoff);
+  if (body === lastCalendarHandoff) return true;   // unchanged: no write (writtenAt only moves when something changed)
+  try { window.localStorage.setItem(CALENDAR_HANDOFF_KEY, JSON.stringify({ ...handoff, writtenAt: new Date().toISOString() })); lastCalendarHandoff = body; return true; } catch (_) { return false; }
+}
+
 const appStorage = {
   read(key, fallback = null) {
     try {
