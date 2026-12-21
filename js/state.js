@@ -98,7 +98,15 @@ function loadData() {
   }
 }
 
-function writeData(data) { return appStorage.write(DATA_KEY, data); }
+function writeData(data) {
+  if (!appStorage.write(DATA_KEY, data)) return false;
+  shareCalendar(data);
+  return true;
+}
+// O20: every save also refreshes the calendar Meal Rotation reads (only when it changed). Never blocks a save.
+function shareCalendar(data = appData) {
+  try { if (typeof calendarHandoff === 'function') writeCalendarHandoff(calendarHandoff(data, localDateString())); } catch (_) {}
+}
 
 // change(draft) edits a copy; nothing is saved or shown unless the whole change saves.
 // Returns true when saved. Records the change for Undo.
