@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v104';
+const APP_VERSION = 'v105';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -172,7 +172,7 @@ document.getElementById('view').addEventListener('input', e => handleTripsInput(
 {
   const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
   fab.title = 'Quick add a task'; fab.setAttribute('aria-label', 'Quick add a task'); fab.innerHTML = icon('plus');
-  fab.addEventListener('click', () => openQuickAdd()); document.body.append(fab);
+  fab.addEventListener('click', () => { const t = ['trip', 'tripSettings'].includes(currentView) && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; openQuickAdd(t ? { mode: 'pack', trip: t } : currentView === 'trips' ? { mode: 'pack' } : {}); }); document.body.append(fab);
 }
 document.getElementById('view').addEventListener('change', event => { handleTripsChange(event) || handleTaskListChange(event) || handleWeekChange(event) || handleRestockChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {

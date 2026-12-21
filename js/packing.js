@@ -479,7 +479,9 @@ function setTripPrepOn(eventId, prepId, on) {
   return commitChange(on ? 'Prep task on' : 'Prep task off', d => {
     const ev = d.events.find(x => x.id === eventId); if (!ev) return;
     if ((ev.extraPrep || []).some(p => p.id === prepId)) ev.extraPrep = ev.extraPrep.map(p => { if (p.id !== prepId) return p; const { hidden, ...rest } = p; return on ? rest : { ...rest, hidden: true }; });
-    else { const o = { ...(ev.prepOver || {}) }, cur = { ...(o[prepId] || {}) }; if (on) delete cur.hidden; else cur.hidden = true; if (Object.keys(cur).length) o[prepId] = cur; else delete o[prepId]; ev.prepOver = o; }
+    else { const o = { ...(ev.prepOver || {}) }, cur = { ...(o[prepId] || {}) }, masterOff = !!prepListFor(d, ev.kind).prep.find(p => p.id === prepId)?.off;
+      // Matching the master list keeps no hidden key; differing from it keeps one (a master task saved as off needs hidden: false).
+      if (on === !masterOff) delete cur.hidden; else cur.hidden = !on; if (Object.keys(cur).length) o[prepId] = cur; else delete o[prepId]; ev.prepOver = o; }
     touch(ev);
   });
 }
@@ -498,8 +500,8 @@ function openTripPrepDialog(eventId, prepId, after = null) {
     return save('Edit prep task', (d, ev) => {
       if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l[i] = { ...l[i], ...next }; }); clearOver(ev); }
       else { const base = prepListFor(d, 'trip').prep.find(p => p.id === prepId) || {}, same = ['name', 'daysBefore', 'minutes'].every(k => (base[k] ?? null) === (next[k] ?? null));
-        const hid = ev.prepOver?.[prepId]?.hidden ? { hidden: true } : {};
-        if (same) { clearOver(ev); if (hid.hidden) ev.prepOver = { ...(ev.prepOver || {}), [prepId]: hid }; } else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...next, ...hid } }; }
+        const hid = ev.prepOver?.[prepId] && 'hidden' in ev.prepOver[prepId] ? { hidden: !!ev.prepOver[prepId].hidden } : {};
+        if (same) { clearOver(ev); if ('hidden' in hid) ev.prepOver = { ...(ev.prepOver || {}), [prepId]: hid }; } else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...next, ...hid } }; }
     });
   }, item ? toMaster => {
     const ok = save('Remove prep task', (d, ev) => {

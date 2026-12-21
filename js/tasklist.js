@@ -391,7 +391,10 @@ function openQuickAdd(preset = {}) {
   const draft = { when: ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: today, groupId: others.some(g => g.id === preset.groupId) ? preset.groupId : others[0]?.id || null, mode: preset.mode === 'pack' ? 'pack' : 'task' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
-  const trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
+  let trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
+  // O19 (her ask 2026-12-21 7:55 AM): from a trip's page or its settings, Quick add opens on Packing list for that trip.
+  const here = preset.trip && appData.events.find(e => e.id === preset.trip.eventId);
+  if (here) { const pick = trips.find(x => x.event.id === here.id && x.start === preset.trip.start); trips = pick ? [pick, ...trips.filter(x => x !== pick)] : [{ event: here, start: preset.trip.start }, ...trips].slice(0, 4); }
   draft.trip = trips[0] || null; draft.sectionId = trips.length ? packSections(appData)[0]?.id || null : null;
   const whenText = () => draft.when === 'date' ? eventDateText(draft.date) : 'Pick a date';
   const dialog = openFormDialog({

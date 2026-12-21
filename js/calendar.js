@@ -44,7 +44,8 @@ function eventPrepList(data, event) { return eventPrepAll(data, event).filter(x 
    extra task's own hidden flag. */
 function eventPrepAll(data, event) {
   const over = event.prepOver || {}, strip = o => { const { hidden, ...rest } = o; return rest; };
-  return [...prepListFor(data, event.kind).prep.map(p => ({ prep: over[p.id] ? { ...p, ...strip(over[p.id]) } : p, hidden: !!over[p.id]?.hidden, extra: false, changed: !!over[p.id] && Object.keys(strip(over[p.id])).length > 0 })),
+  // A master task saved as off (p.off, her ask 2026-12-21 7:57 AM) starts off on every trip; a trip's own hidden: false turns it on.
+  return [...prepListFor(data, event.kind).prep.map(p => ({ prep: over[p.id] ? { ...p, ...strip(over[p.id]) } : p, hidden: over[p.id] && 'hidden' in over[p.id] ? !!over[p.id].hidden : !!p.off, extra: false, changed: !!over[p.id] && Object.keys(strip(over[p.id])).length > 0 })),
     ...(event.extraPrep || []).map(p => ({ prep: strip(p), hidden: !!p.hidden, extra: true, changed: true }))];
 }
 // Change the shared prep list of a kind inside a commitChange (made from the starters the first time).
@@ -327,7 +328,7 @@ const PREP_LIST_TITLE = { trip: 'Before each trip', company: 'Before company com
 const sectionHead = (title, add) => `<div class="cal-section-head"><span class="cal-section-title">${escapeHtml(title)}</span>${add ? `<button type="button" class="iconbtn cal-head-add" data-action="${add.action}" title="${escapeHtml(add.label)}" aria-label="${escapeHtml(add.label)}">${icon('plus')}</button>` : ''}</div>`;
 const daysBeforeText = n => n === 0 ? 'same day' : n === 1 ? '1 day before' : `${n} days before`;
 // Each detail keeps its words together (no '20 / min' break at the end of a line).
-function prepLineText(p, extra) { return [p.name, ...[daysBeforeText(Number(p.daysBefore) || 0), p.minutes ? `${p.minutes} min` : '', extra ? 'this trip only' : ''].filter(Boolean).map(x => x.replace(/ /g, '\u00a0'))].join(' · '); }
+function prepLineText(p, extra) { return [p.name, ...[daysBeforeText(Number(p.daysBefore) || 0), p.minutes ? `${p.minutes} min` : '', extra ? 'this trip only' : '', p.off ? 'off for new trips' : ''].filter(Boolean).map(x => x.replace(/ /g, '\u00a0'))].join(' · '); }
 /* S39 (her note 2026-12-20 2:28 PM): the name on its own line, the scheduling on a smaller grey line under it, like the
    Packing hub's trip rows. A hidden ' · ' keeps the row's text the same as prepLineText for screen readers and checks. */
 function prepLineHtml(p, extra) {

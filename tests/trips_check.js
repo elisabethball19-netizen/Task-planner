@@ -89,6 +89,12 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.locator('.trip-row', { hasText: 'Pajamas' }).click(); await p.waitForTimeout(80);
     await p.screenshot({ path: `${shots}/${tag}-o19-2-trip.png`, fullPage: true });
 
+    // Quick add from a trip's page opens on Packing list for that trip (her ask 2026-12-21 7:55 AM)
+    await p.click('#quickAdd'); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog .library-tab[data-mode=pack][aria-selected=true]').count() === 1 && (await p.locator('.form-dialog').innerText()).includes('Idaho'), `${tag}: Quick add on a trip page opens on Packing list for it`);
+    await p.fill('.form-dialog [data-field=name]', 'Snow boots'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(200);
+    ok(await p.locator('.trip-row', { hasText: 'Snow boots' }).count() === 1, `${tag}: the item shows on the trip page at once`);
+    await p.click('#undo'); await p.waitForTimeout(100);
     // Trip settings from the gear: tabs
     await p.click('[data-trip-action=settings]'); await p.waitForTimeout(150);
     ok((await view())[0] === 'tripSettings' && await p.locator('[data-trip-tab]').count() === 4, `${tag}: the gear opens Trip settings with 4 tabs`);
@@ -136,9 +142,23 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     const first = p.locator('[data-trip-prep-on] >> nth=0'), id = await first.getAttribute('data-trip-prep-on');
     await first.click(); await p.waitForTimeout(100);
     ok(await p.evaluate(id => eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.id === id).hidden, id), `${tag}: a switch takes a job off the to-do list for this trip`);
-    await p.click('#undo'); await p.waitForTimeout(100);
+    // The master list button (her ask 2026-12-21 7:57 AM): shows on the flipped switch; a tap saves it to Before each trip
+    ok(await p.locator('[data-trip-prep-master]').count() === 1 && (await text()).includes('Tap the master list button'), `${tag}: a flipped switch gets the master list button`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-5b-before-master.png`, fullPage: true });
+    await p.click('[data-trip-prep-master]'); await p.waitForTimeout(100);
+    const m = await p.evaluate(id => { const ev = appData.events.find(e => e.id === 'tA'), other = appData.events.find(e => e.id === 'tB'); return { off: !!prepListFor(appData, 'trip').prep.find(x => x.id === id).off, here: eventPrepAll(appData, ev).find(x => x.prep.id === id).hidden, over: !!ev.prepOver?.[id], other: eventPrepAll(appData, other).find(x => x.prep.id === id).hidden, line: prepLineText(prepListFor(appData, 'trip').prep.find(x => x.id === id)) }; }, id);
+    const mc = await p.locator('[data-trip-prep-master]').count(), mt = (await text()).includes('is now turned off in your master list');
+    ok(m.off && m.here && !m.over && m.other && /off\sfor\snew\strips/.test(m.line) && mc === 0 && mt, `${tag}: saved off in the master list; other trips start off (${JSON.stringify(m)} ${mc} ${mt})`);
+    await p.locator(`[data-trip-prep-on="${id}"]`).click(); await p.waitForTimeout(100);
+    const m2 = await p.evaluate(id => { const ev = appData.events.find(e => e.id === 'tA'); return [eventPrepAll(appData, ev).find(x => x.prep.id === id).hidden, ev.prepOver?.[id]?.hidden]; }, id);
+    ok(m2[0] === false && m2[1] === false && await p.locator('[data-trip-prep-master]').count() === 1, `${tag}: switching it back on for this trip only keeps the master off, with the button again`);
+    await p.click('#undo'); await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(100);
+    ok(await p.evaluate(id => !prepListFor(appData, 'trip').prep.find(x => x.id === id).off && !eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.id === id).hidden, id), `${tag}: Undo puts it all back`);
     await p.click('[data-trip-beforefold] >> nth=0'); await p.waitForTimeout(100);
     await p.screenshot({ path: `${shots}/${tag}-o19-5-settings-before.png`, fullPage: true });
+    await p.click('#quickAdd'); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog .library-tab[data-mode=pack][aria-selected=true]').count() === 1, `${tag}: Quick add in Trip settings opens on Packing list too`);
+    await p.goBack(); await p.waitForTimeout(150);
     await p.click('[data-trip-tab=notes]'); await p.waitForTimeout(100);
     ok((await text()).includes('We needed more covers'), `${tag}: Notes shows the kind's notes`);
     // Back from settings returns to the trip page; Back again to Trips

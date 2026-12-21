@@ -6,7 +6,7 @@
    The data and the windows they open are the packing ones (js/packing.js) and the plan-ahead ones (js/calendar.js). */
 const TRIP_TABS = [['trip', 'Trip'], ['packing', 'Packing'], ['before', 'Before you leave'], ['notes', 'Notes']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '' };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '' };
 
 function tripOf(id) { return appData.events.find(e => e.id === id && e.kind === 'trip') || null; }
 function tripEndOf(event, start) { return addDays(start, spanDays(event)); }
@@ -50,7 +50,7 @@ function openTripSettings(eventId, start = null, tab = 'trip', { replace = false
 }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k }); }
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k, flipped: new Set(), masterNote: '' }); }
 const tripTitle = (text, tools = '') => `<div class="page-title-row trip-title-row"><button type="button" class="iconbtn trip-back" data-trip-action="back" title="Back" aria-label="Back">${icon('chevronLeft')}</button><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>`;
 
 /* Trips page: + Add a trip, the trips coming up within a year as cards in their first day's colour (name, dates, how
@@ -202,7 +202,11 @@ function tripBeforeTab(event, start) {
   const preps = eventPrepAll(appData, event).map(x => ({ ...x, days: Math.max(0, Number(x.prep.daysBefore) || 0) })).map(x => ({ ...x, date: addDays(start, -x.days), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.prep.name.localeCompare(b.prep.name));
   const groups = [['far', 'More than a week before', x => x.days > 7], ['week', 'The week before', x => x.days >= 2 && x.days <= 7], ['near', 'The day before and the day you leave', x => x.days <= 1]];
+  /* Her ask 2026-12-21 7:57 AM, like Meal Rotation's Edit groceries: a switch she flips that now differs from the master
+     list (Before each trip) gets the master list button; a tap saves that on/off there too, so new trips start that way. */
+  const master = new Map(prepListFor(appData, event.kind).prep.map(p => [p.id, p]));
   let html = `<p class="field-hint">On means it shows on your to-do list before this trip. You tick it off there.</p>
+    ${tripScreen.masterNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.masterNote)}</p>` : tripScreen.flipped.size ? '<p class="field-hint trip-master-note" data-prep-master-tip>Tap the master list button to save that on or off for every new trip too.</p>' : ''}
     <button type="button" class="add-part" data-trip-action="add-prep">${icon('plus')}<span>Add a job for this trip</span></button>`;
   if (!preps.length) html += '<p class="cal-none">No jobs yet.</p>';
   for (const [key, name, test] of groups) {
@@ -213,7 +217,9 @@ function tripBeforeTab(event, start) {
       <button type="button" class="pack-fold-toggle" data-trip-beforefold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${on} of ${items.length} on your list</span></button></div>
       ${open ? `<div class="trip-set-items">${items.map(x => {
         const note = [eventDateText(x.date), daysBeforeText(x.days), x.prep.minutes ? `${x.prep.minutes} min` : '', x.done ? 'done' : '', x.changed ? 'this trip' : ''].filter(Boolean).join(' · ');
-        return `<div class="switch-option trip-prep${x.hidden ? ' is-off' : ''}"><input type="checkbox" class="preference-switch" role="switch" data-trip-prep-on="${escapeHtml(x.prep.id)}"${x.hidden ? '' : ' checked'} aria-label="On my to-do list: ${escapeHtml(x.prep.name)}"><button type="button" class="trip-set-name" data-trip-prep="${escapeHtml(x.prep.id)}"><span>${escapeHtml(x.prep.name)}</span><small>${escapeHtml(note)}</small></button></div>`;
+        const m = master.get(x.prep.id), differs = !x.extra && m && tripScreen.flipped.has(x.prep.id) && !!m.off !== x.hidden, verb = x.hidden ? 'off' : 'on';
+        const btn = differs ? `<button type="button" class="iconbtn trip-prep-master" data-trip-prep-master="${escapeHtml(x.prep.id)}" title="${escapeHtml(`Turn ${x.prep.name} ${verb} in your master list`)}" aria-label="${escapeHtml(`Turn ${x.prep.name} ${verb} in your master list`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg></button>` : '';
+        return `<div class="switch-option trip-prep${x.hidden ? ' is-off' : ''}"><input type="checkbox" class="preference-switch" role="switch" data-trip-prep-on="${escapeHtml(x.prep.id)}"${x.hidden ? '' : ' checked'} aria-label="On my to-do list: ${escapeHtml(x.prep.name)}"><button type="button" class="trip-set-name" data-trip-prep="${escapeHtml(x.prep.id)}"><span>${escapeHtml(x.prep.name)}</span><small>${escapeHtml(note)}</small></button>${btn}</div>`;
       }).join('')}</div>` : ''}</div>`;
   }
   return html;
@@ -272,6 +278,13 @@ function handleTripsClick(event) {
   const rm = el('[data-trip-remove]');
   if (rm && t) { const id = rm.dataset.tripRemove, en = packList(t.event, t.start)?.items.find(x => x.id === id), name = en ? (entryItem(appData, en)?.name || en.name) : '';
     if (packChange('Remove from packing list', t.event.id, t.start, (d, ev, list) => { list.items = list.items.filter(x => x.id !== id); })) showUndoToast(`${name} taken off this trip`); return true; }
+  const pm = el('[data-trip-prep-master]');
+  if (pm && t) { const id = pm.dataset.tripPrepMaster, x = eventPrepAll(appData, t.event).find(y => y.prep.id === id); if (!x) return true; const on = !x.hidden;
+    if (commitChange(on ? 'Prep task on in the master list' : 'Prep task off in the master list', d => {
+      editPrepMaster(d, t.event.kind, l => { const i = l.findIndex(p => p.id === id); if (i < 0) return; const p = { ...l[i] }; if (on) delete p.off; else p.off = true; l[i] = p; });
+      const ev = d.events.find(e => e.id === t.event.id); if (ev?.prepOver?.[id]) { const o = { ...ev.prepOver }, cur = { ...o[id] }; delete cur.hidden; if (Object.keys(cur).length) o[id] = cur; else delete o[id]; ev.prepOver = o; touch(ev); }
+    })) { tripScreen.flipped.delete(id); tripScreen.masterNote = `${x.prep.name} is now turned ${on ? 'on' : 'off'} in your master list.`; renderView(); }
+    return true; }
   const prep = el('[data-trip-prep]'); if (prep && t) { openTripPrepDialog(t.event.id, prep.dataset.tripPrep, renderView); return true; }
   const note = el('[data-trip-note]'); if (note && t) { openPackNoteDialog(packList(t.event, t.start)?.typeId, note.dataset.tripNote, t.event.id, t.start, renderView); return true; }
   const btn = el('[data-trip-action]'); if (!btn) return false;
@@ -300,7 +313,7 @@ function handleTripsClick(event) {
 function handleTripsChange(event) {
   const tick = event.target.closest('[data-trip-tick]'); if (tick) { tickTripRow(tick.dataset.tripTick); return true; }
   const has = event.target.closest('[data-trip-has]'); if (has) { const t = viewTrip(); if (t) setOnTrip(t, [has.dataset.tripHas], has.checked); return true; }
-  const on = event.target.closest('[data-trip-prep-on]'); if (on) { const t = viewTrip(); if (t) setTripPrepOn(t.event.id, on.dataset.tripPrepOn, on.checked); return true; }
+  const on = event.target.closest('[data-trip-prep-on]'); if (on) { const t = viewTrip(); if (t) { tripScreen.flipped.add(on.dataset.tripPrepOn); tripScreen.masterNote = ''; setTripPrepOn(t.event.id, on.dataset.tripPrepOn, on.checked); } return true; }
   return false;
 }
 function handleTripsInput(event) {
