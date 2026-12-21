@@ -20,8 +20,7 @@ function needsWelcome() { return !appData.settings.setupDone && !appData.groups.
 
 function renderLibrary(main) {
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Tasks</h2>
-    <button type="button" class="iconbtn" data-action="edit-groups" title="Edit groups" aria-label="Edit groups">${icon('edit')}</button>
-    <button type="button" class="iconbtn" data-action="add-group" title="New group" aria-label="New group">${icon('plus')}</button></div>`;
+    <button type="button" class="iconbtn" data-action="edit-groups" title="Edit groups" aria-label="Edit groups">${icon('edit')}</button></div>`;
   if (needsWelcome()) { main.innerHTML = head + welcomeCard(); return; }
   // Her ask 2026-12-19: All tasks and To-do lists sit beside Groups (js/tasklist.js).
   const tab = libraryTab();
@@ -91,23 +90,34 @@ function bucketCard(key, label, isOpen, tasks) {
 }
 // Every group as a plain line ('Kitchen · 5 tasks'), a tap opens Edit group; + on the heading adds one.
 // Opened by the pencil beside the + at the top of Tasks (her ask 2026-12-21: pencil and + like Meal Groups, no ⋯ menu).
+// 'Edit which group?' (her ask 2026-12-21, the same as Meal Rotation v905's Meal Groups pencil): a + at the top right adds
+// a group, Weekly / One-time headings fold with a chevron, and tapping a name opens Edit group.
+const closedGroupKinds = new Set();   // which headings in the list are folded (screen state)
 function openGroupsList() {
   let host = null;
   const draw = () => {
     if (!host) return;
-    const line = g => { const n = groupTasks(appData, g.id).length; return `<button type="button" class="prep-line" data-group-row="${g.id}">${escapeHtml(`${g.name} · ${n} task${n === 1 ? '' : 's'}${isWeeklyGroup(g) ? '' : ' · one-time'}`)}</button>`; };
-    host.innerHTML = `<div class="field">${editorHead('All groups', 'new-group', 'New group')}<div class="prep-lines">${appData.groups.map(line).join('') || '<p class="section-empty">No groups yet.</p>'}</div></div>`;
+    const parts = [['weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)], ['other', 'One-time groups', appData.groups.filter(g => !isWeeklyGroup(g))]].filter(x => x[2].length);
+    host.innerHTML = parts.map(([k, label, list]) => { const open = !closedGroupKinds.has(k);
+      return `<button type="button" class="group-pick-kind" data-kind-toggle="${k}" aria-expanded="${open}"><span>${label}</span>${icon(open ? 'chevronUp' : 'chevronDown')}</button>`
+        + (open ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(g.name)}</button>`).join('')}</div>` : ''); }).join('')
+      || '<p class="section-empty">No groups yet.</p>';
   };
-  return openFormDialog({
-    title: 'Groups', noSave: true, refresh: draw,
+  const dialog = openFormDialog({
+    title: 'Edit which group?', noSave: true, refresh: draw,
     build: body => {
-      body.classList.add('task-editor'); host = body; draw();
-      body.addEventListener('click', e => {
-        const row = e.target.closest('[data-group-row]'), add = e.target.closest('[data-action=new-group]');
-        if (row) openGroupDialog(findGroup(row.dataset.groupRow), draw); else if (add) openGroupDialog(null, draw);
+      host = body; draw();
+      const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New group'; add.setAttribute('aria-label', 'New group'); add.innerHTML = icon('plus');
+      body.closest('.form-dialog-panel').append(add);
+      body.closest('.form-dialog-panel').addEventListener('click', e => {
+        const row = e.target.closest('[data-group-row]'), kind = e.target.closest('[data-kind-toggle]');
+        if (kind) { const k = kind.dataset.kindToggle; closedGroupKinds.has(k) ? closedGroupKinds.delete(k) : closedGroupKinds.add(k); draw(); return; }
+        if (row) { const g = findGroup(row.dataset.groupRow); dialog.close(); afterDialogClosed(() => openGroupDialog(g)); }
+        else if (e.target.closest('.group-pick-add')) { dialog.close(); afterDialogClosed(() => openGroupDialog()); }
       });
     }
   });
+  return dialog;
 }
 
 // 'The same day as Sweep floors' / 'The day after Wash laundry' / 'Within a day or two of Wash laundry' on the task's line (O9).

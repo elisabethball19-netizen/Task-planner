@@ -101,34 +101,40 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.group-card.open').count() === 0, `${T}: tapping a section heading closes it`);
 
     // Pencil and + at the top, like Meal Groups (her ask 2026-12-21; replaced the ⋯ menu)
-    const menu = async item => { await p.click(item === 'groups' ? '[data-action=edit-groups]' : '.page-title-row [data-action=add-group]'); await p.waitForTimeout(120); };
-    ok(await p.locator('[data-action=tasks-menu]').count() === 0 && (await p.locator('.page-title-row .iconbtn').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).join('|') === 'Edit groups|New group', `${T}: the top of Tasks has a pencil and a +, no ⋯`);
+    // The pencil at the top opens 'Edit which group?' (her ask 2026-12-21, like Meal Rotation v905): + at its top right, folding headings, tap a name
+    const pencil = async () => { await p.click('[data-action=edit-groups]'); await p.waitForTimeout(150); };
+    ok(await p.locator('[data-action=tasks-menu], .page-title-row [data-action=add-group]').count() === 0 && (await p.locator('.page-title-row .iconbtn').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).join('|') === 'Edit groups', `${T}: the top of Tasks has only the pencil`);
     await p.click('.bucket-card[data-bucket=weekly] [data-action=toggle-group]'); await p.click('.bucket-card[data-bucket=monthly] [data-action=toggle-group]');
     ok((await p.locator('.group-card.open').evaluateAll(c => c.map(x => x.dataset.bucket))).join() === 'monthly', `${T}: opening a section closes the one that was open`);
     await p.click('.bucket-card[data-bucket=monthly] [data-action=toggle-group]');
     ok(await p.locator('.group-card.open').count() === 0, `${T}: tapping the open section closes it`);
-    await menu('new-group');
-    ok(await p.isVisible('.form-dialog') && await p.textContent('.form-dialog-title') === 'New group', `${T}: + opens New group`);
+    await pencil();
+    ok(await p.textContent('.form-dialog-title') === 'Edit which group?' && (await p.locator('.group-pick-kind span').allTextContents()).join('|') === 'Weekly groups|One-time groups' && await p.locator('.group-pick-row').count() === 9 && await p.locator('.form-dialog input[type=radio]').count() === 0, `${T}: Edit which group? lists every group under Weekly / One-time headings, no radio circles`);
+    await p.click('[data-kind-toggle=weekly]'); ok(await p.locator('.group-pick-row').count() === 1 && await p.getAttribute('[data-kind-toggle=weekly]', 'aria-expanded') === 'false', `${T}: a heading folds its groups`);
+    await p.click('[data-kind-toggle=weekly]'); ok(await p.locator('.group-pick-row').count() === 9, `${T}: and unfolds them`);
+    await p.click('.group-pick-add'); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog').count() === 1 && await p.textContent('.form-dialog-title') === 'New group', `${T}: + in the window opens New group`);
     await p.click('.form-dialog [aria-label=Save]');
     ok(await p.textContent('.form-dialog-error') === 'Give the group a name.', `${T}: empty group name refused`);
     await p.fill('.form-dialog [data-field=name]', LONG); await p.click('.form-dialog [aria-label=Save]');
     ok(!(await p.isVisible('.form-dialog')) && (await count()).g === 10, `${T}: new group saved`);
     const gid = await p.evaluate(n => appData.groups.find(g => g.name === n).id, LONG), grow = `.form-dialog [data-group-row="${gid}"]`;
-    await menu('groups');
-    ok(await p.textContent('.form-dialog-title') === 'Groups' && await p.locator('.form-dialog [data-group-row]').count() === 10 && await p.textContent(grow) === `${LONG} · 0 tasks`, `${T}: Groups lists every group with its task count`);
-    ok((await p.textContent('.form-dialog [data-group-row] >> nth=8')).endsWith('· one-time'), `${T}: a one-time group says so`);
+    await pencil();
+    ok(await p.textContent(grow) === LONG, `${T}: the new group is in the list`);
     await p.screenshot({ path: `${shots}/${T}-o3-long-group-360.png` });
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: long group name does not scroll sideways`);
-    // Cancel and Back leave things alone
-    await p.click(grow); await p.fill('.form-dialog:last-of-type [data-field=name]', 'Changed'); await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
-    ok(await p.textContent(grow) === `${LONG} · 0 tasks` && await p.locator('.form-dialog').count() === 1, `${T}: X cancels the rename and goes back to Groups`);
-    await p.click(grow); await top().locator('[data-field=name]').fill('Changed'); await p.goBack(); await p.waitForTimeout(100);
-    ok(await p.textContent(grow) === `${LONG} · 0 tasks` && await p.locator('.form-dialog').count() === 1, `${T}: Back cancels the rename and keeps Groups open`);
-    await p.click(grow); await top().locator('[data-field=name]').fill('Garage'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(await p.textContent(grow) === 'Garage · 0 tasks', `${T}: rename saved and the list redraws`);
-    await p.click(grow); await top().locator('[data-field=weekly]').click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(await p.textContent(grow) === 'Garage · 0 tasks · one-time', `${T}: switching off weekly marks the group one-time`);
-    await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
+    // Tap a name: the list closes and Edit group opens; Cancel and Back leave things alone
+    await p.click(grow); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog').count() === 1 && await p.textContent('.form-dialog-title') === 'Edit group', `${T}: tapping a name opens Edit group`);
+    await p.fill('.form-dialog [data-field=name]', 'Changed'); await p.click('.form-dialog [aria-label=Cancel]'); await p.waitForTimeout(80);
+    ok(await p.evaluate(i => findGroup(i).name, gid) === LONG && await p.locator('.form-dialog').count() === 0, `${T}: X cancels the rename`);
+    await pencil(); await p.click(grow); await p.waitForTimeout(150); await p.fill('.form-dialog [data-field=name]', 'Changed'); await p.goBack(); await p.waitForTimeout(100);
+    ok(await p.evaluate(i => findGroup(i).name, gid) === LONG && await p.locator('.form-dialog').count() === 0 && await p.textContent('h2') === 'Tasks', `${T}: Back cancels the rename and stays on Tasks`);
+    await pencil(); await p.click(grow); await p.waitForTimeout(150); await p.fill('.form-dialog [data-field=name]', 'Garage'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(80);
+    ok(await p.evaluate(i => findGroup(i).name, gid) === 'Garage', `${T}: rename saved`);
+    await pencil(); await p.click(grow); await p.waitForTimeout(150); await p.click('.form-dialog [data-field=weekly]'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(80);
+    await pencil(); ok(await p.locator('.group-pick-list').nth(1).locator(grow.replace('.form-dialog ', '')).count() === 1, `${T}: switching off weekly moves the group under One-time groups`);
+    await p.click('.form-dialog [aria-label=Cancel]'); await p.waitForTimeout(80);
     await p.click('#undo'); ok(await p.evaluate(i => isWeeklyGroup(findGroup(i)), gid), `${T}: Undo makes it weekly again`);
     await p.goBack(); ok(await p.textContent('h2') === 'Today', `${T}: Back after a closed dialog goes to the previous screen, not the dialog`);
     await p.goForward().catch(() => {}); await p.click('#bottomNav [data-view=tasks]');
@@ -306,8 +312,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('.undo-toast button'); ok((await count()).t === before.t, `${T}: Undo restores the task`);
     await p.click('[data-action=edit-groups]'); await p.waitForTimeout(120);
     await p.click(`.form-dialog [data-group-row="${await p.evaluate(() => appData.groups.find(g => g.name === 'Floors').id)}"]`); await top().locator('[aria-label="Delete group"]').click(); await p.waitForTimeout(120);
-    ok(await p.locator('.form-dialog').count() === 1 && await p.locator('.form-dialog [data-group-row]').count() === before.g - 1, `${T}: deleting from Groups goes back to the list, one row fewer`);
-    await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
+    ok(await p.locator('.form-dialog').count() === 0, `${T}: deleting closes the window`);
     ok((await count()).g === before.g - 1 && (await count()).t === before.t - 4 && await p.textContent('.undo-toast span') === 'Floors and 4 tasks deleted', `${T}: group and its tasks deleted with Undo toast`);
     await p.click('.undo-toast button'); ok((await count()).g === before.g && (await count()).t === before.t, `${T}: Undo restores the group and its tasks`);
 

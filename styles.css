@@ -723,3 +723,11 @@ body.full-page-view #bottomNav{display:none}
 .pack-who-col{display:flex;flex-direction:column;min-width:0}
 .pack-who-colhead{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;margin:2px 0 2px}
 .pack-who-col .switch-option span{overflow-wrap:anywhere}
+/* 'Edit which group?' list: rows and headings from Meal Rotation's .meal-group-picker-options label and .group-ideas-kind
+   (styles.css), without the radio circles (her ask 2026-12-21). */
+.group-pick-add{position:absolute;top:12px;right:12px;width:44px;height:44px;color:#333}
+.form-dialog-panel:has(.group-pick-add)>.form-dialog-title{padding-right:44px}
+.group-pick-kind{display:flex;align-items:center;justify-content:space-between;width:100%;margin:10px 0 2px;padding:4px 4px 4px 0;border:0;background:none;font-size:calc(13px * var(--text-factor,1));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#4a5560;text-align:left;cursor:pointer}
+.group-pick-kind svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.group-pick-list:last-child .group-pick-row:last-child{border-bottom:0}
+.group-pick-row{display:flex;align-items:center;width:100%;min-height:40px;padding:9px 4px;margin:0;border:0;border-bottom:1px solid #eee;background:none;color:inherit;font-size:calc(14px * var(--text-factor,1));text-align:left;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere}
