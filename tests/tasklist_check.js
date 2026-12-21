@@ -81,7 +81,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await top().evaluate(el => el.classList.contains('bottom-sheet')) && await p.locator('.tl-row').count() < active, `${T}: Filter is a bottom sheet and each tap applies at once`);
     await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
     const kitchen = await p.evaluate(() => { const g = appData.groups.find(x => x.name === 'Kitchen'); return appData.tasks.filter(t => t.groupId === g.id && !t.paused && taskMinutes(t) <= 15).map(t => t.name).sort().join(); });
-    ok((await p.locator('.tl-title').allTextContents()).map(x => x.replace(/ \(\d+ min\)$/, '')).sort().join() === kitchen && (await p.textContent('.tl-count')).includes('Kitchen · 15 min or less') && await p.getAttribute('[data-action=tl-filter]', 'aria-pressed') === 'true', `${T}: Filter by group and time (${kitchen})`);
+    ok((await p.locator('.tl-title').evaluateAll(t => t.map(x => { const c = x.cloneNode(true); c.querySelector('.task-day-pills')?.remove(); return c.textContent.trim(); }))).map(x => x.replace(/ \(\d+ min\)$/, '')).sort().join() === kitchen && (await p.textContent('.tl-count')).includes('Kitchen · 15 min or less') && await p.getAttribute('[data-action=tl-filter]', 'aria-pressed') === 'true', `${T}: Filter by group and time (${kitchen})`);
     await p.click('[data-action=tl-filter]'); await top().locator('.sheet-clear').click(); await p.waitForTimeout(80); await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
     ok(await p.locator('.tl-row').count() === active, `${T}: Clear filters shows everything again`);
     // Tick two: the bar comes up
@@ -178,7 +178,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Search
     await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]');
     await p.fill('.tl-search', 'towel');
-    ok((await p.locator('.tl-title').allTextContents()).map(x => x.replace(/ \(\d+ min\)$/, '')).join() === 'Change towels' && await p.evaluate(() => document.activeElement?.classList.contains('tl-search')), `${T}: search narrows the list as she types, keyboard stays`);
+    ok((await p.locator('.tl-title').evaluateAll(t => t.map(x => { const c = x.cloneNode(true); c.querySelector('.task-day-pills')?.remove(); return c.textContent.trim(); }))).map(x => x.replace(/ \(\d+ min\)$/, '')).join() === 'Change towels' && await p.evaluate(() => document.activeElement?.classList.contains('tl-search')), `${T}: search narrows the list as she types, keyboard stays`);
     await p.fill('.tl-search', 'kitchen');
     ok(await p.locator('.tl-row').count() > 1, `${T}: search also matches the group name`);
     const allRows = await p.evaluate(() => appData.tasks.length);
