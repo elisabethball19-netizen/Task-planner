@@ -264,17 +264,16 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`); await p.click(`.task-row[data-task-id="${vac}"] [data-action=pause]`);
     ok(await p.evaluate(v => appData.tasks.find(t => t.id === v).paused, vac) && await p.isVisible('.undo-toast'), `${T}: Pause moves the task to Paused with an Undo toast`);
     const floors = '.group-card:has(.group-name:text-is("Floors"))';
-    ok((await p.locator(`${floors} .section-count`).allTextContents()).join(' ') === '(3) (1)' && await p.locator(`${floors} .group-count`).textContent() === ' (3)', `${T}: counts follow (Active 3, Paused 1)`);
-    await p.click(`${floors} [data-section=paused]`); ok(await p.isVisible(`.task-row[data-task-id="${vac}"]`), `${T}: Paused section opens to show it`);
+    ok(await p.locator(`${floors} .group-count`).textContent() === ' (3)' && await p.locator(`${floors} .task-row[data-task-id="${vac}"]`).count() === 0, `${T}: the group count and list drop the paused task`);
+    ok(await p.locator('.paused-card .group-count').textContent() === ' (1)' && await p.locator('.paused-card [data-action=add-task], .paused-card [data-action=edit-group]').count() === 0, `${T}: a Paused card at the bottom holds it (no add or edit there)`);
+    await p.click('.paused-card [data-action=toggle-group]'); ok(await p.isVisible(`.paused-card .task-row[data-task-id="${vac}"]`) && (await p.textContent(`.paused-card .task-row[data-task-id="${vac}"] .task-summary`)).startsWith('Floors · '), `${T}: the Paused card opens to show it with its own group`);
     await p.screenshot({ path: `${shots}/${T}-o3-paused-360.png` });
     ok(await p.locator(`.task-row[data-task-id="${vac}"].open`).count() === 1, `${T}: the paused task stays open where it moved`);
     ok(await p.textContent(`.task-row[data-task-id="${vac}"] [data-action=resume]`) === 'Resume', `${T}: a paused task offers Resume`);
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=resume]`);
-    ok(!(await p.evaluate(v => appData.tasks.find(t => t.id === v).paused, vac)), `${T}: Resume brings it back`);
-    await p.click(`${floors} [data-section=active]`); ok(await p.locator(`${floors} .task-row`).count() === 0, `${T}: Active section closes`);
+    ok(!(await p.evaluate(v => appData.tasks.find(t => t.id === v).paused, vac)) && await p.locator('.paused-card').count() === 0 && await p.locator(`${floors} .task-row[data-task-id="${vac}"]`).count() === 1, `${T}: Resume puts it back in its group and the Paused card goes`);
     await p.reload(); await p.click('#bottomNav [data-view=tasks]').catch(() => {});
-    ok(await p.locator(`${floors} .task-row`).count() === 0 && await p.locator(`${floors}.open`).count() === 1, `${T}: open and closed sections are remembered`);
-    await p.click(`${floors} [data-section=active]`);
+    ok(await p.locator(`${floors} .task-row`).count() === 4 && await p.locator(`${floors}.open`).count() === 1, `${T}: an open group stays open after a reload`);
 
     // Delete task and group with Undo
     const before = await count();
