@@ -99,7 +99,7 @@ function openGroupsList() {
     if (!host) return;
     const parts = [['weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)], ['other', 'One-time groups', appData.groups.filter(g => !isWeeklyGroup(g))]].filter(x => x[2].length);
     host.innerHTML = parts.map(([k, label, list]) => { const open = !closedGroupKinds.has(k);
-      return `<button type="button" class="group-pick-kind" data-kind-toggle="${k}" aria-expanded="${open}"><span>${label}</span>${icon(open ? 'chevronUp' : 'chevronDown')}</button>`
+      return `<button type="button" class="group-pick-kind" data-kind-toggle="${k}" aria-expanded="${open}"><span>${label}</span>${icon('chevronDown')}</button>`
         + (open ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(g.name)}</button>`).join('')}</div>` : ''); }).join('')
       || '<p class="section-empty">No groups yet.</p>';
   };
