@@ -38,9 +38,14 @@ function prepListFor(data, kind) {
 function isRange(event) { return RANGE_KINDS.includes(event.kind); }
 /* One event's prep tasks: the shared list with this event's own changes laid over it (her ask 2026-12-20 16:50: edit
    prep tasks right in the trip window, for this trip only unless saved to the master list), then its own extra ones. */
-function eventPrepList(data, event) {
-  const over = event.prepOver || {};
-  return [...prepListFor(data, event.kind).prep.filter(p => !over[p.id]?.hidden).map(p => over[p.id] ? { ...p, ...over[p.id] } : p), ...(event.extraPrep || [])];
+function eventPrepList(data, event) { return eventPrepAll(data, event).filter(x => !x.hidden).map(x => x.prep); }
+/* Every prep task of the event, also the ones switched off for it (her ask 2026-12-20 21:14: a switch per task in the
+   trip window shows or hides it on her to-do list for this trip). hidden: a master task's prepOver[id].hidden or an
+   extra task's own hidden flag. */
+function eventPrepAll(data, event) {
+  const over = event.prepOver || {}, strip = o => { const { hidden, ...rest } = o; return rest; };
+  return [...prepListFor(data, event.kind).prep.map(p => ({ prep: over[p.id] ? { ...p, ...strip(over[p.id]) } : p, hidden: !!over[p.id]?.hidden, extra: false, changed: !!over[p.id] && Object.keys(strip(over[p.id])).length > 0 })),
+    ...(event.extraPrep || []).map(p => ({ prep: strip(p), hidden: !!p.hidden, extra: true, changed: true }))];
 }
 // Change the shared prep list of a kind inside a commitChange (made from the starters the first time).
 function editPrepMaster(d, kind, fn) {
@@ -532,12 +537,12 @@ function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, m
     title: title || (item ? 'Edit prep task' : 'Add prep task'), deleteLabel: 'Delete prep task',
     build: body => {
       body.classList.add('cal-dialog');
-      body.innerHTML = `<input type="text" class="field-input" data-prep="name" aria-label="Prep task" placeholder="${kind === 'trip' ? 'Like Ask a neighbor to water the plants' : 'Like Wash the guest towels'}" value="${escapeHtml(item?.name || '')}">
+      // In the trip window: a 'Prep task' heading and the Update master list box under the name (her notes 2026-12-20 21:26, as in the item window).
+      body.innerHTML = `${masterSwitch ? `<div class="field">${sectionHead('Prep task')}` : ''}<input type="text" class="field-input" data-prep="name" aria-label="Prep task" placeholder="${kind === 'trip' ? 'Like Ask a neighbor to water the plants' : 'Like Wash the guest towels'}" value="${escapeHtml(item?.name || '')}">
+        ${masterSwitch ? `<label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master"><span>Update master list</span></label></div>` : ''}
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" value="${item ? item.daysBefore : 1}"><span class="field-word">days before</span></div>
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>
-        ${masterSwitch ? `<div class="field pack-to-master"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-prep="to-master"><span>Also save to the master list</span></label>
-          <p class="field-hint" data-prep-master-hint>Off: only this trip changes.</p></div>` : ''}`;
-      body.addEventListener('change', e => { if (e.target.matches('[data-prep=to-master]')) body.querySelector('[data-prep-master-hint]').textContent = e.target.checked ? 'Every trip from now on gets this change.' : 'Off: only this trip changes.'; });
+`;
     },
     onSave: () => {
       const q = k => dialog.panel.querySelector(`[data-prep=${k}]`).value.trim();

@@ -87,3 +87,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-20 Past days on This Week can be marked Busy / Light / Don't schedule anything too (S43, v96). WHY: her ask after the day-kind check passed.
 2026-12-20 A group header's +: weekly group -> plain New task; one-time group -> Quick add with that group (D18, v96). WHY: she went with my suggestion.
 2026-12-21 The Today app gets its first add: a + for a one-time task for today only (S45, today v4). Everything else there stays read-only. WHY: her ask; kept to this one add.
+2026-12-21 Trip prep tasks in the trip window are on/off switches (show or hide on her to-do list for this trip), not done ticks; Before you leave folds. Who is it for shows only names, switched on from the age rule. 'Update master list' is a checkbox under the name. Everyone view counts one unit per tap. WHY: her v91 phone check 2026-12-20 21:09-21:26.

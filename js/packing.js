@@ -121,7 +121,7 @@ function packOverOf(item, fields) {
   const over = {};
   for (const k of PACK_OVER_FIELDS) {
     const a = k === 'daily' ? itemDaily(item) : k === 'who' ? JSON.stringify(itemWhoRaw(appData, item)) : (item[k] ?? null);
-    const b = k === 'who' ? JSON.stringify(fields.who) : (fields[k] ?? null);
+    const b = k === 'who' ? JSON.stringify(itemWhoRaw(appData, { ...item, who: fields.who })) : (fields[k] ?? null);
     if (a !== b) over[k] = fields[k];
   }
   return Object.keys(over).length ? over : null;
@@ -142,7 +142,8 @@ function packRows(data, event, start, view = 'all') {
     const unit = pid => ({ ...base, pid, got: Math.min(unitGot(entry, pid), need), counted: need > 1, group: false, who: '' });
     if (view === 'all') {
       if (units.length === 1) out.push({ ...unit(units[0]), who: units[0] && going1(data, list) > 1 ? personName(data, units[0]) : '' });
-      else if (units.length > 1) out.push({ ...base, pid: null, group: true, units, got: units.filter(pid => unitGot(entry, pid) >= need).length, need: units.length, counted: true, who: '' });
+      // Everyone: one row counting every bag's share together ('Socks · 3 of 40'), her answer 2026-12-20 21:12.
+      else if (units.length > 1) out.push({ ...base, pid: null, group: true, units, per: need, got: units.reduce((n, pid) => n + Math.min(unitGot(entry, pid), need), 0), need: need * units.length, counted: true, who: '' });
     } else if (view === 'shared') { if (units.includes(null)) out.push(unit(null)); }
     else if (units.includes(view)) out.push(unit(view));
   }
@@ -252,7 +253,16 @@ function tickPack(eventId, start, entryId, how, pid = null, group = false) {
   return packChange(how !== 'less' && before.got >= before.need ? 'Unpacked' : 'Packed', eventId, start, (d, ev, list) => {
     const e = list.items.find(x => x.id === entryId); if (!e) return;
     const need = packNeed(d, ev, e, list), set = (p, n) => { if (p) e.gotBy = { ...(e.gotBy || {}), [p]: n }; else e.got = n; };
-    if (group) { const full = before.got >= before.need; for (const p of before.units) set(p, how === 'less' ? 0 : full && how === 'tap' ? 0 : need); return; }
+    // Everyone row: a tap packs one more in the first bag that isn't full (a tap when all are full empties them),
+    // Untick one takes one from the last bag that has any, Tick all fills every bag.
+    if (group) {
+      const full = before.got >= before.need, units = before.units;
+      if (how === 'all') units.forEach(p => set(p, need));
+      else if (how === 'less') { const p = [...units].reverse().find(u => unitGot(e, u) > 0); if (p) set(p, Math.min(unitGot(e, p), need) - 1); }
+      else if (full) units.forEach(p => set(p, 0));
+      else { const p = units.find(u => unitGot(e, u) < need); set(p, unitGot(e, p) + 1); }
+      return;
+    }
     const got = Math.min(unitGot(e, pid), need);
     set(pid, how === 'all' ? need : how === 'less' ? Math.max(0, got - 1) : got >= need ? 0 : got + 1);
   });
@@ -273,7 +283,7 @@ const packDateText = (event, start) => { const end = addDays(start, spanDays(eve
 function openPackingList(eventId, start = null, after = null) {
   const first = appData.events.find(e => e.id === eventId); if (!first) return null;
   start = start || tripStartFor(first, todayString());
-  let body, openRow = null, view = 'all', asked = false;   // view: 'all', a person's id, or 'shared' (screen state)
+  let body, openRow = null, view = 'all', asked = false, prepsOpen = false;   // view: 'all', a person's id, or 'shared' (screen state)
   const draw = () => {
     const event = appData.events.find(e => e.id === eventId);
     if (!event) { dialog.close(); return; }
@@ -285,15 +295,18 @@ function openPackingList(eventId, start = null, after = null) {
     /* One trip window (her pick 2026-12-20 16:18, 'two different packing views is confusing'): the trip's dates (tap to
        change the trip), its Before you leave tasks to tick, then packing. Edit trip keeps only the trip's details. */
     const title = body.closest('.form-dialog-panel')?.querySelector('.form-dialog-title'); if (title) title.textContent = event.name;
-    const preps = prepItems(appData, event, start).sort((a, b) => a.date.localeCompare(b.date));
-    // Her note 2026-12-20 16:52: the lone pencil read as 'edit the dates' and didn't look like the apps' icons; a worded button instead.
+    // Before you leave: each prep task with a switch (on = it shows on her to-do list for this trip; her ask 2026-12-20
+    // 21:14), its name opens it to change; the section folds (her ask 21:13), folded to start.
+    const preps = eventPrepAll(appData, event).map(x => ({ ...x, date: addDays(start, -Math.max(0, Number(x.prep.daysBefore) || 0)), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] })).sort((a, b) => a.date.localeCompare(b.date));
+    const onCount = preps.filter(x => !x.hidden).length;
     let html = `<p class="pack-trip-dates">${escapeHtml(packDateText(event, start))}</p>
       <button type="button" class="add-part pack-edit-trip" data-action="edit-trip">${icon('edit')}<span>Edit trip: name, dates, repeat</span></button>
-      <div class="field">${sectionHead('Before you leave', { action: 'add-trip-prep', label: 'Add prep task' })}<div class="pack-preps">${preps.map(x => {
-        // The box ticks it; the name opens it to change for this trip (or the master list too), her ask 2026-12-20 16:50.
-        const key = `q:${event.id}|${x.prep.id}|${start}`, mine = (event.extraPrep || []).some(p => p.id === x.prep.id) || !!event.prepOver?.[x.prep.id];
-        return `<div class="restock-item pack-prep${x.done ? ' done' : ''}"><input type="checkbox" class="done-check" data-prep-tick="${escapeHtml(key)}"${x.done ? ' checked' : ''} aria-label="${escapeHtml(x.prep.name)}"><button type="button" class="pack-prep-name" data-prep-edit="${escapeHtml(x.prep.id)}" aria-label="Edit ${escapeHtml(x.prep.name)}"><span class="restock-name">${escapeHtml(x.prep.name)}</span><small class="keep-note pack-prep-when">${escapeHtml([eventDateText(x.date), daysBeforeText(Number(x.prep.daysBefore) || 0), x.prep.minutes ? `${x.prep.minutes} min` : '', mine ? 'this trip' : ''].filter(Boolean).join(' · '))}</small></button></div>`; }).join('')
-        || '<p class="cal-none">No prep tasks yet. Tap + to add one.</p>'}</div></div>
+      <div class="field"><div class="cal-section-head pack-prep-head"><button type="button" class="pack-prep-toggle" data-action="fold-preps" aria-expanded="${prepsOpen}"><span class="cal-section-title">Before you leave</span><span class="pack-prep-count">${escapeHtml(`${onCount} of ${preps.length} on`)}</span></button>
+        <span class="pack-head-tools"><button type="button" class="iconbtn cal-head-add" data-action="add-trip-prep" title="Add prep task" aria-label="Add prep task">${icon('plus')}</button><button type="button" class="iconbtn pack-prep-chevron" data-action="fold-preps" aria-expanded="${prepsOpen}" aria-label="${prepsOpen ? 'Fold' : 'Show'} Before you leave">${icon(prepsOpen ? 'chevronUp' : 'chevronDown')}</button></span></div>
+      ${prepsOpen ? `<div class="pack-preps keep-list">${preps.map(x => {
+        const note = [eventDateText(x.date), daysBeforeText(Number(x.prep.daysBefore) || 0), x.prep.minutes ? `${x.prep.minutes} min` : '', x.done ? 'done' : '', x.changed ? 'this trip' : ''].filter(Boolean).join(' · ');
+        return `<div class="switch-option pack-prep${x.hidden ? ' is-off' : ''}"><input type="checkbox" class="preference-switch" role="switch" data-prep-on="${escapeHtml(x.prep.id)}"${x.hidden ? '' : ' checked'} aria-label="On my to-do list: ${escapeHtml(x.prep.name)}"><button type="button" class="pack-prep-name" data-prep-edit="${escapeHtml(x.prep.id)}" aria-label="Edit ${escapeHtml(x.prep.name)}"><span class="restock-name">${escapeHtml(x.prep.name)}</span><small class="keep-note pack-prep-when">${escapeHtml(note)}</small></button></div>`; }).join('')
+        || '<p class="cal-none">No prep tasks yet. Tap + to add one.</p>'}</div>` : ''}</div>
       ${people.length ? `<button type="button" class="prep-line pack-going" data-action="who-going">${escapeHtml(`Who’s going: ${goingText}`)}</button>`
         : '<p class="field-hint" data-people-tip>Add your family to pack one person’s bag at a time. <button type="button" class="text-link pack-inline-link" data-action="people">Add your family</button></p>'}
       <div class="field">${sectionHead('Packing list type')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-action="new-kind">${icon('plus')}<span>New type</span></button></div>
@@ -318,10 +331,10 @@ function openPackingList(eventId, start = null, after = null) {
     for (const r of rows) {
       if (r.sectionId !== section) { if (section !== undefined) html += '</div>'; section = r.sectionId; html += `<p class="days-group-label pack-section">${escapeHtml(packSectionName(appData, r.sectionId))}</p><div class="pack-list">`; }
       const full = r.got >= r.need, safe = escapeHtml(r.name), key = `${r.entry.id}|${r.pid || ''}|${r.group ? 'g' : ''}`, isOpen = openRow === key;
-      const count = r.group ? `${r.got} of ${r.need} people` : `${r.got} of ${r.need}`;
+      const count = `${r.got} of ${r.need}`;
       html += `<div class="restock-item pack-item${full ? ' done' : ''}" data-pack-entry="${escapeHtml(key)}"><label class="restock-hit"><input type="checkbox" class="done-check" data-pack-tick="${escapeHtml(key)}"${full ? ' checked' : ''} aria-label="${full ? 'Packed' : 'Pack'}: ${safe}${r.counted ? `, ${count}` : ''}"><span class="restock-name">${safe}${r.who ? ` <small class="keep-note">${escapeHtml(r.who)}</small>` : ''}</span>${r.counted ? `<span class="days-task-min pack-count">${escapeHtml(count)}</span>` : ''}</label>
         <button type="button" class="iconbtn days-task-more" data-action="pack-row" aria-expanded="${isOpen}" title="More for this item" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-      if (isOpen) html += `<div class="task-actions pack-actions" data-pack-entry="${escapeHtml(key)}">${[...(r.counted ? [['pack-less', 'undo', r.group ? 'Untick all' : 'Untick one', r.group ? !r.units.some(p => unitGot(r.entry, p) > 0) : r.got === 0], ['pack-all', 'selectAll', 'Tick all', full]] : []), ['pack-edit', 'edit', 'Edit'], ['pack-remove', 'close', 'Remove']]
+      if (isOpen) html += `<div class="task-actions pack-actions" data-pack-entry="${escapeHtml(key)}">${[...(r.counted ? [['pack-less', 'undo', 'Untick one', r.got === 0], ['pack-all', 'selectAll', 'Tick all', full]] : []), ['pack-edit', 'edit', 'Edit'], ['pack-remove', 'close', 'Remove']]
         .map(([a, ic, t, off]) => `<button type="button" class="task-action" data-action="${a}"${off ? ' disabled' : ''}>${icon(ic)}<span>${t}</span></button>`).join('')}</div>`;
     }
     if (section !== undefined) html += '</div>';
@@ -346,8 +359,8 @@ function openPackingList(eventId, start = null, after = null) {
       body = b; b.classList.add('cal-dialog', 'pack-dialog');
       const unitOf = key => { const [id, pid, g] = key.split('|'); return [id, pid || null, g === 'g']; };
       b.addEventListener('change', e => {
-        const prep = e.target.closest('[data-prep-tick]');
-        if (prep) { setPrepDone(prep.dataset.prepTick.slice(2), prep.checked); draw(); return; }
+        const on = e.target.closest('[data-prep-on]');
+        if (on) { setTripPrepOn(eventId, on.dataset.prepOn, on.checked); draw(); return; }
         const box = e.target.closest('[data-pack-tick]'); if (!box) return;
         const [id, pid, group] = unitOf(box.dataset.packTick); tickPack(eventId, start, id, 'tap', pid, group); draw();
       });
@@ -376,7 +389,8 @@ function openPackingList(eventId, start = null, after = null) {
           case 'add-items': openPackAddDialog(eventId, start, '', draw); break;
           case 'master': openMasterPackList(draw); break;
           case 'edit-trip': openEventDialog(appData.events.find(x => x.id === eventId), null, draw); break;
-          case 'add-trip-prep': openTripPrepDialog(eventId, null, draw); break;
+          case 'add-trip-prep': prepsOpen = true; openTripPrepDialog(eventId, null, draw); break;
+          case 'fold-preps': prepsOpen = !prepsOpen; draw(); break;
           case 'pack-row': openRow = openRow === rowKey ? null : rowKey; draw(); break;
           case 'pack-less': tickPack(eventId, start, entryId, 'less', pid, group); draw(); break;
           case 'pack-all': tickPack(eventId, start, entryId, 'all', pid, group); draw(); break;
@@ -460,9 +474,18 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
 /* A prep task in the trip window (her ask 2026-12-20 16:50): add, change or remove it for this trip, or with 'Also save to
    the master list' for every trip. Trip only: a master task gets event.prepOver[id] (hidden when removed); a new task
    goes in event.extraPrep. Each save is one Undo step. */
+// A prep task on or off for this trip (one Undo step); an extra one keeps its own flag.
+function setTripPrepOn(eventId, prepId, on) {
+  return commitChange(on ? 'Prep task on' : 'Prep task off', d => {
+    const ev = d.events.find(x => x.id === eventId); if (!ev) return;
+    if ((ev.extraPrep || []).some(p => p.id === prepId)) ev.extraPrep = ev.extraPrep.map(p => { if (p.id !== prepId) return p; const { hidden, ...rest } = p; return on ? rest : { ...rest, hidden: true }; });
+    else { const o = { ...(ev.prepOver || {}) }, cur = { ...(o[prepId] || {}) }; if (on) delete cur.hidden; else cur.hidden = true; if (Object.keys(cur).length) o[prepId] = cur; else delete o[prepId]; ev.prepOver = o; }
+    touch(ev);
+  });
+}
 function openTripPrepDialog(eventId, prepId, after = null) {
   const event = appData.events.find(e => e.id === eventId); if (!event) return null;
-  const item = prepId ? eventPrepList(appData, event).find(p => p.id === prepId) : null; if (prepId && !item) return null;
+  const item = prepId ? eventPrepAll(appData, event).find(x => x.prep.id === prepId)?.prep : null; if (prepId && !item) return null;
   const isExtra = !!item && (event.extraPrep || []).some(p => p.id === prepId);
   const save = (label, fn) => { const ok = commitChange(label, d => { const ev = d.events.find(x => x.id === eventId); if (ev) { fn(d, ev); touch(ev); } }); after?.(); return ok; };
   const clearOver = ev => { if (ev.prepOver?.[prepId]) { const o = { ...ev.prepOver }; delete o[prepId]; ev.prepOver = o; } };
@@ -475,15 +498,16 @@ function openTripPrepDialog(eventId, prepId, after = null) {
     return save('Edit prep task', (d, ev) => {
       if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l[i] = { ...l[i], ...next }; }); clearOver(ev); }
       else { const base = prepListFor(d, 'trip').prep.find(p => p.id === prepId) || {}, same = ['name', 'daysBefore', 'minutes'].every(k => (base[k] ?? null) === (next[k] ?? null));
-        if (same) clearOver(ev); else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: next }; }
+        const hid = ev.prepOver?.[prepId]?.hidden ? { hidden: true } : {};
+        if (same) { clearOver(ev); if (hid.hidden) ev.prepOver = { ...(ev.prepOver || {}), [prepId]: hid }; } else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...next, ...hid } }; }
     });
   }, item ? toMaster => {
     const ok = save('Remove prep task', (d, ev) => {
       if (isExtra) ev.extraPrep = ev.extraPrep.filter(p => p.id !== prepId);
       else if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l.splice(i, 1); }); clearOver(ev); }
-      else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { hidden: true } };
+      else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...(ev.prepOver?.[prepId] || {}), hidden: true } };
     });
-    if (ok) afterDialogClosed(() => showUndoToast(`${item.name} removed${toMaster && !isExtra ? ' from every trip' : ' from this trip'}`));
+    if (ok) afterDialogClosed(() => showUndoToast(isExtra ? `${item.name} removed` : toMaster ? `${item.name} removed from every trip` : `${item.name} switched off for this trip`));
     return ok;
   } : null, item ? 'Edit prep task' : 'Add prep task', true);
 }
@@ -606,29 +630,27 @@ function openPackingHub() {
   return dialog;
 }
 
-/* Who is it for: the age groups first (each with who is in it today), then the names. A name its ticked group already
-   covers shows ticked and muted. who: a Set of person ids and '@group' tokens. */
+/* Who is it for: just the family's names (her ask 2026-12-20 21:19: no Everyone / Adults / Kids / Little ones switches).
+   An item kept by an age group opens with those people switched on; who: a Set of person ids. */
 function whoSwitchesHtml(who) {
-  const sw = (attr, on, label, sub = '', off = false) => `<label class="switch-option${off ? ' is-muted' : ''}"><input type="checkbox" class="preference-switch" role="switch" ${attr}${on ? ' checked' : ''}${off ? ' disabled' : ''}><span>${escapeHtml(label)}${sub ? `<span class="switch-sub">${escapeHtml(sub)}</span>` : ''}</span></label>`;
-  const covered = new Set(PEOPLE_GROUPS.filter(g => who.has('@' + g.id)).flatMap(g => groupMembers(appData, g.id)));
-  const groups = PEOPLE_GROUPS.map(g => { const m = groupMembers(appData, g.id).map(id => personName(appData, id)); return sw(`data-who-group="${g.id}"`, who.has('@' + g.id), g.id === 'little' ? 'Little ones (2 and under)' : g.name, m.length ? m.join(', ') : 'Nobody yet'); }).join('');
-  const names = peopleList(appData).map(p => sw(`data-who-person="${p.id}"`, who.has(p.id) || covered.has(p.id), p.name, '', covered.has(p.id))).join('');
-  return `<div class="keep-list" data-who-groups>${groups}</div><div class="keep-list pack-who-names">${names}</div>`;
+  return `<div class="keep-list pack-who-names">${peopleList(appData).map(p => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-who-person="${p.id}"${who.has(p.id) ? ' checked' : ''}><span>${escapeHtml(p.name)}</span></label>`).join('')}</div>`;
 }
+// 'Update master list' (her ask 2026-12-20 21:26): a tick box right under the name box, in the trip's item and prep windows.
+function updateMasterBox(on) { return `<label class="pack-update-master"><input type="checkbox" class="done-check" data-field="to-master"${on ? ' checked' : ''}><span>Update master list</span></label>`; }
 /* trip: { eventId, start, entryId (an item on the trip) or onTrip(over) (the Add window), over } opens the item as this
    trip sees it; saving changes this trip only, unless 'Also save to the master list' is on (her ask 2026-12-20 13:51). */
 function openPackItemDialog(item, sectionId, after = null, trip = null) {
   const sections = packSections(appData), people = peopleList(appData), master = item;
   if (trip && item) item = { ...item, ...(trip.over || {}) };
-  const draft = { sectionId: item ? item.sectionId : sectionId, daily: itemDaily(item), who: new Set(item ? itemWhoRaw(appData, item) : []), toMaster: false,
+  const draft = { sectionId: item ? item.sectionId : sectionId, daily: itemDaily(item), who: new Set(item ? itemWho(appData, item) : []), toMaster: false,
     kinds: new Set(appData.tripTypes.filter(t => item && t.itemIds.includes(item.id)).map(t => t.id)) };
   let body;
   const read = () => { const n = body.querySelector('[data-field=item-name]'); if (n) draft.name = n.value; const m = body.querySelector('[data-field=names]'); if (m) draft.names = m.value; };
   const draw = () => {
     const name = draft.name ?? item?.name ?? '';
-    let html = item ? `<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}">`
+    let html = item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}">${trip ? updateMasterBox(draft.toMaster) : ''}</div>`
       : `<textarea class="field-input pack-names" data-field="names" rows="4" aria-label="Items, one per line" placeholder="One item per line, like&#10;Socks&#10;Rain jacket">${escapeHtml(draft.names || '')}</textarea>`;
-    html += `<div class="field"><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
+    html += `<div class="field">${sectionHead('Section')}${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
     if (item) {
       html += `<div class="field">${sectionHead('How many?')}<div class="quick-choices kind-choices">${[[false, 'Just one'], [true, 'One per day']].map(([v, t]) => `<button type="button" class="week-nudge" data-daily="${v}" aria-pressed="${draft.daily === v}">${t}</button>`).join('')}</div>
         <p class="field-hint">${draft.daily ? 'As many as the trip has days. Each trip asks once, so you can change it.' : 'One, ticked off in one tap.'}</p></div>`;
@@ -638,8 +660,6 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
       if (trip) {
         const ev = trip.entryId && appData.events.find(e => e.id === trip.eventId), en = ev && packList(ev, trip.start)?.items.find(x => x.id === trip.entryId);
         if (en) html += `<div class="field">${sectionHead('How many for this trip')}<div class="prep-lines"><button type="button" class="prep-line" data-action="trip-count">${escapeHtml(String(packNeed(appData, ev, en, packList(ev, trip.start))))}${packUnits(appData, packList(ev, trip.start), item, trip.start).length > 1 ? ' for each person' : ''}</button></div></div>`;
-        html += `<div class="field pack-to-master"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="to-master"${draft.toMaster ? ' checked' : ''}><span>Also save to the master list</span></label>
-          <p class="field-hint">${draft.toMaster ? 'Every trip from now on gets this change.' : 'Off: only this trip changes.'}</p></div>`;
       }
       else if (appData.tripTypes.length) html += `<div class="field">${sectionHead('Packing list types')}<div class="keep-list">${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
     }
@@ -659,8 +679,8 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
       b.addEventListener('change', e => {
         const k = e.target.closest('[data-kind]'); if (k) k.checked ? draft.kinds.add(k.dataset.kind) : draft.kinds.delete(k.dataset.kind);
         if (e.target.matches('[data-field=to-master]')) { read(); draft.toMaster = e.target.checked; draw(); }
-        const w = e.target.closest('[data-who-person], [data-who-group]');
-        if (w) { const v = w.dataset.whoPerson || '@' + w.dataset.whoGroup; w.checked ? draft.who.add(v) : draft.who.delete(v); if (w.dataset.whoGroup) { read(); draw(); } }
+        const w = e.target.closest('[data-who-person]');
+        if (w) { w.checked ? draft.who.add(w.dataset.whoPerson) : draft.who.delete(w.dataset.whoPerson); draft.whoTouched = true; }
       });
       draw();
     },
@@ -711,7 +731,8 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
       }
       const name = (draft.name ?? item.name).trim();
       if (!name) throw Error('Give the item a name.');
-      const fields = { name, sectionId: draft.sectionId || null, daily: draft.daily, who: [...PEOPLE_GROUPS.map(g => '@' + g.id), ...people.map(p => p.id)].filter(t => draft.who.has(t)) };
+      const fields = { name, sectionId: draft.sectionId || null, daily: draft.daily, who: draft.whoTouched ? people.map(p => p.id).filter(id => draft.who.has(id)) : (item.who ?? itemWhoRaw(appData, item)) };
+      // Names untouched: the item keeps its age-group rule, so baby things still drop off as children grow (my note to her 21:19).
       if (trip && !draft.toMaster) {
         // This trip only: keep just what differs from the master item.
         const over = packOverOf(master, fields);

@@ -652,3 +652,10 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 /* Before you leave rows (v91): the box ticks, the name opens the prep task. */
 .pack-prep-name{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:40px;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pack-prep-name .keep-note{margin-left:0}
+/* Before you leave folds (v99): the heading and its count toggle it; a chevron on the right like other right-side toggles. */
+.pack-prep-head{align-items:center}
+.pack-prep-toggle{display:flex;align-items:baseline;gap:8px;flex:1;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pack-prep-count{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary);font-weight:400}
+.pack-prep.is-off .restock-name{color:var(--text-secondary)}
+/* Update master list (v99): a tick box with its words, right under the name box. */
+.pack-update-master{display:flex;align-items:center;gap:10px;min-height:40px;margin-top:6px;font-size:calc(14px * var(--text-factor,1))}
