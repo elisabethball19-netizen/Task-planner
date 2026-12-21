@@ -6,7 +6,7 @@
    The data and the windows they open are the packing ones (js/packing.js) and the plan-ahead ones (js/calendar.js). */
 const TRIP_TABS = [['trip', 'Trip'], ['packing', 'Packing'], ['before', 'Before you leave'], ['notes', 'Notes']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '', packNote: '' };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {} };
 
 function tripOf(id) { return appData.events.find(e => e.id === id && e.kind === 'trip') || null; }
 function tripEndOf(event, start) { return addDays(start, spanDays(event)); }
@@ -50,7 +50,7 @@ function openTripSettings(eventId, start = null, tab = 'trip', { replace = false
 }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k, flipped: new Set(), masterNote: '', packNote: '' }); }
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {} }); }
 const tripTitle = (text, tools = '') => `<div class="page-title-row trip-title-row"><button type="button" class="iconbtn trip-back" data-trip-action="back" title="Back" aria-label="Back">${icon('chevronLeft')}</button><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>`;
 
 /* Trips page: + Add a trip, the trips coming up within a year as cards in their first day's colour (name, dates, how
@@ -141,6 +141,12 @@ function renderTripSettings(main) {
   if (tab !== 'notes' && dailyAsked !== k && packAskDaily(appData, event, start)) { dailyAsked = k; setTimeout(() => openPackDailyDialog(event.id, start, renderView), 0); }
 }
 const tripSetRow = (action, label, value) => `<button type="button" class="trip-set-row" data-trip-action="${action}"><span>${escapeHtml(label)}</span><span class="trip-set-value">${escapeHtml(value)}</span></button>`;
+// Weather (her go 2026-12-21 9:57 AM): guessed from the dates, one tap to change; it decides which cold / warm items the trip kind brings.
+function tripWeatherField(event, start) {
+  const w = tripWeather(event, start), picked = !!packList(event, start)?.weather;
+  return `<div class="field">${sectionHead('Weather')}<div class="quick-choices pack-weather">${[['cold', 'Cold'], ['warm', 'Warm'], ['both', 'Both']].map(([v, t]) => `<button type="button" class="week-nudge" data-trip-weather="${v}" aria-pressed="${w === v}">${t}</button>`).join('')}</div>
+    <p class="field-hint">${escapeHtml(`${picked ? 'Your pick.' : 'Guessed from the dates.'} ${w === 'both' ? 'Cold and warm weather items both come.' : `${w === 'cold' ? 'Warm' : 'Cold'} weather items start switched off.`}`)}</p></div>`;
+}
 function tripMainTab(event, start) {
   const list = packList(event, start), people = peopleList(appData), going = packGoing(appData, list), type = list && appData.tripTypes.find(x => x.id === list.typeId);
   const rep = { none: 'No', week: 'Every week', month: 'Every month', year: 'Every year' }[repeatOf(event)];
@@ -151,12 +157,23 @@ function tripMainTab(event, start) {
     ${daily.length ? tripSetRow('daily', 'Daily items', `${list?.daily ?? 1} of each`) : ''}</div>
     <div class="field">${sectionHead('Trip kind')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-trip-action="new-kind">${icon('plus')}<span>New kind</span></button></div>
     <p class="field-hint">${escapeHtml(type && type.learnedFrom === packKey(event, start) ? `This trip’s list becomes your ${type.name} list for next time.` : 'Picks the list this trip starts from, and keeps your notes for next time.')}</p></div>
+    ${tripWeatherField(event, start)}
     <button type="button" class="welcome-primary trip-done" data-trip-action="done">Done: go to the packing list</button>`;
 }
 /* Packing tab (her ask 2026-12-21 7:52 AM, an easier way to add from the master list): the whole master list in folding
    sections, a switch on each item (on = on this trip; her note 8:32 AM: switches, not tick boxes, since this is setup), Add all / Take all off on each section's heading, search
    across it, a pencil on a ticked item to change it for this trip. Items on the trip that aren't on the master list show
    too. Each tick is one Undo step. */
+/* Her ask 2026-12-21 9:58 AM: section headings like Meal Rotation's Master grocery list (grocery.js catHeader): while a
+   section is open, a pencil (rename) and an all on / off switch (state.js createTriToggle: on, off, or a middle dot when
+   some are on; mixed -> all on, on -> all off, off -> back to the mix it had). Replaces Add all / Take all off. */
+function triSwitchHtml(key, on, n, name) {
+  const pos = n && on === n ? 'on' : on === 0 ? 'off' : 'mixed';
+  const body = pos === 'on' ? '<rect x="1" y="1" width="38" height="21" rx="10.5" fill="#3f7a5c" stroke="#33634a"/><circle cx="29" cy="11.5" r="8" fill="#fff"/>'
+    : pos === 'off' ? '<rect x="1" y="1" width="38" height="21" rx="10.5" fill="#c4cbd1" stroke="#8c969f"/><circle cx="11" cy="11.5" r="8" fill="#fff"/>'
+    : '<rect x="1" y="1" width="38" height="21" rx="10.5" fill="#c4cbd1" stroke="#8c969f"/><circle cx="20" cy="11.5" r="8" fill="#3f7a5c" stroke="#fff" stroke-width="1.5"/>';
+  return `<button type="button" class="trip-sec-all" data-trip-secall="${escapeHtml(key)}" data-state="${pos}" role="switch" aria-checked="${pos === 'on' ? 'true' : pos === 'off' ? 'false' : 'mixed'}" title="Turn all ${escapeHtml(name)} on or off" aria-label="Turn all ${escapeHtml(name)} on or off"><svg viewBox="0 0 40 23" width="34" height="20" aria-hidden="true">${body}</svg></button>`;
+}
 // Meal Rotation's master list button (list-check icon), on Before you leave and Packing rows.
 const MASTER_LIST_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>';
 function tripPackingTab(event, start) {
@@ -179,7 +196,7 @@ function tripPackingTab(event, start) {
     html += `<div class="pack-fold"><div class="pack-fold-head" aria-expanded="${open}">
       <button type="button" class="pack-fold-chevbtn" data-trip-setfold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
       <button type="button" class="pack-fold-toggle" data-trip-setfold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${on} of ${items.length} on this trip</span></button>
-      <button type="button" class="week-nudge trip-sec-all" data-trip-secall="${key}" data-on="${all ? '0' : '1'}">${all ? 'Take all off' : 'Add all'}</button></div>
+      ${open ? `<span class="trip-sec-pair">${sec ? `<button type="button" class="iconbtn trip-sec-rename" data-trip-secname="${escapeHtml(sec)}" title="Rename ${escapeHtml(name)}" aria-label="Rename ${escapeHtml(name)}">${icon('edit')}</button>` : ''}${triSwitchHtml(key, on, items.length, name)}</span>` : ''}</div>
       ${open ? `<div class="trip-set-items">${items.map(({ item, entry, name: nm }) => {
         const note = [item ? itemNote(appData, item) : '', entry && entry.count != null ? `this trip: ${packNeed(appData, event, entry, list)}` : '', entry?.over ? 'changed for this trip' : ''].filter(Boolean).join(' · ');
         const id = item ? item.id : `entry:${entry.id}`;
@@ -273,13 +290,30 @@ function handleTripsClick(event) {
   const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold; tripScreen.setOpen.has(k) ? tripScreen.setOpen.delete(k) : tripScreen.setOpen.add(k); renderView(); return true; }
   const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold; tripScreen.beforeFolded.has(k) ? tripScreen.beforeFolded.delete(k) : tripScreen.beforeFolded.add(k); renderView(); return true; }
   const tab = el('[data-trip-tab]'); if (tab && t) { history.replaceState({ ...history.state, params: { ...t.p, tab: tab.dataset.tripTab } }, ''); viewParams = { ...t.p, tab: tab.dataset.tripTab }; renderView(); window.scrollTo(0, 0); return true; }
+  const wb = el('[data-trip-weather]');
+  if (wb && t) { let r = { added: 0, removed: 0 }; const w = wb.dataset.tripWeather;
+    if (packChange('Weather', t.event.id, t.start, (d, ev, list) => { r = setTripWeather(d, ev, t.start, list, w); })) { renderView(); const msg = [r.added ? `${r.added === 1 ? '1 item' : `${r.added} items`} added` : '', r.removed ? `${r.removed === 1 ? '1 item' : `${r.removed} items`} taken off` : ''].filter(Boolean).join(', '); if (msg) showUndoToast(msg); }
+    return true; }
   const kind = el('[data-trip-kind]');
   if (kind && t) { const id = kind.dataset.tripKind, cur = packList(t.event, t.start)?.typeId; packChange(id === cur ? 'No trip kind' : 'Trip kind', t.event.id, t.start, (d, ev, list) => { if (id === cur) list.typeId = null; else setTripType(d, ev, t.start, list, id); }); return true; }
   const secAll = el('[data-trip-secall]');
   if (secAll && t) { const key = secAll.dataset.tripSecall, order = new Map(packSections(appData).map(x => [x.id, 1])), q = packNameKey(tripScreen.search);
     const ids = appData.packItems.filter(i => ((order.has(i.sectionId) ? i.sectionId : null) || 'other') === key && (!q || packNameKey(i.name).includes(q))).map(i => i.id);
     if (key === 'other') for (const e of packList(t.event, t.start)?.items || []) if (!appData.packItems.some(i => i.id === e.itemId) && (!q || packNameKey(e.name).includes(q))) ids.push(`entry:${e.id}`);
-    const on = secAll.dataset.on === '1'; if (setOnTrip(t, ids, on)) { tripScreen.setOpen.add(key); renderView(); showUndoToast(on ? `${ids.length === 1 ? '1 item' : `${ids.length} items`} added` : `${ids.length === 1 ? '1 item' : `${ids.length} items`} taken off`); } return true; }
+    const list = packList(t.event, t.start), isOn = id => id.startsWith('entry:') ? !!list?.items.some(x => x.id === id.slice(6)) : !!list?.items.some(x => x.itemId === id);
+    const st = ids.map(isOn), n = st.filter(Boolean).length, pos = st.length && n === st.length ? 'on' : n === 0 ? 'off' : 'mixed';
+    const store = tripScreen.tri[key] || (tripScreen.tri[key] = { v: null, ids: '', after: '' });
+    if (store.v && (store.after !== JSON.stringify(st) || store.ids !== JSON.stringify(ids))) store.v = null;
+    let next;
+    if (pos === 'mixed') { store.v = st.slice(); next = st.map(() => true); }
+    else if (pos === 'on') { if (!store.v) store.v = st.slice(); next = st.map(() => false); }
+    else { next = store.v && store.v.some(Boolean) && store.v.some(v => !v) ? store.v.slice() : st.map(() => true); store.v = null; }
+    const add = ids.filter((id, i) => next[i] && !st[i] && !id.startsWith('entry:')), off = ids.filter((id, i) => !next[i] && st[i]);
+    const master = off.filter(id => !id.startsWith('entry:')), only = off.filter(id => id.startsWith('entry:')).map(id => id.slice(6));
+    if (packChange(off.length && !add.length ? 'Remove from packing list' : 'Add to packing list', t.event.id, t.start, (d, ev, l) => { addToTripList(d, l, add); l.items = l.items.filter(x => !master.includes(x.itemId) && !only.includes(x.id)); })) {
+      store.ids = JSON.stringify(ids); store.after = JSON.stringify(ids.map((id, i) => next[i] && (st[i] || !id.startsWith('entry:')))); renderView(); }
+    return true; }
+  const sn = el('[data-trip-secname]'); if (sn) { const sec = packSections(appData).find(x => x.id === sn.dataset.tripSecname); if (sec) openPackSectionDialog(sec, renderView); return true; }
   const entry = el('[data-trip-entry]');
   if (entry && t) { const en = packList(t.event, t.start)?.items.find(x => x.id === entry.dataset.tripEntry), it = en && appData.packItems.find(i => i.id === en.itemId);
     if (it) openPackItemDialog(it, null, renderView, { eventId: t.event.id, start: t.start, entryId: en.id, over: en.over || null }); else if (en) openPackCountDialog(t.event.id, t.start, en.id, renderView); return true; }
@@ -330,7 +364,7 @@ function handleTripsClick(event) {
     case 'daily': if (t) openPackDailyDialog(t.event.id, t.start, renderView); break;
     case 'new-kind': if (t) openTripTypeDialog(null, typeId => { if (typeId) packChange('Trip kind', t.event.id, t.start, (d, ev, list) => setTripType(d, ev, t.start, list, typeId)); }); break;
     case 'add-items': if (t) openPackAddDialog(t.event.id, t.start, '', renderView); break;
-    case 'update-kind': if (t) { let name = ''; packChange('Update trip kind', t.event.id, t.start, (d, ev, list) => { const k = d.tripTypes.find(x => x.id === list.typeId); if (!k) return; name = k.name; touch(Object.assign(k, { itemIds: list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)) })); }); if (name) showUndoToast(`${name} list updated`); } break;
+    case 'update-kind': if (t) { let name = ''; packChange('Update trip kind', t.event.id, t.start, (d, ev, list) => { const k = d.tripTypes.find(x => x.id === list.typeId); if (!k) return; name = k.name; const w = tripWeather(ev, t.start), keep = k.itemIds.filter(id => !weatherFits(d.packItems.find(i => i.id === id), w)); touch(Object.assign(k, { itemIds: [...new Set([...list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)), ...keep])] })); }); if (name) showUndoToast(`${name} list updated`); } break;
     case 'add-prep': if (t) openTripPrepDialog(t.event.id, null, renderView); break;
     case 'add-note': if (t) openPackNoteDialog(packList(t.event, t.start)?.typeId, null, t.event.id, t.start, renderView); break;
     case 'clear-search': tripScreen.search = ''; renderView(); document.querySelector('[data-trip-search]')?.focus(); break;

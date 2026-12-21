@@ -708,7 +708,8 @@ body.full-page-view #bottomNav{display:none}
 .trip-has{flex-direction:row;align-items:center;gap:10px}
 .trip-has-text{display:flex;flex-direction:column;min-width:0}
 .trip-set-item.is-off .trip-has-text>span{color:#5f6a72}
-.trip-sec-all{flex:none;min-height:34px;white-space:nowrap}
+.trip-sec-pair{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.trip-sec-all{border:0;background:transparent;padding:4px;display:grid;place-items:center;min-width:40px;min-height:40px;flex:none}  /* Meal Rotation .ingredient-master-cat-all */
 .trip-prep-master{flex:none;color:#3f7a5c}  /* Meal Rotation .grocery-include-master green */
 .trip-prep-master svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .trip-master-note{margin:4px 0 6px;color:#3f6a52}

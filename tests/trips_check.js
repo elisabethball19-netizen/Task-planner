@@ -117,19 +117,28 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await onTrip() === 6 && await p.isChecked(`[aria-label="On this trip: Pajamas"]`), `${tag}: Undo puts it back (page redraws)`);
     // Add all / Take all off per section, and a master item not on the trip yet
     await p.evaluate(() => commitChange('more', d => { d.packItems.push(touch({ id: 'iX', name: 'Rain jacket', sectionId: d.packSections.find(s => s.name === 'Clothes').id, daily: false, who: [] })); }));
-    ok(!(await p.isChecked(`[aria-label="On this trip: Rain jacket"]`)) && (await text()).includes('3 of 4 on this trip') && await p.locator('[data-trip-secall]', { hasText: 'Add all' }).first().count() === 1, `${tag}: a master item not on the trip shows unticked; the heading counts and offers Add all`);
+    const secState = () => p.getAttribute('[data-trip-secall] >> nth=0', 'data-state');
+    ok(!(await p.isChecked(`[aria-label="On this trip: Rain jacket"]`)) && (await text()).includes('3 of 4 on this trip') && await secState() === 'mixed' && !(await text()).includes('Add all'), `${tag}: a master item not on the trip shows off; the heading counts; its switch shows the middle dot (no Add all)`);
+    ok(await p.locator('.pack-fold-head [data-trip-secname]').count() >= 1, `${tag}: an open section has a rename pencil by its switch`);
     await p.screenshot({ path: `${shots}/${tag}-o19-4b-settings-packing-ticks.png`, fullPage: true });
     await p.click(`[aria-label="On this trip: Rain jacket"]`); await p.waitForTimeout(100);
-    ok(await onTrip() === 7, `${tag}: ticking puts a master item on this trip`);
+    ok(await onTrip() === 7 && await secState() === 'on', `${tag}: switching on a master item puts it on this trip; section switch on`);
     await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
-    ok(await onTrip() === 3 && (await p.locator('.undo-toast').innerText()).includes('4 items taken off'), `${tag}: Take all off empties the section in one step`);
+    ok(await onTrip() === 3 && await secState() === 'off', `${tag}: the section switch takes them all off in one step`);
     await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
-    ok(await onTrip() === 7, `${tag}: Add all puts them all on`);
-    await p.click('#undo'); await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(100);
-    ok(await onTrip() === 6, `${tag}: Undo, step by step`);
+    ok(await onTrip() === 7, `${tag}: and puts them all on`);
+    await p.click(`[aria-label="On this trip: Rain jacket"]`); await p.waitForTimeout(100);
+    await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
+    ok(await onTrip() === 7, `${tag}: from the mix, the switch turns all on`);
+    await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
+    await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
+    ok(await onTrip() === 6 && !(await p.isChecked(`[aria-label="On this trip: Rain jacket"]`)), `${tag}: off, then back to the mix it had (Rain jacket off again)`);
+    await p.click('#undo'); await p.waitForTimeout(100);
+    ok(await onTrip() === 3, `${tag}: each switch tap is one Undo step`);
+    await p.click('#redo'); await p.waitForTimeout(100);
     await p.fill('[data-trip-search]', 'rain'); await p.waitForTimeout(100);
     await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
-    ok(await onTrip() === 7, `${tag}: Add all while searching adds only the matches`);
+    ok(await onTrip() === 7, `${tag}: the switch while searching turns on only the matches`);
     await p.click('#undo'); await p.click('[data-trip-action=clear-search]'); await p.waitForTimeout(100);
     if (!(await p.locator('[data-trip-entry]').count())) { await p.click('[data-trip-setfold] >> nth=1'); await p.waitForTimeout(100); }
     await p.click('[data-trip-entry] >> nth=0'); await p.waitForTimeout(150);
@@ -248,6 +257,26 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.goBack(); await p.waitForTimeout(150);
     ok((await view())[0] === 'trips', `${tag}: Back goes to Trips`);
 
+    // Weather (her go 2026-12-21 9:57 AM): items for cold / warm weather; a trip guesses from its dates
+    {
+      await p.evaluate(() => { commitChange('weather items', d => { d.packItems.push(touch({ id: 'iW', name: 'Swimsuit', sectionId: null, daily: false, who: [], weather: 'warm' }), touch({ id: 'iC', name: 'Snow pants', sectionId: null, daily: false, who: [], weather: 'cold' })); const k = d.tripTypes.find(t => t.id === 'k1'); k.itemIds = [...k.itemIds, 'iW', 'iC']; touch(k); }); openTripSettings('tA', '2026-12-18', 'trip'); }); await p.waitForTimeout(150);
+      const has = id => p.evaluate(id => packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.some(x => x.itemId === id), id);
+      ok(await p.locator('[data-trip-weather=cold][aria-pressed=true]').count() === 1 && (await text()).includes('Guessed from the dates'), `${tag}: a December trip guesses Cold`);
+      ok(await p.evaluate(() => [weatherGuess('2026-07-04'), weatherGuess('2026-04-10'), weatherGuess('2026-10-31'), weatherGuess('2026-03-31'), weatherGuess('2026-11-01')].join()) === 'warm,both,both,cold,cold', `${tag}: cutoffs Nov-Mar cold, May-Sep warm, Apr/Oct both`);
+      await p.click('[data-trip-weather=warm]'); await p.waitForTimeout(150);
+      ok(await has('iW') && !(await has('iC')) && (await text()).includes('Your pick'), `${tag}: Warm brings the kind's warm item (Swimsuit), not the cold one`);
+      await p.click('[data-trip-weather=cold]'); await p.waitForTimeout(150);
+      ok(!(await has('iW')) && await has('iC') && await p.evaluate(() => !packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').weather), `${tag}: back to Cold takes the swimsuit off and brings snow pants (matches the guess, so no pick kept)`);
+      await p.screenshot({ path: `${shots}/${tag}-o19-12-weather.png`, fullPage: true });
+      await p.evaluate(() => { const ev = appData.events.find(e => e.id === 'tA'); commitChange('fresh', d => { const l = packListDraft(d, 'tA', '2026-12-18').list; l.items = []; l.typeId = null; }); }); await p.waitForTimeout(50);
+      await p.click('[data-trip-kind=k1]'); await p.waitForTimeout(150);
+      ok(await has('iC') && !(await has('iW')), `${tag}: picking the kind on a cold trip leaves the swimsuit off`);
+      await p.evaluate(() => openPackItemDialog(appData.packItems.find(i => i.id === 'iW'), null)); await p.waitForTimeout(150);
+      ok(await p.locator('.form-dialog [data-weather=warm][aria-pressed=true]').count() === 1 && await p.locator('.form-dialog [data-weather]').count() === 3, `${tag}: the item window has Any / Cold / Warm weather`);
+      await p.click('.form-dialog [data-weather=""]'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
+      ok(await p.evaluate(() => !appData.packItems.find(i => i.id === 'iW').weather), `${tag}: Any weather clears the tag`);
+      for (let i = 0; i < 6; i++) { await p.click('#undo'); await p.waitForTimeout(40); }
+    }
     // Her ask 2026-12-21: on the Trips pages the suitcase is a house that goes back to the screen she left
     await p.evaluate(() => showView('week')); await p.waitForTimeout(100);
     ok(await p.getAttribute('#packing', 'aria-label') === 'Trips', `${tag}: suitcase on This Week`);
