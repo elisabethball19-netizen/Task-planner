@@ -10,7 +10,7 @@ function refreshWeek() {
   if (needsWelcome() || !appData.tasks.length) return;
   const today = todayString(), week = appData.week;
   const stale = !week || week.weekStart !== weekStartOf(today, firstWeekday(appData)) || !week.entries.length
-    || week.entries.some(e => !e.done && !e.skipped && e.day < todayIndex(today));
+    || week.entries.some(e => waitingEntry(appData, e, todayIndex(today)));
   if (!stale) return;
   saveQuietly(d => {
     if (d.week && d.week.weekStart === weekStartOf(today, firstWeekday(d)) && !d.week.entries.length) d.week = makeWeekPlan(d, today, d.week.nudge);

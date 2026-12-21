@@ -75,10 +75,22 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       const d5 = data(); d5.tasks = [T('A'), T('B')];
       d5.week = makeWeekPlan(d5, '2026-12-14');
       d5.week.entries.forEach((e, i) => { e.day = 0; e.done = i === 0; });
-      out.moved = [rollForward(d5.week, '2026-12-16'), d5.week.entries.map(e => e.day).join()];
+      out.moved = [rollForward(d5, d5.week, '2026-12-16'), d5.week.entries.map(e => e.day).join()];
       out.sameWeek = ensureWeek(d5, '2026-12-16');
       ensureWeek(d5, '2026-12-21');
       out.newWeek = [d5.week.weekStart, JSON.stringify(d5.weekHistory), d5.week.entries.length];
+      // D20: Set days, Exact date and one-time tasks carry over (across weeks too); Roughly ones go back to the pool
+      const d20 = data(), R = T('Roughly'), M = T('Mondays', { kind: 'pinned', pinnedDay: 0, days: [0] }), MW = T('Mon Wed', { kind: 'pinned', pinnedDay: 0, days: [0, 2] }), P = makeTask({ groupId: other.id, name: 'One-time' });
+      d20.tasks = [R, M, MW, P];
+      d20.week = { id: newId(), weekStart: '2026-12-14', startDay: 0, budget: 120, nudge: null, changedAt: 1, entries: [
+        newEntry({ taskId: R.id, day: 0 }), newEntry({ taskId: M.id, day: 0 }), newEntry({ taskId: MW.id, day: 0 }), newEntry({ taskId: MW.id, day: 2 }), newEntry({ taskId: P.id, day: 1, oneTime: true })] };
+      ensureWeek(d20, '2026-12-16');
+      const at = (d, t) => d.week.entries.filter(e => e.taskId === t.id).map(e => e.day).sort().join();
+      out.d20 = [at(d20, R), at(d20, M), at(d20, MW), at(d20, P)].join('|');
+      out.d20Stable = ensureWeek(d20, '2026-12-16');
+      out.d20Replan = at({ ...d20, week: replanWeek(d20, d20.week, '2026-12-16') }, R);
+      ensureWeek(d20, '2026-12-21');
+      out.d20Next = [at(d20, M), at(d20, MW), at(d20, P), d20.week.entries.filter(e => e.taskId === P.id && e.oneTime).length].join('|');
       // Re-plan keeps done, Not this week and scheduled one-time tasks
       const d6 = data(); d6.tasks = [T('A', { minutes: 20 }), T('B', { minutes: 20 }), T('C', { minutes: 20 }), makeTask({ groupId: other.id, name: 'Pack' })];
       d6.week = makeWeekPlan(d6, '2026-12-14');
@@ -104,7 +116,11 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(JSON.stringify(r.steps) === JSON.stringify(['Split: A 10', 'Split: B 20']), `steps plan on their own, an untimed step gets the rest of the time (${r.steps})`);
     ok(JSON.stringify(r.twoDaily) === '[2,4]', `an every-2-days task comes up more than once (${r.twoDaily})`);
     ok(r.startDay[0] === 2 && r.startDay[1], 'a week first planned on Wednesday only fills Wednesday on');
-    ok(r.moved[0] === true && r.moved[1] === '0,2', `undone tasks move to today, done ones stay (${r.moved})`);
+    ok(r.moved[0] === false && r.moved[1] === '0,0', `a missed Roughly task stays on its day (D20) (${r.moved})`);
+    ok(r.d20 === '0|2|2|2', `D20: Set days and one-time tasks move to today, Roughly stays put, a Set days twin on today merges (${r.d20})`);
+    ok(r.d20Stable === false, 'D20: nothing more to move later the same day');
+    ok(r.d20Replan.split(',').length === 2 && r.d20Replan.startsWith('0,'), `D20: Re-plan can pick a missed Roughly task again (${r.d20Replan})`);
+    ok(r.d20Next === '0|0,2|0|1', `D20: missed carry-over tasks come into the new week on today, merged with its own plan (${r.d20Next})`);
     ok(r.sameWeek === false, 'nothing changes later the same day');
     ok(r.newWeek[0] === '2026-12-21' && r.newWeek[1].includes('"weekStart":"2026-12-14"') && r.newWeek[1].includes('"allDone":false') && r.newWeek[2] === 2, `a new week is planned and the old one remembered (${r.newWeek})`);
     ok(r.replan.done && r.replan.skipped && r.replan.oneTime && r.replan.noDupes, `Re-plan keeps done, Not this week and scheduled tasks (${JSON.stringify(r.replan)})`);

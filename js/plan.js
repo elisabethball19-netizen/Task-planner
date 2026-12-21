@@ -246,28 +246,56 @@ function replanWeek(data, week, today, nudge = week.nudge) {
   const base = Math.round(learnedBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
   // 'Not this week' sticks through a re-plan.
   const keep = week.entries.filter(e => e.done || e.oneTime || e.skipped || e.day < todayIdx);
-  const fresh = fillWeek(data, week.weekStart, todayIdx, base, keep);
+  // A missed Roughly task (D20) stays on its past day but can be picked again.
+  const missed = e => !e.done && !e.skipped && e.day < todayIdx && !carriesOver(data, e);
+  const fresh = fillWeek(data, week.weekStart, todayIdx, base, keep.filter(e => !missed(e)));
   return { ...week, budget: base, nudge, entries: [...keep, ...fresh], changedAt: Date.now() };
 }
 
-// Undone tasks from days already past move to today (the app does this by itself, nothing is counted).
-function rollForward(week, today) {
+/* D20 (her rule 2026-12-21): an undone task that isn't scheduled Roughly (Set days, Exact date, one-time) stays on her
+   list: from a past day it moves to today, also across into a new week, until done. A missed Roughly task stays on its
+   past day and goes back into the pool: Re-plan and the next week pick it again by how overdue it is. Every day tasks
+   aren't week entries, so they never carry. When the moved entry's task is already on today's list, the two merge. */
+function carriesOver(data, entry) {
+  const task = entryTask(data, entry); if (!task || task.paused) return false;
+  return !!entry.oneTime || !isWeeklyGroup(data.groups.find(g => g.id === task.groupId)) || FIXED_KINDS.includes(task.kind);
+}
+function waitingEntry(data, e, todayIdx) { return !e.done && !e.skipped && e.day < todayIdx && carriesOver(data, e); }
+function rollForward(data, week, today) {
   const todayIdx = daysBetween(week.weekStart, today);
   let moved = false;
-  for (const e of week.entries) if (!e.done && !e.skipped && e.day < todayIdx) { e.day = todayIdx; e.changedAt = Date.now(); moved = true; }
+  for (const e of [...week.entries]) {
+    if (!waitingEntry(data, e, todayIdx)) continue;
+    const twin = week.entries.find(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.day === todayIdx && !x.skipped);
+    if (twin) week.entries.splice(week.entries.indexOf(e), 1); else { e.day = todayIdx; e.changedAt = Date.now(); }
+    moved = true;
+  }
   return moved;
+}
+// Last week's undone carry-over tasks, put on today in the new week (merged with any plan entry for the same task today;
+// a one-time task already planned anywhere this week isn't added twice).
+function carryIntoWeek(data, oldWeek, week, today) {
+  const todayIdx = daysBetween(week.weekStart, today);
+  for (const e of oldWeek.entries) {
+    if (e.done || e.skipped || !carriesOver(data, e)) continue;
+    const same = x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped;
+    if (week.entries.some(x => same(x) && (x.day === todayIdx || e.oneTime || x.oneTime))) continue;
+    week.entries.push({ ...e, id: newId(), day: todayIdx, changedAt: Date.now() });
+  }
 }
 
 // Brings data.week up to date for today. Returns true when anything changed.
 function ensureWeek(data, today) {
   const weekStart = weekStartOf(today, firstWeekday(data));
-  if (data.week && data.week.weekStart === weekStart) return rollForward(data.week, today);
-  if (data.week) {
-    const live = data.week.entries.filter(e => !e.skipped && entryTask(data, e));
-    data.weekHistory.push({ weekStart: data.week.weekStart, startDay: data.week.startDay, budget: data.week.budget, allDone: live.length > 0 && live.every(e => e.done) });
+  if (data.week && data.week.weekStart === weekStart) return rollForward(data, data.week, today);
+  const old = data.week;
+  if (old) {
+    const live = old.entries.filter(e => !e.skipped && entryTask(data, e));
+    data.weekHistory.push({ weekStart: old.weekStart, startDay: old.startDay, budget: old.budget, allDone: live.length > 0 && live.every(e => e.done) });
     data.weekHistory = data.weekHistory.slice(-12);
   }
   data.week = makeWeekPlan(data, today);
+  if (old) carryIntoWeek(data, old, data.week, today);
   return true;
 }
 
@@ -301,7 +329,7 @@ function changeWeekStart(data, today) {
   }
   const startDay = Math.max(0, Math.min(dayIndex(today, firstWeekday(data)), daysBetween(weekStart, addDays(old.weekStart, old.startDay))));
   const week = { ...old, id: newId(), weekStart, startDay, entries, changedAt: Date.now() };
-  rollForward(week, today);
+  rollForward(data, week, today);
   data.week = replanWeek(data, week, today);
   return true;
 }
