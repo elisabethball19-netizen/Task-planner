@@ -34,6 +34,11 @@ function renderLibrary(main) {
 }
 /* A search bar with a large X beside it that clears the search and keeps the bar, no small x inside the box
    (Meal Rotation v872's Meal Groups search, her ask 2026-12-19). Used on Groups and All tasks. */
+const TASK_NAME_HINT = 'What needs doing?'; // same hint in Quick add and the task editor (her note 2026-12-20)
+function quickAddTabs(mode) {
+  return `<div class="library-tabs" role="tablist">${[['task', 'Task'], ['pack', 'Packing list']].map(([k, t]) => `<button type="button" class="library-tab" role="tab" data-mode="${k}" aria-selected="${mode === k}">${t}</button>`).join('')}</div>`;
+}
+function repeatSwitch(on) { return `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="repeat"${on ? ' checked' : ''}><span>Repeats</span></label>`; }
 function searchLine(action, value) {
   return `<div class="search-line"><input type="search" class="field-input tl-search" data-action-input="${action}" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(value)}">
     <button type="button" class="iconbtn search-clear" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
@@ -264,16 +269,19 @@ function dayCircles(attr, picked) {
   return `<div class="day-circles">${SHORT_DAYS.map((d, i) => `<button type="button" class="day-circle day-circle-${i}" data-${attr}="${i}" aria-label="${WEEKDAYS[i]}" aria-pressed="${picked.includes(i)}">${d}</button>`).join('')}</div>`;
 }
 
-function openTaskDialog(task = null, groupId = null, preset = {}) {
+// quick: opened from Quick add's Repeats switch (her notes 2026-12-20): same title, tabs and switch on top, so it feels like one
+// window; the switch back off, or the Packing list tab, returns to Quick add with the name and minutes carried over.
+function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) {
   const draft = clone(task || makeTask({ groupId, ...preset }));
   let linkDraft = draft.link && findTask(draft.link.taskId) ? { ...draft.link } : null; // edited in its own window (openLinkDialog)
   let readForm = null;
   const dialog = openFormDialog({
-    title: task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
+    title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
-      body.innerHTML = `
-        <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="Task name" value="${escapeHtml(draft.name)}"></label>
+      body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
+        <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
+        ${quick ? repeatSwitch(true) : ''}
         <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || 'Pick a group', 'Group')}</div>
         <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
@@ -347,6 +355,12 @@ function openTaskDialog(task = null, groupId = null, preset = {}) {
         group: { title: 'Group', choices: () => appData.groups.map(g => ({ value: g.id, label: g.name })) },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
+      if (quick) body.addEventListener('click', event => {
+        const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
+        if (!sw && !tab) return;
+        const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
+        dialog.close(); afterDialogClosed(() => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task' }));
+      });
       body.addEventListener('click', event => {
         const sched = event.target.closest('[data-sched-mode]');
         if (sched) { body.querySelectorAll('[data-sched-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === sched))); refresh(); return; }

@@ -76,4 +76,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-20 Quick add Repeats switch opens the full New task window instead of short repeat fields; Packing list tab keeps the window's height (v80). WHY: her notes on v78.
 2026-12-20 Trip-only item edits (v79): editing an item from a trip changes that trip only; a switch 'Also save to the master list' makes it stick for every trip. WHY: her ask 13:51 ('otherwise the edit just applies to this trip').
 2026-12-20 Every master list is reachable from Settings > Master lists in both apps (here: master packing list, trip and company prep lists); they also stay where they were. Why: she shouldn't have to hunt for them (her ask 1:59 PM).
+2026-12-20 Quick add and the full task form are one window: same title, headings, hint, tabs and Repeats switch both ways (S38, v85). WHY: her notes 4:15 PM.
 2026-12-20 4:17 PM: small pop-ups show whole above the keyboard with their own buttons instead of the slim keyboard bar; the bar stays for windows too tall to fit (Edit task, Edit trip). Why: with the bar, a small pop-up looked cramped against it even with extra room.
