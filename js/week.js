@@ -439,8 +439,9 @@ function handleWeekClick(event) {
     case 'plan-ahead': openPlanAhead(); break;
     case 'edit-daily': { const t = findTask(button.dataset.taskId); if (t) openTaskDialog(t); break; }
     case 'add-daily': openTaskDialog(null, null, { kind: 'always', every: 1, unit: 'day' }); break;
-    case 'open-packing': if (typeof openPackingList === 'function') openPackingList(button.dataset.eventId, button.dataset.start || null, renderView); break;
-    case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e?.kind === 'trip' && typeof openPackingList === 'function') openPackingList(e.id, button.dataset.start || null, renderView); else if (e) openEventDialog(e); break; }
+    // O19: Pack (and a trip's line) opens the trip's own page, straight to its packing list (her ask 2026-12-20 10:37 PM).
+    case 'open-packing': if (typeof openTripPage === 'function') openTripPage(button.dataset.eventId, button.dataset.start || null); break;
+    case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e?.kind === 'trip' && typeof openTripPage === 'function') openTripPage(e.id, button.dataset.start || null); else if (e) openEventDialog(e); break; }
     default: return false;
   }
   return true;

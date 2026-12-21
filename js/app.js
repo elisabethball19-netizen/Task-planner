@@ -4,16 +4,18 @@ const VIEWS = [
   { id: 'today', nav: 'Today', icon: 'today' },
   { id: 'week', nav: 'This Week', icon: 'week', title: 'This Week’s Tasks', empty: 'Nothing planned yet.' },
   { id: 'tasks', nav: 'Tasks', icon: 'tasks', title: 'Task Groups', empty: 'No tasks yet.' },
-  { id: 'restock', nav: 'Restock', icon: 'restock', title: 'Restock List', empty: 'Nothing to restock.' }
+  { id: 'restock', nav: 'Restock', icon: 'restock', title: 'Restock List', empty: 'Nothing to restock.' },
+  // O19: full pages out of the bottom nav (js/trips.js); their trip is in viewParams (kept in the history state).
+  { id: 'trips', page: true }, { id: 'trip', page: true }, { id: 'tripSettings', page: true }
 ];
 const TOP_ACTIONS = [
   { id: 'undo', label: 'Undo' },
   { id: 'redo', label: 'Redo' },
-  { id: 'packing', label: 'Packing', icon: 'suitcase' },
+  { id: 'packing', label: 'Trips', icon: 'suitcase' },
   { id: 'settings', label: 'Settings and backups' },
   { id: 'help', label: 'Help' }
 ];
-let currentView = 'today';
+let currentView = 'today', viewParams = null;
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -25,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v100';
+const APP_VERSION = 'v101';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -115,7 +117,8 @@ function closeSettings() {
 }
 
 function renderNav() {
-  document.getElementById('bottomNav').innerHTML = VIEWS.map(v =>
+  document.body.classList.toggle('full-page-view', !!VIEWS.find(v => v.id === currentView)?.page);
+  document.getElementById('bottomNav').innerHTML = VIEWS.filter(v => !v.page).map(v =>
     `<button type="button" class="nav-btn${v.id === currentView ? ' current-view' : ''}" data-view="${v.id}" aria-label="${v.nav}"${v.id === currentView ? ' aria-current="page"' : ''}>${icon(v.icon)}<span>${v.nav}</span></button>`
   ).join('');
 }
@@ -131,6 +134,12 @@ function renderView() {
     renderRestock(main);
   } else if (view.id === 'tasks') {
     renderLibrary(main);
+  } else if (view.id === 'trips') {
+    renderTrips(main);
+  } else if (view.id === 'trip') {
+    renderTrip(main);
+  } else if (view.id === 'tripSettings') {
+    renderTripSettings(main);
   } else {
     main.innerHTML = `<h2 class="view-page-title" tabindex="-1">${escapeHtml(view.title)}</h2>
       <p class="empty-note">${escapeHtml(view.empty)}</p>`;
@@ -140,13 +149,14 @@ function renderView() {
   if (typeof renderTimerBar === 'function') renderTimerBar();   // O7: the running timer's bar, on every page
 }
 
-function showView(id, { push = true } = {}) {
+function showView(id, { push = true, params, replace = false } = {}) {
   if (!VIEWS.some(v => v.id === id)) id = 'today';
-  if (push && settingsOpen()) { setSettingsShown(false); history.replaceState({ taskPlannerView: currentView }, ''); }
-  const changed = id !== currentView;
+  if (push && settingsOpen()) { setSettingsShown(false); history.replaceState({ taskPlannerView: currentView, params: viewParams }, ''); }
+  const changed = id !== currentView || (params !== undefined && JSON.stringify(params) !== JSON.stringify(viewParams));
   currentView = id;
+  if (params !== undefined) viewParams = params; else if (!VIEWS.find(v => v.id === id)?.page) viewParams = null;
   // Each screen change is a history step, so Android Back returns to the previous screen.
-  if (push && changed) history.pushState({ taskPlannerView: id }, '');
+  if (push && changed) history[replace ? 'replaceState' : 'pushState']({ taskPlannerView: id, params: viewParams }, '');
   renderNav();
   renderView();
   if (changed) window.scrollTo(0, 0);
@@ -156,20 +166,20 @@ document.getElementById('bottomNav').addEventListener('click', event => {
   const button = event.target.closest('button[data-view]');
   if (button) showView(button.dataset.view);
 });
-document.getElementById('view').addEventListener('click', event => { handleTaskListClick(event) || handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
-document.getElementById('view').addEventListener('input', e => handleTaskListInput(e) || handleGroupSearchInput(e));
+document.getElementById('view').addEventListener('click', event => { handleTripsClick(event) || handleTaskListClick(event) || handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
+document.getElementById('view').addEventListener('input', e => handleTripsInput(e) || handleTaskListInput(e) || handleGroupSearchInput(e));
 // Quick add: the + at the bottom right on every screen (her ask 2026-12-19).
 {
   const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
   fab.title = 'Quick add a task'; fab.setAttribute('aria-label', 'Quick add a task'); fab.innerHTML = icon('plus');
   fab.addEventListener('click', () => openQuickAdd()); document.body.append(fab);
 }
-document.getElementById('view').addEventListener('change', event => { handleTaskListChange(event) || handleWeekChange(event) || handleRestockChange(event); });
+document.getElementById('view').addEventListener('change', event => { handleTripsChange(event) || handleTaskListChange(event) || handleWeekChange(event) || handleRestockChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();
   else if (button.id === 'redo') redoChange();
-  else if (button.id === 'packing') { if (settingsOpen()) closeSettings(); openPackingHub(); }
+  else if (button.id === 'packing') openTripsPage();
   else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
   else if (button.id === 'settingsDone' || button.id === 'settingsCancel') closeSettings();
   else if (button.id === 'saveBackup') saveBackup();
@@ -194,7 +204,7 @@ document.getElementById('topActions').addEventListener('change', event => {
 });
 window.addEventListener('popstate', event => {
   setSettingsShown(!!event.state?.settings);
-  showView(event.state?.taskPlannerView || 'today', { push: false });
+  showView(event.state?.taskPlannerView || 'today', { push: false, params: event.state?.params ?? null });
 });
 onDataChange(() => { updateTopActions(); renderView(); });
 // Coming back to the app on a later day moves undone tasks to today (or plans the new week).
@@ -222,4 +232,6 @@ shareCalendar();
 history.replaceState({ taskPlannerView: 'today' }, '');
 renderTopActions();
 showView('today', { push: false });
+// O19: the app icon's Trips shortcut (manifest shortcuts) opens on Today with the Trips page on top, so Back lands on Today.
+if (new URLSearchParams(location.search).get('view') === 'trips') { history.replaceState({ taskPlannerView: 'today' }, '', location.pathname); openTripsPage(); }
 if (dataLoadNote) showAppMessage(dataLoadNote);

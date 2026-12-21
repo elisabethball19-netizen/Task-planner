@@ -12,5 +12,8 @@
   "icons": [
     { "src": "./icons/test-icon-192.png?v=49", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "./icons/test-icon-512.png?v=49", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Trips", "short_name": "Trips", "description": "Your trips and packing lists", "url": "./test.html?view=trips", "icons": [{ "src": "./icons/test-icon-192.png?v=49", "sizes": "192x192", "type": "image/png" }] }
   ]
 }
