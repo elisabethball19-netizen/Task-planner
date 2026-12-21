@@ -41,14 +41,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const cut = await p.$$eval('#bottomNav span', s => s.filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent));
       ok(cut.length === 0, `${tag} nav labels not cut off ${cut.join(',')}`);
       if (width === 360) await p.screenshot({ path: `${shots}/${page.replace('.html', '')}-today-360.png` });
-      for (const [view, title] of [['week', 'This Week’s Tasks'], ['tasks', 'Task Groups'], ['restock', 'Restock List']]) {
+      for (const [view, title] of [['week', 'This Week’s Tasks'], ['tasks', 'Tasks'], ['restock', 'Restock List']]) {
         await p.click(`#bottomNav [data-view=${view}]`);
         ok(await p.textContent('h2') === title, `${tag} ${view} shows ${title}`);
         ok(await p.getAttribute(`#bottomNav [data-view=${view}]`, 'aria-current') === 'page', `${tag} ${view} marked current`);
         if (width === 360) await p.screenshot({ path: `${shots}/${page.replace('.html', '')}-${view}-360.png` });
       }
       // Android Back walks back through the screens.
-      await p.goBack(); ok(await p.textContent('h2') === 'Task Groups', `${tag} Back returns to Tasks`);
+      await p.goBack(); ok(await p.textContent('h2') === 'Tasks', `${tag} Back returns to Tasks`);
       await p.goBack(); await p.goBack(); ok(await p.textContent('h2') === 'Today', `${tag} Back returns to Today`);
       // Tapping the current tab again adds no extra Back step.
       await p.click('#bottomNav [data-view=today]'); const len = await p.evaluate(() => history.length);

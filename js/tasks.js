@@ -176,6 +176,20 @@ function sortByLastDone(tasks) {
 // Every day tasks about a meal (Dinner prep, Lunch boxes...) sit under Meal prep on Today, no setting
 // (her ask 2026-12-18: "Just put it under meal prep and be done with it").
 function isMealPrepTask(task) { return task.kind === 'always' && /\b(dinners?|lunch(es)?|breakfasts?|meals?)\b/i.test(task.name || ''); }
+/* How-often sections on the Tasks page (her pick 2026-12-20, option 1: by rhythm instead of by room; rooms stay as
+   each task's group label). A task's section comes from its schedule; one-time groups are 'once'. */
+const RHYTHM_BUCKETS = [['daily', 'Every day'], ['fewweek', 'A few times a week'], ['weekly', 'Weekly'], ['fewweeks', 'Every few weeks'],
+  ['monthly', 'Monthly'], ['fewyear', 'A few times a year'], ['yearly', 'Yearly'], ['once', 'One-time']];
+// What a section's + starts with (her yes 2026-12-20): that rhythm, Roughly (Every day = daily).
+const BUCKET_PRESETS = { daily: { kind: 'always', every: 1, unit: 'day' }, fewweek: { every: 3, unit: 'day' }, weekly: { every: 1, unit: 'week' },
+  fewweeks: { every: 2, unit: 'week' }, monthly: { every: 1, unit: 'month' }, fewyear: { every: 3, unit: 'month' }, yearly: { every: 1, unit: 'year' } };
+function rhythmBucket(task, group) {
+  if (!isWeeklyGroup(group)) return 'once';
+  if (task.kind === 'always') return 'daily';
+  if (task.kind === 'pinned') { const n = pinnedDays(task).length; return n >= 6 ? 'daily' : n >= 2 ? 'fewweek' : 'weekly'; }
+  const days = (Number(task.every) || 1) * ({ day: 1, week: 7, month: 30, year: 365 }[task.unit] || 7);
+  return days <= 1 ? 'daily' : days <= 4 ? 'fewweek' : days <= 10 ? 'weekly' : days <= 27 ? 'fewweeks' : days <= 45 ? 'monthly' : days <= 200 ? 'fewyear' : 'yearly';
+}
 function groupTasks(data, groupId) { return data.tasks.filter(t => t.groupId === groupId); }
 
 /* Starter tasks (draft defaults from docs/handoff/01-app-vision.txt; she edits freely). */

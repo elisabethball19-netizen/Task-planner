@@ -233,12 +233,12 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
 
     // Schedule a one-time task
     await p.click('#bottomNav [data-view=tasks]');
-    await p.click('[data-kind=other] [data-action=toggle-group]'); await p.click('[data-kind=other] .task-toggle');
-    ok(await p.isVisible('[data-kind=other] [data-action=schedule]') && !(await p.isVisible('[data-kind=weekly] [data-action=schedule]')), `${T}: Schedule shows for one-time tasks only`);
-    await p.click('[data-kind=other] [data-action=schedule]');
+    await p.click('[data-bucket=once] [data-action=toggle-group]'); await p.click('[data-bucket=once] .task-toggle');
+    ok(await p.isVisible('[data-bucket=once] [data-action=schedule]') && !(await p.isVisible('.bucket-card:not([data-bucket=once]) [data-action=schedule]')), `${T}: Schedule shows for one-time tasks only`);
+    await p.click('[data-bucket=once] [data-action=schedule]');
     await top().locator('.choice-option:has(span:text-is("Saturday"))').click(); await top().locator('[aria-label=Save]').click();
     ok(await p.evaluate(() => appData.week.entries.filter(e => e.oneTime && e.day === 5).length) === 1 && await p.textContent('.undo-toast span') === 'Pack for a trip: Saturday', `${T}: Schedule puts the trip packing on Saturday`);
-    await p.click('[data-kind=other] [data-action=schedule]');
+    await p.click('[data-bucket=once] [data-action=schedule]');
     await top().locator('.choice-option:has(span:text-is("Friday"))').click(); await top().locator('[aria-label=Save]').click();
     ok(await p.evaluate(() => appData.week.entries.filter(e => e.oneTime).map(e => e.day).join()) === '4', `${T}: scheduling again moves it instead of adding a second`);
     await p.click('#bottomNav [data-view=week]');

@@ -162,7 +162,7 @@ const dismiss = async p => { const b = p.locator('.app-message button'); if (awa
     await p.click('#settings'); await p.click('#settings'); await p.waitForTimeout(100);
     ok(!(await p.isVisible('#settingsPanel')), `${T}: gear again closes settings`);
     await p.click('#settings'); await p.click('#bottomNav [data-view=tasks]');
-    ok(!(await p.isVisible('#settingsPanel')) && await p.textContent('h2') === 'Task Groups', `${T}: nav closes settings and moves`);
+    ok(!(await p.isVisible('#settingsPanel')) && await p.textContent('h2') === 'Tasks', `${T}: nav closes settings and moves`);
     await p.goBack(); ok(!(await p.isVisible('#settingsPanel')) && await p.textContent('h2') === 'Today', `${T}: Back after that goes to Today, settings stays closed`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();

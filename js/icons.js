@@ -49,6 +49,7 @@ const ICONS = {
   chevronLeft: '<path d="m15 6-6 6 6 6"/>',
   skip: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9.5 12.5l5 5M14.5 12.5l-5 5"/>',
   sort: '<path d="M3 6h13M3 12h9M3 18h5M18 8v10m0 0-3-3m3 3 3-3"/>',
+  more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>', // Meal Rotation rotation.js appIconSvg.more (Meal Groups ⋯ menu)
   filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
   selectAll: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/>',
   suitcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4.5h6V7M8 7v13M16 7v13"/>',

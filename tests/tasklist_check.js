@@ -190,7 +190,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.inputValue('.tl-search') === '' && await p.isVisible('.tl-search') && await p.locator('.tl-row').count() === allRows && !(await p.evaluate(() => document.activeElement?.classList.contains('tl-search'))), `${T}: the X clears the search and keeps the bar`);
     await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'towel'); await p.waitForTimeout(60);
     const hit = await p.locator('.task-row').count(); await p.click('.search-clear'); await p.waitForTimeout(60);
-    ok(hit >= 1 && await p.inputValue('.tl-search') === '' && await p.locator('.group-kind').count() === 2, `${T}: the X on Groups clears the search and brings the group sections back`);
+    ok(hit >= 1 && await p.inputValue('.tl-search') === '' && await p.locator('.bucket-card').count() >= 2, `${T}: the X on Tasks clears the search and brings the how-often sections back`);
     await p.click('[data-tab=all]');
     // Schedule in the editor (D14): days, daily with 6+ days, set days, intervals
     const dishes = () => p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Dishes and kitchen reset'); return `${t.kind}/${JSON.stringify(t.days || null)}/${t.startDate || ''}/${t.every}${t.unit}`; });
@@ -258,13 +258,12 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => history.state?.taskPlannerDialog) === 1, `${T}: swapping views keeps one history step`);
     await p.goBack(); await p.waitForTimeout(120);
     ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(() => !appData.tasks.some(x => x.name === 'Descale the kettle')), `${T}: Back from it adds nothing`);
-    // A one-time group's + opens Quick add with that group
-    const oneTime = await p.evaluate(() => appData.groups.find(x => !isWeeklyGroup(x)).id);
+    // The One-time section's + opens Quick add (v101; was a one-time group's +)
     await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=groups]');
-    if (!(await p.locator(`.group-card.open[data-group-id="${oneTime}"]`).count())) await p.click(`.group-card[data-group-id="${oneTime}"] [data-action=toggle-group]`);
-    await p.click(`.group-card[data-group-id="${oneTime}"] [data-action=add-task]`);
+    if (!(await p.locator('.group-card.open[data-bucket=once]').count())) await p.click('.group-card[data-bucket=once] [data-action=toggle-group]');
+    await p.click('.group-card[data-bucket=once] [data-action=add-bucket]');
     await p.waitForTimeout(80);
-    ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-sched-mode]').count() === 0, `${T}: a one-time group's + opens Quick add`);
+    ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-sched-mode]').count() === 0, `${T}: the One-time section's + opens Quick add`);
     await p.goBack(); await p.waitForTimeout(100);
     await p.click('[data-tab=all]').catch(() => {});
     // Bar goes away on other screens

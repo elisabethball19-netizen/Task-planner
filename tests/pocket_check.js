@@ -1,5 +1,5 @@
 /* Logic checks for O5: "I have a few minutes" (what fits, week first, two short tasks, Not now, Do this),
-   done on an earlier day, and Done today from Task Groups. Both app files, fixed clock.
+   done on an earlier day, and Done today from Tasks. Both app files, fixed clock.
    Run from the repo root: node tests/pocket_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -83,16 +83,15 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await top().locator('[aria-label=Save]').click();
     const t = await p.evaluate(n => { const e = appData.week.entries.find(x => entryName(appData, x) === n); const task = appData.tasks.find(x => x.id === e.taskId); const part = e.partId && task.parts.find(x => x.id === e.partId); return { done: e.done, date: e.doneDate, last: (part || task).lastDone }; }, name);
     ok(t.done && t.date === '2026-12-15' && t.last === '2026-12-15' && await row.locator('.done-check').isChecked(), `${T}: done yesterday: ticked, last done Dec 15`);
-    // Done today from Task Groups
+    // Done today from Tasks
     await p.click('#bottomNav [data-view=tasks]');
-    const floors = await p.evaluate(() => appData.groups.find(g => g.name === 'Floors').id);
-    await p.evaluate(g => { const s = readSet(OPEN_GROUPS_KEY); s.add(g); writeSet(OPEN_GROUPS_KEY, s); renderView(); }, floors);
+    await p.evaluate(() => { const s = readSet(OPEN_GROUPS_KEY); RHYTHM_BUCKETS.forEach(([k]) => s.add('bucket:' + k)); writeSet(OPEN_GROUPS_KEY, s); renderView(); });
     const deep = await p.evaluate(() => appData.tasks.find(x => x.name === 'Deep clean carpets').id);
     await p.click(`.task-row[data-task-id="${deep}"] .task-toggle`); await p.click(`.task-row[data-task-id="${deep}"] [data-action=done-today]`);
-    ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).lastDone, deep) === '2026-12-16' && await p.textContent('.undo-toast span') === 'Deep clean carpets done', `${T}: Done today from Task Groups, unplanned`);
+    ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).lastDone, deep) === '2026-12-16' && await p.textContent('.undo-toast span') === 'Deep clean carpets done', `${T}: Done today from Tasks, unplanned`);
     const mop = await p.evaluate(() => appData.tasks.find(x => x.name === 'Mop floors').id);
     await p.click(`.task-row[data-task-id="${mop}"] .task-toggle`); await p.click(`.task-row[data-task-id="${mop}"] [data-action=done-today]`);
-    ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === '2026-12-16'), mop) && await p.evaluate(i => appData.week.entries.filter(e => e.taskId === i && !e.skipped).every(e => e.done), mop), `${T}: a split task done from Task Groups marks every step, and ticks its planned steps`);
+    ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === '2026-12-16'), mop) && await p.evaluate(i => appData.week.entries.filter(e => e.taskId === i && !e.skipped).every(e => e.done), mop), `${T}: a split task done from Tasks marks every step, and ticks its planned steps`);
     await p.click('.undo-toast button'); ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === null), mop), `${T}: Undo takes it back`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();

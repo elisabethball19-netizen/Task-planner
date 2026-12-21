@@ -70,7 +70,7 @@ function currentListView() { return { ...taskListView(), q: taskSearch }; }
 function taskListView() { const v = appStorage.read(TASK_LIST_VIEW_KEY, {}); return { ...TASK_LIST_DEFAULTS, ...(v && typeof v === 'object' ? v : {}) }; }
 function libraryTab() { const t = appStorage.read(LIBRARY_TAB_KEY, 'groups'); return ['groups', 'all', 'lists'].includes(t) ? t : 'groups'; }
 function libraryTabs(tab) {
-  return `<div class="library-tabs" role="tablist">${[['groups', 'Groups'], ['all', 'All tasks'], ['lists', 'To-do lists']].map(([k, t]) =>
+  return `<div class="library-tabs" role="tablist">${[['groups', 'How often'], ['all', 'All tasks'], ['lists', 'To-do lists']].map(([k, t]) =>
     `<button type="button" class="library-tab" role="tab" data-action="library-tab" data-tab="${k}" aria-selected="${tab === k}" aria-pressed="${tab === k}">${t}</button>`).join('')}</div>`;
 }
 function choiceLabel(list, value) { return (list.find(([v]) => String(v) === String(value)) || list[0])[1]; }
@@ -388,7 +388,7 @@ function handleTaskListInput(event) {
 function openQuickAdd(preset = {}) {
   const today = todayString(), others = appData.groups.filter(g => !isWeeklyGroup(g)), weekly = appData.groups.filter(isWeeklyGroup);
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
-  const draft = { when: 'today', date: today, groupId: others.some(g => g.id === preset.groupId) ? preset.groupId : others[0]?.id || null, mode: preset.mode === 'pack' ? 'pack' : 'task' };
+  const draft = { when: ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: today, groupId: others.some(g => g.id === preset.groupId) ? preset.groupId : others[0]?.id || null, mode: preset.mode === 'pack' ? 'pack' : 'task' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   const trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
