@@ -361,7 +361,7 @@ function openPackingList(eventId, start = null, after = null) {
         if (note) { const list = packList(appData.events.find(x => x.id === eventId), start); openPackNoteDialog(list?.typeId, note.dataset.noteId, eventId, start, draw); return; }
         if (!btn) return;
         switch (btn.dataset.action) {
-          case 'new-kind': openTripTypeDialog(null, typeId => change('Kind of trip', (d, event, list) => setTripType(d, event, start, list, typeId))); break;
+          case 'new-kind': openTripTypeDialog(null, typeId => change('Packing list type', (d, event, list) => setTripType(d, event, start, list, typeId))); break;
           case 'add-note': openPackNoteDialog(packList(appData.events.find(x => x.id === eventId), start)?.typeId, null, eventId, start, draw); break;
           case 'update-kind': {
             let name = '';

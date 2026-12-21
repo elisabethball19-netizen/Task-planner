@@ -639,9 +639,11 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .pack-fold-items .pack-section-edit{align-self:flex-start;margin:4px 0 0 18px}
 /* A window over another with the keyboard up (her S38 phone check 2026-12-20): it sits on the keyboard bar, not in the
    middle with the window below showing through, and its last field keeps a little room above the bar */
+.form-dialog.keyboard-bar-on,.form-dialog.keyboard-up{align-items:flex-end}
+.form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:14px}  /* v85: small windows now show whole above the keyboard (no bar); a tall one scrolls to here */
 .form-dialog.keyboard-bar-on{align-items:flex-end}
 .form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:56px}  /* v83-v84: room above the bar, her notes 2026-12-20 2:50 and 4:01 PM */
-/* One trip window (v86): the dates line opens Edit trip; Before you leave tasks tick like packing rows. */
+/* One trip window (v87): the dates line opens Edit trip; Before you leave tasks tick like packing rows. */
 .pack-trip-edit{display:flex;flex-direction:row;padding-left:0;padding-right:0;align-items:center;justify-content:space-between;gap:8px;width:100%;color:var(--text-secondary)}
 .pack-trip-edit svg{width:20px;height:20px;flex:none}
 .pack-prep-when{display:block}

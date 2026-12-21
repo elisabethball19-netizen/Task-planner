@@ -178,13 +178,24 @@ function dismissibleTip(host, el, id) {
     const keyboard = innerHeight - vv.height > 120;
     const overlays = [...document.querySelectorAll('.form-dialog')];
     const top = overlays[overlays.length - 1];
-    const barFor = keyboard && top && !top.classList.contains('bottom-sheet') && top.querySelector('.form-dialog-actions [data-dialog-act]') ? top : null;
+    /* v85 (her note 2026-12-20 4:17 PM): a window that fits whole above the keyboard keeps its own check / trash / X row
+       and shows in full; only a window too tall for that (Edit task, New task) gets the slim bar. */
+    const fitsWhole = el => {
+      const panel = el.querySelector('.form-dialog-panel'); if (!panel) return true;
+      const had = el.classList.contains('keyboard-bar-on'), max = panel.style.maxHeight;
+      el.classList.remove('keyboard-bar-on'); panel.style.maxHeight = 'none';
+      const need = panel.scrollHeight;
+      el.classList.toggle('keyboard-bar-on', had); panel.style.maxHeight = max;
+      return need <= vv.height - 16;
+    };
+    const barFor = keyboard && top && !top.classList.contains('bottom-sheet') && top.querySelector('.form-dialog-actions [data-dialog-act]') && !fitsWhole(top) ? top : null;
     if (!bar.isConnected) document.body.append(bar);
     bar._overlay = barFor; bar.hidden = !barFor;
     if (barFor) { bar.style.top = (vv.offsetTop + vv.height - BAR) + 'px'; bar.querySelector('[data-bar-act=save]').hidden = !barFor.querySelector('[data-dialog-act=save]'); }
     overlays.forEach(overlay => {
       const panel = overlay.querySelector('.form-dialog-panel'), withBar = overlay === barFor;
       overlay.classList.toggle('keyboard-bar-on', withBar);
+      overlay.classList.toggle('keyboard-up', keyboard && overlay === top && !withBar);   // v85: a whole window sits just above the keyboard, over the window below's own buttons
       if (keyboard) {
         const pad = withBar ? BAR : 8; // with the bar, the window runs right down to it (her note 2026-12-20: no gap, nothing cut off)
         Object.assign(overlay.style, { top: vv.offsetTop + 'px', bottom: 'auto', height: vv.height + 'px', paddingTop: '8px', paddingBottom: pad + 'px' });

@@ -77,8 +77,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // Keyboard: dialog fits the visible area
     await p.click('[data-action=add-supply]');
     await p.evaluate(() => { Object.defineProperty(visualViewport, 'height', { value: 400, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
-    const box = await top().locator('.form-dialog-panel').boundingBox(), save = await p.locator('.keyboard-bar [data-bar-act=save]').boundingBox(); // v73: the slim keyboard bar holds Save
-    ok(box.y >= 0 && box.y + box.height <= 400 && save.y + save.height <= 400 && box.y + box.height <= save.y, `${T}: with the keyboard up the dialog and the keyboard bar's Save stay above it (${Math.round(box.y + box.height)})`);
+    const box = await top().locator('.form-dialog-panel').boundingBox(), save = await top().locator('.form-dialog-actions [aria-label=Save]').boundingBox(); // v85: a small window shows whole, with its own Save (no slim bar)
+    ok(box.y >= 0 && box.y + box.height <= 400 && save.y + save.height <= 400 && await p.locator('.keyboard-bar').isHidden(), `${T}: with the keyboard up the whole dialog and its own Save stay above it (${Math.round(box.y + box.height)})`);
     await p.evaluate(() => { delete visualViewport.height; Object.defineProperty(visualViewport, 'height', { get: () => innerHeight, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
     ok(await top().evaluate(el => el.style.height === '') && await p.locator('.keyboard-bar').isHidden() && await top().locator('.form-dialog-actions [aria-label=Save]').isVisible(), `${T}: dialog returns to full screen with its own check row when the keyboard closes`);
     await p.goBack(); await p.waitForTimeout(80);

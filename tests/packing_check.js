@@ -303,7 +303,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await p.locator('.plan-event [data-action=open-packing]').first().click();
     ok(await top().getAttribute('aria-label') === 'Packing list', `${T}: This Week's Pack line opens the packing list`);
     await p.goBack(); await p.waitForTimeout(80);
-    // One trip window (v86): Plan ahead's trip opens it: dates (tap to edit the trip), Before you leave, then packing
+    // One trip window (v87): Plan ahead's trip opens it: dates (tap to edit the trip), Before you leave, then packing
     await p.click('[data-action=plan-ahead]'); await top().locator('[data-event-id=trip1]').first().click(); await p.waitForTimeout(100);
     if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
     ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.form-dialog-title').textContent()).startsWith('Family reunion') && (await top().locator('[data-action=edit-trip]').textContent()).includes('3 days'), `${T}: a trip in Plan ahead opens the one trip window, titled with the trip's name`);
