@@ -223,8 +223,10 @@ function tripBeforeTab(event, start) {
       <button type="button" class="pack-fold-toggle" data-trip-beforefold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${on} of ${items.length} on your list</span></button></div>
       ${open ? `<div class="trip-set-items">${items.map(x => {
         const note = [eventDateText(x.date), daysBeforeText(x.days), x.prep.minutes ? `${x.prep.minutes} min` : '', x.done ? 'done' : '', x.changed ? 'this trip' : ''].filter(Boolean).join(' · ');
-        const m = master.get(x.prep.id), differs = !x.extra && m && tripScreen.flipped.has(x.prep.id) && !!m.off !== x.hidden, verb = x.hidden ? 'off' : 'on';
-        const btn = differs ? `<button type="button" class="iconbtn trip-prep-master" data-trip-prep-master="${escapeHtml(x.prep.id)}" title="${escapeHtml(`Turn ${x.prep.name} ${verb} in your master list`)}" aria-label="${escapeHtml(`Turn ${x.prep.name} ${verb} in your master list`)}">${MASTER_LIST_SVG}</button>` : '';
+        // v111 (her yes 9:22 AM): a job changed for this trip (or added just for it) gets the button too; a tap saves it to the master list.
+        const m = master.get(x.prep.id), flip = !x.extra && m && tripScreen.flipped.has(x.prep.id) && !!m.off !== x.hidden, verb = x.hidden ? 'off' : 'on';
+        const what = x.changed ? `Save ${x.prep.name} to your master list` : `Turn ${x.prep.name} ${verb} in your master list`;
+        const btn = flip || x.changed ? `<button type="button" class="iconbtn trip-prep-master" data-trip-prep-master="${escapeHtml(x.prep.id)}" title="${escapeHtml(what)}" aria-label="${escapeHtml(what)}">${MASTER_LIST_SVG}</button>` : '';
         return `<div class="switch-option trip-prep${x.hidden ? ' is-off' : ''}"><input type="checkbox" class="preference-switch" role="switch" data-trip-prep-on="${escapeHtml(x.prep.id)}"${x.hidden ? '' : ' checked'} aria-label="On my to-do list: ${escapeHtml(x.prep.name)}"><button type="button" class="trip-set-name" data-trip-prep="${escapeHtml(x.prep.id)}"><span>${escapeHtml(x.prep.name)}</span><small>${escapeHtml(note)}</small></button>${btn}</div>`;
       }).join('')}</div>` : ''}</div>`;
   }
@@ -295,10 +297,21 @@ function handleTripsClick(event) {
     if (packChange('Remove from packing list', t.event.id, t.start, (d, ev, list) => { list.items = list.items.filter(x => x.id !== id); })) showUndoToast(`${name} taken off this trip`); return true; }
   const pm = el('[data-trip-prep-master]');
   if (pm && t) { const id = pm.dataset.tripPrepMaster, x = eventPrepAll(appData, t.event).find(y => y.prep.id === id); if (!x) return true; const on = !x.hidden;
-    if (commitChange(on ? 'Prep task on in the master list' : 'Prep task off in the master list', d => {
-      editPrepMaster(d, t.event.kind, l => { const i = l.findIndex(p => p.id === id); if (i < 0) return; const p = { ...l[i] }; if (on) delete p.off; else p.off = true; l[i] = p; });
-      const ev = d.events.find(e => e.id === t.event.id); if (ev?.prepOver?.[id]) { const o = { ...ev.prepOver }, cur = { ...o[id] }; delete cur.hidden; if (Object.keys(cur).length) o[id] = cur; else delete o[id]; ev.prepOver = o; touch(ev); }
-    })) { tripScreen.flipped.delete(id); tripScreen.masterNote = `${x.prep.name} is now turned ${on ? 'on' : 'off'} in your master list.`; renderView(); }
+    const mp = prepListFor(appData, t.event.kind).prep.find(p => p.id === id), flip = !x.extra && mp && tripScreen.flipped.has(id) && !!mp.off !== x.hidden;
+    const fields = { name: x.prep.name, daysBefore: x.prep.daysBefore, minutes: x.prep.minutes ?? null };
+    if (commitChange(x.changed ? 'Prep task saved to the master list' : on ? 'Prep task on in the master list' : 'Prep task off in the master list', d => {
+      const ev = d.events.find(e => e.id === t.event.id); if (!ev) return;
+      if (x.extra) {
+        // A job added just for this trip joins Before each trip (starting off if it's off here); it stays on this trip as a master job.
+        const nid = newId(); editPrepMaster(d, ev.kind, l => l.push(x.hidden ? { id: nid, ...fields, off: true } : { id: nid, ...fields }));
+        ev.extraPrep = (ev.extraPrep || []).filter(p => p.id !== id);
+        const k = prepDoneKey(ev, id, t.start), k2 = prepDoneKey(ev, nid, t.start); if (ev.done?.[k]) { ev.done = { ...ev.done, [k2]: ev.done[k] }; delete ev.done[k]; }
+      } else {
+        editPrepMaster(d, ev.kind, l => { const i = l.findIndex(p => p.id === id); if (i < 0) return; const p = { ...l[i], ...(x.changed ? fields : {}) }; if (flip) { if (on) delete p.off; else p.off = true; } l[i] = p; });
+        if (ev.prepOver?.[id]) { const o = { ...ev.prepOver }, cur = flip ? {} : ('hidden' in o[id] ? { hidden: o[id].hidden } : {}); if (Object.keys(cur).length) o[id] = cur; else delete o[id]; ev.prepOver = o; }
+      }
+      touch(ev);
+    })) { tripScreen.flipped.delete(id); tripScreen.masterNote = x.changed ? `${x.prep.name} is now saved to your master list.` : `${x.prep.name} is now turned ${on ? 'on' : 'off'} in your master list.`; renderView(); }
     return true; }
   const prep = el('[data-trip-prep]'); if (prep && t) { openTripPrepDialog(t.event.id, prep.dataset.tripPrep, renderView); return true; }
   const note = el('[data-trip-note]'); if (note && t) { openPackNoteDialog(packList(t.event, t.start)?.typeId, note.dataset.tripNote, t.event.id, t.start, renderView); return true; }

@@ -539,9 +539,9 @@ function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, m
     title: title || (item ? 'Edit prep task' : 'Add prep task'), deleteLabel: 'Delete prep task',
     build: body => {
       body.classList.add('cal-dialog');
-      // In the trip window: a 'Prep task' heading and the Update master list box under the name (her notes 2026-12-20 21:26, as in the item window).
+      // In the trip window: a 'Prep task' heading (her notes 2026-12-20 21:26). No Update master list box since v111 (her yes 2026-12-21 9:22 AM): a changed job's row has the master list button.
       body.innerHTML = `${masterSwitch ? `<div class="field">${sectionHead('Prep task')}` : ''}<input type="text" class="field-input" data-prep="name" aria-label="Prep task" placeholder="${kind === 'trip' ? 'Like Ask a neighbor to water the plants' : 'Like Wash the guest towels'}" value="${escapeHtml(item?.name || '')}">
-        ${masterSwitch ? `<label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master"><span>Update master list</span></label></div>` : ''}
+        ${masterSwitch ? '</div>' : ''}
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" value="${item ? item.daysBefore : 1}"><span class="field-word">days before</span></div>
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>
 `;
