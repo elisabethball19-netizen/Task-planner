@@ -313,7 +313,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
           const trips = appData.events.filter(e => e.kind === 'trip' && Object.values(e.packing || {}).some(l => l.typeId === id)).map(e => e.id);
           return { other: other?.name || null, trips, notes: (appData.tripTypes.find(t => t.id === id).notes || []).length, items: appData.packItems.length };
         }, k.id);
-        await p.click('.form-dialog .cal-head-add >> nth=0'); await p.waitForTimeout(150);
+        ok(await p.locator('.form-dialog .add-part[data-action=add-item]').innerText() === `Add or paste items for ${k.name}`, `${tag}: a filtered master list offers Add or paste items for ${k.name} (works with no items on the kind yet)`);
+        await p.click('.form-dialog .add-part[data-action=add-item]'); await p.waitForTimeout(150);
         await p.fill('.form-dialog [data-field=names]', `## Camp kitchen\nGriddle\n${prep.other || 'Lantern'}\n## Notes for next time\nBring comfortable shoes for the kids\nUsed four bags of ice`);
         await p.click('.form-dialog[aria-label="Add items"] [data-dialog-act=save]'); await p.waitForTimeout(250);
         const r = await p.evaluate(([id, other]) => {
