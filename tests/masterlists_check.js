@@ -89,7 +89,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       const u = ps.at(-2).querySelector('.form-dialog-actions'); return { covers: getComputedStyle(u).visibility === 'hidden', centred: Math.abs((t.top + t.bottom) / 2 - 210) < 12, whole: t.top >= 0 && t.bottom <= 420, actions: acts.height > 30 && acts.bottom <= 420, noBar: document.querySelector('.keyboard-bar').hidden }; });
     const under = await p.evaluate(() => { const o = [...document.querySelectorAll('.form-dialog')].at(-2); return o.style.height === '' && Math.abs(o.querySelector('.form-dialog-panel').getBoundingClientRect().height - o.querySelector('.form-dialog-panel').scrollHeight) < 400; });
     ok(under, `${T}: the window below keeps its size while the keyboard is up (her note 4:51 PM)`);
-    ok(await p.evaluate(() => [...document.querySelectorAll('.form-dialog input[type=text],.form-dialog input[type=number]')].every(i => i.getAttribute('autocomplete') === 'off')), `${T}: the boxes ask the phone not to offer passwords or cards`);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.form-dialog input[type=text],.form-dialog input[type=number]')].every(i => i.getAttribute('autocomplete') === 'task-planner-field')), `${T}: the boxes ask the phone not to offer passwords or cards`);
     ok(kb.covers && kb.centred && kb.whole && kb.actions && kb.noBar, `${T}: with the keyboard up the small Add prep task window shows whole above it with its own check and X, no slim bar, centred in the space above the keyboard, the window below's buttons hidden (${JSON.stringify(kb)})`);
     await p.screenshot({ path: `${shots}/${T}-add-prep-keyboard-360.png` });
     await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(60);

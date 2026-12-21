@@ -216,7 +216,10 @@ function dismissibleTip(host, el, id) {
   new MutationObserver(() => { if (!bar.hidden) fit(); }).observe(document.body, { childList: true }); // a window opened or closed with the keyboard up
   /* v90 (her note 2026-12-20 4:51 PM): Chrome's password / card / address strip over the keyboard. Its boxes are never a
      sign-in or an address, so every text and number box in the app says so (autocomplete off), as Meal Rotation's search does. */
-  const noAutofill = root => root.querySelectorAll?.('input:not([type=checkbox]):not([type=radio]):not([autocomplete]),textarea:not([autocomplete])').forEach(el => el.setAttribute('autocomplete', 'off'));
+  /* v94 (her phone check 5:09 PM: 'off' alone left the strip): Chrome treats a window with three or more boxes as a form it may
+     fill, and often ignores 'off'; a value it doesn't know marks each box as not fillable at all. */
+  const NO_FILL = 'task-planner-field';
+  const noAutofill = root => root.querySelectorAll?.('input:not([type=checkbox]):not([type=radio]):not([autocomplete]),textarea:not([autocomplete])').forEach(el => el.setAttribute('autocomplete', NO_FILL));
   noAutofill(document);
-  new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('input,textarea') && !n.hasAttribute('autocomplete') && !/^(checkbox|radio)$/.test(n.type)) n.setAttribute('autocomplete', 'off'); noAutofill(n); } }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('input,textarea') && !n.hasAttribute('autocomplete') && !/^(checkbox|radio)$/.test(n.type)) n.setAttribute('autocomplete', NO_FILL); noAutofill(n); } }).observe(document.body, { childList: true, subtree: true });
 })();
