@@ -160,6 +160,7 @@ function tripMainTab(event, start) {
     <div class="field">${sectionHead('Trip kind')}<div class="trip-kind-pick">${kinds}</div>
     <p class="field-hint">${escapeHtml(type && type.learnedFrom === packKey(event, start) ? `This trip’s list becomes your ${type.name} list for next time.` : 'Picks the list this trip starts from, and keeps your notes for next time.')}</p></div>
     ${tripWeatherField(event, start)}
+    <button type="button" class="add-part trip-copy-any" data-trip-copy="${escapeHtml(event.id)}" data-start="${escapeHtml(start)}">${icon('plus')}<span>Copy to a new trip</span></button>
     <button type="button" class="welcome-primary trip-done" data-trip-action="done">Done: go to the packing list</button>`;
 }
 /* Packing tab (her ask 2026-12-21 7:52 AM, an easier way to add from the master list): the whole master list in folding
@@ -269,6 +270,8 @@ function copyTrip(eventId, start) {
     if (!copyId || !tripOf(copyId) || copyId === eventId) return;
     const copy = tripOf(copyId), s = copy.date;
     packChange('Copy trip', copyId, s, (d, ev, list) => {
+      // Her ask 2026-12-21 11:54 AM: copy any trip, coming or past. Her weather pick comes too; a guess follows the new dates.
+      if (from?.weather) list.weather = from.weather;
       if (from) Object.assign(list, { typeId: from.typeId || null, people: from.people ? [...from.people] : null, daily: from.daily, items: from.items.map(x => { const c = { ...x, id: newId(), got: 0, gotBy: {} }; if (x.over) c.over = { ...x.over }; return c; }) });
       if (!from?.people) delete list.people;
       ev.prepOver = JSON.parse(JSON.stringify(src.prepOver || {}));

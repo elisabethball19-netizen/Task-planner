@@ -249,6 +249,20 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok((await view())[0] === 'tripSettings', `${tag}: and Trip settings opens for it`);
     if (await p.locator('.app-message-overlay').count()) { console.log('MSG', await p.locator('.app-message-overlay').innerText()); }
 
+    // Her ask 2026-12-21 11:54 AM: copy any trip (a coming one too) from its Trip tab
+    {
+      await p.evaluate(() => { commitChange('pack some', d => { const l = packListDraft(d, 'tA', '2026-12-18').list; l.items.forEach(x => { x.got = 1; }); l.weather = 'warm'; }); openTripSettings('tA', '2026-12-18', 'trip'); }); await p.waitForTimeout(150);
+      const n0 = await p.evaluate(() => appData.events.length), src = await p.evaluate(() => ({ items: packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.length, type: packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').typeId }));
+      ok(await p.locator('.trip-copy-any').count() === 1, `${tag}: a coming trip's Trip tab has Copy to a new trip`);
+      await p.click('.trip-copy-any'); await p.waitForTimeout(200);
+      ok((await p.locator('.form-dialog [data-field=name]').inputValue()) === 'Idaho', `${tag}: it asks for the new trip's dates, name filled in`);
+      await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(500);
+      if (await p.locator('.form-dialog').count()) { await p.click('.form-dialog [data-dialog-act=cancel]').catch(() => {}); await p.waitForTimeout(300); }
+      const c = await p.evaluate(() => { const e = appData.events.at(-1), l = e.packing?.[e.date]; return { n: appData.events.length, id: e.id, items: l?.items.length, type: l?.typeId, got: l?.items.reduce((s, x) => s + (x.got || 0) + Object.values(x.gotBy || {}).reduce((a, b) => a + b, 0), 0), weather: l?.weather }; });
+      ok(c.n === n0 + 1 && c.id !== 'tA' && c.items === src.items && c.type === src.type && c.got === 0 && c.weather === 'warm' && (await view())[0] === 'tripSettings', `${tag}: the copy has the same list (nothing packed), kind and weather pick, and opens its Trip settings (${JSON.stringify(c)})`);
+      for (let i = 0; i < 3; i++) { await p.click('#undo'); await p.waitForTimeout(60); }
+    }
+
     // Add a trip opens Trip settings; Done goes to its page
     await p.evaluate(() => showView('trips'));
     await p.click('[data-trip-action=add]'); await p.waitForTimeout(200);

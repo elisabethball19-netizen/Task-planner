@@ -109,3 +109,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-21 9:57 AM (her time) Cold / Warm weather tags on packing items, trip weather guessed from the dates (Nov-Mar cold, May-Sep warm, Apr/Oct both), changeable on the Trip tab; mismatched items start off (O19, v119). WHY: a winter trip needs no swimsuit; kinds alone would split one list by season.
 2026-12-21 9:58 AM (her time) Packing tab section headings use the grocery list's pencil + all on/off switch instead of Add all (O19, v119).
 2026-12-21 11:50 AM (her time) Trip kinds are picked from a dropdown, with Edit <kind> under it (O19, v121). WHY: kinds will pile up; buttons take room.
+2026-12-21 11:54 AM (her time) Any trip can be copied to a new trip from its Trip tab (O19, v122). WHY: reuse a similar trip instead of setting one up again.
