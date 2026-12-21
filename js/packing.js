@@ -803,7 +803,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
               const keys = Object.keys(e.packing).filter(s => e.packing[s]?.typeId === k.id && addDays(s, Math.max(1, tripDays(e)) - 1) >= today);
               if (!keys.length) continue;
               e.packing = { ...e.packing };
-              for (const s of keys) { const l = { ...e.packing[s], items: [...e.packing[s].items] }; addToTripList(d, l, gained); e.packing[s] = l; packAfter(d, e, s, l); }
+              for (const s of keys) { const l = { ...e.packing[s], items: [...e.packing[s].items] }; addToTripList(d, l, gained.filter(id => weatherFits(d.packItems.find(i => i.id === id), l.weather || weatherGuess(s)))); e.packing[s] = l; packAfter(d, e, s, l); }
               touch(e);
             }
           }

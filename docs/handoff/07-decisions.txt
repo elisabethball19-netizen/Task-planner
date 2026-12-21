@@ -106,5 +106,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-21 9:29 AM (her time) The master packing list can be filtered by trip kind (O19, v114). WHY: her camping list import; she wants to see one kind's items. My choice: items added while filtered join that kind.
 2026-12-21 Group list window is titled 'Edit groups' with 'Tap on a group to edit it.' and keeps its height when headings fold (S50, v115). WHY: her note for both apps.
 2026-12-21 Backing out of Edit group or New group lands back in Edit groups (v117, both apps). WHY: her ask.
-2026-12-21 9:57 AM (her time) Cold / Warm weather tags on packing items, trip weather guessed from the dates (Nov-Mar cold, May-Sep warm, Apr/Oct both), changeable on the Trip tab; mismatched items start off (O19, v118). WHY: a winter trip needs no swimsuit; kinds alone would split one list by season.
-2026-12-21 9:58 AM (her time) Packing tab section headings use the grocery list's pencil + all on/off switch instead of Add all (O19, v118).
+2026-12-21 9:57 AM (her time) Cold / Warm weather tags on packing items, trip weather guessed from the dates (Nov-Mar cold, May-Sep warm, Apr/Oct both), changeable on the Trip tab; mismatched items start off (O19, v119). WHY: a winter trip needs no swimsuit; kinds alone would split one list by season.
+2026-12-21 9:58 AM (her time) Packing tab section headings use the grocery list's pencil + all on/off switch instead of Add all (O19, v119).
