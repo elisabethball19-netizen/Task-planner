@@ -104,11 +104,29 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('[data-trip-setfold] >> nth=1'); await p.waitForTimeout(100);
     ok(await p.locator('.trip-set-item').count() === 3, `${tag}: Clothes opens with its 3 items`);
     await p.screenshot({ path: `${shots}/${tag}-o19-4-settings-packing.png`, fullPage: true });
-    await p.click(`[aria-label="Take Pajamas off this trip"]`); await p.waitForTimeout(100);
-    ok(await p.locator('.trip-set-item').count() === 2 && (await p.locator('.undo-toast').innerText()).includes('Pajamas taken off this trip'), `${tag}: an item comes off this trip`);
+    const onTrip = () => p.evaluate(() => packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.length);
+    await p.click(`[aria-label="On this trip: Pajamas"]`); await p.waitForTimeout(100);
+    ok(await onTrip() === 5 && !(await p.isChecked(`[aria-label="On this trip: Pajamas"]`)) && await p.locator('.trip-set-item').count() === 3, `${tag}: unticking takes an item off this trip; it stays listed`);
     await p.click('#undo'); await p.waitForTimeout(100);
-    ok(await p.locator('.trip-set-item').count() === 3, `${tag}: Undo puts it back (page redraws)`);
-    await p.click('.trip-set-name >> nth=0'); await p.waitForTimeout(150);
+    ok(await onTrip() === 6 && await p.isChecked(`[aria-label="On this trip: Pajamas"]`), `${tag}: Undo puts it back (page redraws)`);
+    // Add all / Take all off per section, and a master item not on the trip yet
+    await p.evaluate(() => commitChange('more', d => { d.packItems.push(touch({ id: 'iX', name: 'Rain jacket', sectionId: d.packSections.find(s => s.name === 'Clothes').id, daily: false, who: [] })); }));
+    ok(!(await p.isChecked(`[aria-label="On this trip: Rain jacket"]`)) && (await text()).includes('3 of 4 on this trip') && await p.locator('[data-trip-secall]', { hasText: 'Add all' }).first().count() === 1, `${tag}: a master item not on the trip shows unticked; the heading counts and offers Add all`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-4b-settings-packing-ticks.png`, fullPage: true });
+    await p.click(`[aria-label="On this trip: Rain jacket"]`); await p.waitForTimeout(100);
+    ok(await onTrip() === 7, `${tag}: ticking puts a master item on this trip`);
+    await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
+    ok(await onTrip() === 3 && (await p.locator('.undo-toast').innerText()).includes('4 items taken off'), `${tag}: Take all off empties the section in one step`);
+    await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
+    ok(await onTrip() === 7, `${tag}: Add all puts them all on`);
+    await p.click('#undo'); await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(100);
+    ok(await onTrip() === 6, `${tag}: Undo, step by step`);
+    await p.fill('[data-trip-search]', 'rain'); await p.waitForTimeout(100);
+    await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
+    ok(await onTrip() === 7, `${tag}: Add all while searching adds only the matches`);
+    await p.click('#undo'); await p.click('[data-trip-action=clear-search]'); await p.waitForTimeout(100);
+    if (!(await p.locator('[data-trip-entry]').count())) { await p.click('[data-trip-setfold] >> nth=1'); await p.waitForTimeout(100); }
+    await p.click('[data-trip-entry] >> nth=0'); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 1, `${tag}: an item's name opens its window`);
     await p.goBack(); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 0 && (await view())[0] === 'tripSettings', `${tag}: Back closes the window, stays on Trip settings`);

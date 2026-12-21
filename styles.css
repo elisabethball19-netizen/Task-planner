@@ -706,3 +706,8 @@ body.full-page-view #bottomNav{display:none}
 .trip-prep{align-items:center;padding:2px 0;border-bottom:1px solid #f0f0f0}
 .trip-prep.is-off .trip-set-name>span{color:#8a9297}
 .trip-note{border-bottom:1px solid #f0f0f0}
+/* Trip settings > Packing: the master list with a tick per item (her ask 2026-12-21) */
+.trip-has{flex-direction:row;align-items:center;gap:10px}
+.trip-has-text{display:flex;flex-direction:column;min-width:0}
+.trip-set-item.is-off .trip-has-text>span{color:#5f6a72}
+.trip-sec-all{flex:none;min-height:34px;white-space:nowrap}

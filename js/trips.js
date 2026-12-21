@@ -153,33 +153,49 @@ function tripMainTab(event, start) {
     <p class="field-hint">${escapeHtml(type && type.learnedFrom === packKey(event, start) ? `This trip’s list becomes your ${type.name} list for next time.` : 'Picks the list this trip starts from, and keeps your notes for next time.')}</p></div>
     <button type="button" class="welcome-primary trip-done" data-trip-action="done">Done: go to the packing list</button>`;
 }
+/* Packing tab (her ask 2026-12-21 7:52 AM, an easier way to add from the master list): the whole master list in folding
+   sections, a tick box on each item (ticked = on this trip), Add all / Take all off on each section's heading, search
+   across it, a pencil on a ticked item to change it for this trip. Items on the trip that aren't on the master list show
+   too. Each tick is one Undo step. */
 function tripPackingTab(event, start) {
   const list = packList(event, start), q = packNameKey(tripScreen.search), type = list && appData.tripTypes.find(x => x.id === list.typeId);
-  const entries = (list?.items || []).map(e => ({ e, item: entryItem(appData, e) })), order = new Map(packSections(appData).map((s, i) => [s.id, i]));
-  const shown = entries.filter(x => !q || packNameKey(x.item?.name || x.e.name).includes(q));
-  let html = `<div class="search-line"><input type="search" class="field-input tl-search" data-trip-search placeholder="Search this trip’s list" aria-label="Search this trip’s list" autocomplete="off" value="${escapeHtml(tripScreen.search)}">
+  const onTrip = new Map((list?.items || []).map(e => [e.itemId, e])), order = new Map(packSections(appData).map((s, i) => [s.id, i]));
+  const rows = appData.packItems.map(item => ({ item, entry: onTrip.get(item.id) || null, name: item.name, sec: order.has(item.sectionId) ? item.sectionId : null }))
+    .concat((list?.items || []).filter(e => !appData.packItems.some(i => i.id === e.itemId)).map(e => ({ item: null, entry: e, name: e.name, sec: null })));
+  const shown = rows.filter(r => !q || packNameKey(r.name).includes(q)), n = (list?.items || []).length;
+  let html = `<div class="search-line"><input type="search" class="field-input tl-search" data-trip-search placeholder="Search your master list" aria-label="Search your master list" autocomplete="off" value="${escapeHtml(tripScreen.search)}">
     <button type="button" class="iconbtn search-clear" data-trip-action="clear-search" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="trip-pack-tools"><button type="button" class="add-part" data-trip-action="add-items">${icon('plus')}<span>Add items</span></button>${packTypeDiffers(appData, event, start) ? `<button type="button" class="week-nudge restock-all" data-trip-action="update-kind">Update ${escapeHtml(type.name)} list</button>` : ''}</div>`;
-  if (!entries.length) html += `<p class="cal-none">${appData.packItems.length ? 'Nothing on this trip’s list yet. Add items, or pick a trip kind on the Trip tab.' : 'Nothing yet. Add what you’ll take.'}</p>`;
+    <p class="trip-summary">${escapeHtml(`${n === 1 ? '1 item' : `${n} items`} on this trip. Tick what’s coming.`)}</p>
+    <div class="trip-pack-tools"><button type="button" class="add-part" data-trip-action="add-items">${icon('plus')}<span>Add new items</span></button>${packTypeDiffers(appData, event, start) ? `<button type="button" class="week-nudge restock-all" data-trip-action="update-kind">Update ${escapeHtml(type.name)} list</button>` : ''}</div>`;
+  if (!rows.length) html += '<p class="cal-none">Your master list is empty. Add what you might take on any trip.</p>';
   const bySec = new Map();
-  for (const x of shown) { const s = x.item && order.has(x.item.sectionId) ? x.item.sectionId : null; if (!bySec.has(s)) bySec.set(s, []); bySec.get(s).push(x); }
-  for (const s of [...bySec.keys()].sort((a, b) => (order.get(a) ?? 1e6) - (order.get(b) ?? 1e6))) {
-    const items = bySec.get(s).sort((a, b) => (a.item?.name || a.e.name).localeCompare(b.item?.name || b.e.name)), key = s || 'other', name = s ? packSectionName(appData, s) : 'Other';
-    const open = !!q || tripScreen.setOpen.has(key), label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
+  for (const r of shown) { if (!bySec.has(r.sec)) bySec.set(r.sec, []); bySec.get(r.sec).push(r); }
+  for (const sec of [...bySec.keys()].sort((a, b) => (order.get(a) ?? 1e6) - (order.get(b) ?? 1e6))) {
+    const items = bySec.get(sec).sort((a, b) => a.name.localeCompare(b.name)), key = sec || 'other', name = sec ? packSectionName(appData, sec) : 'Other';
+    const open = !!q || tripScreen.setOpen.has(key), label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`, on = items.filter(r => r.entry).length, all = on === items.length;
     html += `<div class="pack-fold"><div class="pack-fold-head" aria-expanded="${open}">
       <button type="button" class="pack-fold-chevbtn" data-trip-setfold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
-      <button type="button" class="pack-fold-toggle" data-trip-setfold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${items.length === 1 ? '1 item' : `${items.length} items`}</span></button></div>
-      ${open ? `<div class="trip-set-items">${items.map(({ e, item }) => {
-        const n = packNeed(appData, event, e, list), note = [item ? itemNote(appData, item) : '', e.count != null ? `this trip: ${n}` : itemDaily(item) ? `${n} each` : '', e.over ? 'changed for this trip' : ''].filter(Boolean).join(' · ');
-        const nm = item?.name || e.name;
-        return `<div class="trip-set-item"><button type="button" class="trip-set-name" data-trip-entry="${escapeHtml(e.id)}"><span>${escapeHtml(nm)}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}</button>
-          <button type="button" class="iconbtn" data-trip-remove="${escapeHtml(e.id)}" title="Take ${escapeHtml(nm)} off this trip" aria-label="Take ${escapeHtml(nm)} off this trip">${icon('trash')}</button></div>`;
+      <button type="button" class="pack-fold-toggle" data-trip-setfold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${on} of ${items.length} on this trip</span></button>
+      <button type="button" class="week-nudge trip-sec-all" data-trip-secall="${key}" data-on="${all ? '0' : '1'}">${all ? 'Take all off' : 'Add all'}</button></div>
+      ${open ? `<div class="trip-set-items">${items.map(({ item, entry, name: nm }) => {
+        const note = [item ? itemNote(appData, item) : '', entry && entry.count != null ? `this trip: ${packNeed(appData, event, entry, list)}` : '', entry?.over ? 'changed for this trip' : ''].filter(Boolean).join(' · ');
+        const id = item ? item.id : `entry:${entry.id}`;
+        return `<div class="trip-set-item${entry ? '' : ' is-off'}"><label class="trip-set-name trip-has"><input type="checkbox" class="done-check" data-trip-has="${escapeHtml(id)}"${entry ? ' checked' : ''} aria-label="${escapeHtml(`On this trip: ${nm}`)}"><span class="trip-has-text"><span>${escapeHtml(nm)}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}</span></label>
+          ${entry ? `<button type="button" class="iconbtn" data-trip-entry="${escapeHtml(entry.id)}" title="Change ${escapeHtml(nm)} for this trip" aria-label="Change ${escapeHtml(nm)} for this trip">${icon('edit')}</button>` : ''}</div>`;
       }).join('')}</div>` : ''}</div>`;
   }
-  if (q && !shown.length && entries.length) html += '<p class="cal-none">Nothing on this trip’s list matches.</p>';
+  if (q && !shown.length && rows.length) html += '<p class="cal-none">Nothing on your master list matches. Add new items to make it.</p>';
   html += `<p class="field-hint">Changes here are for this trip. An item’s window has “Update master list” to keep a change for every trip.</p>
     <button type="button" class="text-link" data-master-list="packing">Master packing list (${appData.packItems.length})</button>`;
   return html;
+}
+// Put master items on this trip, or take them off (ids; 'entry:<id>' = an item that is only on this trip).
+function setOnTrip(t, ids, on) {
+  const master = ids.filter(id => !id.startsWith('entry:')), only = ids.filter(id => id.startsWith('entry:')).map(id => id.slice(6));
+  return packChange(on ? 'Add to packing list' : 'Remove from packing list', t.event.id, t.start, (d, ev, list) => {
+    if (on) addToTripList(d, list, master);
+    else list.items = list.items.filter(x => !master.includes(x.itemId) && !only.includes(x.id));
+  });
 }
 // Before you leave: switches only (on = it shows on her to-do list for this trip), grouped by when, each group folds.
 function tripBeforeTab(event, start) {
@@ -245,6 +261,11 @@ function handleTripsClick(event) {
   const tab = el('[data-trip-tab]'); if (tab && t) { history.replaceState({ ...history.state, params: { ...t.p, tab: tab.dataset.tripTab } }, ''); viewParams = { ...t.p, tab: tab.dataset.tripTab }; renderView(); window.scrollTo(0, 0); return true; }
   const kind = el('[data-trip-kind]');
   if (kind && t) { const id = kind.dataset.tripKind, cur = packList(t.event, t.start)?.typeId; packChange(id === cur ? 'No trip kind' : 'Trip kind', t.event.id, t.start, (d, ev, list) => { if (id === cur) list.typeId = null; else setTripType(d, ev, t.start, list, id); }); return true; }
+  const secAll = el('[data-trip-secall]');
+  if (secAll && t) { const key = secAll.dataset.tripSecall, order = new Map(packSections(appData).map(x => [x.id, 1])), q = packNameKey(tripScreen.search);
+    const ids = appData.packItems.filter(i => ((order.has(i.sectionId) ? i.sectionId : null) || 'other') === key && (!q || packNameKey(i.name).includes(q))).map(i => i.id);
+    if (key === 'other') for (const e of packList(t.event, t.start)?.items || []) if (!appData.packItems.some(i => i.id === e.itemId) && (!q || packNameKey(e.name).includes(q))) ids.push(`entry:${e.id}`);
+    const on = secAll.dataset.on === '1'; if (setOnTrip(t, ids, on)) { tripScreen.setOpen.add(key); renderView(); showUndoToast(on ? `${ids.length === 1 ? '1 item' : `${ids.length} items`} added` : `${ids.length === 1 ? '1 item' : `${ids.length} items`} taken off`); } return true; }
   const entry = el('[data-trip-entry]');
   if (entry && t) { const en = packList(t.event, t.start)?.items.find(x => x.id === entry.dataset.tripEntry), it = en && appData.packItems.find(i => i.id === en.itemId);
     if (it) openPackItemDialog(it, null, renderView, { eventId: t.event.id, start: t.start, entryId: en.id, over: en.over || null }); else if (en) openPackCountDialog(t.event.id, t.start, en.id, renderView); return true; }
@@ -278,6 +299,7 @@ function handleTripsClick(event) {
 }
 function handleTripsChange(event) {
   const tick = event.target.closest('[data-trip-tick]'); if (tick) { tickTripRow(tick.dataset.tripTick); return true; }
+  const has = event.target.closest('[data-trip-has]'); if (has) { const t = viewTrip(); if (t) setOnTrip(t, [has.dataset.tripHas], has.checked); return true; }
   const on = event.target.closest('[data-trip-prep-on]'); if (on) { const t = viewTrip(); if (t) setTripPrepOn(t.event.id, on.dataset.tripPrepOn, on.checked); return true; }
   return false;
 }
