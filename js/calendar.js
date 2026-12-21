@@ -123,7 +123,10 @@ function busyMinutesOn(data, date) {
        trip: { id, name, start, end },                 // away: Meal Rotation leaves the day empty and the rotation waits
        company: { id, name, start, end, guests },      // guests: a number, or null when not filled in
        busy: [names of busy-day plans on that day],    // a 'Busy' plan in Plan ahead
-       dayKind: 'busy' | 'light' | 'off' } } }         // This Week's day kind (left out when normal)
+       dayKind: 'busy' | 'light' | 'off' } },          // This Week's day kind (left out when normal)
+     household: number of people in Settings > People (0 when none), so Meal Rotation can scale dinner for guests,
+     packingFood: [item names in the master packing list's food section(s)] (Meal Rotation copies them once into its
+       Trip groceries list, her pick 2026-12-20 4:39 PM: copy once, then the two lists are separate) }
    No 'busy' or 'dayKind' on a day she's away. */
 const HANDOFF_BACK = 7, HANDOFF_AHEAD = 63;
 function calendarHandoff(data, today) {
@@ -142,7 +145,9 @@ function calendarHandoff(data, today) {
     }
     if (Object.keys(day).length) days[date] = day;
   }
-  return { app: 'task-planner', version: 1, today, from, to, days };
+  const food = new Set((data.packSections || []).filter(x => /food|snack/i.test(x.name || '')).map(x => x.id));
+  const packingFood = (data.packItems || []).filter(i => food.has(i.sectionId)).map(i => i.name).filter(Boolean);
+  return { app: 'task-planner', version: 1, today, from, to, days, household: (data.people || []).length, packingFood };
 }
 // The next day an event shows, from `from` on (null when it is over). A trip under way shows from `from`.
 function nextOccurrence(event, from) {

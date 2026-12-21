@@ -49,12 +49,20 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(!h.days['2026-12-18'] , `${T}: reminders are left out`);
     // A yearly trip shows again next year only when inside the window: window ends 2027-02-17
     ok(!Object.values(h.days).some(d => d.trip && d.trip.start !== '2026-12-22'), `${T}: only occurrences inside the window`);
+    ok(h.household === 0 && JSON.stringify(h.packingFood) === '[]', `${T}: no people and no food section yet`);
+    await p.evaluate(() => commitChange('People and food', d => {
+      d.people.push(touch({ id: 'p1', name: 'Elisabeth' }), touch({ id: 'p2', name: 'Austin' }));
+      d.packSections.push(touch({ id: 's-food', name: 'Food & snacks' }), touch({ id: 's-gear', name: 'Gear' }));
+      d.packItems.push(touch({ id: 'i1', name: 'Pretzels', sectionId: 's-food', daily: false, who: [] }), touch({ id: 'i2', name: 'Tent', sectionId: 's-gear', daily: false, who: [] }), touch({ id: 'i3', name: 'Beef jerky', sectionId: 's-food', daily: false, who: [] }));
+    }));
+    h = await read(own);
+    ok(h.household === 2 && JSON.stringify(h.packingFood) === '["Pretzels","Beef jerky"]', `${T}: household size and the packing list's food items (${h.household} ${JSON.stringify(h.packingFood)})`);
     const stamp = h.writtenAt;
     await p.evaluate(() => saveQuietly(d => { d.settings.someUnrelated = 1; }));
     ok((await read(own)).writtenAt === stamp, `${T}: no rewrite when nothing it shares changed`);
     await p.click('#undo'); await p.waitForTimeout(50);
     h = await read(own);
-    ok(!h.days['2026-12-21']?.dayKind && h.days['2026-12-22'].trip, `${T}: Undo updates it too`);
+    ok(h.household === 0 && h.days['2026-12-22'].trip, `${T}: Undo updates it too`);
     await p.click('#redo'); await p.waitForTimeout(50);
     // Company editor: How many guests
     const top = () => p.locator('.form-dialog').last();
