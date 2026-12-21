@@ -155,7 +155,7 @@ function packDailyNames(data, event, start) { return [...new Set((packList(event
 function packAskDaily(data, event, start) { const list = packList(event, start); return !!list && tripDays(event) > 1 && packDailyNames(data, event, start).length > 0 && list.dailyDays !== tripDays(event); }
 // The trip's Pack prep task (the starter one, or one she named "Pack ...").
 function isPackPrep(prep) { return prep?.id === 'trip-pack' || /^pack\b/i.test(prep?.name || ''); }
-function packPrepOf(data, event) { return [...prepListFor(data, 'trip').prep, ...(event.extraPrep || [])].find(isPackPrep) || null; }
+function packPrepOf(data, event) { return eventPrepList(data, event).find(isPackPrep) || null; }
 // Trips under way or starting soon, nearest first (for Quick add).
 function upcomingTrips(data, today, days = PACK_LOOKAHEAD) {
   return (data.events || []).filter(e => e.kind === 'trip').map(e => ({ event: e, start: occurrenceOn(e, today) || startsBetween(e, today, addDays(today, days))[0] }))
@@ -286,11 +286,14 @@ function openPackingList(eventId, start = null, after = null) {
        change the trip), its Before you leave tasks to tick, then packing. Edit trip keeps only the trip's details. */
     const title = body.closest('.form-dialog-panel')?.querySelector('.form-dialog-title'); if (title) title.textContent = event.name;
     const preps = prepItems(appData, event, start).sort((a, b) => a.date.localeCompare(b.date));
-    let html = `<button type="button" class="prep-line pack-trip pack-trip-edit" data-action="edit-trip" aria-label="Edit trip: ${escapeHtml(packDateText(event, start))}"><span>${escapeHtml(packDateText(event, start))}</span>${icon('edit')}</button>
-      <div class="field">${sectionHead(PREP_LIST_TITLE.trip.replace('each trip', 'you leave'))}<div class="pack-preps">${preps.map(x => {
-        const key = `q:${event.id}|${x.prep.id}|${start}`;
-        return `<label class="restock-item pack-prep${x.done ? ' done' : ''}"><span class="restock-hit"><input type="checkbox" class="done-check" data-prep-tick="${escapeHtml(key)}"${x.done ? ' checked' : ''} aria-label="${escapeHtml(x.prep.name)}"><span class="restock-name">${escapeHtml(x.prep.name)}<small class="keep-note pack-prep-when">${escapeHtml(`${eventDateText(x.date)} · ${daysBeforeText(Number(x.prep.daysBefore) || 0)}`)}</small></span></span></label>`; }).join('')
-        || '<p class="cal-none">No prep tasks. Add them in Edit trip.</p>'}</div></div>
+    // Her note 2026-12-20 16:52: the lone pencil read as 'edit the dates' and didn't look like the apps' icons; a worded button instead.
+    let html = `<p class="pack-trip-dates">${escapeHtml(packDateText(event, start))}</p>
+      <button type="button" class="add-part pack-edit-trip" data-action="edit-trip">${icon('edit')}<span>Edit trip: name, dates, repeat</span></button>
+      <div class="field">${sectionHead('Before you leave', { action: 'add-trip-prep', label: 'Add prep task' })}<div class="pack-preps">${preps.map(x => {
+        // The box ticks it; the name opens it to change for this trip (or the master list too), her ask 2026-12-20 16:50.
+        const key = `q:${event.id}|${x.prep.id}|${start}`, mine = (event.extraPrep || []).some(p => p.id === x.prep.id) || !!event.prepOver?.[x.prep.id];
+        return `<div class="restock-item pack-prep${x.done ? ' done' : ''}"><input type="checkbox" class="done-check" data-prep-tick="${escapeHtml(key)}"${x.done ? ' checked' : ''} aria-label="${escapeHtml(x.prep.name)}"><button type="button" class="pack-prep-name" data-prep-edit="${escapeHtml(x.prep.id)}" aria-label="Edit ${escapeHtml(x.prep.name)}"><span class="restock-name">${escapeHtml(x.prep.name)}</span><small class="keep-note pack-prep-when">${escapeHtml([eventDateText(x.date), daysBeforeText(Number(x.prep.daysBefore) || 0), x.prep.minutes ? `${x.prep.minutes} min` : '', mine ? 'this trip' : ''].filter(Boolean).join(' · '))}</small></button></div>`; }).join('')
+        || '<p class="cal-none">No prep tasks yet. Tap + to add one.</p>'}</div></div>
       ${people.length ? `<button type="button" class="prep-line pack-going" data-action="who-going">${escapeHtml(`Who’s going: ${goingText}`)}</button>`
         : '<p class="field-hint" data-people-tip>Add your family to pack one person’s bag at a time. <button type="button" class="text-link pack-inline-link" data-action="people">Add your family</button></p>'}
       <div class="field">${sectionHead('Packing list type')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-action="new-kind">${icon('plus')}<span>New type</span></button></div>
@@ -349,6 +352,7 @@ function openPackingList(eventId, start = null, after = null) {
         const [id, pid, group] = unitOf(box.dataset.packTick); tickPack(eventId, start, id, 'tap', pid, group); draw();
       });
       b.addEventListener('click', e => {
+        const pe = e.target.closest('[data-prep-edit]'); if (pe) { openTripPrepDialog(eventId, pe.dataset.prepEdit, draw); return; }
         const kind = e.target.closest('[data-pack-type]'), note = e.target.closest('[data-note-id]'), btn = e.target.closest('[data-action]');
         const rowKey = e.target.closest('[data-pack-entry]')?.dataset.packEntry, [entryId, pid, group] = rowKey ? unitOf(rowKey) : [];
         const pv = e.target.closest('[data-pack-view]');
@@ -372,6 +376,7 @@ function openPackingList(eventId, start = null, after = null) {
           case 'add-items': openPackAddDialog(eventId, start, '', draw); break;
           case 'master': openMasterPackList(draw); break;
           case 'edit-trip': openEventDialog(appData.events.find(x => x.id === eventId), null, draw); break;
+          case 'add-trip-prep': openTripPrepDialog(eventId, null, draw); break;
           case 'pack-row': openRow = openRow === rowKey ? null : rowKey; draw(); break;
           case 'pack-less': tickPack(eventId, start, entryId, 'less', pid, group); draw(); break;
           case 'pack-all': tickPack(eventId, start, entryId, 'all', pid, group); draw(); break;
@@ -450,6 +455,37 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
     }
   });
   return dialog;
+}
+
+/* A prep task in the trip window (her ask 2026-12-20 16:50): add, change or remove it for this trip, or with 'Also save to
+   the master list' for every trip. Trip only: a master task gets event.prepOver[id] (hidden when removed); a new task
+   goes in event.extraPrep. Each save is one Undo step. */
+function openTripPrepDialog(eventId, prepId, after = null) {
+  const event = appData.events.find(e => e.id === eventId); if (!event) return null;
+  const item = prepId ? eventPrepList(appData, event).find(p => p.id === prepId) : null; if (prepId && !item) return null;
+  const isExtra = !!item && (event.extraPrep || []).some(p => p.id === prepId);
+  const save = (label, fn) => { const ok = commitChange(label, d => { const ev = d.events.find(x => x.id === eventId); if (ev) { fn(d, ev); touch(ev); } }); after?.(); return ok; };
+  const clearOver = ev => { if (ev.prepOver?.[prepId]) { const o = { ...ev.prepOver }; delete o[prepId]; ev.prepOver = o; } };
+  return openPrepItemDialog(item, 'trip', (next, toMaster) => {
+    if (!item) return save('Add prep task', (d, ev) => { if (toMaster) editPrepMaster(d, 'trip', l => l.push({ id: newId(), ...next })); else ev.extraPrep = [...(ev.extraPrep || []), { id: newId(), ...next }]; });
+    if (isExtra) return save('Edit prep task', (d, ev) => {
+      if (toMaster) { ev.extraPrep = ev.extraPrep.filter(p => p.id !== prepId); editPrepMaster(d, 'trip', l => l.push({ ...item, ...next })); }
+      else ev.extraPrep = ev.extraPrep.map(p => p.id === prepId ? { ...p, ...next } : p);
+    });
+    return save('Edit prep task', (d, ev) => {
+      if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l[i] = { ...l[i], ...next }; }); clearOver(ev); }
+      else { const base = prepListFor(d, 'trip').prep.find(p => p.id === prepId) || {}, same = ['name', 'daysBefore', 'minutes'].every(k => (base[k] ?? null) === (next[k] ?? null));
+        if (same) clearOver(ev); else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: next }; }
+    });
+  }, item ? toMaster => {
+    const ok = save('Remove prep task', (d, ev) => {
+      if (isExtra) ev.extraPrep = ev.extraPrep.filter(p => p.id !== prepId);
+      else if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l.splice(i, 1); }); clearOver(ev); }
+      else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { hidden: true } };
+    });
+    if (ok) afterDialogClosed(() => showUndoToast(`${item.name} removed${toMaster && !isExtra ? ' from every trip' : ' from this trip'}`));
+    return ok;
+  } : null, item ? 'Edit prep task' : 'Add prep task', true);
 }
 
 // How many for this trip only (her answer 5b); the master list's amount stays.

@@ -176,7 +176,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await packRow.count() === 1 && await packRow.locator('[data-action=open-packing]').count() === 1, `${T}: Today's Pack task has a suitcase button`);
     await p.screenshot({ path: `${shots}/${T}-o6-today-pack-360.png` });
     await packRow.locator('[data-action=open-packing]').click();
-    ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.pack-trip span').textContent()).includes('3 days'), `${T}: it opens the trip's packing list (3 days)`);
+    ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.pack-trip-dates').textContent()).includes('3 days'), `${T}: it opens the trip's packing list (3 days)`);
     ok(await p.evaluate(() => !document.activeElement || !document.activeElement.matches('input,textarea')), `${T}: nothing focused on open`);
     await p.screenshot({ path: `${shots}/${T}-o6-list-empty-360.png` });
     // New kind of trip
@@ -306,7 +306,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     // One trip window (v87): Plan ahead's trip opens it: dates (tap to edit the trip), Before you leave, then packing
     await p.click('[data-action=plan-ahead]'); await top().locator('[data-event-id=trip1]').first().click(); await p.waitForTimeout(100);
     if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
-    ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.form-dialog-title').textContent()).startsWith('Family reunion') && (await top().locator('[data-action=edit-trip]').textContent()).includes('3 days'), `${T}: a trip in Plan ahead opens the one trip window, titled with the trip's name`);
+    ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.form-dialog-title').textContent()).startsWith('Family reunion') && (await top().locator('.pack-trip-dates').textContent()).includes('3 days') && (await top().locator('[data-action=edit-trip]').textContent()) === 'Edit trip: name, dates, repeat', `${T}: a trip in Plan ahead opens the one trip window, titled with the trip's name`);
     ok(await top().locator('[data-prep-tick]').count() >= 1 && (await top().locator('.cal-section-title', { hasText: 'Before you leave' }).count()) === 1 && (await top().locator('.cal-section-title', { hasText: 'Packing list type' }).count()) === 1, `${T}: it shows Before you leave tasks and the Packing list type`);
     await p.screenshot({ path: `${shots}/${T}-o6-trip-window-360.png`, fullPage: true });
     const prepBox = top().locator('[data-prep-tick]').first(), was = await prepBox.isChecked();
@@ -314,6 +314,24 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await top().locator('[data-prep-tick]').first().isChecked() === !was, `${T}: a Before you leave task ticks right there`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
     ok(await top().locator('[data-prep-tick]').first().isChecked() === was, `${T}: Undo unticks it on the open window`);
+    // Prep tasks change right here (v91): this trip only, unless Also save to the master list
+    const prepName = n => top().locator('[data-prep-edit]', { hasText: n });
+    await prepName('Get the car tuned up').click(); await p.waitForTimeout(60);
+    ok(await top().locator('[data-prep=to-master]:not(:checked)').count() === 1, `${T}: tapping a prep task opens it, Also save to the master list off`);
+    await top().locator('[data-prep=name]').fill('Get the van tuned up'); await top().locator('[data-prep=days]').fill('10'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok((await prepName('Get the van tuned up').textContent()).includes('this trip') && await p.evaluate(() => prepListFor(appData, 'trip').prep.some(x => x.name === 'Get the car tuned up')), `${T}: a trip-only change shows 'this trip'; the master list keeps the old task`);
+    await top().locator('[data-action=add-trip-prep]').click(); await p.waitForTimeout(60);
+    await top().locator('[data-prep=name]').fill('Pick up the rental car'); await top().locator('[data-prep=days]').fill('0'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await prepName('Pick up the rental car').count() === 1 && await p.evaluate(() => !prepListFor(appData, 'trip').prep.some(x => x.name === 'Pick up the rental car') && appData.events.find(e => e.id === 'trip1').extraPrep.some(x => x.name === 'Pick up the rental car')), `${T}: + adds a prep task to this trip only`);
+    await prepName('Ask someone to take in the mail').click(); await p.waitForTimeout(60);
+    await top().locator('[aria-label="Delete prep task"]').click(); await p.waitForTimeout(80);
+    ok(await prepName('Ask someone to take in the mail').count() === 0 && await p.evaluate(() => prepListFor(appData, 'trip').prep.some(x => x.name === 'Ask someone to take in the mail')) && (await p.textContent('.undo-toast')).includes('from this trip'), `${T}: removing a shared prep task takes it off this trip only`);
+    await prepName('Do the laundry').click(); await p.waitForTimeout(60);
+    await top().locator('[data-prep=minutes]').fill('45'); await top().locator('[data-prep=to-master]').check(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => prepListFor(appData, 'trip').prep.find(x => x.name === 'Do the laundry for the trip').minutes === 45) && !(await prepName('Do the laundry').textContent()).includes('this trip'), `${T}: with the switch on, the master list changes too`);
+    await p.screenshot({ path: `${shots}/${T}-o6-trip-prep-edits-360.png`, fullPage: true });
+    for (let i = 0; i < 4; i++) { await p.evaluate(() => undoChange()); await p.waitForTimeout(60); }
+    ok(await prepName('Get the car tuned up').count() === 1 && await prepName('Ask someone to take in the mail').count() === 1 && await prepName('Pick up the rental car').count() === 0 && await p.evaluate(() => prepListFor(appData, 'trip').prep.find(x => x.name === 'Do the laundry for the trip').minutes === 30), `${T}: each change is one Undo step`);
     await top().locator('[data-action=edit-trip]').click(); await p.waitForTimeout(80);
     ok(await top().getAttribute('aria-label') === 'Edit trip' && await top().locator('[data-action=pack-trip], [data-action=pack-master]').count() === 0, `${T}: the dates line opens Edit trip, which has no packing rows`);
     await top().locator('[aria-label=Name]').fill('Reunion at the cabin'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(100);
