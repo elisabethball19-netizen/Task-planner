@@ -68,7 +68,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('.trip-card >> nth=0'); await p.waitForTimeout(150);
     ok((await view())[0] === 'trip' && (await p.locator('.view-page-title').innerText()) === 'Idaho', `${tag}: a card opens the trip's page`);
     const t1 = await text();
-    ok(!t1.includes('Before you leave') && !t1.includes('Trip kind') && !t1.includes('Notes'), `${tag}: no setup on the trip page`);
+    ok(!t1.includes('Prep') && !t1.includes('Before you leave') && !t1.includes('Trip kind') && !t1.includes('Notes'), `${tag}: no setup on the trip page`);
     ok(await p.locator('[data-trip-bag]').count() === 5, `${tag}: bags Everyone, three names, Shared`);
     const socks = p.locator('.trip-row', { hasText: 'Socks' });
     ok((await socks.innerText()).includes('0 of 9'), `${tag}: Everyone's socks: 3 days x 3 people`);
@@ -310,17 +310,21 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       ok(await p.locator('[data-trip-kind]').count() === 0 && (await p.locator('[data-field=trip-kind]').innerText()).includes('Camping'), `${tag}: Trip kind is a dropdown showing Camping`);
       await p.click('[data-field=trip-kind]'); await p.waitForTimeout(120);
       const opts = await p.locator('.choice-option').allInnerTexts();
-      ok(opts[0] === 'No kind' && opts.includes('Camping') && opts.at(-1) === '+ New kind', `${tag}: the list has No kind, the kinds and + New kind (${opts.join(' / ')})`);
+      ok(opts[0] === 'No kind' && opts.includes('Camping') && !opts.some(o => o.includes('New kind')) && await p.locator('.form-dialog .group-pick-add[aria-label="New trip kind"]').count() === 1, `${tag}: the list has No kind and the kinds, and a + at the top right (${opts.join(' / ')})`);
+      await p.screenshot({ path: `${shots}/${tag}-o19-15-kind-list.png` });
       await p.goBack(); await p.waitForTimeout(150);
       await p.screenshot({ path: `${shots}/${tag}-o19-13-kind-dropdown.png`, fullPage: true });
+      ok(await p.locator('.cal-section-head [data-trip-action=edit-kind]').count() === 1 && !(await text()).includes('Edit Camping'), `${tag}: a pencil on the Trip kind heading line, no worded Edit row`);
       await p.click('[data-trip-action=edit-kind]'); await p.waitForTimeout(150);
       ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Edit trip kind', `${tag}: Edit Camping opens Edit trip kind`);
       await p.fill('.form-dialog [data-field=name]', 'Tent camping'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
-      ok((await p.locator('[data-field=trip-kind]').innerText()).includes('Tent camping') && (await text()).includes('Edit Tent camping'), `${tag}: renamed; the page shows it`);
+      ok((await p.locator('[data-field=trip-kind]').innerText()).includes('Tent camping'), `${tag}: renamed; the page shows it`);
       await p.click('#undo'); await p.waitForTimeout(100);
-      await choose('trip-kind', '+ New kind'); await p.waitForTimeout(100);
-      ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'New trip kind', `${tag}: + New kind opens New trip kind`);
-      await p.goBack(); await p.waitForTimeout(150);
+      await p.click('[data-field=trip-kind]'); await p.waitForTimeout(120); await p.click('.group-pick-add'); await p.waitForTimeout(150);
+      ok(await p.locator('.form-dialog >> nth=-1').getAttribute('aria-label') === 'New trip kind', `${tag}: the + opens New trip kind`);
+      await p.fill('.form-dialog >> nth=-1 >> [data-field=name]', 'Beach'); await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(250);
+      ok(await p.locator('.form-dialog').count() === 0 && (await p.locator('[data-field=trip-kind]').innerText()).includes('Beach'), `${tag}: saving picks Beach for this trip and closes the list`);
+      await p.click('#undo'); await p.waitForTimeout(80); await p.click('#undo'); await p.waitForTimeout(120);
     }
     // Weather (her go 2026-12-21 9:57 AM): items for cold / warm weather; a trip guesses from its dates
     {

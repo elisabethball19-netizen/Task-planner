@@ -4,7 +4,7 @@
    Packing, Before you leave, Notes), which opens by itself after Add a trip and afterwards only from the trip's gear.
    These are full pages (views 'trips', 'trip', 'tripSettings' in js/app.js), out of the bottom nav, Back goes back.
    The data and the windows they open are the packing ones (js/packing.js) and the plan-ahead ones (js/calendar.js). */
-const TRIP_TABS = [['trip', 'Trip'], ['packing', 'Packing'], ['before', 'Before you leave'], ['notes', 'Notes']];
+const TRIP_TABS = [['trip', 'Trip'], ['packing', 'Packing'], ['before', 'Prep'], ['notes', 'Notes']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
 const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false };
 
@@ -180,12 +180,14 @@ function tripMainTab(event, start) {
   const rep = { none: 'No', week: 'Every week', month: 'Every month', year: 'Every year' }[repeatOf(event)];
   /* Her ask 2026-12-21 11:50 AM: kinds will pile up, so a dropdown (the app's choice list, never a native select), and
      a worded button to edit the picked kind (rename, delete). */
-  const kinds = `${pickerButton('trip-kind', type?.id || '', type ? type.name : 'No kind', 'Trip kind')}${type ? `<button type="button" class="add-part trip-kind-edit" data-trip-action="edit-kind">${icon('edit')}<span>${escapeHtml(`Edit ${type.name}`)}</span></button>` : ''}`;
+  // Her marked-up screenshot 12:46 PM: no worded Edit row; a pencil at the right of the Trip kind heading line.
+  const kinds = pickerButton('trip-kind', type?.id || '', type ? type.name : 'No kind', 'Trip kind');
+  const kindHead = `<div class="cal-section-head"><span class="cal-section-title">Trip kind</span>${type ? `<button type="button" class="iconbtn cal-head-add" data-trip-action="edit-kind" title="${escapeHtml(`Edit ${type.name}`)}" aria-label="${escapeHtml(`Edit ${type.name}`)}">${icon('edit')}</button>` : ''}</div>`;
   const daily = packDailyNames(appData, event, start);
   return `<div class="trip-set-rows">${tripSetRow('edit-trip', 'Name, dates and repeat', `${tripDatesShort(event, start)}${rep === 'No' ? '' : ` · ${rep}`}`)}
     ${people.length ? tripSetRow('who', 'Who’s going', going.length === people.length ? 'Everyone' : going.length ? going.map(id => personName(appData, id)).join(', ') : 'Nobody picked') : tripSetRow('people', 'Your family', 'Add them')}
     ${daily.length ? tripSetRow('daily', 'Daily items', `${list?.daily ?? 1} of each`) : ''}</div>
-    <div class="field">${sectionHead('Trip kind')}<div class="trip-kind-pick">${kinds}</div>
+    <div class="field">${kindHead}<div class="trip-kind-pick">${kinds}</div>
     <p class="field-hint">${escapeHtml(type && type.learnedFrom === packKey(event, start) ? `This trip’s list becomes your ${type.name} list for next time.` : 'Picks the list this trip starts from, and keeps your notes for next time.')}</p></div>
     ${tripWeatherField(event, start)}
     <button type="button" class="add-part trip-copy-any" data-trip-copy="${escapeHtml(event.id)}" data-start="${escapeHtml(start)}">${icon('plus')}<span>Copy to a new trip</span></button>
@@ -331,9 +333,15 @@ function handleTripsClick(event) {
     return true; }
   const kp = el('[data-field=trip-kind]');
   if (kp && t) { const cur = packList(t.event, t.start)?.typeId || '';
-    openChoiceDialog({ title: 'Trip kind', search: appData.tripTypes.length > 8, value: cur, choices: [{ value: '', label: 'No kind' }, ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(k => ({ value: k.id, label: k.name })), { value: '__new', label: '+ New kind' }],
-      onPick: v => { if (v === '__new') { afterDialogClosed(() => openTripTypeDialog(null, typeId => { if (typeId) packChange('Trip kind', t.event.id, t.start, (d, ev, list) => setTripType(d, ev, t.start, list, typeId)); })); return; }
-        if (v === cur) return; packChange(v ? 'Trip kind' : 'No trip kind', t.event.id, t.start, (d, ev, list) => { if (!v) list.typeId = null; else setTripType(d, ev, t.start, list, v); }); } });
+    // Her marked-up screenshot 12:46 PM: no '+ New kind' line; a + at the top right, like Edit groups (library.js group-pick-add).
+    const cd = openChoiceDialog({ title: 'Trip kind', search: appData.tripTypes.length > 8, value: cur, choices: [{ value: '', label: 'No kind' }, ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(k => ({ value: k.id, label: k.name }))],
+      onPick: v => {
+        if (v === cur) return;
+        packChange(v ? 'Trip kind' : 'No trip kind', t.event.id, t.start, (d, ev, list) => { if (!v) list.typeId = null; else setTripType(d, ev, t.start, list, v); }); } });
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New trip kind'; add.setAttribute('aria-label', 'New trip kind'); add.innerHTML = icon('plus');
+    // A new kind is picked for this trip once saved, and the list closes.
+    add.onclick = () => openTripTypeDialog(null, typeId => { if (!typeId) return; packChange('Trip kind', t.event.id, t.start, (d, ev, list) => setTripType(d, ev, t.start, list, typeId)); afterDialogClosed(() => cd.close()); });
+    cd.panel.closest('.form-dialog-panel').append(add);
     return true; }
   const kind = el('[data-trip-kind]');
   if (kind && t) { const id = kind.dataset.tripKind, cur = packList(t.event, t.start)?.typeId; packChange(id === cur ? 'No trip kind' : 'Trip kind', t.event.id, t.start, (d, ev, list) => { if (id === cur) list.typeId = null; else setTripType(d, ev, t.start, list, id); }); return true; }
