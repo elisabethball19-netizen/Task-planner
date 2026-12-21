@@ -415,7 +415,7 @@ function openQuickAdd(preset = {}) {
           <div class="field"><span class="field-label">When</span><div class="choice-list" role="radiogroup" aria-label="When">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', whenText()], ['none', 'No date']].map(([k, t]) =>
             `<label class="choice-option"><input type="radio" name="quick-when" data-when="${k}" value="${k}"${draft.when === k ? ' checked' : ''}><span>${escapeHtml(t)}</span></label>`).join('')}</div></div>
           <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
-          ${groups.length > 1 ? `<div class="field"><span class="field-label">Group</span>${pickerButton('group', groupId, findGroup(groupId)?.name || '', 'Group')}</div>` : ''}`;
+          ${groups.length ? `<div class="field"><span class="field-label">Group</span>${pickerButton('group', groupId, findGroup(groupId)?.name || '', 'Group')}</div>` : ''}`;
       };
       body.addEventListener('input', e => {
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
