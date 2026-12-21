@@ -423,11 +423,13 @@ function openQuickAdd(preset = {}) {
       });
       body.addEventListener('click', e => {
         const rp = e.target.closest('[data-field=repeat]');
-        if (rp) {
+        // To the full repeat form (Repeats switch, or a weekly group picked), name and minutes carried over.
+        const toRepeat = weeklyId => {
           const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
           const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}) };
-          swapDialog(dialog, () => openTaskDialog(null, weekly[0]?.id || null, preset, { trips: trips.length > 0 })); return;
-        }
+          swapDialog(dialog, () => openTaskDialog(null, weeklyId, preset, { trips: trips.length > 0 }));
+        };
+        if (rp) { toRepeat(weekly[0]?.id || null); return; }
         const w = e.target.closest('[data-when]'), g = e.target.closest('[data-field=group]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
         // The window keeps its height when switching tabs (her note 2026-12-20: no jumping smaller).
         if (m) {
@@ -440,7 +442,13 @@ function openQuickAdd(preset = {}) {
         if (w) {
           if (w.dataset.when === 'date') { e.preventDefault(); openDatePicker(draft.when === 'date' ? draft.date : addDays(today, 2), picked => { draft.when = 'date'; draft.date = picked; draw(); }); return; }
           draft.when = w.dataset.when; draw();
-        } else if (g) openChoiceDialog({ title: 'Group', choices: others.map(x => ({ value: x.id, label: x.name })), value: draft.groupId, onPick: v => { draft.groupId = v; draw(); } });
+        } else if (g) {
+          // Every group is offered (her note 2026-12-20); a weekly group means a repeating task, so it opens the full form.
+          openChoiceDialog({ title: 'Group', choices: [...others, ...weekly].map(x => ({ value: x.id, label: x.name })), value: draft.groupId, onPick: v => {
+            if (weekly.some(x => x.id === v)) { afterDialogClosed(() => toRepeat(v)); return; }
+            draft.groupId = v; draw();
+          } });
+        }
       });
       draw();
     },
