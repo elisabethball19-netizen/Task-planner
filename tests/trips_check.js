@@ -134,6 +134,9 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     if (!(await p.locator('[data-trip-entry]').count())) { await p.click('[data-trip-setfold] >> nth=1'); await p.waitForTimeout(100); }
     await p.click('[data-trip-entry] >> nth=0'); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 1, `${tag}: an item's name opens its window`);
+    // Her ask 2026-12-21 8:48 AM: Who is it for in two columns, Adults and Kids
+    ok(await p.locator('.pack-who-col').count() === 2 && (await p.locator('.pack-who-col >> nth=0').innerText()).startsWith('Adults') && (await p.locator('.pack-who-col >> nth=1').innerText()).includes('Robin'), `${tag}: Who is it for has Adults and Kids columns`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-9-item-window.png` });
     await p.goBack(); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 0 && (await view())[0] === 'tripSettings', `${tag}: Back closes the window, stays on Trip settings`);
     await p.click('[data-trip-tab=before]'); await p.waitForTimeout(100);

@@ -712,3 +712,11 @@ body.full-page-view #bottomNav{display:none}
 .trip-prep-master{flex:none;color:#3c4850}
 .trip-prep-master svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .trip-master-note{margin:4px 0 6px;color:#3f6a52}
+/* Her ask 2026-12-21: a trip item's How many (number + Per day / Per trip side by side), Who is it for in two columns */
+.pack-howmany{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.pack-howmany .field-number{width:72px;flex:0 0 72px}
+.pack-howmany .radio-option{min-height:44px}
+.pack-who-cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:start}
+.pack-who-col{display:flex;flex-direction:column;min-width:0}
+.pack-who-colhead{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;margin:2px 0 2px}
+.pack-who-col .switch-option span{overflow-wrap:anywhere}
