@@ -113,8 +113,9 @@ function openGroupsList() {
         const row = e.target.closest('[data-group-row]'), kind = e.target.closest('[data-kind-toggle]');
         // Folding keeps the window's height (her ask 2026-12-21: the screen must not change size).
         if (kind) { const panel = body.closest('.form-dialog-panel'); panel.style.minHeight = `${panel.offsetHeight}px`; const k = kind.dataset.kindToggle; closedGroupKinds.has(k) ? closedGroupKinds.delete(k) : closedGroupKinds.add(k); draw(); return; }
-        if (row) { const g = findGroup(row.dataset.groupRow); dialog.close(); afterDialogClosed(() => openGroupDialog(g)); }
-        else if (e.target.closest('.group-pick-add')) { dialog.close(); afterDialogClosed(() => openGroupDialog()); }
+        // Edit group and New group open over the list, so Back, X, Save or Delete land back in it (her ask 2026-12-21).
+        if (row) openGroupDialog(findGroup(row.dataset.groupRow), draw);
+        else if (e.target.closest('.group-pick-add')) openGroupDialog(null, draw);
       });
     }
   });

@@ -105,3 +105,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-21 9:22 AM (her time) Before you leave jobs follow the same rule: no Update master list box, the row's master list button saves a trip change (O19, v112).
 2026-12-21 9:29 AM (her time) The master packing list can be filtered by trip kind (O19, v114). WHY: her camping list import; she wants to see one kind's items. My choice: items added while filtered join that kind.
 2026-12-21 Group list window is titled 'Edit groups' with 'Tap on a group to edit it.' and keeps its height when headings fold (S50, v115). WHY: her note for both apps.
+2026-12-21 Backing out of Edit group or New group lands back in Edit groups (v117, both apps). WHY: her ask.
