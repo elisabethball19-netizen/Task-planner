@@ -150,12 +150,14 @@ function tripWeatherField(event, start) {
 function tripMainTab(event, start) {
   const list = packList(event, start), people = peopleList(appData), going = packGoing(appData, list), type = list && appData.tripTypes.find(x => x.id === list.typeId);
   const rep = { none: 'No', week: 'Every week', month: 'Every month', year: 'Every year' }[repeatOf(event)];
-  const kinds = appData.tripTypes.map(x => `<button type="button" class="week-nudge" data-trip-kind="${x.id}" aria-pressed="${x.id === type?.id}">${escapeHtml(x.name)}</button>`).join('');
+  /* Her ask 2026-12-21 11:50 AM: kinds will pile up, so a dropdown (the app's choice list, never a native select), and
+     a worded button to edit the picked kind (rename, delete). */
+  const kinds = `${pickerButton('trip-kind', type?.id || '', type ? type.name : 'No kind', 'Trip kind')}${type ? `<button type="button" class="add-part trip-kind-edit" data-trip-action="edit-kind">${icon('edit')}<span>${escapeHtml(`Edit ${type.name}`)}</span></button>` : ''}`;
   const daily = packDailyNames(appData, event, start);
   return `<div class="trip-set-rows">${tripSetRow('edit-trip', 'Name, dates and repeat', `${tripDatesShort(event, start)}${rep === 'No' ? '' : ` · ${rep}`}`)}
     ${people.length ? tripSetRow('who', 'Who’s going', going.length === people.length ? 'Everyone' : going.length ? going.map(id => personName(appData, id)).join(', ') : 'Nobody picked') : tripSetRow('people', 'Your family', 'Add them')}
     ${daily.length ? tripSetRow('daily', 'Daily items', `${list?.daily ?? 1} of each`) : ''}</div>
-    <div class="field">${sectionHead('Trip kind')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-trip-action="new-kind">${icon('plus')}<span>New kind</span></button></div>
+    <div class="field">${sectionHead('Trip kind')}<div class="trip-kind-pick">${kinds}</div>
     <p class="field-hint">${escapeHtml(type && type.learnedFrom === packKey(event, start) ? `This trip’s list becomes your ${type.name} list for next time.` : 'Picks the list this trip starts from, and keeps your notes for next time.')}</p></div>
     ${tripWeatherField(event, start)}
     <button type="button" class="welcome-primary trip-done" data-trip-action="done">Done: go to the packing list</button>`;
@@ -294,6 +296,12 @@ function handleTripsClick(event) {
   if (wb && t) { let r = { added: 0, removed: 0 }; const w = wb.dataset.tripWeather;
     if (packChange('Weather', t.event.id, t.start, (d, ev, list) => { r = setTripWeather(d, ev, t.start, list, w); })) { renderView(); const msg = [r.added ? `${r.added === 1 ? '1 item' : `${r.added} items`} added` : '', r.removed ? `${r.removed === 1 ? '1 item' : `${r.removed} items`} taken off` : ''].filter(Boolean).join(', '); if (msg) showUndoToast(msg); }
     return true; }
+  const kp = el('[data-field=trip-kind]');
+  if (kp && t) { const cur = packList(t.event, t.start)?.typeId || '';
+    openChoiceDialog({ title: 'Trip kind', search: appData.tripTypes.length > 8, value: cur, choices: [{ value: '', label: 'No kind' }, ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(k => ({ value: k.id, label: k.name })), { value: '__new', label: '+ New kind' }],
+      onPick: v => { if (v === '__new') { afterDialogClosed(() => openTripTypeDialog(null, typeId => { if (typeId) packChange('Trip kind', t.event.id, t.start, (d, ev, list) => setTripType(d, ev, t.start, list, typeId)); })); return; }
+        if (v === cur) return; packChange(v ? 'Trip kind' : 'No trip kind', t.event.id, t.start, (d, ev, list) => { if (!v) list.typeId = null; else setTripType(d, ev, t.start, list, v); }); } });
+    return true; }
   const kind = el('[data-trip-kind]');
   if (kind && t) { const id = kind.dataset.tripKind, cur = packList(t.event, t.start)?.typeId; packChange(id === cur ? 'No trip kind' : 'Trip kind', t.event.id, t.start, (d, ev, list) => { if (id === cur) list.typeId = null; else setTripType(d, ev, t.start, list, id); }); return true; }
   const secAll = el('[data-trip-secall]');
@@ -362,6 +370,7 @@ function handleTripsClick(event) {
     case 'who': if (t) openWhoGoingDialog(t.event.id, t.start, renderView); break;
     case 'people': openPeopleDialog(renderView); break;
     case 'daily': if (t) openPackDailyDialog(t.event.id, t.start, renderView); break;
+    case 'edit-kind': if (t) { const k = appData.tripTypes.find(x => x.id === packList(t.event, t.start)?.typeId); if (k) openTripTypeDialog(k, renderView); } break;
     case 'new-kind': if (t) openTripTypeDialog(null, typeId => { if (typeId) packChange('Trip kind', t.event.id, t.start, (d, ev, list) => setTripType(d, ev, t.start, list, typeId)); }); break;
     case 'add-items': if (t) openPackAddDialog(t.event.id, t.start, '', renderView); break;
     case 'update-kind': if (t) { let name = ''; packChange('Update trip kind', t.event.id, t.start, (d, ev, list) => { const k = d.tripTypes.find(x => x.id === list.typeId); if (!k) return; name = k.name; const w = tripWeather(ev, t.start), keep = k.itemIds.filter(id => !weatherFits(d.packItems.find(i => i.id === id), w)); touch(Object.assign(k, { itemIds: [...new Set([...list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)), ...keep])] })); }); if (name) showUndoToast(`${name} list updated`); } break;

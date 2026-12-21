@@ -734,3 +734,6 @@ body.full-page-view #bottomNav{display:none}
 .group-pick-kind[aria-expanded=true] svg{transform:rotate(180deg)}
 .group-pick-list:last-child .group-pick-row:last-child{border-bottom:0}
 .group-pick-row{display:flex;align-items:center;width:100%;min-height:44px;padding:9px 4px;margin:0;border:0;border-bottom:1px solid #eee;background:none;color:inherit;font-size:calc(14px * var(--text-factor,1));text-align:left;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere}
+/* Trip kind as a dropdown with Edit <kind> under it (her ask 2026-12-21 11:50 AM) */
+.trip-kind-pick{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.trip-kind-pick .trip-kind-edit{align-self:flex-start}

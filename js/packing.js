@@ -587,7 +587,7 @@ function openMasterPackList(after = null) {
     const people = peopleList(appData);
     body.innerHTML = `${appData.packItems.length ? '' : '<p class="field-hint" data-master-tip>Add everything you might take on any trip. For each trip you’ll pick from this list.</p>'}
       <div class="field">${sectionHead('Family')}<div class="prep-lines"><button type="button" class="prep-line" data-action="people">${escapeHtml(people.length ? people.map(p => p.name).join(', ') : 'Add your family')}</button></div></div>
-      ${appData.tripTypes.length ? `<div class="field">${sectionHead('Show')}<div class="quick-choices pack-kind-filter">${[{ id: '', name: 'All items' }, ...appData.tripTypes].map(t => `<button type="button" class="week-nudge" data-kind-filter="${t.id}" aria-pressed="${(kindFilter || '') === t.id}">${escapeHtml(t.name)}</button>`).join('')}</div>
+      ${appData.tripTypes.length ? `<div class="field">${sectionHead('Show')}${pickerButton('kind-filter', kindFilter || '', kindFilter ? appData.tripTypes.find(t => t.id === kindFilter).name : 'All items', 'Show')}
         ${kf ? `<p class="field-hint">${escapeHtml(`${appData.packItems.filter(i => kf.has(i.id)).length} items on ${appData.tripTypes.find(t => t.id === kindFilter).name} trips. Items you add or paste here join ${appData.tripTypes.find(t => t.id === kindFilter).name} and its coming trips too.`)}</p>` : ''}</div>` : ''}
       ${sections.map(s => block(s.id, s.name)).join('')}${other.length ? block(null, 'Other') : ''}
       ${kf && !appData.packItems.some(i => kf.has(i.id)) ? '<p class="cal-none">No items on this kind yet.</p>' : ''}
@@ -603,8 +603,8 @@ function openMasterPackList(after = null) {
       body = b; b.classList.add('cal-dialog', 'pack-dialog');
       b.addEventListener('click', e => {
         const item = e.target.closest('[data-item-id]'), sec = e.target.closest('[data-section-id]'), kind = e.target.closest('[data-kind-id]'), btn = e.target.closest('[data-action]'), fold = e.target.closest('[data-fold]');
-        const kb = e.target.closest('[data-kind-filter]');
-        if (kb) { kindFilter = kb.dataset.kindFilter || null; draw(); return; }
+        // A dropdown like Trip kind (her ask 2026-12-21 11:50 AM: kinds will pile up).
+        if (e.target.closest('[data-field=kind-filter]')) { openChoiceDialog({ title: 'Show', value: kindFilter || '', search: appData.tripTypes.length > 8, choices: [{ value: '', label: 'All items' }, ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(t => ({ value: t.id, label: t.name }))], onPick: v => { kindFilter = v || null; draw(); } }); return; }
         if (fold) { const k = (kindFilter ? 'x:' : '') + fold.dataset.fold; openSecs.has(k) ? openSecs.delete(k) : openSecs.add(k); draw(); }
         else if (item) openPackItemDialog(appData.packItems.find(i => i.id === item.dataset.itemId), null, redraw);
         else if (sec) openPackSectionDialog(packSections(appData).find(s => s.id === sec.dataset.sectionId), redraw);

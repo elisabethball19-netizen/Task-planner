@@ -47,6 +47,9 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.goto(`${base}/${file}`);
     await p.evaluate(seed, [LONG_TRIP, LONG_ITEM]); await p.evaluate(() => renderView());
     const view = () => p.evaluate(() => [currentView, document.getElementById('view').dataset.view]);
+    // The app's choice list (dropdown): open it, pick a line; it closes on a pick (or by Save)
+    const choose = async (field, label) => { await p.click(`[data-field=${field}]`); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: label }).last().click(); await p.waitForTimeout(150); if (await p.locator('.form-dialog .choice-list').count()) { await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(150); } };
+
     const text = () => p.locator('#view').innerText();
 
     // Trips page from the suitcase
@@ -257,6 +260,24 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.goBack(); await p.waitForTimeout(150);
     ok((await view())[0] === 'trips', `${tag}: Back goes to Trips`);
 
+    // Her ask 2026-12-21 11:50 AM: Trip kind is a dropdown; Edit <kind> renames it
+    {
+      await p.evaluate(() => openTripSettings('tA', '2026-12-18', 'trip')); await p.waitForTimeout(150);
+      ok(await p.locator('[data-trip-kind]').count() === 0 && (await p.locator('[data-field=trip-kind]').innerText()).includes('Camping'), `${tag}: Trip kind is a dropdown showing Camping`);
+      await p.click('[data-field=trip-kind]'); await p.waitForTimeout(120);
+      const opts = await p.locator('.choice-option').allInnerTexts();
+      ok(opts[0] === 'No kind' && opts.includes('Camping') && opts.at(-1) === '+ New kind', `${tag}: the list has No kind, the kinds and + New kind (${opts.join(' / ')})`);
+      await p.goBack(); await p.waitForTimeout(150);
+      await p.screenshot({ path: `${shots}/${tag}-o19-13-kind-dropdown.png`, fullPage: true });
+      await p.click('[data-trip-action=edit-kind]'); await p.waitForTimeout(150);
+      ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Edit trip kind', `${tag}: Edit Camping opens Edit trip kind`);
+      await p.fill('.form-dialog [data-field=name]', 'Tent camping'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
+      ok((await p.locator('[data-field=trip-kind]').innerText()).includes('Tent camping') && (await text()).includes('Edit Tent camping'), `${tag}: renamed; the page shows it`);
+      await p.click('#undo'); await p.waitForTimeout(100);
+      await choose('trip-kind', '+ New kind'); await p.waitForTimeout(100);
+      ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'New trip kind', `${tag}: + New kind opens New trip kind`);
+      await p.goBack(); await p.waitForTimeout(150);
+    }
     // Weather (her go 2026-12-21 9:57 AM): items for cold / warm weather; a trip guesses from its dates
     {
       await p.evaluate(() => { commitChange('weather items', d => { d.packItems.push(touch({ id: 'iW', name: 'Swimsuit', sectionId: null, daily: false, who: [], weather: 'warm' }), touch({ id: 'iC', name: 'Snow pants', sectionId: null, daily: false, who: [], weather: 'cold' })); const k = d.tripTypes.find(t => t.id === 'k1'); k.itemIds = [...k.itemIds, 'iW', 'iC']; touch(k); }); openTripSettings('tA', '2026-12-18', 'trip'); }); await p.waitForTimeout(150);
@@ -269,7 +290,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       ok(!(await has('iW')) && await has('iC') && await p.evaluate(() => !packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').weather), `${tag}: back to Cold takes the swimsuit off and brings snow pants (matches the guess, so no pick kept)`);
       await p.screenshot({ path: `${shots}/${tag}-o19-12-weather.png`, fullPage: true });
       await p.evaluate(() => { const ev = appData.events.find(e => e.id === 'tA'); commitChange('fresh', d => { const l = packListDraft(d, 'tA', '2026-12-18').list; l.items = []; l.typeId = null; }); }); await p.waitForTimeout(50);
-      await p.click('[data-trip-kind=k1]'); await p.waitForTimeout(150);
+      await choose('trip-kind', 'Camping');
       ok(await has('iC') && !(await has('iW')), `${tag}: picking the kind on a cold trip leaves the swimsuit off`);
       await p.evaluate(() => openPackItemDialog(appData.packItems.find(i => i.id === 'iW'), null)); await p.waitForTimeout(150);
       ok(await p.locator('.form-dialog [data-weather=warm][aria-pressed=true]').count() === 1 && await p.locator('.form-dialog [data-weather]').count() === 3, `${tag}: the item window has Any / Cold / Warm weather`);
@@ -297,10 +318,10 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     {
       await p.evaluate(() => { showView('today'); openMasterPackList(); }); await p.waitForTimeout(150);
       const all = await p.evaluate(() => appData.packItems.length), k = await p.evaluate(() => { const t = appData.tripTypes[0]; return { id: t.id, name: t.name, n: t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length }; });
-      ok(await p.locator('[data-kind-filter=""][aria-pressed=true]').count() === 1, `${tag}: master list shows All items to start`);
-      await p.click(`[data-kind-filter="${k.id}"]`); await p.waitForTimeout(100);
+      ok((await p.locator('[data-field=kind-filter]').innerText()).includes('All items'), `${tag}: master list shows All items to start (a dropdown)`);
+      await choose('kind-filter', k.name);
       const shown = await p.locator('.form-dialog .pack-fold-items .prep-line').count();
-      ok(shown === k.n && shown < all && await p.locator(`[data-kind-filter="${k.id}"][aria-pressed=true]`).count() === 1, `${tag}: ${k.name} shows only its ${k.n} items, sections open (${shown} of ${all})`);
+      ok(shown === k.n && shown < all && (await p.locator('[data-field=kind-filter]').innerText()).includes(k.name), `${tag}: ${k.name} shows only its ${k.n} items, sections open (${shown} of ${all})`);
       await p.screenshot({ path: `${shots}/${tag}-o19-11-master-kind-filter.png` });
       await p.click('.form-dialog .cal-head-add >> nth=0'); await p.waitForTimeout(150);
       await p.fill('.form-dialog [data-field=names]', 'Camp stove'); await p.click('.form-dialog[aria-label="Add items"] [data-dialog-act=save]'); await p.waitForTimeout(200);
@@ -329,8 +350,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
         const u = await p.evaluate(([id]) => ({ items: appData.packItems.length, notes: (appData.tripTypes.find(t => t.id === id).notes || []).length }), [k.id]);
         ok(u.items === prep.items && u.notes === prep.notes, `${tag}: one Undo takes the whole paste back`);
       }
-      await p.click('[data-kind-filter=""]'); await p.waitForTimeout(100);
-      ok(await p.locator('[data-kind-filter=""][aria-pressed=true]').count() === 1 && await p.locator('.form-dialog .pack-fold').count() > await p.locator('.form-dialog .pack-fold-items').count(), `${tag}: All items shows every section again, folded except the one added to`);
+      await choose('kind-filter', 'All items');
+      ok((await p.locator('[data-field=kind-filter]').innerText()).includes('All items') && await p.locator('.form-dialog .pack-fold').count() > await p.locator('.form-dialog .pack-fold-items').count(), `${tag}: All items shows every section again, folded except the one added to`);
       await p.goBack(); await p.waitForTimeout(150);
     }
     // Pack on Today opens the trip page
