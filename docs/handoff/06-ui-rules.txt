@@ -72,3 +72,4 @@ RULES
 62. Tick boxes mean done (ticking off, packing). Choosing what is on a list (setup) uses on/off switches, never tick boxes. Source: her note 2026-12-21 8:32 AM on Trip settings > Packing, O19.
 63. Folding cards on a list page (Tasks sections, like Meal Groups): opening one closes any other that is open. Page-level add/edit sit as + and pencil icons beside the title, not behind a ⋯ menu. (Her note 2026-12-21.)
 63. In a list she edits, tap the row's name to edit it: no pencil per row. Saving a one-time change to a master list is the green master list button on that row (Meal Rotation's Edit groceries), not a tick box inside the edit window. Source: her note 2026-12-21 9:09 AM, O19 Packing tab.
+64. Folding sections inside a window never change the window's size: it keeps the height it opened with. (Her note 2026-12-21, both apps.)

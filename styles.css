@@ -727,6 +727,7 @@ body.full-page-view #bottomNav{display:none}
    (styles.css), without the radio circles (her ask 2026-12-21); headings and rows as Meal Rotation v905 .bulk-group-section-head / .group-edit-pick. */
 .group-pick-add{position:absolute;top:12px;right:12px;width:44px;height:44px;color:#333}
 .form-dialog-panel:has(.group-pick-add)>.form-dialog-title{padding-right:44px}
+.form-dialog-panel:has(.group-pick-add)>.form-dialog-body{flex:1 1 auto}
 .group-pick-kind{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:6px 2px;margin:0;border:0;border-bottom:1px solid #e5e8eb;background:transparent;font:inherit;font-size:calc(13px * var(--text-factor,1));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:inherit;text-align:left;cursor:pointer}
 .group-pick-kind svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .group-pick-kind[aria-expanded=true] svg{transform:rotate(180deg)}

@@ -109,8 +109,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('.bucket-card[data-bucket=monthly] [data-action=toggle-group]');
     ok(await p.locator('.group-card.open').count() === 0, `${T}: tapping the open section closes it`);
     await pencil();
-    ok(await p.textContent('.form-dialog-title') === 'Edit which group?' && (await p.locator('.group-pick-kind span').allTextContents()).join('|') === 'Weekly groups|One-time groups' && await p.locator('.group-pick-row').count() === 9 && await p.locator('.form-dialog input[type=radio]').count() === 0, `${T}: Edit which group? lists every group under Weekly / One-time headings, no radio circles`);
-    await p.click('[data-kind-toggle=weekly]'); ok(await p.locator('.group-pick-row').count() === 1 && await p.getAttribute('[data-kind-toggle=weekly]', 'aria-expanded') === 'false', `${T}: a heading folds its groups`);
+    ok(await p.textContent('.form-dialog-title') === 'Edit groups' && (await p.textContent('.form-dialog .field-hint')) === 'Tap on a group to edit it.' && (await p.locator('.group-pick-kind span').allTextContents()).join('|') === 'Weekly groups|One-time groups' && await p.locator('.group-pick-row').count() === 9 && await p.locator('.form-dialog input[type=radio]').count() === 0, `${T}: Edit which group? lists every group under Weekly / One-time headings, no radio circles`);
+    const tall = async () => Math.round((await p.locator('.form-dialog-panel').boundingBox()).height);
+    const h0 = await tall();
+    await p.click('[data-kind-toggle=weekly]'); ok(await p.locator('.group-pick-row').count() === 1 && await p.getAttribute('[data-kind-toggle=weekly]', 'aria-expanded') === 'false' && await tall() === h0, `${T}: a heading folds its groups and the window keeps its height (${h0})`);
     await p.click('[data-kind-toggle=weekly]'); ok(await p.locator('.group-pick-row').count() === 9, `${T}: and unfolds them`);
     await p.click('.group-pick-add'); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 1 && await p.textContent('.form-dialog-title') === 'New group', `${T}: + in the window opens New group`);

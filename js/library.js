@@ -90,28 +90,29 @@ function bucketCard(key, label, isOpen, tasks) {
 }
 // Every group as a plain line ('Kitchen · 5 tasks'), a tap opens Edit group; + on the heading adds one.
 // Opened by the pencil beside the + at the top of Tasks (her ask 2026-12-21: pencil and + like Meal Groups, no ⋯ menu).
-// 'Edit which group?' (her ask 2026-12-21, the same as Meal Rotation v905's Meal Groups pencil): a + at the top right adds
+// 'Edit groups' (was 'Edit which group?'; her ask 2026-12-21, the same as Meal Rotation v905's Meal Groups pencil): a + at the top right adds
 // a group, Weekly / One-time headings fold with a chevron, and tapping a name opens Edit group.
 const closedGroupKinds = new Set();   // which headings in the list are folded (screen state)
 function openGroupsList() {
-  let host = null;
+  let host = null; closedGroupKinds.clear();   // opens unfolded, so the height it keeps fits every group
   const draw = () => {
     if (!host) return;
     const parts = [['weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)], ['other', 'One-time groups', appData.groups.filter(g => !isWeeklyGroup(g))]].filter(x => x[2].length);
-    host.innerHTML = parts.map(([k, label, list]) => { const open = !closedGroupKinds.has(k);
+    host.innerHTML = '<p class="field-hint">Tap on a group to edit it.</p>' + parts.map(([k, label, list]) => { const open = !closedGroupKinds.has(k);
       return `<button type="button" class="group-pick-kind" data-kind-toggle="${k}" aria-expanded="${open}"><span>${label}</span>${icon('chevronDown')}</button>`
         + (open ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(g.name)}</button>`).join('')}</div>` : ''); }).join('')
-      || '<p class="section-empty">No groups yet.</p>';
+      + (parts.length ? '' : '<p class="section-empty">No groups yet. Tap + to add one.</p>');
   };
   const dialog = openFormDialog({
-    title: 'Edit which group?', noSave: true, refresh: draw,
+    title: 'Edit groups', noSave: true, refresh: draw,
     build: body => {
       host = body; draw();
       const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New group'; add.setAttribute('aria-label', 'New group'); add.innerHTML = icon('plus');
       body.closest('.form-dialog-panel').append(add);
       body.closest('.form-dialog-panel').addEventListener('click', e => {
         const row = e.target.closest('[data-group-row]'), kind = e.target.closest('[data-kind-toggle]');
-        if (kind) { const k = kind.dataset.kindToggle; closedGroupKinds.has(k) ? closedGroupKinds.delete(k) : closedGroupKinds.add(k); draw(); return; }
+        // Folding keeps the window's height (her ask 2026-12-21: the screen must not change size).
+        if (kind) { const panel = body.closest('.form-dialog-panel'); panel.style.minHeight = `${panel.offsetHeight}px`; const k = kind.dataset.kindToggle; closedGroupKinds.has(k) ? closedGroupKinds.delete(k) : closedGroupKinds.add(k); draw(); return; }
         if (row) { const g = findGroup(row.dataset.groupRow); dialog.close(); afterDialogClosed(() => openGroupDialog(g)); }
         else if (e.target.closest('.group-pick-add')) { dialog.close(); afterDialogClosed(() => openGroupDialog()); }
       });
