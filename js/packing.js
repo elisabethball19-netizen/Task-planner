@@ -569,7 +569,7 @@ function openMasterPackList(after = null) {
     body.innerHTML = `${appData.packItems.length ? '' : '<p class="field-hint" data-master-tip>Add everything you might take on any trip. For each trip you’ll pick from this list.</p>'}
       <div class="field">${sectionHead('Family')}<div class="prep-lines"><button type="button" class="prep-line" data-action="people">${escapeHtml(people.length ? people.map(p => p.name).join(', ') : 'Add your family')}</button></div></div>
       ${appData.tripTypes.length ? `<div class="field">${sectionHead('Show')}<div class="quick-choices pack-kind-filter">${[{ id: '', name: 'All items' }, ...appData.tripTypes].map(t => `<button type="button" class="week-nudge" data-kind-filter="${t.id}" aria-pressed="${(kindFilter || '') === t.id}">${escapeHtml(t.name)}</button>`).join('')}</div>
-        ${kf ? `<p class="field-hint">${escapeHtml(`${appData.packItems.filter(i => kf.has(i.id)).length} items on ${appData.tripTypes.find(t => t.id === kindFilter).name} trips. New items you add here join ${appData.tripTypes.find(t => t.id === kindFilter).name} too.`)}</p>` : ''}</div>` : ''}
+        ${kf ? `<p class="field-hint">${escapeHtml(`${appData.packItems.filter(i => kf.has(i.id)).length} items on ${appData.tripTypes.find(t => t.id === kindFilter).name} trips. Items you add or paste here join ${appData.tripTypes.find(t => t.id === kindFilter).name} and its coming trips too.`)}</p>` : ''}</div>` : ''}
       ${sections.map(s => block(s.id, s.name)).join('')}${other.length ? block(null, 'Other') : ''}
       ${kf && !appData.packItems.some(i => kf.has(i.id)) ? '<p class="cal-none">No items on this kind yet.</p>' : ''}
       <button type="button" class="add-part" data-action="add-section">${icon('plus')}<span>Add a section</span></button>
@@ -728,20 +728,21 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       if (!item) {
         const names = (draft.names || '').split('\n').map(s => s.trim()).filter(Boolean);
         if (!names.length) throw Error('Type at least one item.');
-        let added = 0, updated = 0; prepAdded = 0;
+        let added = 0, updated = 0, notesAdded = 0, joined = 0, kindName = ''; prepAdded = 0;
         // A pasted list can carry its own sections: a line '## Clothes' (or 'Clothes:') puts the lines under it in
         // that section, made if it isn't there yet (her Google Tasks import, 2026-12-19).
         const ok = commitChange('Add to master packing list', d => {
           ensurePackSetup(d); const before = d.packItems.length, fresh = new Set();
-          let sec = draft.sectionId, batch = [], prep = false;
+          let sec = draft.sectionId, batch = [], prep = false, notes = false, kindIds = new Set(), noteAdd = [];
           // A line can end in who it's for (v72, her ask 2026-12-19 22:24): '[everyone]', '[shared]' or '[Name, Name]'.
           // It also updates an item already on the list, so pasting the same list again sets who for her imported items.
           const flush = () => {
             if (!batch.length) return;
             if (prep) addTripPrep(d, batch.map(b => b.name));
+            else if (notes) noteAdd.push(...batch.map(b => b.line));
             else {
               const had = new Set(d.packItems.map(i => i.id));
-              addPackItems(d, batch.map(b => b.name), sec).forEach(id => { if (!had.has(id)) fresh.add(id); });
+              addPackItems(d, batch.map(b => b.name), sec).forEach(id => { kindIds.add(id); if (!had.has(id)) fresh.add(id); });
               for (const b of batch) {
                 const it = b.who && findPackItemByName(d, b.name), who = it && packTagWho(d, b.who);
                 if (who && JSON.stringify(who) !== JSON.stringify(it.who)) { touch(Object.assign(it, { who })); if (!fresh.has(it.id)) updated++; }
@@ -751,23 +752,43 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
           };
           for (const line of names) {
             const head = line.match(/^#+\s*(.+)$/) || line.match(/^([^:\[]{1,40}):$/);
-            if (!head) { const m = line.replace(/^[-*•]\s+/, '').match(/^(.*?)\s*(?:\[([^\]]*)\])?\s*$/); if (m[1]) batch.push({ name: m[1], who: m[2] ?? null }); continue; }
+            if (!head) { const m = line.replace(/^[-*•]\s+/, '').match(/^(.*?)\s*(?:\[([^\]]*)\])?\s*$/); if (m[1]) batch.push({ name: m[1], who: m[2] ?? null, line: line.replace(/^[-*•]\s+/, '') }); continue; }
             flush();
             const name = head[1].trim(), found = d.packSections.find(x => packNameKey(x.name) === packNameKey(name));
             // '## Before each trip' lines go on the trip prep list instead (her yes 2026-12-19 22:12).
             prep = /^before (each|every) trip$|^before you leave$/i.test(name);
-            if (prep) continue;
+            // '## Notes' lines become notes for the kind the master list shows (her camping sheet, 2026-12-21).
+            notes = /^notes?( for next time)?$/i.test(name);
+            if (prep || notes) continue;
             if (packNameKey(name) === 'other') sec = null;
             else if (found) sec = found.id;
             else { const made = touch({ id: newId(), name }); d.packSections.push(made); sec = made.id; }
           }
           flush(); added = d.packItems.length - before;
-          // Added while the master list shows one trip kind: the new items join that kind.
-          const k = addKind && d.tripTypes.find(t => t.id === addKind); if (k && fresh.size) touch(Object.assign(k, { itemIds: [...new Set([...k.itemIds, ...fresh])] }));
+          // Added while the master list shows one trip kind: the items join that kind, also ones already on the master
+          // list (a pasted camping list names many), and the coming trips of that kind get them too, so a trip that is
+          // still setting the kind's items doesn't drop them again (her camping sheet, 2026-12-21).
+          const k = addKind && d.tripTypes.find(t => t.id === addKind);
+          if (noteAdd.length && !k) throw Error('Pick a trip kind under Show first, so the notes have a kind to go with.');
+          if (k && (kindIds.size || noteAdd.length)) {
+            const gained = [...kindIds].filter(id => !k.itemIds.includes(id));
+            Object.assign(k, { itemIds: [...k.itemIds, ...gained] }); joined = gained.filter(id => !fresh.has(id)).length; kindName = k.name;
+            if (noteAdd.length) { const have = new Set((k.notes || []).map(n => packNameKey(n.text))); k.notes = [...(k.notes || []).map(n => ({ ...n })), ...noteAdd.filter(t => !have.has(packNameKey(t))).map(text => ({ id: newId(), text, date: null, used: null }))]; notesAdded = k.notes.length - have.size; }
+            touch(k);
+            const today = todayString();
+            if (gained.length) for (const e of d.events || []) {
+              if (e.kind !== 'trip' || !e.packing) continue;
+              const keys = Object.keys(e.packing).filter(s => e.packing[s]?.typeId === k.id && addDays(s, Math.max(1, tripDays(e)) - 1) >= today);
+              if (!keys.length) continue;
+              e.packing = { ...e.packing };
+              for (const s of keys) { const l = { ...e.packing[s], items: [...e.packing[s].items] }; addToTripList(d, l, gained); e.packing[s] = l; packAfter(d, e, s, l); }
+              touch(e);
+            }
+          }
         });
         if (ok && prepAdded) { const n = prepAdded; prepAdded = 0; after?.(); afterDialogClosed(() => showUndoToast(`${added === 1 ? '1 item' : `${added} items`} and ${n === 1 ? '1 prep task' : `${n} prep tasks`} added`)); return true; }
         if (!ok) return false;
-        const msg = [added || !updated ? (added === 1 ? '1 item added' : `${added} items added`) : '', updated ? `${updated === 1 ? '1 item' : `${updated} items`} updated` : ''].filter(Boolean).join(', ');
+        const msg = [added || !(updated || joined || notesAdded) ? (added === 1 ? '1 item added' : `${added} items added`) : '', updated ? `${updated === 1 ? '1 item' : `${updated} items`} updated` : '', joined ? `${joined === 1 ? '1 item' : `${joined} items`} already on your list added to ${kindName}` : '', notesAdded ? `${notesAdded === 1 ? '1 note' : `${notesAdded} notes`} added` : ''].filter(Boolean).join(', ');
         after?.(); afterDialogClosed(() => showUndoToast(msg)); return true;
       }
       const name = (draft.name ?? item.name).trim();
