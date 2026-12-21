@@ -100,7 +100,7 @@ function openGroupsList() {
     const parts = [['weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)], ['other', 'One-time groups', appData.groups.filter(g => !isWeeklyGroup(g))]].filter(x => x[2].length);
     host.innerHTML = '<p class="field-hint">Tap on a group to edit it.</p>' + parts.map(([k, label, list]) => { const open = !closedGroupKinds.has(k);
       return `<button type="button" class="group-pick-kind" data-kind-toggle="${k}" aria-expanded="${open}"><span>${label}</span>${icon('chevronDown')}</button>`
-        + (open ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(g.name)}</button>`).join('')}</div>` : ''); }).join('')
+        + (open ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(`${g.name} (${groupTasks(appData, g.id).length})`)}</button>`).join('')}</div>` : ''); }).join('')
       + (parts.length ? '' : '<p class="section-empty">No groups yet. Tap + to add one.</p>');
   };
   const dialog = openFormDialog({

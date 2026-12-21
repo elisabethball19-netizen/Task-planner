@@ -122,7 +122,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(!(await p.isVisible('.form-dialog')) && (await count()).g === 10, `${T}: new group saved`);
     const gid = await p.evaluate(n => appData.groups.find(g => g.name === n).id, LONG), grow = `.form-dialog [data-group-row="${gid}"]`;
     await pencil();
-    ok(await p.textContent(grow) === LONG, `${T}: the new group is in the list`);
+    ok(await p.textContent(grow) === `${LONG} (0)` && (await p.locator('.group-pick-row').first().textContent()) === `Kitchen (${await p.evaluate(() => groupTasks(appData, appData.groups[0].id).length)})`, `${T}: the new group is in the list; each name shows its task count`);
     await p.screenshot({ path: `${shots}/${T}-o3-long-group-360.png` });
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: long group name does not scroll sideways`);
     // Tap a name: the list closes and Edit group opens; Cancel and Back leave things alone
