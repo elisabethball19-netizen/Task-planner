@@ -16,6 +16,9 @@ const TOP_ACTIONS = [
   { id: 'help', label: 'Help' }
 ];
 let currentView = 'today', viewParams = null;
+// Her ask 2026-12-21: on the Trips pages the suitcase turns into a house that goes back to the screen she left.
+// pageDepth = how many history steps deep in the full pages she is; returnView = the screen before them.
+let pageDepth = 0, returnView = 'today';
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -27,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v107';
+const APP_VERSION = 'v108';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -108,7 +111,7 @@ function openMasterList(list) {
 // Opening settings is a history step, so Android Back closes it (like a dialog).
 function openSettings() {
   if (settingsOpen()) return;
-  history.pushState({ taskPlannerView: currentView, settings: true }, '');
+  history.pushState({ taskPlannerView: currentView, params: viewParams, pageDepth, returnView, settings: true }, '');
   setSettingsShown(true);
 }
 function closeSettings() {
@@ -116,8 +119,19 @@ function closeSettings() {
   if (history.state?.settings) history.back(); else setSettingsShown(false);
 }
 
+function leaveTripPages() {
+  const extra = history.state?.settings ? 1 : 0; if (extra) setSettingsShown(false);
+  if (pageDepth > 0 && history.state?.pageDepth === pageDepth) history.go(-(pageDepth + extra));
+  else showView(returnView || 'today', { replace: true });
+}
 function renderNav() {
-  document.body.classList.toggle('full-page-view', !!VIEWS.find(v => v.id === currentView)?.page);
+  const onPage = !!VIEWS.find(v => v.id === currentView)?.page;
+  document.body.classList.toggle('full-page-view', onPage);
+  const pk = document.getElementById('packing');
+  if (pk && pk.dataset.home !== String(onPage)) {
+    pk.dataset.home = String(onPage); const label = onPage ? 'Back to tasks' : 'Trips';
+    pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'today' : 'suitcase');
+  }
   document.getElementById('bottomNav').innerHTML = VIEWS.filter(v => !v.page).map(v =>
     `<button type="button" class="nav-btn${v.id === currentView ? ' current-view' : ''}" data-view="${v.id}" aria-label="${v.nav}"${v.id === currentView ? ' aria-current="page"' : ''}>${icon(v.icon)}<span>${v.nav}</span></button>`
   ).join('');
@@ -151,12 +165,18 @@ function renderView() {
 
 function showView(id, { push = true, params, replace = false } = {}) {
   if (!VIEWS.some(v => v.id === id)) id = 'today';
-  if (push && settingsOpen()) { setSettingsShown(false); history.replaceState({ taskPlannerView: currentView, params: viewParams }, ''); }
+  if (push && settingsOpen()) { setSettingsShown(false); history.replaceState({ taskPlannerView: currentView, params: viewParams, pageDepth, returnView }, ''); }
+  const prevView = currentView;
   const changed = id !== currentView || (params !== undefined && JSON.stringify(params) !== JSON.stringify(viewParams));
   currentView = id;
   if (params !== undefined) viewParams = params; else if (!VIEWS.find(v => v.id === id)?.page) viewParams = null;
   // Each screen change is a history step, so Android Back returns to the previous screen.
-  if (push && changed) history[replace ? 'replaceState' : 'pushState']({ taskPlannerView: id, params: viewParams }, '');
+  const isPage = !!VIEWS.find(v => v.id === id)?.page;
+  if (push && changed) {
+    if (!isPage) pageDepth = 0;
+    else if (!replace) { if (!pageDepth) returnView = prevView; pageDepth++; }
+    history[replace ? 'replaceState' : 'pushState']({ taskPlannerView: id, params: viewParams, pageDepth, returnView }, '');
+  }
   renderNav();
   renderView();
   if (changed) window.scrollTo(0, 0);
@@ -179,7 +199,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();
   else if (button.id === 'redo') redoChange();
-  else if (button.id === 'packing') openTripsPage();
+  else if (button.id === 'packing') { if (VIEWS.find(v => v.id === currentView)?.page) leaveTripPages(); else openTripsPage(); }
   else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
   else if (button.id === 'settingsDone' || button.id === 'settingsCancel') closeSettings();
   else if (button.id === 'saveBackup') saveBackup();
@@ -204,6 +224,7 @@ document.getElementById('topActions').addEventListener('change', event => {
 });
 window.addEventListener('popstate', event => {
   setSettingsShown(!!event.state?.settings);
+  pageDepth = event.state?.pageDepth || 0; returnView = event.state?.returnView || 'today';
   showView(event.state?.taskPlannerView || 'today', { push: false, params: event.state?.params ?? null });
 });
 onDataChange(() => { updateTopActions(); renderView(); });

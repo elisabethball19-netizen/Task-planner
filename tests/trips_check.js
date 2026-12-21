@@ -210,6 +210,22 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.goBack(); await p.waitForTimeout(150);
     ok((await view())[0] === 'trips', `${tag}: Back goes to Trips`);
 
+    // Her ask 2026-12-21: on the Trips pages the suitcase is a house that goes back to the screen she left
+    await p.evaluate(() => showView('week')); await p.waitForTimeout(100);
+    ok(await p.getAttribute('#packing', 'aria-label') === 'Trips', `${tag}: suitcase on This Week`);
+    await p.click('#packing'); await p.waitForTimeout(150);
+    await p.screenshot({ path: `${shots}/${tag}-o19-8-house.png`, clip: { x: 0, y: 0, width: 360, height: 200 } });
+    ok(await p.getAttribute('#packing', 'aria-label') === 'Back to tasks', `${tag}: it reads Back to tasks on the Trips page`);
+    await p.click('.trip-card >> nth=0'); await p.waitForTimeout(150);
+    await p.click('[data-trip-action=settings]').catch(() => {}); await p.waitForTimeout(150);
+    const deep = (await view())[0];
+    await p.click('#packing'); await p.waitForTimeout(250);
+    ok((await view())[0] === 'week' && await p.getAttribute('#packing', 'aria-label') === 'Trips', `${tag}: the house goes straight back to This Week from ${deep}, suitcase back`);
+    ok(await p.evaluate(() => history.state?.taskPlannerView === 'week' && !history.state?.pageDepth), `${tag}: it went back through history (the trip pages are behind her, not stacked on top)`);
+    await p.evaluate(() => showView('trips')); await p.waitForTimeout(100);
+    await p.click('#settings'); await p.waitForTimeout(100); await p.click('#packing'); await p.waitForTimeout(250);
+    ok(!['trips','trip','tripSettings'].includes((await view())[0]) && !(await p.evaluate(() => settingsOpen())), `${tag}: house works with Settings open (${(await view())[0]})`);
+
     // Pack on Today opens the trip page
     await p.evaluate(() => showView('today')); await p.waitForTimeout(100);
     const pack = p.locator('[data-action=open-packing]');
