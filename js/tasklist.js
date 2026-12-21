@@ -385,10 +385,10 @@ function handleTaskListInput(event) {
    corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It goes in an Other group
    (one-time tasks); "One-time tasks" is made the first time if there is none. A date in this week puts it on that
    day's card; a later date is planned when that week comes (task.dueDate). */
-function openQuickAdd() {
+function openQuickAdd(preset = {}) {
   const today = todayString(), others = appData.groups.filter(g => !isWeeklyGroup(g)), weekly = appData.groups.filter(isWeeklyGroup);
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
-  const draft = { when: 'today', date: today, groupId: others[0]?.id || null, mode: 'task' };
+  const draft = { when: 'today', date: today, groupId: others[0]?.id || null, mode: preset.mode === 'pack' ? 'pack' : 'task' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   const trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
@@ -397,23 +397,24 @@ function openQuickAdd() {
   const dialog = openFormDialog({
     title: 'Quick add', saveLabel: 'Add task',
     build: body => {
+      body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
       const draw = () => {
-        const name = body.querySelector('[data-field=name]')?.value ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? String(DEFAULT_MINUTES);
+        const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? String(Number.isInteger(preset.minutes) && preset.minutes > 0 ? preset.minutes : DEFAULT_MINUTES);
         // Task / Packing list as folder tabs like the Tasks page (her ask 2026-12-20); only while a trip is coming up.
-        const modes = trips.length ? `<div class="library-tabs" role="tablist">${[['task', 'Task'], ['pack', 'Packing list']].map(([k, t]) => `<button type="button" class="library-tab" role="tab" data-mode="${k}" aria-selected="${draft.mode === k}">${t}</button>`).join('')}</div>` : '';
+        const modes = trips.length ? quickAddTabs(draft.mode) : '';
         if (draft.mode === 'pack') {
           const known = findPackItemByName(appData, name);
-          body.innerHTML = modes + `<input type="text" class="field-input" data-field="name" aria-label="What to pack" placeholder="What to pack, like Bug spray" value="${escapeHtml(name)}">
+          body.innerHTML = modes + `<label class="field"><span class="field-label">Item</span><input type="text" class="field-input" data-field="name" aria-label="What to pack" placeholder="What to pack, like Bug spray" value="${escapeHtml(name)}"></label>
             ${trips.length === 1 ? `<p class="field-hint">${escapeHtml(`For ${trips[0].event.name}, ${eventDateText(trips[0].start)}`)}</p>` : `<div class="field"><span class="field-label">Which trip?</span><div class="quick-choices">${trips.map(x => `<button type="button" class="week-nudge" data-trip="${x.event.id}|${x.start}" aria-pressed="${draft.trip.event.id === x.event.id && draft.trip.start === x.start}">${escapeHtml(`${x.event.name} · ${eventDateText(x.start)}`)}</button>`).join('')}</div></div>`}
             <div class="field" data-pack-section${known ? ' hidden' : ''}><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
           return;
         }
         const groups = others, groupId = draft.groupId;
-        body.innerHTML = modes + `<input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="What needs doing?" value="${escapeHtml(name)}">
-          <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="repeat"><span>Repeats</span></label>
+        body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
+          ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="choice-list" role="radiogroup" aria-label="When">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', whenText()], ['none', 'No date']].map(([k, t]) =>
             `<label class="choice-option"><input type="radio" name="quick-when" data-when="${k}" value="${k}"${draft.when === k ? ' checked' : ''}><span>${escapeHtml(t)}</span></label>`).join('')}</div></div>
-          <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
+          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
           ${groups.length > 1 ? `<div class="field"><span class="field-label">Group</span>${pickerButton('group', groupId, findGroup(groupId)?.name || '', 'Group')}</div>` : ''}`;
       };
       body.addEventListener('input', e => {
@@ -425,7 +426,7 @@ function openQuickAdd() {
         if (rp) {
           const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
           const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}) };
-          dialog.close(); afterDialogClosed(() => openTaskDialog(null, weekly[0]?.id || null, preset)); return;
+          dialog.close(); afterDialogClosed(() => openTaskDialog(null, weekly[0]?.id || null, preset, { trips: trips.length > 0 })); return;
         }
         const w = e.target.closest('[data-when]'), g = e.target.closest('[data-field=group]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
         // The window keeps its height when switching tabs (her note 2026-12-20: no jumping smaller).
