@@ -198,7 +198,8 @@ function dismissibleTip(host, el, id) {
       // v87 (her note 2026-12-20 4:30 PM, like Meal Rotation's Rename meal): a whole window sits centred in the space above the
       // keyboard, not on it; the windows below it hide their own check / X so they can't show around it
       overlay.classList.toggle('keyboard-under', keyboard && overlay !== top);
-      if (keyboard) {
+      // v90 (her note 2026-12-20 4:51 PM): only the top window fits itself above the keyboard; the ones below keep their size
+      if (keyboard && overlay === top) {
         const pad = withBar ? BAR : 8; // with the bar, the window runs right down to it (her note 2026-12-20: no gap, nothing cut off)
         Object.assign(overlay.style, { top: vv.offsetTop + 'px', bottom: 'auto', height: vv.height + 'px', paddingTop: '8px', paddingBottom: pad + 'px' });
         if (panel) panel.style.maxHeight = (vv.height - 8 - pad) + 'px';
@@ -213,4 +214,9 @@ function dismissibleTip(host, el, id) {
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
   document.addEventListener('focusin', () => setTimeout(fit, 300));
   new MutationObserver(() => { if (!bar.hidden) fit(); }).observe(document.body, { childList: true }); // a window opened or closed with the keyboard up
+  /* v90 (her note 2026-12-20 4:51 PM): Chrome's password / card / address strip over the keyboard. Its boxes are never a
+     sign-in or an address, so every text and number box in the app says so (autocomplete off), as Meal Rotation's search does. */
+  const noAutofill = root => root.querySelectorAll?.('input:not([type=checkbox]):not([type=radio]):not([autocomplete]),textarea:not([autocomplete])').forEach(el => el.setAttribute('autocomplete', 'off'));
+  noAutofill(document);
+  new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('input,textarea') && !n.hasAttribute('autocomplete') && !/^(checkbox|radio)$/.test(n.type)) n.setAttribute('autocomplete', 'off'); noAutofill(n); } }).observe(document.body, { childList: true, subtree: true });
 })();

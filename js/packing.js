@@ -487,14 +487,16 @@ function openMasterPackList(after = null) {
     const line = i => `<button type="button" class="prep-line" data-item-id="${i.id}">${escapeHtml([i.name, itemNote(appData, i)].filter(Boolean).join(' · '))}</button>`;
     /* S40 (her note 2026-12-20 2:28 PM): sections fold like Meal Rotation's Master grocery list categories (grocery.js
        catHeader: a right arrow that turns down, the name over a count, a divider; all start closed). + adds to the
-       section and opens it; Edit section (rename, delete) sits at the end of an open section. */
+       section and opens it; an open section's header shows a pencil (rename, delete) before the + (her ask 2026-12-20 4:43 PM, like
+       Meal Rotation's Master grocery list, S230). */
     const block = (id, name) => {
       const key = id || 'other', open = openSecs.has(key), items = bySection(id), n = items.length, label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
       return `<div class="pack-fold" data-fold-key="${key}"><div class="pack-fold-head" aria-expanded="${open}">
         <button type="button" class="pack-fold-chevbtn" data-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
         <button type="button" class="pack-fold-toggle" data-fold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${n === 1 ? '1 item' : n ? `${n} items` : 'No items yet'}</span></button>
+        ${open && id ? `<button type="button" class="iconbtn pack-section-edit" data-section-id="${id}" title="Rename ${escapeHtml(name)}" aria-label="Rename ${escapeHtml(name)}">${icon('edit')}</button>` : ''}
         <button type="button" class="iconbtn cal-head-add" data-action="add-item" data-section="${id || ''}" title="Add to ${escapeHtml(name)}" aria-label="Add to ${escapeHtml(name)}">${icon('plus')}</button></div>
-        ${open ? `<div class="prep-lines pack-fold-items">${items.map(line).join('')}${id ? `<button type="button" class="text-link pack-section-edit" data-section-id="${id}" aria-label="Edit section ${escapeHtml(name)}">Edit section</button>` : ''}</div>` : ''}</div>`;
+        ${open ? `<div class="prep-lines pack-fold-items">${items.map(line).join('')}</div>` : ''}</div>`;
     };
     const other = bySection(null);
     const people = peopleList(appData);
