@@ -110,7 +110,7 @@ function taskListRow(task, today) {
     weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="done-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
-    <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title">${safe}${displaySetting('showMinutes') ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
+    <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title">${safe}${displaySetting('showMinutes') ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
 }
 function refreshSelectLine() {
   const line = document.querySelector('.tl-select-line'); if (!line) return;

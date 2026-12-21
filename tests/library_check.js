@@ -316,6 +316,19 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.reload(); ok(await p.evaluate(() => JSON.stringify(appData)) === snapshot, `${T}: library survives reload`);
     const roundTrip = await p.evaluate(() => { const text = JSON.stringify(makeBackup()); return JSON.stringify(readBackupText(text)) === JSON.stringify(appData); });
     ok(roundTrip, `${T}: backup round trip keeps the library exactly`);
+    // Weekday pills (her go 2026-12-21): days still ahead this week the task is planned on and not done
+    await p.click('#bottomNav [data-view=week]'); await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=groups]').catch(() => {});
+    const pill = await p.evaluate(() => {
+      const ti = daysBetween(appData.week.weekStart, localDateString());
+      const e = appData.week.entries.find(x => !x.done && !x.skipped && x.day >= ti && !isEveryDayTask(appData.tasks.find(t => t.id === x.taskId)));
+      if (!e) return 'no entry';
+      const t = appData.tasks.find(x => x.id === e.taskId), want = e.day === ti ? 'Today' : WEEKDAYS[weekdayOf(addDays(appData.week.weekStart, e.day))].slice(0, 3);
+      const before = plannedDays(t).length, html = dayPills(t);
+      e.done = true; const after = plannedDays(t).length - before; e.done = false;
+      const daily = appData.tasks.filter(isEveryDayTask).every(x => dayPills(x) === '');
+      return html.includes(`>${want}</span>`) && after === -1 && daily ? 'ok' : `${html} ${after} ${daily}`;
+    });
+    ok(pill === 'ok', `${T}: a planned task shows its day pill, a done one drops it, Every day tasks have none (${pill})`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();
   }

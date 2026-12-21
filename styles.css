@@ -712,3 +712,6 @@ body.full-page-view #bottomNav{display:none}
 .trip-prep-master{flex:none;color:#3c4850}
 .trip-prep-master svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .trip-master-note{margin:4px 0 6px;color:#3f6a52}
+/* Weekday pills on Tasks rows: Meal Rotation's .group-day-abbr (styles.css v579/v601), day colour from --day-N. */
+.task-day-pills{display:inline-flex;flex-wrap:wrap;gap:3px;vertical-align:1px}
+.task-day-pill{display:inline-block;padding:0 .4em;border-radius:.6em;color:#2b3340;font-size:calc(12px * var(--text-factor,1));line-height:1.45;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);white-space:nowrap}
