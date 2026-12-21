@@ -264,6 +264,22 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('#settings'); await p.waitForTimeout(100); await p.click('#packing'); await p.waitForTimeout(250);
     ok(!['trips','trip','tripSettings'].includes((await view())[0]) && !(await p.evaluate(() => settingsOpen())), `${tag}: house works with Settings open (${(await view())[0]})`);
 
+    // Her ask 2026-12-21 9:29 AM: filter the master packing list by trip kind
+    {
+      await p.evaluate(() => { showView('today'); openMasterPackList(); }); await p.waitForTimeout(150);
+      const all = await p.evaluate(() => appData.packItems.length), k = await p.evaluate(() => { const t = appData.tripTypes[0]; return { id: t.id, name: t.name, n: t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length }; });
+      ok(await p.locator('[data-kind-filter=""][aria-pressed=true]').count() === 1, `${tag}: master list shows All items to start`);
+      await p.click(`[data-kind-filter="${k.id}"]`); await p.waitForTimeout(100);
+      const shown = await p.locator('.form-dialog .pack-fold-items .prep-line').count();
+      ok(shown === k.n && shown < all && await p.locator(`[data-kind-filter="${k.id}"][aria-pressed=true]`).count() === 1, `${tag}: ${k.name} shows only its ${k.n} items, sections open (${shown} of ${all})`);
+      await p.screenshot({ path: `${shots}/${tag}-o19-11-master-kind-filter.png` });
+      await p.click('.form-dialog .cal-head-add >> nth=0'); await p.waitForTimeout(150);
+      await p.fill('.form-dialog [data-field=names]', 'Camp stove'); await p.click('.form-dialog[aria-label="Add items"] [data-dialog-act=save]'); await p.waitForTimeout(200);
+      ok(await p.evaluate(id => { const it = appData.packItems.find(i => i.name === 'Camp stove'); return !!it && appData.tripTypes.find(t => t.id === id).itemIds.includes(it.id); }, k.id), `${tag}: an item added while filtered joins that kind`);
+      await p.click('[data-kind-filter=""]'); await p.waitForTimeout(100);
+      ok(await p.locator('[data-kind-filter=""][aria-pressed=true]').count() === 1 && await p.locator('.form-dialog .pack-fold').count() > await p.locator('.form-dialog .pack-fold-items').count(), `${tag}: All items shows every section again, folded except the one added to`);
+      await p.goBack(); await p.waitForTimeout(150);
+    }
     // Pack on Today opens the trip page
     await p.evaluate(() => showView('today')); await p.waitForTimeout(100);
     const pack = p.locator('[data-action=open-packing]');

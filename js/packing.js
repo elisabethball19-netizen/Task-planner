@@ -543,16 +543,20 @@ function openPackCountDialog(eventId, start, entryId, after) {
 function openMasterPackList(after = null) {
   let body;
   const openSecs = new Set();   // S40: which sections are open while the window is
+  let kindFilter = null;        // her ask 2026-12-21 9:29 AM: show only the items of one trip kind
   const draw = () => {
     const sections = packSections(appData), order = new Map(sections.map((s, i) => [s.id, i]));
-    const bySection = id => appData.packItems.filter(i => (order.has(i.sectionId) ? i.sectionId : null) === id).sort((a, b) => a.name.localeCompare(b.name));
+    if (kindFilter && !appData.tripTypes.some(t => t.id === kindFilter)) kindFilter = null;
+    const kf = kindFilter && new Set(appData.tripTypes.find(t => t.id === kindFilter).itemIds);
+    const bySection = id => appData.packItems.filter(i => (order.has(i.sectionId) ? i.sectionId : null) === id && (!kf || kf.has(i.id))).sort((a, b) => a.name.localeCompare(b.name));
     const line = i => `<button type="button" class="prep-line" data-item-id="${i.id}">${escapeHtml([i.name, itemNote(appData, i)].filter(Boolean).join(' · '))}</button>`;
     /* S40 (her note 2026-12-20 2:28 PM): sections fold like Meal Rotation's Master grocery list categories (grocery.js
        catHeader: a right arrow that turns down, the name over a count, a divider; all start closed). + adds to the
        section and opens it; an open section's header shows a pencil (rename, delete) before the + (her ask 2026-12-20 4:43 PM, like
        Meal Rotation's Master grocery list, S230). */
     const block = (id, name) => {
-      const key = id || 'other', open = openSecs.has(key), items = bySection(id), n = items.length, label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
+      const key = id || 'other', items = bySection(id), n = items.length; if (kf && !n) return '';
+      const open = kf ? !openSecs.has('x:' + key) : openSecs.has(key), label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
       return `<div class="pack-fold" data-fold-key="${key}"><div class="pack-fold-head" aria-expanded="${open}">
         <button type="button" class="pack-fold-chevbtn" data-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
         <button type="button" class="pack-fold-toggle" data-fold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${n === 1 ? '1 item' : n ? `${n} items` : 'No items yet'}</span></button>
@@ -564,7 +568,10 @@ function openMasterPackList(after = null) {
     const people = peopleList(appData);
     body.innerHTML = `${appData.packItems.length ? '' : '<p class="field-hint" data-master-tip>Add everything you might take on any trip. For each trip you’ll pick from this list.</p>'}
       <div class="field">${sectionHead('Family')}<div class="prep-lines"><button type="button" class="prep-line" data-action="people">${escapeHtml(people.length ? people.map(p => p.name).join(', ') : 'Add your family')}</button></div></div>
+      ${appData.tripTypes.length ? `<div class="field">${sectionHead('Show')}<div class="quick-choices pack-kind-filter">${[{ id: '', name: 'All items' }, ...appData.tripTypes].map(t => `<button type="button" class="week-nudge" data-kind-filter="${t.id}" aria-pressed="${(kindFilter || '') === t.id}">${escapeHtml(t.name)}</button>`).join('')}</div>
+        ${kf ? `<p class="field-hint">${escapeHtml(`${appData.packItems.filter(i => kf.has(i.id)).length} items on ${appData.tripTypes.find(t => t.id === kindFilter).name} trips. New items you add here join ${appData.tripTypes.find(t => t.id === kindFilter).name} too.`)}</p>` : ''}</div>` : ''}
       ${sections.map(s => block(s.id, s.name)).join('')}${other.length ? block(null, 'Other') : ''}
+      ${kf && !appData.packItems.some(i => kf.has(i.id)) ? '<p class="cal-none">No items on this kind yet.</p>' : ''}
       <button type="button" class="add-part" data-action="add-section">${icon('plus')}<span>Add a section</span></button>
       <div class="field">${sectionHead('Trip kinds', { action: 'add-kind', label: 'Add a trip kind' })}<div class="prep-lines">${appData.tripTypes.map(t => `<button type="button" class="prep-line" data-kind-id="${t.id}">${escapeHtml(`${t.name} · ${t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length} items`)}</button>`).join('') || '<p class="cal-none">None yet. Pick or add one on a trip’s packing list.</p>'}</div></div>`;
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
@@ -576,11 +583,13 @@ function openMasterPackList(after = null) {
       body = b; b.classList.add('cal-dialog', 'pack-dialog');
       b.addEventListener('click', e => {
         const item = e.target.closest('[data-item-id]'), sec = e.target.closest('[data-section-id]'), kind = e.target.closest('[data-kind-id]'), btn = e.target.closest('[data-action]'), fold = e.target.closest('[data-fold]');
-        if (fold) { const k = fold.dataset.fold; openSecs.has(k) ? openSecs.delete(k) : openSecs.add(k); draw(); }
+        const kb = e.target.closest('[data-kind-filter]');
+        if (kb) { kindFilter = kb.dataset.kindFilter || null; draw(); return; }
+        if (fold) { const k = (kindFilter ? 'x:' : '') + fold.dataset.fold; openSecs.has(k) ? openSecs.delete(k) : openSecs.add(k); draw(); }
         else if (item) openPackItemDialog(appData.packItems.find(i => i.id === item.dataset.itemId), null, redraw);
         else if (sec) openPackSectionDialog(packSections(appData).find(s => s.id === sec.dataset.sectionId), redraw);
         else if (kind) openTripTypeDialog(appData.tripTypes.find(t => t.id === kind.dataset.kindId), redraw);
-        else if (btn?.dataset.action === 'add-item') { openSecs.add(btn.dataset.section || 'other'); draw(); openPackItemDialog(null, btn.dataset.section || null, redraw); }
+        else if (btn?.dataset.action === 'add-item') { openSecs.add(btn.dataset.section || 'other'); openSecs.delete('x:' + (btn.dataset.section || 'other')); draw(); openPackItemDialog(null, btn.dataset.section || null, redraw, null, kindFilter); }
         else if (btn?.dataset.action === 'add-section') openPackSectionDialog(null, redraw);
         else if (btn?.dataset.action === 'add-kind') openTripTypeDialog(null, redraw);
         else if (btn?.dataset.action === 'people') openPeopleDialog(redraw);
@@ -645,7 +654,7 @@ function whoSwitchesHtml(who, date = todayString()) {
 function updateMasterBox(on) { return `<label class="pack-update-master"><input type="checkbox" class="done-check" data-field="to-master"${on ? ' checked' : ''}><span>Update master list</span></label>`; }
 /* trip: { eventId, start, entryId (an item on the trip) or onTrip(over) (the Add window), over } opens the item as this
    trip sees it; saving changes this trip only, unless 'Also save to the master list' is on (her ask 2026-12-20 13:51). */
-function openPackItemDialog(item, sectionId, after = null, trip = null) {
+function openPackItemDialog(item, sectionId, after = null, trip = null, addKind = null) {
   const sections = packSections(appData), people = peopleList(appData), master = item;
   if (trip && item) item = { ...item, ...(trip.over || {}) };
   const draft = { sectionId: item ? item.sectionId : sectionId, daily: itemDaily(item), who: new Set(item ? itemWho(appData, item) : []), toMaster: false,
@@ -753,6 +762,8 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
             else { const made = touch({ id: newId(), name }); d.packSections.push(made); sec = made.id; }
           }
           flush(); added = d.packItems.length - before;
+          // Added while the master list shows one trip kind: the new items join that kind.
+          const k = addKind && d.tripTypes.find(t => t.id === addKind); if (k && fresh.size) touch(Object.assign(k, { itemIds: [...new Set([...k.itemIds, ...fresh])] }));
         });
         if (ok && prepAdded) { const n = prepAdded; prepAdded = 0; after?.(); afterDialogClosed(() => showUndoToast(`${added === 1 ? '1 item' : `${added} items`} and ${n === 1 ? '1 prep task' : `${n} prep tasks`} added`)); return true; }
         if (!ok) return false;

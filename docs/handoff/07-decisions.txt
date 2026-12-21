@@ -102,3 +102,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-21 9:09 AM (her time) Packing tab: tap an item to edit it, no pencils; a trip change goes to the master list by the master list button on the row, not a box in the window (O19, v110). WHY: same as Meal Rotation's Edit groceries.
 2026-12-21 Tasks rows get weekday pills for days the task is still planned this week; none on Every day tasks (S49, v111). WHY: her question, my opinion, her go.
 2026-12-21 9:22 AM (her time) Before you leave jobs follow the same rule: no Update master list box, the row's master list button saves a trip change (O19, v112).
+2026-12-21 9:29 AM (her time) The master packing list can be filtered by trip kind (O19, v113). WHY: her camping list import; she wants to see one kind's items. My choice: items added while filtered join that kind.
