@@ -6,7 +6,7 @@
    The data and the windows they open are the packing ones (js/packing.js) and the plan-ahead ones (js/calendar.js). */
 const TRIP_TABS = [['trip', 'Trip'], ['packing', 'Packing'], ['before', 'Before you leave'], ['notes', 'Notes']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {} };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false };
 
 function tripOf(id) { return appData.events.find(e => e.id === id && e.kind === 'trip') || null; }
 function tripEndOf(event, start) { return addDays(start, spanDays(event)); }
@@ -50,7 +50,7 @@ function openTripSettings(eventId, start = null, tab = 'trip', { replace = false
 }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {} }); }
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false }); }
 const tripTitle = (text, tools = '') => `<div class="page-title-row trip-title-row"><button type="button" class="iconbtn trip-back" data-trip-action="back" title="Back" aria-label="Back">${icon('chevronLeft')}</button><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>`;
 
 /* Trips page: + Add a trip, the trips coming up within a year as cards in their first day's colour (name, dates, how
@@ -102,10 +102,15 @@ function renderTrip(main) {
     const who = tripScreen.bag === 'all' ? '' : tripScreen.bag === 'shared' ? 'Shared things: ' : `${personName(appData, tripScreen.bag)}’s bag: `;
     html += `<p class="trip-summary">${escapeHtml(packed >= all ? (who ? `${who}all packed` : 'All packed') : `${who}${packed} of ${all} packed`)}</p>`;
   } else html += '<p class="empty-note">Nothing in this bag.</p>';
+  // Her ask 2026-12-21 12:19 PM: press and hold packs all of an item at once (Boots · 3 of 3); a closable tip says so.
+  if (rows.some(r => r.need > 1)) html += '<p class="field-hint" data-longpress-tip>Press and hold an item to pack all of it at once.</p>';
   const groups = [];
   for (const r of rows) { const g = groups.at(-1); if (g && g.id === r.sectionId) g.rows.push(r); else groups.push({ id: r.sectionId, rows: [r] }); }
+  /* Her ask 2026-12-21 12:19 PM: opening one section closes the others (like Meal Groups). It starts on the first
+     section with something left to pack. tripScreen.openSec: a section key, '' = all closed, null = not chosen yet. */
+  if (tripScreen.openSec == null) tripScreen.openSec = (groups.find(g => g.rows.some(r => r.got < r.need)) || groups[0])?.id || (groups.length ? 'other' : '');
   for (const g of groups) {
-    const key = g.id || 'other', open = !tripScreen.folded.has(key), name = g.id ? packSectionName(appData, g.id) : 'Other';
+    const key = g.id || 'other', open = tripScreen.openSec === key, name = g.id ? packSectionName(appData, g.id) : 'Other';
     const left = g.rows.filter(r => r.got < r.need).length, label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
     html += `<div class="pack-fold trip-section"><div class="pack-fold-head" aria-expanded="${open}">
       <button type="button" class="pack-fold-chevbtn" data-trip-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
@@ -116,7 +121,30 @@ function renderTrip(main) {
     }).join('')}</div>`;
     html += '</div>';
   }
-  void sections; main.innerHTML = html;
+  void sections; main.innerHTML = html; main._tips = null;
+  dismissibleTip(main, main.querySelector('[data-longpress-tip]'), 'trip-longpress');
+  main.querySelector('.tip-restore')?.remove(); // a page has no corner for the (i) button (it covered the version number)
+}
+// Press and hold (500 ms) on a trip row: pack all of it (all bags on an Everyone row); a full one empties. The tap that
+// ends the hold is swallowed, so it doesn't count one more.
+let tripHold = null, tripHoldUntil = 0;
+document.addEventListener('pointerdown', e => {
+  const row = e.target.closest('#view .trip-row'); if (!row) return;
+  const key = row.querySelector('[data-trip-tick]')?.dataset.tripTick; if (!key) return;
+  clearTimeout(tripHold?.timer);
+  tripHold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { tripHold = null; tripHoldUntil = Date.now() + 1500; packTripRowAll(key); navigator.vibrate?.(30); }, 500) };
+});
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { if (tripHold) { clearTimeout(tripHold.timer); tripHold = null; } });
+document.addEventListener('pointermove', e => { if (tripHold && Math.hypot(e.clientX - tripHold.x, e.clientY - tripHold.y) > 10) { clearTimeout(tripHold.timer); tripHold = null; } });
+document.addEventListener('contextmenu', e => { if (e.target.closest('#view .trip-row')) e.preventDefault(); });
+document.addEventListener('click', e => { if (tripHoldUntil > Date.now() && e.target.closest('#view .trip-row')) { e.preventDefault(); e.stopPropagation(); tripHoldUntil = 0; } }, true);
+function packTripRowAll(key) {
+  const t = viewTrip(); if (!t) return;
+  const [entryId, pid, g] = key.split('|'), view = g ? 'all' : pid || 'shared';
+  const before = packRows(appData, t.event, t.start, view).find(r => r.entry.id === entryId); if (!before) return;
+  const full = before.got >= before.need;
+  if (!tickPack(t.event.id, t.start, entryId, full ? 'tap' : 'all', pid || null, g === 'g')) return;
+  showUndoToast(full ? `${before.name} unpacked` : `${before.name}: all ${before.need} packed`);
 }
 function tickTripRow(key) {
   const t = viewTrip(); if (!t) return;
@@ -235,6 +263,8 @@ function tripBeforeTab(event, start) {
     ${tripScreen.masterNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.masterNote)}</p>` : tripScreen.flipped.size ? '<p class="field-hint trip-master-note" data-prep-master-tip>Tap the master list button to save that on or off for every new trip too.</p>' : ''}
     <button type="button" class="add-part" data-trip-action="add-prep">${icon('plus')}<span>Add a job for this trip</span></button>`;
   if (!preps.length) html += '<p class="cal-none">No jobs yet.</p>';
+  // One group open at a time (her ask 12:19 PM); it starts on the first group with a job still to do.
+  if (!tripScreen.beforeSet) { tripScreen.beforeSet = true; const first = (groups.find(([, , test]) => preps.some(x => test(x) && !x.done && !x.hidden)) || groups.find(([, , test]) => preps.some(test)))?.[0]; tripScreen.beforeFolded = new Set(groups.map(g => g[0]).filter(k => k !== first)); }
   for (const [key, name, test] of groups) {
     const items = preps.filter(test); if (!items.length) continue;
     const open = !tripScreen.beforeFolded.has(key), on = items.filter(x => !x.hidden).length, label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
@@ -291,9 +321,9 @@ function handleTripsClick(event) {
   const copy = el('[data-trip-copy]'); if (copy) { copyTrip(copy.dataset.tripCopy, copy.dataset.start); return true; }
   const master = el('[data-master-list]'); if (master) { openMasterList(master.dataset.masterList); return true; }
   const bag = el('[data-trip-bag]'); if (bag) { tripScreen.bag = bag.dataset.tripBag; renderView(); return true; }
-  const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; tripScreen.folded.has(k) ? tripScreen.folded.delete(k) : tripScreen.folded.add(k); renderView(); return true; }
-  const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold; tripScreen.setOpen.has(k) ? tripScreen.setOpen.delete(k) : tripScreen.setOpen.add(k); renderView(); return true; }
-  const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold; tripScreen.beforeFolded.has(k) ? tripScreen.beforeFolded.delete(k) : tripScreen.beforeFolded.add(k); renderView(); return true; }
+  const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; tripScreen.openSec = tripScreen.openSec === k ? '' : k; renderView(); return true; }
+  const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold, was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); if (!was) tripScreen.setOpen.add(k); renderView(); return true; }
+  const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold, wasOpen = !tripScreen.beforeFolded.has(k); tripScreen.beforeFolded = new Set(['far', 'week', 'near']); if (!wasOpen) tripScreen.beforeFolded.delete(k); renderView(); return true; }
   const tab = el('[data-trip-tab]'); if (tab && t) { history.replaceState({ ...history.state, params: { ...t.p, tab: tab.dataset.tripTab } }, ''); viewParams = { ...t.p, tab: tab.dataset.tripTab }; renderView(); window.scrollTo(0, 0); return true; }
   const wb = el('[data-trip-weather]');
   if (wb && t) { let r = { added: 0, removed: 0 }; const w = wb.dataset.tripWeather;
@@ -329,7 +359,7 @@ function handleTripsClick(event) {
   if (entry && t) { const en = packList(t.event, t.start)?.items.find(x => x.id === entry.dataset.tripEntry), it = en && appData.packItems.find(i => i.id === en.itemId);
     if (it) openPackItemDialog(it, null, renderView, { eventId: t.event.id, start: t.start, entryId: en.id, over: en.over || null }); else if (en) openPackCountDialog(t.event.id, t.start, en.id, renderView); return true; }
   const mi = el('[data-trip-master-item]');
-  if (mi && t) { const it = appData.packItems.find(i => i.id === mi.dataset.tripMasterItem); if (it) openPackItemDialog(it, null, renderView); return true; }
+  if (mi && t) { const it = appData.packItems.find(i => i.id === mi.dataset.tripMasterItem); if (it) openPackItemDialog(it, null, renderView, null, null, { eventId: t.event.id, start: t.start }); return true; }
   const im = el('[data-trip-item-master]');
   if (im && t) { const en = packList(t.event, t.start)?.items.find(x => x.id === im.dataset.tripItemMaster), name = en && entryItem(appData, en)?.name;
     if (en?.over && commitChange('Save to master packing list', d => {
@@ -377,7 +407,11 @@ function handleTripsClick(event) {
     case 'new-kind': if (t) openTripTypeDialog(null, typeId => { if (typeId) packChange('Trip kind', t.event.id, t.start, (d, ev, list) => setTripType(d, ev, t.start, list, typeId)); }); break;
     case 'add-items': if (t) openPackAddDialog(t.event.id, t.start, '', renderView); break;
     case 'update-kind': if (t) { let name = ''; packChange('Update trip kind', t.event.id, t.start, (d, ev, list) => { const k = d.tripTypes.find(x => x.id === list.typeId); if (!k) return; name = k.name; const w = tripWeather(ev, t.start), keep = k.itemIds.filter(id => !weatherFits(d.packItems.find(i => i.id === id), w)); touch(Object.assign(k, { itemIds: [...new Set([...list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)), ...keep])] })); }); if (name) showUndoToast(`${name} list updated`); } break;
-    case 'add-prep': if (t) openTripPrepDialog(t.event.id, null, renderView); break;
+    case 'add-prep': if (t) { const n0 = (t.event.extraPrep || []).length; openTripPrepDialog(t.event.id, null, () => {
+      // The new job's group opens, so she sees what she added.
+      const ev = tripOf(t.event.id), job = (ev?.extraPrep || []).length > n0 ? ev.extraPrep.at(-1) : null;
+      if (job) { const d = Math.max(0, Number(job.daysBefore) || 0), g = d > 7 ? 'far' : d >= 2 ? 'week' : 'near'; tripScreen.beforeFolded = new Set(['far', 'week', 'near'].filter(k => k !== g)); }
+      renderView(); }); } break;
     case 'add-note': if (t) openPackNoteDialog(packList(t.event, t.start)?.typeId, null, t.event.id, t.start, renderView); break;
     case 'clear-search': tripScreen.search = ''; renderView(); document.querySelector('[data-trip-search]')?.focus(); break;
     default: return false;

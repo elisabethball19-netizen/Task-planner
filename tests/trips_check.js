@@ -77,10 +77,26 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok((await p.locator('.undo-toast').innerText()).includes('Socks · 1 of 9'), `${tag}: the toast says what changed`);
     await p.click('.undo-toast button'); await p.waitForTimeout(100);
     ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 9'), `${tag}: Undo takes it back on the page`);
+    // One section open at a time (her ask 12:19 PM): Clothes starts open; opening Tent's section closes it
+    const openFor = async item => { if (await p.locator('.trip-row', { hasText: item }).count()) return; const sec = await p.evaluate(n => { const it = appData.packItems.find(i => i.name === n); return it && packSections(appData).find(s => s.id === it.sectionId)?.name || 'Other'; }, item); await p.locator('.pack-fold-toggle', { hasText: sec }).first().click(); await p.waitForTimeout(100); };
+    ok(await p.locator('.trip-rows').count() === 1, `${tag}: only one section is open to start`);
+    await openFor('Tent');
+    ok(await p.locator('.trip-rows').count() === 1 && await p.locator('.trip-row', { hasText: 'Socks' }).count() === 0, `${tag}: opening another section closes Clothes`);
     await p.locator('.trip-row', { hasText: 'Tent' }).click(); await p.waitForTimeout(100);
     ok(await p.locator('.trip-row.done', { hasText: 'Tent' }).count() === 1, `${tag}: a tap packs a single item`);
     await p.locator('.trip-row', { hasText: 'Tent' }).click(); await p.waitForTimeout(100);
     ok(await p.locator('.trip-row.done', { hasText: 'Tent' }).count() === 0, `${tag}: a second tap unpacks it`);
+    await openFor('Socks');
+    // Press and hold packs all of an item (her ask 12:19 PM), with a closable tip
+    ok(await p.locator('[data-longpress-tip] .tip-x').count() === 1, `${tag}: a closable tip says press and hold packs all`);
+    { const b = await p.locator('.trip-row', { hasText: 'Socks' }).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); }
+    ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('9 of 9') && (await p.locator('.undo-toast').innerText()).includes('all 9 packed'), `${tag}: holding Socks packs all 9 at once (the release adds nothing)`);
+    { const b = await p.locator('.trip-row', { hasText: 'Socks' }).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); }
+    ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 9'), `${tag}: holding a full one empties it`);
+    await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(100);
+    await p.click('[data-longpress-tip] .tip-x'); await p.waitForTimeout(80);
+    ok(await p.locator('[data-longpress-tip].tip-closed').count() === 1, `${tag}: the tip closes`);
+    await p.evaluate(() => renderView()); ok(await p.locator('[data-longpress-tip].tip-closed').count() === 1, `${tag}: and stays closed`);
     await p.click('[data-trip-bag=p3]'); await p.waitForTimeout(100);
     ok((await text()).includes('Robin’s bag: 0 of') && !(await text()).includes('Tent') && (await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 3'), `${tag}: Robin's bag shows only Robin's things`);
     await p.click('[data-trip-bag=all]'); await p.waitForTimeout(100);
@@ -165,7 +181,19 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.evaluate(n => appData.packItems.some(i => i.name === n), onName) && await p.locator('[data-trip-item-master]').count() === 1, `${tag}: Undo takes the master change back`);
     await p.click('#undo'); await p.waitForTimeout(150);
     const offName = p.locator('[data-trip-master-item] >> nth=0');
-    if (await offName.count()) { await offName.click(); await p.waitForTimeout(150); ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Edit item', `${tag}: tapping an item that's off opens it on the master list`); await p.goBack(); await p.waitForTimeout(150); }
+    if (await offName.count()) {
+      const offId = await offName.getAttribute('data-trip-master-item');
+      await offName.click(); await p.waitForTimeout(150); ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Edit item', `${tag}: tapping an item that's off opens it on the master list`);
+      // Her yes 2026-12-21 12:17 PM: 'Not on <trip>' and an On this trip switch, which also switches on the trip's kind
+      ok((await p.locator('.form-dialog .pack-from-trip').innerText()).includes('Not on Idaho') && !(await p.isChecked('.form-dialog [data-field=on-this-trip]')), `${tag}: the window says Not on Idaho, with an On this trip switch (off)`);
+      await p.screenshot({ path: `${shots}/${tag}-o19-14-not-on-trip.png` });
+      await p.click('.form-dialog [data-field=on-this-trip]'); await p.waitForTimeout(100);
+      ok(await p.isChecked('.form-dialog [data-kind=k1]'), `${tag}: switching it on turns on Camping (this trip's kind) too`);
+      await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
+      ok(await p.evaluate(id => packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.some(x => x.itemId === id) && appData.tripTypes.find(t => t.id === 'k1').itemIds.includes(id), offId) && await p.isChecked(`[data-trip-has="${offId}"]`), `${tag}: saved: it's on the trip and on the Camping list`);
+      await p.click('#undo'); await p.waitForTimeout(150);
+      ok(await p.evaluate(id => !packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.some(x => x.itemId === id), offId), `${tag}: one Undo takes both back`);
+    }
     await p.click('[data-trip-tab=before]'); await p.waitForTimeout(100);
     const sw = await p.locator('[data-trip-prep-on]').count();
     ok(sw > 0 && await p.locator('.done-check').count() === 0, `${tag}: Before you leave has switches, no tick boxes (${sw})`);
@@ -186,6 +214,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.evaluate(id => !prepListFor(appData, 'trip').prep.find(x => x.id === id).off && !eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.id === id).hidden, id), `${tag}: Undo puts it all back`);
     // v111 (her yes 9:22 AM): a job changed for this trip gets the master list button; the window has no Update master list box
     {
+      if (await p.locator('[data-trip-prep]').count() < 2) { await p.click('.pack-fold-toggle[data-trip-beforefold=week]'); await p.waitForTimeout(100); }
+      ok(await p.locator('.trip-set-items').count() === 1, `${tag}: Before you leave shows one group open at a time`);
       const job = p.locator('[data-trip-prep] >> nth=1'), jid = await job.getAttribute('data-trip-prep');
       await job.click(); await p.waitForTimeout(150);
       ok(await p.locator('[data-prep=to-master]').count() === 0, `${tag}: the job window has no Update master list box`);

@@ -737,3 +737,4 @@ body.full-page-view #bottomNav{display:none}
 /* Trip kind as a dropdown with Edit <kind> under it (her ask 2026-12-21 11:50 AM) */
 .trip-kind-pick{display:flex;flex-direction:column;align-items:stretch;gap:4px}
 .trip-kind-pick .trip-kind-edit{align-self:flex-start}
+.trip-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}  /* press and hold packs all (her ask 2026-12-21) */

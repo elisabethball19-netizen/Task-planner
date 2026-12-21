@@ -92,7 +92,7 @@ function packTagWho(data, tag) {
 /* Weather (her ask 2026-12-21 9:55 AM, her go 9:57): an item can be for cold or warm weather (item.weather 'cold' / 'warm',
    none = any). A trip guesses its weather from its first day's month (Nov-Mar cold, May-Sep warm, April and October
    both); list.weather is her pick on the Trip tab. Filling a list from its kind leaves off items for the other weather. */
-const PACK_WEATHER = [['', 'Any weather'], ['cold', 'Cold weather'], ['warm', 'Warm weather']];
+const PACK_WEATHER = [['', 'Any'], ['cold', 'Cold'], ['warm', 'Warm']];   // short, so the three fit on one line
 function weatherGuess(start) { const m = Number(String(start).slice(5, 7)); return m >= 11 || m <= 3 ? 'cold' : m >= 5 && m <= 9 ? 'warm' : 'both'; }
 function tripWeather(event, start) { return packList(event, start)?.weather || weatherGuess(start); }
 function weatherFits(item, w) { return !item?.weather || w === 'both' || item.weather === w; }
@@ -674,7 +674,9 @@ function whoSwitchesHtml(who, date = todayString()) {
 function updateMasterBox(on) { return `<label class="pack-update-master"><input type="checkbox" class="done-check" data-field="to-master"${on ? ' checked' : ''}><span>Update master list</span></label>`; }
 /* trip: { eventId, start, entryId (an item on the trip) or onTrip(over) (the Add window), over } opens the item as this
    trip sees it; saving changes this trip only, unless 'Also save to the master list' is on (her ask 2026-12-20 13:51). */
-function openPackItemDialog(item, sectionId, after = null, trip = null, addKind = null) {
+/* fromTrip { eventId, start } (her yes 2026-12-21 12:17 PM): a master item opened from a trip's Packing tab while it is
+   off there says 'Not on <trip>' and has an 'On this trip' switch; switching it on also switches on the trip's kind. */
+function openPackItemDialog(item, sectionId, after = null, trip = null, addKind = null, fromTrip = null) {
   const sections = packSections(appData), people = peopleList(appData), master = item;
   if (trip && item) item = { ...item, ...(trip.over || {}) };
   const draft = { sectionId: item ? item.sectionId : sectionId, weather: item?.weather || '', daily: itemDaily(item), who: new Set(item ? itemWho(appData, item) : []), toMaster: false,
@@ -693,7 +695,10 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
   const read = () => { const n = body.querySelector('[data-field=item-name]'); if (n) draft.name = n.value; const m = body.querySelector('[data-field=names]'); if (m) draft.names = m.value; const c = body.querySelector('[data-field=trip-count]'); if (c) draft.countRaw = c.value; };
   const draw = () => {
     const name = draft.name ?? item?.name ?? '';
-    let html = item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}"></div>`
+    const ftEv = fromTrip && item && appData.events.find(e => e.id === fromTrip.eventId);
+    const onTripNow = ftEv && !!packList(ftEv, fromTrip.start)?.items.some(x => x.itemId === item.id);
+    let html = ftEv && !onTripNow ? `<div class="field pack-from-trip"><p class="field-hint">${escapeHtml(`Not on ${ftEv.name}`)}</p><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="on-this-trip"${draft.onTrip ? ' checked' : ''}><span>On this trip</span></label></div>` : '';
+    html += item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}"></div>`
       : `<textarea class="field-input pack-names" data-field="names" rows="4" aria-label="Items, one per line" placeholder="One item per line, like&#10;Socks&#10;Rain jacket">${escapeHtml(draft.names || '')}</textarea>`;
     html += `<div class="field">${sectionHead('Section')}${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
     html += `<div class="field">${sectionHead('Weather')}<div class="quick-choices kind-choices pack-weather">${PACK_WEATHER.map(([v, t]) => `<button type="button" class="week-nudge" data-weather="${v}" aria-pressed="${draft.weather === v}">${t}</button>`).join('')}</div>
@@ -732,6 +737,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
         const per = e.target.closest('[data-per]'); if (per) { read(); draft.daily = per.dataset.per === 'true'; draft.perTouched = true; draw(); return; }
         const k = e.target.closest('[data-kind]'); if (k) k.checked ? draft.kinds.add(k.dataset.kind) : draft.kinds.delete(k.dataset.kind);
         if (e.target.matches('[data-field=to-master]')) { read(); draft.toMaster = e.target.checked; draw(); }
+        if (e.target.matches('[data-field=on-this-trip]')) { read(); draft.onTrip = e.target.checked; const k = packList(appData.events.find(x => x.id === fromTrip.eventId), fromTrip.start)?.typeId; if (k && draft.onTrip) draft.kinds.add(k); draw(); }
         const w = e.target.closest('[data-who-person]');
         if (w) { w.checked ? draft.who.add(w.dataset.whoPerson) : draft.who.delete(w.dataset.whoPerson); draft.whoTouched = true; }
       });
@@ -842,6 +848,8 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
           if (draft.kinds.has(t.id) && !has) touch(Object.assign(t, { itemIds: [...t.itemIds, it.id] }));
           else if (!draft.kinds.has(t.id) && has) touch(Object.assign(t, { itemIds: t.itemIds.filter(id => id !== it.id) }));
         }
+        // On this trip (from a trip's Packing tab): put it on that trip in the same Undo step.
+        if (fromTrip && draft.onTrip) { const { event: ev, list } = packListDraft(d, fromTrip.eventId, fromTrip.start); if (ev) { addToTripList(d, list, [it.id]); packAfter(d, ev, fromTrip.start, list); touch(ev); } }
       });
       if (ok && trip?.onTrip) trip.onTrip(null);
       after?.(); return ok;
