@@ -640,4 +640,4 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 /* A window over another with the keyboard up (her S38 phone check 2026-12-20): it sits on the keyboard bar, not in the
    middle with the window below showing through, and its last field keeps a little room above the bar */
 .form-dialog.keyboard-bar-on{align-items:flex-end}
-.form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:28px}  /* v83: more room above the bar, her note 2026-12-20 2:50 PM */
+.form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:56px}  /* v83-v84: room above the bar, her notes 2026-12-20 2:50 and 4:01 PM */

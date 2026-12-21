@@ -86,7 +86,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[data-action=add-prep]').click(); await top().locator('[data-prep=name]').focus();
     await p.evaluate(() => { Object.defineProperty(visualViewport, 'height', { value: 420, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(150);
     const kb = await p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), u = ps.at(-2).getBoundingClientRect(), bar = document.querySelector('.keyboard-bar').getBoundingClientRect(), last = [...ps.at(-1).querySelectorAll('input')].at(-1).getBoundingClientRect();
-      return { meets: Math.abs(t.bottom - bar.top) < 1, under: u.bottom <= bar.bottom + 1, field: last.bottom <= bar.top - 24, top: t.top >= 0 }; });
+      return { meets: Math.abs(t.bottom - bar.top) < 1, under: u.bottom <= bar.bottom + 1, field: last.bottom <= bar.top - 52, top: t.top >= 0 }; });
     ok(kb.meets && kb.under && kb.field && kb.top, `${T}: with the keyboard up the Add prep task window meets the keyboard bar, nothing from the window below shows between (${JSON.stringify(kb)})`);
     await p.screenshot({ path: `${shots}/${T}-add-prep-keyboard-360.png` });
     await p.evaluate(() => { delete visualViewport.height; Object.defineProperty(visualViewport, 'height', { get: () => innerHeight, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
