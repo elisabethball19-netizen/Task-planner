@@ -255,8 +255,17 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await top().locator('.switch-option', { hasText: 'Repeats' }).click(); await p.waitForTimeout(150);
     ok(await top().locator('[data-sched-mode]').count() === 0 && await top().locator('[data-field=name]').inputValue() === 'Descale the kettle' && !(await top().locator('[data-field=repeat]').isChecked()), `${T}: switching Repeats off goes back to the short Quick add, name kept`);
     await top().locator('.switch-option', { hasText: 'Repeats' }).click(); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => history.state?.taskPlannerDialog) === 1, `${T}: swapping views keeps one history step`);
     await p.goBack(); await p.waitForTimeout(120);
     ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(() => !appData.tasks.some(x => x.name === 'Descale the kettle')), `${T}: Back from it adds nothing`);
+    // A one-time group's + opens Quick add with that group
+    const oneTime = await p.evaluate(() => appData.groups.find(x => !isWeeklyGroup(x)).id);
+    await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=groups]');
+    if (!(await p.locator(`.group-card.open[data-group-id="${oneTime}"]`).count())) await p.click(`.group-card[data-group-id="${oneTime}"] [data-action=toggle-group]`);
+    await p.click(`.group-card[data-group-id="${oneTime}"] [data-action=add-task]`);
+    await p.waitForTimeout(80);
+    ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-sched-mode]').count() === 0, `${T}: a one-time group's + opens Quick add`);
+    await p.goBack(); await p.waitForTimeout(100);
     await p.click('[data-tab=all]').catch(() => {});
     // Bar goes away on other screens
     await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]'); await row('Change towels').locator('.tl-check').check();

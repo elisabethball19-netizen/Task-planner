@@ -364,7 +364,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
         if (!sw && !tab) return;
         const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
-        dialog.close(); afterDialogClosed(() => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task' }));
+        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task' }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {
         const sched = event.target.closest('[data-sched-mode]');
@@ -450,6 +450,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
     },
     onDelete: task ? () => deleteTask(task.id) : null
   });
+  return dialog;
 }
 
 function openLastDoneDialog(task) {
@@ -493,7 +494,8 @@ function handleLibraryClick(event) {
     case 'toggle-kind': { const s = readSet(CLOSED_KINDS_KEY), key = button.closest('[data-kind]').dataset.kind; s.has(key) ? s.delete(key) : s.add(key); writeSet(CLOSED_KINDS_KEY, s); renderView(); break; }
     case 'toggle-group': setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
     case 'edit-group': openGroupDialog(findGroup(groupId)); break;
-    case 'add-task': openTaskDialog(null, groupId); break;
+    // A one-time group's + opens Quick add with that group picked; a weekly group's opens the plain New task window (her pick 2026-12-20).
+    case 'add-task': isWeeklyGroup(findGroup(groupId)) ? openTaskDialog(null, groupId) : openQuickAdd({ groupId }); break;
     case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; renderView(); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;

@@ -73,14 +73,15 @@ function dayCard(day, today) {
   const entries = dayEntries(appData, day), past = day < todayIdx;
   const cls = ['day-card', `day-${weekdayAt(day)}`, day === todayIdx ? 'today-card' : '', past ? 'past-day' : ''].filter(Boolean).join(' ');
   const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span></div>`;
-  if (past) {
-    const done = entries.filter(e => e.done).map(e => entryName(appData, e));
-    return `<section class="${cls}" data-day="${day}">${head}<div class="day-tasks"><p class="past-day-line">${done.length ? `${icon('check')}${escapeHtml(done.join(', '))}` : '<span class="day-empty">—</span>'}</p></div></section>`;
-  }
-  const lines = entries.map(entryLine).join(''), events = calendarItemsFor(appData, date, today).filter(x => x.date === date).map(eventLine).join('');
   // O17: a tap on the date picks Busy day / Light day / Don't schedule anything; the kind shows as a quiet first line.
+  // Past days take a tap too (her ask 2026-12-20), e.g. to mark a weekday busy from a day that has gone by.
   const kind = dayKindOn(appData, date), kindLine = kind === 'normal' ? '' : `<p class="day-kind-line">${escapeHtml(DAY_KINDS.find(k => k[0] === kind)[1])}</p>`;
   const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new"`).replace(/<\/div>$/, '</button>');
+  if (past) {
+    const done = entries.filter(e => e.done).map(e => entryName(appData, e));
+    return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}<p class="past-day-line">${done.length ? `${icon('check')}${escapeHtml(done.join(', '))}` : '<span class="day-empty">—</span>'}</p></div></section>`;
+  }
+  const lines = entries.map(entryLine).join(''), events = calendarItemsFor(appData, date, today).filter(x => x.date === date).map(eventLine).join('');
   return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines || (events || kindLine ? '' : '<p class="day-empty">Nothing planned</p>')}</div></section>`;
 }
 

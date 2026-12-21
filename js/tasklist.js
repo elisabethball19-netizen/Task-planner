@@ -388,7 +388,7 @@ function handleTaskListInput(event) {
 function openQuickAdd(preset = {}) {
   const today = todayString(), others = appData.groups.filter(g => !isWeeklyGroup(g)), weekly = appData.groups.filter(isWeeklyGroup);
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
-  const draft = { when: 'today', date: today, groupId: others[0]?.id || null, mode: preset.mode === 'pack' ? 'pack' : 'task' };
+  const draft = { when: 'today', date: today, groupId: others.some(g => g.id === preset.groupId) ? preset.groupId : others[0]?.id || null, mode: preset.mode === 'pack' ? 'pack' : 'task' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   const trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
@@ -426,7 +426,7 @@ function openQuickAdd(preset = {}) {
         if (rp) {
           const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
           const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}) };
-          dialog.close(); afterDialogClosed(() => openTaskDialog(null, weekly[0]?.id || null, preset, { trips: trips.length > 0 })); return;
+          swapDialog(dialog, () => openTaskDialog(null, weekly[0]?.id || null, preset, { trips: trips.length > 0 })); return;
         }
         const w = e.target.closest('[data-when]'), g = e.target.closest('[data-field=group]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
         // The window keeps its height when switching tabs (her note 2026-12-20: no jumping smaller).

@@ -73,10 +73,24 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
   document.querySelector('.undo-toast')?.remove(); // a toast would sit on top of the dialog
   // Each open dialog is one history step (depth), so a choice list can open over an editor.
-  history.pushState({ ...history.state, taskPlannerDialog: openDialogs.length + 1 }, '');
+  // A swapped-in dialog (swapDialog) takes over the step of the one it replaces.
+  history[swapping ? 'replaceState' : 'pushState']({ ...history.state, taskPlannerDialog: openDialogs.length + 1 }, ''); swapping = false;
   openDialogs.push(entry); document.body.append(overlay);
   // Nothing is focused on open, so the keyboard stays down until she taps a box (her wish 2026-12-18).
-  return { panel: body, close, showError: text => { error.textContent = text; } };
+  return { panel: body, close, showError: text => { error.textContent = text; }, swapOut: () => { entry.close(); swapping = true; } };
+}
+/* Replace one dialog with another in the same frame, keeping its place in history, so nothing blinks (her note
+   2026-12-20, Quick add's Repeats switch and tabs). keepHeight: the new window is at least as tall as the old one. */
+let swapping = false;
+function swapDialog(old, open, { keepHeight = false } = {}) {
+  const panel = old.panel.closest('.form-dialog-panel'), h = Math.max(panel.offsetHeight, Number(panel.dataset.keepHeight) || 0);
+  old.swapOut();
+  const next = open();
+  if (keepHeight && next?.panel) {
+    const p = next.panel.closest('.form-dialog-panel');
+    p.dataset.keepHeight = h; p.style.minHeight = `min(${h}px, 100%)`; next.panel.style.flex = '1 1 auto';
+  }
+  return next;
 }
 // Android Back closes the top dialog first (listener runs before the app's own).
 window.addEventListener('popstate', event => {
