@@ -142,6 +142,69 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok(errors.length === 0, `${T}: no console errors ${errors.join(' | ')}`);
     await ctx.close();
   }
+  // The + adds a one-time task for today only (her ask 2026-12-21).
+  for (const [page, tp, prefix] of [['index.html', 'index.html', 'taskPlanner:'], ['test.html', 'test.html', 'taskPlannerTest:']]) {
+    const T = `today/${page}`;
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } });
+    const errors = []; ctx.on('page', p => { p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); });
+    const p = await ctx.newPage(); await p.clock.setFixedTime(NOW);
+    const saved = () => p.evaluate(k => JSON.parse(localStorage.getItem(k + 'data') || 'null'), prefix);
+    const names = () => p.locator('.today-todos .days-task-name').allTextContents();
+    // Before anything is set up in Task Planner: the first task makes One-time tasks and shows up.
+    await p.goto(`${base}/today/${page}`);
+    ok(await p.locator('#quickAdd').isVisible(), `${T}: a + at the bottom right`);
+    const box = await p.locator('#quickAdd').boundingBox();
+    ok(box.x + box.width <= 360 - 10 && box.y + box.height <= 760 - 10, `${T}: the + sits in the bottom right corner (${Math.round(box.x)},${Math.round(box.y)})`);
+    await p.click('#quickAdd');
+    ok(await p.textContent('.form-dialog-title') === 'Add a task for today' && await p.locator('.form-dialog [data-field]').count() === 2 && await p.evaluate(() => document.activeElement === document.body || !document.activeElement.matches('input')), `${T}: a window with just Task and How long, nothing focused`);
+    ok(!(await p.locator('#quickAdd').isVisible()), `${T}: the + hides while the window is open`);
+    await p.click('[data-dialog-act=save]');
+    ok(await p.textContent('.form-dialog-error') === 'Give the task a name.' && await saved() === null, `${T}: no name: asks for one, saves nothing`);
+    await p.fill('.form-dialog [data-field=minutes]', '0'); await p.fill('.form-dialog [data-field=name]', 'x'); await p.click('[data-dialog-act=save]');
+    ok((await p.textContent('.form-dialog-error')).startsWith('How long') && await saved() === null, `${T}: 0 minutes: asks again, saves nothing`);
+    await p.click('[data-dialog-act=cancel]'); await p.waitForTimeout(50);
+    ok(await p.locator('.form-dialog').count() === 0 && await saved() === null, `${T}: X closes it, nothing saved`);
+    await p.click('#quickAdd'); await p.fill('.form-dialog [data-field=name]', 'Back test'); await p.goBack(); await p.waitForTimeout(80);
+    ok(await p.locator('.form-dialog').count() === 0 && await saved() === null && p.url().endsWith(`/today/${page}`), `${T}: Back closes it, nothing saved, still on Today`);
+    await p.click('#quickAdd'); await p.fill('.form-dialog [data-field=name]', 'Call the plumber'); await p.click('[data-dialog-act=save]'); await p.waitForTimeout(80);
+    let d = await saved(); let t = d && d.tasks.find(x => x.name === 'Call the plumber');
+    ok(t && t.dueDate === '2026-12-19' && t.minutes === 15 && d.groups.find(g => g.id === t.groupId)?.name === 'One-time tasks' && d.groups.find(g => g.id === t.groupId).weekly === false, `${T}: with nothing set up: saved as a one-time task for today, 15 min, in a new One-time tasks group`);
+    ok((await names()).includes('Call the plumber') && await p.locator('.undo-toast').textContent() === 'Call the plumber: todayUndo', `${T}: shows in today's list at once, with an Undo toast`);
+    await p.click('.undo-toast button'); await p.waitForTimeout(50);
+    ok(!(await names()).includes('Call the plumber') && !(await saved()).tasks.some(x => x.name === 'Call the plumber'), `${T}: Undo takes it back`);
+    // With Task Planner set up (starter tasks) and open at the same time.
+    const tpPage = await ctx.newPage(); await tpPage.clock.setFixedTime(NOW);
+    await tpPage.goto(`${base}/${tp}`);
+    if (await tpPage.locator('[data-action=starter]').count()) await tpPage.click('[data-action=starter]');
+    await tpPage.click('#bottomNav [data-view=today]');
+    await p.bringToFront(); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await p.click('#quickAdd');
+    await p.fill('.form-dialog [data-field=name]', 'Return the library books to the branch on the far side of town before they close'); await p.fill('.form-dialog [data-field=minutes]', '25');
+    await p.screenshot({ path: `${shots}/today-add-${page.replace('.html', '')}-dialog-360.png` });
+    await p.setViewportSize({ width: 360, height: 420 }); await p.waitForTimeout(100);
+    await p.screenshot({ path: `${shots}/today-add-${page.replace('.html', '')}-keyboard-360.png` });
+    const panel = await p.locator('.form-dialog-panel').boundingBox();
+    ok(panel.y >= 0 && panel.y + panel.height <= 420, `${T}: the window fits a keyboard-sized screen`);
+    await p.setViewportSize({ width: 360, height: 760 });
+    await p.click('[data-dialog-act=save]'); await p.waitForTimeout(80);
+    d = await saved(); t = d.tasks.find(x => x.name.startsWith('Return the library'));
+    const oneTime = d.groups.filter(g => !g.weekly);
+    ok(t.dueDate === '2026-12-19' && t.minutes === 25 && t.groupId === oneTime[0].id && d.week.entries.some(e => e.taskId === t.id && e.oneTime && e.day === Math.round((new Date('2026-12-19') - new Date(d.week.weekStart)) / 864e5)), `${T}: set up: on today's card as a one-time entry, 25 min, in the first one-time group (${oneTime.map(g => g.name).join(', ')})`);
+    await tpPage.waitForTimeout(80);
+    const tpNames = await tpPage.evaluate(() => { renderView(); return [...document.querySelector('.days-open').querySelectorAll('.days-task-name')].map(x => x.textContent); });
+    ok(tpNames.some(n => n.startsWith('Return the library')) && JSON.stringify(tpNames) === JSON.stringify(await names()), `${T}: Task Planner's Today shows it too, same list`);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: long name wraps, no sideways scroll`);
+    // The + never covers the app links at the bottom.
+    await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(50);
+    const fab = await p.locator('#quickAdd').boundingBox(), link = await p.locator('.today-link').last().boundingBox();
+    ok(fab.y >= link.y + link.height, `${T}: scrolled to the bottom, the + sits below the app links`);
+    await p.screenshot({ path: `${shots}/today-add-${page.replace('.html', '')}-list-360.png`, fullPage: true });
+    // Ticking it here marks it done in Task Planner.
+    await p.locator('.today-todos .days-task', { hasText: 'Return the library' }).locator('.days-task-name').click(); await p.waitForTimeout(60);
+    ok((await saved()).week.entries.find(e => e.taskId === t.id).done === true, `${T}: ticking it here marks it done`);
+    ok(errors.length === 0, `${T}: no console errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }
   // The real and test versions never see each other's tasks.
   {
     const ctx = await browser.newContext(); const p = await ctx.newPage(); await p.clock.setFixedTime(NOW);

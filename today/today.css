@@ -1,7 +1,7 @@
 /* Today (today/): only what Task Planner's styles.css does not already have. Colours and sizes come from there;
    the meal card copies Meal Rotation's today card on This Week's Dinners (.plan-meal-card: 46px day column,
    measured on her phone screenshot 2026-12-19: meal name 18px weight 400, sides 14px #34383c after a grey dash, 10px padding, today outlined). */
-body.today-app{padding-bottom:24px}
+body.today-app{padding-bottom:84px}   /* room for the + so it never covers the app links */
 body.today-app #view{padding-bottom:0}
 .today-version{display:flex;justify-content:flex-end;min-height:20px;margin:0 2px 6px}
 
@@ -27,3 +27,6 @@ body.today-app #view{padding-bottom:0}
 .today-link img{flex:none;width:28px;height:28px;border-radius:7px}
 .today-link span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:340px){.today-links{flex-direction:column}}
+
+/* The + (Task Planner's Quick add corner button); no bottom nav here, so it sits near the bottom edge. */
+body.today-app .quick-add-fab{bottom:calc(18px + env(safe-area-inset-bottom,0px))}

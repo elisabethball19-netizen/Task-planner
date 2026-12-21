@@ -271,6 +271,23 @@ function ensureWeek(data, today) {
   return true;
 }
 
+/* A one-time task (Quick add in js/tasklist.js; the + in the Today app, today/today.js), inside a commitChange draft.
+   It goes in groupId when that is a one-time (Other) group, else in the first one; "One-time tasks" is made if there is
+   none. A date in this week puts it on that day's card; a later date is planned when its week comes (task.dueDate). */
+function addOneTimeTask(d, today, { name, minutes, dueDate, groupId = null }) {
+  const others = d.groups.filter(g => !isWeeklyGroup(g));
+  if (!others.some(g => g.id === groupId)) groupId = others[0]?.id || null;
+  if (!groupId) { const g = makeGroup('One-time tasks', false); d.groups.push(g); groupId = g.id; }
+  const task = makeTask({ groupId, name, minutes, dueDate });
+  d.tasks.push(task); d.settings.setupDone = true;
+  if (dueDate) {
+    ensureWeek(d, today);
+    const day = daysBetween(d.week.weekStart, dueDate);
+    if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));
+  }
+  return task;
+}
+
 /* O8: after the week start day changes (data.settings.weekStartDay already set), the current week becomes the
    week that holds today under the new start. Entries whose dates fall in it keep their dates; the days from
    today on are re-planned (as Re-plan does). No week history is written for the part-week left behind. */

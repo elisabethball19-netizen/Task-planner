@@ -459,15 +459,7 @@ function openQuickAdd(preset = {}) {
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
       let label = '';
       const ok = commitChange('Quick add', d => {
-        let groupId = draft.groupId;
-        if (!groupId || !d.groups.some(g => g.id === groupId)) { const g = makeGroup('One-time tasks', false); d.groups.push(g); groupId = g.id; }
-        const task = makeTask({ groupId, name, minutes, dueDate });
-        d.tasks.push(task); d.settings.setupDone = true;
-        if (dueDate) {
-          ensureWeek(d, today);
-          const day = daysBetween(d.week.weekStart, dueDate);
-          if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));
-        }
+        addOneTimeTask(d, today, { name, minutes, dueDate, groupId: draft.groupId });   // js/plan.js, shared with the Today app
         label = !dueDate ? 'added to One-time tasks' : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
       });
       if (ok) afterDialogClosed(() => showUndoToast(`${name}: ${label}`));

@@ -1,11 +1,12 @@
 /* Today: a read-only page with today's meal and today's to-dos (her ask 2026-12-19).
-   No editing, no scheduling. The only taps: tick boxes (saved straight into Task Planner, and meal to-dos back to
+   No editing, no scheduling. The only taps: the + at the bottom right, which adds a one-time task for today only
+   (her ask 2026-12-21; the same as Task Planner's Quick add with When: Today, through addOneTimeTask in js/plan.js), tick boxes (saved straight into Task Planner, and meal to-dos back to
    Meal Rotation through the same hand-off as Task Planner's Today), and the meal names, which open Meal Rotation.
    It loads Task Planner's own files (../js), so the list is exactly Today's list in Task Planner, built by the same
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v3';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v4';   // keep equal to SHELL_VERSION in today/service-worker.js
 // index.html exactly: the installed meal app's scope is ./index.html, so /meal-rotation/ alone opened inside Today (S31).
 const MEAL_APP_URL = APP_IS_TEST ? 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/index.html';
 // Meal Rotation v861 opens a recipe from ?recipe=<id>&plan=<planId>&date=<YYYY-MM-DD> (as that day's meal or side).
@@ -69,6 +70,30 @@ function links() {
     <a class="today-link" href="${MEAL_APP_URL}"><img src="./icons/meal-icon-192.png" alt="" width="28" height="28"><span>Meal Rotation</span></a></nav>`;
 }
 
+/* The + (her ask 2026-12-21: 'a simple, one-time, just today task'): Task Planner's Quick add cut down to a name and
+   minutes, always for today, in the first one-time group (One-time tasks). Same corner button and window as there. */
+function openAddToday() {
+  const dialog = openFormDialog({
+    title: 'Add a task for today', saveLabel: 'Add task',
+    build: body => {
+      body.classList.add('task-editor');
+      body.innerHTML = `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}"></label>
+        <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${DEFAULT_MINUTES}"><span class="field-word">min</span></span></label>`;
+    },
+    onSave: () => {
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = Number(dialog.panel.querySelector('[data-field=minutes]').value);
+      if (!name) throw Error('Give the task a name.');
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error('How long must be from 1 to 600 minutes.');
+      loadData();   // Task Planner may have saved since this page drew
+      if (dataLoadNote) throw Error(dataLoadNote);
+      const today = todayString();
+      const ok = commitChange('Add a task for today', d => { addOneTimeTask(d, today, { name, minutes, dueDate: today }); });
+      if (ok) afterDialogClosed(() => showUndoToast(`${name}: today`));
+      return ok;
+    }
+  });
+}
+
 // Called by js/week.js after a meal to-do tick, and here after every change.
 function renderView() {
   const main = document.getElementById('view');
@@ -98,5 +123,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) relo
 window.addEventListener('pageshow', event => { if (event.persisted) reload(); });
 window.addEventListener('storage', event => { if (event.key === null || event.key === STORAGE_PREFIX + DATA_KEY || event.key === MEAL_TODOS_KEY || event.key === MEAL_TICKS_KEY) reload(); });
 
+{
+  const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
+  fab.title = 'Add a task for today'; fab.setAttribute('aria-label', 'Add a task for today'); fab.innerHTML = icon('plus');
+  fab.addEventListener('click', openAddToday); document.body.append(fab);
+}
 loadData();
 renderView();
