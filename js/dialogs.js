@@ -195,7 +195,9 @@ function dismissibleTip(host, el, id) {
     overlays.forEach(overlay => {
       const panel = overlay.querySelector('.form-dialog-panel'), withBar = overlay === barFor;
       overlay.classList.toggle('keyboard-bar-on', withBar);
-      overlay.classList.toggle('keyboard-up', keyboard && overlay === top && !withBar);   // v85: a whole window sits just above the keyboard, over the window below's own buttons
+      // v87 (her note 2026-12-20 4:30 PM, like Meal Rotation's Rename meal): a whole window sits centred in the space above the
+      // keyboard, not on it; the windows below it hide their own check / X so they can't show around it
+      overlay.classList.toggle('keyboard-under', keyboard && overlay !== top);
       if (keyboard) {
         const pad = withBar ? BAR : 8; // with the bar, the window runs right down to it (her note 2026-12-20: no gap, nothing cut off)
         Object.assign(overlay.style, { top: vv.offsetTop + 'px', bottom: 'auto', height: vv.height + 'px', paddingTop: '8px', paddingBottom: pad + 'px' });
