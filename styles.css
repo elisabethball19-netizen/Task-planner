@@ -709,9 +709,17 @@ body.full-page-view #bottomNav{display:none}
 .trip-has-text{display:flex;flex-direction:column;min-width:0}
 .trip-set-item.is-off .trip-has-text>span{color:#5f6a72}
 .trip-sec-all{flex:none;min-height:34px;white-space:nowrap}
-.trip-prep-master{flex:none;color:#3c4850}
+.trip-prep-master{flex:none;color:#3f7a5c}  /* Meal Rotation .grocery-include-master green */
 .trip-prep-master svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .trip-master-note{margin:4px 0 6px;color:#3f6a52}
 /* Weekday pills on Tasks rows: Meal Rotation's .group-day-abbr (styles.css v579/v601), day colour from --day-N. */
 .task-day-pills{display:inline-flex;flex-wrap:wrap;gap:3px;vertical-align:1px}
 .task-day-pill{display:inline-block;padding:0 .4em;border-radius:.6em;color:#2b3340;font-size:calc(12px * var(--text-factor,1));line-height:1.45;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);white-space:nowrap}
+/* Her ask 2026-12-21: a trip item's How many (number + Per day / Per trip side by side), Who is it for in two columns */
+.pack-howmany{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.pack-howmany .field-number{width:72px;flex:0 0 72px}
+.pack-howmany .radio-option{min-height:44px}
+.pack-who-cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:start}
+.pack-who-col{display:flex;flex-direction:column;min-width:0}
+.pack-who-colhead{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;margin:2px 0 2px}
+.pack-who-col .switch-option span{overflow-wrap:anywhere}

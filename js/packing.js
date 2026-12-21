@@ -634,8 +634,12 @@ function openPackingHub() {
 
 /* Who is it for: just the family's names (her ask 2026-12-20 21:19: no Everyone / Adults / Kids / Little ones switches).
    An item kept by an age group opens with those people switched on; who: a Set of person ids. */
-function whoSwitchesHtml(who) {
-  return `<div class="keep-list pack-who-names">${peopleList(appData).map(p => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-who-person="${p.id}"${who.has(p.id) ? ' checked' : ''}><span>${escapeHtml(p.name)}</span></label>`).join('')}</div>`;
+// Her ask 2026-12-21 8:48 AM: two columns, Adults and Kids (by birthday on the trip's date; no birthday = adult).
+function whoSwitchesHtml(who, date = todayString()) {
+  const kids = new Set(groupMembers(appData, 'kids', date)), people = peopleList(appData);
+  const sw = p => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-who-person="${p.id}"${who.has(p.id) ? ' checked' : ''}><span>${escapeHtml(p.name)}</span></label>`;
+  const col = (name, list) => list.length ? `<div class="pack-who-col"><span class="pack-who-colhead">${name}</span>${list.map(sw).join('')}</div>` : '';
+  return `<div class="pack-who-names pack-who-cols">${col('Adults', people.filter(p => !kids.has(p.id)))}${col('Kids', people.filter(p => kids.has(p.id)))}</div>`;
 }
 // 'Update master list' (her ask 2026-12-20 21:26): a tick box right under the name box, in the trip's item and prep windows.
 function updateMasterBox(on) { return `<label class="pack-update-master"><input type="checkbox" class="done-check" data-field="to-master"${on ? ' checked' : ''}><span>Update master list</span></label>`; }
@@ -647,22 +651,36 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
   const draft = { sectionId: item ? item.sectionId : sectionId, daily: itemDaily(item), who: new Set(item ? itemWho(appData, item) : []), toMaster: false,
     kinds: new Set(appData.tripTypes.filter(t => item && t.itemIds.includes(item.id)).map(t => t.id)) };
   let body;
-  const read = () => { const n = body.querySelector('[data-field=item-name]'); if (n) draft.name = n.value; const m = body.querySelector('[data-field=names]'); if (m) draft.names = m.value; };
+  /* Her ask 2026-12-21 8:48 AM: in a trip's item window, How many? and How many for this trip are one 'How many': a
+     number filled with the app's guess and Per day / Per trip side by side (picked from the guess). Per day N = N for
+     each of the trip's daily count (list.daily, the trip's days unless she changed it); saved as entry.count. */
+  const tev = trip?.entryId && appData.events.find(e => e.id === trip.eventId), tlist = tev && packList(tev, trip.start), ten = tlist?.items.find(x => x.id === trip.entryId);
+  const perBase = tlist ? Math.max(1, tlist.daily ?? tripDays(tev)) : 1;
+  if (ten) {
+    const need = packNeed(appData, tev, ten, tlist);
+    // A daily item whose number fits the days shows as N per day; anything else as a number per trip.
+    if (draft.daily && need % perBase === 0) draft.count = need / perBase; else { draft.count = need; draft.daily = false; }
+  }
+  const read = () => { const n = body.querySelector('[data-field=item-name]'); if (n) draft.name = n.value; const m = body.querySelector('[data-field=names]'); if (m) draft.names = m.value; const c = body.querySelector('[data-field=trip-count]'); if (c) draft.countRaw = c.value; };
   const draw = () => {
     const name = draft.name ?? item?.name ?? '';
-    let html = item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}">${trip ? updateMasterBox(draft.toMaster) : ''}</div>`
+    let html = item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}"></div>`
       : `<textarea class="field-input pack-names" data-field="names" rows="4" aria-label="Items, one per line" placeholder="One item per line, like&#10;Socks&#10;Rain jacket">${escapeHtml(draft.names || '')}</textarea>`;
     html += `<div class="field">${sectionHead('Section')}${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
     if (item) {
+      if (ten) {
+        const raw = draft.countRaw ?? String(draft.count), n = Number(raw), each = packUnits(appData, tlist, { ...item, daily: draft.daily }, trip.start).length > 1;
+        const total = Number.isInteger(n) && n > 0 ? (draft.daily ? n * perBase : n) : null;
+        html += `<div class="field">${sectionHead('How many')}<div class="pack-howmany"><input type="number" class="field-input field-number" data-field="trip-count" inputmode="numeric" min="1" max="${PACK_MAX}" aria-label="How many" value="${escapeHtml(raw)}">
+          ${[[true, 'Per day'], [false, 'Per trip']].map(([v, t]) => `<label class="radio-option"><input type="radio" name="pack-per" data-per="${v}"${draft.daily === v ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
+          <p class="field-hint" data-count-hint>${total ? escapeHtml(`${total} on this trip${draft.daily ? ` (${perBase} ${perBase === 1 ? 'day' : 'days'})` : ''}${each ? ', for each person' : ''}.`) : ''}</p></div>`;
+      } else
       html += `<div class="field">${sectionHead('How many?')}<div class="quick-choices kind-choices">${[[false, 'Just one'], [true, 'One per day']].map(([v, t]) => `<button type="button" class="week-nudge" data-daily="${v}" aria-pressed="${draft.daily === v}">${t}</button>`).join('')}</div>
         <p class="field-hint">${draft.daily ? 'As many as the trip has days. Each trip asks once, so you can change it.' : 'One, ticked off in one tap.'}</p></div>`;
       // Her ask 2026-12-19 22:22: a checklist of names, none ticked to start; a shared item has nobody ticked.
       html += `<div class="field">${sectionHead('Who is it for?')}<p class="field-hint" data-who-tip>If everyone shares it, like the tent, leave everyone off.</p>
-        ${people.length ? whoSwitchesHtml(draft.who) : '<div class="keep-list"><p class="cal-none">Add your family in Settings > People to pack for each person.</p></div>'}</div>`;
-      if (trip) {
-        const ev = trip.entryId && appData.events.find(e => e.id === trip.eventId), en = ev && packList(ev, trip.start)?.items.find(x => x.id === trip.entryId);
-        if (en) html += `<div class="field">${sectionHead('How many for this trip')}<div class="prep-lines"><button type="button" class="prep-line" data-action="trip-count">${escapeHtml(String(packNeed(appData, ev, en, packList(ev, trip.start))))}${packUnits(appData, packList(ev, trip.start), item, trip.start).length > 1 ? ' for each person' : ''}</button></div></div>`;
-      }
+        ${people.length ? whoSwitchesHtml(draft.who, trip?.start) : '<div class="keep-list"><p class="cal-none">Add your family in Settings > People to pack for each person.</p></div>'}</div>`;
+      if (trip) { /* How many for this trip is in How many above */ }
       else if (appData.tripTypes.length) html += `<div class="field">${sectionHead('Trip kinds')}<div class="keep-list">${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
     }
     body.innerHTML = html;
@@ -679,15 +697,25 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
         else if (sec) { read(); openChoiceDialog({ title: 'Section', choices: [...sections.map(s => ({ value: s.id, label: s.name })), { value: '', label: 'Other' }], value: draft.sectionId || '', onPick: v => { draft.sectionId = v || null; draw(); } }); }
       });
       b.addEventListener('change', e => {
+        const per = e.target.closest('[data-per]'); if (per) { read(); draft.daily = per.dataset.per === 'true'; draft.perTouched = true; draw(); return; }
         const k = e.target.closest('[data-kind]'); if (k) k.checked ? draft.kinds.add(k.dataset.kind) : draft.kinds.delete(k.dataset.kind);
         if (e.target.matches('[data-field=to-master]')) { read(); draft.toMaster = e.target.checked; draw(); }
         const w = e.target.closest('[data-who-person]');
         if (w) { w.checked ? draft.who.add(w.dataset.whoPerson) : draft.who.delete(w.dataset.whoPerson); draft.whoTouched = true; }
       });
+      b.addEventListener('input', e => { if (e.target.matches('[data-field=trip-count]')) { read(); const h = b.querySelector('[data-count-hint]'), n = Number(draft.countRaw), each = packUnits(appData, tlist, { ...item, daily: draft.daily }, trip.start).length > 1; if (h) h.textContent = Number.isInteger(n) && n > 0 ? `${draft.daily ? n * perBase : n} on this trip${draft.daily ? ` (${perBase} ${perBase === 1 ? 'day' : 'days'})` : ''}${each ? ', for each person' : ''}.` : ''; } });
       draw();
     },
     onSave: () => {
       read();
+      let tripCount;
+      if (ten) {
+        const n = Number(String(draft.countRaw ?? draft.count).trim());
+        const total = draft.daily ? n * perBase : n;
+        if (!Number.isInteger(n) || n < 1 || total > PACK_MAX) throw Error(`How many goes from 1 to ${draft.daily ? Math.floor(PACK_MAX / perBase) : PACK_MAX}${draft.daily ? ' a day' : ''}.`);
+        tripCount = total === (draft.daily ? perBase : 1) ? null : total;
+      }
+      const setCount = en => { if (!ten || !en) return; en.count = tripCount; const max = tripCount ?? (draft.daily ? perBase : 1); en.got = Math.min(en.got || 0, max); for (const k of Object.keys(en.gotBy || {})) en.gotBy[k] = Math.min(en.gotBy[k], max); };
       if (!item) {
         const names = (draft.names || '').split('\n').map(s => s.trim()).filter(Boolean);
         if (!names.length) throw Error('Type at least one item.');
@@ -733,7 +761,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
       }
       const name = (draft.name ?? item.name).trim();
       if (!name) throw Error('Give the item a name.');
-      const fields = { name, sectionId: draft.sectionId || null, daily: draft.daily, who: draft.whoTouched ? people.map(p => p.id).filter(id => draft.who.has(id)) : (item.who ?? itemWhoRaw(appData, item)) };
+      const fields = { name, sectionId: draft.sectionId || null, daily: ten && !draft.perTouched ? itemDaily(item) : draft.daily, who: draft.whoTouched ? people.map(p => p.id).filter(id => draft.who.has(id)) : (item.who ?? itemWhoRaw(appData, item)) };
       // Names untouched: the item keeps its age-group rule, so baby things still drop off as children grow (my note to her 21:19).
       if (trip && !draft.toMaster) {
         // This trip only: keep just what differs from the master item.
@@ -742,7 +770,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
         const ok = packChange('Edit for this trip', trip.eventId, trip.start, (d, ev, list) => {
           const en = list.items.find(x => x.id === trip.entryId); if (!en) return;
           if (over) en.over = over; else delete en.over;
-          en.name = over?.name || master.name;
+          en.name = over?.name || master.name; setCount(en);
         });
         after?.(); return ok;
       }
@@ -752,7 +780,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
         const it = d.packItems.find(i => i.id === item.id); if (!it) return;
         Object.assign(it, fields); delete it.amount; touch(it);
         // Saved to the master list from a trip: that trip follows the master item again.
-        if (trip?.entryId) { const ev = d.events.find(e => e.id === trip.eventId), en = packList(ev, trip.start)?.items.find(x => x.id === trip.entryId); if (en) { delete en.over; en.name = name; touch(ev); } }
+        if (trip?.entryId) { const ev = d.events.find(e => e.id === trip.eventId), en = packList(ev, trip.start)?.items.find(x => x.id === trip.entryId); if (en) { delete en.over; en.name = name; setCount(en); touch(ev); } }
         if (trip) return;
         for (const t of d.tripTypes) {
           const has = t.itemIds.includes(it.id);
