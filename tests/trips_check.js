@@ -305,6 +305,29 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       await p.click('.form-dialog .cal-head-add >> nth=0'); await p.waitForTimeout(150);
       await p.fill('.form-dialog [data-field=names]', 'Camp stove'); await p.click('.form-dialog[aria-label="Add items"] [data-dialog-act=save]'); await p.waitForTimeout(200);
       ok(await p.evaluate(id => { const it = appData.packItems.find(i => i.name === 'Camp stove'); return !!it && appData.tripTypes.find(t => t.id === id).itemIds.includes(it.id); }, k.id), `${tag}: an item added while filtered joins that kind`);
+      // A pasted list for the kind (her camping sheet): items already on the master list join the kind too, coming
+      // trips of that kind get them, '## Notes' lines become the kind's notes, all one Undo step.
+      {
+        const prep = await p.evaluate(id => {
+          const other = appData.packItems.find(i => !appData.tripTypes.find(t => t.id === id).itemIds.includes(i.id));
+          const trips = appData.events.filter(e => e.kind === 'trip' && Object.values(e.packing || {}).some(l => l.typeId === id)).map(e => e.id);
+          return { other: other?.name || null, trips, notes: (appData.tripTypes.find(t => t.id === id).notes || []).length, items: appData.packItems.length };
+        }, k.id);
+        await p.click('.form-dialog .cal-head-add >> nth=0'); await p.waitForTimeout(150);
+        await p.fill('.form-dialog [data-field=names]', `## Camp kitchen\nGriddle\n${prep.other || 'Lantern'}\n## Notes for next time\nBring comfortable shoes for the kids\nUsed four bags of ice`);
+        await p.click('.form-dialog[aria-label="Add items"] [data-dialog-act=save]'); await p.waitForTimeout(250);
+        const r = await p.evaluate(([id, other]) => {
+          const t = appData.tripTypes.find(x => x.id === id), ids = ['Griddle', other].map(n => appData.packItems.find(i => i.name === n)?.id);
+          const today = todayString(), trips = appData.events.filter(e => e.kind === 'trip').flatMap(e => Object.entries(e.packing || {}).filter(([s, l]) => l.typeId === id && addDays(s, Math.max(1, tripDays(e)) - 1) >= today).map(([, l]) => l));
+          return { kind: ids.every(x => t.itemIds.includes(x)), trips: trips.length, onTrips: trips.every(l => ids.every(x => l.items.some(y => y.itemId === x))), notes: (t.notes || []).map(n => n.text), sec: appData.packSections.some(s => s.name === 'Camp kitchen'), toast: document.querySelector('.undo-toast, .toast')?.textContent || '' };
+        }, [k.id, prep.other || 'Lantern']);
+        ok(r.kind && r.sec, `${tag}: a pasted list joins the kind, the one already on the master list too, in its new section`);
+        ok(r.onTrips, `${tag}: coming ${k.name} trips get the pasted items (${r.trips} trip lists)`);
+        ok(r.notes.length === prep.notes + 2 && r.notes.includes('Used four bags of ice'), `${tag}: '## Notes' lines become ${k.name} notes`);
+        await p.evaluate(() => undoChange()); await p.waitForTimeout(150);
+        const u = await p.evaluate(([id]) => ({ items: appData.packItems.length, notes: (appData.tripTypes.find(t => t.id === id).notes || []).length }), [k.id]);
+        ok(u.items === prep.items && u.notes === prep.notes, `${tag}: one Undo takes the whole paste back`);
+      }
       await p.click('[data-kind-filter=""]'); await p.waitForTimeout(100);
       ok(await p.locator('[data-kind-filter=""][aria-pressed=true]').count() === 1 && await p.locator('.form-dialog .pack-fold').count() > await p.locator('.form-dialog .pack-fold-items').count(), `${tag}: All items shows every section again, folded except the one added to`);
       await p.goBack(); await p.waitForTimeout(150);
