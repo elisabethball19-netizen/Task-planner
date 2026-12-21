@@ -139,6 +139,21 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.screenshot({ path: `${shots}/${tag}-o19-9-item-window.png` });
     await p.goBack(); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 0 && (await view())[0] === 'tripSettings', `${tag}: Back closes the window, stays on Trip settings`);
+    // Her ask 2026-12-21 9:09 AM: no pencils; tap a name; a changed item gets the master list button
+    ok(await p.locator('.trip-set-items .iconbtn:has(path[d^="M4 20h16"])').count() === 0, `${tag}: no pencils on the Packing tab`);
+    const firstOn = p.locator('[data-trip-entry] >> nth=0'), onName = (await firstOn.locator('span').first().innerText()).trim();
+    await firstOn.click(); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Edit for this trip' && await p.locator('[data-field=to-master]').count() === 0, `${tag}: tapping ${onName} opens Edit for this trip, with no Update master list box`);
+    await p.fill('.form-dialog [data-field=item-name]', onName + ' (warm)'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(200);
+    ok(await p.locator('[data-trip-item-master]').count() === 1 && !(await p.evaluate(n => appData.packItems.some(i => i.name === n), onName + ' (warm)')), `${tag}: a trip-only change; the row gets the master list button`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-10-packing-master-btn.png` });
+    await p.click('[data-trip-item-master]'); await p.waitForTimeout(150);
+    ok(await p.evaluate(n => appData.packItems.some(i => i.name === n) && !appData.events.find(e => e.id === 'tA').packing && true || appData.packItems.some(i => i.name === n), onName + ' (warm)') && await p.locator('[data-trip-item-master]').count() === 0 && (await text()).includes('saved to your master list'), `${tag}: the button saves it to the master list and goes away`);
+    await p.click('#undo'); await p.waitForTimeout(150);
+    ok(await p.evaluate(n => appData.packItems.some(i => i.name === n), onName) && await p.locator('[data-trip-item-master]').count() === 1, `${tag}: Undo takes the master change back`);
+    await p.click('#undo'); await p.waitForTimeout(150);
+    const offName = p.locator('[data-trip-master-item] >> nth=0');
+    if (await offName.count()) { await offName.click(); await p.waitForTimeout(150); ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Edit item', `${tag}: tapping an item that's off opens it on the master list`); await p.goBack(); await p.waitForTimeout(150); }
     await p.click('[data-trip-tab=before]'); await p.waitForTimeout(100);
     const sw = await p.locator('[data-trip-prep-on]').count();
     ok(sw > 0 && await p.locator('.done-check').count() === 0, `${tag}: Before you leave has switches, no tick boxes (${sw})`);

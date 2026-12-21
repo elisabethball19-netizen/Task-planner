@@ -664,7 +664,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null) {
   const read = () => { const n = body.querySelector('[data-field=item-name]'); if (n) draft.name = n.value; const m = body.querySelector('[data-field=names]'); if (m) draft.names = m.value; const c = body.querySelector('[data-field=trip-count]'); if (c) draft.countRaw = c.value; };
   const draw = () => {
     const name = draft.name ?? item?.name ?? '';
-    let html = item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}">${trip ? updateMasterBox(draft.toMaster) : ''}</div>`
+    let html = item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}"></div>`
       : `<textarea class="field-input pack-names" data-field="names" rows="4" aria-label="Items, one per line" placeholder="One item per line, like&#10;Socks&#10;Rain jacket">${escapeHtml(draft.names || '')}</textarea>`;
     html += `<div class="field">${sectionHead('Section')}${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
     if (item) {
