@@ -636,7 +636,8 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .pack-fold-name{font-size:calc(16px * var(--text-factor,1));font-weight:600;line-height:1.3;color:#242424;overflow-wrap:anywhere}
 .pack-fold-count{font-size:calc(13px * var(--text-factor,1));color:#4a5563}
 .pack-fold-items{padding:4px 0 8px 8px;border-bottom:1px solid #e3e6e8}
-.pack-fold-items .pack-section-edit{align-self:flex-start;margin:4px 0 0 18px}
+.pack-fold-head .pack-section-edit{flex:none;width:40px;height:40px;color:#444}
+.pack-fold-head .pack-section-edit svg{width:20px;height:20px}   /* the rename pencil, a little smaller than the +, as in Meal Rotation */
 /* A window over another with the keyboard up (her S38 phone check 2026-12-20): it sits on the keyboard bar, not in the
    middle with the window below showing through, and its last field keeps a little room above the bar */
 .form-dialog.keyboard-bar-on{align-items:flex-end}

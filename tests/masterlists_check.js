@@ -47,7 +47,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const heads = await top().locator('.pack-fold-toggle').allTextContents();
     ok(heads[0] === 'Clothes2 items' && heads[1] === 'ToiletriesNo items yet' && await top().locator('.prep-line[data-item-id]').count() === 0, `${T}: sections start closed with a count (${heads.slice(0, 2).join(' / ')})`);
     await top().locator('.pack-fold-chevbtn').first().click();
-    ok((await top().locator('.prep-line[data-item-id]').allTextContents()).join('|') === 'Belt|Socks' && await top().locator('.pack-fold-chevbtn').first().getAttribute('aria-expanded') === 'true' && await top().locator('.pack-section-edit').count() === 1, `${T}: the arrow opens a section: its items A to Z and Edit section`);
+    ok((await top().locator('.prep-line[data-item-id]').allTextContents()).join('|') === 'Belt|Socks' && await top().locator('.pack-fold-chevbtn').first().getAttribute('aria-expanded') === 'true' && await top().locator('.pack-fold-head .pack-section-edit').count() === 1, `${T}: the arrow opens a section: its items A to Z, and a rename pencil on its header`);
     const turned = await top().locator('.pack-fold-chevron').first().evaluate(e => getComputedStyle(e).transform);
     ok(turned !== 'none', `${T}: the arrow turns down when open`);
     await p.screenshot({ path: `${shots}/${T}-master-packing-folds-360.png` });
@@ -56,7 +56,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[data-action=add-item]').nth(1).click(); await top().locator('[data-field=names]').fill('Toothbrush'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok((await top().locator('.prep-line[data-item-id]').allTextContents()).join('|').startsWith('Toothbrush') && (await top().locator('.pack-fold-toggle').nth(1).textContent()) === 'Toiletries1 item', `${T}: + adds to its section and opens it`);
     await top().locator('.pack-section-edit').click();
-    ok(await top().locator('.form-dialog-title').textContent() === 'Edit section', `${T}: Edit section opens the rename window`);
+    ok(await top().locator('.form-dialog-title').textContent() === 'Edit section', `${T}: the pencil opens the rename window`);
     await top().locator('[data-dialog-act=cancel]').click(); await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(80);
     await p.click('#undo'); await p.waitForTimeout(60); await p.click('#undo'); await p.waitForTimeout(60);
     await p.evaluate(() => commitChange('Add to master packing list', d => { d.packItems.push(touch({ id: newId(), name: 'Socks', sectionId: null })); }));
@@ -87,6 +87,9 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.evaluate(() => { Object.defineProperty(visualViewport, 'height', { value: 420, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(150);
     const kb = await p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), acts = ps.at(-1).querySelector('.form-dialog-actions').getBoundingClientRect();
       const u = ps.at(-2).querySelector('.form-dialog-actions'); return { covers: getComputedStyle(u).visibility === 'hidden', centred: Math.abs((t.top + t.bottom) / 2 - 210) < 12, whole: t.top >= 0 && t.bottom <= 420, actions: acts.height > 30 && acts.bottom <= 420, noBar: document.querySelector('.keyboard-bar').hidden }; });
+    const under = await p.evaluate(() => { const o = [...document.querySelectorAll('.form-dialog')].at(-2); return o.style.height === '' && Math.abs(o.querySelector('.form-dialog-panel').getBoundingClientRect().height - o.querySelector('.form-dialog-panel').scrollHeight) < 400; });
+    ok(under, `${T}: the window below keeps its size while the keyboard is up (her note 4:51 PM)`);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.form-dialog input[type=text],.form-dialog input[type=number]')].every(i => i.getAttribute('autocomplete') === 'off')), `${T}: the boxes ask the phone not to offer passwords or cards`);
     ok(kb.covers && kb.centred && kb.whole && kb.actions && kb.noBar, `${T}: with the keyboard up the small Add prep task window shows whole above it with its own check and X, no slim bar, centred in the space above the keyboard, the window below's buttons hidden (${JSON.stringify(kb)})`);
     await p.screenshot({ path: `${shots}/${T}-add-prep-keyboard-360.png` });
     await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(60);
