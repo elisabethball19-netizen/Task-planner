@@ -303,18 +303,24 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await p.locator('.plan-event [data-action=open-packing]').first().click();
     ok(await top().getAttribute('aria-label') === 'Packing list', `${T}: This Week's Pack line opens the packing list`);
     await p.goBack(); await p.waitForTimeout(80);
-    // Plan ahead's trip editor has the Packing rows
-    await p.click('[data-action=plan-ahead]'); await top().locator('[data-event-id=trip1]').first().click();
-    ok((await top().locator('[data-action=pack-trip]').textContent()).startsWith('Packing list for this trip ·') && (await top().locator('[data-action=pack-master]').textContent()).startsWith('Master packing list · 5 items'), `${T}: the trip editor shows Packing list for this trip and the master list`);
-    await p.screenshot({ path: `${shots}/${T}-o6-trip-editor-360.png`, fullPage: true });
-    await top().locator('[data-action=pack-trip]').click();
-    ok(await top().getAttribute('aria-label') === 'Packing list', `${T}: it opens the trip's list`);
-    await p.goBack(); await p.goBack(); await p.goBack(); await p.waitForTimeout(100);
+    // One trip window (v86): Plan ahead's trip opens it: dates (tap to edit the trip), Before you leave, then packing
+    await p.click('[data-action=plan-ahead]'); await top().locator('[data-event-id=trip1]').first().click(); await p.waitForTimeout(100);
+    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
+    ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.form-dialog-title').textContent()).startsWith('Family reunion') && (await top().locator('[data-action=edit-trip]').textContent()).includes('3 days'), `${T}: a trip in Plan ahead opens the one trip window, titled with the trip's name`);
+    ok(await top().locator('[data-prep-tick]').count() >= 1 && (await top().locator('.cal-section-title', { hasText: 'Before you leave' }).count()) === 1 && (await top().locator('.cal-section-title', { hasText: 'Packing list type' }).count()) === 1, `${T}: it shows Before you leave tasks and the Packing list type`);
+    await p.screenshot({ path: `${shots}/${T}-o6-trip-window-360.png`, fullPage: true });
+    const prepBox = top().locator('[data-prep-tick]').first(), was = await prepBox.isChecked();
+    await prepBox.click(); await p.waitForTimeout(80);
+    ok(await top().locator('[data-prep-tick]').first().isChecked() === !was, `${T}: a Before you leave task ticks right there`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    ok(await top().locator('[data-prep-tick]').first().isChecked() === was, `${T}: Undo unticks it on the open window`);
+    await top().locator('[data-action=edit-trip]').click(); await p.waitForTimeout(80);
+    ok(await top().getAttribute('aria-label') === 'Edit trip' && await top().locator('[data-action=pack-trip], [data-action=pack-master]').count() === 0, `${T}: the dates line opens Edit trip, which has no packing rows`);
+    await top().locator('[aria-label=Name]').fill('Reunion at the cabin'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(100);
+    ok((await top().locator('.form-dialog-title').textContent()) === 'Reunion at the cabin', `${T}: renaming the trip renames the window`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    await p.goBack(); await p.goBack(); await p.waitForTimeout(100);
     ok(await p.locator('.form-dialog').count() === 0, `${T}: Back closes them one at a time`);
-    // A new trip in the editor: only the master list row (its own list comes once saved)
-    await p.click('[data-action=plan-ahead]'); await top().locator('[data-action=add-event]').click(); await top().locator('[data-kind=trip]').click();
-    ok(await top().locator('[data-action=pack-trip]').count() === 0 && await top().locator('[data-action=pack-master]').count() === 1, `${T}: a new trip shows only the master list row`);
-    await p.goBack(); await p.goBack(); await p.waitForTimeout(80);
     // Quick add: Packing list
     await p.click('.fab, [data-action=quick-add], .quick-add-fab').catch(() => {});
     if (!(await p.locator('.form-dialog').count())) await p.evaluate(() => openQuickAdd());

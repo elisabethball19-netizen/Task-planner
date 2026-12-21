@@ -641,3 +641,7 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
    middle with the window below showing through, and its last field keeps a little room above the bar */
 .form-dialog.keyboard-bar-on{align-items:flex-end}
 .form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:56px}  /* v83-v84: room above the bar, her notes 2026-12-20 2:50 and 4:01 PM */
+/* One trip window (v86): the dates line opens Edit trip; Before you leave tasks tick like packing rows. */
+.pack-trip-edit{display:flex;flex-direction:row;padding-left:0;padding-right:0;align-items:center;justify-content:space-between;gap:8px;width:100%;color:var(--text-secondary)}
+.pack-trip-edit svg{width:20px;height:20px;flex:none}
+.pack-prep-when{display:block}

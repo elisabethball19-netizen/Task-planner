@@ -46,7 +46,7 @@ function eventLine(item) {
   const note = item.prep ? (item.prep.minutes && displaySetting('showMinutes') ? `${item.prep.minutes} min` : '') : e.kind === 'busy' ? busyText(e) : '';
   // O6: the trip's Pack task opens its packing list instead of the trip.
   const pack = item.prep && e.kind === 'trip' && typeof openPackingList === 'function' && isPackPrep(item.prep);
-  return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" ${pack ? `data-action="open-packing" data-start="${item.start}"` : 'data-action="edit-event"'} data-event-id="${e.id}">
+  return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" ${pack ? 'data-action="open-packing"' : 'data-action="edit-event"'}${item.start ? ` data-start="${item.start}"` : ''} data-event-id="${e.id}">
     <span class="plan-task-group">${escapeHtml([item.prep ? 'Prep' : KIND_LABEL[e.kind], note].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
     </button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
 }
@@ -439,7 +439,7 @@ function handleWeekClick(event) {
     case 'edit-daily': { const t = findTask(button.dataset.taskId); if (t) openTaskDialog(t); break; }
     case 'add-daily': openTaskDialog(null, null, { kind: 'always', every: 1, unit: 'day' }); break;
     case 'open-packing': if (typeof openPackingList === 'function') openPackingList(button.dataset.eventId, button.dataset.start || null, renderView); break;
-    case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e) openEventDialog(e); break; }
+    case 'edit-event': { const e = appData.events.find(x => x.id === button.dataset.eventId); if (e?.kind === 'trip' && typeof openPackingList === 'function') openPackingList(e.id, button.dataset.start || null, renderView); else if (e) openEventDialog(e); break; }
     default: return false;
   }
   return true;
