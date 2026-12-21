@@ -639,5 +639,5 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .pack-fold-items .pack-section-edit{align-self:flex-start;margin:4px 0 0 18px}
 /* A window over another with the keyboard up (her S38 phone check 2026-12-20): it sits on the keyboard bar, not in the
    middle with the window below showing through, and its last field keeps a little room above the bar */
-.form-dialog.keyboard-bar-on{align-items:flex-end}
-.form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:56px}  /* v83-v84: room above the bar, her notes 2026-12-20 2:50 and 4:01 PM */
+.form-dialog.keyboard-bar-on,.form-dialog.keyboard-up{align-items:flex-end}
+.form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:14px}  /* v85: small windows now show whole above the keyboard (no bar); a tall one scrolls to here */

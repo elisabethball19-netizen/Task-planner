@@ -85,10 +85,15 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     // A window over this one with the keyboard up (her phone check 2026-12-20): it sits right on the keyboard bar
     await top().locator('[data-action=add-prep]').click(); await top().locator('[data-prep=name]').focus();
     await p.evaluate(() => { Object.defineProperty(visualViewport, 'height', { value: 420, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(150);
-    const kb = await p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), u = ps.at(-2).getBoundingClientRect(), bar = document.querySelector('.keyboard-bar').getBoundingClientRect(), last = [...ps.at(-1).querySelectorAll('input')].at(-1).getBoundingClientRect();
-      return { meets: Math.abs(t.bottom - bar.top) < 1, under: u.bottom <= bar.bottom + 1, field: last.bottom <= bar.top - 52, top: t.top >= 0 }; });
-    ok(kb.meets && kb.under && kb.field && kb.top, `${T}: with the keyboard up the Add prep task window meets the keyboard bar, nothing from the window below shows between (${JSON.stringify(kb)})`);
+    const kb = await p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), acts = ps.at(-1).querySelector('.form-dialog-actions').getBoundingClientRect();
+      const u = ps.at(-2).querySelector('.form-dialog-actions').getBoundingClientRect(); return { covers: t.bottom >= u.bottom - 1, whole: t.top >= 0 && t.bottom <= 420, actions: acts.height > 30 && acts.bottom <= 420, noBar: document.querySelector('.keyboard-bar').hidden }; });
+    ok(kb.covers && kb.whole && kb.actions && kb.noBar, `${T}: with the keyboard up the small Add prep task window shows whole above it with its own check and X, no slim bar, covering the buttons of the window below (${JSON.stringify(kb)})`);
     await p.screenshot({ path: `${shots}/${T}-add-prep-keyboard-360.png` });
+    await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(60);
+    await p.evaluate(() => openEventDialog(null, '2026-12-20', null, 'trip')); await top().locator('[data-field=name]').focus(); await p.evaluate(() => visualViewport.dispatchEvent(new Event('resize'))); await p.waitForTimeout(150);
+    const tall = await p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), bar = document.querySelector('.keyboard-bar'); return !bar.hidden && Math.abs(t.bottom - bar.getBoundingClientRect().top) < 1; });
+    ok(tall, `${T}: a window too tall to fit (Edit trip) still gets the slim bar, meeting it`);
+    await p.screenshot({ path: `${shots}/${T}-edit-trip-keyboard-360.png` });
     await p.evaluate(() => { delete visualViewport.height; Object.defineProperty(visualViewport, 'height', { get: () => innerHeight, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
     await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(60);
     await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);

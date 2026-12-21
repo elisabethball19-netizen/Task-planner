@@ -66,4 +66,4 @@ RULES
 56. Lists of small items inside an editor (steps, links, prep tasks) follow Meal Rotation's To-dos: a + on the heading's right, one plain line per item ('name · detail'), a tap opens a small Add/Edit window; no inline text boxes or X buttons per row. (Her note 2026-12-19.)
 57. Section headings inside the Edit task window match Meal Rotation's recipe editor headings (17px, weight 600, #242424). (Her note 2026-12-19.)
 58. With the keyboard up, a window's check / X row becomes the slim bar just above the keyboard, as in Meal Rotation's Edit recipe (40px, #f7f7f7, small 20px icons). Source: her note 2026-12-20, S36 (v74).
-59. With the keyboard up, a window opened over another window sits right on the keyboard bar too; nothing from the window below may show between them. [her S38 phone check 2026-12-20]
+59. With the keyboard up, a window that fits whole above the keyboard shows whole there, just above it, with its own check / trash / X (no slim bar), covering the buttons of any window below; only a window too tall to fit gets the slim bar (rule 58). [her S38 phone checks 2026-12-20, 2:32-4:17 PM]
