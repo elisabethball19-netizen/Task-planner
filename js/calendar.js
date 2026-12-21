@@ -8,7 +8,8 @@
      reminders have yearly: true instead), repeatUntil (last day a repeat may start, or null), busy (busy days: minutes or 'day'),
      done (reminders: { day of the reminder: day ticked }; trips and company: { 'prep:<prep id>' (first time) or
      'prep:<prep id>@<start>' (later times): day ticked }),
-     extraPrep (trips: [{ id, name, minutes, daysBefore }] added for this trip only, e.g. Arrange cover), changedAt }
+     extraPrep (trips: [{ id, name, minutes, daysBefore }] added for this trip only, e.g. Arrange cover),
+     prepOver (trips, v91: { <master prep id>: { name, minutes, daysBefore } changed for this trip, or { hidden: true } }), changedAt }
    Prep lists (data.prepLists, one record per kind, her answers 2026-12-18 23:12-23:15):
    { id, kind ('trip' | 'company'), prep: [{ id, name, minutes, daysBefore }] (the same every time, editable),
      keep: [task ids] (company: Every day tasks that stay on and other tasks that never move; trip: tasks that can't wait
@@ -35,6 +36,19 @@ function prepListFor(data, kind) {
   return (data.prepLists || []).find(l => l.kind === kind) || { id: null, kind, prep: STARTER_PREP[kind].map(x => ({ ...x })), keep: [], changedAt: 0 };
 }
 function isRange(event) { return RANGE_KINDS.includes(event.kind); }
+/* One event's prep tasks: the shared list with this event's own changes laid over it (her ask 2026-12-20 16:50: edit
+   prep tasks right in the trip window, for this trip only unless saved to the master list), then its own extra ones. */
+function eventPrepList(data, event) {
+  const over = event.prepOver || {};
+  return [...prepListFor(data, event.kind).prep.filter(p => !over[p.id]?.hidden).map(p => over[p.id] ? { ...p, ...over[p.id] } : p), ...(event.extraPrep || [])];
+}
+// Change the shared prep list of a kind inside a commitChange (made from the starters the first time).
+function editPrepMaster(d, kind, fn) {
+  if (!Array.isArray(d.prepLists)) d.prepLists = [];
+  let rec = d.prepLists.find(x => x.kind === kind);
+  if (!rec) { const l = prepListFor(d, kind); rec = { id: newId(), kind, prep: l.prep, keep: [] }; d.prepLists.push(rec); }
+  rec.prep = rec.prep.map(p => ({ ...p })); fn(rec.prep); touch(rec);
+}
 
 /* Repeats (O15, her ask 2026-12-19 10:27): every kind can repeat every week, month or year, optionally until a date.
    Older reminders saved 'yearly: true' before this; they read as every year. A trip or company visit repeats its
@@ -88,7 +102,7 @@ function isTripDay(data, date) { return !!rangeOn(data, date, 'trip'); }
 function prepDoneKey(event, prepId, start) { return start === event.date ? `prep:${prepId}` : `prep:${prepId}@${start}`; }
 // The prep tasks of one trip or company visit (start = that occurrence's first day), each with its day.
 function prepItems(data, event, start = event.date) {
-  const list = [...prepListFor(data, event.kind).prep, ...(event.extraPrep || [])];
+  const list = eventPrepList(data, event);
   return list.map(p => { const key = prepDoneKey(event, p.id, start); return { prep: p, start, date: addDays(start, -Math.max(0, Number(p.daysBefore) || 0)), done: !!event.done?.[key], doneOn: event.done?.[key] || null }; });
 }
 // Prep tasks of every occurrence that starts within the next 91 days of `date`.
@@ -507,14 +521,18 @@ function offerCover(eventId, after) {
 
 /* One prep task of the trip or company list (Meal Rotation's Edit to-do window, S9 2026-12-19): name, days before,
    minutes. Nothing is saved here; the event dialog saves the list with the event. */
-function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null) {
+/* masterSwitch (the trip window): an 'Also save to the master list' switch, off; onSave and onDelete get its value. */
+function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, masterSwitch = false) {
   const dialog = openFormDialog({
     title: title || (item ? 'Edit prep task' : 'Add prep task'), deleteLabel: 'Delete prep task',
     build: body => {
       body.classList.add('cal-dialog');
       body.innerHTML = `<input type="text" class="field-input" data-prep="name" aria-label="Prep task" placeholder="${kind === 'trip' ? 'Like Ask a neighbor to water the plants' : 'Like Wash the guest towels'}" value="${escapeHtml(item?.name || '')}">
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" value="${item ? item.daysBefore : 1}"><span class="field-word">days before</span></div>
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>`;
+        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>
+        ${masterSwitch ? `<div class="field pack-to-master"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-prep="to-master"><span>Also save to the master list</span></label>
+          <p class="field-hint" data-prep-master-hint>Off: only this trip changes.</p></div>` : ''}`;
+      body.addEventListener('change', e => { if (e.target.matches('[data-prep=to-master]')) body.querySelector('[data-prep-master-hint]').textContent = e.target.checked ? 'Every trip from now on gets this change.' : 'Off: only this trip changes.'; });
     },
     onSave: () => {
       const q = k => dialog.panel.querySelector(`[data-prep=${k}]`).value.trim();
@@ -522,9 +540,10 @@ function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null) {
       if (!name) throw Error('Give the prep task a name.');
       if (q('days') === '' || !Number.isInteger(days) || days < 0 || days > 90) throw Error('Days before is a whole number from 0 to 90.');
       if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600)) throw Error('Minutes go from 1 to 600, or leave them empty.');
-      onSave({ name, daysBefore: days, minutes });
+      const toMaster = !!dialog.panel.querySelector('[data-prep=to-master]')?.checked;
+      return onSave({ name, daysBefore: days, minutes }, toMaster);
     },
-    onDelete: item && onDelete ? () => { onDelete(); return true; } : null
+    onDelete: item && onDelete ? () => onDelete(!!dialog.panel.querySelector('[data-prep=to-master]')?.checked) !== false : null
   });
   return dialog;
 }

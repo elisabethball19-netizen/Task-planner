@@ -67,3 +67,4 @@ RULES
 57. Section headings inside the Edit task window match Meal Rotation's recipe editor headings (17px, weight 600, #242424). (Her note 2026-12-19.)
 58. With the keyboard up, a window's check / X row becomes the slim bar just above the keyboard, as in Meal Rotation's Edit recipe (40px, #f7f7f7, small 20px icons). Source: her note 2026-12-20, S36 (v74).
 59. With the keyboard up, a window that fits whole above the keyboard shows whole there, centred in the space above it like Meal Rotation's Rename meal, with its own check / trash / X (no slim bar); windows below it hide their buttons; only a window too tall to fit gets the slim bar (rule 58). [her S38 phone checks 2026-12-20, 2:32-4:17 PM]
+60. Never put a lone icon on a line to mean 'edit this whole thing': use a worded button (icon + what it edits), and draw every icon as the apps' outline icons (stroke, no fill). [her note on the trip window pencil 2026-12-20]

@@ -645,7 +645,10 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:14px}  /* v85: small windows now show whole above the keyboard (no bar); a tall one scrolls to here */
 .form-dialog.keyboard-bar-on{align-items:flex-end}
 .form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:56px}  /* v83-v84: room above the bar, her notes 2026-12-20 2:50 and 4:01 PM */
-/* One trip window (v87): the dates line opens Edit trip; Before you leave tasks tick like packing rows. */
-.pack-trip-edit{display:flex;flex-direction:row;padding-left:0;padding-right:0;align-items:center;justify-content:space-between;gap:8px;width:100%;color:var(--text-secondary)}
-.pack-trip-edit svg{width:20px;height:20px;flex:none}
+/* One trip window (v87): the dates, then Edit trip as a worded button (v91); Before you leave tasks tick like packing rows. */
+.pack-trip-dates{margin:0;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}
+.pack-edit-trip{margin-top:2px}
 .pack-prep-when{display:block}
+/* Before you leave rows (v91): the box ticks, the name opens the prep task. */
+.pack-prep-name{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:40px;padding:2px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pack-prep-name .keep-note{margin-left:0}
