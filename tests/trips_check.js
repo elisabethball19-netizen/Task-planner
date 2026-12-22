@@ -179,8 +179,11 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // The select icon swaps the top part's switches for tick boxes; Not this kind moves them down
     await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
     ok(await p.locator('[data-trip-has]').count() === 0 && await p.locator('[data-org-pick=iX]').count() === 1, `${tag}: the select icon swaps switches for tick boxes`);
-    await p.check('[data-org-pick=iX]'); await p.check('[data-org-pick=iY]'); await p.click('.trip-sel-bar [data-trip-action=org-bulk-down]'); await p.waitForTimeout(120);
-    ok(!(await kindHas('iX')) && !(await kindHas('iY')) && await onTrip() === 6, `${tag}: Not this kind moves them back down`);
+    await p.check('[data-org-pick=iX]'); await p.check('[data-org-pick=iY]'); await p.waitForTimeout(80);
+    { const bb = await p.locator('.trip-sel-bar').boundingBox(); ok((await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Remove|Kind|People|Edit|Delete' && bb.width <= 344, `${tag}: on the top part the bar reads Remove, Kind, People, Edit, Delete and fits (${Math.round(bb.width)}px)`); }
+    await p.screenshot({ path: `${shots}/${tag}-o19-4d-bar-top.png` });
+    await p.click('.trip-sel-bar [data-trip-action=org-bulk-down]'); await p.waitForTimeout(120);
+    ok(!(await kindHas('iX')) && !(await kindHas('iY')) && await onTrip() === 6, `${tag}: Remove moves them back down`);
     await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
     ok(await p.locator('[data-trip-has]').count() > 0, `${tag}: tapping it again brings the switches back`);
     // Edit from the bar on a trip: Weather Warm takes a not-yet-packed item off this cold trip

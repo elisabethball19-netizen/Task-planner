@@ -327,7 +327,7 @@ function renderTripOrganize(main, { event, start }) {
   const picked = [...tripScreen.picked], inTop = picked.some(id => rows.some(r => r.id === id && r.item)), inRest = picked.some(id => rest.some(r => r.id === id));
   if (picked.length) {
     const b = (a, ic, text) => `<button type="button" class="sel-action" data-trip-action="${a}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${escapeHtml(text)}</span></button>`;
-    html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected items">${type && inRest ? b('org-bulk-up', 'plus', 'Add') : ''}${type && inTop ? b('org-bulk-down', 'close', 'Not this kind') : ''}${b('org-bulk-kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('org-bulk-people', 'people', 'People') : ''}${b('org-bulk-edit', 'edit', 'Edit')}${b('org-bulk-delete', 'trash', 'Delete')}</section>`;
+    html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected items">${type && inRest ? b('org-bulk-up', 'plus', 'Add') : ''}${type && inTop ? b('org-bulk-down', 'close', 'Remove') : ''}${b('org-bulk-kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('org-bulk-people', 'people', 'People') : ''}${b('org-bulk-edit', 'edit', 'Edit')}${b('org-bulk-delete', 'trash', 'Delete')}</section>`;
   }
   document.body.classList.toggle('trip-selecting', picked.length > 0);
   main.innerHTML = html; main._tips = null;
@@ -373,7 +373,7 @@ function orgMove(t, ids, up) {
     else { touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); d.packItems.forEach(i => { if (set.has(i.id) && i.always) { delete i.always; touch(i); } }); list.items = list.items.filter(x => !set.has(x.itemId)); }
   });
   const left = up ? master.filter(id => !weatherFits(appData.packItems.find(i => i.id === id), tripWeather(tripOf(t.event.id), t.start))).length : 0;
-  if (ok) { master.forEach(id => tripScreen.picked.delete(id)); tripScreen.orgMenu = ''; renderView(); showUndoToast((master.length === 1 ? (up ? `${names[0]} added to ${type.name}` : `${names[0]} moved to Not this trip`) : `${master.length} items ${up ? `added to ${type.name}` : 'moved to Not this trip'}`) + (left ? `. ${left === 1 ? 'It’s' : `${left} are`} off this trip for the weather` : '')); }
+  if (ok) { master.forEach(id => tripScreen.picked.delete(id)); tripScreen.orgMenu = ''; renderView(); showUndoToast((master.length === 1 ? (up ? `${names[0]} added to ${type.name}` : `${names[0]} moved to Not this trip`) : `${master.length} items ${up ? `added to ${type.name}` : 'moved to Not this trip'}`) + (left ? `. ${master.length === 1 ? 'It’s' : `${left} ${left === 1 ? 'is' : 'are'}`} off this trip for the weather` : '')); }
   return ok;
 }
 function renderTripPrep(main, { event, start }) {

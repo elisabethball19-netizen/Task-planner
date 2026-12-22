@@ -761,7 +761,9 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .org-actions{margin:0;padding:2px 0 0}
 .org-filter-line .text-link{margin-left:4px}
 .trip-sel-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;margin:0;max-width:calc(100% - 16px);flex-wrap:nowrap}
-.trip-sel-bar .sel-action{padding:4px 6px}
+.trip-sel-bar{gap:4px;padding:6px 10px}
+.trip-sel-bar .sel-action{padding:4px 8px}   /* her note 2026-12-21 7:23 PM: the bar was cramped ('Not this kind' is now 'Remove') */
+body.trip-selecting .undo-toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}   /* above the bar */
 body.trip-selecting #bottomNav{display:none}
 body.trip-selecting #view{padding-bottom:96px}
 body:has(.form-dialog) .trip-sel-bar{visibility:hidden;pointer-events:none}
