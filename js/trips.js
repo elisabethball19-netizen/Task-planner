@@ -390,9 +390,50 @@ function orgMove(t, ids, up) {
   if (ok) { master.forEach(id => tripScreen.picked.delete(id)); only.forEach(id => tripScreen.picked.delete(`entry:${id}`)); tripScreen.orgMenu = ''; renderView(); showUndoToast((n === 1 ? (up ? `${names[0]} added to ${type.name}` : `${names[0]} ${gone}`) : `${n} items ${up ? `added to ${type.name}` : gone}`) + (left ? `. ${master.length === 1 ? 'It’s' : `${left} ${left === 1 ? 'is' : 'are'}`} off this trip for the weather` : '')); }
   return ok;
 }
+/* Prep in Organize's layout (her pick 2026-12-21 7:41 PM): a card for each 'when' group (one open at a time), an all
+   on / off switch inside, rows with a switch (on = on her to-do list for this trip), a name that folds down a card with
+   the job's details and actions, then an Add a job line and the master list link at the bottom. */
 function renderTripPrep(main, { event, start }) {
-  main.innerHTML = tripTitle('Prep', '', `${event.name} · jobs show on Today before you leave`) + tripBeforeTab(event, start);
+  const preps = eventPrepAll(appData, event).map(x => ({ ...x, days: Math.max(0, Number(x.prep.daysBefore) || 0) })).map(x => ({ ...x, date: addDays(start, -x.days), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.prep.name.localeCompare(b.prep.name));
+  const master = new Map(prepListFor(appData, event.kind).prep.map(p => [p.id, p]));
+  let html = tripTitle('Prep', '', `${event.name} · jobs show on Today before you leave`);
+  html += `<p class="field-hint" data-prep-tip>A switch puts a job on your to-do list before this trip or takes it off. You tick it off there.</p>
+    ${tripScreen.masterNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.masterNote)}</p>` : tripScreen.flipped.size ? '<p class="field-hint trip-master-note" data-prep-master-tip>Tap Save to master list in a job’s card to keep that on or off for new trips too.</p>' : ''}`;
+  if (!preps.length) html += '<p class="cal-none">No jobs yet. Add one below.</p>';
+  if (!tripScreen.beforeSet) { tripScreen.beforeSet = true; const first = (PREP_GROUPS.find(([, , test]) => preps.some(x => test(x) && !x.done && !x.hidden)) || PREP_GROUPS.find(([, , test]) => preps.some(test)))?.[0]; tripScreen.beforeFolded = new Set(PREP_GROUPS.map(g => g[0]).filter(k => k !== first)); }
+  for (const [key, name, test] of PREP_GROUPS) {
+    const items = preps.filter(test); if (!items.length) continue;
+    const open = !tripScreen.beforeFolded.has(key), on = items.filter(x => !x.hidden).length;
+    html += `<section class="group-card org-card${open ? ' open' : ''}" data-prep-card="${key}"><div class="group-header"><button type="button" class="group-title" data-trip-beforefold="${key}" aria-expanded="${open}">
+      <strong><span class="group-name">${escapeHtml(name)}</span><span class="group-count"> (${on} of ${items.length})</span></strong>${icon(open ? 'chevronUp' : 'chevronDown')}</button></div>`;
+    if (open) html += `<div class="group-body"><div class="org-sub-tools org-plain-tools">${triSwitchHtml(`prep:${key}`, on, items.length, name)}</div><div class="trip-set-items org-items">${items.map(x => prepRowHtml(x, master)).join('')}</div></div>`;
+    html += '</section>';
+  }
+  html += `<div class="trip-add-line"><input type="text" class="field-input" data-trip-prepq placeholder="Add a job" aria-label="Add a job" autocomplete="off"><button type="button" class="week-nudge trip-add-btn" data-trip-action="add-prep">Add</button></div>
+    <button type="button" class="text-link" data-master-list="trip">Before each trip master list (${prepListFor(appData, event.kind).prep.length})</button>`;
+  main.innerHTML = html; main._tips = null;
+  dismissibleTip(main, main.querySelector('[data-prep-tip]'), 'trip-prep'); main.querySelector('.tip-restore')?.remove();
 }
+const PREP_GROUPS = [['far', 'More than a week before', x => x.days > 7], ['week', 'The week before', x => x.days >= 2 && x.days <= 7], ['near', 'The day before and the day you leave', x => x.days <= 1]];
+function prepRowHtml(x, master) {
+  const id = x.prep.id, open = tripScreen.orgMenu === `prep:${id}`, nm = x.prep.name;
+  const note = [x.extra ? 'Only this trip' : x.changed ? 'Changed for this trip' : '', x.done ? 'Done' : ''].filter(Boolean).join(' · ');
+  let card = '';
+  if (open) {
+    const m = master.get(id), flip = !x.extra && m && tripScreen.flipped.has(id) && !!m.off !== x.hidden;
+    const lines = [`When: ${eventDateText(x.date)} (${daysBeforeText(x.days)})`, x.prep.minutes ? `Time: ${x.prep.minutes} min` : '', x.done ? 'Ticked off on your to-do list' : ''].filter(Boolean);
+    const acts = [['prep-edit', 'edit', 'Edit job']];
+    const btn = flip || x.changed ? `<button type="button" class="task-action" data-trip-prep-master="${escapeHtml(id)}">${icon('listCheck')}<span>Save to master list</span></button>` : '';
+    if (x.extra) acts.push(['prep-delete', 'trash', 'Delete job']);
+    card = `<div class="org-card-body"><div class="task-summary org-lines">${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>
+      <div class="task-actions org-actions">${acts.slice(0, 1).map(prepAct(id)).join('')}${btn}${acts.slice(1).map(prepAct(id)).join('')}</div></div>`;
+  }
+  return `<div class="org-item${open ? ' open' : ''}"><div class="switch-option trip-prep trip-set-item org-row${x.hidden ? ' is-off' : ''}"><input type="checkbox" class="preference-switch" role="switch" data-trip-prep-on="${escapeHtml(id)}"${x.hidden ? '' : ' checked'} aria-label="On my to-do list: ${escapeHtml(nm)}">
+    <button type="button" class="trip-set-name" data-prep-menu="${escapeHtml(id)}" aria-expanded="${open}"><span>${escapeHtml(nm)}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}</button>
+    <button type="button" class="iconbtn org-menu" data-prep-menu="${escapeHtml(id)}" aria-expanded="${open}" title="${open ? 'Close' : 'More'}" aria-label="${escapeHtml(`${open ? 'Close' : 'Open'} ${nm}`)}">${icon(open ? 'chevronUp' : 'chevronDown')}</button></div>${card}</div>`;
+}
+const prepAct = id => ([a, ic, t]) => `<button type="button" class="task-action" data-prep-act="${a}" data-prep-id="${escapeHtml(id)}">${icon(ic)}<span>${escapeHtml(t)}</span></button>`;
 function renderTripNotes(main, { event, start }) {
   const type = appData.tripTypes.find(x => x.id === packList(event, start)?.typeId);
   main.innerHTML = tripTitle('Notes', '', type ? `For every ${type.name} trip` : event.name) + tripNotesTab(event, start);
@@ -400,6 +441,26 @@ function renderTripNotes(main, { event, start }) {
 /* Section headings (her ask 2026-12-21 9:58 AM, like Meal Rotation's Master grocery list, grocery.js catHeader): while a
    section is open, a pencil (rename) and an all on / off switch (state.js createTriToggle: on, off, or a middle dot when
    some are on; mixed -> all on, on -> all off, off -> back to the mix it had). */
+function prepGroupAll(t, key) {
+  const grp = PREP_GROUPS.find(g => g[0] === key); if (!grp) return;
+  const items = eventPrepAll(appData, t.event).map(x => ({ ...x, days: Math.max(0, Number(x.prep.daysBefore) || 0) })).filter(grp[2]).sort((a, b) => a.prep.name.localeCompare(b.prep.name));
+  const ids = items.map(x => x.prep.id), st = items.map(x => !x.hidden), n = st.filter(Boolean).length, pos = st.length && n === st.length ? 'on' : n === 0 ? 'off' : 'mixed';
+  const sk = `prep:${key}`, store = tripScreen.tri[sk] || (tripScreen.tri[sk] = { v: null, ids: '', after: '' });
+  if (store.v && (store.after !== JSON.stringify(st) || store.ids !== JSON.stringify(ids))) store.v = null;
+  let next;
+  if (pos === 'mixed') { store.v = st.slice(); next = st.map(() => true); }
+  else if (pos === 'on') { if (!store.v) store.v = st.slice(); next = st.map(() => false); }
+  else { next = store.v && store.v.some(Boolean) && store.v.some(v => !v) ? store.v.slice() : st.map(() => true); store.v = null; }
+  const change = ids.map((id, i) => [id, next[i]]).filter(([, v], i) => v !== st[i]); if (!change.length) return;
+  if (commitChange(next.some(Boolean) ? 'Prep jobs on' : 'Prep jobs off', d => { const ev = d.events.find(e => e.id === t.event.id); if (!ev) return;
+    for (const [id, on] of change) {
+      if ((ev.extraPrep || []).some(p => p.id === id)) ev.extraPrep = ev.extraPrep.map(p => { if (p.id !== id) return p; const { hidden, ...rest } = p; return on ? rest : { ...rest, hidden: true }; });
+      else { const o = { ...(ev.prepOver || {}) }, cur = { ...(o[id] || {}) }, masterOff = !!prepListFor(d, ev.kind).prep.find(p => p.id === id)?.off;
+        if (on === !masterOff) delete cur.hidden; else cur.hidden = !on; if (Object.keys(cur).length) o[id] = cur; else delete o[id]; ev.prepOver = o; }
+      tripScreen.flipped.add(id);
+    }
+    touch(ev); })) { store.ids = JSON.stringify(ids); store.after = JSON.stringify(next); tripScreen.masterNote = ''; renderView(); }
+}
 function triSwitchHtml(key, on, n, name) {
   const pos = n && on === n ? 'on' : on === 0 ? 'off' : 'mixed';
   const body = pos === 'on' ? '<rect x="1" y="1" width="38" height="21" rx="10.5" fill="#3f7a5c" stroke="#33634a"/><circle cx="29" cy="11.5" r="8" fill="#fff"/>'
@@ -416,37 +477,6 @@ function setOnTrip(t, ids, on) {
     if (on) addToTripList(d, list, master);
     else list.items = list.items.filter(x => !master.includes(x.itemId) && !only.includes(x.id));
   });
-}
-// Before you leave: switches only (on = it shows on her to-do list for this trip), grouped by when, each group folds.
-function tripBeforeTab(event, start) {
-  const preps = eventPrepAll(appData, event).map(x => ({ ...x, days: Math.max(0, Number(x.prep.daysBefore) || 0) })).map(x => ({ ...x, date: addDays(start, -x.days), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] }))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.prep.name.localeCompare(b.prep.name));
-  const groups = [['far', 'More than a week before', x => x.days > 7], ['week', 'The week before', x => x.days >= 2 && x.days <= 7], ['near', 'The day before and the day you leave', x => x.days <= 1]];
-  /* Her ask 2026-12-21 7:57 AM, like Meal Rotation's Edit groceries: a switch she flips that now differs from the master
-     list (Before each trip) gets the master list button; a tap saves that on/off there too, so new trips start that way. */
-  const master = new Map(prepListFor(appData, event.kind).prep.map(p => [p.id, p]));
-  let html = `<p class="field-hint">On means it shows on your to-do list before this trip. You tick it off there.</p>
-    ${tripScreen.masterNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.masterNote)}</p>` : tripScreen.flipped.size ? '<p class="field-hint trip-master-note" data-prep-master-tip>Tap the master list button to save that on or off for every new trip too.</p>' : ''}
-    <button type="button" class="add-part" data-trip-action="add-prep">${icon('plus')}<span>Add a job for this trip</span></button>`;
-  if (!preps.length) html += '<p class="cal-none">No jobs yet.</p>';
-  // One group open at a time (her ask 12:19 PM); it starts on the first group with a job still to do.
-  if (!tripScreen.beforeSet) { tripScreen.beforeSet = true; const first = (groups.find(([, , test]) => preps.some(x => test(x) && !x.done && !x.hidden)) || groups.find(([, , test]) => preps.some(test)))?.[0]; tripScreen.beforeFolded = new Set(groups.map(g => g[0]).filter(k => k !== first)); }
-  for (const [key, name, test] of groups) {
-    const items = preps.filter(test); if (!items.length) continue;
-    const open = !tripScreen.beforeFolded.has(key), on = items.filter(x => !x.hidden).length, label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
-    html += `<div class="pack-fold"><div class="pack-fold-head" aria-expanded="${open}">
-      <button type="button" class="pack-fold-chevbtn" data-trip-beforefold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
-      <button type="button" class="pack-fold-toggle" data-trip-beforefold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${on} of ${items.length} on your list</span></button></div>
-      ${open ? `<div class="trip-set-items">${items.map(x => {
-        const note = [eventDateText(x.date), daysBeforeText(x.days), x.prep.minutes ? `${x.prep.minutes} min` : '', x.done ? 'done' : '', x.changed ? 'this trip' : ''].filter(Boolean).join(' · ');
-        // v111 (her yes 9:22 AM): a job changed for this trip (or added just for it) gets the button too; a tap saves it to the master list.
-        const m = master.get(x.prep.id), flip = !x.extra && m && tripScreen.flipped.has(x.prep.id) && !!m.off !== x.hidden, verb = x.hidden ? 'off' : 'on';
-        const what = x.changed ? `Save ${x.prep.name} to your master list` : `Turn ${x.prep.name} ${verb} in your master list`;
-        const btn = flip || x.changed ? `<button type="button" class="iconbtn trip-prep-master" data-trip-prep-master="${escapeHtml(x.prep.id)}" title="${escapeHtml(what)}" aria-label="${escapeHtml(what)}">${MASTER_LIST_SVG}</button>` : '';
-        return `<div class="switch-option trip-prep${x.hidden ? ' is-off' : ''}"><input type="checkbox" class="preference-switch" role="switch" data-trip-prep-on="${escapeHtml(x.prep.id)}"${x.hidden ? '' : ' checked'} aria-label="On my to-do list: ${escapeHtml(x.prep.name)}"><button type="button" class="trip-set-name" data-trip-prep="${escapeHtml(x.prep.id)}"><span>${escapeHtml(x.prep.name)}</span><small>${escapeHtml(note)}</small></button>${btn}</div>`;
-      }).join('')}</div>` : ''}</div>`;
-  }
-  return html;
 }
 function tripNotesTab(event, start) {
   const list = packList(event, start), type = list && appData.tripTypes.find(x => x.id === list.typeId);
@@ -466,11 +496,18 @@ function handleTripsClick(event) {
   const bag = el('[data-trip-bag]'); if (bag) { tripScreen.bag = bag.dataset.tripBag; renderView(); return true; }
   const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; tripScreen.openSec = tripScreen.openSec === k ? '' : k; renderView(); keepTopInView(document.querySelector(`#view [data-trip-fold="${CSS.escape(k)}"]`)?.closest('.pack-fold')); return true; }
   const un = el('[data-trip-units]'); if (un) { const id = un.dataset.tripUnits; if (!tripScreen.unitsOpen.delete(id)) tripScreen.unitsOpen.add(id); renderView(); return true; }
+  const pmenu = el('[data-prep-menu]'); if (pmenu) { const k = `prep:${pmenu.dataset.prepMenu}`; tripScreen.orgMenu = tripScreen.orgMenu === k ? '' : k; renderView(); if (tripScreen.orgMenu) keepTopInView(document.querySelector(`#view [data-prep-menu="${CSS.escape(pmenu.dataset.prepMenu)}"]`)?.closest('.org-item')); return true; }
+  const pact = el('[data-prep-act]'); if (pact && t) { const id = pact.dataset.prepId;
+    if (pact.dataset.prepAct === 'prep-edit') openTripPrepDialog(t.event.id, id, renderView);
+    else if (pact.dataset.prepAct === 'prep-delete') { const nm = (t.event.extraPrep || []).find(p => p.id === id)?.name || 'Job';
+      if (commitChange('Delete prep task', d => { const ev = d.events.find(e => e.id === t.event.id); if (ev) { ev.extraPrep = (ev.extraPrep || []).filter(p => p.id !== id); touch(ev); } })) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${nm} deleted`); } }
+    return true; }
   const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold, was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); tripScreen.orgMenu = ''; if (!was) { tripScreen.setOpen.add(k); tripScreen.subOpen.add(`${k}:top`); } renderView(); keepTopInView(document.querySelector(`#view [data-org-card="${CSS.escape(k)}"]`)); return true; }
   const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold, wasOpen = !tripScreen.beforeFolded.has(k); tripScreen.beforeFolded = new Set(['far', 'week', 'near']); if (!wasOpen) tripScreen.beforeFolded.delete(k); renderView(); return true; }
   const sug = el('[data-trip-suggest]'); if (sug && t) { const id = sug.dataset.tripSuggest, it = appData.packItems.find(i => i.id === id); tripScreen.addq = ''; tripScreen.packNote = '';
     if (it && setOnTrip(t, [id], true)) { const k = (packSections(appData).some(x => x.id === it.sectionId) ? it.sectionId : null) || 'other'; tripScreen.setOpen = new Set([k]); tripScreen.subOpen.add(`${k}:top`); renderView(); showUndoToast(`${it.name} added`); } return true; }
   const secAll = el('[data-trip-secall]');
+  if (secAll && t && secAll.dataset.tripSecall.startsWith('prep:')) { prepGroupAll(t, secAll.dataset.tripSecall.slice(5)); return true; }
   if (secAll && t) { const key = secAll.dataset.tripSecall, { list, rows } = organizeRows(t.event, t.start);
     const ids = rows.filter(r => (r.sec || 'other') === key).map(r => r.id);
     const isOn = id => id.startsWith('entry:') ? !!list?.items.some(x => x.id === id.slice(6)) : !!list?.items.some(x => x.itemId === id);
@@ -561,11 +598,11 @@ function handleTripsClick(event) {
       const it = findPackItemByName(appData, name); tripScreen.addq = '';
       if (it) { if (setOnTrip(t, [it.id], true)) { renderView(); showUndoToast(`${it.name} added`); } }
       else openPackAddDialog(t.event.id, t.start, name, renderView); } break;
-    case 'add-prep': if (t) { const n0 = (t.event.extraPrep || []).length; openTripPrepDialog(t.event.id, null, () => {
+    case 'add-prep': if (t) { const n0 = (t.event.extraPrep || []).length, typed = (document.querySelector('[data-trip-prepq]')?.value || '').trim(); const dlg = openTripPrepDialog(t.event.id, null, () => {
       // The new job's group opens, so she sees what she added.
       const ev = tripOf(t.event.id), job = (ev?.extraPrep || []).length > n0 ? ev.extraPrep.at(-1) : null;
       if (job) { const d = Math.max(0, Number(job.daysBefore) || 0), g = d > 7 ? 'far' : d >= 2 ? 'week' : 'near'; tripScreen.beforeFolded = new Set(['far', 'week', 'near'].filter(k => k !== g)); }
-      renderView(); }); } break;
+      renderView(); }); const box = typed && dlg?.panel?.querySelector('[data-prep=name]'); if (box) box.value = typed; } break;
     case 'add-note': if (t) openPackNoteDialog(packList(t.event, t.start)?.typeId, null, t.event.id, t.start, renderView); break;
     default: return false;
   }

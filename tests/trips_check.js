@@ -257,14 +257,31 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok((await p.locator('.view-page-title').innerText()) === 'Prep' && await p.locator('[data-trip-prep-on]').count() > 0 && await p.locator('.done-check').count() === 0, `${tag}: Prep has switches, no tick boxes`);
     const first = p.locator('[data-trip-prep-on] >> nth=0'), id = await first.getAttribute('data-trip-prep-on');
     await first.click(); await p.waitForTimeout(100);
-    ok(await p.evaluate(id => eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.id === id).hidden, id) && await p.locator('[data-trip-prep-master]').count() === 1, `${tag}: a switch takes a job off this trip; the master list button shows`);
+    ok(await p.locator('.org-card[data-prep-card]').count() >= 1 && await p.locator('.org-card.open[data-prep-card]').count() === 1 && await p.locator('.org-card.open .trip-sec-all').count() === 1, `${tag}: Prep looks like Organize: a card per when, one open, an all on / off switch`);
+    ok(await p.evaluate(id => eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.id === id).hidden, id) && await p.locator('[data-trip-prep-master]').count() === 0, `${tag}: a switch takes a job off this trip`);
+    await p.click(`.org-menu[data-prep-menu="${id}"]`); await p.waitForTimeout(100);
+    ok((await p.locator('.org-item.open .org-lines').innerText()).includes('When:') && await p.locator('.org-item.open [data-prep-act=prep-edit]').count() === 1 && await p.locator('.org-item.open [data-trip-prep-master]').count() === 1, `${tag}: its chevron folds down a card: When, Edit job, Save to master list`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-5b-prep-card.png` });
     await p.click('[data-trip-prep-master]'); await p.waitForTimeout(100);
     ok(await p.evaluate(id => !!prepListFor(appData, 'trip').prep.find(x => x.id === id).off, id) && (await text()).includes('is now turned off in your master list'), `${tag}: the button saves it off in Before each trip`);
     await p.screenshot({ path: `${shots}/${tag}-o19-5-prep.png`, fullPage: true });
     await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(100);
-    await p.click('[data-trip-action=add-prep]'); await p.waitForTimeout(150);
-    await p.fill('.form-dialog [data-prep=name]', 'Charge the camera'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(200);
-    ok(await p.locator('.trip-prep', { hasText: 'Charge the camera' }).count() === 1, `${tag}: a job added for this trip shows`);
+    await p.fill('[data-trip-prepq]', 'Charge the camera'); await p.click('[data-trip-action=add-prep]'); await p.waitForTimeout(150);
+    ok(await p.inputValue('.form-dialog [data-prep=name]') === 'Charge the camera', `${tag}: Add a job opens the job window with the typed name`);
+    await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(200);
+    ok(await p.locator('.trip-prep', { hasText: 'Charge the camera' }).count() === 1 && (await p.locator('.trip-prep', { hasText: 'Charge the camera' }).innerText()).includes('Only this trip'), `${tag}: a job added for this trip shows, marked Only this trip`);
+    { const cid = await p.evaluate(() => appData.events.find(e => e.id === 'tA').extraPrep.at(-1).id);
+      await p.click(`.org-menu[data-prep-menu="${cid}"]`); await p.waitForTimeout(100);
+      await p.click('[data-prep-act=prep-delete]'); await p.waitForTimeout(100);
+      ok(await p.locator('.trip-prep', { hasText: 'Charge the camera' }).count() === 0, `${tag}: Delete job in its card removes it`);
+      await p.click('#undo'); await p.waitForTimeout(100); }
+    { const card = p.locator('.org-card.open[data-prep-card]'), n = await card.locator('[data-trip-prep-on]').count();
+      await card.locator('.trip-sec-all').click(); await p.waitForTimeout(100);
+      const st = await card.locator('.trip-sec-all').getAttribute('data-state'), on = await card.locator('[data-trip-prep-on]:checked').count();
+      await card.locator('.trip-sec-all').click(); await p.waitForTimeout(100);
+      const on2 = await card.locator('[data-trip-prep-on]:checked').count();
+      ok((st === 'on' && on === n && on2 === 0) || (st === 'off' && on === 0), `${tag}: the card's switch turns all its jobs on, then off (${st} ${on}/${n} ${on2})`);
+      await p.click('#undo'); await p.waitForTimeout(80); if (st === 'on') { await p.click('#undo'); await p.waitForTimeout(80); } }
     await p.click('#undo'); await p.waitForTimeout(100);
 
     // Notes: the kind's notes
