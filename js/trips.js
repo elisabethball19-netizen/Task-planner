@@ -591,7 +591,7 @@ function handleTripsClick(event) {
       const all = [...tripScreen.picked], ids = all.filter(id => !id.startsWith('entry:')), only = all.filter(id => id.startsWith('entry:')).map(id => id.slice(6));
       if (only.length && t && !ids.length) { if (setOnTrip(t, only.map(id => `entry:${id}`), false)) { tripScreen.picked.clear(); renderView(); showUndoToast(`${only.length === 1 ? '1 item' : `${only.length} items`} deleted`); } }
       else if (only.length && t) { const set = new Set(ids), n = ids.length + only.length;
-        if (packChange(`Delete ${n} packing items`, t.event.id, t.start, (d, ev, list) => { list.items = list.items.filter(x => !only.includes(x.id)); d.packItems = d.packItems.filter(i => !set.has(i.id)); d.tripTypes.forEach(k => { if (k.itemIds.some(id => set.has(id))) touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); }); })) { tripScreen.picked.clear(); renderView(); showUndoToast(`${n} items deleted`); } }
+        if (packChange(`Delete ${n} packing items`, t.event.id, t.start, (d, ev, list) => { list.items = list.items.filter(x => !only.includes(x.id)); d.packItems = d.packItems.filter(i => !set.has(i.id)); dropFromLivePackLists(d, set); d.tripTypes.forEach(k => { if (k.itemIds.some(id => set.has(id))) touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); }); })) { tripScreen.picked.clear(); renderView(); showUndoToast(`${n} items deleted`); } }
       else packBulkDelete(ids, () => { tripScreen.picked.clear(); renderView(); });
     } break;
     case 'add-typed': if (t) { const box = document.querySelector('[data-trip-addq]'), name = (box?.value || '').trim(); if (!name) { box?.focus(); break; }

@@ -97,16 +97,21 @@ function weatherGuess(start) { const m = Number(String(start).slice(5, 7)); retu
 /* Weather from the name (her ask 2026-12-21 7:35 PM: 'automatically tag obviously weather related items, like swimsuits').
    Only names that clearly say it; anything unsure stays Any. New items get it when added; her list gets it once (below). */
 const PACK_WARM_WORDS = /\b(swim\w*|bathing suits?|sunscreen|sunblock|sun ?hats?|sunhats?|flip[- ]?flops?|sandals?|shorts|tank tops?|beach (towels?|umbrellas?|toys|chairs?|bags?|tent)|aloe( vera)?|after[- ]?sun|water shoes|rash guards?|swim goggles|pool \w+|floaties|portable fans?|bug spray|insect repellent|mosquito \w+)\b/i;
-const PACK_COLD_WORDS = /\b(snow ?(pants|suits?|boots?|gear|bibs?|brush)|snowsuits?|ski(s|ing)?\b|ski \w+|snowboard\w*|sleds?|mittens?|beanies?|winter (coats?|hats?|boots?|jackets?|gloves)|warm coats?|parkas?|puffer( jackets?| coats?)?|thermals?|thermal \w+|long underwear|base ?layers?|wool socks|scarf|scarves|hand ?warmers?|toe ?warmers?|ear ?muffs|balaclavas?|ice scrapers?|tire chains|hats? and gloves|heated blankets?|space heaters?)\b/i;
+const PACK_COLD_WORDS = /\b(snow ?(pants|suits?|boots?|gear|bibs?|brush)|snowsuits?|ski(s|ing)?\b|ski \w+|snowboard\w*|sleds?|mittens?|beanies?|winter (coats?|hats?|boots?|jackets?|gloves)|warm coats?|parkas?|puffer( jackets?| coats?)?|thermals?|thermal \w+|long underwear|base ?layers?|wool socks|scarf|scarves|hand ?warmers?|toe ?warmers?|ear ?muffs|balaclavas?|ice scrapers?|tire chains|hats?|beanies?|gloves?|coats?|jackets?|sweaters?|fleece\w*|flannels?|long johns|leggings under\w*|warm socks|wool \w+|ice skates|hot ?packs|winter \w+|hats? and gloves|heated blankets?|space heaters?)\b/i;
+// v139 (her ask 2026-12-22 8:10 AM, 'do the same for cold weather items (hats, etc)'): plain hats, gloves, coats,
+// jackets, sweaters and fleece count as cold too. A warm word wins (Sun hat), and work-type gloves, rain or life
+// jackets and rain coats stay Any.
+const PACK_NOT_COLD = /\b(work|rubber|dish|garden(ing)?|disposable|latex|nitrile|oven|batting|golf|boxing) gloves?\b|\b(rain|life|light|lightweight|denim|jean|swim|sun|bike|cycling) ?(jackets?|coats?|hats?)\b|\braincoats?\b|\b(baseball|hard|bucket|party|cowboy) hats?\b|\bcoat hangers?\b/i;
 function weatherFromName(name) {
-  const n = String(name || ''); if (/\b(work|rubber|dish|garden(ing)?|disposable|latex|nitrile|oven) gloves\b/i.test(n)) return '';
-  const w = PACK_WARM_WORDS.test(n), c = PACK_COLD_WORDS.test(n); return w === c ? '' : w ? 'warm' : 'cold';
+  const n = String(name || '');
+  if (PACK_WARM_WORDS.test(n)) return 'warm';
+  return PACK_COLD_WORDS.test(n.replace(PACK_NOT_COLD, ' ')) ? 'cold' : '';
 }
 // Once per list: items with no weather get the guess from their name, in one Undo step with a toast saying how many.
 function guessPackWeatherOnce() {
-  if (appData.settings?.packWeatherGuessedV1) return;
+  if (appData.settings?.packWeatherGuessedV2) return;
   const hits = (appData.packItems || []).filter(i => !i.weather && weatherFromName(i.name)).length;
-  saveQuietly(d => { d.settings.packWeatherGuessedV1 = true; });   // before the change, so Undo leaves it done
+  saveQuietly(d => { d.settings.packWeatherGuessedV1 = true; d.settings.packWeatherGuessedV2 = true; });   // V2: her v139 ask, more cold names, run again over her list   // before the change, so Undo leaves it done
   if (hits && commitChange('Weather tags from names', d => { for (const i of d.packItems) { const w = !i.weather && weatherFromName(i.name); if (w) touch(Object.assign(i, { weather: w })); } }))
     showUndoToast(`${hits === 1 ? '1 item' : `${hits} items`} tagged Cold or Warm weather from their names`);
 }
@@ -223,20 +228,62 @@ function addToTripList(d, list, itemIds) {
     if (item && !list.items.some(x => x.itemId === id)) list.items.push({ id: newId(), itemId: id, name: item.name, count: null, got: 0, gotBy: {} });
   }
 }
+// Master items made during one change (by draft), so packAfter can give them the trip's kind.
+const packMadeIn = new WeakMap();
 // New master items from names (one per line); a name already there is reused. Returns their ids.
 function addPackItems(d, names, sectionId) {
   const ids = [];
   for (const raw of names) {
     const name = raw.trim(); if (!name) continue;
     let item = findPackItemByName(d, name);
-    if (!item) { item = touch({ id: newId(), name, sectionId: sectionId || null, daily: guessDaily(name), who: [] }); const w = weatherFromName(name); if (w) item.weather = w; d.packItems.push(item); }
+    if (!item) { item = touch({ id: newId(), name, sectionId: sectionId || null, daily: guessDaily(name), who: [] }); const w = weatherFromName(name); if (w) item.weather = w; d.packItems.push(item); if (!packMadeIn.has(d)) packMadeIn.set(d, new Set()); packMadeIn.get(d).add(item.id); }
     if (!ids.includes(item.id)) ids.push(item.id);
   }
   return ids;
 }
+/* Her rule 2026-12-22 8:08 AM: 'Any item added to any packing list should automatically save to master list as well.'
+   Every add already goes through addPackItems; an entry with no master item (copied from a trip whose item was
+   deleted, or saved before this rule) gets one here: the master item of the same name if there is one, else a new
+   one in the entry's section. A second entry for the same master item is dropped. Returns how many changed. */
+function adoptPackOrphans(d, list) {
+  const adopted = []; const drop = new Set();
+  for (const x of list.items) {
+    if (x.itemId && d.packItems.some(i => i.id === x.itemId)) continue;
+    const name = String(x.over?.name || x.name || '').trim(); if (!name) continue;
+    const [id] = addPackItems(d, [name], x.over?.sectionId || null); if (!id) continue;
+    if (list.items.some(y => y !== x && y.itemId === id)) drop.add(x.id); else { x.itemId = id; if (x.over) { delete x.over.name; if (!Object.keys(x.over).length) delete x.over; } }
+    adopted.push(id);
+  }
+  if (drop.size) list.items = list.items.filter(x => !drop.has(x.id));
+  return adopted;
+}
+/* Her rule 2026-12-22 8:09 AM ('I'd rather they get this trip's kind automatically'): an item made while adding to a
+   trip, or moved in from the trip, joins that trip's kind. Items switched on from the master list keep their kinds. */
+function tagTripKind(d, list, ids) {
+  const k = d.tripTypes.find(t => t.id === list.typeId); if (!k || !ids.length) return;
+  const add = ids.filter(id => !k.itemIds.includes(id)); if (add.length) touch(Object.assign(k, { itemIds: [...k.itemIds, ...add] }));
+}
+// Trips not over yet (today or later): the lists that orphans are adopted on and that a deleted item comes off.
+function livePackLists(d, today = todayString()) {
+  const out = [];
+  for (const ev of d.events || []) for (const [start, list] of Object.entries(ev.packing || {})) if (list && addDays(start, spanDays(ev)) >= today) out.push({ ev, start, list });
+  return out;
+}
+function adoptPackOrphansAll() {
+  const any = livePackLists(appData).some(({ list }) => list.items.some(x => !x.itemId || !appData.packItems.some(i => i.id === x.itemId)));
+  if (any) saveQuietly(d => { for (const { ev, start } of livePackLists(d)) { ev.packing = { ...ev.packing, [start]: { ...ev.packing[start], items: ev.packing[start].items.map(x => ({ ...x, ...(x.over ? { over: { ...x.over } } : {}) })) } }; const ids = adoptPackOrphans(d, ev.packing[start]); if (ids.length) { tagTripKind(d, ev.packing[start], ids); touch(ev); } } });
+}
+// A deleted master item comes off every trip that isn't over (past trips keep their list as it was).
+function dropFromLivePackLists(d, set) {
+  for (const { ev, start, list } of livePackLists(d)) if (list.items.some(x => set.has(x.itemId))) { ev.packing = { ...ev.packing, [start]: { ...list, items: list.items.filter(x => !set.has(x.itemId)) } }; touch(ev); }
+}
 // After every change to a trip's list: the first trip of a kind keeps setting its items, and the Pack prep task
 // ticks itself when everything is packed (and unticks if something comes off before the day is over).
 function packAfter(d, event, start, list) {
+  if (addDays(start, spanDays(event)) >= todayString()) {   // past trips keep their list as it was
+    const made = packMadeIn.get(d) || new Set();
+    tagTripKind(d, list, [...adoptPackOrphans(d, list), ...list.items.map(x => x.itemId).filter(id => made.has(id))]);
+  }
   const key = packKey(event, start), type = d.tripTypes.find(t => t.id === list.typeId);
   // A kind no longer learns from its first trip (her design 2026-12-21 4:43 PM: switches never change the kind).
   if (type?.learnedFrom) type.learnedFrom = null;
@@ -337,13 +384,13 @@ function addStarterKind(d, key) {
 }
 // A new master list starts filled: every starter item (Every trip ones marked) and the eight starter kinds.
 function seedPackStarters(d) {
-  ensurePackSetup(d); d.settings.packStarters = true; d.settings.packWeatherGuessedV1 = true;
+  ensurePackSetup(d); d.settings.packStarters = true; d.settings.packWeatherGuessedV1 = true; d.settings.packWeatherGuessedV2 = true;
   for (const x of PACK_STARTER_ITEMS) if (x[2] === '*') { const it = starterItem(d, x); it.always = true; }
   for (const [key] of PACK_STARTER_KINDS) addStarterKind(d, key);
 }
 function packNeedsStarters(data) { return !data.settings?.packStarters && !data.packItems.length && !data.tripTypes.length; }
 // The first time she opens packing with nothing there (no Undo step: the app does it by itself).
-function seedPackStartersIfEmpty() { if (packNeedsStarters(appData) && saveQuietly(seedPackStarters) && typeof updateTopActions === 'function') updateTopActions(); guessPackWeatherOnce(); }   // Settings counts follow
+function seedPackStartersIfEmpty() { if (packNeedsStarters(appData) && saveQuietly(seedPackStarters) && typeof updateTopActions === 'function') updateTopActions(); guessPackWeatherOnce(); adoptPackOrphansAll(); }   // Settings counts follow
 
 /* Trip details' Create packing list (her design 2026-12-21 2:58-3:31 PM): Start from another trip, Trip kind, Weather and
    Who's going, saved with the trip in one change. pack: { from: { eventId, start } | null, typeId ('' = none), weather
@@ -874,7 +921,7 @@ function openPackBulkEdit(ids, after = null, trip = null) {
 }
 function packBulkDelete(ids, after = null) {
   const set = new Set(ids), n = appData.packItems.filter(i => set.has(i.id)).length; if (!n) return;
-  if (commitChange(`Delete ${n} packing items`, d => { d.packItems = d.packItems.filter(i => !set.has(i.id)); d.tripTypes.forEach(t => { if (t.itemIds.some(id => set.has(id))) touch(Object.assign(t, { itemIds: t.itemIds.filter(id => !set.has(id)) })); }); })) { after?.(); showUndoToast(`${n === 1 ? '1 item' : `${n} items`} deleted`); }
+  if (commitChange(`Delete ${n} packing items`, d => { d.packItems = d.packItems.filter(i => !set.has(i.id)); dropFromLivePackLists(d, set); d.tripTypes.forEach(t => { if (t.itemIds.some(id => set.has(id))) touch(Object.assign(t, { itemIds: t.itemIds.filter(id => !set.has(id)) })); }); })) { after?.(); showUndoToast(`${n === 1 ? '1 item' : `${n} items`} deleted`); }
 }
 
 /* Add (several at once, one per line) or edit one master item: name, section, how many (Just one / One per day,
@@ -1114,7 +1161,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
     },
     onDelete: item && !trip ? () => {
       // Past and current trip lists keep the name; the item leaves the master list and every kind of trip.
-      if (!commitChange('Delete packing item', d => { d.packItems = d.packItems.filter(i => i.id !== item.id); d.tripTypes.forEach(t => { if (t.itemIds.includes(item.id)) touch(Object.assign(t, { itemIds: t.itemIds.filter(id => id !== item.id) })); }); })) return false;
+      if (!commitChange('Delete packing item', d => { d.packItems = d.packItems.filter(i => i.id !== item.id); dropFromLivePackLists(d, new Set([item.id])); d.tripTypes.forEach(t => { if (t.itemIds.includes(item.id)) touch(Object.assign(t, { itemIds: t.itemIds.filter(id => id !== item.id) })); }); })) return false;
       after?.(); afterDialogClosed(() => showUndoToast(`${item.name} deleted`)); return true;
     } : null
   });

@@ -202,6 +202,19 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('.trip-sel-bar [data-trip-action=org-bulk-down]'); await p.waitForTimeout(120);
     ok(!(await tripHasOnly()) && (await p.locator('.undo-toast').innerText()).includes('taken off this trip'), `${tag}: Remove takes the trip-only item off this trip`);
     await p.evaluate(k => { tripScreen.orgSelect = false; tripScreen.picked.clear(); tripScreen.setOpen = new Set([k]); tripScreen.subOpen.add(`${k}:top`); renderView(); }, prevOpen); await p.waitForTimeout(100);
+    // Her rule 2026-12-22 8:08-8:09 AM: everything on a trip is in the master list, with the trip's kind
+    { await p.evaluate(() => commitChange('orphan', d => { const e = d.events.find(x => x.id === 'tA'); e.packing['2026-12-18'].items.push({ id: 'eO2', itemId: null, name: 'Passport wallet', count: null, got: 0, gotBy: {} }); touch(e); }));
+      const u0 = await p.evaluate(() => undoStack.length);
+      await p.evaluate(() => adoptPackOrphansAll());
+      const r = await p.evaluate(() => { const it = appData.packItems.find(i => i.name === 'Passport wallet'), x = packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.find(y => y.id === 'eO2'); return { it: !!it, linked: x?.itemId === it?.id, kind: appData.tripTypes.find(t => t.id === 'k1').itemIds.includes(it?.id), u: undoStack.length }; });
+      ok(r.it && r.linked && r.kind && r.u === u0, `${tag}: an item only on the trip moves into the master list and the trip's kind, by itself (${JSON.stringify(r)})`);
+      await p.evaluate(() => packBulkDelete([appData.packItems.find(i => i.name === 'Passport wallet').id]));
+      ok(await p.evaluate(() => !packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.some(y => y.id === 'eO2')), `${tag}: deleting a master item takes it off trips that aren't over`);
+      await p.click('[data-trip-addq]'); await p.keyboard.type('Travel pillow'); await p.click('[data-trip-action=add-typed]'); await p.waitForTimeout(150);
+      await p.locator('.form-dialog').last().getByRole('button', { name: 'Add', exact: true }).click(); await p.waitForTimeout(150);
+      const r2 = await p.evaluate(() => { const it = appData.packItems.find(i => i.name === 'Travel pillow'); return { it: !!it, kind: !!it && appData.tripTypes.find(t => t.id === 'k1').itemIds.includes(it.id), on: !!it && packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.some(y => y.itemId === it.id) }; });
+      ok(r2.it && r2.kind && r2.on, `${tag}: Add an item on Organize makes a master item, on this trip and in its kind (${JSON.stringify(r2)})`);
+      await p.click('#undo'); await p.waitForTimeout(100); }
     // Edit from the bar on a trip: Weather Warm takes a not-yet-packed item off this cold trip
     const n7 = await onTrip();
     await p.evaluate(() => openPackBulkEdit(['i1'], renderView, { eventId: 'tA', start: '2026-12-18' })); await p.waitForTimeout(120);

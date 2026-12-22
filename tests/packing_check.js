@@ -83,7 +83,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
       out.stopped = appData.tripTypes[0].learnedFrom;
       out.differs0 = packTypeDiffers(appData, ev(), '2027-12-18');
       packChange('Add', 'camp', '2027-12-18', (d, e, l) => addToTripList(d, l, addPackItems(d, ['Swimsuit'], 'pack-clothes')));
-      out.differs1 = packTypeDiffers(appData, ev(), '2027-12-18') && appData.tripTypes[0].itemIds.length === 3;
+      out.differs1 = appData.tripTypes[0].itemIds.length === 4 && appData.tripTypes[0].itemIds.includes(appData.packItems.find(i => i.name === 'Swimsuit').id);
       out.lastYear = rows().length;
       // Deleting a master item: lists keep the name, the kind drops it
       const tentId = appData.packItems.find(i => i.name === 'Tent').id;
@@ -136,7 +136,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(r.setup, 'the starter sections become records (with change times) at the first packing change');
     ok(r.learning === null, 'v130: a new kind does not learn from its first trip (switches never change the kind)');
     ok(r.dedupe === 'Socks,Tent,Bug spray', `a name already on the master list is reused, not doubled (${r.dedupe})`);
-    ok(r.learned === 0, 'adding items to the trip leaves the kind alone (Add to Camping moves them)');
+    ok(r.learned === 3, `new items added on a trip join its kind (her rule 2026-12-22 8:09 AM) (${r.learned})`);
     ok(r.dailyGuessed && r.ask && !r.askAfter, 'Socks is guessed as daily; the trip asks about daily items once, until answered');
     ok(r.rows === 'Socks:0/4:pack-clothes,Bug spray:0/1:pack-gear,Tent:0/1:pack-gear', `rows by section then A to Z, Socks 4 daily (${r.rows})`);
     ok(r.three === 3 && r.less === 2 && r.all === 4 && r.wrap === 0, `one-at-a-time ticks: 3 taps = 3, Untick one = 2, Tick all = 4, a tap when full = 0 (${r.three},${r.less},${r.all},${r.wrap})`);
@@ -144,7 +144,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(r.handTick, 'a Pack task ticked by hand stays ticked');
     ok(r.own === '7/4', 'a trip’s own amount wins and leaves the master amount alone');
     ok(r.next === 'Socks:0/1,Tent:0/1', `next year starts fresh from the Camping items, nothing ticked; Bug spray (Warm from its name, v136) stays off a December trip (${r.next})`);
-    ok(r.stopped === null && !r.differs0 && r.differs1, 'a second trip ends the learning; adding an item offers Update (kind unchanged until then)');
+    ok(r.stopped === null && !r.differs0 && r.differs1, 'a new item added on next year\'s trip joins Camping too');
     ok(r.famAll === 'Socks:0/21,Bug spray:1/1,Stuffed bunny:0/1:Kid,Tent:0/1', `Everyone: Socks counts all 3 bags' 7 each, shared items, the bunny just for Kid (${r.famAll})`);
     ok(r.famKid === 'Socks:0/7,Stuffed bunny:0/1' && r.famMom === 'Socks:0/7' && r.famShared === 'Bug spray:1/1,Tent:0/1', `one bag at a time: Kid ${r.famKid}; Mom ${r.famMom}; Shared ${r.famShared}`);
     ok(r.famTick === 'Socks:1/7|Socks:8/21', `ticks are per person; Everyone counts every sock (${r.famTick})`);

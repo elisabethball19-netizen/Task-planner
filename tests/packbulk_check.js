@@ -110,12 +110,12 @@ const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
     // Weather from names (her ask 2026-12-21 7:35 PM): once over her list, and on every new item
     await p.goBack(); await p.waitForTimeout(100); await p.goBack(); await p.waitForTimeout(100);
     const wx = () => p.evaluate(() => Object.fromEntries(appData.packItems.filter(i => /^w\d/.test(i.id)).map(i => [i.name, i.weather || ''])));
-    await p.evaluate(() => commitChange('wx', d => { delete d.settings.packWeatherGuessedV1; [['w1', 'Swimsuit'], ['w2', 'Snow pants'], ['w3', 'Work gloves'], ['w4', 'Sunscreen', 'cold'], ['w5', 'Toothbrush']].forEach(([id, name, weather]) => d.packItems.push(touch({ id, name, sectionId: 'pack-gear', daily: false, who: [], ...(weather ? { weather } : {}) }))); }));
+    await p.evaluate(() => commitChange('wx', d => { delete d.settings.packWeatherGuessedV1; delete d.settings.packWeatherGuessedV2; [['w1', 'Swimsuit'], ['w2', 'Snow pants'], ['w3', 'Work gloves'], ['w4', 'Sunscreen', 'cold'], ['w5', 'Toothbrush']].forEach(([id, name, weather]) => d.packItems.push(touch({ id, name, sectionId: 'pack-gear', daily: false, who: [], ...(weather ? { weather } : {}) }))); }));
     await p.evaluate(() => guessPackWeatherOnce()); await p.waitForTimeout(100);
     ok(JSON.stringify(await wx()) === JSON.stringify({ Swimsuit: 'warm', 'Snow pants': 'cold', 'Work gloves': '', Sunscreen: 'cold', Toothbrush: '' }), `${T}: obvious names get Cold or Warm; work gloves and her own pick are left alone (${JSON.stringify(await wx())})`);
     ok((await p.locator('.undo-toast').innerText()).includes('2 items tagged'), `${T}: a toast says how many`);
     await p.click('#undo'); await p.waitForTimeout(100);
-    ok((await wx()).Swimsuit === '' && await p.evaluate(() => appData.settings.packWeatherGuessedV1 === true), `${T}: one Undo takes the tags off, and it doesn't come back`);
+    ok((await wx()).Swimsuit === '' && await p.evaluate(() => appData.settings.packWeatherGuessedV2 === true), `${T}: one Undo takes the tags off, and it doesn't come back`);
     await p.evaluate(() => guessPackWeatherOnce()); await p.waitForTimeout(80);
     ok((await wx()).Swimsuit === '', `${T}: it only runs once`);
     await p.evaluate(() => commitChange('add', d => addPackItems(d, ['Beach towel', 'Mittens', 'Socks'], 'pack-gear')));
