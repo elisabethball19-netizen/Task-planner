@@ -222,7 +222,8 @@ function addPackItems(d, names, sectionId) {
 // ticks itself when everything is packed (and unticks if something comes off before the day is over).
 function packAfter(d, event, start, list) {
   const key = packKey(event, start), type = d.tripTypes.find(t => t.id === list.typeId);
-  if (type && type.learnedFrom === key) touch(Object.assign(type, { itemIds: list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)) }));
+  // A kind no longer learns from its first trip (her design 2026-12-21 4:43 PM: switches never change the kind).
+  if (type?.learnedFrom) type.learnedFrom = null;
   const prep = packPrepOf(d, event); if (!prep) return;
   const k = prepDoneKey(event, prep.id, start), all = packAllDone(d, event, start);
   event.done = { ...(event.done || {}) };
@@ -260,8 +261,9 @@ function setTripType(d, event, start, list, typeId) {
   list.typeId = typeId;
   const type = d.tripTypes.find(t => t.id === typeId); if (!type) return;
   const key = packKey(event, start);
-  if (!type.itemIds.length && !type.learnedFrom) type.learnedFrom = key;
-  else if (type.learnedFrom && type.learnedFrom !== key) type.learnedFrom = null;
+  // A new, empty kind starts with what is already on this trip (once); after that only moves change it.
+  if (!type.itemIds.length) type.itemIds = list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id));
+  if (type.learnedFrom) type.learnedFrom = null;
   addToTripList(d, list, kindItemsFor(d, type, tripWeather(event, start)));
   touch(type);
 }

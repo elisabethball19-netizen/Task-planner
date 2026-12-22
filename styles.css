@@ -742,3 +742,29 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .pack-select-line{margin-top:4px}
 .pack-sel-bar{position:sticky;bottom:6px;z-index:3;width:max-content;max-width:100%;margin:14px auto 0;box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:6px 8px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
 .pack-bulk-some{color:#777;font-size:calc(13px * var(--text-factor,1))}
+
+/* Organize like Meal Groups (her design 2026-12-21 4:43 PM): category cards, two folding parts, row menus */
+.org-card .group-body{padding:0 10px 10px}
+.org-sub{position:relative}
+.org-sub .section-label{padding-right:88px}
+.org-sub-tools{position:absolute;right:2px;top:2px;display:flex;align-items:center;gap:0}
+.org-sub-tools .iconbtn.tick-all{width:40px;height:40px}
+.org-plain-tools{position:static;justify-content:flex-end;margin-top:6px}
+.org-row{position:relative;padding-right:40px}
+.org-item.selected{background:#f0f7f3}
+.org-item{border-bottom:1px solid #eee}
+.org-item .org-row{border-bottom:0}
+.org-card-body{padding:0 0 6px 56px}
+.org-lines{margin:0 0 4px}
+.org-row>.tl-check{margin-top:10px;flex:none}
+.org-menu{position:absolute;right:-4px;top:2px;width:40px;height:40px;color:#444}
+.org-actions{margin:0;padding:2px 0 0}
+.org-filter-line .text-link{margin-left:4px}
+.trip-sel-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;margin:0;max-width:calc(100% - 16px);flex-wrap:nowrap}
+.trip-sel-bar .sel-action{padding:4px 6px}
+body.trip-selecting #bottomNav{display:none}
+body.trip-selecting #view{padding-bottom:96px}
+body:has(.form-dialog) .trip-sel-bar{visibility:hidden;pointer-events:none}
+.org-sub-name{min-width:0;flex:1;line-height:1.3}
+.org-sub .section-count{flex:none}
+body.trip-selecting .quick-add-fab{display:none}

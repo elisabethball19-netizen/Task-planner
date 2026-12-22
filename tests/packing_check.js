@@ -45,6 +45,8 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
       packChange('Add', 'camp', '2026-12-18', (d, e, l) => addToTripList(d, l, addPackItems(d, ['Socks', 'Tent', ' socks ', 'Bug spray'], 'pack-gear')));
       out.dedupe = appData.packItems.map(i => i.name).join();
       out.learned = appData.tripTypes[0].itemIds.length;
+      // v130: only a move (Add to Camping) changes the kind
+      commitChange('Add to Camping', d => { const k = d.tripTypes[0]; k.itemIds = packList(d.events.find(e => e.id === 'camp'), '2026-12-18').items.map(x => x.itemId); touch(k); });
       commitChange('daily', d => { touch(Object.assign(d.packItems.find(i => i.name === 'Socks'), { sectionId: 'pack-clothes', who: 'each' })); });
       out.dailyGuessed = appData.packItems.find(i => i.name === 'Socks').daily === true && appData.packItems.find(i => i.name === 'Tent').daily === false;
       out.ask = packAskDaily(appData, appData.events[0], '2026-12-18');
@@ -132,9 +134,9 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(r.startFor === '2026-12-18,2026-12-18,2027-12-18', `the list is for the trip under way or the next one (${r.startFor})`);
     ok(r.sectionsBefore === 'Clothes,Toiletries,Medicine,Electronics,Documents,Gear', 'starter sections');
     ok(r.setup, 'the starter sections become records (with change times) at the first packing change');
-    ok(r.learning === 'camp@2026-12-18', 'the first trip of a new kind sets its items');
+    ok(r.learning === null, 'v130: a new kind does not learn from its first trip (switches never change the kind)');
     ok(r.dedupe === 'Socks,Tent,Bug spray', `a name already on the master list is reused, not doubled (${r.dedupe})`);
-    ok(r.learned === 3, 'the kind picks up the first trip’s items by itself');
+    ok(r.learned === 0, 'adding items to the trip leaves the kind alone (Add to Camping moves them)');
     ok(r.dailyGuessed && r.ask && !r.askAfter, 'Socks is guessed as daily; the trip asks about daily items once, until answered');
     ok(r.rows === 'Socks:0/4:pack-clothes,Bug spray:0/1:pack-gear,Tent:0/1:pack-gear', `rows by section then A to Z, Socks 4 daily (${r.rows})`);
     ok(r.three === 3 && r.less === 2 && r.all === 4 && r.wrap === 0, `one-at-a-time ticks: 3 taps = 3, Untick one = 2, Tick all = 4, a tap when full = 0 (${r.three},${r.less},${r.all},${r.wrap})`);
@@ -191,7 +193,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     // New kind of trip
     await top().locator('[data-action=new-kind]').click();
     await top().locator('[data-field=name]').fill('Camping'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(await top().locator('[data-pack-type][aria-pressed=true]').textContent() === 'Camping' && await top().locator('[data-learn-tip]').count() === 1, `${T}: a new kind is picked for the trip, with the learning tip`);
+    ok(await top().locator('[data-pack-type][aria-pressed=true]').textContent() === 'Camping' && await top().locator('[data-learn-tip]').count() === 0, `${T}: a new kind is picked for the trip (no learning tip since v130)`);
     // Add items: new ones typed, into a section
     await top().locator('[data-action=add-items]').click();
     ok(await top().getAttribute('aria-label') === 'Add to packing list', `${T}: + opens Add to packing list`);
