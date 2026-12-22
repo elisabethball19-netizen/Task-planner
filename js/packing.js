@@ -94,6 +94,22 @@ function packTagWho(data, tag) {
    both); list.weather is her pick on the Trip tab. Filling a list from its kind leaves off items for the other weather. */
 const PACK_WEATHER = [['', 'Any'], ['cold', 'Cold'], ['warm', 'Warm']];   // short, so the three fit on one line
 function weatherGuess(start) { const m = Number(String(start).slice(5, 7)); return m >= 11 || m <= 3 ? 'cold' : m >= 5 && m <= 9 ? 'warm' : 'both'; }
+/* Weather from the name (her ask 2026-12-21 7:35 PM: 'automatically tag obviously weather related items, like swimsuits').
+   Only names that clearly say it; anything unsure stays Any. New items get it when added; her list gets it once (below). */
+const PACK_WARM_WORDS = /\b(swim\w*|bathing suits?|sunscreen|sunblock|sun ?hats?|sunhats?|flip[- ]?flops?|sandals?|shorts|tank tops?|beach (towels?|umbrellas?|toys|chairs?|bags?|tent)|aloe( vera)?|after[- ]?sun|water shoes|rash guards?|swim goggles|pool \w+|floaties|portable fans?|bug spray|insect repellent|mosquito \w+)\b/i;
+const PACK_COLD_WORDS = /\b(snow ?(pants|suits?|boots?|gear|bibs?|brush)|snowsuits?|ski(s|ing)?\b|ski \w+|snowboard\w*|sleds?|mittens?|beanies?|winter (coats?|hats?|boots?|jackets?|gloves)|warm coats?|parkas?|puffer( jackets?| coats?)?|thermals?|thermal \w+|long underwear|base ?layers?|wool socks|scarf|scarves|hand ?warmers?|toe ?warmers?|ear ?muffs|balaclavas?|ice scrapers?|tire chains|hats? and gloves|heated blankets?|space heaters?)\b/i;
+function weatherFromName(name) {
+  const n = String(name || ''); if (/\b(work|rubber|dish|garden(ing)?|disposable|latex|nitrile|oven) gloves\b/i.test(n)) return '';
+  const w = PACK_WARM_WORDS.test(n), c = PACK_COLD_WORDS.test(n); return w === c ? '' : w ? 'warm' : 'cold';
+}
+// Once per list: items with no weather get the guess from their name, in one Undo step with a toast saying how many.
+function guessPackWeatherOnce() {
+  if (appData.settings?.packWeatherGuessedV1) return;
+  const hits = (appData.packItems || []).filter(i => !i.weather && weatherFromName(i.name)).length;
+  saveQuietly(d => { d.settings.packWeatherGuessedV1 = true; });   // before the change, so Undo leaves it done
+  if (hits && commitChange('Weather tags from names', d => { for (const i of d.packItems) { const w = !i.weather && weatherFromName(i.name); if (w) touch(Object.assign(i, { weather: w })); } }))
+    showUndoToast(`${hits === 1 ? '1 item' : `${hits} items`} tagged Cold or Warm weather from their names`);
+}
 function tripWeather(event, start) { return packList(event, start)?.weather || weatherGuess(start); }
 function weatherFits(item, w) { return !item?.weather || w === 'both' || item.weather === w; }
 // A kind's items for a trip's weather, with the Every trip items (item.always, her yes 2026-12-21 3:07 PM). type may be null.
@@ -213,7 +229,7 @@ function addPackItems(d, names, sectionId) {
   for (const raw of names) {
     const name = raw.trim(); if (!name) continue;
     let item = findPackItemByName(d, name);
-    if (!item) { item = touch({ id: newId(), name, sectionId: sectionId || null, daily: guessDaily(name), who: [] }); d.packItems.push(item); }
+    if (!item) { item = touch({ id: newId(), name, sectionId: sectionId || null, daily: guessDaily(name), who: [] }); const w = weatherFromName(name); if (w) item.weather = w; d.packItems.push(item); }
     if (!ids.includes(item.id)) ids.push(item.id);
   }
   return ids;
@@ -309,7 +325,7 @@ function starterKindChoices(data) { return PACK_STARTER_KINDS.filter(([, name]) 
 function starterItem(d, [name, sec, , o]) {
   const ex = findPackItemByName(d, name); if (ex) return ex;
   const it = touch({ id: newId(), name, sectionId: d.packSections.some(x => x.id === sec) ? sec : null, daily: o.daily ?? guessDaily(name), who: o.who === 'each' ? 'each' : o.who ? [o.who] : [] });
-  if (o.weather) it.weather = o.weather; d.packItems.push(it); return it;
+  const w = o.weather || weatherFromName(name); if (w) it.weather = w; d.packItems.push(it); return it;
 }
 // The starter kind's record and its items (new ones, or hers with the same name). Returns its id (an existing kind of that name if she has one).
 function addStarterKind(d, key) {
@@ -321,13 +337,13 @@ function addStarterKind(d, key) {
 }
 // A new master list starts filled: every starter item (Every trip ones marked) and the eight starter kinds.
 function seedPackStarters(d) {
-  ensurePackSetup(d); d.settings.packStarters = true;
+  ensurePackSetup(d); d.settings.packStarters = true; d.settings.packWeatherGuessedV1 = true;
   for (const x of PACK_STARTER_ITEMS) if (x[2] === '*') { const it = starterItem(d, x); it.always = true; }
   for (const [key] of PACK_STARTER_KINDS) addStarterKind(d, key);
 }
 function packNeedsStarters(data) { return !data.settings?.packStarters && !data.packItems.length && !data.tripTypes.length; }
 // The first time she opens packing with nothing there (no Undo step: the app does it by itself).
-function seedPackStartersIfEmpty() { if (packNeedsStarters(appData) && saveQuietly(seedPackStarters) && typeof updateTopActions === 'function') updateTopActions(); }   // Settings counts follow
+function seedPackStartersIfEmpty() { if (packNeedsStarters(appData) && saveQuietly(seedPackStarters) && typeof updateTopActions === 'function') updateTopActions(); guessPackWeatherOnce(); }   // Settings counts follow
 
 /* Trip details' Create packing list (her design 2026-12-21 2:58-3:31 PM): Start from another trip, Trip kind, Weather and
    Who's going, saved with the trip in one change. pack: { from: { eventId, start } | null, typeId ('' = none), weather

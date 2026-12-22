@@ -143,7 +143,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(!r.packBefore && r.packAfter === '2026-12-16' && !r.packUndone, 'everything packed ticks the Pack prep task; unpacking one unticks it');
     ok(r.handTick, 'a Pack task ticked by hand stays ticked');
     ok(r.own === '7/4', 'a trip’s own amount wins and leaves the master amount alone');
-    ok(r.next === 'Socks:0/1,Bug spray:0/1,Tent:0/1', `next year starts fresh from the Camping items, nothing ticked (${r.next})`);
+    ok(r.next === 'Socks:0/1,Tent:0/1', `next year starts fresh from the Camping items, nothing ticked; Bug spray (Warm from its name, v136) stays off a December trip (${r.next})`);
     ok(r.stopped === null && !r.differs0 && r.differs1, 'a second trip ends the learning; adding an item offers Update (kind unchanged until then)');
     ok(r.famAll === 'Socks:0/21,Bug spray:1/1,Stuffed bunny:0/1:Kid,Tent:0/1', `Everyone: Socks counts all 3 bags' 7 each, shared items, the bunny just for Kid (${r.famAll})`);
     ok(r.famKid === 'Socks:0/7,Stuffed bunny:0/1' && r.famMom === 'Socks:0/7' && r.famShared === 'Bug spray:1/1,Tent:0/1', `one bag at a time: Kid ${r.famKid}; Mom ${r.famMom}; Shared ${r.famShared}`);

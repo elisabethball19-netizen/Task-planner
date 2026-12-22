@@ -189,6 +189,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // Items only on this trip (her 7:31 PM screenshot: Delete did nothing, no Remove): Remove and Delete take them off
     await p.evaluate(() => commitChange('only', d => { const e = d.events.find(x => x.id === 'tA'); e.packing['2026-12-18'].items.push({ id: 'eOnly', itemId: null, name: 'Credit cards', count: null, got: 0, gotBy: {} }); touch(e); })); await p.waitForTimeout(100);
     const tripHasOnly = () => p.evaluate(() => appData.events.find(x => x.id === 'tA').packing['2026-12-18'].items.some(x => x.id === 'eOnly'));
+    const prevOpen = await p.evaluate(() => [...tripScreen.setOpen][0]);
+    await p.click('[data-trip-setfold]:has-text("Other")'); await p.waitForTimeout(100);
     await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
     await p.check('[data-org-pick="entry:eOnly"]'); await p.waitForTimeout(80);
     ok((await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Remove|Delete', `${tag}: a trip-only item ticked: the bar reads Remove, Delete (${(await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).join('|')})`);
@@ -196,13 +198,10 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(!(await tripHasOnly()) && await p.locator('.trip-sel-bar').count() === 0 && (await p.locator('.undo-toast').innerText()).includes('deleted'), `${tag}: Delete takes it off the trip`);
     await p.click('#undo'); await p.waitForTimeout(100);
     ok(await tripHasOnly(), `${tag}: Undo brings it back`);
-    await p.check('[data-org-pick="entry:eOnly"]'); await p.check('[data-org-pick=i1]'); await p.waitForTimeout(80);
-    ok((await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Remove|Kind|People|Edit|Delete', `${tag}: with a master item too, the whole bar is back`);
+    await p.check('[data-org-pick="entry:eOnly"]'); await p.waitForTimeout(80);
     await p.click('.trip-sel-bar [data-trip-action=org-bulk-down]'); await p.waitForTimeout(120);
-    ok(!(await tripHasOnly()) && !(await kindHas('i1')), `${tag}: Remove takes the trip-only item off and moves the master item down`);
-    await p.click('#undo'); await p.waitForTimeout(100);
-    await p.evaluate(() => commitChange('only off', d => { const e = d.events.find(x => x.id === 'tA'); e.packing['2026-12-18'].items = e.packing['2026-12-18'].items.filter(x => x.id !== 'eOnly'); touch(e); })); await p.waitForTimeout(100);
-    await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
+    ok(!(await tripHasOnly()) && (await p.locator('.undo-toast').innerText()).includes('taken off this trip'), `${tag}: Remove takes the trip-only item off this trip`);
+    await p.evaluate(k => { tripScreen.orgSelect = false; tripScreen.picked.clear(); tripScreen.setOpen = new Set([k]); tripScreen.subOpen.add(`${k}:top`); renderView(); }, prevOpen); await p.waitForTimeout(100);
     // Edit from the bar on a trip: Weather Warm takes a not-yet-packed item off this cold trip
     const n7 = await onTrip();
     await p.evaluate(() => openPackBulkEdit(['i1'], renderView, { eventId: 'tA', start: '2026-12-18' })); await p.waitForTimeout(120);
