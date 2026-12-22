@@ -274,7 +274,7 @@ function orgRowHtml(r, ctx) {
     if (type && item) {
       if (!r.top) acts.push(['org-up', 'plus', 'Add to trip']);
       else if (item.always) acts.push(['org-down', 'close', 'Not on every trip']);
-      else if (r.inKind) acts.push(['org-down', 'close', `Not for ${kindTrip(type.name)}s`]);
+      else if (r.inKind) acts.push(['org-down', 'close', 'Not this trip']);
       else acts.push(['org-up', 'plus', `Keep for ${kindTrip(type.name)}s`], ['org-down', 'close', 'Not this trip']);
     }
     if (item) acts.push(['org-kinds', 'tag', 'Trip kinds']);
@@ -545,7 +545,7 @@ function handleTripsClick(event) {
     else if (act === 'org-off') { if (setOnTrip(t, [id], false)) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${r.name} taken off this trip`); } }
     else if (act === 'org-saveover' && r.entry?.over && r.item) {
       if (commitChange('Save to master packing list', d => { const it = d.packItems.find(i => i.id === r.item.id), ev = d.events.find(e => e.id === t.event.id), e2 = packList(ev, t.start)?.items.find(x => x.id === r.entry.id);
-        if (it && e2?.over) { Object.assign(it, e2.over); delete it.amount; touch(it); delete e2.over; e2.name = it.name; touch(ev); } })) { tripScreen.orgMenu = ''; tripScreen.packNote = `${r.name}'s changes are saved to your master list.`; renderView(); } }
+        if (it && e2?.over) { Object.assign(it, e2.over); delete it.amount; touch(it); delete e2.over; e2.name = it.name; touch(ev); } })) { tripScreen.orgMenu = ''; tripScreen.packNote = `Changes to ${r.name} are saved to your master list.`; renderView(); } }
     return true; }
   const rm = el('[data-trip-remove]');
   if (rm && t) { const id = rm.dataset.tripRemove, en = packList(t.event, t.start)?.items.find(x => x.id === id), name = en ? (entryItem(appData, en)?.name || en.name) : '';

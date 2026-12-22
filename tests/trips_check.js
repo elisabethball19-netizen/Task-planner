@@ -138,10 +138,10 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // The name opens a fold-down card (her ask 4:51 PM): details and actions, no pop-up
     await p.locator('.org-item', { hasText: 'Pajamas' }).locator('.trip-set-name').click(); await p.waitForTimeout(100);
     const body = p.locator('.org-card-body');
-    ok(await p.locator('.form-dialog').count() === 0 && await body.count() === 1 && (await body.innerText()).includes('How many:') && (await body.innerText()).includes('Trip kinds: Camping') && await body.locator('[data-org-act=org-down]').innerText().then(t => t.includes('Not for Camping trips')), `${tag}: tapping the name folds down its card: details, Edit item, Not for Camping trips`);
+    ok(await p.locator('.form-dialog').count() === 0 && await body.count() === 1 && (await body.innerText()).includes('How many:') && (await body.innerText()).includes('Trip kinds: Camping') && await body.locator('[data-org-act=org-down]').innerText().then(t => t.includes('Not this trip')), `${tag}: tapping the name folds down its card: details, Edit item, Not this trip`);
     await p.screenshot({ path: `${shots}/${tag}-o19-4b-item-card.png` });
     await body.locator('[data-org-act=org-down]').click(); await p.waitForTimeout(120);
-    ok(!(await kindHas('i1')) && (await p.locator('[data-org-sub$=":rest"]').innerText()).includes('(1)') && (await p.locator('.undo-toast').innerText()).includes('Pajamas moved to Not this trip'), `${tag}: Not for Camping trips moves it down and off Camping`);
+    ok(!(await kindHas('i1')) && (await p.locator('[data-org-sub$=":rest"]').innerText()).includes('(1)') && (await p.locator('.undo-toast').innerText()).includes('Pajamas moved to Not this trip'), `${tag}: Not this trip moves it down and off Camping`);
     await p.click('#undo'); await p.waitForTimeout(80); await p.click('#undo'); await p.waitForTimeout(100);
     ok(await onTrip() === 6 && await p.isChecked(`[aria-label="On this trip: Pajamas"]`) && await kindHas('i1'), `${tag}: Undo puts both back (page redraws)`);
     // A master item that isn't a Camping item sits under Not this trip; Add to Camping moves it up
