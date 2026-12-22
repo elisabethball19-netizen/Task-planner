@@ -139,14 +139,14 @@ function plannedDays(task) {
 function dayPills(task) {
   const days = plannedDays(task); if (!days.length) return '';
   const today = daysBetween(appData.week.weekStart, localDateString());
-  return ` <span class="task-day-pills">${days.map(d => { const wd = weekdayOf(addDays(appData.week.weekStart, d)); return `<span class="task-day-pill day-${wd}">${d === today ? 'Today' : WEEKDAYS[wd].slice(0, 3)}</span>`; }).join(' ')}</span>`;
+  return `<span class="task-day-pills">${days.map(d => { const wd = weekdayOf(addDays(appData.week.weekStart, d)); return `<span class="task-day-pill day-${wd}">${d === today ? 'Today' : WEEKDAYS[wd].slice(0, 3)}</span>`; }).join(' ')}</span>`;
 }
 function taskRow(task, showGroup = false) {
   const isOpen = openTaskRow === task.id, name = escapeHtml(task.name);
   const done = task.parts.length && task.parts.some(p => p.lastDone) && task.parts.some(p => !p.lastDone)
     ? 'In progress' : friendlyDate(taskLastDone(task));
   let html = `<div class="task-row${isOpen ? ' open' : ''}" data-task-id="${task.id}">
-    <div class="task-name-line"><button type="button" class="task-name" data-action="toggle-task">${name}${task.paused ? '' : dayPills(task)}</button>
+    <div class="task-name-line"><button type="button" class="task-name" data-action="toggle-task">${name}</button>${task.paused ? '' : dayPills(task)}
       <button type="button" class="iconbtn task-toggle" data-action="toggle-task" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${name}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     <div class="task-summary">${showGroup ? `<span class="tl-bit">${escapeHtml(findGroup(task.groupId)?.name || '')}</span> · ` : ''}${taskSummary(task, isWeeklyGroup(findGroup(task.groupId))).split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}${linkNote(task)}</div>
     <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>`;
