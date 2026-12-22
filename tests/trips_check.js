@@ -121,6 +121,14 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.locator('.org-item').count() === 3 && (await p.locator('[data-org-sub$=":top"]').innerText()).replace(/\s+/g, ' ').trim() === 'Camping packing list (3 of 3)' && (await p.locator('[data-org-sub$=":rest"]').innerText()).replace(/\s+/g, ' ').includes('Not this trip (0)'), `${tag}: Clothes opens on Camping packing list (3 of 3), Not this trip folded`);
     await card('Gear').click(); await p.waitForTimeout(100);
     ok(await p.locator('.org-card.open').count() === 1 && await p.locator('.org-item', { hasText: 'Socks' }).count() === 0, `${tag}: opening another card closes Clothes`);
+    // Opening a card below a long open one keeps it in view (her note 2026-12-21 7:10 PM)
+    await p.evaluate(() => commitChange('long', d => { const c = d.packSections.find(s => s.name === 'Clothes').id; for (let i = 0; i < 30; i++) d.packItems.push(touch({ id: 'L' + i, name: `Long ${i}`, sectionId: c, daily: false, who: [] })); d.tripTypes.find(t => t.id === 'k1').itemIds.push(...Array.from({ length: 30 }, (_, i) => 'L' + i)); }));
+    await card('Clothes').click(); await p.waitForTimeout(100);
+    await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(80);
+    await card('Gear').click(); await p.waitForTimeout(150);
+    const gy = await p.locator('.org-card.open').evaluate(e => e.getBoundingClientRect().top);
+    ok(gy >= 0 && gy < 380, `${tag}: opening Gear under a long open Clothes keeps Gear's heading on screen (top ${Math.round(gy)})`);
+    await p.click('#undo'); await p.waitForTimeout(100);
     await card('Clothes').click(); await p.waitForTimeout(100);
     const onTrip = () => p.evaluate(() => packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.length);
     const kindHas = id => p.evaluate(id => appData.tripTypes.find(t => t.id === 'k1').itemIds.includes(id), id);
@@ -166,7 +174,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.screenshot({ path: `${shots}/${tag}-o19-4c-bulk.png` });
     const u1 = await p.evaluate(() => undoStack.length);
     await p.click('.trip-sel-bar [data-trip-action=org-bulk-up]'); await p.waitForTimeout(120);
-    ok(await kindHas('iX') && await kindHas('iY') && await onTrip() === 8 && await p.evaluate(() => undoStack.length) === u1 + 1 && await p.locator('.trip-sel-bar').count() === 0, `${tag}: both move up in one Undo step; the bar goes`);
+    ok((await p.locator('.undo-toast').innerText()).includes('off this trip for the weather') && !(await p.isChecked(`[aria-label="On this trip: Sun hat"]`)), `${tag}: on a December trip Sun hat (warm) joins Camping but stays switched off; the toast says why`);
+    ok(await kindHas('iX') && await kindHas('iY') && await onTrip() === 7 && await p.evaluate(() => undoStack.length) === u1 + 1 && await p.locator('.trip-sel-bar').count() === 0, `${tag}: both move up in one Undo step (only Rain jacket onto the trip); the bar goes`);
     // The select icon swaps the top part's switches for tick boxes; Not this kind moves them down
     await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
     ok(await p.locator('[data-trip-has]').count() === 0 && await p.locator('[data-org-pick=iX]').count() === 1, `${tag}: the select icon swaps switches for tick boxes`);
@@ -174,6 +183,13 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(!(await kindHas('iX')) && !(await kindHas('iY')) && await onTrip() === 6, `${tag}: Not this kind moves them back down`);
     await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
     ok(await p.locator('[data-trip-has]').count() > 0, `${tag}: tapping it again brings the switches back`);
+    // Edit from the bar on a trip: Weather Warm takes a not-yet-packed item off this cold trip
+    const n7 = await onTrip();
+    await p.evaluate(() => openPackBulkEdit(['i1'], renderView, { eventId: 'tA', start: '2026-12-18' })); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-bulk-field=weather][data-v=warm]'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
+    ok(await onTrip() === n7 - 1 && !(await p.isChecked(`[aria-label="On this trip: Pajamas"]`)), `${tag}: Edit > Weather Warm switches Pajamas off this December trip`);
+    await p.click('#undo'); await p.waitForTimeout(100);
+    ok(await onTrip() === n7, `${tag}: one Undo puts it back`);
     // Add an item finds a master item as she types; on this trip only, it shows in the top part marked Only this trip
     await p.click('[data-trip-addq]'); await p.keyboard.type('rain'); await p.waitForTimeout(120);
     ok(await p.locator('[data-trip-suggest=iX]').count() === 1 && await p.evaluate(() => document.activeElement?.matches('[data-trip-addq]')), `${tag}: typing shows Rain jacket and keeps the box focused`);
@@ -183,7 +199,12 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     const secState = () => p.getAttribute('[data-trip-secall] >> nth=0', 'data-state');
     await p.click(`[aria-label="On this trip: Pajamas"]`); await p.waitForTimeout(100);
     ok(await onTrip() === 6 && await secState() === 'mixed', `${tag}: its switch shows the middle dot`);
-    ok(await p.locator('.org-card.open [data-trip-secname]').count() === 1, `${tag}: an open card has a rename pencil`);
+    ok(await p.locator('.org-card [data-trip-secname]').count() === 0 && await p.locator('.trip-title-row [data-trip-action=org-sections]').count() === 1, `${tag}: the pencil sits by the title, not on the cards`);
+    await p.click('[data-trip-action=org-sections]'); await p.waitForTimeout(150);
+    ok((await p.locator('.form-dialog').getAttribute('aria-label')) === 'Edit sections' && await p.locator('.form-dialog .group-pick-add[aria-label="New section"]').count() === 1 && (await p.locator('.form-dialog [data-section-row]').first().innerText()).startsWith('Clothes ('), `${tag}: it opens Edit sections: each section with its count, a + for a new one`);
+    await p.locator('.form-dialog [data-section-row]').first().click(); await p.waitForTimeout(120);
+    ok((await p.locator('.form-dialog').last().getAttribute('aria-label')) === 'Edit section', `${tag}: tapping one opens Edit section`);
+    await p.goBack(); await p.waitForTimeout(100); await p.goBack(); await p.waitForTimeout(120);
     await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);
     ok(await onTrip() === 7 && await secState() === 'on', `${tag}: from the mix, the switch turns all on`);
     await p.click('[data-trip-secall] >> nth=0'); await p.waitForTimeout(100);

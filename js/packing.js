@@ -811,7 +811,9 @@ function openPackBulkPeople(ids, after = null) {
 }
 /* Edit: section, weather, how many and who for all the ticked items. Nothing is picked at first, and only what she
    picks changes (a hint says so). Who: one tap for Everyone, Shared or an age group. */
-function openPackBulkEdit(ids, after = null) {
+// trip ({eventId, start}, from Organize): a weather change also takes the items off that trip when they no longer fit
+// and nothing of them is packed yet (her note 2026-12-21 7:08 PM).
+function openPackBulkEdit(ids, after = null, trip = null) {
   const items = () => ids.map(id => appData.packItems.find(i => i.id === id)).filter(Boolean);
   const draft = { sectionId: undefined, weather: undefined, daily: undefined, who: undefined };
   const people = peopleList(appData);
@@ -845,7 +847,9 @@ function openPackBulkEdit(ids, after = null) {
         if ('daily' in ch) i.daily = ch.daily;
         if ('who' in ch) i.who = ch.who === 'everyone' ? [...all] : ch.who === 'shared' ? [] : [ch.who];
         touch(i);
-      }));
+      }) || (() => { if (!trip || !('weather' in ch) || !ch.weather) return; const ev = d.events.find(e => e.id === trip.eventId), l = packList(ev, trip.start); if (!l) return;
+        const w = tripWeather(ev, trip.start), n0 = l.items.length; l.items = l.items.filter(x => !(set.has(x.itemId) && packUntouched(x) && !weatherFits(d.packItems.find(i => i.id === x.itemId), w)));
+        if (l.items.length !== n0) { packAfter(d, ev, trip.start, l); touch(ev); } })());
       if (ok) { after?.(); afterDialogClosed(() => showUndoToast(`${set.size === 1 ? '1 item' : `${set.size} items`} changed`)); }
       return ok;
     }
@@ -1156,6 +1160,27 @@ function openPackDailyDialog(eventId, start, after = null) {
 }
 
 
+// 'Edit sections' (her ask 2026-12-21 7:12 PM, like Edit groups / Meal Groups' pencil): every section as a line with
+// its count, a tap opens Edit section (rename, delete), + at the top right adds one. Opened by the pencil on Organize.
+function openPackSectionsList(after = null) {
+  let host = null;
+  const draw = () => { if (!host) return; const order = new Set(packSections(appData).map(x => x.id));
+    host.innerHTML = '<p class="field-hint">Tap on a section to rename or delete it.</p><div class="group-pick-list">' + packSections(appData).map(sec => `<button type="button" class="group-pick-row" data-section-row="${sec.id}">${escapeHtml(`${sec.name} (${appData.packItems.filter(i => i.sectionId === sec.id).length})`)}</button>`).join('') + '</div>'; };
+  const redraw = () => { draw(); after?.(); };
+  const dialog = openFormDialog({
+    title: 'Edit sections', noSave: true, refresh: draw,
+    build: body => { host = body; draw();
+      const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New section'; add.setAttribute('aria-label', 'New section'); add.innerHTML = icon('plus');
+      body.closest('.form-dialog-panel').append(add);
+      body.closest('.form-dialog-panel').addEventListener('click', e => {
+        const row = e.target.closest('[data-section-row]');
+        if (row) openPackSectionDialog(packSections(appData).find(x => x.id === row.dataset.sectionRow), redraw);
+        else if (e.target.closest('.group-pick-add')) openPackSectionDialog(null, redraw);
+      });
+    }
+  });
+  return dialog;
+}
 function openPackSectionDialog(section, after = null) {
   const dialog = openFormDialog({
     title: section ? 'Edit section' : 'Add a section', deleteLabel: 'Delete section',
