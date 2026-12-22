@@ -325,7 +325,7 @@ function renderTripOrganize(main, { event, start }) {
   const picked = [...tripScreen.picked], inTop = picked.some(id => rows.some(r => r.id === id && r.item)), inRest = picked.some(id => rest.some(r => r.id === id));
   if (picked.length) {
     const b = (a, ic, text) => `<button type="button" class="sel-action" data-trip-action="${a}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${escapeHtml(text)}</span></button>`;
-    html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected items">${type && inRest ? b('org-bulk-up', 'plus', 'Add to trip') : ''}${type && inTop ? b('org-bulk-down', 'close', 'Not this kind') : ''}${b('org-bulk-kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('org-bulk-people', 'tasks', 'People') : ''}${b('org-bulk-edit', 'edit', 'Edit')}${b('org-bulk-delete', 'trash', 'Delete')}</section>`;
+    html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected items">${type && inRest ? b('org-bulk-up', 'plus', 'Add') : ''}${type && inTop ? b('org-bulk-down', 'close', 'Not this kind') : ''}${b('org-bulk-kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('org-bulk-people', 'people', 'People') : ''}${b('org-bulk-edit', 'edit', 'Edit')}${b('org-bulk-delete', 'trash', 'Delete')}</section>`;
   }
   document.body.classList.toggle('trip-selecting', picked.length > 0);
   main.innerHTML = html; main._tips = null;

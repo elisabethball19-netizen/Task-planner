@@ -161,7 +161,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('#undo'); await p.waitForTimeout(100);
     // Bulk: tick both, the bar's Add to Camping moves them up in one step
     await p.check('[data-org-pick=iX]'); await p.check('[data-org-pick=iY]'); await p.waitForTimeout(100);
-    ok((await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Add to trip|Kind|People|Edit|Delete' && !(await p.locator('#bottomNav').isVisible()), `${tag}: ticking shows the bar (Add to trip, Kind, People, Edit, Delete; no Deselect) in place of the bottom bar`);
+    ok((await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Add|Kind|People|Edit|Delete' && !(await p.locator('#bottomNav').isVisible()), `${tag}: ticking shows the bar (Add to trip, Kind, People, Edit, Delete; no Deselect) in place of the bottom bar`);
     ok(await p.locator('[data-org-sub$=":rest"] ~ .org-sub-tools [aria-label^="Deselect all"], .org-sub:has([data-org-sub$=":rest"]) [aria-label^="Deselect all"]').count() === 1, `${tag}: Deselect all sits by the select icon on Not this trip`);
     await p.screenshot({ path: `${shots}/${tag}-o19-4c-bulk.png` });
     const u1 = await p.evaluate(() => undoStack.length);

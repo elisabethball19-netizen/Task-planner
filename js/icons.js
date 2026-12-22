@@ -58,6 +58,7 @@ const ICONS = {
   listCheck: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>',
   tickBox: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
   note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',
+  people: '<circle cx="12" cy="7.5" r="3.2"/><path d="M6.5 20v-2.2a5.5 5.5 0 0 1 11 0V20z"/><circle cx="5.2" cy="9" r="2.3"/><path d="M2 18v-1.3a3.6 3.6 0 0 1 3.9-3.6"/><circle cx="18.8" cy="9" r="2.3"/><path d="M22 18v-1.3a3.6 3.6 0 0 0-3.9-3.6"/>',
   tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>'
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }

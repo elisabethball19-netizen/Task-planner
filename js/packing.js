@@ -706,7 +706,7 @@ function openMasterPackList(after = null) {
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
     if (picked.size) {
       const b = (action, ic, text) => `<button type="button" class="sel-action" data-sel="${action}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${text}</span></button>`;
-      body.insertAdjacentHTML('beforeend', `<section class="pack-sel-bar" aria-label="Selected items">${b('kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('people', 'tasks', 'People') : ''}${b('edit', 'edit', 'Edit')}${b('delete', 'trash', 'Delete')}</section>`);
+      body.insertAdjacentHTML('beforeend', `<section class="pack-sel-bar" aria-label="Selected items">${b('kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('people', 'people', 'People') : ''}${b('edit', 'edit', 'Edit')}${b('delete', 'trash', 'Delete')}</section>`);
     }
   };
   const redraw = () => { draw(); after?.(); };
