@@ -258,7 +258,7 @@ function orgRowHtml(r, ctx) {
       item ? `Trip kinds: ${[item.always ? 'Every trip' : '', ...kinds].filter(Boolean).join(', ') || 'None'}` : 'Only on this trip'].filter(Boolean);
     const acts = [['org-edit', 'edit', 'Edit item']];
     if (type && item) {
-      if (!r.top) acts.push(['org-up', 'plus', `Add to ${type.name}`]);
+      if (!r.top) acts.push(['org-up', 'plus', 'Add to trip']);
       else if (item.always) acts.push(['org-down', 'close', 'Not on every trip']);
       else if (r.inKind) acts.push(['org-down', 'close', `Not for ${type.name} trips`]);
       else acts.push(['org-up', 'plus', `Keep for ${type.name} trips`], ['org-down', 'close', 'Not this trip']);
@@ -277,7 +277,8 @@ function orgRowHtml(r, ctx) {
 function renderTripOrganize(main, { event, start }) {
   const { list, type, rows, rest, order } = organizeRows(event, start), daily = packDailyNames(appData, event, start);
   const ctx = { event, start, list, type, ticks: tripScreen.orgSelect };
-  for (const id of [...tripScreen.picked]) if (![...rows, ...rest].some(r => r.id === id)) tripScreen.picked.delete(id);
+  // A tick only counts while its row shows a tick box (an item that moved up, e.g. made Every trip, drops out; her screenshot 2026-12-21 5:41 PM).
+  for (const id of [...tripScreen.picked]) if (!rest.some(r => r.id === id) && !(ctx.ticks && rows.some(r => r.id === id))) tripScreen.picked.delete(id);
   const filt = orgFiltered();
   const tools = `<button type="button" class="iconbtn${filt ? ' filter-on' : ''}" data-trip-action="org-filter" title="Filter" aria-label="Filter${filt ? ' (on)' : ''}" aria-pressed="${filt}">${icon('filter')}</button>`;
   let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '));
@@ -293,7 +294,9 @@ function renderTripOrganize(main, { event, start }) {
       ${open ? `<span class="org-sub-tools">${tools2}</span>` : ''}</div>${open ? `<div class="trip-set-items org-items">${items.map(r => orgRowHtml(r, ctx)).join('') || `<p class="cal-none">${part === 'top' ? `Nothing here yet. Add from Not this trip.` : 'Nothing else here.'}</p>`}</div>` : ''}`;
   };
   const selBtn = (where) => `<button type="button" class="iconbtn tick-all" data-trip-action="org-select" title="${ctx.ticks ? 'Switches' : 'Select'}" aria-label="${ctx.ticks ? 'Back to switches' : `Select ${where}`}" aria-pressed="${ctx.ticks}">${icon(ctx.ticks ? 'listCheck' : 'selectAll')}</button>`;
-  const pickAll = (items, name) => { const ids = items.map(r => r.id), all = ids.length && ids.every(id => tripScreen.picked.has(id)); return ids.length ? `<button type="button" class="iconbtn tick-all" data-org-pickall="${escapeHtml(ids.join(' '))}" data-on="${all ? '' : '1'}" title="${all ? 'Deselect all' : 'Select all'}" aria-label="${escapeHtml(`${all ? 'Deselect' : 'Select'} all ${name}`)}">${icon(all ? 'deselectAll' : 'selectAll')}</button>` : ''; };
+  // Select all and Deselect all side by side by the part's title (her ask 2026-12-21 5:43 PM: Deselect off the bar, up by the select icon).
+  const pickAll = (items, name) => { const ids = items.map(r => r.id), all = ids.length && ids.every(id => tripScreen.picked.has(id)), any = ids.some(id => tripScreen.picked.has(id)), j = escapeHtml(ids.join(' '));
+    return ids.length ? `${all ? '' : `<button type="button" class="iconbtn tick-all" data-org-pickall="${j}" data-on="1" title="Select all" aria-label="${escapeHtml(`Select all ${name}`)}">${icon('selectAll')}</button>`}${any ? `<button type="button" class="iconbtn tick-all" data-org-pickall="${j}" data-on="" title="Deselect all" aria-label="${escapeHtml(`Deselect all ${name}`)}">${icon('deselectAll')}</button>` : ''}` : ''; };
   for (const sec of secs) {
     const top = by(rows, sec), low = by(rest, sec), key = sec || 'other', name = sec ? packSectionName(appData, sec) : 'Other';
     if (!top.length && !low.length && (!sec || !filt)) { if (!sec || type || !appData.packItems.some(i => i.sectionId === sec)) continue; }
@@ -322,7 +325,7 @@ function renderTripOrganize(main, { event, start }) {
   const picked = [...tripScreen.picked], inTop = picked.some(id => rows.some(r => r.id === id && r.item)), inRest = picked.some(id => rest.some(r => r.id === id));
   if (picked.length) {
     const b = (a, ic, text) => `<button type="button" class="sel-action" data-trip-action="${a}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${escapeHtml(text)}</span></button>`;
-    html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected items">${type && inRest ? b('org-bulk-up', 'plus', `Add to ${type.name}`) : ''}${type && inTop ? b('org-bulk-down', 'close', 'Not this kind') : ''}${b('org-bulk-kinds', 'tag', 'Trip kinds')}${b('org-bulk-edit', 'edit', 'Edit')}${b('org-bulk-delete', 'trash', 'Delete')}${b('org-bulk-none', 'deselectAll', 'Deselect')}</section>`;
+    html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected items">${type && inRest ? b('org-bulk-up', 'plus', 'Add to trip') : ''}${type && inTop ? b('org-bulk-down', 'close', 'Not this kind') : ''}${b('org-bulk-kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('org-bulk-people', 'tasks', 'People') : ''}${b('org-bulk-edit', 'edit', 'Edit')}${b('org-bulk-delete', 'trash', 'Delete')}</section>`;
   }
   document.body.classList.toggle('trip-selecting', picked.length > 0);
   main.innerHTML = html; main._tips = null;
@@ -524,6 +527,7 @@ function handleTripsClick(event) {
     case 'org-bulk-up': if (t) { const { rest } = organizeRows(t.event, t.start); orgMove(t, [...tripScreen.picked].filter(id => rest.some(r => r.id === id)), true); } break;
     case 'org-bulk-down': if (t) { const { rows } = organizeRows(t.event, t.start); orgMove(t, [...tripScreen.picked].filter(id => rows.some(r => r.id === id && r.item)), false); } break;
     case 'org-bulk-kinds': openPackBulkKinds([...tripScreen.picked].filter(id => !id.startsWith('entry:')), renderView); break;
+    case 'org-bulk-people': openPackBulkPeople([...tripScreen.picked].filter(id => !id.startsWith('entry:')), renderView); break;
     case 'org-bulk-edit': openPackBulkEdit([...tripScreen.picked].filter(id => !id.startsWith('entry:')), renderView); break;
     case 'org-bulk-delete': { const ids = [...tripScreen.picked].filter(id => !id.startsWith('entry:')); packBulkDelete(ids, () => { tripScreen.picked.clear(); renderView(); }); } break;
     case 'add-typed': if (t) { const box = document.querySelector('[data-trip-addq]'), name = (box?.value || '').trim(); if (!name) { box?.focus(); break; }

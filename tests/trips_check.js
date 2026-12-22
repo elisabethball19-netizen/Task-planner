@@ -142,6 +142,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('[data-org-sub$=":rest"]'); await p.waitForTimeout(100);
     ok(await p.locator('[data-org-pick=iX]').count() === 1 && await p.locator('[data-trip-has=iX]').count() === 0, `${tag}: Not this trip rows have tick boxes`);
     await p.locator('.org-item', { hasText: 'Rain jacket' }).locator('[data-org-menu]').last().click(); await p.waitForTimeout(100);
+    ok((await p.locator('[data-org-act=org-up]').innerText()).trim() === 'Add to trip', `${tag}: the card's button says Add to trip`);
     await p.locator('[data-org-act=org-up]').click(); await p.waitForTimeout(120);
     ok(await kindHas('iX') && await onTrip() === 7 && await p.isChecked(`[aria-label="On this trip: Rain jacket"]`), `${tag}: Add to Camping puts it on Camping and this trip`);
     await p.click('#undo'); await p.waitForTimeout(100);
@@ -153,9 +154,15 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.locator('[data-org-pick=iX]').count() === 1 && await p.locator('[data-org-pick=iY]').count() === 0 && (await text()).includes('Showing items cold weather under Not this trip') && await p.locator('.trip-title-row .filter-on').count() === 1, `${tag}: Cold weather hides Sun hat; a line says what's showing; the filter icon shows it's on`);
     await p.click('[data-trip-action=org-clear]'); await p.waitForTimeout(100);
     ok(await p.locator('[data-org-pick=iY]').count() === 1, `${tag}: Clear brings it back`);
+    // A ticked item that moves up some other way (Every trip from its card) drops out of the selection
+    await p.check('[data-org-pick=iX]'); await p.waitForTimeout(80);
+    await p.evaluate(() => commitChange('every', d => { const i = d.packItems.find(x => x.id === 'iX'); i.always = true; touch(i); })); await p.waitForTimeout(100);
+    ok(await p.locator('.trip-sel-bar').count() === 0 && await p.locator('[data-trip-has=iX]').count() === 1, `${tag}: an item that moves up isn't left ticked (no bar)`);
+    await p.click('#undo'); await p.waitForTimeout(100);
     // Bulk: tick both, the bar's Add to Camping moves them up in one step
     await p.check('[data-org-pick=iX]'); await p.check('[data-org-pick=iY]'); await p.waitForTimeout(100);
-    ok(await p.locator('.trip-sel-bar .sel-action').count() === 5 && !(await p.locator('#bottomNav').isVisible()), `${tag}: ticking shows the bar (Add to Camping, Trip kinds, Edit, Delete, Deselect) in place of the bottom bar`);
+    ok((await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Add to trip|Kind|People|Edit|Delete' && !(await p.locator('#bottomNav').isVisible()), `${tag}: ticking shows the bar (Add to trip, Kind, People, Edit, Delete; no Deselect) in place of the bottom bar`);
+    ok(await p.locator('[data-org-sub$=":rest"] ~ .org-sub-tools [aria-label^="Deselect all"], .org-sub:has([data-org-sub$=":rest"]) [aria-label^="Deselect all"]').count() === 1, `${tag}: Deselect all sits by the select icon on Not this trip`);
     await p.screenshot({ path: `${shots}/${tag}-o19-4c-bulk.png` });
     const u1 = await p.evaluate(() => undoStack.length);
     await p.click('.trip-sel-bar [data-trip-action=org-bulk-up]'); await p.waitForTimeout(120);

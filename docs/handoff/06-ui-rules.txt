@@ -75,3 +75,4 @@ RULES
 64. Folding sections inside a window never change the window's size: it keeps the height it opened with. (Her note 2026-12-21, both apps.)
 65. A switch means one thing per screen and says it (on Organize: on this trip). Pushing a choice back to a master list or kind is the master list button, never a second meaning for the switch. Source: her note 2026-12-21 1:59 PM (point 3), O19 redesign.
 - An item's options fold down under its row like a meal card in Meal Groups (details, then actions in two columns), not a pop-up; tapping the name opens it. Full editing still opens the item window from Edit item. (Her ask 2026-12-21 4:51 PM, Organize.)
+- Where tick-box rows and switch rows share a list, the tick box takes a switch's width so names line up; row chevrons stay at Meal Rotation's meal-row size (about 19px). (Her note 2026-12-21 6:50 PM, Organize.)

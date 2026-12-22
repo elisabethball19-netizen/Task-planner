@@ -31,7 +31,7 @@ const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
     await top().locator('.pack-fold-toggle', { hasText: 'Clothes' }).click(); await p.waitForTimeout(80);
     ok(await top().locator('.pack-sel-row').count() === 40, `${T}: open section rows have tick boxes`);
     await top().locator('[data-pick=c0]').check(); await top().locator('[data-pick=c2]').check(); await p.waitForTimeout(60);
-    ok((await top().locator('.pack-select-line .tl-count').innerText()) === '2 of 45 selected' && await top().locator('.pack-sel-bar .sel-action').count() === 3, `${T}: ticking two shows 2 of 45 and the bar (Trip kinds, Edit, Delete)`);
+    ok((await top().locator('.pack-select-line .tl-count').innerText()) === '2 of 45 selected' && await top().locator('.pack-sel-bar .sel-action').count() === 4, `${T}: ticking two shows 2 of 45 and the bar (Kind, People, Edit, Delete)`);
     await top().locator('[aria-label="Select all in Clothes"]').click(); await p.waitForTimeout(60);
     ok((await top().locator('.pack-select-line .tl-count').innerText()) === '40 of 45 selected' && await top().locator('[aria-label="Deselect all in Clothes"]').count() === 1, `${T}: the section's Select all ticks its 40; it turns into Deselect all`);
     // The bar stays in view while scrolling the long list
@@ -39,29 +39,45 @@ const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
     const vis = await top().locator('.pack-sel-bar').evaluate(el => { const r = el.getBoundingClientRect(), b = el.closest('.form-dialog-body').getBoundingClientRect(); return r.bottom <= b.bottom + 1 && r.top >= b.top; });
     ok(vis, `${T}: the bar stays in view mid-scroll`);
     await p.screenshot({ path: `/tmp/task-planner-shots/${T}-pack-bulk-bar-360.png` });
-    // Trip kinds: Every trip and each kind; Camping is 'some'
+    // Kind (renamed from Trip kinds, her ask 5:43 PM): each kind, no Every trip row (5:45 PM); Camping is 'some'
     await top().locator('[data-sel=kinds]').click(); await p.waitForTimeout(120);
     const kd = top();
-    ok((await kd.locator('.switch-option').allInnerTexts()).map(t => t.trim()).join('|') === 'Every trip|Beach|Camping (some)' && await kd.locator('[data-bulk-kind=k1]').evaluate(e => e.indeterminate), `${T}: Trip kinds lists Every trip and the kinds; Camping shows (some)`);
+    ok((await kd.locator('.switch-option').allInnerTexts()).map(t => t.trim()).join('|') === 'Every trip|Beach|Camping (some)' && await kd.locator('[data-bulk-key=k1]').evaluate(e => e.indeterminate) && (await kd.locator('.form-dialog-title').innerText()) === 'Kind' && (await kd.locator('[data-bulk-all]').getAttribute('data-state')) === 'mixed', `${T}: Kind lists Every trip and the kinds; Camping shows (some); the title switch shows some`);
+    // The title switch: some -> all on -> all off -> back to how they were
+    await kd.locator('[data-bulk-all]').click(); await p.waitForTimeout(60);
+    ok(await kd.locator('[data-bulk-key]:checked').count() === 3 && (await kd.locator('[data-bulk-all]').getAttribute('data-state')) === 'on', `${T}: the title switch turns every kind on`);
+    await kd.locator('[data-bulk-all]').click(); await p.waitForTimeout(60);
+    ok(await kd.locator('[data-bulk-key]:checked').count() === 0 && (await kd.locator('[data-bulk-all]').getAttribute('data-state')) === 'off', `${T}: then all off`);
+    await kd.locator('[data-bulk-all]').click(); await p.waitForTimeout(60);
+    ok(await kd.locator('[data-bulk-key=k1]').evaluate(e => e.indeterminate) && (await kd.locator('[data-bulk-all]').getAttribute('data-state')) === 'mixed', `${T}: then back to how they were`);
     await p.screenshot({ path: `/tmp/task-planner-shots/${T}-pack-bulk-kinds-360.png` });
-    await kd.locator('[data-bulk-kind=k2]').click(); await kd.locator('[data-bulk-kind=k1]').click(); await p.waitForTimeout(60);
+    // Every trip on switches every kind on; one kind off switches Every trip off (her call 5:48 PM)
+    await kd.locator('[data-bulk-key=always]').click(); await p.waitForTimeout(60);
+    ok(await kd.locator('[data-bulk-key]:checked').count() === 3, `${T}: Every trip on switches every kind on`);
+    await kd.locator('[data-bulk-key=k2]').click(); await p.waitForTimeout(60);
+    ok(!(await kd.locator('[data-bulk-key=always]').isChecked()) && await kd.locator('[data-bulk-key=k1]').isChecked(), `${T}: a kind off switches Every trip off`);
+    await kd.locator('[data-bulk-all]').click(); await p.waitForTimeout(60); await kd.locator('[data-bulk-all]').click(); await p.waitForTimeout(60);
+    await kd.locator('[data-bulk-all]').click(); await p.waitForTimeout(60);
+    await kd.locator('[data-bulk-key=k2]').click(); await kd.locator('[data-bulk-key=k1]').click(); await p.waitForTimeout(60);
     const u0 = await p.evaluate(() => undoStack.length);
     await kd.locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
     let r = await p.evaluate(() => [appData.tripTypes.find(t => t.id === 'k2').itemIds.length, appData.tripTypes.find(t => t.id === 'k1').itemIds.length, undoStack.length]);
     ok(r[0] === 40 && r[1] === 41 && r[2] === u0 + 1, `${T}: one save puts all 40 on Beach and Camping (the one Gear item stays), one Undo step (${r})`);
     ok((await p.locator('.undo-toast').innerText().catch(() => '')).includes('40 items changed') && await top().locator('.pack-sel-bar').count() === 1, `${T}: a toast says 40 items changed; the ticks stay for more changes`);
-    // Leaving a 'some' switch alone changes nothing on it; switching it off takes them off
+    // People (her ask 5:43 PM): who the ticked items are for
     await top().locator('.pack-fold-toggle', { hasText: 'Gear' }).click(); await p.waitForTimeout(80); await top().locator('[data-pick=g1]').check(); await p.waitForTimeout(60);
-    await top().locator('[data-sel=kinds]').click(); await p.waitForTimeout(120);
-    await top().locator('[data-bulk-kind=always]').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
-    r = await p.evaluate(() => [appData.packItems.filter(i => i.always).length, appData.tripTypes.find(t => t.id === 'k2').itemIds.length]);
-    ok(r[0] === 41 && r[1] === 40, `${T}: Every trip on for 41; Beach (some) left alone (${r})`);
+    ok((await top().locator('.pack-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Kind|People|Edit|Delete', `${T}: the bar is Kind, People, Edit, Delete`);
+    await top().locator('[data-sel=people]').click(); await p.waitForTimeout(120);
+    ok((await top().locator('.switch-option').allInnerTexts()).map(t => t.trim()).join('|') === 'Elisabeth|Robin' && await top().locator('[data-bulk-key]:checked').count() === 0, `${T}: People lists the family, all off (shared)`);
+    await p.screenshot({ path: `/tmp/task-planner-shots/${T}-pack-bulk-people-360.png` });
+    await top().locator('[data-bulk-key=p2]').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
+    r = await p.evaluate(() => [appData.packItems.filter(i => i.who?.join() === 'p2').length, appData.packItems.find(i => i.id === 'g2').who.length]);
+    ok(r[0] === 41 && r[1] === 0, `${T}: Robin switched on: the 41 ticked items are for Robin, others untouched (${r})`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
-    ok(await p.evaluate(() => appData.packItems.filter(i => i.always).length) === 0, `${T}: Undo takes Every trip back`);
-    // + in Trip kinds makes a new kind, switched on
+    // + in Kind makes a new kind, switched on
     await top().locator('[data-sel=kinds]').click(); await p.waitForTimeout(120);
     await top().locator('.group-pick-add').click(); await p.waitForTimeout(100); await top().locator('[data-field=name]').fill('Ski trip'); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
-    ok(await top().locator('[data-bulk-kind]:checked').count() === 1 && (await top().locator('.switch-option', { hasText: 'Ski trip' }).count()) === 1, `${T}: + makes Ski trip, switched on`);
+    ok(await top().locator('[data-bulk-key]:checked').count() === 1 && (await top().locator('.switch-option', { hasText: 'Ski trip' }).count()) === 1, `${T}: + makes Ski trip, switched on`);
     await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
     ok(await p.evaluate(() => appData.tripTypes.find(t => t.name === 'Ski trip').itemIds.length) === 41, `${T}: saving puts the 41 ticked items on Ski trip`);
     // Edit: only what she picks changes

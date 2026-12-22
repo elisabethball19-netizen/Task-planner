@@ -706,7 +706,7 @@ function openMasterPackList(after = null) {
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
     if (picked.size) {
       const b = (action, ic, text) => `<button type="button" class="sel-action" data-sel="${action}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${text}</span></button>`;
-      body.insertAdjacentHTML('beforeend', `<section class="pack-sel-bar" aria-label="Selected items">${b('kinds', 'tag', 'Trip kinds')}${b('edit', 'edit', 'Edit')}${b('delete', 'trash', 'Delete')}</section>`);
+      body.insertAdjacentHTML('beforeend', `<section class="pack-sel-bar" aria-label="Selected items">${b('kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('people', 'tasks', 'People') : ''}${b('edit', 'edit', 'Edit')}${b('delete', 'trash', 'Delete')}</section>`);
     }
   };
   const redraw = () => { draw(); after?.(); };
@@ -722,7 +722,7 @@ function openMasterPackList(after = null) {
         if (pa) { pa.dataset.pickAll.split(' ').filter(Boolean).forEach(id => pa.dataset.pickOn ? picked.add(id) : picked.delete(id)); draw(); return; }
         if (e.target.closest('[data-pick-none]')) { picked.clear(); draw(); return; }
         if (sel) { const ids = [...picked], done = () => { picked.clear(); redraw(); };
-          if (sel.dataset.sel === 'kinds') openPackBulkKinds(ids, redraw); else if (sel.dataset.sel === 'edit') openPackBulkEdit(ids, redraw); else packBulkDelete(ids, done);
+          if (sel.dataset.sel === 'kinds') openPackBulkKinds(ids, redraw); else if (sel.dataset.sel === 'people') openPackBulkPeople(ids, redraw); else if (sel.dataset.sel === 'edit') openPackBulkEdit(ids, redraw); else packBulkDelete(ids, done);
           return; }
         if (fold) { const k = (kindFilter ? 'x:' : '') + fold.dataset.fold; openSecs.has(k) ? openSecs.delete(k) : openSecs.add(k); draw(); }
         else if (item) openPackItemDialog(appData.packItems.find(i => i.id === item.dataset.itemId), null, redraw);
@@ -741,47 +741,73 @@ function openMasterPackList(after = null) {
   return dialog;
 }
 
-/* Bulk edit, from the master list's selection bar (her pick 2026-12-21 4:31 PM). Trip kinds: Every trip and each kind
-   with a switch that shows where the ticked items stand: on (all have it), off (none) or half (some); a half switch is
-   left alone until she taps it. + makes a new kind (switched on). One Undo step for the lot. */
-function openPackBulkKinds(ids, after = null) {
+/* Bulk edit, from the selection bars (her picks 2026-12-21 4:31 PM and 5:43-5:45 PM). One window shape for Kind and
+   People: a switch per kind (or person) that shows where the ticked items stand: on (all have it), off (none) or half
+   (some); a half switch is left alone until she taps it. By the title, an all on / some / all off switch for every row
+   (like the packing headings). Kind has a + for a new kind (switched on). One Undo step for the lot. Every trip is not
+   here... her 5:45 PM ask, then back at 5:48 PM: Every trip is the first row and switching it on switches every kind on. */
+function openPackBulkSwitches(ids, { title, rows, has, apply, label, hint, add = null, link = null }, after = null) {
   const items = () => ids.map(id => appData.packItems.find(i => i.id === id)).filter(Boolean);
-  const state = {}, startOf = has => has === items().length ? 'on' : has ? 'mixed' : 'off';
-  const stateOf = key => state[key] ?? startOf(key === 'always' ? items().filter(i => i.always).length : items().filter(i => appData.tripTypes.find(t => t.id === key)?.itemIds.includes(i.id)).length);
-  let body;
-  const row = (key, name) => { const st = stateOf(key); return `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-bulk-kind="${key}"${st === 'on' ? ' checked' : ''}${st === 'mixed' ? ' data-mixed="1"' : ''}><span>${escapeHtml(name)}${st === 'mixed' ? ' <small class="pack-bulk-some">(some)</small>' : ''}</span></label>`; };
+  let state = {};
+  const startOf = key => { const n = items().filter(i => has(i, key)).length; return n === items().length && n ? 'on' : n ? 'mixed' : 'off'; };
+  const stateOf = key => state[key] ?? startOf(key);
+  let body, tri;
+  const row = (key, name) => { const st = stateOf(key); return `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-bulk-key="${escapeHtml(key)}"${st === 'on' ? ' checked' : ''}${st === 'mixed' ? ' data-mixed="1"' : ''}><span>${escapeHtml(name)}${st === 'mixed' ? ' <small class="pack-bulk-some">(some)</small>' : ''}</span></label>`; };
   const draw = () => {
-    const n = items().length;
-    body.innerHTML = `<p class="field-hint">${escapeHtml(`${n === 1 ? '1 item' : `${n} items`}. Switch a kind on to put them all on it, off to take them all off.`)}</p>
-      <div class="keep-list">${row('always', 'Every trip')}${[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(t => row(t.id, t.name)).join('')}</div>`;
+    const n = items().length, keys = rows();
+    body.innerHTML = `<p class="field-hint">${escapeHtml(`${n === 1 ? '1 item' : `${n} items`}. ${hint}`)}</p>
+      <div class="keep-list">${keys.map(([k, name]) => row(k, name)).join('') || '<p class="cal-none">None yet.</p>'}</div>`;
     body.querySelectorAll('[data-mixed]').forEach(x => { x.indeterminate = true; });
+    const sts = keys.map(([k]) => stateOf(k)), on = sts.filter(x => x === 'on').length;
+    const pos = keys.length && on === keys.length ? 'on' : sts.every(x => x === 'off') ? 'off' : 'mixed';
+    if (tri) tri.innerHTML = keys.length ? triSwitchHtml('bulk', pos === 'on' ? 2 : pos === 'off' ? 0 : 1, 2, label).replace('data-trip-secall="bulk"', 'data-bulk-all="1"') : '';
   };
   const dialog = openFormDialog({
-    title: 'Trip kinds',
-    build: b => { body = b; b.classList.add('cal-dialog'); draw();
-      b.addEventListener('change', e => { const k = e.target.closest('[data-bulk-kind]'); if (k) { state[k.dataset.bulkKind] = k.checked ? 'on' : 'off'; draw(); } });
+    title,
+    build: b => { body = b; b.classList.add('cal-dialog'); 
+      b.addEventListener('change', e => { const k = e.target.closest('[data-bulk-key]'); if (k) { state[k.dataset.bulkKey] = k.checked ? 'on' : 'off'; link?.(state, k.dataset.bulkKey, k.checked, rows().map(([x]) => x)); draw(); } });
     },
     onSave: () => {
-      const keys = Object.keys(state).filter(k => state[k] !== startOf(k === 'always' ? items().filter(i => i.always).length : items().filter(i => appData.tripTypes.find(t => t.id === k)?.itemIds.includes(i.id)).length));
-      if (!keys.length) return true;
-      const list = items().map(i => i.id), set = new Set(list);
-      const ok = commitChange(`Trip kinds for ${list.length} items`, d => {
-        for (const k of keys) {
-          const on = state[k] === 'on';
-          if (k === 'always') { d.packItems.forEach(i => { if (set.has(i.id) && !!i.always !== on) { if (on) i.always = true; else delete i.always; touch(i); } }); continue; }
-          const t = d.tripTypes.find(x => x.id === k); if (!t) continue;
-          const next = on ? [...t.itemIds, ...list.filter(id => !t.itemIds.includes(id))] : t.itemIds.filter(id => !set.has(id));
-          if (next.length !== t.itemIds.length) touch(Object.assign(t, { itemIds: next }));
-        }
-      });
+      const keys = Object.keys(state).filter(k => state[k] !== startOf(k)); if (!keys.length) return true;
+      const list = items().map(i => i.id);
+      const ok = commitChange(`${title} for ${list.length} items`, d => { for (const k of keys) apply(d, new Set(list), k, state[k] === 'on'); });
       if (ok) { after?.(); afterDialogClosed(() => showUndoToast(`${list.length === 1 ? '1 item' : `${list.length} items`} changed`)); }
       return ok;
     }
   });
-  const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New trip kind'; add.setAttribute('aria-label', 'New trip kind'); add.innerHTML = icon('plus');
-  add.onclick = () => openTripTypeDialog(null, typeId => { if (typeId) state[typeId] = 'on'; draw(); });
-  dialog.panel.closest('.form-dialog-panel').append(add);
+  const panel = dialog.panel.closest('.form-dialog-panel');
+  tri = document.createElement('span'); tri.className = 'bulk-all-switch' + (add ? ' with-add' : ''); panel.append(tri);
+  tri.addEventListener('click', e => { if (!e.target.closest('[data-bulk-all]')) return; const keys = rows().map(([k]) => k), sts = keys.map(stateOf);
+    const pos = sts.every(x => x === 'on') ? 'on' : sts.every(x => x === 'off') ? 'off' : 'mixed';
+    if (pos === 'mixed') keys.forEach(k => { state[k] = 'on'; });
+    else if (pos === 'on') keys.forEach(k => { state[k] = 'off'; });
+    else { const start = keys.map(startOf); state = start.some(x => x !== 'off') && !start.every(x => x === 'on') ? {} : Object.fromEntries(keys.map(k => [k, 'on'])); }
+    draw(); });
+  if (add) { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'iconbtn group-pick-add'; btn.title = add.label; btn.setAttribute('aria-label', add.label); btn.innerHTML = icon('plus');
+    btn.onclick = () => add.run(key => { if (key) state[key] = 'on'; draw(); }); panel.append(btn); }
+  draw();
   return dialog;
+}
+function openPackBulkKinds(ids, after = null) {
+  return openPackBulkSwitches(ids, {
+    title: 'Kind', label: 'every kind', hint: 'Switch a kind on to put them all on it, off to take them all off.',
+    // Every trip stays first (her call 2026-12-21 5:48 PM): on also switches every kind on; any kind off switches it off.
+    rows: () => [['always', 'Every trip'], ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(t => [t.id, t.name])],
+    has: (i, k) => k === 'always' ? !!i.always : !!appData.tripTypes.find(t => t.id === k)?.itemIds.includes(i.id),
+    link: (state, k, on, keys) => { if (k === 'always' && on) keys.forEach(x => { state[x] = 'on'; }); else if (k !== 'always' && !on) state.always = 'off'; },
+    apply: (d, set, k, on) => { if (k === 'always') { d.packItems.forEach(i => { if (set.has(i.id) && !!i.always !== on) { if (on) i.always = true; else delete i.always; touch(i); } }); return; } const t = d.tripTypes.find(x => x.id === k); if (!t) return; const next = on ? [...t.itemIds, ...[...set].filter(id => !t.itemIds.includes(id))] : t.itemIds.filter(id => !set.has(id)); if (next.length !== t.itemIds.length) touch(Object.assign(t, { itemIds: next })); },
+    add: { label: 'New trip kind', run: done => openTripTypeDialog(null, done) }
+  }, after);
+}
+// People (her ask 2026-12-21 5:43 PM): who the ticked items are for. Changing a person writes names (an age group
+// rule on those items becomes the names it means today), like the item window's names-only Who.
+function openPackBulkPeople(ids, after = null) {
+  return openPackBulkSwitches(ids, {
+    title: 'People', label: 'everyone', hint: 'Switch a person on to pack them all for them. Everyone off means shared.',
+    rows: () => peopleList(appData).map(p => [p.id, p.name]),
+    has: (i, k) => itemWho(appData, i).includes(k),
+    apply: (d, set, k, on) => { const order = peopleList(d).map(p => p.id); d.packItems.forEach(i => { if (!set.has(i.id)) return; const w = new Set(itemWho(d, i)); const was = w.has(k); on ? w.add(k) : w.delete(k); if (was !== on) { i.who = order.filter(id => w.has(id)); touch(i); } }); }
+  }, after);
 }
 /* Edit: section, weather, how many and who for all the ticked items. Nothing is picked at first, and only what she
    picks changes (a hint says so). Who: one tap for Everyone, Shared or an age group. */
