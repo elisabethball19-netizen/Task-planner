@@ -790,3 +790,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .prep-name-line{display:flex;align-items:baseline;gap:8px}
 .prep-name-line>span:first-child{flex:1 1 auto;min-width:0}
 .prep-name-line .plan-task-minutes{flex:none}
+/* Prep rows (her note 2026-12-22 3:27 PM): minutes at the right edge (no chevron space), switch level with the first line */
+.org-row.prep-row{padding-right:4px;align-items:flex-start}
+.prep-row>.preference-switch{align-self:flex-start;margin-top:9px}
+.prep-row .trip-set-name{align-self:stretch}

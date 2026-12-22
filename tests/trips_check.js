@@ -64,7 +64,11 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // Pack
     const t1 = await text();
     ok(!t1.includes('Before you leave') && !t1.includes('Trip kind') && !t1.includes('Fri, Dec 18') && !t1.includes('Switch to') && await p.locator('[data-trip-action=settings]').count() === 0, `${tag}: no setup, dates line, Switch to box or gear on Pack`);
-    ok(await p.locator('[data-trip-bag]').count() === 5, `${tag}: bags Everyone, three names, Shared`);
+    ok(await p.locator('[data-trip-bag]').count() === 0 && await p.locator('[data-trip-action=bag-filter]').count() === 1, `${tag}: the bag buttons sit behind a filter icon by the name`);
+    await p.click('[data-trip-action=bag-filter]'); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog [data-bag-pick]').count() === 5, `${tag}: its sheet has Everyone, three names, Shared`);
+    await p.screenshot({ path: `${shots}/${tag}-o19-1b-bags.png` });
+    await p.goBack(); await p.waitForTimeout(150);
     const socks = p.locator('.trip-row', { hasText: 'Socks' });
     ok((await socks.innerText()).includes('0 of 9'), `${tag}: Everyone's socks: 3 days x 3 people`);
     await socks.click(); await p.waitForTimeout(100);
@@ -92,7 +96,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('[data-longpress-tip] .tip-x'); await p.waitForTimeout(80);
     ok(await p.locator('[data-longpress-tip].tip-closed').count() === 1, `${tag}: the tip closes`);
     await p.evaluate(() => renderView()); ok(await p.locator('[data-longpress-tip].tip-closed').count() === 1, `${tag}: and stays closed`);
-    await p.click('[data-trip-bag=p3]'); await p.waitForTimeout(100);
+    await p.click('[data-trip-action=bag-filter]'); await p.waitForTimeout(150); await p.click('.form-dialog [data-bag-pick=p3]'); await p.waitForTimeout(150);
+    ok(await p.locator('.form-dialog').count() === 0 && await p.locator('.trip-title-row .filter-on').count() === 1 && (await p.locator('.org-filter-line').innerText()).includes('’s bag'), `${tag}: a pick closes the sheet; the icon shows it's on and a line says whose bag`);
     ok((await text()).includes('Robin’s bag: 0 of') && !(await text()).includes('Tent') && (await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 3'), `${tag}: Robin's bag shows only Robin's things`);
     await p.click('[data-trip-bag=all]'); await p.waitForTimeout(100);
     await p.click('[data-trip-fold] >> nth=1'); await p.waitForTimeout(100);
@@ -267,7 +272,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
 
     // Prep: switches; a flipped one gets the master list button
     await p.click('#bottomNav [data-trip-nav=prep]'); await p.waitForTimeout(150);
-    ok((await p.locator('.view-page-title').innerText()) === 'Prep' && await p.locator('[data-trip-prep-on]').count() > 0 && await p.locator('.done-check').count() === 0, `${tag}: Prep has switches, no tick boxes`);
+    ok((await p.locator('.view-page-title').innerText()) .startsWith('Prep for ') && await p.locator('[data-trip-prep-on]').count() > 0 && await p.locator('.done-check').count() === 0, `${tag}: Prep has switches, no tick boxes`);
     const first = p.locator('[data-trip-prep-on] >> nth=0'), id = await first.getAttribute('data-trip-prep-on');
     await first.click(); await p.waitForTimeout(100);
     ok(await p.locator('.org-card[data-prep-card]').count() >= 1 && await p.locator('.org-card.open[data-prep-card]').count() === 1 && await p.locator('.org-card.open .trip-sec-all').count() === 1, `${tag}: Prep looks like Organize: a card per when, one open, an all on / off switch`);
