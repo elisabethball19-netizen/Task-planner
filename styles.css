@@ -670,8 +670,8 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .trip-row{cursor:pointer}
 .trip-row .restock-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .trip-row.done .restock-name{color:#8a9297;text-decoration:line-through}
-.trip-row-who{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;text-decoration:none}
-.trip-row-count{flex:none;margin-left:auto;font-size:calc(14px * var(--text-factor,1));color:#4a5563;white-space:nowrap}
+.trip-row-who{display:inline-block;font-size:calc(13px * var(--text-factor,1));color:#5f6a72;text-decoration:none}   /* inline-block: not crossed off with the name (her note 2026-12-21 7:44 PM) */
+.trip-row-count{display:inline-block;font-size:calc(14px * var(--text-factor,1));color:#5f6a72;white-space:nowrap;text-decoration:none}   /* by the name: 'Boots (0 of 3)' */
 .trip-note-btn{width:100%;margin:2px 0 4px}
 .trip-note-hint{margin:0 0 12px}
 .trip-set-rows{margin:0 0 6px}
@@ -777,3 +777,12 @@ body.trip-selecting .quick-add-fab{display:none}
 .form-dialog-panel:has(.bulk-all-switch.with-add)>.form-dialog-title{padding-right:100px}
 .org-menu svg{width:19px;height:19px;stroke-width:2}   /* Meal Rotation's meal-row chevron size (her note 6:50 PM) */
 .org-row .trip-set-name{align-self:center}
+/* Pack rows packed for several people: a chevron opens one row per person (her ask 2026-12-21 7:46 PM) */
+.trip-row-line{display:flex;align-items:center;border-bottom:1px solid #eee}
+.trip-row-line>.trip-row{border-bottom:0}
+.trip-row-line>.trip-row{flex:1 1 auto;min-width:0;margin-right:-6px}
+.trip-units-btn{flex:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:#444;padding:0;cursor:pointer}
+.trip-units-btn svg{width:19px;height:19px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.trip-units-btn.open svg{transform:rotate(180deg)}
+.trip-units{padding-left:34px}
+.trip-unit-row .restock-name{font-size:calc(15px * var(--text-factor,1))}

@@ -8,7 +8,7 @@
    { eventId, start, tab }; each tab is a history step. The data and windows are the packing ones (js/packing.js). */
 const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['organize', 'Organize', 'listCheck'], ['prep', 'Prep', 'tickBox'], ['notes', 'Notes', 'note']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set() };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
 
 function tripOf(id) { return appData.events.find(e => e.id === id && e.kind === 'trip') || null; }
 function tripEndOf(event, start) { return addDays(start, spanDays(event)); }
@@ -60,7 +60,7 @@ function renderTripPage(main) {
 }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set() }); }
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() }); }
 // Her mockups 2026-12-21: no back chevron while packing (the bottom bar and the house replace it).
 const tripTitle = (text, tools = '', sub = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}</p>` : ''}`;
 
@@ -99,9 +99,20 @@ function renderTrip(main) {
     html += `<div class="pack-fold trip-section"><div class="pack-fold-head" aria-expanded="${open}">
       <button type="button" class="pack-fold-chevbtn" data-trip-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
       <button type="button" class="pack-fold-toggle" data-trip-fold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${left ? `${left} of ${g.rows.length} to pack` : 'All packed'}</span></button></div>`;
+    /* Her marked-up screenshot 2026-12-21 7:44 PM: the person's name isn't crossed off, the count sits by the name
+       ('Boots (0 of 3)'), and an item packed for several people gets a chevron on the right that opens one row per
+       person to tick on its own. */
+    const rowHtml = (r, name, key2, sub = false) => {
+      const full = r.got >= r.need;
+      return `<label class="restock-item pack-item trip-row${full ? ' done' : ''}${sub ? ' trip-unit-row' : ''}"><input type="checkbox" class="done-check" data-trip-tick="${escapeHtml(key2)}"${full ? ' checked' : ''} aria-label="${escapeHtml(`${full ? 'Unpack' : 'Pack'} ${name}`)}"><span class="restock-name">${escapeHtml(name)}${r.who && !sub ? ` <span class="trip-row-who">${escapeHtml(r.who)}</span>` : ''}${r.counted && r.need > 1 ? ` <span class="trip-row-count">(${r.got} of ${r.need})</span>` : ''}</span></label>`;
+    };
     if (open) html += `<div class="pack-list trip-rows">${g.rows.map(r => {
-      const full = r.got >= r.need, key2 = `${r.entry.id}|${r.pid || ''}|${r.group ? 'g' : ''}`;
-      return `<label class="restock-item pack-item trip-row${full ? ' done' : ''}"><input type="checkbox" class="done-check" data-trip-tick="${escapeHtml(key2)}"${full ? ' checked' : ''} aria-label="${escapeHtml(`${full ? 'Unpack' : 'Pack'} ${r.name}`)}"><span class="restock-name">${escapeHtml(r.name)}${r.who ? ` <span class="trip-row-who">${escapeHtml(r.who)}</span>` : ''}</span>${r.counted ? `<span class="trip-row-count">${r.got} of ${r.need}</span>` : ''}</label>`;
+      const key2 = `${r.entry.id}|${r.pid || ''}|${r.group ? 'g' : ''}`;
+      if (!r.group) return rowHtml(r, r.name, key2);
+      const uo = tripScreen.unitsOpen.has(r.entry.id), lbl = `${uo ? 'Hide' : 'Show'} each person for ${r.name}`;
+      const units = uo ? `<div class="trip-units">${r.units.map(pid => { const got = Math.min(unitGot(r.entry, pid), r.per);
+        return rowHtml({ got, need: r.per, counted: r.per > 1 }, personName(appData, pid) || 'Someone', `${r.entry.id}|${pid}|`, true); }).join('')}</div>` : '';
+      return `<div class="trip-row-line">${rowHtml(r, r.name, key2)}<button type="button" class="trip-units-btn${uo ? ' open' : ''}" data-trip-units="${escapeHtml(r.entry.id)}" aria-expanded="${uo}" aria-label="${escapeHtml(lbl)}">${icon('chevronDown')}</button></div>${units}`;
     }).join('')}</div>`;
     html += '</div>';
   }
@@ -136,7 +147,8 @@ function tickTripRow(key) {
   const before = packRows(appData, t.event, t.start, g ? 'all' : pid || 'shared').find(r => r.entry.id === entryId); if (!before) return;
   if (!tickPack(t.event.id, t.start, entryId, 'tap', pid || null, g === 'g')) return;
   const after = packRows(appData, tripOf(t.event.id), t.start, g ? 'all' : pid || 'shared').find(r => r.entry.id === entryId);
-  if (after) showUndoToast(after.counted ? `${after.name} · ${after.got} of ${after.need}` : after.got >= after.need ? `${after.name} packed` : `${after.name} unpacked`);
+  const nm = after && pid && !g && tripScreen.bag !== pid ? `${after.name} for ${personName(appData, pid)}` : after?.name;   // a person's row under the chevron
+  if (after) showUndoToast(after.counted ? `${nm} · ${after.got} of ${after.need}` : after.got >= after.need ? `${nm} packed` : `${nm} unpacked`);
 }
 
 let dailyAsked = '';
@@ -453,6 +465,7 @@ function handleTripsClick(event) {
   const master = el('[data-master-list]'); if (master) { openMasterList(master.dataset.masterList); return true; }
   const bag = el('[data-trip-bag]'); if (bag) { tripScreen.bag = bag.dataset.tripBag; renderView(); return true; }
   const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; tripScreen.openSec = tripScreen.openSec === k ? '' : k; renderView(); keepTopInView(document.querySelector(`#view [data-trip-fold="${CSS.escape(k)}"]`)?.closest('.pack-fold')); return true; }
+  const un = el('[data-trip-units]'); if (un) { const id = un.dataset.tripUnits; if (!tripScreen.unitsOpen.delete(id)) tripScreen.unitsOpen.add(id); renderView(); return true; }
   const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold, was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); tripScreen.orgMenu = ''; if (!was) { tripScreen.setOpen.add(k); tripScreen.subOpen.add(`${k}:top`); } renderView(); keepTopInView(document.querySelector(`#view [data-org-card="${CSS.escape(k)}"]`)); return true; }
   const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold, wasOpen = !tripScreen.beforeFolded.has(k); tripScreen.beforeFolded = new Set(['far', 'week', 'near']); if (!wasOpen) tripScreen.beforeFolded.delete(k); renderView(); return true; }
   const sug = el('[data-trip-suggest]'); if (sug && t) { const id = sug.dataset.tripSuggest, it = appData.packItems.find(i => i.id === id); tripScreen.addq = ''; tripScreen.packNote = '';
