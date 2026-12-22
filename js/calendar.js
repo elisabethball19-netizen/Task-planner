@@ -116,10 +116,16 @@ function prepAround(data, event, date) { return startsBetween(event, date, addDa
 function eventsOn(data, date) { return (data.events || []).filter(e => occursOn(e, date)); }
 function busyMinutes(event) { return event.busy === 'day' ? Infinity : Number(event.busy) || 0; }
 // Minutes a day is already taken: busy events (All day = Infinity), a trip (Infinity), company, and prep tasks due that day.
+// Her answer 2026-12-21: every day of a visit counts as COMPANY_LOAD (2 hours) taken, and company prep tasks due that day
+// count toward those 2 hours instead of on top (more prep than that counts as the prep). Other prep adds on top.
 function busyMinutesOn(data, date) {
-  let n = 0;
-  for (const e of eventsOn(data, date)) n += e.kind === 'busy' ? busyMinutes(e) : e.kind === 'trip' ? Infinity : e.kind === 'company' ? COMPANY_LOAD : 0;
-  for (const e of data.events || []) if (isRange(e)) for (const x of prepAround(data, e, date)) if (x.date === date && !x.done) n += Number(x.prep.minutes) || 0;
+  let n = 0, company = false, companyPrep = 0;
+  for (const e of eventsOn(data, date)) { if (e.kind === 'company') company = true; n += e.kind === 'busy' ? busyMinutes(e) : e.kind === 'trip' ? Infinity : 0; }
+  for (const e of data.events || []) if (isRange(e)) for (const x of prepAround(data, e, date)) if (x.date === date && !x.done) {
+    const m = Number(x.prep.minutes) || 0;
+    if (e.kind === 'company') companyPrep += m; else n += m;
+  }
+  n += company ? Math.max(COMPANY_LOAD, companyPrep) : companyPrep;
   return n;
 }
 /* O20: what Meal Rotation reads (her answers 2026-12-20 4:32-4:39 PM). Days from a week back to nine weeks ahead that

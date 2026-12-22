@@ -70,10 +70,16 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       // Company: lighter, only picked Every day tasks; its kept tasks don't move
       const d6 = { ...emptyData(), groups: [g], tasks: Array.from({ length: 10 }, (_, i) => T('C' + i)) };
       const pc = makeWeekPlan(d6, '2026-12-14');
-      d6.events = [{ id: 'co', kind: 'company', name: 'Grandma', date: '2026-12-20', endDate: '2026-12-20', done: {}, changedAt: 1 }];
+      d6.events = [{ id: 'co', kind: 'company', name: 'Grandma', date: '2026-12-19', endDate: '2026-12-20', done: {}, changedAt: 1 }];
       d6.prepLists = [{ id: 'pl', kind: 'company', prep: [], keep: [d6.tasks[0].id], changedAt: 1 }];
       const wc = makeWeekPlan(d6, '2026-12-14');
       out.company = { before: pc.entries.filter(e => e.day === 6).length, after: wc.entries.filter(e => e.day === 6).length };
+      out.companyLoad = [busyMinutesOn(d6, '2026-12-19'), busyMinutesOn(d6, '2026-12-20')].join();
+      d6.prepLists[0].prep = [{ id: 'cp1', name: 'Clean guest room', minutes: 45, daysBefore: 0 }, { id: 'cp2', name: 'Big shop', minutes: 100, daysBefore: 0 }];
+      out.companyPrep = busyMinutesOn(d6, '2026-12-19');
+      d6.prepLists[0].prep = [{ id: 'cp1', name: 'Clean guest room', minutes: 45, daysBefore: 0 }];
+      out.companyPrep2 = busyMinutesOn(d6, '2026-12-19');
+      d6.prepLists[0].prep = [];
       out.companyEvery = [everyDayFilter(d6, '2026-12-20')(d6.tasks[0]), everyDayFilter(d6, '2026-12-20')(d6.tasks[1])].join();
       d6.week = { id: 'w6', weekStart: '2026-12-14', startDay: 0, budget: 300, nudge: null, changedAt: 1, entries: [newEntry({ taskId: d6.tasks[0].id, day: 6 }), newEntry({ taskId: d6.tasks[1].id, day: 6 })] };
       easeBusyDays(d6, '2026-12-16');
@@ -123,6 +129,8 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.prepWait === 'trip-car,trip-mail,trip-laundry,trip-pack' && r.prepWaitAfter === 0, `prep not ticked waits on Today until the trip starts (${r.prepWait})`);
     ok(r.prepLoad === 60 && r.prepLoadDone === 0, `a prep task's minutes count on its day until it's ticked (${r.prepLoad}, ${r.prepLoadDone})`);
     ok(r.company.after < r.company.before || r.company.before === 0, `company days get fewer tasks (${JSON.stringify(r.company)})`);
+    ok(r.companyLoad === '120,120', `every day of a visit counts 2 hours taken (${r.companyLoad})`);
+    ok(r.companyPrep2 === 120 && r.companyPrep === 145, `company prep due that day counts within the 2 hours, more prep counts as itself (${r.companyPrep2}, ${r.companyPrep})`);
     ok(r.companyEvery === 'true,false', 'while company is here only the picked Every day tasks show');
     ok(r.companyKeep.startsWith('6,') && !r.companyKeep.endsWith(',6'), `a kept task stays on a company day, others move (${r.companyKeep})`);
     ok(r.tripEase === '2,2,true', `a trip added mid-week moves floating tasks off and leaves a set-day task for next time (${r.tripEase})`);
