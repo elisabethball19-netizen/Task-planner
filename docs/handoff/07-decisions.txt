@@ -130,3 +130,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-22 8:09 AM: a new item added on a trip gets that trip's kind automatically (also the trip-only items moved in). Items switched on from the master list keep their own kinds. v139.
 - 2026-12-22 8:10 AM: more cold weather names tagged from names (hats, gloves, coats, jackets, sweaters, fleece); a warm word wins (Sun hat); rain/life jackets, work gloves, baseball hats stay Any. Runs once more over her list (settings.packWeatherGuessedV2). v139.
 - 2026-12-22 10:09 AM: the item card's 'Not for <Kind> trips' is now 'Not this trip' (same action: off the kind and this trip). v140.
+- 2026-12-22 2:03 PM: the item card's button reads 'Remove' (her ask, matches the bar); the Not this trip heading keeps its name. v141.

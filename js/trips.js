@@ -274,8 +274,8 @@ function orgRowHtml(r, ctx) {
     if (type && item) {
       if (!r.top) acts.push(['org-up', 'plus', 'Add to trip']);
       else if (item.always) acts.push(['org-down', 'close', 'Not on every trip']);
-      else if (r.inKind) acts.push(['org-down', 'close', 'Not this trip']);
-      else acts.push(['org-up', 'plus', `Keep for ${kindTrip(type.name)}s`], ['org-down', 'close', 'Not this trip']);
+      else if (r.inKind) acts.push(['org-down', 'close', 'Remove']);
+      else acts.push(['org-up', 'plus', `Keep for ${kindTrip(type.name)}s`], ['org-down', 'close', 'Remove']);
     }
     if (item) acts.push(['org-kinds', 'tag', 'Trip kinds']);
     if (item && !item.always && !(type && r.top && !r.inKind)) acts.push(['org-every', 'check', 'Every trip']);
