@@ -323,7 +323,7 @@ function renderTripOrganize(main, { event, start }) {
 </div>`;   // the pencil moved up beside the filter (her ask 2026-12-21 7:12 PM)
     if (open) {
       html += '<div class="group-body">';
-      const topTools = `${ctx.ticks ? pickAll(top, `in ${name}`) : triSwitchHtml(key, top.filter(r => r.entry).length, top.length, name)}${selBtn(name)}`;
+      const topTools = `${ctx.ticks ? pickAll(top, `in ${name}`) : top.length > 1 ? triSwitchHtml(key, top.filter(r => r.entry).length, top.length, name) : ''}${selBtn(name)}`;   // no all switch over one item (her note 2026-12-22 4:05 PM)
       if (type) html += sub(key, 'top', `${type.name} packing list`, top, topTools) + sub(key, 'rest', 'Not this trip', low, pickAll(low, `not on this trip in ${name}`));
       else html += `<div class="org-sub-tools org-plain-tools">${topTools}</div><div class="trip-set-items org-items">${top.map(r => orgRowHtml(r, ctx)).join('')}</div>`;
       html += '</div>';
@@ -419,8 +419,8 @@ function renderTripPrep(main, { event, start }) {
     const items = preps.filter(test); if (!items.length) continue;
     const open = !tripScreen.beforeFolded.has(key), on = items.filter(x => !x.hidden).length;
     html += `<section class="group-card org-card${open ? ' open' : ''}" data-prep-card="${key}"><div class="group-header"><button type="button" class="group-title" data-trip-beforefold="${key}" aria-expanded="${open}">
-      <strong><span class="group-name">${escapeHtml(name)}</span><span class="group-count"> (${on} of ${items.length})</span></strong>${icon(open ? 'chevronUp' : 'chevronDown')}</button></div>`;
-    if (open) html += `<div class="group-body"><div class="org-sub-tools org-plain-tools">${triSwitchHtml(`prep:${key}`, on, items.length, name)}</div><div class="trip-set-items org-items">${items.map(x => prepRowHtml(x)).join('')}</div></div>`;
+      <strong><span class="group-name">${escapeHtml(name)}</span><span class="group-count"> (${on} of ${items.length})</span></strong>${icon(open ? 'chevronUp' : 'chevronDown')}</button>${open && items.length > 1 ? triSwitchHtml(`prep:${key}`, on, items.length, name) : ''}</div>`;   // her notes 2026-12-22 4:05-4:08 PM: the all switch sits in the heading, none over one job
+    if (open) html += `<div class="group-body"><div class="trip-set-items org-items">${items.map(x => prepRowHtml(x)).join('')}</div></div>`;
     html += '</section>';
   }
   // Her note 2026-12-22 2:55 PM: no Add a job box or master list link here; the + at the bottom right adds a job.

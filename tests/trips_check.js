@@ -275,7 +275,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok((await p.locator('.view-page-title').innerText()) .startsWith('Prep for ') && await p.locator('[data-trip-prep-on]').count() > 0 && await p.locator('.done-check').count() === 0, `${tag}: Prep has switches, no tick boxes`);
     const first = p.locator('[data-trip-prep-on] >> nth=0'), id = await first.getAttribute('data-trip-prep-on');
     await first.click(); await p.waitForTimeout(100);
-    ok(await p.locator('.org-card[data-prep-card]').count() >= 1 && await p.locator('.org-card.open[data-prep-card]').count() === 1 && await p.locator('.org-card.open .trip-sec-all').count() === 1, `${tag}: Prep looks like Organize: a card per when, one open, an all on / off switch`);
+    ok(await p.locator('.org-card[data-prep-card]').count() >= 1 && await p.locator('.org-card.open[data-prep-card]').count() === 1 && await p.locator('.org-card.open .trip-sec-all').count() === ((await p.locator('.org-card.open [data-trip-prep-on]').count()) > 1 ? 1 : 0), `${tag}: Prep looks like Organize: a card per when, one open, an all on / off switch only over two or more jobs`);
     ok(await p.evaluate(id => eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.id === id).hidden, id), `${tag}: a switch takes a job off this trip`);
     ok(await p.locator('[data-prep-menu], .org-card[data-prep-card] .org-menu').count() === 0 && await p.locator('[data-trip-prepq]').count() === 0 && await p.locator('#view [data-master-list]').count() === 0, `${tag}: no chevrons, no Add a job box, no master list link (her note 2:55 PM)`);
     { const withMin = await p.evaluate(() => eventPrepAll(appData, appData.events.find(e => e.id === 'tA')).find(x => x.prep.minutes)?.prep);
@@ -298,13 +298,17 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     if (await p.locator('.form-dialog').count()) { await p.locator('.form-dialog').last().getByRole('button', { name: /delete/i }).last().click(); await p.waitForTimeout(200); }
     ok(await p.evaluate(id => !prepListFor(appData, 'trip').prep.some(x => x.id === id), cam) && await p.locator('.trip-prep', { hasText: 'Charge the camera' }).count() === 0, `${tag}: Delete takes it out of the master list`);
     await p.click('#undo'); await p.waitForTimeout(80); await p.click('#undo'); await p.waitForTimeout(80); await p.click('#undo'); await p.waitForTimeout(80);
-    { const card = p.locator('.org-card.open[data-prep-card]'), n = await card.locator('[data-trip-prep-on]').count();
+    // Open the group with the most jobs, so its all on / off switch shows
+    await p.evaluate(() => { const ev = appData.events.find(e => e.id === 'tA'), all = eventPrepAll(appData, ev).map(x => ({ days: Math.max(0, Number(x.prep.daysBefore) || 0) }));
+      const best = PREP_GROUPS.map(g => [g[0], all.filter(g[2]).length]).sort((a, b) => b[1] - a[1])[0][0]; tripScreen.beforeFolded = new Set(PREP_GROUPS.map(g => g[0]).filter(k => k !== best)); renderView(); });
+    await p.waitForTimeout(100);
+    { const card = p.locator('.org-card.open[data-prep-card]'), n = await card.locator('[data-trip-prep-on]').count(); ok(n > 1, `${tag}: a group with ${n} jobs`); {
       await card.locator('.trip-sec-all').click(); await p.waitForTimeout(100);
       const st = await card.locator('.trip-sec-all').getAttribute('data-state'), on = await card.locator('[data-trip-prep-on]:checked').count();
       await card.locator('.trip-sec-all').click(); await p.waitForTimeout(100);
       const on2 = await card.locator('[data-trip-prep-on]:checked').count();
       ok((st === 'on' && on === n && on2 === 0) || (st === 'off' && on === 0), `${tag}: the card's switch turns all its jobs on, then off (${st} ${on}/${n} ${on2})`);
-      await p.click('#undo'); await p.waitForTimeout(80); if (st === 'on') { await p.click('#undo'); await p.waitForTimeout(80); } }
+      await p.click('#undo'); await p.waitForTimeout(80); if (st === 'on') { await p.click('#undo'); await p.waitForTimeout(80); } } }
 
     // Notes: the kind's notes
     await p.click('#bottomNav [data-trip-nav=notes]'); await p.waitForTimeout(150);
