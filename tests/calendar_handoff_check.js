@@ -57,10 +57,18 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     }));
     h = await read(own);
     ok(h.household === 2 && JSON.stringify(h.packingFood) === '["Pretzels","Beef jerky"]', `${T}: household size and the packing list's food items (${h.household} ${JSON.stringify(h.packingFood)})`);
+    // tripFood (v135, for Meal Rotation's Add to shopping list): the trip's food switched on, minus what's packed
+    ok(JSON.stringify(h.tripFood) === '{"trip1@2026-12-22":[]}', `${T}: tripFood lists each trip in the window, empty with no packing list (${JSON.stringify(h.tripFood)})`);
+    await p.evaluate(() => commitChange('Pack', d => { const e = d.events.find(x => x.id === 'trip1'); e.packing = { '2026-12-22': { typeId: null, items: [{ id: 'e1', itemId: 'i1', name: '', count: null, got: 0, gotBy: {} }, { id: 'e2', itemId: 'i2', name: '', count: null, got: 0, gotBy: {} }, { id: 'e3', itemId: 'i3', name: '', count: null, got: 1, gotBy: {} }], autoPack: false } }; touch(e); }));
+    h = await read(own);
+    ok(JSON.stringify(h.tripFood['trip1@2026-12-22']) === '["Pretzels"]', `${T}: only food that's on and not yet packed (Tent is gear, Beef jerky is packed) (${JSON.stringify(h.tripFood)})`);
+    await p.evaluate(() => commitChange('Off', d => { const e = d.events.find(x => x.id === 'trip1'); e.packing['2026-12-22'].items = e.packing['2026-12-22'].items.filter(x => x.itemId !== 'i1'); touch(e); }));
+    ok(JSON.stringify((await read(own)).tripFood['trip1@2026-12-22']) === '[]', `${T}: switching Pretzels off updates it on the next save`);
+    h = await read(own);
     const stamp = h.writtenAt;
     await p.evaluate(() => saveQuietly(d => { d.settings.someUnrelated = 1; }));
     ok((await read(own)).writtenAt === stamp, `${T}: no rewrite when nothing it shares changed`);
-    await p.click('#undo'); await p.waitForTimeout(50);
+    for (let i = 0; i < 3; i++) { await p.click('#undo'); await p.waitForTimeout(50); }   // Off, Pack, then People and food
     h = await read(own);
     ok(h.household === 0 && h.days['2026-12-22'].trip, `${T}: Undo updates it too`);
     await p.click('#redo'); await p.waitForTimeout(50);

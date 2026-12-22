@@ -138,7 +138,8 @@ function busyMinutesOn(data, date) {
        dayKind: 'busy' | 'light' | 'off' } },          // This Week's day kind (left out when normal)
      household: number of people in Settings > People (0 when none), so Meal Rotation can scale dinner for guests,
      packingFood: [item names in the master packing list's food section(s)] (Meal Rotation copies them once into its
-       Trip groceries list, her pick 2026-12-20 4:39 PM: copy once, then the two lists are separate) }
+       Trip groceries list, her pick 2026-12-20 4:39 PM: copy once, then the two lists are separate),
+     tripFood: { '<trip occurrence id>': [food items switched on for that trip and not fully packed] } (v135) }
    No 'busy' or 'dayKind' on a day she's away. */
 const HANDOFF_BACK = 7, HANDOFF_AHEAD = 63;
 function calendarHandoff(data, today) {
@@ -159,7 +160,15 @@ function calendarHandoff(data, today) {
   }
   const food = new Set((data.packSections || []).filter(x => /food|snack/i.test(x.name || '')).map(x => x.id));
   const packingFood = (data.packItems || []).filter(i => food.has(i.sectionId)).map(i => i.name).filter(Boolean);
-  return { app: 'task-planner', version: 1, today, from, to, days, household: (data.people || []).length, packingFood };
+  // tripFood (asked for by Meal Rotation's thread 2026-12-21, her 'Add to shopping list' on trip food): per trip
+  // occurrence id, the food-section items switched on for that trip (its own names), leaving out ones fully packed.
+  const tripFood = {};
+  if (typeof packRows === 'function') for (const d of Object.values(days)) {
+    const t = d.trip; if (!t || tripFood[t.id]) continue;
+    const ev = (data.events || []).find(e => `${e.id}@${t.start}` === t.id) || (data.events || []).find(e => t.id.startsWith(`${e.id}@`));
+    tripFood[t.id] = ev && ev.packing?.[t.start] ? packRows(data, ev, t.start).filter(r => food.has(r.item?.sectionId ?? r.sectionId) && r.got < r.need).map(r => r.name).filter(Boolean) : [];
+  }
+  return { app: 'task-planner', version: 1, today, from, to, days, household: (data.people || []).length, packingFood, tripFood };
 }
 // The next day an event shows, from `from` on (null when it is over). A trip under way shows from `from`.
 function nextOccurrence(event, from) {

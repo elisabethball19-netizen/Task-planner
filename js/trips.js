@@ -324,10 +324,10 @@ function renderTripOrganize(main, { event, start }) {
     ${hits.length ? `<div class="trip-add-hits">${hits.map(i => `<button type="button" class="trip-add-hit" data-trip-suggest="${escapeHtml(i.id)}">${icon('plus')}<span>${escapeHtml(i.name)}</span><small>${escapeHtml(packSectionName(appData, order.has(i.sectionId) ? i.sectionId : null))}</small></button>`).join('')}</div>` : ''}
     <button type="button" class="text-link" data-master-list="packing">Master packing list (${appData.packItems.length})</button>`;
   // The bar while items are ticked, like All tasks' (#selectionBar): moves, Trip kinds, Edit, Delete, Deselect.
-  const picked = [...tripScreen.picked], inTop = picked.some(id => rows.some(r => r.id === id && r.item)), inRest = picked.some(id => rest.some(r => r.id === id));
+  const picked = [...tripScreen.picked], inTop = picked.some(id => rows.some(r => r.id === id)), anyMaster = picked.some(id => !id.startsWith('entry:')), inRest = picked.some(id => rest.some(r => r.id === id));
   if (picked.length) {
     const b = (a, ic, text) => `<button type="button" class="sel-action" data-trip-action="${a}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${escapeHtml(text)}</span></button>`;
-    html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected items">${type && inRest ? b('org-bulk-up', 'plus', 'Add') : ''}${type && inTop ? b('org-bulk-down', 'close', 'Remove') : ''}${b('org-bulk-kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('org-bulk-people', 'people', 'People') : ''}${b('org-bulk-edit', 'edit', 'Edit')}${b('org-bulk-delete', 'trash', 'Delete')}</section>`;
+    html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected items">${type && inRest ? b('org-bulk-up', 'plus', 'Add') : ''}${type && inTop ? b('org-bulk-down', 'close', 'Remove') : ''}${anyMaster ? b('org-bulk-kinds', 'tag', 'Kind') : ''}${anyMaster && peopleList(appData).length ? b('org-bulk-people', 'people', 'People') : ''}${anyMaster ? b('org-bulk-edit', 'edit', 'Edit') : ''}${b('org-bulk-delete', 'trash', 'Delete')}</section>`;
   }
   document.body.classList.toggle('trip-selecting', picked.length > 0);
   main.innerHTML = html; main._tips = null;
@@ -364,16 +364,18 @@ function openOrgFilter() {
 // Move items up (onto the kind and this trip) or down (off the kind, off Every trip, off this trip), in one Undo step.
 function orgMove(t, ids, up) {
   const type = appData.tripTypes.find(x => x.id === packList(t.event, t.start)?.typeId); if (!type) return false;
-  const master = ids.filter(id => !id.startsWith('entry:') && appData.packItems.some(i => i.id === id)); if (!master.length) return false;
-  const set = new Set(master), names = master.map(id => appData.packItems.find(i => i.id === id).name);
+  const master = ids.filter(id => !id.startsWith('entry:') && appData.packItems.some(i => i.id === id)), only = up ? [] : ids.filter(id => id.startsWith('entry:')).map(id => id.slice(6));
+  if (!master.length && !only.length) return false;
+  const lst = packList(t.event, t.start), set = new Set(master), names = master.map(id => appData.packItems.find(i => i.id === id).name).concat(only.map(id => lst?.items.find(x => x.id === id)?.name || ''));
   const ok = packChange(up ? `Add to ${type.name}` : `Not for ${type.name} trips`, t.event.id, t.start, (d, ev, list) => {
     const k = d.tripTypes.find(x => x.id === type.id);
     // Up: on the kind; on this trip only if it fits the trip's weather (her note 2026-12-21 7:08 PM: summer things stay off a winter trip).
     if (up) { touch(Object.assign(k, { itemIds: [...k.itemIds, ...master.filter(id => !k.itemIds.includes(id))] })); const w = tripWeather(ev, t.start); addToTripList(d, list, master.filter(id => weatherFits(d.packItems.find(i => i.id === id), w))); }
-    else { touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); d.packItems.forEach(i => { if (set.has(i.id) && i.always) { delete i.always; touch(i); } }); list.items = list.items.filter(x => !set.has(x.itemId)); }
+    else { touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); d.packItems.forEach(i => { if (set.has(i.id) && i.always) { delete i.always; touch(i); } }); list.items = list.items.filter(x => !set.has(x.itemId) && !only.includes(x.id)); }
   });
   const left = up ? master.filter(id => !weatherFits(appData.packItems.find(i => i.id === id), tripWeather(tripOf(t.event.id), t.start))).length : 0;
-  if (ok) { master.forEach(id => tripScreen.picked.delete(id)); tripScreen.orgMenu = ''; renderView(); showUndoToast((master.length === 1 ? (up ? `${names[0]} added to ${type.name}` : `${names[0]} moved to Not this trip`) : `${master.length} items ${up ? `added to ${type.name}` : 'moved to Not this trip'}`) + (left ? `. ${master.length === 1 ? 'It’s' : `${left} ${left === 1 ? 'is' : 'are'}`} off this trip for the weather` : '')); }
+  const n = master.length + only.length, gone = !master.length ? 'taken off this trip' : 'moved to Not this trip';
+  if (ok) { master.forEach(id => tripScreen.picked.delete(id)); only.forEach(id => tripScreen.picked.delete(`entry:${id}`)); tripScreen.orgMenu = ''; renderView(); showUndoToast((n === 1 ? (up ? `${names[0]} added to ${type.name}` : `${names[0]} ${gone}`) : `${n} items ${up ? `added to ${type.name}` : gone}`) + (left ? `. ${master.length === 1 ? 'It’s' : `${left} ${left === 1 ? 'is' : 'are'}`} off this trip for the weather` : '')); }
   return ok;
 }
 function renderTripPrep(main, { event, start }) {
@@ -530,11 +532,18 @@ function handleTripsClick(event) {
     case 'org-select': tripScreen.orgSelect = !tripScreen.orgSelect; tripScreen.picked.clear(); tripScreen.orgMenu = ''; renderView(); break;
     case 'org-bulk-none': tripScreen.picked.clear(); renderView(); break;
     case 'org-bulk-up': if (t) { const { rest } = organizeRows(t.event, t.start); orgMove(t, [...tripScreen.picked].filter(id => rest.some(r => r.id === id)), true); } break;
-    case 'org-bulk-down': if (t) { const { rows } = organizeRows(t.event, t.start); orgMove(t, [...tripScreen.picked].filter(id => rows.some(r => r.id === id && r.item)), false); } break;
+    case 'org-bulk-down': if (t) { const { rows } = organizeRows(t.event, t.start); orgMove(t, [...tripScreen.picked].filter(id => rows.some(r => r.id === id)), false); } break;
     case 'org-bulk-kinds': openPackBulkKinds([...tripScreen.picked].filter(id => !id.startsWith('entry:')), renderView); break;
     case 'org-bulk-people': openPackBulkPeople([...tripScreen.picked].filter(id => !id.startsWith('entry:')), renderView); break;
     case 'org-bulk-edit': openPackBulkEdit([...tripScreen.picked].filter(id => !id.startsWith('entry:')), renderView, t ? { eventId: t.event.id, start: t.start } : null); break;
-    case 'org-bulk-delete': { const ids = [...tripScreen.picked].filter(id => !id.startsWith('entry:')); packBulkDelete(ids, () => { tripScreen.picked.clear(); renderView(); }); } break;
+    case 'org-bulk-delete': {
+      // Items only on this trip (her 7:31 PM screenshot: Delete did nothing for them) come off the trip; master items are deleted.
+      const all = [...tripScreen.picked], ids = all.filter(id => !id.startsWith('entry:')), only = all.filter(id => id.startsWith('entry:')).map(id => id.slice(6));
+      if (only.length && t && !ids.length) { if (setOnTrip(t, only.map(id => `entry:${id}`), false)) { tripScreen.picked.clear(); renderView(); showUndoToast(`${only.length === 1 ? '1 item' : `${only.length} items`} deleted`); } }
+      else if (only.length && t) { const set = new Set(ids), n = ids.length + only.length;
+        if (packChange(`Delete ${n} packing items`, t.event.id, t.start, (d, ev, list) => { list.items = list.items.filter(x => !only.includes(x.id)); d.packItems = d.packItems.filter(i => !set.has(i.id)); d.tripTypes.forEach(k => { if (k.itemIds.some(id => set.has(id))) touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); }); })) { tripScreen.picked.clear(); renderView(); showUndoToast(`${n} items deleted`); } }
+      else packBulkDelete(ids, () => { tripScreen.picked.clear(); renderView(); });
+    } break;
     case 'add-typed': if (t) { const box = document.querySelector('[data-trip-addq]'), name = (box?.value || '').trim(); if (!name) { box?.focus(); break; }
       const it = findPackItemByName(appData, name); tripScreen.addq = '';
       if (it) { if (setOnTrip(t, [it.id], true)) { renderView(); showUndoToast(`${it.name} added`); } }
