@@ -1,0 +1,99 @@
+/* Master packing list bulk edit (her pick 2026-12-21 4:31 PM): tick boxes, Select all, the bar, Trip kinds, Edit, Delete, Undo. Both app files. Run: node tests/packbulk_check.js */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  for (const file of ['test.html', 'index.html']) {
+    const T = file.replace('.html', '');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00')); await p.goto(`${base}/${file}`);
+    await p.evaluate(LONG => commitChange('seed', d => { ensurePackSetup(d); d.people = [touch({ id: 'p1', name: 'Elisabeth' }), touch({ id: 'p2', name: 'Robin', birthday: '2020-05-01' })];
+      for (let i = 0; i < 40; i++) d.packItems.push(touch({ id: 'c' + i, name: i ? `Clothes item ${String(i).padStart(2, '0')}` : LONG, sectionId: 'pack-clothes', daily: false, who: [] }));
+      for (let i = 0; i < 5; i++) d.packItems.push(touch({ id: 'g' + i, name: `Gear item ${i}`, sectionId: 'pack-gear', daily: false, who: [] }));
+      d.tripTypes.push(touch({ id: 'k1', name: 'Camping', itemIds: ['g0', 'c1'], learnedFrom: null, notes: [] }), touch({ id: 'k2', name: 'Beach', itemIds: [], learnedFrom: null, notes: [] }));
+      d.settings.packStarters = true; }), LONG);
+    await p.evaluate(() => openMasterPackList()); await p.waitForTimeout(150);
+    const top = () => p.locator('.form-dialog').last();
+    ok((await top().locator('.pack-select-line .tl-count').innerText()) === 'Tick items to change many at once' && await top().locator('.pack-sel-bar').count() === 0, `${T}: a select line, no bar until something is ticked`);
+    await top().locator('.pack-fold-toggle', { hasText: 'Clothes' }).click(); await p.waitForTimeout(80);
+    ok(await top().locator('.pack-sel-row').count() === 40, `${T}: open section rows have tick boxes`);
+    await top().locator('[data-pick=c0]').check(); await top().locator('[data-pick=c2]').check(); await p.waitForTimeout(60);
+    ok((await top().locator('.pack-select-line .tl-count').innerText()) === '2 of 45 selected' && await top().locator('.pack-sel-bar .sel-action').count() === 3, `${T}: ticking two shows 2 of 45 and the bar (Trip kinds, Edit, Delete)`);
+    await top().locator('[aria-label="Select all in Clothes"]').click(); await p.waitForTimeout(60);
+    ok((await top().locator('.pack-select-line .tl-count').innerText()) === '40 of 45 selected' && await top().locator('[aria-label="Deselect all in Clothes"]').count() === 1, `${T}: the section's Select all ticks its 40; it turns into Deselect all`);
+    // The bar stays in view while scrolling the long list
+    await top().locator('.form-dialog-body').evaluate(b => { b.scrollTop = b.scrollHeight / 2; }); await p.waitForTimeout(60);
+    const vis = await top().locator('.pack-sel-bar').evaluate(el => { const r = el.getBoundingClientRect(), b = el.closest('.form-dialog-body').getBoundingClientRect(); return r.bottom <= b.bottom + 1 && r.top >= b.top; });
+    ok(vis, `${T}: the bar stays in view mid-scroll`);
+    await p.screenshot({ path: `/tmp/task-planner-shots/${T}-pack-bulk-bar-360.png` });
+    // Trip kinds: Every trip and each kind; Camping is 'some'
+    await top().locator('[data-sel=kinds]').click(); await p.waitForTimeout(120);
+    const kd = top();
+    ok((await kd.locator('.switch-option').allInnerTexts()).map(t => t.trim()).join('|') === 'Every trip|Beach|Camping (some)' && await kd.locator('[data-bulk-kind=k1]').evaluate(e => e.indeterminate), `${T}: Trip kinds lists Every trip and the kinds; Camping shows (some)`);
+    await p.screenshot({ path: `/tmp/task-planner-shots/${T}-pack-bulk-kinds-360.png` });
+    await kd.locator('[data-bulk-kind=k2]').click(); await kd.locator('[data-bulk-kind=k1]').click(); await p.waitForTimeout(60);
+    const u0 = await p.evaluate(() => undoStack.length);
+    await kd.locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
+    let r = await p.evaluate(() => [appData.tripTypes.find(t => t.id === 'k2').itemIds.length, appData.tripTypes.find(t => t.id === 'k1').itemIds.length, undoStack.length]);
+    ok(r[0] === 40 && r[1] === 41 && r[2] === u0 + 1, `${T}: one save puts all 40 on Beach and Camping (the one Gear item stays), one Undo step (${r})`);
+    ok((await p.locator('.undo-toast').innerText().catch(() => '')).includes('40 items changed') && await top().locator('.pack-sel-bar').count() === 1, `${T}: a toast says 40 items changed; the ticks stay for more changes`);
+    // Leaving a 'some' switch alone changes nothing on it; switching it off takes them off
+    await top().locator('.pack-fold-toggle', { hasText: 'Gear' }).click(); await p.waitForTimeout(80); await top().locator('[data-pick=g1]').check(); await p.waitForTimeout(60);
+    await top().locator('[data-sel=kinds]').click(); await p.waitForTimeout(120);
+    await top().locator('[data-bulk-kind=always]').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
+    r = await p.evaluate(() => [appData.packItems.filter(i => i.always).length, appData.tripTypes.find(t => t.id === 'k2').itemIds.length]);
+    ok(r[0] === 41 && r[1] === 40, `${T}: Every trip on for 41; Beach (some) left alone (${r})`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.packItems.filter(i => i.always).length) === 0, `${T}: Undo takes Every trip back`);
+    // + in Trip kinds makes a new kind, switched on
+    await top().locator('[data-sel=kinds]').click(); await p.waitForTimeout(120);
+    await top().locator('.group-pick-add').click(); await p.waitForTimeout(100); await top().locator('[data-field=name]').fill('Ski trip'); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
+    ok(await top().locator('[data-bulk-kind]:checked').count() === 1 && (await top().locator('.switch-option', { hasText: 'Ski trip' }).count()) === 1, `${T}: + makes Ski trip, switched on`);
+    await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => appData.tripTypes.find(t => t.name === 'Ski trip').itemIds.length) === 41, `${T}: saving puts the 41 ticked items on Ski trip`);
+    // Edit: only what she picks changes
+    await top().locator('[data-sel=edit]').click(); await p.waitForTimeout(120);
+    ok(await top().locator('.form-dialog-title').innerText() === 'Edit 41 items' && await top().locator('[aria-pressed=true]').count() === 0, `${T}: Edit 41 items opens with nothing picked`);
+    await p.screenshot({ path: `/tmp/task-planner-shots/${T}-pack-bulk-edit-360.png` });
+    await top().locator('[data-bulk-field=weather][data-v=cold]').click(); await top().locator('[data-bulk-field=who][data-v=everyone]').click(); await p.waitForTimeout(60);
+    await top().locator('[data-field=bulk-section]').click(); await p.waitForTimeout(100); await p.locator('.choice-option', { hasText: 'Toiletries' }).click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(100);
+    await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
+    r = await p.evaluate(() => { const c = appData.packItems.filter(i => i.id.startsWith('c')); return [c.every(i => i.weather === 'cold' && i.sectionId === 'pack-toiletries' && i.who.join() === 'p1,p2' && i.daily === false), appData.packItems.find(i => i.id === 'g2').weather || '', appData.packItems.find(i => i.id === 'g1').sectionId]; });
+    ok(r[0] && r[1] === '' && r[2] === 'pack-toiletries', `${T}: weather, who and section change on the 41; unticked Gear items untouched (${r})`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    // Delete
+    const n0 = await p.evaluate(() => appData.packItems.length);
+    await top().locator('[data-pick-none]').click(); await p.waitForTimeout(60);
+    ok(await top().locator('.pack-sel-bar').count() === 0, `${T}: Deselect all closes the bar`);
+    await top().locator('[data-pick=c3]').check(); await top().locator('[data-pick=c4]').check(); await top().locator('[data-sel=delete]').click(); await p.waitForTimeout(150);
+    r = await p.evaluate(() => [appData.packItems.length, appData.tripTypes.some(t => t.itemIds.includes('c3'))]);
+    ok(r[0] === n0 - 2 && !r[1] && await top().locator('.pack-sel-bar').count() === 0, `${T}: Delete takes the two off the list and every kind; the bar goes`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.packItems.length) === n0 && await top().locator('.prep-line[data-item-id=c3]').count() === 1, `${T}: Undo brings them back and redraws`);
+    // Show: Camping limits Select all to that kind
+    await top().locator('[data-field=kind-filter]').click(); await p.waitForTimeout(100); await p.locator('.choice-option', { hasText: 'Camping' }).click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(100);
+    await top().locator('[aria-label="Select all items"]').click(); await p.waitForTimeout(60);
+    const nc = await p.evaluate(() => appData.tripTypes.find(t => t.id === 'k1').itemIds.length);
+    ok((await top().locator('.pack-select-line .tl-count').innerText()) === `${nc} of ${nc} selected`, `${T}: with Show: Camping, Select all ticks Camping's ${nc}`);
+    // A tap on a name still opens the item
+    await top().locator('.prep-line[data-item-id=g0]').click(); await p.waitForTimeout(120);
+    ok(await top().locator('.form-dialog-title').innerText() === 'Edit item', `${T}: tapping a name still opens Edit item`);
+    ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+  console.log(failures ? `${failures} FAILED` : 'All bulk edit checks passed'); process.exit(failures ? 1 : 0);
+})();

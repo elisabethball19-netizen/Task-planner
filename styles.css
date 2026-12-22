@@ -733,3 +733,12 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .trip-add-hit span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .trip-add-hit small{flex:none;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
 .trip-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}  /* press and hold packs all (her ask 2026-12-21) */
+
+/* Master packing list bulk edit (her pick 2026-12-21 4:31 PM): tick rows like All tasks, a pale green bar like #selectionBar */
+.pack-sel-row{display:flex;align-items:flex-start;gap:6px;padding-left:14px}
+.pack-sel-row>.tl-check{margin-top:9px;flex:none}
+.pack-sel-row .prep-line{padding-left:4px}
+.pack-sel-row.selected{background:#f0f7f3}
+.pack-select-line{margin-top:4px}
+.pack-sel-bar{position:sticky;bottom:6px;z-index:3;width:max-content;max-width:100%;margin:14px auto 0;box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:6px 8px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
+.pack-bulk-some{color:#777;font-size:calc(13px * var(--text-factor,1))}
