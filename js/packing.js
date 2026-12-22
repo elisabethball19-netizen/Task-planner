@@ -273,6 +273,35 @@ function adoptPackOrphansAll() {
   const any = livePackLists(appData).some(({ list }) => list.items.some(x => !x.itemId || !appData.packItems.some(i => i.id === x.itemId)));
   if (any) saveQuietly(d => { for (const { ev, start } of livePackLists(d)) { ev.packing = { ...ev.packing, [start]: { ...ev.packing[start], items: ev.packing[start].items.map(x => ({ ...x, ...(x.over ? { over: { ...x.over } } : {}) })) } }; const ids = adoptPackOrphans(d, ev.packing[start]); if (ids.length) { tagTripKind(d, ev.packing[start], ids); touch(ev); } } });
 }
+/* Trip food added in Meal Rotation (her ask 2026-12-22 2:18 PM, 'so I remember to pack them after buying them'): each
+   new add goes into the master list's food section (or reuses the item of that name), onto that trip and into its
+   kind. Ids are remembered first (no Undo step), so Undo of the adding, or deleting the item later, never brings it
+   back. Trips that are over or gone are skipped. */
+function takeMealTripFood() {
+  if (typeof readTripFoodAdds !== 'function') return 0;
+  const taken = new Set(appData.settings?.mealFoodTaken || []), fresh = readTripFoodAdds().filter(a => !taken.has(String(a.id)));
+  if (!fresh.length) return 0;
+  saveQuietly(d => { d.settings.mealFoodTaken = [...(d.settings.mealFoodTaken || []), ...fresh.map(a => String(a.id))].slice(-500); });
+  const today = todayString(), live = fresh.map(a => { if (!a.tripId) return { ...a, eventId: null };   // master list only
+    const at = String(a.tripId).lastIndexOf('@'), eventId = String(a.tripId).slice(0, at), start = String(a.tripId).slice(at + 1), ev = appData.events.find(e => e.id === eventId && e.kind === 'trip');
+    return ev && at > 0 && occursOn(ev, start) && addDays(start, spanDays(ev)) >= today ? { ...a, eventId, start, ev } : null; }).filter(Boolean);
+  if (!live.length) return 0;
+  let n = 0; const trips = new Set();
+  const ok = commitChange('Trip food from Meal Rotation', d => {
+    ensurePackSetup(d);
+    let sec = (d.packSections || []).find(x => /food|snack/i.test(x.name || ''))?.id;
+    if (!sec) { const made = touch({ id: newId(), name: 'Food & snacks' }); d.packSections.push(made); sec = made.id; }
+    for (const a of live) {
+      const had = d.packItems.length, [id] = addPackItems(d, [String(a.name).trim()], sec); if (!id) continue;
+      if (!a.eventId) { if (d.packItems.length > had) { n++; trips.add('your master list'); } continue; }
+      const { event, list } = packListDraft(d, a.eventId, a.start); if (!event) continue;
+      if (!list.items.some(x => x.itemId === id)) { addToTripList(d, list, [id]); n++; trips.add(event.name); }
+      tagTripKind(d, list, [id]); packAfter(d, event, a.start, list); touch(event);
+    }
+  });
+  if (ok && n) showUndoToast(`${n === 1 ? '1 item' : `${n} items`} from Meal Rotation added to ${[...trips].join(' and ')}`);
+  return n;
+}
 // A deleted master item comes off every trip that isn't over (past trips keep their list as it was).
 function dropFromLivePackLists(d, set) {
   for (const { ev, start, list } of livePackLists(d)) if (list.items.some(x => set.has(x.itemId))) { ev.packing = { ...ev.packing, [start]: { ...list, items: list.items.filter(x => !set.has(x.itemId)) } }; touch(ev); }

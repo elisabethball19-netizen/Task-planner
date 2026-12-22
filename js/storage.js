@@ -32,6 +32,15 @@ function writeCalendarHandoff(handoff) {
   try { window.localStorage.setItem(CALENDAR_HANDOFF_KEY, JSON.stringify({ ...handoff, writtenAt: new Date().toISOString() })); lastCalendarHandoff = body; return true; } catch (_) { return false; }
 }
 
+/* Her ask 2026-12-22 2:18 PM: trip food she adds in Meal Rotation's Trip groceries comes back to the trip's packing
+   list. Written only by Meal Rotation, read only here (shape agreed with its thread):
+   { app:'meal-rotation', version:1, adds:[{ id, name, tripId ('<event id>@<start>', or null = master list only), at }] }.
+   Each id is taken once (data.settings.mealFoodTaken). Not part of either backup. */
+const TRIP_FOOD_ADDS_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:tripFoodAdds' : 'sharedHandoffV1:tripFoodAdds';
+function readTripFoodAdds() {
+  try { const v = JSON.parse(window.localStorage.getItem(TRIP_FOOD_ADDS_KEY) || 'null'); return v && v.app === 'meal-rotation' && Array.isArray(v.adds) ? v.adds.filter(a => a && a.id && String(a.name || '').trim()) : []; } catch (_) { return []; }
+}
+
 const appStorage = {
   read(key, fallback = null) {
     try {

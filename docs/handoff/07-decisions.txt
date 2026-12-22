@@ -131,3 +131,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-22 8:10 AM: more cold weather names tagged from names (hats, gloves, coats, jackets, sweaters, fleece); a warm word wins (Sun hat); rain/life jackets, work gloves, baseball hats stay Any. Runs once more over her list (settings.packWeatherGuessedV2). v139.
 - 2026-12-22 10:09 AM: the item card's 'Not for <Kind> trips' is now 'Not this trip' (same action: off the kind and this trip). v140.
 - 2026-12-22 2:03 PM: the item card's button reads 'Remove' (her ask, matches the bar); the Not this trip heading keeps its name. v141.
+- 2026-12-22 2:18 PM: trip food she adds in Meal Rotation comes back to that trip's packing list, the master list (Food & snacks) and the trip's kind; tripId null = master list only; each add taken once so removed items don't return (sharedHandoffV1:tripFoodAdds, shape agreed with the Meal Rotation thread). v142.
