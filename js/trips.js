@@ -168,7 +168,7 @@ function tripFiltersHtml(draft, event) {
   return `<div class="trip-filters"><h3 class="trip-filters-title">Create packing list</h3>
     <p class="field-hint" data-pack-filters-tip>Pick these and the app fills in your list. It remembers what you pack for each kind of trip. A one-off trip can skip them.</p>
     ${field('Start from another trip', pick('pack-from', from?.value || '', from ? from.label : 'Don’t copy', 'Start from another trip'))}
-    ${field('Trip kind', pick('pack-kind', type?.id || '', type ? type.name : 'No kind', 'Trip kind'), pencil)}
+    ${field('Trip kind (optional)', pick('pack-kind', type?.id || '', type ? type.name : 'Choose a kind', 'Trip kind'), pencil)}
     ${field('Weather', pick('pack-weather', w, p.weather ? wName : `${wName} (guessed from the dates)`, 'Weather'))}
     ${people.length ? field('Who’s going', pick('pack-who', '', going.length === people.length ? 'Everyone' : going.length ? going.map(x => x.name).join(', ') : 'Nobody picked', 'Who’s going')) : ''}</div>`;
 }
@@ -188,7 +188,7 @@ function tripFilterClick(target, draft, redraw) {
   } else if (f === 'pack-kind') {
     // The starter kinds she hasn't got yet are in the list too; picking one brings its starter items when the trip is saved.
     const kinds = [...appData.tripTypes.map(k => ({ value: k.id, label: k.name })), ...starterKindChoices(appData)].sort((a, b) => a.label.localeCompare(b.label));
-    const cd = openChoiceDialog({ title: 'Trip kind', search: kinds.length > 8, value: p.typeId, choices: [{ value: '', label: 'No kind' }, ...kinds], onPick: v => { p.typeId = v; redraw(); } });
+    const cd = openChoiceDialog({ title: 'Trip kind', search: kinds.length > 8, value: p.typeId, allowNone: true, choices: kinds, onPick: v => { p.typeId = v; redraw(); } });
     // A + at the top right, like Edit groups (her marked-up screenshot 2026-12-21 12:46 PM); the new kind is picked.
     const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New trip kind'; add.setAttribute('aria-label', 'New trip kind'); add.innerHTML = icon('plus');
     add.onclick = () => openTripTypeDialog(null, typeId => { if (!typeId) return; p.typeId = typeId; redraw(); afterDialogClosed(() => cd.close()); });

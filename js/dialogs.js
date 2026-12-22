@@ -115,7 +115,8 @@ function afterDialogClosed(fn) {
 
 /* Choice list in place of the phone's own pop-up list (Meal Rotation's meal-dialog-radio-choices):
    a dialog of radio rows; tapping a row selects it and the check carries it out (UI rule 21). */
-function openChoiceDialog({ title, choices, value, onPick, search = false }) {
+// allowNone: tapping the picked choice again clears it, and saving with nothing picked calls onPick('') (Trip kind, her ask 2026-12-21 4:28 PM: no 'No kind' row).
+function openChoiceDialog({ title, choices, value, onPick, search = false, allowNone = false }) {
   const dialog = openFormDialog({
     title,
     build: body => {
@@ -127,9 +128,13 @@ function openChoiceDialog({ title, choices, value, onPick, search = false }) {
         body.querySelectorAll('.choice-option').forEach(o => { const hit = !q || o.textContent.toLowerCase().includes(q); o.hidden = !hit; shown += hit; });
         body.querySelector('.choice-none').hidden = shown > 0;
       });
+      if (allowNone) body.querySelectorAll('input[name=choice]').forEach(r => {
+        r.closest('label').addEventListener('pointerdown', () => { r._was = r.checked; });
+        r.addEventListener('click', () => { if (r._was) r.checked = false; r._was = false; });
+      });
     },
     onSave: () => {
-      const picked = dialog.panel.querySelector('input[name=choice]:checked'); if (!picked) return true;
+      const picked = dialog.panel.querySelector('input[name=choice]:checked'); if (!picked) { if (allowNone) onPick(''); return; }
       onPick(choices.find(c => String(c.value) === picked.value).value);
     }
   });

@@ -226,7 +226,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await ta.locator('.cal-event').click(); await p.waitForTimeout(200);
     const dlg = p.locator('.form-dialog >> nth=-1');
     ok(await dlg.getAttribute('aria-label') === 'Edit trip' && (await dlg.locator('.trip-filters-title').innerText()) === 'Create packing list', `${tag}: tapping the trip opens its window with Create packing list`);
-    ok((await dlg.locator('.trip-filters .cal-section-title').allInnerTexts()).join() === 'Start from another trip,Trip kind,Weather,Who’s going' && (await dlg.locator('[data-field=pack-kind]').innerText()).includes('Camping') && (await dlg.locator('[data-field=pack-weather]').innerText()).includes('Cold (guessed from the dates)') && (await dlg.locator('[data-field=pack-who]').innerText()).includes('Everyone'), `${tag}: the four choices, Start from another trip first, showing this trip's`);
+    ok((await dlg.locator('.trip-filters .cal-section-title').allInnerTexts()).join() === 'Start from another trip,Trip kind (optional),Weather,Who’s going' && (await dlg.locator('[data-field=pack-kind]').innerText()).includes('Camping') && (await dlg.locator('[data-field=pack-weather]').innerText()).includes('Cold (guessed from the dates)') && (await dlg.locator('[data-field=pack-who]').innerText()).includes('Everyone'), `${tag}: the four choices, Start from another trip first, showing this trip's`);
     ok(await dlg.locator('.prep-lines .prep-line').count() === 0, `${tag}: no prep lines in a trip's window (Prep is under the suitcase)`);
     await dlg.locator('.trip-filters').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${tag}-o19-9-trip-window.png` });
     const fits = await dlg.evaluate(d => d.querySelector('.form-dialog-body').scrollWidth <= d.querySelector('.form-dialog-body').clientWidth + 1);
@@ -255,11 +255,11 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(250);
     ok(await has('iC') && await has('iW'), `${tag}: packed Snow pants stay on when the weather turns warm`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(120);
-    // Trip kind: a dropdown with No kind, the kinds and a + at the top right; the pencil edits the kind
+    // Trip kind (optional): a dropdown with the kinds (no 'No kind' row, her ask 2026-12-21 4:28 PM) and a + at the top right; the pencil edits the kind
     await p.locator('.form-dialog [data-coming] .cal-event', { hasText: 'Idaho' }).click(); await p.waitForTimeout(200);
     await p.click('.form-dialog >> nth=-1 >> [data-field=pack-kind]'); await p.waitForTimeout(150);
     const opts = await p.locator('.choice-option').allInnerTexts();
-    ok(opts[0] === 'No kind' && opts.includes('Camping') && await p.locator('.form-dialog .group-pick-add[aria-label="New trip kind"]').count() === 1, `${tag}: Trip kind lists No kind and the kinds, with a + (${opts.join(' / ')})`);
+    ok(!opts.includes('No kind') && opts.includes('Camping') && (await p.locator('.form-dialog >> nth=-2 >> .trip-filters .cal-section-title').nth(1).innerText()) === 'Trip kind (optional)' && await p.locator('.form-dialog .group-pick-add[aria-label="New trip kind"]').count() === 1, `${tag}: Trip kind (optional) lists the kinds, no 'No kind' row, with a + (${opts.join(' / ')})`);
     await p.click('.group-pick-add'); await p.waitForTimeout(150);
     await p.fill('.form-dialog >> nth=-1 >> [data-field=name]', 'Ski trip'); await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(300);
     ok(await p.locator('.form-dialog').count() === 2 && (await p.locator('.form-dialog >> nth=-1 >> [data-field=pack-kind]').innerText()).includes('Ski trip'), `${tag}: the + makes a kind, picks it and closes the list`);
@@ -403,7 +403,15 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.evaluate(() => openEventDialog(appData.events.find(e => e.id === 'tt'), '2027-07-10')); await p.waitForTimeout(120);
     await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(150);
     const opts = await p.locator('.choice-option').allInnerTexts();
-    ok(opts.join() === 'No kind,Beach,Business,camping,International,Road trip,Snow trip,Visiting family,Visiting Nelsons,Weekend away', `${tag}: the Trip kind list has her kinds and the starter kinds she hasn't got, A to Z (${opts.join(' / ')})`);
+    ok(opts.join() === 'Beach,Business,camping,International,Road trip,Snow trip,Visiting family,Visiting Nelsons,Weekend away', `${tag}: the Trip kind list has her kinds and the starter kinds she hasn't got, A to Z (${opts.join(' / ')})`);
+    await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    // Tapping the picked kind again clears it
+    await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(150);
+    await p.locator('.choice-option', { hasText: 'Beach' }).click();
+    const cleared = !(await p.locator('.choice-option', { hasText: 'Beach' }).locator('input').isChecked());
+    await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    ok(cleared && await p.locator('.form-dialog').count() === 1 && (await p.locator('.form-dialog [data-field=pack-kind]').innerText()).trim() === 'Choose a kind', `${tag}: tapping the picked kind again clears it; the box says Choose a kind`);
+    await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(150);
     await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
     ok((await p.locator('.form-dialog [data-field=pack-kind]').innerText()).includes('Beach') && await p.locator('.form-dialog [data-pack-filter=edit-kind]').count() === 0, `${tag}: Beach shows as picked (no pencil until it's saved)`);
     const u0 = await p.evaluate(() => undoStack.length);
