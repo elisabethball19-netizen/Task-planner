@@ -145,11 +145,12 @@ function taskRow(task, showGroup = false) {
   const isOpen = openTaskRow === task.id, name = escapeHtml(task.name);
   const done = task.parts.length && task.parts.some(p => p.lastDone) && task.parts.some(p => !p.lastDone)
     ? 'In progress' : friendlyDate(taskLastDone(task));
+  // With Show last done dates off, a closed row is just its name, like Meal Groups (her ask 2026-12-22).
   let html = `<div class="task-row${isOpen ? ' open' : ''}" data-task-id="${task.id}">
     <div class="task-name-line"><button type="button" class="task-name" data-action="toggle-task">${name}</button>${task.paused ? '' : dayPills(task)}
       <button type="button" class="iconbtn task-toggle" data-action="toggle-task" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${name}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
-    <div class="task-summary">${showGroup ? `<span class="tl-bit">${escapeHtml(findGroup(task.groupId)?.name || '')}</span> · ` : ''}${taskSummary(task, isWeeklyGroup(findGroup(task.groupId))).split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}${linkNote(task)}</div>
-    <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>`;
+    ${isOpen || displaySetting('showLastDone') ? `<div class="task-summary">${showGroup ? `<span class="tl-bit">${escapeHtml(findGroup(task.groupId)?.name || '')}</span> · ` : ''}${taskSummary(task, isWeeklyGroup(findGroup(task.groupId))).split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}${linkNote(task)}</div>
+    <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>` : ''}`;
   if (isOpen) {
     const pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">

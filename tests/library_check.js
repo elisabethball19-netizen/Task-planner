@@ -68,6 +68,13 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => new Set(appData.tasks.flatMap(t => [t.id, ...t.parts.map(x => x.id)])).size === appData.tasks.length + appData.tasks.reduce((n, t) => n + t.parts.length, 0)), `${T}: all ids unique, parts included`);
     await p.click('.undo-toast button'); ok((await count()).t === 0 && await p.isVisible('.welcome-card'), `${T}: Undo on the toast removes the starter tasks`);
     await p.click('#redo'); ok((await count()).t === 27, `${T}: Redo adds them back`);
+    // Show last done dates off (the default): a closed row shows only its name; an open one shows its lines (her ask 2026-12-22)
+    await p.click('[data-bucket=weekly] [data-action=toggle-group]');
+    ok(await p.locator('[data-bucket=weekly] .task-row').count() > 0 && await p.locator('[data-bucket=weekly] .task-summary, [data-bucket=weekly] .task-last-done').count() === 0, `${T}: with last done dates off, closed rows show just the name`);
+    await p.locator('[data-bucket=weekly] .task-toggle').first().click();
+    ok(await p.locator('[data-bucket=weekly] .task-row.open .task-summary').count() === 1 && await p.locator('[data-bucket=weekly] .task-row.open .task-last-done').count() === 1 && await p.locator('[data-bucket=weekly] .task-summary').count() === 1, `${T}: opening a row shows its summary and last done line`);
+    await p.locator('[data-bucket=weekly] .task-toggle').first().click(); await p.click('[data-bucket=weekly] [data-action=toggle-group]');
+    await p.evaluate(() => { appData.settings.showLastDone = true; renderView(); });   // the rest of this test reads the lines on closed rows
     // S22: search on Tasks (sections by how often since v101)
     await p.fill('.tl-search', 'towel'); await p.waitForTimeout(60);
     ok(await p.locator('.group-card').count() === 1 && await p.locator('.group-card .task-row').count() === 1 && (await p.textContent('.group-card .task-name')).includes('towels') && await p.evaluate(() => document.activeElement?.classList.contains('tl-search')), `${T}: search shows only the matching section, opened, with just that task; keyboard stays`);
