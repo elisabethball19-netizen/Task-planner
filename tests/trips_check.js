@@ -355,6 +355,65 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await ctx.close();
     ok(!errors.length, `${tag}: no page errors ${errors.join(' | ')}`);
   }
+  // v126 starter kinds and items (her pick A, 2026-12-21 3:07 PM) and the Every trip tag
+  for (const file of ['test.html', 'index.html']) {
+    const tag = file.replace('.html', '') + ' starters';
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00')); await p.goto(`${base}/${file}`);
+    await p.click('#packing'); await p.waitForTimeout(150);
+    const st = await p.evaluate(() => [appData.packItems.length, appData.tripTypes.length, undoStack.length, appData.packItems.filter(i => i.always).map(i => i.name)]);
+    ok(st[0] > 80 && st[1] === 8 && st[2] === 0 && st[3].includes('Toothbrush') && !st[3].includes('Tent'), `${tag}: the suitcase fills a new master list (${st[0]} items, 8 kinds), no Undo step; Toothbrush is Every trip, Tent isn't`);
+    ok(await p.evaluate(() => new Set(appData.packItems.map(i => packNameKey(i.name))).size === appData.packItems.length && appData.packItems.every(i => !i.sectionId || packSections(appData).some(s => s.id === i.sectionId))), `${tag}: no doubles, every item in a real section`);
+    await p.evaluate(() => commitChange('t', d => d.events.push(touch({ id: 'tt', kind: 'trip', name: 'Beach week', date: '2027-07-10', endDate: '2027-07-14', repeat: 'none', done: {}, extraPrep: [] }), touch({ id: 'tn', kind: 'trip', name: 'Overnight', date: '2027-01-10', endDate: '2027-01-11', repeat: 'none', done: {}, extraPrep: [] }))));
+    await p.evaluate(() => openEventDialog(appData.events.find(e => e.id === 'tt'), '2027-07-10')); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    ok((await p.locator('.form-dialog [data-field=pack-weather]').innerText()).includes('Warm (guessed'), `${tag}: a July trip guesses Warm`);
+    await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(300);
+    const bw = await p.evaluate(() => packList(appData.events.find(e => e.id === 'tt'), '2027-07-10').items.map(x => x.name));
+    ok(bw.includes('Swimsuit') && bw.includes('Toothbrush') && bw.includes('Shorts') && !bw.includes('Warm coat') && !bw.includes('Tent'), `${tag}: Beach brings its items and the Every trip ones that fit warm weather (${bw.length})`);
+    // A one-off trip with no kind still gets the Every trip items; Every trip is a switch at the top of an item's Trip kinds
+    await p.evaluate(() => openEventDialog(appData.events.find(e => e.id === 'tn'), '2027-01-10')); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-field=pack-who]').catch(() => {});
+    if (await p.locator('.form-dialog').count() > 1) await p.goBack(); await p.waitForTimeout(100);
+    await p.click('.form-dialog [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Cold (guessed' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Cold and warm' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(300);
+    const ov = await p.evaluate(() => packList(appData.events.find(e => e.id === 'tn'), '2027-01-10')?.items.map(x => x.name) || []);
+    ok(ov.includes('Toothbrush') && ov.includes('Warm coat') && ov.includes('Shorts') && !ov.includes('Swimsuit'), `${tag}: a trip with no kind gets the Every trip items (${ov.length})`);
+    await p.evaluate(() => openPackItemDialog(appData.packItems.find(i => i.name === 'Tent'), null)); await p.waitForTimeout(150);
+    ok((await p.locator('.form-dialog .keep-list .switch-option').first().innerText()).trim() === 'Every trip' && !(await p.isChecked('.form-dialog [data-field=always]')), `${tag}: an item's Trip kinds start with an Every trip switch`);
+    await p.click('.form-dialog [data-field=always]'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => appData.packItems.find(i => i.name === 'Tent').always === true), `${tag}: switching it on saves Every trip`);
+    await p.evaluate(() => openTripPage('tt', '2027-07-10', { tab: 'organize' })); await p.waitForTimeout(150);
+    await p.evaluate(() => { tripScreen.setOpen = new Set(['pack-gear']); renderView(); }); await p.waitForTimeout(100);
+    ok(await p.locator('[aria-label="On this trip: Tent"]').count() === 1 && await p.locator('.trip-set-item', { hasText: 'Tent' }).locator('small').innerText().then(t => t.includes('Every trip')), `${tag}: an Every trip item shows in Organize, marked Every trip`);
+    await p.goBack(); await p.waitForTimeout(100);
+    ok(!errors.length, `${tag}: no page errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  // A list she already has: starter kinds wait in the Trip kind list; picking one brings its items, hers join it
+  {
+    const tag = 'existing list';
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00')); await p.goto(`${base}/test.html`);
+    await p.evaluate(() => commitChange('mine', d => { ensurePackSetup(d); d.packItems.push(touch({ id: 'm1', name: 'Swimsuit', sectionId: 'pack-clothes', daily: false, who: [] })); d.tripTypes.push(touch({ id: 'k', name: 'Visiting Nelsons', itemIds: ['m1'], learnedFrom: null, notes: [] }), touch({ id: 'k2', name: 'camping', itemIds: [], learnedFrom: null, notes: [] })); d.events.push(touch({ id: 'tt', kind: 'trip', name: 'Beach week', date: '2027-07-10', endDate: '2027-07-14', repeat: 'none', done: {}, extraPrep: [] })); }));
+    await p.click('#packing'); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => appData.packItems.length === 1 && appData.tripTypes.length === 2), `${tag}: her list isn't filled with starters`);
+    await p.evaluate(() => openEventDialog(appData.events.find(e => e.id === 'tt'), '2027-07-10')); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(150);
+    const opts = await p.locator('.choice-option').allInnerTexts();
+    ok(opts.join() === 'No kind,Beach,Business,camping,International,Road trip,Snow trip,Visiting family,Visiting Nelsons,Weekend away', `${tag}: the Trip kind list has her kinds and the starter kinds she hasn't got, A to Z (${opts.join(' / ')})`);
+    await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    ok((await p.locator('.form-dialog [data-field=pack-kind]').innerText()).includes('Beach') && await p.locator('.form-dialog [data-pack-filter=edit-kind]').count() === 0, `${tag}: Beach shows as picked (no pencil until it's saved)`);
+    const u0 = await p.evaluate(() => undoStack.length);
+    await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(300);
+    const r = await p.evaluate(() => { const k = appData.tripTypes.find(t => t.name === 'Beach'), l = packList(appData.events.find(e => e.id === 'tt'), '2027-07-10'); return { swims: appData.packItems.filter(i => packNameKey(i.name) === 'swimsuit').length, joined: k.itemIds.includes('m1'), n: k.itemIds.length, onTrip: l.items.length, always: appData.packItems.filter(i => i.always).length, u: undoStack.length }; });
+    ok(r.swims === 1 && r.joined && r.n === 10 && r.onTrip === 10 && r.always === 0 && r.u === u0 + 1, `${tag}: saving makes Beach with its 10 starter items; her Swimsuit joins it (no double); no Every trip items added to her list; one Undo step (${JSON.stringify(r)})`);
+    await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.packItems.length === 1 && !appData.tripTypes.some(t => t.name === 'Beach')), `${tag}: Undo takes Beach and its items back`);
+    await ctx.close();
+  }
   // The app icon's Packing shortcut (the old ?view=trips still works)
   for (const q of ['packing', 'trips']) {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();

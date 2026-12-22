@@ -96,7 +96,8 @@ const PACK_WEATHER = [['', 'Any'], ['cold', 'Cold'], ['warm', 'Warm']];   // sho
 function weatherGuess(start) { const m = Number(String(start).slice(5, 7)); return m >= 11 || m <= 3 ? 'cold' : m >= 5 && m <= 9 ? 'warm' : 'both'; }
 function tripWeather(event, start) { return packList(event, start)?.weather || weatherGuess(start); }
 function weatherFits(item, w) { return !item?.weather || w === 'both' || item.weather === w; }
-function kindItemsFor(d, type, w) { return type.itemIds.filter(id => weatherFits(d.packItems.find(i => i.id === id), w)); }
+// A kind's items for a trip's weather, with the Every trip items (item.always, her yes 2026-12-21 3:07 PM). type may be null.
+function kindItemsFor(d, type, w) { return [...new Set([...(type?.itemIds || []), ...d.packItems.filter(i => i.always).map(i => i.id)])].filter(id => weatherFits(d.packItems.find(i => i.id === id), w)); }
 // Her pick of weather for a trip: kind items for the other weather come off (if nothing is packed or changed), and kind items that fit now go on.
 function setTripWeather(d, event, start, list, w) {
   const before = list.weather || weatherGuess(start); list.weather = w === weatherGuess(start) ? null : w; if (!list.weather) delete list.weather;
@@ -108,7 +109,7 @@ function setTripWeather(d, event, start, list, w) {
   addToTripList(d, list, back); added = back.length;
   return { added, removed };
 }
-function itemNote(data, item) { return [item?.weather === 'cold' ? 'Cold weather' : item?.weather === 'warm' ? 'Warm weather' : '', itemDaily(item) ? 'One per day' : '', peopleList(data).length ? whoText(data, item) : ''].filter(Boolean).join(' · '); }
+function itemNote(data, item) { return [item?.always ? 'Every trip' : '', item?.weather === 'cold' ? 'Cold weather' : item?.weather === 'warm' ? 'Warm weather' : '', itemDaily(item) ? 'One per day' : '', peopleList(data).length ? whoText(data, item) : ''].filter(Boolean).join(' · '); }
 // The time of a trip a list is for: the one under way, else the next, else the last one.
 function tripStartFor(event, today) {
   const now = occurrenceOn(event, today) || startsBetween(event, today, addDays(today, 800))[0];
@@ -264,12 +265,75 @@ function setTripType(d, event, start, list, typeId) {
   addToTripList(d, list, kindItemsFor(d, type, tripWeather(event, start)));
   touch(type);
 }
+/* Starter kinds and items (her picks 2026-12-21 3:04-3:08 PM, option A; the items are my guess at what a family packs,
+   she is fine with trimming them). A new master list starts filled (seedPackStarters, the first time she opens
+   packing with nothing there); a list she already has gets a starter kind's items only when she first picks that kind
+   (addStarterKind): an item whose name she already has joins the kind instead of a second copy.
+   Each item: [name, section, kinds ('*' = Every trip), { weather, daily, who ('each' = everyone, '@adults', '@kids', '@little') }]. */
+const PACK_STARTER_KINDS = [['beach', 'Beach'], ['business', 'Business'], ['camping', 'Camping'], ['international', 'International'], ['road', 'Road trip'], ['snow', 'Snow trip'], ['family', 'Visiting family'], ['weekend', 'Weekend away']];
+const PACK_STARTER_ITEMS = [
+  ['Underwear', 'pack-clothes', '*', { daily: true, who: 'each' }], ['Socks', 'pack-clothes', '*', { daily: true, who: 'each' }], ['Shirts', 'pack-clothes', '*', { daily: true, who: 'each' }],
+  ['Pants', 'pack-clothes', '*', { daily: false, who: 'each' }], ['Pajamas', 'pack-clothes', '*', { who: 'each' }], ['Walking shoes', 'pack-clothes', '*', { who: 'each' }],
+  ['Shorts', 'pack-clothes', '*', { weather: 'warm', who: 'each' }], ['Sun hat', 'pack-clothes', '*', { weather: 'warm', who: 'each' }],
+  ['Sweater', 'pack-clothes', '*', { weather: 'cold', who: 'each' }], ['Warm coat', 'pack-clothes', '*', { weather: 'cold', who: 'each' }], ['Hat and gloves', 'pack-clothes', '*', { weather: 'cold', who: 'each' }],
+  ['Rain jacket', 'pack-clothes', 'camping road weekend family', { who: 'each' }], ['Swimsuit', 'pack-clothes', 'beach', { who: 'each' }], ['Sandals', 'pack-clothes', 'beach camping', { weather: 'warm', who: 'each' }],
+  ['Hiking boots', 'pack-clothes', 'camping', { who: 'each' }], ['Thermal underwear', 'pack-clothes', 'snow camping', { weather: 'cold', who: 'each' }],
+  ['Snow pants', 'pack-clothes', 'snow', { who: 'each' }], ['Snow boots', 'pack-clothes', 'snow', { who: 'each' }], ['Ski goggles', 'pack-clothes', 'snow', { who: 'each' }],
+  ['Work clothes', 'pack-clothes', 'business', { daily: true, who: '@adults' }], ['Dress shoes', 'pack-clothes', 'business', { who: '@adults' }], ['Belt', 'pack-clothes', 'business', { who: '@adults' }],
+  ['Nice outfit', 'pack-clothes', 'family weekend', { who: 'each' }], ['Bag for dirty clothes', 'pack-clothes', '*', {}],
+  ['Toothbrush', 'pack-toiletries', '*', { who: 'each' }], ['Toothpaste', 'pack-toiletries', '*', {}], ['Hairbrush', 'pack-toiletries', '*', {}], ['Deodorant', 'pack-toiletries', '*', { who: '@adults' }],
+  ['Shampoo', 'pack-toiletries', '*', {}], ['Razor', 'pack-toiletries', '*', { who: '@adults' }], ['Sunscreen', 'pack-toiletries', 'beach camping snow road', {}], ['Lip balm', 'pack-toiletries', 'beach camping snow', {}],
+  ['Bug spray', 'pack-toiletries', 'camping', { weather: 'warm' }], ['Hand sanitizer', 'pack-toiletries', 'camping road', {}], ['Soap', 'pack-toiletries', 'camping', {}], ['Toilet paper', 'pack-toiletries', 'camping', {}],
+  ['Towels', 'pack-toiletries', 'camping', { who: 'each' }], ['Beach towels', 'pack-toiletries', 'beach', { who: 'each' }],
+  ['Prescription medicines', 'pack-medicine', '*', {}], ['Pain reliever', 'pack-medicine', '*', {}], ['Kids’ fever medicine', 'pack-medicine', '*', { who: '@kids' }],
+  ['First aid kit', 'pack-medicine', 'camping road', {}], ['Allergy medicine', 'pack-medicine', 'camping road', {}], ['Motion sickness medicine', 'pack-medicine', 'road international', {}],
+  ['Phone charger', 'pack-electronics', '*', { who: '@adults' }], ['Portable battery', 'pack-electronics', 'camping road international', {}], ['Headphones', 'pack-electronics', 'business international road', { who: 'each' }],
+  ['Laptop and charger', 'pack-electronics', 'business', { who: '@adults' }], ['Tablet', 'pack-electronics', 'road international', {}], ['Travel adapter', 'pack-electronics', 'international', {}],
+  ['Camera', 'pack-electronics', 'beach camping international', {}], ['Car charger', 'pack-electronics', 'road', {}],
+  ['Wallet', 'pack-documents', '*', { who: '@adults' }], ['Driver’s license', 'pack-documents', '*', { who: '@adults' }], ['Health insurance cards', 'pack-documents', '*', {}],
+  ['Passports', 'pack-documents', 'international', { who: 'each' }], ['Visas and entry papers', 'pack-documents', 'international', {}], ['Travel insurance', 'pack-documents', 'international', {}],
+  ['Boarding passes', 'pack-documents', 'international business', {}], ['Reservations', 'pack-documents', 'business international weekend', {}], ['Business cards', 'pack-documents', 'business', { who: '@adults' }],
+  ['Tent', 'pack-gear', 'camping', {}], ['Sleeping bags', 'pack-gear', 'camping', { who: 'each' }], ['Sleeping pads', 'pack-gear', 'camping', { who: 'each' }], ['Pillows', 'pack-gear', 'camping', { who: 'each' }],
+  ['Camp chairs', 'pack-gear', 'camping', { who: 'each' }], ['Headlamps', 'pack-gear', 'camping', { who: 'each' }], ['Lantern', 'pack-gear', 'camping', {}], ['Camp stove and fuel', 'pack-gear', 'camping', {}],
+  ['Cooler', 'pack-gear', 'camping beach road', {}], ['Water bottles', 'pack-gear', '*', { who: 'each' }], ['Daypack', 'pack-gear', 'camping international road', {}],
+  ['Beach umbrella', 'pack-gear', 'beach', {}], ['Beach toys', 'pack-gear', 'beach', { who: '@kids' }], ['Snorkel gear', 'pack-gear', 'beach', { who: 'each' }],
+  ['Skis or snowboards', 'pack-gear', 'snow', { who: 'each' }], ['Sled', 'pack-gear', 'snow', { who: '@kids' }], ['Hand warmers', 'pack-gear', 'snow', {}],
+  ['Umbrella', 'pack-gear', 'business family weekend', {}], ['Travel pillow', 'pack-gear', 'international road', { who: 'each' }], ['Luggage locks', 'pack-gear', 'international', {}],
+  ['Car seats', 'pack-gear', 'road family weekend camping', { who: '@kids' }], ['Stroller', 'pack-gear', '*', { who: '@little' }], ['Diaper bag', 'pack-gear', '*', { who: '@little' }],
+  ['Diapers', 'pack-gear', '*', { daily: true, who: '@little' }], ['Wipes', 'pack-gear', '*', { who: '@little' }],
+  ['Snacks for the drive', null, 'road camping', {}], ['Games and books', null, 'family road camping', {}], ['Gift for our hosts', null, 'family', {}]
+];
+function starterKindChoices(data) { return PACK_STARTER_KINDS.filter(([, name]) => !data.tripTypes.some(t => packNameKey(t.name) === packNameKey(name))).map(([key, name]) => ({ value: `starter:${key}`, label: name })); }
+function starterItem(d, [name, sec, , o]) {
+  const ex = findPackItemByName(d, name); if (ex) return ex;
+  const it = touch({ id: newId(), name, sectionId: d.packSections.some(x => x.id === sec) ? sec : null, daily: o.daily ?? guessDaily(name), who: o.who === 'each' ? 'each' : o.who ? [o.who] : [] });
+  if (o.weather) it.weather = o.weather; d.packItems.push(it); return it;
+}
+// The starter kind's record and its items (new ones, or hers with the same name). Returns its id (an existing kind of that name if she has one).
+function addStarterKind(d, key) {
+  const k = PACK_STARTER_KINDS.find(x => x[0] === key); if (!k) return null;
+  const have = d.tripTypes.find(t => packNameKey(t.name) === packNameKey(k[1])); if (have) return have.id;
+  ensurePackSetup(d);
+  const ids = PACK_STARTER_ITEMS.filter(x => x[2] !== '*' && x[2].split(' ').includes(key)).map(x => starterItem(d, x).id);
+  const t = touch({ id: newId(), name: k[1], itemIds: [...new Set(ids)], learnedFrom: null, notes: [] }); d.tripTypes.push(t); return t.id;
+}
+// A new master list starts filled: every starter item (Every trip ones marked) and the eight starter kinds.
+function seedPackStarters(d) {
+  ensurePackSetup(d); d.settings.packStarters = true;
+  for (const x of PACK_STARTER_ITEMS) if (x[2] === '*') { const it = starterItem(d, x); it.always = true; }
+  for (const [key] of PACK_STARTER_KINDS) addStarterKind(d, key);
+}
+function packNeedsStarters(data) { return !data.settings?.packStarters && !data.packItems.length && !data.tripTypes.length; }
+// The first time she opens packing with nothing there (no Undo step: the app does it by itself).
+function seedPackStartersIfEmpty() { if (packNeedsStarters(appData) && saveQuietly(seedPackStarters) && typeof updateTopActions === 'function') updateTopActions(); }   // Settings counts follow
+
 /* Trip details' Create packing list (her design 2026-12-21 2:58-3:31 PM): Start from another trip, Trip kind, Weather and
    Who's going, saved with the trip in one change. pack: { from: { eventId, start } | null, typeId ('' = none), weather
    ('' = the guess from the dates), people (ids, or null = everyone) }. Her yes 3:31 PM: unpacked, unchanged items come and
    go to match; anything packed (or changed for this trip) stays. Returns { added, removed } (item counts). */
 function packUntouched(x) { return !(x.got || Object.values(x.gotBy || {}).some(Boolean)) && !x.over && x.count == null; }
 function applyTripFilters(d, event, start, list, pack) {
+  if (packNeedsStarters(d)) seedPackStarters(d);   // a new list's first trip starts from the starters too
   const was = new Set(list.items.map(x => x.id));
   if (pack.from) {
     const src = d.events.find(e => e.id === pack.from.eventId), from = src && packList(src, pack.from.start);
@@ -282,12 +346,14 @@ function applyTripFilters(d, event, start, list, pack) {
   }
   const w = pack.weather || weatherGuess(start);
   if (w !== tripWeather(event, start)) setTripWeather(d, event, start, list, w);
-  const typeId = pack.typeId || null;
+  let typeId = pack.typeId || null;
+  if (typeId && typeId.startsWith('starter:')) typeId = addStarterKind(d, typeId.slice(8));
+  const fresh = !was.size;
   if (typeId !== (list.typeId || null)) {
     const old = list.typeId && d.tripTypes.find(t => t.id === list.typeId), next = typeId && d.tripTypes.find(t => t.id === typeId);
     if (old) { const keep = new Set(next ? next.itemIds : []); list.items = list.items.filter(x => !(old.itemIds.includes(x.itemId) && !keep.has(x.itemId) && packUntouched(x))); }
     if (next) setTripType(d, event, start, list, next.id); else list.typeId = null;
-  }
+  } else if (fresh && !typeId) addToTripList(d, list, kindItemsFor(d, null, tripWeather(event, start)));   // a one-off trip still gets the Every trip items
   const all = peopleList(d).map(p => p.id), people = pack.people && !all.every(id => pack.people.includes(id)) ? all.filter(id => pack.people.includes(id)) : null;
   if (people) list.people = people; else delete list.people;
   const now = new Set(list.items.map(x => x.id));
@@ -589,6 +655,7 @@ function openPackCountDialog(eventId, start, entryId, after) {
 /* The master list: sections (tap a heading to rename it, + adds items there), items as plain lines
    ('Socks · 1 per day + 1') that open the item window, then the kinds of trip. */
 function openMasterPackList(after = null) {
+  seedPackStartersIfEmpty();
   let body;
   const openSecs = new Set();   // S40: which sections are open while the window is
   let kindFilter = null;        // her ask 2026-12-21 9:29 AM: show only the items of one trip kind
@@ -709,7 +776,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
   const sections = packSections(appData), people = peopleList(appData), master = item;
   if (trip && item) item = { ...item, ...(trip.over || {}) };
   const draft = { sectionId: item ? item.sectionId : sectionId, weather: item?.weather || '', daily: itemDaily(item), who: new Set(item ? itemWho(appData, item) : []), toMaster: false,
-    kinds: new Set(appData.tripTypes.filter(t => item && t.itemIds.includes(item.id)).map(t => t.id)) };
+    kinds: new Set(appData.tripTypes.filter(t => item && t.itemIds.includes(item.id)).map(t => t.id)), always: !!item?.always };
   let body;
   /* Her ask 2026-12-21 8:48 AM: in a trip's item window, How many? and How many for this trip are one 'How many': a
      number filled with the app's guess and Per day / Per trip side by side (picked from the guess). Per day N = N for
@@ -746,7 +813,8 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       html += `<div class="field">${sectionHead('Who is it for?')}<p class="field-hint" data-who-tip>If everyone shares it, like the tent, leave everyone off.</p>
         ${people.length ? whoSwitchesHtml(draft.who, trip?.start) : '<div class="keep-list"><p class="cal-none">Add your family in Settings > People to pack for each person.</p></div>'}</div>`;
       if (trip) { /* How many for this trip is in How many above */ }
-      else if (appData.tripTypes.length) html += `<div class="field">${sectionHead('Trip kinds')}<div class="keep-list">${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
+      // Every trip first (her yes 2026-12-21 3:07 PM): on every trip, whatever its kind (still left off in the other weather).
+      else html += `<div class="field">${sectionHead('Trip kinds')}<div class="keep-list"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="always"${draft.always ? ' checked' : ''}><span>Every trip</span></label>${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
     }
     body.innerHTML = html;
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-who-tip]'), 'pack-who');
@@ -765,6 +833,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       b.addEventListener('change', e => {
         const per = e.target.closest('[data-per]'); if (per) { read(); draft.daily = per.dataset.per === 'true'; draft.perTouched = true; draw(); return; }
         const k = e.target.closest('[data-kind]'); if (k) k.checked ? draft.kinds.add(k.dataset.kind) : draft.kinds.delete(k.dataset.kind);
+        if (e.target.matches('[data-field=always]')) draft.always = e.target.checked;
         if (e.target.matches('[data-field=to-master]')) { read(); draft.toMaster = e.target.checked; draw(); }
         if (e.target.matches('[data-field=on-this-trip]')) { read(); draft.onTrip = e.target.checked; const k = packList(appData.events.find(x => x.id === fromTrip.eventId), fromTrip.start)?.typeId; if (k && draft.onTrip) draft.kinds.add(k); draw(); }
         const w = e.target.closest('[data-who-person]');
@@ -868,7 +937,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       const ok = commitChange('Edit packing item', d => {
         ensurePackSetup(d);
         const it = d.packItems.find(i => i.id === item.id); if (!it) return;
-        Object.assign(it, fields); delete it.amount; touch(it);
+        Object.assign(it, fields); delete it.amount; if (!trip) { if (draft.always) it.always = true; else delete it.always; } touch(it);
         // Saved to the master list from a trip: that trip follows the master item again.
         if (trip?.entryId) { const ev = d.events.find(e => e.id === trip.eventId), en = packList(ev, trip.start)?.items.find(x => x.id === trip.entryId); if (en) { delete en.over; en.name = name; setCount(en); touch(ev); } }
         if (trip) return;

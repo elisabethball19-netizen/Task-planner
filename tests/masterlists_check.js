@@ -41,6 +41,15 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().locator('.form-dialog-title').textContent() === 'Master packing list', `${T}: the packing row opens the Master packing list`);
     await p.goBack(); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 0 && await p.locator('#settingsPanel').isVisible(), `${T}: Back closes the window and leaves Settings open`);
+    // v126 (her pick 2026-12-21 3:07 PM): a new master list starts filled with the starter items and kinds, no Undo step
+    const st = await p.evaluate(() => [appData.packItems.length, appData.packItems.filter(i => i.always).length, appData.tripTypes.map(t => t.name).join(), undoStack.length, !!appData.settings.packStarters]);
+    ok(st[0] > 80 && st[1] > 20 && st[2] === 'Beach,Business,Camping,International,Road trip,Snow trip,Visiting family,Weekend away' && st[4], `${T}: the first look fills a new master list: ${st[0]} items (${st[1]} Every trip), 8 starter kinds`);
+    ok((await rows())[0] === `Master packing list · ${st[0]} items`, `${T}: the row counts them`);
+    await p.click('[data-master-list=packing]'); await p.waitForTimeout(80); await p.goBack(); await p.waitForTimeout(120);
+    ok(await p.evaluate(() => appData.packItems.length) === st[0], `${T}: opening it again adds nothing`);
+    await p.evaluate(() => commitChange('clear for the checks below', d => { d.packItems = []; d.tripTypes = []; }));
+    await p.click('[data-master-list=packing]'); await p.waitForTimeout(80); await p.goBack(); await p.waitForTimeout(120);
+    ok(await p.evaluate(() => appData.packItems.length) === 0, `${T}: once she has cleared it, it stays empty`);
     // S40: sections fold like Meal Rotation's Master grocery list, all closed at first; + opens its section
     await p.evaluate(() => commitChange('Add to master packing list', d => { const c = packSections(d)[0]; for (const n of ['Socks', 'Belt']) d.packItems.push(touch({ id: newId(), name: n, sectionId: c.id, who: [] })); }));
     await p.click('[data-master-list=packing]'); await p.waitForTimeout(80);

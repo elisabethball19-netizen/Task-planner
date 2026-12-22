@@ -45,7 +45,7 @@ function openTripPage(eventId, start = null, { replace = false, tab = 'pack' } =
   showView('trip', { params: e ? { eventId, start, tab } : { tab }, replace });
 }
 // The suitcase: Pack for the trip under way or coming next (none: a note to add one in Plan ahead).
-function openPacking() { const next = packHubTrips(appData)[0]; openTripPage(next?.event.id || null, next?.start || null); }
+function openPacking() { seedPackStartersIfEmpty(); const next = packHubTrips(appData)[0]; openTripPage(next?.event.id || null, next?.start || null); }
 function tripTab() { const t = viewParams?.tab; return TRIP_TABS.some(x => x[0] === t) ? t : 'pack'; }
 function tripTabNav() { return TRIP_TABS.map(([k, label, ic]) => `<button type="button" class="nav-btn${k === tripTab() ? ' current-view' : ''}" data-trip-nav="${k}" aria-label="${label}"${k === tripTab() ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></button>`).join(''); }
 function renderTripPage(main) {
@@ -157,12 +157,13 @@ function tripCopyChoices(draft) {
 }
 function tripFiltersHtml(draft, event) {
   const p = draft.pack, start = draft.repeat === 'none' || !p.start ? draft.date : p.start, guess = weatherGuess(start), w = p.weather || guess;
-  const type = p.typeId && appData.tripTypes.find(k => k.id === p.typeId); if (p.typeId && !type) p.typeId = '';
+  const starter = p.typeId?.startsWith('starter:') && starterKindChoices(appData).find(c => c.value === p.typeId);
+  const type = starter ? { id: p.typeId, name: starter.label, starter: true } : p.typeId && appData.tripTypes.find(k => k.id === p.typeId); if (p.typeId && !type) p.typeId = '';
   const from = p.from && tripCopyChoices(draft).find(c => c.value === `${p.from.eventId}|${p.from.start}`);
   const people = peopleList(appData), going = p.people ? people.filter(x => p.people.includes(x.id)) : people;
   const wName = { cold: 'Cold', warm: 'Warm', both: 'Cold and warm' }[w];
   const field = (title, html, tools = '') => `<div class="field"><div class="cal-section-head"><span class="cal-section-title">${escapeHtml(title)}</span>${tools}</div>${html}</div>`;
-  const pencil = type ? `<button type="button" class="iconbtn cal-head-add" data-pack-filter="edit-kind" title="${escapeHtml(`Edit ${type.name}`)}" aria-label="${escapeHtml(`Edit ${type.name}`)}">${icon('edit')}</button>` : '';
+  const pencil = type && !type.starter ? `<button type="button" class="iconbtn cal-head-add" data-pack-filter="edit-kind" title="${escapeHtml(`Edit ${type.name}`)}" aria-label="${escapeHtml(`Edit ${type.name}`)}">${icon('edit')}</button>` : '';
   const pick = (f, v, text, label) => pickerButton(f, v, text, label).replace('<button', '<button data-pack-filter="1"');
   return `<div class="trip-filters"><h3 class="trip-filters-title">Create packing list</h3>
     <p class="field-hint" data-pack-filters-tip>Pick these and the app fills in your list. It remembers what you pack for each kind of trip. A one-off trip can skip them.</p>
@@ -185,7 +186,9 @@ function tripFilterClick(target, draft, redraw) {
       redraw();
     } });
   } else if (f === 'pack-kind') {
-    const cd = openChoiceDialog({ title: 'Trip kind', search: appData.tripTypes.length > 8, value: p.typeId, choices: [{ value: '', label: 'No kind' }, ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(k => ({ value: k.id, label: k.name }))], onPick: v => { p.typeId = v; redraw(); } });
+    // The starter kinds she hasn't got yet are in the list too; picking one brings its starter items when the trip is saved.
+    const kinds = [...appData.tripTypes.map(k => ({ value: k.id, label: k.name })), ...starterKindChoices(appData)].sort((a, b) => a.label.localeCompare(b.label));
+    const cd = openChoiceDialog({ title: 'Trip kind', search: kinds.length > 8, value: p.typeId, choices: [{ value: '', label: 'No kind' }, ...kinds], onPick: v => { p.typeId = v; redraw(); } });
     // A + at the top right, like Edit groups (her marked-up screenshot 2026-12-21 12:46 PM); the new kind is picked.
     const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New trip kind'; add.setAttribute('aria-label', 'New trip kind'); add.innerHTML = icon('plus');
     add.onclick = () => openTripTypeDialog(null, typeId => { if (!typeId) return; p.typeId = typeId; redraw(); afterDialogClosed(() => cd.close()); });
@@ -212,13 +215,13 @@ function tripFilterClick(target, draft, redraw) {
    for this trip gets the master list button: a tap keeps it for every trip of that kind. Add an item at the bottom. */
 function organizeRows(event, start) {
   const list = packList(event, start), type = list && appData.tripTypes.find(x => x.id === list.typeId), onTrip = new Map((list?.items || []).map(e => [e.itemId, e]));
-  const order = new Map(packSections(appData).map((s, i) => [s.id, i])), ids = new Set([...(list?.items || []).map(e => e.itemId), ...(type?.itemIds || []), ...tripScreen.shown]);
+  const order = new Map(packSections(appData).map((s, i) => [s.id, i])), ids = new Set([...(list?.items || []).map(e => e.itemId), ...(type?.itemIds || []), ...appData.packItems.filter(i => i.always).map(i => i.id), ...tripScreen.shown]);
   const rows = appData.packItems.filter(i => ids.has(i.id)).map(item => { const entry = onTrip.get(item.id) || null; return { id: item.id, item, entry, name: entry ? (entryItem(appData, entry)?.name || item.name) : item.name, sec: order.has(item.sectionId) ? item.sectionId : null }; })
     .concat((list?.items || []).filter(e => !appData.packItems.some(i => i.id === e.itemId)).map(e => ({ id: `entry:${e.id}`, item: null, entry: e, name: e.name, sec: null })));
   return { list, type, rows, order };
 }
 function organizeKindDiff(event, start, type, row) {
-  if (!type || !row.item || type.learnedFrom === packKey(event, start)) return '';
+  if (!type || !row.item || row.item.always || type.learnedFrom === packKey(event, start)) return '';
   const inKind = type.itemIds.includes(row.item.id);
   return row.entry && !inKind ? 'add' : !row.entry && inKind && weatherFits(row.item, tripWeather(event, start)) ? 'remove' : '';
 }
