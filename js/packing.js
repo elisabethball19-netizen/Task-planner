@@ -693,13 +693,15 @@ function setTripPrepOn(eventId, prepId, on) {
     touch(ev);
   });
 }
-function openTripPrepDialog(eventId, prepId, after = null) {
+/* opts.master (the Prep page, her note 2026-12-22 2:55 PM: 'this is essentially the master list'): adding, editing and
+   deleting a job save to the Before each trip master list. */
+function openTripPrepDialog(eventId, prepId, after = null, opts = {}) {
   const event = appData.events.find(e => e.id === eventId); if (!event) return null;
   const item = prepId ? eventPrepAll(appData, event).find(x => x.prep.id === prepId)?.prep : null; if (prepId && !item) return null;
   const isExtra = !!item && (event.extraPrep || []).some(p => p.id === prepId);
   const save = (label, fn) => { const ok = commitChange(label, d => { const ev = d.events.find(x => x.id === eventId); if (ev) { fn(d, ev); touch(ev); } }); after?.(); return ok; };
   const clearOver = ev => { if (ev.prepOver?.[prepId]) { const o = { ...ev.prepOver }; delete o[prepId]; ev.prepOver = o; } };
-  return openPrepItemDialog(item, 'trip', (next, toMaster) => {
+  return openPrepItemDialog(item, 'trip', (next, picked) => { const toMaster = picked || (!!opts.master && !isExtra);
     if (!item) return save('Add prep task', (d, ev) => { if (toMaster) editPrepMaster(d, 'trip', l => l.push({ id: newId(), ...next })); else ev.extraPrep = [...(ev.extraPrep || []), { id: newId(), ...next }]; });
     if (isExtra) return save('Edit prep task', (d, ev) => {
       if (toMaster) { ev.extraPrep = ev.extraPrep.filter(p => p.id !== prepId); editPrepMaster(d, 'trip', l => l.push({ ...item, ...next })); }
@@ -711,7 +713,7 @@ function openTripPrepDialog(eventId, prepId, after = null) {
         const hid = ev.prepOver?.[prepId] && 'hidden' in ev.prepOver[prepId] ? { hidden: !!ev.prepOver[prepId].hidden } : {};
         if (same) { clearOver(ev); if ('hidden' in hid) ev.prepOver = { ...(ev.prepOver || {}), [prepId]: hid }; } else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...next, ...hid } }; }
     });
-  }, item ? toMaster => {
+  }, item ? picked => { const toMaster = picked || !!opts.master;
     const ok = save('Remove prep task', (d, ev) => {
       if (isExtra) ev.extraPrep = ev.extraPrep.filter(p => p.id !== prepId);
       else if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l.splice(i, 1); }); clearOver(ev); }

@@ -786,3 +786,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .trip-units-btn.open svg{transform:rotate(180deg)}
 .trip-units{padding-left:34px}
 .trip-unit-row .restock-name{font-size:calc(15px * var(--text-factor,1))}
+/* Prep rows: minutes beside the name, like task rows (her note 2026-12-22 2:55 PM) */
+.prep-name-line{display:flex;align-items:baseline;gap:8px}
+.prep-name-line>span:first-child{flex:1 1 auto;min-width:0}
+.prep-name-line .plan-task-minutes{flex:none}
