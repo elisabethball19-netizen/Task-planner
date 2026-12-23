@@ -31,6 +31,21 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await p.click('[data-trip-units=xe]'); await p.waitForTimeout(100);
   ok((await p.locator('.trip-units').nth(1).innerText()).includes('(0 of 3)'), 'Socks per person shows (0 of 3) each');
   await p.screenshot({ path: shots + '/units-2.png' });
+  // Reset (her ask 2026-12-22 10:14 PM): a counted row with any packed gets a reset icon; one tap = 0, Undo brings it back
+  ok(await p.locator('.trip-units [data-trip-reset]').count() === 0, 'no reset on per-person rows with nothing packed (Socks, Boots single)');
+  ok(await boots.locator('[data-trip-reset]').count() === 1, 'Boots (1 of 3) has a reset icon');
+  for (let i = 0; i < 2; i++) { await p.locator('.trip-units').nth(1).locator('.trip-row', { hasText: 'Elisabeth' }).click(); await p.waitForTimeout(80); }
+  const rob = p.locator('.trip-units').nth(1).locator('.trip-row-line', { hasText: 'Elisabeth' });
+  ok(await rob.locator('[data-trip-reset]').count() === 1 && (await rob.innerText()).includes('(2 of 3)'), "Elisabeth's socks (2 of 3) get a reset icon at the end");
+  await p.screenshot({ path: shots + '/units-reset.png' });
+  await rob.locator('[data-trip-reset]').click(); await p.waitForTimeout(100);
+  const sx = () => p.evaluate(() => appData.events.find(e => e.id === 'tI').packing['2026-12-21'].items.find(x => x.id === 'xe').gotBy || {});
+  ok((await sx()).p1 === 0 && (await p.locator('.undo-toast').last().innerText()).includes('Socks for Elisabeth · 0 of 3'), "reset puts Elisabeth's socks to 0, the toast names her");
+  await p.click('#undo'); await p.waitForTimeout(100);
+  ok((await sx()).p1 === 2, 'Undo brings back 2');
+  await boots.locator('[data-trip-reset]').click(); await p.waitForTimeout(100);
+  ok(Object.values(await p.evaluate(() => appData.events.find(e => e.id === 'tI').packing['2026-12-21'].items.find(x => x.id === 'xb').gotBy)).every(v => v === 0) && (await boots.locator('.restock-name').innerText()).includes('(0 of 3)') && await boots.locator('[data-trip-reset]').count() === 0, 'reset on the Boots row empties every bag and the icon goes');
+  ok(await p.locator('.trip-units').count() === 2, 'the person rows stay open after a reset');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 360), 'no sideways scroll');
   ok(!errors.length, 'no errors ' + errors.join('|'));
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); await b.close(); server.close();

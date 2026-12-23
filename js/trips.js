@@ -107,13 +107,16 @@ function renderTrip(main) {
       const full = r.got >= r.need;
       return `<label class="restock-item pack-item trip-row${full ? ' done' : ''}${sub ? ' trip-unit-row' : ''}"><input type="checkbox" class="done-check" data-trip-tick="${escapeHtml(key2)}"${full ? ' checked' : ''} aria-label="${escapeHtml(`${full ? 'Unpack' : 'Pack'} ${name}`)}"><span class="restock-name">${escapeHtml(name)}${r.who && !sub ? ` <span class="trip-row-who">${escapeHtml(r.who)}</span>` : ''}${r.counted && r.need > 1 ? ` <span class="trip-row-count">(${r.got} of ${r.need})</span>` : ''}</span></label>`;
     };
+    // Her ask 2026-12-22 10:14 PM: a reset icon at the end of a counted row that has any packed, back to 0 in one tap.
+    const resetBtn = (r, name, key2) => r.counted && r.need > 1 && r.got > 0 ? `<button type="button" class="trip-units-btn trip-reset-btn" data-trip-reset="${escapeHtml(key2)}" aria-label="${escapeHtml(`Reset ${name} to 0`)}">${icon('reset')}</button>` : '';
+    const lineHtml = (r, name, key2, sub = false) => { const rb = resetBtn(r, name, key2); return rb ? `<div class="trip-row-line">${rowHtml(r, name, key2, sub)}${rb}</div>` : rowHtml(r, name, key2, sub); };
     if (open) html += `<div class="pack-list trip-rows">${g.rows.map(r => {
       const key2 = `${r.entry.id}|${r.pid || ''}|${r.group ? 'g' : ''}`;
-      if (!r.group) return rowHtml(r, r.name, key2);
+      if (!r.group) return lineHtml(r, r.name, key2);
       const uo = tripScreen.unitsOpen.has(r.entry.id), lbl = `${uo ? 'Hide' : 'Show'} each person for ${r.name}`;
       const units = uo ? `<div class="trip-units">${r.units.map(pid => { const got = Math.min(unitGot(r.entry, pid), r.per);
-        return rowHtml({ got, need: r.per, counted: r.per > 1 }, personName(appData, pid) || 'Someone', `${r.entry.id}|${pid}|`, true); }).join('')}</div>` : '';
-      return `<div class="trip-row-line">${rowHtml(r, r.name, key2)}<button type="button" class="trip-units-btn${uo ? ' open' : ''}" data-trip-units="${escapeHtml(r.entry.id)}" aria-expanded="${uo}" aria-label="${escapeHtml(lbl)}">${icon('chevronDown')}</button></div>${units}`;
+        return lineHtml({ got, need: r.per, counted: r.per > 1 }, personName(appData, pid) || 'Someone', `${r.entry.id}|${pid}|`, true); }).join('')}</div>` : '';
+      return `<div class="trip-row-line">${rowHtml(r, r.name, key2)}${resetBtn(r, r.name, key2)}<button type="button" class="trip-units-btn${uo ? ' open' : ''}" data-trip-units="${escapeHtml(r.entry.id)}" aria-expanded="${uo}" aria-label="${escapeHtml(lbl)}">${icon('chevronDown')}</button></div>${units}`;
     }).join('')}</div>`;
     html += '</div>';
   }
@@ -141,6 +144,14 @@ function packTripRowAll(key) {
   const full = before.got >= before.need;
   if (!tickPack(t.event.id, t.start, entryId, full ? 'tap' : 'all', pid || null, g === 'g')) return;
   showUndoToast(full ? `${before.name} unpacked` : `${before.name}: all ${before.need} packed`);
+}
+function resetTripRow(key) {
+  const t = viewTrip(); if (!t) return;
+  const [entryId, pid, g] = key.split('|');
+  if (!tickPack(t.event.id, t.start, entryId, 'none', pid || null, g === 'g')) return;
+  const after = packRows(appData, tripOf(t.event.id), t.start, g ? 'all' : pid || 'shared').find(r => r.entry.id === entryId);
+  const nm = after && pid && !g && tripScreen.bag !== pid ? `${after.name} for ${personName(appData, pid)}` : after?.name;
+  if (after) showUndoToast(`${nm} · ${after.got} of ${after.need}`);
 }
 function tickTripRow(key) {
   const t = viewTrip(); if (!t) return;
@@ -506,6 +517,7 @@ function handleTripsClick(event) {
   const master = el('[data-master-list]'); if (master) { openMasterList(master.dataset.masterList); return true; }
   const bag = el('[data-trip-bag]'); if (bag) { tripScreen.bag = bag.dataset.tripBag; renderView(); return true; }
   const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; tripScreen.openSec = tripScreen.openSec === k ? '' : k; renderView(); keepTopInView(document.querySelector(`#view [data-trip-fold="${CSS.escape(k)}"]`)?.closest('.pack-fold')); return true; }
+  const rs = el('[data-trip-reset]'); if (rs) { resetTripRow(rs.dataset.tripReset); return true; }
   const un = el('[data-trip-units]'); if (un) { const id = un.dataset.tripUnits; if (!tripScreen.unitsOpen.delete(id)) tripScreen.unitsOpen.add(id); renderView(); return true; }
   const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold, was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); tripScreen.orgMenu = ''; if (!was) { tripScreen.setOpen.add(k); tripScreen.subOpen.add(`${k}:top`); } renderView(); keepTopInView(document.querySelector(`#view [data-org-card="${CSS.escape(k)}"]`)); return true; }
   const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold, wasOpen = !tripScreen.beforeFolded.has(k); tripScreen.beforeFolded = new Set(PREP_GROUPS.map(x => x[0])); if (!wasOpen) tripScreen.beforeFolded.delete(k); renderView(); return true; }

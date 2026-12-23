@@ -144,3 +144,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-22 Quick add When is one date box preset to Today, x = No date (S56, v151). WHY: her pick; one line instead of four.
 2026-12-22 I have a few minutes also offers undated one-time tasks, after anything due (S57, v151). WHY: her yes, so someday jobs come up again.
 - 2026-12-22 10:13 PM: O19 phone check 2 of 3 PASS (per-person rows tick one person). 3 of 3 (Packing shortcut on a long-press of the icon) missing on her phone: code and manifest are right (?view=packing opens Pack), so it's waiting on Chrome to refresh the installed app (about once a day, when the app opens). Recheck Dec 23; no reinstall (keeps her data safe).
+- 2026-12-22 10:14 PM her ask (v152): Pack rows with a count and anything packed get a reset icon at the end (left of the chevron on group rows); one tap puts that row (or every bag on a group row) back to 0, with Undo.

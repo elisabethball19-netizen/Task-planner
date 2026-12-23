@@ -458,7 +458,7 @@ function applyTripFilters(d, event, start, list, pack) {
 function tickPack(eventId, start, entryId, how, pid = null, group = false) {
   const event = appData.events.find(e => e.id === eventId), rows = packRows(appData, event, start, group ? 'all' : pid || 'shared');
   const before = rows.find(r => r.entry.id === entryId); if (!before) return false;
-  return packChange(how !== 'less' && before.got >= before.need ? 'Unpacked' : 'Packed', eventId, start, (d, ev, list) => {
+  return packChange(how === 'none' || (how !== 'less' && before.got >= before.need) ? 'Unpacked' : 'Packed', eventId, start, (d, ev, list) => {
     const e = list.items.find(x => x.id === entryId); if (!e) return;
     const need = packNeed(d, ev, e, list), set = (p, n) => { if (p) e.gotBy = { ...(e.gotBy || {}), [p]: n }; else e.got = n; };
     // Everyone row: a tap packs one more in the first bag that isn't full (a tap when all are full empties them),
@@ -466,13 +466,14 @@ function tickPack(eventId, start, entryId, how, pid = null, group = false) {
     if (group) {
       const full = before.got >= before.need, units = before.units;
       if (how === 'all') units.forEach(p => set(p, need));
+      else if (how === 'none') units.forEach(p => set(p, 0));   // reset (her ask 2026-12-22 10:14 PM)
       else if (how === 'less') { const p = [...units].reverse().find(u => unitGot(e, u) > 0); if (p) set(p, Math.min(unitGot(e, p), need) - 1); }
       else if (full) units.forEach(p => set(p, 0));
       else { const p = units.find(u => unitGot(e, u) < need); set(p, unitGot(e, p) + 1); }
       return;
     }
     const got = Math.min(unitGot(e, pid), need);
-    set(pid, how === 'all' ? need : how === 'less' ? Math.max(0, got - 1) : got >= need ? 0 : got + 1);
+    set(pid, how === 'all' ? need : how === 'none' ? 0 : how === 'less' ? Math.max(0, got - 1) : got >= need ? 0 : got + 1);
   });
 }
 // A person removed from People comes off the items they were ticked on (just them = shared); trips stop counting them.
