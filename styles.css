@@ -455,7 +455,7 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .tdl-name{flex:1;min-width:0;font-size:calc(16px * var(--text-factor,1));font-weight:650;overflow-wrap:anywhere}
 .tdl-head .iconbtn{color:#444}
 .tdl-sub{margin:-6px 0 4px;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
-.tdl-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
+.restock-item.done .restock-name,.tdl-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
 .tdl-item .days-task-min{margin-left:auto;padding-top:0;align-self:center}
 .tdl-edit-name{flex:1;min-width:0;font-size:calc(15px * var(--text-factor,1));overflow-wrap:anywhere}
 .weekday-chips{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}

@@ -64,9 +64,17 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.screenshot({ path: `${shots}/${T}-s1-list-360.png`, fullPage: true });
     // Tick bought (tap the name, the whole row ticks)
     await p.locator('.restock-item', { hasText: 'Trash bags' }).locator('.restock-name').click(); await p.waitForTimeout(50);
-    ok(!(await toBuy()).includes('Trash bags') && (await toast()).includes('Trash bags: bought'), `${T}: tapping the row ticks it bought, with an Undo toast`);
+    const bags = p.locator('.restock-item', { hasText: 'Trash bags' });
+    ok((await toBuy())[0] === 'Trash bags' && await bags.locator('input').isChecked() && await bags.locator('.restock-name').evaluate(e => getComputedStyle(e).textDecorationLine === 'line-through' && getComputedStyle(e).color === 'rgb(154, 163, 160)'), `${T}: a ticked row stays in its place, muted and crossed out`);
+    await p.screenshot({ path: `${shots}/${T}-s62-ticked-360.png` });
     ok((await stored()).find(s => s.name === 'Trash bags').low === false && (await stored()).some(s => s.name === 'Trash bags'), `${T}: bought supply stays on All supplies`);
-    await undo(); ok((await toBuy())[0] === 'Trash bags', `${T}: Undo returns it to the top of To buy`);
+    await p.reload(); await p.click('#bottomNav [data-view=restock]'); ok(await bags.locator('input').isChecked(), `${T}: still ticked after closing the app`);
+    await bags.locator('.restock-name').click(); ok(!(await bags.locator('input').isChecked()) && (await stored()).find(s => s.name === 'Trash bags').low, `${T}: a second tap unticks it`);
+    await bags.locator('.restock-name').click(); await undo(); ok((await toBuy())[0] === 'Trash bags' && !(await bags.locator('input').isChecked()), `${T}: Undo unticks it too`);
+    await bags.locator('.restock-name').click();
+    ok(await p.evaluate(() => { const at = d => toBuyList(appData, d).filter(s => s.name === 'Trash bags').length, first = firstWeekday(appData), start = weekStartOf(localDateString(), first); return at(addDays(start, 6)) === 1 && at(addDays(start, 7)) === 0 && toBuyList(appData, addDays(start, 7)).length === 2; }), `${T}: it leaves when the new week starts; what is still to buy stays`);
+    await press('Trash bags'); ok((await toBuy()).at(-1) === 'Trash bags' && !(await bags.locator('input').isChecked()), `${T}: running low again: unticked`);
+    await undo(); await undo(); ok((await toBuy())[0] === 'Trash bags' && !(await bags.locator('input').isChecked()), `${T}: back to three to buy`);
     // All bought
     ok(await p.isVisible('[data-action=all-bought]'), `${T}: All bought shows when there is something to buy`);
     await p.screenshot({ path: `${shots}/${T}-s1-switch-360.png` });

@@ -44,6 +44,14 @@ function writeRestockHandoff(handoff) {
   try { window.localStorage.setItem(RESTOCK_HANDOFF_KEY, JSON.stringify({ ...handoff, writtenAt: new Date().toISOString() })); return true; } catch (_) { return false; }
 }
 
+/* S62 (her pick 2026-12-23 12:18 PM): supplies ticked on Meal Rotation's Shopping List. Written only by Meal Rotation, read
+   only here: { app:'meal-rotation', version:1, ticks:[{ id, since, done (false = unticked again), at }] }, the last state of
+   each supply. Taken by takeMealRestockTicks in js/restock.js. Not part of either backup. */
+const RESTOCK_TICKS_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:restockTicks' : 'sharedHandoffV1:restockTicks';
+function readRestockTicks() {
+  try { const v = JSON.parse(window.localStorage.getItem(RESTOCK_TICKS_KEY) || 'null'); return v && v.app === 'meal-rotation' && v.version === 1 && Array.isArray(v.ticks) ? v.ticks.filter(t => t && typeof t.id === 'string' && Number.isFinite(t.since) && !Number.isNaN(Date.parse(t.at))) : []; } catch (_) { return []; }
+}
+
 /* Her ask 2026-12-22 2:18 PM: trip food she adds in Meal Rotation's Trip groceries comes back to the trip's packing
    list. Written only by Meal Rotation, read only here (shape agreed with its thread):
    { app:'meal-rotation', version:1, adds:[{ id, name, tripId ('<event id>@<start>', or null = master list only), at }] }.
