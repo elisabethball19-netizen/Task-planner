@@ -40,7 +40,7 @@ function entryLine(entry) {
   if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
-// O11: a reminder or busy day on This Week's card; a tap opens it in the Plan ahead editor.
+// O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
   const e = item.event, title = item.prep ? `${item.prep.name} (${e.name})` : e.name;
   const note = item.prep ? (item.prep.minutes && displaySetting('showMinutes') ? `${item.prep.minutes} min` : '') : e.kind === 'busy' ? busyText(e) : '';
@@ -155,14 +155,12 @@ function setMealTick(id, done) {
   if (!writeMealTicks(ticks)) showAppMessage('That tick could not be saved.');
   renderView();
 }
-// O11: reminders (tick rows, key r:<eventId>|<its day>) and busy days (plain lines) for one day card.
+// O11: prep tasks (tick rows) and busy days, trips and company (plain lines) for one day card.
 function calendarItems(date, today) {
   return calendarItemsFor(appData, date, today).map(x => x.prep
     ? { key: `q:${x.event.id}|${x.prep.id}|${x.start}`, name: `${x.prep.name} (${x.event.name})`, done: x.done, minutes: Number(x.prep.minutes) || null, actions: false, planned: false,
       pack: x.event.kind === 'trip' && typeof isPackPrep === 'function' && isPackPrep(x.prep) ? { eventId: x.event.id, start: x.start } : null }
-    : x.busy
-    ? { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false }
-    : { key: `r:${x.event.id}|${x.date}`, name: x.date < today ? `${x.event.name} (${eventDateText(x.date, today)})` : x.event.name, done: x.done, minutes: null, actions: false, planned: false });
+    : { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false });
 }
 // ask: D11's 'running low?' questions (ready HTML, js/restock.js), after the tasks and before Completed.
 // spread: the 'Spread these out' button, by the Planned tasks heading.
@@ -184,6 +182,12 @@ function plannedItems(day) {
 // Every day tasks as rows, for Today here and in the Today app.
 function everyDayItems(today) {
   return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
+}
+// The closed Coming up row previews only what's on the calendar in the days it holds (trips, company, busy days), never
+// tasks (her ask 2026-12-23): 'Idaho trip · Piano lessons', or just the heading when there is nothing.
+function comingUpNames(today) {
+  const events = new Set([1, 2, 3, 4, 5, 6].flatMap(k => eventsOn(appData, addDays(today, k)).sort((a, b) => isRange(b) - isRange(a))));
+  return [...events].map(e => e.kind === 'trip' && !/\btrip\b/i.test(e.name) ? `${e.name} trip` : e.name).join(' · ');
 }
 let comingUpOpen = false;   // Today's Coming up row (closed each time the app opens)
 function renderToday(main) {
@@ -209,8 +213,8 @@ function renderToday(main) {
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
-  const tomorrow = addDays(today, 1), soon = [...calendarItems(tomorrow, today), ...meals(tomorrow), ...itemsFor(tomorrow)].filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
-  html += `<details class="coming-up"${comingUpOpen ? ' open' : ''}><summary class="days-card days-head"><span class="days-name">Coming up</span><span class="days-summary">${escapeHtml(`Tomorrow: ${soon || 'nothing planned'}`)}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>`;
+  const tomorrow = addDays(today, 1), soon = comingUpNames(today);
+  html += `<details class="coming-up"${comingUpOpen ? ' open' : ''}><summary class="days-card days-head"><span class="days-name">Coming up</span><span class="days-summary">${escapeHtml(soon)}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>`;
   html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow), meals(tomorrow), calendarItems(tomorrow, today))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);
   html += '<p class="days-label">Next five days</p>';
@@ -230,9 +234,9 @@ function renderToday(main) {
 
 /* ---------- changes ---------- */
 // Marks a task or step done today; returns the done-log id. Used inside commitChange.
-function markDone(d, taskId, partId, everyDay, today) {
+function markDone(d, taskId, partId, everyDay, today, late = false) {
   const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
-  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}) });
+  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}) });
   // A backdated done never makes the last-done date older.
   if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
   d.doneLog.push(log); trimDoneLog(d);   // js/restock.js
@@ -251,7 +255,7 @@ function findEntry(d, id) { return d.week?.entries.find(e => e.id === id); }
 function entryDone(id) {
   const name = entryName(appData, findEntry(appData, id)), today = todayString();
   openEntry = null;
-  commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today); e.done = true; e.doneDate = today; touch(e); });
+  commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today, e.late); e.done = true; e.doneDate = today; touch(e); });
 }
 // O10: ticking a task from next week's preview does it today: it joins today's list as done.
 function previewDone(taskId, partId) {
@@ -374,7 +378,7 @@ function entryDoneEarlier(id) {
     return { value: date, label: k === 1 ? 'Yesterday' : `${WEEKDAYS[(d.getDay() + 6) % 7]}, ${MONTHS[d.getMonth()]} ${d.getDate()}` }; });
   openChoiceDialog({ title: 'Done on', choices, value: choices[0].value, onPick: date => {
     openEntry = null;
-    commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date); e.done = true; e.doneDate = date; touch(e); });
+    commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late); e.done = true; e.doneDate = date; touch(e); });
   } });
 }
 
@@ -436,8 +440,8 @@ function doneFromLibrary(taskId) {
   if (commitChange('Done', d => {
     const t = d.tasks.find(x => x.id === taskId), parts = t.parts.length ? t.parts.map(p => p.id) : [null];
     for (const partId of parts) {
-      const logId = markDone(d, taskId, partId, isEveryDayTask(t), today);
       const e = d.week?.entries.find(x => x.taskId === taskId && x.partId === partId && !x.done && !x.skipped);
+      const logId = markDone(d, taskId, partId, isEveryDayTask(t), today, e?.late);
       if (e) touch(Object.assign(e, { done: true, doneDate: today, doneLogId: logId }));
     }
   })) showUndoToast(`${task.name} done`);
@@ -449,7 +453,6 @@ function handleWeekChange(event) {
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
   if (kind === 'p') { if (box.checked) previewDone(...id.split(':')); return true; }
   if (kind === 'm') { setMealTick(id, box.checked); return true; }
-  if (kind === 'r') { setReminderDone(id, box.checked); return true; }
   if (kind === 'q') { setPrepDone(id, box.checked); return true; }
   if (box.checked) kind === 'd' ? everyDayDone(id) : entryDone(id);
   else kind === 'd' ? everyDayNotDone(id) : entryNotDone(id);

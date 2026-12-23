@@ -391,7 +391,9 @@ function handleTaskListInput(event) {
 function openQuickAdd(preset = {}) {
   const today = todayString();
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
-  const draft = { when: ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: today, mode: preset.mode === 'pack' ? 'pack' : 'task' };
+  // date: opened from a day in Plan ahead; Repeats then starts as an Exact date task from that day.
+  const onDay = isDateString(preset.date) && preset.date >= today ? preset.date : null;
+  const draft = { when: onDay ? (onDay === today ? 'today' : onDay === addDays(today, 1) ? 'tomorrow' : 'date') : ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: onDay || today, mode: preset.mode === 'pack' ? 'pack' : 'task' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   let trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
@@ -434,7 +436,9 @@ function openQuickAdd(preset = {}) {
         const toRepeat = () => {
           const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
           const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}) };
-          swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0 }));
+          const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, none: onDay }[draft.when];
+          if (day) Object.assign(preset, { kind: 'interval', every: 1, unit: 'month', startDate: day });
+          swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day }));
         };
         if (rp) { toRepeat(); return; }
         const w = e.target.closest('[data-when-box],[data-when-clear]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');

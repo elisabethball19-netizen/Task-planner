@@ -1,4 +1,4 @@
-/* Logic checks for O11 Plan ahead (step one of D12): reminders (one-time and yearly) and busy days. Plain functions,
+/* Logic checks for O11 Plan ahead (step one of D12): busy days, trips and company (reminders became tasks: tests/reminders_check.js). Plain functions,
    the Plan ahead dialog and editor, Today and This Week lines, ticking, Undo, Back, saved data. Fixed clock (Wed 2026-12-16).
    Run from the repo root: node tests/calendar_check.js */
 const { chromium } = require('playwright');
@@ -31,10 +31,6 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       const data = { ...emptyData(), events: [y, once, B('2026-12-17', 120), B('2026-12-17', 60), B('2026-12-18', 'day')] };
       out.up = upcomingEvents(data, '2026-12-16').map(x => x.date).join();
       out.busy = [busyMinutesOn(data, '2026-12-17'), busyMinutesOn(data, '2026-12-18'), busyMinutesOn(data, '2026-12-19')].join();
-      // Waiting reminders: one not ticked from 3 days ago shows on Today, not on other days; ticked today stays; older than a week drops
-      const d2 = { ...emptyData(), events: [R('2026-12-13'), R('2026-12-12', false, { '2026-12-12': '2026-12-16' }), R('2026-12-11', false, { '2026-12-11': '2026-12-14' }), R('2026-12-01')] };
-      out.wait = calendarItemsFor(d2, '2026-12-16', '2026-12-16').map(x => x.date + ':' + x.done).join();
-      out.waitTomorrow = calendarItemsFor(d2, '2026-12-17', '2026-12-16').length;
       // Spreading: an all-day busy day gets nothing, a 2-hour day gets less
       const g = makeGroup('Home'), T = (name, f) => makeTask({ groupId: g.id, name, minutes: 20, ...f });
       const d3 = { ...emptyData(), groups: [g], tasks: Array.from({ length: 10 }, (_, i) => T('T' + i)) };
@@ -118,8 +114,6 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.next === '2027-11-28,2026-12-20,,2026-11-28', `next date of a reminder (${r.next})`);
     ok(r.up === '2026-12-17,2026-12-17,2026-12-18,2026-12-20,2027-11-28', `coming up is in date order (${r.up})`);
     ok(r.busy === '180,Infinity,0', `busy minutes add up per day; all day is full (${r.busy})`);
-    ok(r.wait === '2026-12-12:true,2026-12-13:false', `a reminder not ticked waits on Today for a week; one ticked today stays until tomorrow (${r.wait})`);
-    ok(r.waitTomorrow === 0, 'waiting reminders show only on Today');
     ok(r.spread.plain > 0 && r.spread.allDay === 0 && r.spread.twoHours < r.spread.plain && r.spread.total === r.spread.plainTotal, `spreading skips an all-day busy day and puts less on a 2-hour one (${JSON.stringify(r.spread)})`);
     ok(r.eased === 2 && r.stay === 'Done one,Often,Once,Pinned' && r.movedTo && r.pastUntouched, `a busy day moves only tasks that can move, to days from today on (${r.eased}: ${r.stay})`);
     ok(r.old, 'older saved data gets an empty calendar');
@@ -154,20 +148,21 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('.cal-day[data-date="2026-12-18"]').click();
     ok((await top().locator('[data-day-plans] .days-group-label').textContent()) === 'Fri, Dec 18', `${T}: picking a day shows its plans`);
     await top().locator('[data-action=add-event]').click();
-    ok(await top().getAttribute('aria-label') === 'Add to the calendar' && await top().locator('[data-kind=reminder]').getAttribute('aria-pressed') === 'true', `${T}: Add opens the editor as a Reminder`);
+    ok(await top().getAttribute('aria-label') === 'Add to the calendar' && await top().locator('[data-kind=busy]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-kind]').count() === 3, `${T}: Add opens the editor as a Busy day`);
     await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a name is needed`);
     await top().locator('[data-field=name]').fill(LONG);
+    await top().locator('[data-busy="60"]').click();
     ok((await top().locator('.field-hint', { hasText: 'Happens once.' }).count()) === 1 && await top().locator('[data-ends][disabled]').count() === 2 && await top().locator('[data-ends][aria-pressed=true]').count() === 0, `${T}: Ends shows muted and off when it doesn't repeat`);
     const h0 = await top().locator('.form-dialog-body').evaluate(b => b.scrollHeight);
     await top().locator('[data-repeat=year]').click();
     const h1 = await top().locator('.form-dialog-body').evaluate(b => b.scrollHeight);
     ok(h0 === h1, `${T}: picking a repeat doesn't change the editor's height (${h0}, ${h1})`);
     ok(await top().locator('[data-repeat=year]').getAttribute('aria-pressed') === 'true' && (await top().locator('.field-hint', { hasText: 'Every year on' }).textContent()).startsWith('Every year on Dec 18') && await top().locator('[data-ends]').count() === 2, `${T}: Repeat offers every year, says which day, and an optional end`);
-    await p.screenshot({ path: `${shots}/${T}-o11-reminder-editor-360.png` });
+    await p.screenshot({ path: `${shots}/${T}-o11-yearly-editor-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     let ev = await p.evaluate(() => appData.events);
-    ok(ev.length === 1 && ev[0].kind === 'reminder' && ev[0].repeat === 'year' && !('yearly' in ev[0]) && ev[0].date === '2026-12-18' && ev[0].name === LONG, `${T}: the reminder saves`);
+    ok(ev.length === 1 && ev[0].kind === 'busy' && ev[0].repeat === 'year' && !('yearly' in ev[0]) && ev[0].date === '2026-12-18' && ev[0].name === LONG, `${T}: a yearly busy day saves`);
     ok(await top().locator('.cal-day[data-date="2026-12-18"]').evaluate(b => b.classList.contains('has-event')) && await top().locator('[data-coming] .cal-event').count() === 1, `${T}: its day is underlined and it's in Coming up`);
     // Busy all day today, with tasks planned on it
     await top().locator('.cal-day[data-date="2026-12-16"]').click();
@@ -192,28 +187,17 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await p.locator('.form-dialog').count() === 0, `${T}: Back closes Plan ahead`);
     // This Week lines
     const card = n => p.locator(`.day-card[data-day="${n}"]`);
-    ok((await card(2).locator('.plan-event .plan-task-group').textContent()) === 'Busy · All day' && (await card(4).locator('.plan-event .plan-task-title').textContent()) === LONG, `${T}: This Week shows the busy day and the reminder on their cards`);
+    ok((await card(2).locator('.plan-event .plan-task-group').textContent()) === 'Busy · All day' && (await card(4).locator('.plan-event .plan-task-title').textContent()) === LONG, `${T}: This Week shows both on their cards`);
     await p.screenshot({ path: `${shots}/${T}-o11-week-360.png`, fullPage: true });
     // Undo takes the busy day and the moves back together
     await p.click('#undo'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.events.length) === 1 && await p.evaluate(() => appData.week.entries.filter(e => e.day === 2 && !e.done).length) === before, `${T}: one Undo takes back the busy day and the moved tasks`);
     await p.click('#redo'); await p.waitForTimeout(80);
-    // Today: Calendar group first, busy line without tick box, reminder on Friday's closed card
+    // Today: Calendar group first, busy line without tick box, the other on Friday's closed card
     await p.click('#bottomNav [data-view=today]');
     const todayCard = p.locator('.days-open').first();
     ok((await todayCard.locator('.days-group-label').first().textContent()) === 'Calendar' && await todayCard.locator('.days-calendar .days-busy').count() === 1 && await todayCard.locator('.days-calendar .done-check').count() === 0, `${T}: Today shows the busy day first, under Calendar, with no tick box`);
-    ok((await p.locator('.days-collapsible[data-date="2026-12-18"] .days-summary').textContent()).startsWith('Call the state park'), `${T}: the reminder is on Friday's card`);
-    // A reminder for today, ticked on Today
-    await p.evaluate(() => commitChange('Add plan', d => { d.events.push(touch({ id: 'today-r', kind: 'reminder', name: 'Book the dentist', date: '2026-12-16', yearly: false, done: {} })); }));
-    const line = todayCard.locator('.days-calendar .days-task', { hasText: 'Book the dentist' });
-    await p.screenshot({ path: `${shots}/${T}-o11-today-360.png` });
-    await line.locator('.days-task-name').click(); await p.waitForTimeout(80);
-    ok(await p.evaluate(() => appData.events.find(e => e.id === 'today-r').done['2026-12-16']) === '2026-12-16', `${T}: ticking a reminder on Today marks it done`);
-    await p.click('#undo'); await p.waitForTimeout(80);
-    ok(!(await p.evaluate(() => appData.events.find(e => e.id === 'today-r').done['2026-12-16'])), `${T}: Undo unticks it`);
-    await line.locator('.days-task-name').click(); await p.waitForTimeout(80);
-    await p.reload(); await p.waitForTimeout(80);
-    ok(await p.locator('.days-open').first().locator('.days-task.done', { hasText: 'Book the dentist' }).count() === 1, `${T}: it stays ticked after a reload`);
+    ok((await p.locator('.days-collapsible[data-date="2026-12-18"] .days-summary').textContent()).startsWith('Call the state park'), `${T}: the other one is on Friday's card`);
     // Edit and delete from This Week
     await p.click('#bottomNav [data-view=week]');
     await card(2).locator('[data-action=edit-event]', { hasText: 'Doctor' }).click();
@@ -224,10 +208,10 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[data-busy="60"]').click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.events.find(e => e.kind === 'busy').busy) === 60, `${T}: how busy can be changed`);
     await card(2).locator('[data-action=edit-event]', { hasText: 'Doctor' }).click(); await top().locator('[aria-label=Delete]').click(); await p.waitForTimeout(80);
-    ok(await p.evaluate(() => appData.events.some(e => e.kind === 'busy')) === false && (await p.textContent('.undo-toast')).includes('deleted'), `${T}: Delete removes it, with Undo`);
+    ok(await p.evaluate(() => appData.events.some(e => e.name === 'Doctor appointment')) === false && (await p.textContent('.undo-toast')).includes('deleted'), `${T}: Delete removes it, with Undo`);
     // Cancel changes nothing
     await card(4).locator('[data-action=edit-event]').click(); await top().locator('[data-field=name]').fill('Changed'); await top().locator('[aria-label=Cancel]').click();
-    ok(await p.evaluate(() => appData.events.find(e => e.kind === 'reminder' && repeatOf(e) === 'year').name) === LONG, `${T}: Cancel keeps it as it was`);
+    ok(await p.evaluate(() => appData.events.find(e => repeatOf(e) === 'year').name) === LONG, `${T}: Cancel keeps it as it was`);
     // Date picker from the editor
     await card(4).locator('[data-action=edit-event]').click(); await top().locator('[data-field=date]').click();
     ok(await top().getAttribute('aria-label') === 'Choose date', `${T}: the date opens a calendar`);
@@ -296,7 +280,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[aria-label=Cancel]').click();
     await p.locator('.daily-card').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-daily-card-360.png` });
     // Saved under the app's own key and in the backup's data
-    ok(await p.evaluate(() => JSON.parse(appStorage.read ? localStorage.getItem(STORAGE_PREFIX + 'data') : '{}').events.length) === 3, `${T}: events are saved with the rest of the data`);
+    ok(await p.evaluate(() => JSON.parse(appStorage.read ? localStorage.getItem(STORAGE_PREFIX + 'data') : '{}').events.length) === 2, `${T}: events are saved with the rest of the data`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();

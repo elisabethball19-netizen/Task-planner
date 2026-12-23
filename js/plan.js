@@ -9,7 +9,7 @@
                  prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups), changedAt }],
      changedAt }
    Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
-   Done log (data.doneLog): [{ id, taskId, partId, date, minutes, everyDay, changedAt }] */
+   Done log (data.doneLog): [{ id, taskId, partId, date, minutes, everyDay, late (true = done after its day), changedAt }] */
 const START_BUDGET = 120;          // minutes a week before there is any history (her decision 2026-12-18)
 const LEARN_WEEKS = 4;             // weeks of history the budget learns from
 const MIN_BUDGET = 30;
@@ -81,6 +81,14 @@ function dayKindOn(data, date) {
 }
 function dayWeight(data, date) { return DAY_WEIGHT[dayKindOn(data, date)] ?? 1; }
 
+/* Whether an Exact date task goes on one of its dates: not on a trip day (unless it's set to), and not when it was already
+   done early for that date (within half its rhythm before it). One done late, for the date before, still comes back on time. */
+function exactDateOpen(data, task, partId, lastDone, date) {
+  if (isTripDay(data, date) && !task.evenAway) return false;
+  if (!lastDone || lastDone > date || daysBetween(lastDone, date) >= rhythmDays(task) / 2) return true;
+  return data.doneLog.some(l => l.taskId === task.id && (l.partId || null) === (partId || null) && l.date === lastDone && l.late);
+}
+
 /* Fills days startDay..6 of the week. keep: entries that stay as they are (done ones, scheduled one-time
    tasks); their minutes come off the budget and their tasks are not planned twice. */
 function fillWeek(data, weekStart, startDay, budget, keep = []) {
@@ -118,7 +126,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
       // Schedule intervals (D14): on the exact date, never moved, even past the budget (her answer 2026-12-19).
       // One done early (within half its rhythm before the date) is left out; nothing on a trip day.
       for (const date of intervalDates(c.task, addDays(weekStart, startDay), addDays(weekStart, 6))) {
-        if (isTripDay(data, date) || (c.lastDone && c.lastDone <= date && daysBetween(c.lastDone, date) < rhythmDays(c.task) / 2)) continue;
+        if (!exactDateOpen(data, c.task, c.partId, c.lastDone, date)) continue;
         const day = daysBetween(weekStart, date);
         chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes;
       }
@@ -267,7 +275,7 @@ function rollForward(data, week, today) {
   for (const e of [...week.entries]) {
     if (!waitingEntry(data, e, todayIdx)) continue;
     const twin = week.entries.find(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.day === todayIdx && !x.skipped);
-    if (twin) week.entries.splice(week.entries.indexOf(e), 1); else { e.day = todayIdx; e.carried = true; e.changedAt = Date.now(); }
+    if (twin) week.entries.splice(week.entries.indexOf(e), 1); else { e.day = todayIdx; e.carried = true; e.late = true; e.changedAt = Date.now(); }
     moved = true;
   }
   return moved;
@@ -281,7 +289,7 @@ function carryIntoWeek(data, oldWeek, week, today) {
     if (e.done || e.skipped || !carriesOver(data, e)) continue;
     const same = x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped;
     if (week.entries.some(x => same(x) && (x.day === todayIdx || e.oneTime || x.oneTime))) continue;
-    week.entries.push({ ...e, id: newId(), day: todayIdx, carried: true, changedAt: Date.now() });
+    week.entries.push({ ...e, id: newId(), day: todayIdx, carried: true, late: true, changedAt: Date.now() });
   }
 }
 
@@ -380,7 +388,89 @@ function ensureWeek(data, today) {
   }
   data.week = makeWeekPlan(data, today);
   if (old) carryIntoWeek(data, old, data.week, today);
+  addMissed(data, old ? addDays(old.weekStart, 7) : addDays(today, -REMINDER_WAIT_DAYS), today);
   return true;
+}
+/* Dates that passed while the app wasn't opened (from `from` to yesterday) never got a place in a week plan. A one-time
+   task or Exact date task (once a week or rarer) that fell on one waits on today, so nothing on a date gets lost. */
+function addMissed(data, from, today) {
+  const week = data.week, todayIdx = daysBetween(week.weekStart, today), yesterday = addDays(today, -1); if (from > yesterday) return;
+  const on = (task, partId, day) => week.entries.some(e => e.taskId === task.id && (e.partId || null) === partId && (day === undefined || e.day === day));
+  for (const task of data.tasks) {
+    if (task.paused) continue;
+    if (!isRepeating(task)) {
+      if (task.dueDate && task.dueDate >= from && task.dueDate <= yesterday && !taskLastDone(task) && !on(task, null)) week.entries.push(newEntry({ taskId: task.id, day: todayIdx, oneTime: true, carried: true, late: true }));
+      continue;
+    }
+    if (task.kind !== 'interval' || rhythmDays(task) < 7) continue;
+    const date = intervalDates(task, from, yesterday).pop(); if (!date || !taskActiveIn(task, [parseDate(date).getMonth() + 1])) continue;
+    for (const piece of task.parts.length ? task.parts : [{ id: null, lastDone: task.lastDone }])
+      if (!(piece.lastDone && piece.lastDone >= date) && exactDateOpen(data, task, piece.id, piece.lastDone, date) && !on(task, piece.id, todayIdx)) week.entries.push(newEntry({ taskId: task.id, partId: piece.id, day: todayIdx, carried: true, late: true }));
+  }
+}
+
+/* ---------- tasks with a date (since 2026-12-23 reminders are tasks too, her go) ---------- */
+// The date a one-time task is on: its open place in this week's plan, or the date it's set to (null = no date).
+function oneTimeDate(data, task) {
+  const e = (data.week?.entries || []).find(x => x.taskId === task.id && !x.done && (!x.skipped || x.moveTo));
+  return e ? e.moveTo || addDays(data.week.weekStart, e.day) : task.dueDate || null;
+}
+// Puts a one-time task on another date, or on none (inside a commitChange draft). Planning one that was done means doing it again.
+function setOneTimeDate(d, task, date, today) {
+  ensureWeek(d, today);
+  d.week.entries = d.week.entries.filter(e => e.taskId !== task.id || e.done);
+  task.dueDate = date; if (!date) return;
+  task.lastDone = null; task.parts.forEach(p => { p.lastDone = null; });
+  const day = daysBetween(d.week.weekStart, date);
+  if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));
+}
+// A new or changed Exact date task shows in this week right away (inside a commitChange draft); one waiting from an earlier date stays.
+function placeExactDates(d, task, today) {
+  ensureWeek(d, today);
+  const week = d.week, todayIdx = daysBetween(week.weekStart, today);
+  week.entries = week.entries.filter(e => !(e.taskId === task.id && !e.done && !e.skipped && !e.carried && e.day >= todayIdx));
+  if (task.paused) return;
+  for (const date of intervalDates(task, today, addDays(week.weekStart, 6))) {
+    if (!taskActiveIn(task, [parseDate(date).getMonth() + 1])) continue;
+    const day = daysBetween(week.weekStart, date);
+    for (const piece of task.parts.length ? task.parts : [{ id: null, lastDone: task.lastDone }])
+      if (exactDateOpen(d, task, piece.id, piece.lastDone, date) && !week.entries.some(e => e.taskId === task.id && (e.partId || null) === piece.id && e.day === day)) week.entries.push(newEntry({ taskId: task.id, partId: piece.id, day }));
+  }
+}
+/* The days from `from` to `to` that Plan ahead shows a task on: one-time tasks with a date, and Exact date tasks that come
+   once a week or less often. This week's come from the plan itself, so one moved or done shows as it is. */
+function taskDatesBetween(data, task, from, to) {
+  if (task.paused) return [];
+  const once = !isRepeating(task); if (!once && (task.kind !== 'interval' || rhythmDays(task) < 7)) return [];
+  const week = data.week, open = (week?.entries || []).filter(e => e.taskId === task.id && !e.done && (!e.skipped || e.moveTo));
+  const out = open.map(e => e.moveTo || addDays(week.weekStart, e.day)), next = week ? addDays(week.weekStart, 7) : from;
+  if (once) { if (task.dueDate && !open.length && !taskLastDone(task) && task.dueDate >= next) out.push(task.dueDate); }
+  else out.push(...intervalDates(task, from > next ? from : next, to).filter(x => (task.evenAway || !isTripDay(data, x)) && taskActiveIn(task, [parseDate(x).getMonth() + 1])));
+  return [...new Set(out)].filter(x => x >= from && x <= to).sort();
+}
+
+/* Reminders became tasks (her go 2026-12-23: one kind of thing, one way to add it). Runs when data is read, also an older
+   backup, and gives the same result each time: a one-time reminder becomes a one-time task on its date, a repeating one an
+   Exact date task. Ones ticked, over, or more than a week past aren't brought along. The old records stay in
+   data.oldReminders, unused, so nothing is lost. */
+function remindersToTasks(data, today) {
+  const old = data.events.filter(e => e && e.kind === 'reminder' && typeof e.id === 'string' && isDateString(e.date)); if (!old.length) return;
+  data.events = data.events.filter(e => !old.includes(e));
+  const kept = new Set((data.oldReminders || []).map(e => e.id));
+  data.oldReminders = [...(data.oldReminders || []), ...old.filter(e => !kept.has(e.id))];
+  const week = Array.isArray(data.week?.entries) && isDateString(data.week.weekStart) ? data.week : null, from = addDays(today, -REMINDER_WAIT_DAYS), current = week && week.weekStart <= today && today <= addDays(week.weekStart, 6);
+  for (const e of old) {
+    const id = `task-${e.id}`, repeat = repeatOf(e), done = e.done || {}; if (data.tasks.some(t => t.id === id)) continue;
+    const waiting = startsBetween(e, from, today).pop(), late = waiting && waiting < today && !done[waiting] ? waiting : null;
+    if (repeat === 'none' ? done[e.date] || e.date < from : e.repeatUntil && e.repeatUntil < from) continue;
+    const task = makeTask({ id, name: e.name, minutes: 5, ...(repeat === 'none' ? { repeats: false, dueDate: e.date }
+      : { kind: 'interval', every: 1, unit: repeat, startDate: e.date, evenAway: true, ...(e.repeatUntil ? { until: e.repeatUntil } : {}), lastDone: Object.keys(done).filter(isDateString).sort().pop() || null }) });
+    task.changedAt = Number.isFinite(e.changedAt) ? e.changedAt : 0; data.tasks.push(task);
+    if (!week) continue;
+    const put = (day, more = {}) => { if (day >= 0 && day <= 6) week.entries.push({ ...newEntry({ taskId: id, day, oneTime: repeat === 'none', ...more }), id: `entry-${e.id}-${day}` }); };
+    if (late) put(daysBetween(week.weekStart, current ? today : late), current ? { carried: true, late: true } : {});
+    if (current) startsBetween(e, today, addDays(week.weekStart, 6)).filter(d => !done[d]).forEach(d => { if (!(late && d === today)) put(daysBetween(week.weekStart, d)); });
+  }
 }
 
 /* A one-time task (Quick add in js/tasklist.js; the + in the Today app, today/today.js), inside a commitChange draft.
@@ -513,7 +603,7 @@ function pocketOptions(data, today, minutes) {
   const planned = new Set(weekItems.map(x => `${x.taskId}:${x.partId}`));
   const doneThisWeek = new Set((data.week?.entries || []).filter(e => e.done).map(e => `${e.taskId}:${e.partId}`));
   const pool = planCandidates(data, weekStart, todayIdx)
-    .filter(c => !taskHelper(data, c.task) && !planned.has(`${c.task.id}:${c.partId}`) && !doneThisWeek.has(`${c.task.id}:${c.partId}`))
+    .filter(c => c.task.kind !== 'interval' && !taskHelper(data, c.task) && !planned.has(`${c.task.id}:${c.partId}`) && !doneThisWeek.has(`${c.task.id}:${c.partId}`))
     .map(c => ({ entryId: null, taskId: c.task.id, partId: c.partId, minutes: c.minutes, rank: rankOn(c.task, c.lastDone, today) }))
     .filter(x => x.rank >= RANK_FLOOR);
   // Undated one-time tasks (Quick add > No date), not done, paused or on this week, come after everything that's due

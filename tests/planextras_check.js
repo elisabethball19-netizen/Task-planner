@@ -87,8 +87,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const task = name => p.evaluate(n => appData.tasks.find(t => t.name === n), name);
     // ---- Coming up
     await p.click('[data-view=today]');
-    ok(await p.locator('.days-card:visible').count() === 2 && (await p.locator('.coming-up>summary').innerText()).startsWith('Coming up') && await p.locator('.coming-up>summary .days-summary').textContent().then(x => x.startsWith('Tomorrow: ')), `${T}: Today is one card and a closed Coming up row (${(await p.locator('.coming-up>summary .days-summary').textContent())})`);
-    await p.screenshot({ path: `${shots}/${T}-today-closed-360.png` });
+    ok(await p.locator('.days-card:visible').count() === 2 && (await p.locator('.coming-up>summary').innerText()).startsWith('Coming up') && await p.locator('.coming-up>summary .days-summary').textContent() === '', `${T}: Today is one card and a closed Coming up row (${(await p.locator('.coming-up>summary .days-summary').textContent())})`);
+    await p.evaluate(() => commitChange('x', d => d.events.push(...[['trip', 'Idaho', '2026-12-14', '2026-12-18'], ['trip', 'Lake trip', '2026-12-21', '2026-12-22'], ['busy', 'Piano lessons for both of the children', '2026-12-17'], ['company', 'Grandma', '2026-12-30', '2026-12-31']].map(([kind, name, date, endDate]) => touch({ id: newId(), kind, name, date, endDate, repeat: 'none', busy: 60 })))));
+    const sum = p.locator('.coming-up>summary'); ok(await sum.locator('.days-summary').textContent() === 'Idaho trip · Piano lessons for both of the children · Lake trip' && await sum.evaluate(s => s.offsetHeight < 60 && s.querySelector('.days-summary').scrollWidth > s.querySelector('.days-summary').clientWidth), `${T}: the closed row previews calendar items only, on one line`);
+    await p.screenshot({ path: `${shots}/${T}-today-closed-360.png` }); await p.click('#undo');
     await p.click('.coming-up>summary'); await p.waitForTimeout(80);
     ok(await p.locator('.days-card:visible').count() === 8, `${T}: it opens to tomorrow and the next five days`);
     await p.click('.coming-up .days-task-hit >> nth=0'); await p.waitForTimeout(100);

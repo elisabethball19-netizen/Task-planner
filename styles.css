@@ -833,6 +833,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .recipe-tag-dialog-field{margin:8px 0 10px}
 .recipe-tag-suggestions{max-height:40vh;overflow-y:auto;margin:0 0 6px}
 .when-clear{flex:0 0 40px;width:40px;height:40px;margin-right:-6px;color:#555}
+.when-clear[hidden],.more-options .switch-option[hidden]{display:none}
 .when-clear svg{width:20px;height:20px}   /* matches Meal Rotation v925 remove-side x (.inline-side-trash: 20px) in the calendar icon's dark grey #555 (her asks 2026-12-23) */   /* Quick add date box: x = No date (her yes 2026-12-22), sized like .part-row x */
 
 /* A closable tip on a page sits in Meal Rotation's soft green tip box (.onboarding-hint); inside a window it stays plain in both apps. */
@@ -878,6 +879,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .coming-up>summary{list-style:none;cursor:pointer}
 .coming-up>summary::-webkit-details-marker{display:none}
 .coming-up>summary .days-name{flex:none}
+.coming-up>summary .days-summary{display:block;white-space:nowrap}   /* one clean line (her ask 2026-12-23) */
 .coming-up[open]>summary .days-summary{visibility:hidden}
 .coming-up[open]>summary .days-chev{transform:rotate(180deg)}
 /* 'Spread these out' sits by the Planned tasks heading; the How often suggestion uses the running-low question's look. */

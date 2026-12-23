@@ -10,7 +10,7 @@ const UNDO_LIMIT = 50;
 function emptyData() {
   // week: this week's plan (js/plan.js); doneLog: every finished task or step, for learning her time;
   // weekHistory: one line per finished week ({ weekStart, budget, allDone }).
-  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], events: [], prepLists: [], todoLists: [], packSections: [], packItems: [], tripTypes: [], people: [], settings: {}, week: null, doneLog: [], weekHistory: [], timer: null, changedAt: 0 };
+  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], events: [], prepLists: [], todoLists: [], packSections: [], packItems: [], tripTypes: [], people: [], settings: {}, week: null, doneLog: [], weekHistory: [], timer: null, changedAt: 0 };   // oldReminders (only when there were any): js/plan.js remindersToTasks
 }
 
 function newId() {
@@ -69,6 +69,7 @@ function normalizeData(data) {
   const oldGroups = new Map(out.groups.filter(g => g && typeof g === 'object').map(g => [g.id, g]));
   out.tasks = out.tasks.map(t => !t || typeof t !== 'object' || (Array.isArray(t.tags) && typeof t.repeats === 'boolean') ? t
     : { ...t, tags: Array.isArray(t.tags) ? t.tags : oldGroups.has(t.groupId) ? [t.groupId] : [], repeats: typeof t.repeats === 'boolean' ? t.repeats : !!oldGroups.get(t.groupId) && oldGroups.get(t.groupId).weekly !== false });
+  remindersToTasks(out, localDateString());   // reminders became tasks (2026-12-23), js/plan.js
   out.version = DATA_VERSION;
   return out;
 }

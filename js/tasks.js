@@ -12,7 +12,8 @@
      who (a person's id from Settings > People when someone else does it: planned, but never on her weekly time; missing = her),
      rhythmSince ('YYYY-MM-DD': 'How often' suggestions only look at times done from this day on; set when she answers one or changes the rhythm),
      notes (her own note, like the filter size; missing = none),
-     dueDate (one-time tasks from Quick add: 'YYYY-MM-DD' to plan it on, or null), paused (true = in Paused),
+     until ('interval': last day it may fall on; missing = never ends), evenAway ('interval': true = also planned on trip days),
+     dueDate (one-time tasks: 'YYYY-MM-DD' to plan it on, or null = no date), paused (true = in Paused),
      link (O9, her design 2026-12-19; missing = none): { taskId, roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
        1 day after wash, feed starter 1 day before bread); it waits for it. roughly true = keeps its own rhythm, but goes
@@ -93,6 +94,7 @@ function validateTask(task, groups) {
   if (!KINDS.includes(task.kind)) throw Error('Pick when the task shows.');
   if (task.kind === 'pinned' && !(pinnedDays(task).length && pinnedDays(task).every(d => Number.isInteger(d) && d >= 0 && d <= 6))) throw Error('Pick the days for this task.');
   if (task.kind === 'interval' && !isDateString(task.startDate)) throw Error('Pick the first date.');
+  if (task.kind === 'interval' && task.until && (!isDateString(task.until) || task.until < task.startDate)) throw Error('Pick an end date on or after the first date.');
   if (!Array.isArray(task.months) || task.months.some(m => !Number.isInteger(m) || m < 1 || m > 12)) throw Error('The active months are not valid.');
   if (!Array.isArray(task.parts)) throw Error('The steps are not valid.');
   const check = (minutes, what) => { if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error(`${what} must be from 1 to 600 minutes.`); };
@@ -126,7 +128,7 @@ function intervalDates(task, from, to) {
     : task.unit === 'month' ? addMonthsClamped(start, n * k) : dateInYear(start, Number(start.slice(0, 4)) + n * k);
   // Jump close to `from` first, then walk.
   const approx = from > start ? Math.max(0, Math.floor(daysBetween(start, from) / (rhythmDays(task) || 1)) - 1) : 0;
-  for (let k = approx; k < approx + 4000; k++) { const d = at(k); if (d > to) break; if (d >= from) out.push(d); }
+  for (let k = approx; k < approx + 4000; k++) { const d = at(k); if (d > to || (task.until && d > task.until)) break; if (d >= from) out.push(d); }
   return out;
 }
 const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -140,7 +142,7 @@ function daysText(task) {
 function scheduleText(task) {
   if (task.kind === 'always') return daysText(task) || 'Every day';
   if (task.kind === 'pinned') { const d = pinnedDays(task); return d.length === 1 ? `${WEEKDAYS[d[0]]}s` : daysText({ days: d }); }
-  if (task.kind === 'interval') return `${rhythmText(task)} from ${friendlyDate(task.startDate)}`;
+  if (task.kind === 'interval') return `${rhythmText(task)} from ${friendlyDate(task.startDate)}${task.until ? ` until ${friendlyDate(task.until)}` : ''}`;
   // Flexible tasks read 'Roughly every 2 weeks' (her pick 2026-12-19, D15): the app picks a light day near when it's due.
   return `Roughly ${rhythmText(task).replace(/^E/, 'e')}`;
 }

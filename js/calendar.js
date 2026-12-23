@@ -1,12 +1,13 @@
 /* Plan ahead (D12): the calendar button by the This Week title opens it, like Meal Rotation's Plan ahead button.
-   Step one (O11, her go 2026-12-18 23:15): dated reminders and busy days.
+   Step one (O11, her go 2026-12-18 23:15): dated reminders and busy days. Since 2026-12-23 reminders are tasks
+   (remindersToTasks in js/plan.js); the month shows tasks with a date beside these events (taskDatesBetween).
    Step two (O12, built overnight 2026-12-19 on her "work on things we've discussed"): trips and company.
 
    Event shape (data.events):
-   { id, kind ('reminder' | 'busy' | 'trip' | 'company'), name, date ('YYYY-MM-DD'; first day of the first time),
+   { id, kind ('busy' | 'trip' | 'company'), name, date ('YYYY-MM-DD'; first day of the first time),
      endDate (trips and company: last day of the first time), repeat ('none' | 'week' | 'month' | 'year'; O15, older
-     reminders have yearly: true instead), repeatUntil (last day a repeat may start, or null), busy (busy days: minutes or 'day'),
-     done (reminders: { day of the reminder: day ticked }; trips and company: { 'prep:<prep id>' (first time) or
+     ones have yearly: true instead), repeatUntil (last day a repeat may start, or null), busy (busy days: minutes or 'day'),
+     done (trips and company: { 'prep:<prep id>' (first time) or
      'prep:<prep id>@<start>' (later times): day ticked }),
      extraPrep (trips: [{ id, name, minutes, daysBefore }] added for this trip only, e.g. Arrange cover),
      prepOver (trips, v91: { <master prep id>: { name, minutes, daysBefore } changed for this trip, or { hidden: true } }), changedAt }
@@ -14,14 +15,13 @@
    { id, kind ('trip' | 'company'), prep: [{ id, name, minutes, daysBefore }] (the same every time, editable),
      keep: [task ids] (company: Every day tasks that stay on and other tasks that never move; trip: tasks that can't wait
      while she's away, offered as an Arrange cover task when she adds a trip), changedAt }
-   Reminders show on their day and can be ticked off; one not ticked keeps showing on Today for a week.
    Busy days count as already full when tasks are spread over the week, so fewer land there (All day: none).
    Trip days get nothing planned, Every day tasks included; company days are lighter and show only the Every day tasks
    she picked. Prep tasks show on their day (days before the start); one not ticked waits on Today until the start.
    The plain functions come first; the dialogs follow. */
 const BUSY_CHOICES = [[60, '1 hour'], [120, '2 hours'], [240, '4 hours'], ['day', 'All day']];
 const REPEAT_CHOICES = [['none', 'Doesn’t repeat'], ['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']];
-const REMINDER_WAIT_DAYS = 7;
+const REMINDER_WAIT_DAYS = 7;   // how far back something missed is still brought to today when there is no earlier week plan
 const PREP_LOOKAHEAD = 91;   // prep tasks are at most 90 days before
 const COMPANY_LOAD = 120;   // a company day counts as this many minutes already taken (lighter, not empty)
 const RANGE_KINDS = ['trip', 'company'];
@@ -179,8 +179,8 @@ function upcomingEvents(data, from, limit = 12) {
   return (data.events || []).map(e => ({ event: e, date: nextOccurrence(e, from) })).filter(x => x.date)
     .sort((a, b) => a.date.localeCompare(b.date) || a.event.name.localeCompare(b.event.name)).slice(0, limit);
 }
-/* What a day card shows from the calendar: reminders and prep tasks (tick rows) and busy days, trips and company (plain lines).
-   On Today, reminders from the last week that are not ticked wait there too, and prep tasks wait until the start (nothing is counted). */
+/* What a day card shows from the calendar: prep tasks (tick rows) and busy days, trips and company (plain lines).
+   On Today, prep tasks not ticked wait until the start (nothing is counted). */
 function calendarItemsFor(data, date, today) {
   const out = [];
   for (const e of data.events || []) {
@@ -189,15 +189,6 @@ function calendarItemsFor(data, date, today) {
       for (const x of prepAround(data, e, date)) {
         if (x.date === date || (date === today && x.date < today && today <= x.start && (!x.done || x.doneOn === today)))
           out.push({ event: e, date: x.date, start: x.start, prep: x.prep, done: x.done });
-      }
-      continue;
-    }
-    if (e.kind === 'busy') continue;
-    if (occursOn(e, date)) out.push({ event: e, date, done: !!e.done?.[date] });
-    else if (date === today) {
-      for (let k = 1; k <= REMINDER_WAIT_DAYS; k++) {
-        const d = addDays(today, -k);
-        if (occursOn(e, d) && (!e.done?.[d] || e.done[d] === today)) { out.push({ event: e, date: d, done: !!e.done?.[d] }); break; }
       }
     }
   }
@@ -220,9 +211,9 @@ function repeatText(event) {
 function eventTag(event) {
   const again = repeatText(event) ? ` · ${repeatText(event)}` : '';
   if (isRange(event)) { const n = rangeDays(event); return `${event.kind === 'trip' ? 'Trip' : 'Company'} · ${n === 1 ? '1 day' : `${n} days`}${again}`; }
-  return (event.kind === 'busy' ? `Busy · ${busyText(event).toLowerCase()}` : 'Reminder') + again;
+  return `Busy · ${busyText(event).toLowerCase()}${again}`;
 }
-const KIND_LABEL = { reminder: 'Reminder', busy: 'Busy', trip: 'Trip', company: 'Company' };
+const KIND_LABEL = { busy: 'Busy', trip: 'Trip', company: 'Company' };
 // Every day tasks shown on a day: none on a trip day, only her picked ones while company is here.
 function everyDayFilter(data, date) {
   if (isTripDay(data, date)) return () => false;
@@ -247,7 +238,7 @@ function easeBusyDays(data, today) {
   for (const d of days) {
     if (!busyMinutesOn(data, dateOf(d))) continue;
     // Away: tasks that can't move to another day this week are left for next time (Not this week, undoable).
-    if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime) return; e.skipped = true; touch(e); moved++; });
+    if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime || entryTask(data, e).evenAway) return; e.skipped = true; touch(e); moved++; });
     const company = !!rangeOn(data, dateOf(d), 'company');
     const movable = live.filter(e => own(e) && e.day === d && !e.skipped && !e.oneTime && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
@@ -293,9 +284,11 @@ function wireMonth(el, state, redraw) {
 }
 function monthOf(date) { return date.slice(0, 8) + '01'; }
 
+const COMING_ROWS = 12;
 // Plan ahead: the month, the picked day's plans with Add, and what's coming up.
 function openPlanAhead(start = todayString()) {
-  const state = { month: monthOf(start), selected: start, marked: date => eventsOn(appData, date).length > 0 };
+  const tasksOn = date => appData.tasks.filter(t => taskDatesBetween(appData, t, date, date).length);
+  const state = { month: monthOf(start), selected: start, marked: date => eventsOn(appData, date).length > 0 || (date >= todayString() && tasksOn(date).length > 0) };
   let body;
   const when = (e, date) => { if (!isRange(e)) return eventDateText(date); const s = occurrenceOn(e, date) || date; return `${eventDateText(s)} – ${eventDateText(addDays(s, spanDays(e)))}`; };
   // Her design 2026-12-21 3:15 PM: a trip row taps open its trip details; the suitcase beside it opens its packing pages.
@@ -303,13 +296,20 @@ function openPlanAhead(start = todayString()) {
     const ev = `<button type="button" class="cal-event" data-event-id="${e.id}" data-start="${s}">
       ${showDate ? `<span class="cal-event-date">${escapeHtml(when(e, date))}</span>` : ''}<span class="cal-event-name">${escapeHtml(e.name)}</span><span class="cal-event-tag">${escapeHtml(eventTag(e))}</span></button>`;
     return e.kind === 'trip' && typeof openTripPage === 'function' ? `<div class="cal-event-wrap">${ev}<button type="button" class="iconbtn cal-event-pack" data-pack-trip="${e.id}" data-start="${s}" title="${escapeHtml(`Packing for ${e.name}`)}" aria-label="${escapeHtml(`Packing for ${e.name}`)}">${icon('suitcase')}</button></div>` : ev; };
+  // Tasks with a date (one-time or Exact date, so reminders too) sit between the calendar's plans; a tap opens the task.
+  const taskRow = (t, date, showDate) => `<button type="button" class="cal-event" data-plan-task="${t.id}">
+      ${showDate ? `<span class="cal-event-date">${escapeHtml(eventDateText(date))}</span>` : ''}<span class="cal-event-name">${escapeHtml(t.name)}</span><span class="cal-event-tag">${escapeHtml(['Task', isRepeating(t) ? rhythmText(t).replace(/^E/, 'e') : '', helperName(appData, t)].filter(Boolean).join(' · '))}</span></button>`;
+  const upcoming = today => [...upcomingEvents(appData, today).map(x => ({ date: x.date, name: x.event.name, html: () => row(x.event, x.date, true) })),
+    ...appData.tasks.map(t => ({ t, date: taskDatesBetween(appData, t, today, addDays(today, 800))[0] })).filter(x => x.date).map(({ t, date }) => ({ date, name: t.name, html: () => taskRow(t, date, true) }))]
+    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name)).slice(0, COMING_ROWS);
   const draw = () => {
-    const today = todayString(), on = eventsOn(appData, state.selected), coming = upcomingEvents(appData, today);
+    const today = todayString(), on = eventsOn(appData, state.selected), tasks = tasksOn(state.selected), coming = upcoming(today);
     drawMonth(body.querySelector('[data-month]'), state);
     body.querySelector('[data-day-plans]').innerHTML = `<p class="days-group-label">${escapeHtml(state.selected === today ? 'Today' : eventDateText(state.selected))}</p>
-      ${on.map(e => row(e, state.selected, isRange(e))).join('') || '<p class="cal-none">Nothing on this day.</p>'}
-      <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add to this day</span></button>`;
-    body.querySelector('[data-coming]').innerHTML = coming.length ? `<p class="days-group-label">Coming up</p>${coming.map(x => row(x.event, x.date, true)).join('')}` : '';
+      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasks.map(t => taskRow(t, state.selected, false)).join('') || '<p class="cal-none">Nothing on this day.</p>'}
+      <button type="button" class="add-part" data-action="add-dated-task">${icon('plus')}<span>Add a task</span></button>
+      <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add a busy day, trip or company</span></button>`;
+    body.querySelector('[data-coming]').innerHTML = coming.length ? `<p class="days-group-label">Coming up</p>${coming.map(x => x.html()).join('')}` : '';
   };
   const dialog = openFormDialog({
     title: 'Plan ahead', noSave: true, refresh: () => draw(),
@@ -319,6 +319,8 @@ function openPlanAhead(start = todayString()) {
       wireMonth(b.querySelector('[data-month]'), state, draw);
       b.addEventListener('click', event => {
         if (event.target.closest('[data-action=add-event]')) openEventDialog(null, state.selected, draw);
+        if (event.target.closest('[data-action=add-dated-task]')) openQuickAdd({ date: state.selected, mode: 'task' });
+        const planTask = event.target.closest('[data-plan-task]'); if (planTask && findTask(planTask.dataset.planTask)) { openTaskDialog(findTask(planTask.dataset.planTask)); return; }
         const pack = event.target.closest('[data-pack-trip]');
         if (pack) { const id = pack.dataset.packTrip, s = pack.dataset.start; leaveDialogsThen(() => openTripPage(id, s)); return; }
         const open = event.target.closest('[data-event-id]');
@@ -331,16 +333,15 @@ function openPlanAhead(start = todayString()) {
   return dialog;
 }
 
-const KIND_CHOICES = [['reminder', 'Reminder'], ['busy', 'Busy day'], ['trip', 'Trip'], ['company', 'Company']];
+const KIND_CHOICES = [['busy', 'Busy day'], ['trip', 'Trip'], ['company', 'Company']];
 // Her wording 2026-12-19 10:20-10:22; each one is a closable tip.
 const KIND_HINTS = {
-  reminder: 'Reminders are scheduled as tasks on the day they’re due.',
   busy: 'Fewer tasks will be planned on your busy day.',
   trip: 'Nothing gets planned while you’re away. Your packing list and prep jobs are under the suitcase.',
   company: 'While company’s here, the only scheduled tasks will be the ones you pick. Schedule your company prep tasks below.'
 };
-const KIND_PLACEHOLDER = { reminder: 'What to do, like Reserve camping spots', busy: 'What’s on, like Piano lessons', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };
-const KIND_TITLE = { reminder: 'Edit reminder', busy: 'Edit busy day', trip: 'Edit trip', company: 'Edit company visit' };
+const KIND_PLACEHOLDER = { busy: 'What’s on, like Piano lessons', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };
+const KIND_TITLE = { busy: 'Edit busy day', trip: 'Edit trip', company: 'Edit company visit' };
 const KEEP_TITLE = { trip: 'Can’t wait while you’re away', company: 'Keep doing while company’s here' };
 const KEEP_HINT = { trip: 'When you add a trip, you’ll be asked whether to add a task to arrange cover for these.', company: 'Daily tasks that stay on, and other tasks that never move off those days.' };
 const KEEP_SHORTLIST = 5;
@@ -367,7 +368,7 @@ const keepSwitch = (t, keep) => `<label class="switch-option"><input type="check
    the Keep doing list (trips and company). The two lists are the same for every trip (or every visit); changes
    to them are saved with the event, in one Undo step. */
 // prefill (O19 Copy to a new trip): { name, days } for a new one. after gets the saved id.
-function openEventDialog(event, date, after = null, kind = 'reminder', prefill = null) {
+function openEventDialog(event, date, after = null, kind = 'busy', prefill = null) {
   const draft = event ? { ...event, endDate: event.endDate || event.date, repeat: repeatOf(event), repeatUntil: event.repeatUntil || null, extraPrep: (event.extraPrep || []).map(p => ({ ...p })) }
     : { kind, name: prefill?.name || '', date, endDate: prefill?.days > 1 ? addDays(date, prefill.days - 1) : date, repeat: 'none', repeatUntil: null, busy: 120, guests: null, extraPrep: [] };
   draft.guestsRaw = Number.isInteger(draft.guests) && draft.guests > 0 ? String(draft.guests) : '';
@@ -482,7 +483,7 @@ function openEventDialog(event, date, after = null, kind = 'reminder', prefill =
     onSave: () => {
       keepName();
       const name = draft.name.trim(), today = todayString(), range = isRange(draft), repeat = draft.repeat;
-      if (!name) throw Error({ busy: 'Give it a name, like Piano lessons.', trip: 'Give the trip a name, like Lake Tahoe.', company: 'Say who’s coming, like Grandma.' }[draft.kind] || 'Give the reminder a name.');
+      if (!name) throw Error({ busy: 'Give it a name, like Piano lessons.', trip: 'Give the trip a name, like Lake Tahoe.', company: 'Say who’s coming, like Grandma.' }[draft.kind]);
       if (!event && repeat === 'none' && (range ? draft.endDate : draft.date) < today) throw Error('Pick a day from today on.');
       if (draft.kind === 'busy' && draft.busy !== 'day') {
         const raw = body.querySelector('[data-field=busy-other]').value.trim();
@@ -674,18 +675,6 @@ function openDatePicker(value, onPick, min = null) {
   return dialog;
 }
 
-// Ticking a reminder on Today (key r:<eventId>|<its day>); unticking takes it back.
-function setReminderDone(key, done) {
-  const [id, date] = key.split('|'), today = todayString();
-  commitChange(done ? 'Reminder done' : 'Reminder not done', d => {
-    const e = d.events.find(x => x.id === id); if (!e) return;
-    e.done = { ...(e.done || {}) };
-    if (done) e.done[date] = today; else delete e.done[date];
-    // Keep a year of ticks.
-    for (const k of Object.keys(e.done)) if (k < addDays(today, -400)) delete e.done[k];
-    touch(e);
-  });
-}
 // Ticking a prep task (key q:<eventId>|<prep id>|<start of that occurrence>).
 function setPrepDone(key, done) {
   const [id, prepId, start] = key.split('|'), today = todayString();
