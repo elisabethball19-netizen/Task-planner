@@ -110,10 +110,8 @@ function dailyTasksCard(today) {
     ${rows || '<p class="daily-card-empty">No daily tasks yet.</p>'}</section>`;
 }
 
-/* Today, laid out like Meal Rotation's Menu page (.days-card): a Today card and a Tomorrow card with a
-   weekday chip, rows with a label column (like Breakfast / Lunch / Dinner), then the rest of the week as
-   closed cards that show a one-line summary. */
-const OPEN_DAYS_KEY = 'ui:openDays';
+/* Today, laid out like Meal Rotation's Menu page (.days-card): a Today card with a
+   weekday chip, rows with a label column (like Breakfast / Lunch / Dinner). The days after it are in Coming up. */
 function dayChip(date) {
   const d = parseDate(date), day = (d.getDay() + 6) % 7;
   return `<div class="days-chip day-chip-${day}"><span>${WEEKDAYS[day].slice(0, 3)}</span><b>${d.getDate()}</b></div>`;
@@ -192,6 +190,20 @@ function comingUpName(today) {
   return !next ? '' : next.kind === 'trip' && !/\btrip\b/i.test(next.name) ? `${next.name} trip` : next.name;
 }
 let comingUpOpen = false;   // Today's Coming up row (closed each time the app opens)
+let comingDay;              // the day open below the squares: undefined = tomorrow (each time the app opens), null = none
+let comingHeight = 0;       // the tallest day seen while it's open, so a shorter one never makes the page (and the squares) jump
+// A day's square: its colour, a small dot when it holds tasks (or meal to-dos) and a small calendar for a trip, company or busy day.
+function comingSquare({ date, items, meals, cal }, hideDone, tomorrow) {
+  const tasks = [...items, ...meals, ...cal.filter(x => !x.busy)].filter(x => !(hideDone && x.done)).length, plans = cal.some(x => x.busy), open = date === comingDay;
+  const says = [date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), tasks && (tasks === 1 ? '1 task' : `${tasks} tasks`), plans && cal.filter(x => x.busy).map(x => x.name).join(', '), !tasks && !plans && 'nothing planned'].filter(Boolean).join(', ');
+  return `<button type="button" class="coming-square day-chip-${weekdayOf(date)}" data-action="coming-day" data-date="${date}" aria-expanded="${open}" aria-label="${escapeHtml(says)}"><span>${SHORT_DAYS[weekdayOf(date)]}</span><b>${parseDate(date).getDate()}</b>
+    <span class="coming-marks">${tasks ? '<i class="coming-dot"></i>' : ''}${plans ? icon('week') : ''}</span></button>`;
+}
+function openComingDay(date) {
+  comingHeight = Math.max(comingHeight, document.querySelector('.coming-day')?.offsetHeight || 0);
+  comingDay = comingDay === date ? null : date; openEntry = null; renderView();
+  document.querySelector(`.coming-square[data-date="${date}"]`)?.focus({ preventScroll: true });
+}
 function renderToday(main) {
   refreshWeek();
   const hidden = appStorage.read(HIDE_DONE_KEY, false);
@@ -204,7 +216,7 @@ function renderToday(main) {
   const everyDay = everyDayItems(today);
   const dailyItems = everyDay.filter(x => !x.mealPrep), prepItems = everyDay.filter(x => x.mealPrep);
   // O10: always 7 days, rolling (her ask 2026-12-18, like Meal Rotation's Menu). Since 2026-12-23 (her go: Today is only about
-  // today) everything after today folds into one Coming up row; inside it Tomorrow is open and the next five closed. Days in next week show the preview plan (js/plan.js previewNextWeek).
+  // today) everything after today folds into one Coming up row; inside it each day is a square and one opens at a time, Tomorrow first. Days in next week show the preview plan (js/plan.js previewNextWeek).
   let preview;
   const handoff = readMealHandoff(), ticks = readMealTicks(), meals = date => mealItems(today, date, handoff, ticks);
   const itemsFor = date => {
@@ -217,21 +229,19 @@ function renderToday(main) {
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
   const tomorrow = addDays(today, 1), soon = comingUpName(today);
   html += `<details class="coming-up"${comingUpOpen ? ' open' : ''}><summary class="days-card days-head"><span class="days-name">Coming up</span><span class="days-summary">${escapeHtml(soon)}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>`;
-  html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow), meals(tomorrow), calendarItems(tomorrow, today))}</section>`;
-  const open = readSet(OPEN_DAYS_KEY);
-  html += '<p class="days-label">Next five days</p>';
-  for (let k = 2; k < 7; k++) {
-    const date = addDays(today, k), items = itemsFor(date), mealList = meals(date), cal = calendarItems(date, today), names = [...cal, ...mealList, ...items].filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
-    if (nextWeek(date) && !nextWeek(addDays(date, -1))) html += '<p class="days-label days-label-sub">Next week (not planned yet)</p>';
-    const isOpen = open.has(date), day = daysBetween(appData.week.weekStart, date);
-    html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span><span class="days-name days-open-name">${WEEKDAYS[weekdayOf(date)]}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items, mealList, cal)}</details>`;
+  // One square per day, never moving; the tapped day opens below them, one at a time (her yes 2026-12-23).
+  const days = [1, 2, 3, 4, 5, 6].map(k => addDays(today, k)).map(date => ({ date, items: itemsFor(date), meals: meals(date), cal: calendarItems(date, today) }));
+  if (comingDay !== null && !days.some(x => x.date === comingDay)) comingDay = tomorrow;
+  html += `<div class="coming-grid" role="group" aria-label="Days coming up">${days.map(x => comingSquare(x, hidden, tomorrow)).join('')}</div><div class="coming-day"${comingHeight ? ` style="min-height:${comingHeight}px"` : ''}>`;
+  const shown = days.find(x => x.date === comingDay);
+  if (shown) {
+    const { date } = shown, day = daysBetween(appData.week.weekStart, date);
+    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}"><div class="days-head"><div class="days-name">${escapeHtml(date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${nextWeek(date) ? '<span class="days-name-note">Next week (not planned yet)</span>' : ''}</div></div>${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
   }
+  html += '</div>';
   html += '</details>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
-  const coming = main.querySelector('.coming-up'); coming.addEventListener('toggle', () => { comingUpOpen = coming.open; });
-  main.querySelectorAll('.days-collapsible').forEach(card => card.addEventListener('toggle', () => {
-    const s = readSet(OPEN_DAYS_KEY); card.open ? s.add(card.dataset.date) : s.delete(card.dataset.date); writeSet(OPEN_DAYS_KEY, s);
-  }));
+  const coming = main.querySelector('.coming-up'); coming.addEventListener('toggle', () => { comingUpOpen = coming.open; if (!coming.open) { comingHeight = 0; coming.querySelector('.coming-day').style.minHeight = ''; } });
 }
 
 /* ---------- changes ---------- */
@@ -481,6 +491,7 @@ function handleWeekClick(event) {
     case 'spread': spreadOut(); break;
     case 'rhythm-yes': case 'rhythm-no': answerRhythm(button.closest('[data-rhythm-task]').dataset.rhythmTask, action === 'rhythm-yes'); break;
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;
+    case 'coming-day': openComingDay(button.dataset.date); break;
     case 'plan-ahead': openPlanAhead(); break;
     case 'edit-daily': { const t = findTask(button.dataset.taskId); if (t) openTaskDialog(t); break; }
     case 'add-daily': openTaskDialog(null, null, { kind: 'always', every: 1, unit: 'day' }); break;

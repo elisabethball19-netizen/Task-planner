@@ -99,7 +99,17 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const sum = p.locator('.coming-up>summary'); ok(await sum.evaluate(s => s.offsetHeight < 60 && s.querySelector('.days-summary').scrollWidth > s.querySelector('.days-summary').clientWidth), `${T}: a long name stays on one line`);
     await p.screenshot({ path: `${shots}/${T}-today-closed-360.png` }); await p.click('#undo');
     await p.click('.coming-up>summary'); await p.waitForTimeout(80);
-    ok(await p.locator('.days-card:visible').count() === 8, `${T}: it opens to tomorrow and the next five days`);
+    const sq = p.locator('.coming-square'), shownDay = () => p.locator('.coming-day .days-name').allTextContents().then(x => x.join());
+    ok(await sq.count() === 6 && await p.locator('.days-card:visible').count() === 3 && await shownDay() === 'Tomorrow', `${T}: it opens to six day squares with tomorrow open below`);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.coming-square')].every(b => { const day = daysBetween(appData.week.weekStart, b.dataset.date), n = day <= 6 ? dayEntries(appData, day).length : null; return n === null || !!b.querySelector('.coming-dot') === n > 0; })), `${T}: a dot only on days with tasks`);
+    const at = () => sq.first().evaluate(b => Math.round(b.getBoundingClientRect().top));
+    await p.evaluate(() => commitChange('x', d => { d.events.push(touch({ id: newId(), kind: 'trip', name: 'Lake', date: '2026-12-19', endDate: '2026-12-20', repeat: 'none' })); for (let i = 0; i < 9; i++) { const t = makeTask({ name: 'Extra ' + i }); d.tasks.push(t); d.week.entries.push(newEntry({ taskId: t.id, day: 4 })); } }));
+    ok((await sq.evaluateAll(l => l.map(b => +!!b.querySelector('svg')).join(''))) === '001100', `${T}: a calendar icon on trip days`);
+    await sq.nth(1).click(); ok(await shownDay() === 'Friday, Dec 18' && await sq.nth(1).getAttribute('aria-expanded') === 'true' && await p.locator('.coming-square[aria-expanded=true]').count() === 1, `${T}: tapping a square swaps the open day`);
+    await p.screenshot({ path: `${shots}/${T}-coming-grid-360.png` });
+    await p.evaluate(() => scrollTo(0, 1e6)); const top0 = await at(); await sq.nth(2).evaluate(b => b.click()); await p.waitForTimeout(60); ok(await at() === top0, `${T}: the squares don't move when a shorter day opens (${top0}, ${await at()})`);
+    await sq.nth(2).click(); ok(await shownDay() === '' && await p.locator('.coming-square[aria-expanded=true]').count() === 0, `${T}: tapping the open one closes it`);
+    await p.click('#undo'); await sq.nth(0).click(); ok(await shownDay() === 'Tomorrow', `${T}: and opens again`);
     await p.click('.coming-up .days-task-hit >> nth=0'); await p.waitForTimeout(100);
     ok(await p.locator('.coming-up').evaluate(d => d.open), `${T}: ticking something in it keeps it open`);
     await p.screenshot({ path: `${shots}/${T}-today-open-360.png`, fullPage: true });

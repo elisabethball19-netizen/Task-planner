@@ -85,15 +85,15 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('#bottomNav [data-view=today]');
     // O10: Today rolls 7 days (Wed 16 .. Tue 22) whatever the week start; Sun 20 on are next week's preview.
     await p.locator('.coming-up').evaluate(d => { d.open = true; }); await p.waitForTimeout(60);
-    const chips = await p.locator('.days-card .days-chip b').allTextContents();
-    ok(chips.join(',') === '16,17,18,19,20,21,22' && await p.locator('.days-collapsible').count() === 5, `${T}: Today shows 7 rolling days, Coming up holds Tomorrow open and 5 closed (${chips})`);
-    ok((await p.locator('.days-label').allTextContents()).join('|') === 'Next five days|Next week (not planned yet)', `${T}: next week's days are labelled as not planned yet`);
-    const prevNames = await p.locator('.days-collapsible[data-date="2026-12-21"] .days-task-name').allTextContents();
+    const chips = await p.locator('.days-card .days-chip b, .coming-square b').allTextContents();
+    ok(chips.join(',') === '16,17,18,19,20,21,22' && await p.locator('.coming-square[aria-expanded=true]').count() === 1, `${T}: Today shows 7 rolling days, Coming up has six squares with Tomorrow open (${chips})`);
+    const note = p.locator('.coming-day .days-name-note'); ok(await note.count() === 0, `${T}: this week's days have no note`);
+    await p.click('.coming-square[data-date="2026-12-20"]'); ok(await note.textContent() === 'Next week (not planned yet)', `${T}: next week's days are labelled as not planned yet`);
     const pv = await p.evaluate(() => { const w = previewNextWeek(appData, todayString()); return { start: w.weekStart, n: w.entries.length, saved: appData.week.weekStart }; });
     ok(pv.start === '2026-12-20' && pv.saved === '2026-12-13', `${T}: the preview is next week (${pv.start}, ${pv.n} tasks) and nothing about it is saved`);
-    const card = p.locator('.days-collapsible').filter({ has: p.locator('.days-task') }).last();
-    if (await card.count()) {
-      await card.locator('summary').click();
+    const card = p.locator('.coming-day .days-card'), withTasks = p.locator('.coming-square:has(.coming-dot)').last();
+    if (await withTasks.getAttribute('data-date') > '2026-12-19') {
+      if (await withTasks.getAttribute('aria-expanded') !== 'true') await withTasks.click();
       const name = (await card.locator('.days-task-name').first().textContent());
       await card.locator('.days-task-hit').first().click(); await p.waitForTimeout(80);
       const r = await p.evaluate(n => { const e = appData.week.entries.find(x => x.done && entryName(appData, x) === n); return e && { day: e.day, date: e.doneDate }; }, name);
@@ -101,17 +101,12 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       ok((await p.locator('.days-open').first().locator('.days-task.done .days-task-name').allTextContents()).includes(name), `${T}: it shows as done on Today`);
       await p.click('#topActions #undo'); await p.waitForTimeout(80);
       ok(!(await p.evaluate(n => appData.week.entries.some(x => x.done && entryName(appData, x) === n), name)), `${T}: Undo takes it back`);
-    } else ok(false, `${T}: preview had no tasks to tick (${prevNames})`);
-    const openCard = p.locator('.days-collapsible[open]').first();
-    if (await openCard.count()) ok(await openCard.locator('.days-open-name').isVisible() && !(await openCard.locator('.days-summary').isVisible()), `${T}: an open day shows only its weekday in the header`);
-    const shut = p.locator('.days-collapsible:not([open]) .days-summary').first();
-    ok(await shut.evaluate(el => getComputedStyle(el).webkitLineClamp === '2' && getComputedStyle(el).whiteSpace === 'normal'), `${T}: a closed day's list wraps to at most two lines`);
+    } else ok(false, `${T}: preview had no tasks to tick `);
     await p.screenshot({ path: `${shots}/${T}-o10-today-360.png`, fullPage: true });
     // Last day of the week: tomorrow is already next week
     await p.clock.setFixedTime(new Date('2026-12-19T10:00:00')); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});
     await p.locator('.coming-up').evaluate(d => { d.open = true; }); 
-    const labels2 = await p.locator('.days-label').allTextContents();
-    ok(labels2[0] === 'Next week (not planned yet)' && await p.locator('.days-open').count() === 2 && await p.locator('.days-collapsible').count() === 5, `${T}: on the week's last day Tomorrow is next week's preview (${labels2})`);
+    ok(await note.textContent() === 'Next week (not planned yet)' && await p.locator('.days-open').count() === 2, `${T}: on the week's last day Tomorrow is next week's preview`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();
   }

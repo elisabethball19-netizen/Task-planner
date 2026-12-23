@@ -197,7 +197,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.click('#bottomNav [data-view=today]');
     const todayCard = p.locator('.days-open').first();
     ok((await todayCard.locator('.days-group-label').first().textContent()) === 'Calendar' && await todayCard.locator('.days-calendar .days-busy').count() === 1 && await todayCard.locator('.days-calendar .done-check').count() === 0, `${T}: Today shows the busy day first, under Calendar, with no tick box`);
-    ok((await p.locator('.days-collapsible[data-date="2026-12-18"] .days-summary').textContent()).startsWith('Call the state park'), `${T}: the other one is on Friday's card`);
+    ok(await p.locator('.coming-square[data-date="2026-12-18"] svg').count() === 1 && (await p.locator('.coming-square[data-date="2026-12-18"]').getAttribute('aria-label')).includes('Call the state park'), `${T}: the other one is on Friday's card`);
     // Edit and delete from This Week
     await p.click('#bottomNav [data-view=week]');
     await card(2).locator('[data-action=edit-event]', { hasText: 'Doctor' }).click();

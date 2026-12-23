@@ -259,19 +259,16 @@ input.preference-switch:checked::after{left:17px}
 .done-check:focus-visible{outline:2px solid var(--sage-active);outline-offset:2px}
 .plan-task-line>.done-check{margin-right:6px}
 .plan-task.done .plan-task-title{color:#4a5563}
-/* Today, copied from Meal Rotation's Menu page (.days-card, .days-chip, .days-row, .days-label) */
+/* Today, copied from Meal Rotation's Menu page (.days-card, .days-chip, .days-row) */
 .days-view{margin:4px 0 10px}
 .days-card{border:1px solid #dedede;border-radius:12px;background:#fff;margin:0 0 10px;overflow:hidden}
 .days-head{display:flex;align-items:center;gap:10px;padding:7px 12px;min-height:48px;box-sizing:border-box}
-.days-collapsible>summary{list-style:none;cursor:pointer}
-.days-collapsible>summary::-webkit-details-marker{display:none}
 .days-chip{flex:none;min-width:46px;text-align:center;border-radius:8px;padding:4px 0;font-size:calc(11px * var(--text-factor,1));line-height:1.25;color:#2f3a48}
 .days-chip b{display:block;font-size:calc(15px * var(--text-factor,1));font-weight:500}
 .day-chip-0{background:color-mix(in srgb,var(--day-0) 85%,#fff)}.day-chip-1{background:color-mix(in srgb,var(--day-1) 85%,#fff)}.day-chip-2{background:color-mix(in srgb,var(--day-2) 85%,#fff)}.day-chip-3{background:color-mix(in srgb,var(--day-3) 85%,#fff)}.day-chip-4{background:color-mix(in srgb,var(--day-4) 85%,#fff)}.day-chip-5{background:color-mix(in srgb,var(--day-5) 85%,#fff)}.day-chip-6{background:color-mix(in srgb,var(--day-6) 85%,#fff)}
 .days-name{font-size:calc(14px * var(--text-factor,1));font-weight:600;line-height:1.2}
 .days-summary{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(13px * var(--text-factor,1));color:#555}
 .days-chev{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:#555}
-.days-collapsible[open]>summary .days-chev{transform:rotate(180deg)}
 .days-row{display:flex;align-items:flex-start;gap:10px;padding:4px 12px;border-top:1px solid #ececec;font-size:calc(15px * var(--text-factor,1))}
 .days-tab{flex:none;width:72px;padding-top:10px;color:#666;font-size:calc(13px * var(--text-factor,1));overflow-wrap:anywhere}
 .days-tasks{flex:1;min-width:0}
@@ -284,7 +281,6 @@ input.preference-switch:checked::after{left:17px}
 .days-task.done .days-task-name{text-decoration:line-through;color:#9aa3a0}
 .days-task-actions{margin:0;padding:0 0 6px 32px}
 .days-none{padding:8px 0;color:#999}
-.days-label{font-size:calc(12px * var(--text-factor,1));color:#777;margin:6px 2px}
 /* Today groups (no labels): Every day plain, Planned on a light tint of the day colour, Completed last */
 .days-group{padding:2px 12px;border-top:1px solid #ececec}
 .days-group .days-none{display:block}
@@ -349,10 +345,6 @@ input.preference-switch:checked::after{left:17px}
 .restock-welcome .welcome-copy{margin-top:0}
 .settings-field{display:flex;flex-direction:column;gap:6px}
 /* O10 phone test: a closed day's list wraps to two lines; an open day's header shows only its weekday. */
-.days-summary{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;line-height:1.35}
-.days-open-name{display:none;flex:1;min-width:0}
-details.days-collapsible[open]>summary .days-summary{display:none}
-details.days-collapsible[open]>summary .days-open-name{display:block}
 /* Version number, top right in line with the icons (her ask 2026-12-18) */
 .app-version{margin-left:auto;align-self:center;font-size:calc(12px * var(--text-factor,1));color:#777;user-select:none}
 /* O11 Plan ahead: month calendar copied from Meal Rotation's plan date pop-up (.plan-ahead-cal-*, styles.css v847) */
@@ -879,9 +871,16 @@ body.trip-selecting .quick-add-fab{display:none}
 .coming-up>summary{list-style:none;cursor:pointer}
 .coming-up>summary::-webkit-details-marker{display:none}
 .coming-up>summary .days-name{flex:none}
-.coming-up>summary .days-summary{display:block;white-space:nowrap}   /* one clean line (her ask 2026-12-23) */
 .coming-up[open]>summary .days-summary{visibility:hidden}
 .coming-up[open]>summary .days-chev{transform:rotate(180deg)}
+.coming-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.coming-square{display:flex;flex-direction:column;align-items:center;min-height:62px;padding:6px 0 5px;border:0;border-radius:8px;font:inherit;font-size:calc(11px * var(--text-factor,1));line-height:1.25;color:#2f3a48;cursor:pointer}
+.coming-square b{font-size:calc(15px * var(--text-factor,1));font-weight:500}
+.coming-square[aria-expanded=true]{box-shadow:inset 0 0 0 2px rgba(61,74,90,.55)}
+.coming-marks{display:flex;align-items:center;justify-content:center;gap:4px;height:14px;margin-top:3px}
+.coming-marks svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.coming-dot{width:6px;height:6px;border-radius:50%;background:#2f3a48}
+.days-name-note{display:block;margin-top:2px;font-size:calc(12px * var(--text-factor,1));font-weight:400;color:#777}
 /* 'Spread these out' sits by the Planned tasks heading; the How often suggestion uses the running-low question's look. */
 .days-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
 .days-group-head .days-group-label{padding-top:0}
