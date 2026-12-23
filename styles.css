@@ -816,4 +816,5 @@ body.trip-selecting .quick-add-fab{display:none}
 .recipe-tag-dialog-field{margin:8px 0 10px}
 .recipe-tag-suggestions{max-height:40vh;overflow-y:auto;margin:0 0 6px}
 .tl-count .text-link{margin-left:4px;min-height:0;padding:8px 0;font-size:inherit}   /* Clear after the filters on All tasks (her ask 2026-12-22); same look as the Pack page Clear, sized to the line */
-.when-clear{flex:0 0 40px;width:40px;height:40px;margin-right:-6px;color:#444}   /* Quick add date box: x = No date (her yes 2026-12-22), sized like .part-row x */
+.when-clear{flex:0 0 40px;width:40px;height:40px;margin-right:-6px;color:#637080}
+.when-clear svg{width:20px;height:20px}   /* matches Meal Rotation v925 remove-side x (.inline-side-trash: 20px, #637080), her ask 2026-12-23 */   /* Quick add date box: x = No date (her yes 2026-12-22), sized like .part-row x */
