@@ -204,6 +204,35 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok(errors.length === 0, `${T}: no console errors ${errors.join(' | ')}`);
     await ctx.close();
   }
+  // The test banner (test version only) and Reset Test App: X and Back change nothing; the check empties both test apps only.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage(); const errors = []; ctx.on('page', x => x.on('pageerror', e => errors.push(e.message))); p.on('pageerror', e => errors.push(e.message)); await p.clock.setFixedTime(NOW);
+    await p.goto(`${base}/index.html`); await p.click('[data-action=starter]');
+    await p.goto(`${base}/today/index.html`);
+    ok(await p.locator('#test-banner').count() === 0 && await p.evaluate(() => { const n = localStorage.length; resetTestApp(); return localStorage.length === n && document.querySelector('.today-version').getBoundingClientRect().top === 16; }), 'today/index.html: no test banner, page top unchanged, reset does nothing');
+    await p.evaluate(() => { localStorage.setItem('mealRotationExample', 'keep'); localStorage.setItem('mealRotationTestSandboxV1:meals', 'keep'); for (const k of ['mealTodos', 'mealTodoTicks', 'restock', 'taskCalendar']) localStorage.setItem('sharedHandoffV1:' + k, '{"keep":1}'); });
+    const tpPage = await ctx.newPage(); await tpPage.clock.setFixedTime(NOW); await tpPage.goto(`${base}/test.html`); await tpPage.click('[data-action=starter]');
+    await p.goto(`${base}/today/test.html`);
+    await p.evaluate(h => { localStorage.setItem(MEAL_TODOS_KEY, h); writeMealTicks([{ id: 'x', done: true, at: 1 }]); localStorage.setItem(RESTOCK_HANDOFF_KEY, '{"items":[{"id":"r"}]}'); }, JSON.stringify(H())); await p.reload();
+    ok(await p.isVisible('#test-reset') && await p.locator('.today-todos .days-task').count() > 0, 'today/test.html: shows the test banner above the list');
+    for (const width of [320, 360, 412]) { await p.setViewportSize({ width, height: 420 }); await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(50);
+      ok(await p.evaluate(() => scrollY > 0 && document.getElementById('test-banner').getBoundingClientRect().top === 0 && document.documentElement.scrollWidth <= innerWidth), `today/test.html @${width}: the banner stays at the top while scrolling, no sideways scroll`); }
+    await p.setViewportSize({ width: 360, height: 760 }); await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${shots}/today-test-banner-360.png` });
+    const store = () => p.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).sort())), full = await store();
+    await p.click('#test-reset'); await p.screenshot({ path: `${shots}/today-test-reset-360.png` }); await p.click('.form-dialog [aria-label=Cancel]'); await p.waitForTimeout(100);
+    await p.click('#test-reset'); await p.goBack(); await p.waitForTimeout(100);
+    ok(await store() === full && await p.locator('.form-dialog').count() === 0, 'today reset: X and Back change nothing');
+    await p.click('#test-reset'); await Promise.all([p.waitForNavigation(), p.click('.form-dialog [aria-label="Reset test app"]')]); await p.waitForTimeout(400);
+    const left = JSON.parse(await store()), mine = k => k.startsWith('taskPlannerTest:') || /^mealRotationTestSandboxV1:sharedHandoffV1:(mealTodoTicks|taskCalendar|restock)$/.test(k);
+    ok(await p.textContent('.today-todos') === 'Nothing planned' && await p.textContent('.today-meal-name') === 'Pernil', 'today reset: no tasks left, the meal test app\'s dinner still shows');
+    ok(JSON.stringify(left.filter(([k]) => !mine(k))) === JSON.stringify(JSON.parse(full).filter(([k]) => !mine(k))) && left.some(([k]) => k === 'taskPlanner:data'), 'today reset: real apps and Meal Rotation test data untouched');
+    ok(!left.some(([k]) => /restock|mealTodoTicks/.test(k) && mine(k)), 'today reset: nothing left behind for the meal test app');
+    await tpPage.waitForSelector('[data-action=starter]', { timeout: 5000 }).catch(() => {});
+    ok(await tpPage.evaluate(() => appData.tasks.length === 0 && !canUndo()), 'today reset: Task Planner Test open at the same time is empty too');
+    await tpPage.reload(); ok(await tpPage.isVisible('[data-action=starter]'), 'today reset: Task Planner Test starts over');
+    ok(errors.length === 0, `today reset: no page errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }
   // The real and test versions never see each other's tasks.
   {
     const ctx = await browser.newContext(); const p = await ctx.newPage(); await p.clock.setFixedTime(NOW);

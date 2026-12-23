@@ -30,35 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v164';
-/* The test version (test.html) wears Meal Rotation's test banner (#test-banner, her pick 2026-12-23), stuck to the top while
-   scrolling, with Reset Test App. The real app never gets it. */
-const testBanner = APP_IS_TEST ? document.createElement('div') : null;
-function testBannerHeight() { return testBanner ? testBanner.offsetHeight : 0; }
-if (testBanner) {
-  testBanner.id = 'test-banner'; testBanner.setAttribute('role', 'banner');
-  testBanner.innerHTML = '<strong>TEST APP — SETUP &amp; INITIAL USE</strong><button id="test-reset" type="button">Reset Test App</button>';
-  document.body.prepend(testBanner);
-  const fit = () => document.documentElement.style.setProperty('--test-banner-height', testBannerHeight() + 'px');
-  fit(); new ResizeObserver(fit).observe(testBanner);
-  document.getElementById('test-reset').onclick = confirmTestReset;
-}
-// Asks first: Undo cannot bring this back.
-function confirmTestReset() {
-  openFormDialog({
-    title: 'Reset the test app?', saveLabel: 'Reset test app',
-    build: body => { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'All test tasks, trips, lists and settings will be deleted. Your real app is not affected.'; body.append(p); },
-    onSave: () => afterDialogClosed(resetTestApp)
-  });
-}
-// Removes only what the test version saved: its own prefix, and its ticks in the meal test app's sandbox.
-function resetTestApp() {
-  if (!APP_IS_TEST || STORAGE_PREFIX !== 'taskPlannerTest:') return;
-  for (const key of Object.keys(window.localStorage)) if (key.startsWith(STORAGE_PREFIX)) window.localStorage.removeItem(key);
-  window.localStorage.removeItem(MEAL_TICKS_KEY);
-  window.location.reload();
-}
-
+const APP_VERSION = 'v165';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -311,6 +283,8 @@ let shownDay = localDateString();
 // copy is loaded again on return, and Undo starts fresh, so an Undo here can never take back a tick made in Today.
 function reloadIfChangedElsewhere() {
   let saved = null; try { saved = window.localStorage.getItem(STORAGE_PREFIX + DATA_KEY); } catch (_) { return false; }
+  // Test version only: Reset Test App was used in Today's test version, so start over too instead of saving the old data back.
+  if (saved == null && APP_IS_TEST && appData.changedAt) { window.location.reload(); return true; }
   if (saved == null || saved === JSON.stringify(appData)) return false;
   loadData(); undoStack = []; redoStack = []; updateTopActions(); renderView(); return true;
 }
