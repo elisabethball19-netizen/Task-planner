@@ -30,7 +30,9 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v160';
+const APP_VERSION = 'v161';
+// The test version wears a gold TEST strip on every screen (S61; .test-copy in styles.css). The real app never gets the class.
+if (APP_IS_TEST) document.body.classList.add('test-copy');
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),

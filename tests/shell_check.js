@@ -36,6 +36,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       ok(await p.textContent('h2') === 'Today', `${tag} opens on Today`);
       ok(await p.locator('#bottomNav .nav-btn').count() === 4, `${tag} 4 nav buttons`);
       ok(await p.locator('#topActions > .iconbtn:disabled').count() === 2 && await p.locator('#help').count() === 0 && !(await p.isDisabled('#settings')), `${tag} undo and redo muted, no Help button; settings usable`);
+      // S61: the TEST strip is on the test version only, and the real app's top bar stays where it was.
+      const strip = await p.evaluate(() => ({ text: getComputedStyle(document.body, '::before').content, top: document.getElementById('topActions').getBoundingClientRect().top }));
+      ok(page === 'test.html' ? strip.text === '"TEST"' && strip.top === 32 : strip.text === 'none' && strip.top === 16, `${tag} ${page === 'test.html' ? 'shows the TEST strip above the top bar' : 'has no TEST strip'}`);
       const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       ok(!overflow, `${tag} no sideways scroll`);
       const cut = await p.$$eval('#bottomNav span', s => s.filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent));

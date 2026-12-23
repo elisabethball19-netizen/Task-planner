@@ -844,3 +844,9 @@ body.trip-selecting .quick-add-fab{display:none}
 #topQuickBar.show{transform:translate(-50%,0);pointer-events:auto}
 #topQuickBar .iconbtn{width:42px;height:42px;padding:6px;color:#444}
 #topQuickBar svg{width:24px;height:24px}
+/* S61: the test version's TEST strip, in its icon's gold. Fixed above everything, windows included (they keep 18px free
+   at the top), and never in the way of a tap. */
+body.test-copy{padding-top:32px}
+body.test-copy::before{content:'TEST';position:fixed;top:0;left:0;right:0;height:18px;z-index:14000;background:#d3a045;color:#242424;font-size:12px;font-weight:700;line-height:18px;letter-spacing:4px;text-indent:4px;text-align:center;pointer-events:none}
+body.test-copy #topQuickBar{top:18px;transform:translate(-50%,calc(-110% - 18px))}
+body.test-copy #topQuickBar.show{transform:translate(-50%,0)}
