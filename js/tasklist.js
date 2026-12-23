@@ -82,10 +82,12 @@ function listFilters(view) {
 // Count line above the list: how many tasks (and which filters), or how many are ticked; select all / deselect all
 // icons on the right (Meal Rotation's grocerySelectionIcon pair, her ask 2026-12-19, S21).
 function selectLine(rows, view) {
-  if (!rows.length) return '';
   const picked = rows.filter(t => taskSelection.has(t.id)).length, filters = listFilters(view);
+  if (!rows.length && !filters.length) return '';
   const text = picked ? `${picked} of ${rows.length} selected` : [rows.length === 1 ? '1 task' : `${rows.length} tasks`, ...filters].join(' · ');
-  return `<div class="tl-select-line"><span class="tl-count" role="status">${escapeHtml(text)}</span>
+  // Clear after the filters (her ask 2026-12-22, like the Pack page's 'Showing Austin's bag. Clear'): turns every filter off, keeps sort and search.
+  const clear = !picked && filters.length ? ' <button type="button" class="text-link" data-action="tl-clear-filters">Clear</button>' : '';
+  return `<div class="tl-select-line"><span class="tl-count" role="status">${escapeHtml(text)}${clear}</span>
     <button type="button" class="iconbtn tick-all" data-action="tl-select-all" title="Select all" aria-label="Select all">${icon('selectAll')}</button>
     <button type="button" class="iconbtn tick-all" data-action="tl-deselect-all" title="Deselect all" aria-label="Deselect all"${picked ? '' : ' disabled'}>${icon('deselectAll')}</button></div>`;
 }
@@ -349,6 +351,7 @@ function handleTaskListClick(event) {
     case 'tl-open': { const t = findTask(taskId); if (t) openTaskDialog(t); break; }
     case 'tl-sort': openTaskListSort(); break;
     case 'tl-filter': openTaskListFilter(); break;
+    case 'tl-clear-filters': setTaskListView({ group: 'all', time: 'any', kind: 'all', status: 'active' }); break;
     case 'tl-select-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.add(t.id)); renderView(); break;
     case 'tl-deselect-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.delete(t.id)); renderView(); break;
     case 'tl-clear': taskSelection.clear(); renderView(); break;
@@ -396,7 +399,9 @@ function openQuickAdd(preset = {}) {
   const here = preset.trip && appData.events.find(e => e.id === preset.trip.eventId);
   if (here) { const pick = trips.find(x => x.event.id === here.id && x.start === preset.trip.start); trips = pick ? [pick, ...trips.filter(x => x !== pick)] : [{ event: here, start: preset.trip.start }, ...trips].slice(0, 4); }
   draft.trip = trips[0] || null; draft.sectionId = trips.length ? packSections(appData)[0]?.id || null : null;
-  const whenText = () => draft.when === 'date' ? eventDateText(draft.date) : 'Pick a date';
+  // One date box (her yes 2026-12-22, replacing the Today / Tomorrow / Pick a date / No date radios): starts on Today,
+  // a tap opens the calendar, the x beside it means No date. Today and Tomorrow are said in words.
+  const whenText = () => ({ today: 'Today', tomorrow: 'Tomorrow', date: eventDateText(draft.date), none: 'No date' })[draft.when];
   const dialog = openFormDialog({
     title: 'Quick add', saveLabel: 'Add task',
     build: body => {
@@ -413,10 +418,11 @@ function openQuickAdd(preset = {}) {
           return;
         }
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
+          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
           ${repeatSwitch(false)}
-          <div class="field"><span class="field-label">When</span><div class="choice-list" role="radiogroup" aria-label="When">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', whenText()], ['none', 'No date']].map(([k, t]) =>
-            `<label class="choice-option"><input type="radio" name="quick-when" data-when="${k}" value="${k}"${draft.when === k ? ' checked' : ''}><span>${escapeHtml(t)}</span></label>`).join('')}</div></div>
-          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>`;
+          <div class="field"><span class="field-label">When</span><div class="field-row">
+            <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
+            ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>`;
       };
       body.addEventListener('input', e => {
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
@@ -431,7 +437,7 @@ function openQuickAdd(preset = {}) {
           swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0 }));
         };
         if (rp) { toRepeat(); return; }
-        const w = e.target.closest('[data-when]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
+        const w = e.target.closest('[data-when-box],[data-when-clear]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
         // The window keeps its height when switching tabs (her note 2026-12-20: no jumping smaller).
         if (m) {
           const panel = body.closest('.form-dialog-panel'), h = Math.max(panel.offsetHeight, Number(panel.dataset.keepHeight) || 0);
@@ -441,8 +447,9 @@ function openQuickAdd(preset = {}) {
         if (tr) { const [id, start] = tr.dataset.trip.split('|'); draft.trip = trips.find(x => x.event.id === id && x.start === start) || draft.trip; draw(); return; }
         if (sec) { openChoiceDialog({ title: 'Section', choices: [...packSections(appData).map(x => ({ value: x.id, label: x.name })), { value: '', label: 'Other' }], value: draft.sectionId || '', onPick: v => { draft.sectionId = v || null; draw(); } }); return; }
         if (w) {
-          if (w.dataset.when === 'date') { e.preventDefault(); openDatePicker(draft.when === 'date' ? draft.date : addDays(today, 2), picked => { draft.when = 'date'; draft.date = picked; draw(); }); return; }
-          draft.when = w.dataset.when; draw();
+          if (w.matches('[data-when-clear]')) { draft.when = 'none'; draw(); return; }
+          const current = { today, tomorrow: addDays(today, 1), date: draft.date, none: today }[draft.when];
+          openDatePicker(current, picked => { draft.when = picked === today ? 'today' : picked === addDays(today, 1) ? 'tomorrow' : 'date'; draft.date = picked; draw(); }, today);
         }
       });
       draw();

@@ -388,7 +388,7 @@ function showPocket(minutes) {
         for (const item of option) {
           const e = item.entryId && findEntry(d, item.entryId);
           if (e) touch(Object.assign(e, { day: todayIdx }));
-          else d.week.entries.push(newEntry({ taskId: item.taskId, partId: item.partId, day: todayIdx }));
+          else d.week.entries.push(newEntry({ taskId: item.taskId, partId: item.partId, day: todayIdx, ...(isRepeating(d.tasks.find(t => t.id === item.taskId)) ? {} : { oneTime: true }) }));
         }
       }) && (showUndoToast(option.length > 1 ? 'Added to today' : `${pocketItemName(appData, option[0])}: added to today`), true);
     }

@@ -227,7 +227,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('#bottomNav [data-view=today]');
     ok(await p.locator('#quickAdd').isVisible(), `${T}: Quick add shows on Today`);
     await p.click('#quickAdd');
-    ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-when=today]').isChecked() && await top().locator('.library-tabs').count() === 0, `${T}: Quick add opens with Today picked`);
+    ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-when-box] .field-picker-text').textContent() === 'Today' && await top().locator('[data-when-clear]').count() === 1 && await top().locator('.library-tabs').count() === 0, `${T}: Quick add opens with its date box on Today`);
+    ok(await top().evaluate(el => [...el.querySelectorAll('.field-label, .switch-option span')].map(x => x.textContent.trim()).join('|')) === 'Task|How long does it take you?|Repeats|When', `${T}: order is Task, How long, Repeats, When (her ask 2026-12-22)`);
     ok(!(await p.locator('#quickAdd').isVisible()), `${T}: the + hides behind the dialog`);
     await top().locator('[aria-label="Add task"]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a name is needed`);
@@ -241,12 +242,25 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => !appData.tasks.some(x => x.name === 'Return the library books')), `${T}: one Undo takes it back`);
     // A later date: planned when that week comes
     await p.click('#bottomNav [data-view=week]'); await p.click('#quickAdd');
-    await top().locator('[data-field=name]').fill('Renew passports'); await top().locator('[data-when=date]').click();
+    await top().locator('[data-field=name]').fill('Renew passports'); await top().locator('[data-when-box]').click();
     await top().locator('[data-cal=next]').click(); await top().locator('.cal-day[data-date="2027-01-06"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
-    ok((await top().locator('.choice-option', { has: p.locator('[data-when=date]') }).textContent()) === 'Wed, Jan 6, 2027' && await top().locator('[data-when=date]').isChecked(), `${T}: a picked date shows on its radio row`);
+    ok((await top().locator('[data-when-box] .field-picker-text').textContent()) === 'Wed, Jan 6, 2027', `${T}: a picked date shows in the box`);
     await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
     const later = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Renew passports'); const w = makeWeekPlan(appData, '2027-01-04'); return [appData.week.entries.some(e => e.taskId === t.id), w.entries.filter(e => e.taskId === t.id).map(e => e.day + ':' + e.oneTime).join()]; });
     ok(later[0] === false && later[1] === '2:true', `${T}: a later date isn't on this week, and lands on its day when that week is planned (${later})`);
+    // Date box: Tomorrow in words, x = No date, the calendar starts on the box's date
+    await p.click('#quickAdd'); await top().locator('[data-field=name]').fill('Someday: sort old photos');
+    await top().locator('[data-when-box]').click(); await top().locator('.cal-day[data-date="2026-12-17"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
+    ok(await top().locator('[data-when-box] .field-picker-text').textContent() === 'Tomorrow', `${T}: tomorrow's date reads Tomorrow`);
+    await top().locator('[data-when-clear]').click();
+    ok(await top().locator('[data-when-box] .field-picker-text').textContent() === 'No date' && await top().locator('[data-when-clear]').count() === 0, `${T}: the x makes it No date and hides itself`);
+    await p.screenshot({ path: `${shots}/${T}-quickadd-nodate-360.png` });
+    await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
+    const someday = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Someday: sort old photos'); return [String(t.dueDate), appData.week.entries.some(e => e.taskId === t.id), pocketOptions(appData, todayString(), 600).some(o => o.some(i => i.taskId === t.id)), makeWeekPlan(appData, '2026-12-21').entries.some(e => e.taskId === t.id)].join(); });
+    ok(someday === 'null,false,true,false', `${T}: a No date task is on no day, I have a few minutes offers it, the week plan never picks it (${someday})`);
+    const last = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Someday: sort old photos'); const o = pocketOptions(appData, todayString(), 600); const i = o.findIndex(x => x.some(y => y.taskId === t.id)); return i === o.length - 1 || o.slice(i).every(x => x.some(y => appData.tasks.find(z => z.id === y.taskId).repeats === false)); });
+    ok(last, `${T}: it comes after everything that's due`);
+    await p.click('#undo');
     // Repeats switch (2026-12-20): opens the full New task window with the name and minutes carried over
     await p.click('#quickAdd'); await top().locator('[data-field=name]').fill('Descale the kettle'); await top().locator('[data-field=minutes]').fill('20');
     await top().locator('.switch-option', { hasText: 'Repeats' }).click(); await p.waitForTimeout(150);

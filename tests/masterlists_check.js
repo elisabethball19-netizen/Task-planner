@@ -34,7 +34,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const groups = await p.locator('#settingsPanel > details > summary').allTextContents();
     ok(groups.map(g => g.trim()).join('|') === 'Today|This Week|People|Master lists|Display|Backups', `${T}: Master lists sits after People (${groups.map(g => g.trim()).join(', ')})`);
     await p.locator('[data-settings-group=lists] > summary').click();
-    ok((await rows()).join('|') === 'Master packing list · 0 items|Before each trip · 4 prep tasks|Before company comes · 3 prep tasks', `${T}: three rows with counts (${(await rows()).join(' / ')})`);
+    ok((await rows()).join('|') === 'Master packing list · 0 items|Before each trip · 4 prep tasks|Before company comes · 3 prep tasks|Tags · 9 tags', `${T}: four rows with counts (Tags since v151) (${(await rows()).join(' / ')})`);
     await p.screenshot({ path: `${shots}/${T}-settings-master-lists-360.png` });
     // Master packing list
     await p.click('[data-master-list=packing]');

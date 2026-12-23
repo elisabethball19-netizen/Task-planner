@@ -109,8 +109,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.group-card.open').count() === 0, `${T}: tapping a section heading closes it`);
 
     // Pencil at the top opens Edit tags (was Edit groups; her ask 2026-12-22): + at its top right, tap a name
-    const pencil = async () => { await p.click('[data-action=edit-groups]'); await p.waitForTimeout(150); };
-    ok(await p.locator('[data-action=tasks-menu], .page-title-row [data-action=add-group]').count() === 0 && (await p.locator('.page-title-row .iconbtn').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).join('|') === 'Edit tags', `${T}: the top of Tasks has only the pencil (Edit tags)`);
+    const pencil = async () => { await p.evaluate(() => openGroupsList()); await p.waitForTimeout(150); };   // opened from Settings > Master lists since v151 (tags_check covers that way in)
+    ok(await p.locator('[data-action=tasks-menu], .page-title-row [data-action=add-group]').count() === 0 && await p.locator('.page-title-row .iconbtn').count() === 0, `${T}: the top of Tasks has no buttons (Edit tags moved to Settings, v151)`);
     await p.click('.bucket-card[data-bucket=weekly] [data-action=toggle-group]'); await p.click('.bucket-card[data-bucket=monthly] [data-action=toggle-group]');
     ok((await p.locator('.group-card.open').evaluateAll(c => c.map(x => x.dataset.bucket))).join() === 'monthly', `${T}: opening a section closes the one that was open`);
     await p.click('.bucket-card[data-bucket=monthly] [data-action=toggle-group]');
@@ -337,7 +337,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=edit-task]`); await p.click('.form-dialog [aria-label="Delete task"]');
     ok((await count()).t === before.t - 1 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: task deleted with Undo toast`);
     await p.click('.undo-toast button'); ok((await count()).t === before.t, `${T}: Undo restores the task`);
-    await p.click('[data-action=edit-groups]'); await p.waitForTimeout(120);
+    await p.evaluate(() => openGroupsList()); await p.waitForTimeout(120);
     await p.click(`.form-dialog [data-group-row="${await p.evaluate(() => appData.groups.find(g => g.name === 'Floors').id)}"]`); await top().locator('[aria-label="Delete tag"]').click(); await p.waitForTimeout(120);
     ok(await p.locator('.form-dialog').count() === 1 && await p.textContent('.form-dialog-title') === 'Edit tags', `${T}: deleting lands back in Edit tags`);
     const delToast = await p.textContent('.undo-toast span');

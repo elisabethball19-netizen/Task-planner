@@ -19,8 +19,8 @@ function welcomeCard() {
 function needsWelcome() { return !appData.settings.setupDone && !appData.groups.length && !appData.tasks.length; }
 
 function renderLibrary(main) {
-  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Tasks</h2>
-    <button type="button" class="iconbtn" data-action="edit-groups" title="Edit tags" aria-label="Edit tags">${icon('edit')}</button></div>`;
+  // No pencil here since v151: Edit tags is in Settings > Master lists (her ask 2026-12-22).
+  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Tasks</h2></div>`;
   if (needsWelcome()) { main.innerHTML = head + welcomeCard(); return; }
   // Her ask 2026-12-19: All tasks and To-do lists sit beside Groups (js/tasklist.js).
   const tab = libraryTab();
@@ -88,7 +88,7 @@ function bucketCard(key, label, isOpen, tasks) {
   if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks).map(t => taskRow(t, true)).join('')}</div></div>`;
   return html + '</section>';
 }
-// Edit tags (was Edit groups; her ask 2026-12-22: groups became tags). Opened by the pencil at the top of Tasks. Every tag
+// Edit tags (was Edit groups; her ask 2026-12-22: groups became tags). Opened from Settings > Master lists > Tags. Every tag
 // as a plain line, 'Kitchen (5)'; a tap opens Edit tag; the + at the top right adds one (layout of Meal Rotation v905's Meal Groups pencil).
 function openGroupsList() {
   let host = null;
@@ -316,8 +316,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
-        ${repeatSwitch(quick ? true : isRepeating(draft))}
         <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
+        ${repeatSwitch(quick ? true : isRepeating(draft))}
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
           <div class="quick-choices sched-choices" role="group" aria-label="Schedule">${SCHEDULE_CHOICES.map(([k, text]) => `<button type="button" class="week-nudge" data-sched-mode="${k}" aria-pressed="${scheduleMode(draft) === k}">${text}</button>`).join('')}</div>
           <p class="sched-summary" data-sched-summary role="status"></p></div>

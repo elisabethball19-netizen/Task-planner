@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v150';
+const APP_VERSION = 'v151';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -102,10 +102,12 @@ function renderMasterListsSlot() {
   const slot = document.getElementById('masterListsSlot'); if (!slot) return;
   const n = appData.packItems?.length || 0;
   const row = (list, text) => `<button type="button" class="prep-line" data-master-list="${list}">${escapeHtml(text)}</button>`;
-  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}</div>`;
+  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}${row('tags', `Tags · ${appData.groups.length === 1 ? '1 tag' : `${appData.groups.length} tags`}`)}</div>`;
+  // Tags (her ask 2026-12-22 9:48 PM): Edit tags lives here, not as a pencil on Tasks.
 }
 function openMasterList(list) {
   if (list === 'packing') openMasterPackList();
+  else if (list === 'tags') openGroupsList();
   else openPrepListDialog(list);
 }
 // Opening settings is a history step, so Android Back closes it (like a dialog).

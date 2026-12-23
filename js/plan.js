@@ -427,7 +427,12 @@ function pocketOptions(data, today, minutes) {
     .filter(c => !planned.has(`${c.task.id}:${c.partId}`) && !doneThisWeek.has(`${c.task.id}:${c.partId}`))
     .map(c => ({ entryId: null, taskId: c.task.id, partId: c.partId, minutes: c.minutes, rank: rankOn(c.task, c.lastDone, today) }))
     .filter(x => x.rank >= RANK_FLOOR);
-  const items = [...weekItems, ...pool].map((x, i) => ({ ...x, i })).sort((a, b) => b.rank - a.rank || a.i - b.i).filter(x => x.minutes <= minutes);
+  // Undated one-time tasks (Quick add > No date), not done, paused or on this week, come after everything that's due
+  // (her yes 2026-12-22: so 'someday' jobs aren't forgotten). Not in planCandidates, so the week plan never picks them.
+  const onWeek = new Set((data.week?.entries || []).map(e => e.taskId));
+  const someday = data.tasks.filter(t => !isRepeating(t) && !t.paused && !t.dueDate && !taskLastDone(t) && !onWeek.has(t.id))
+    .map(t => ({ entryId: null, taskId: t.id, partId: null, minutes: taskMinutes(t), rank: -1 }));
+  const items = [...weekItems, ...pool, ...someday].map((x, i) => ({ ...x, i })).sort((a, b) => b.rank - a.rank || a.i - b.i).filter(x => x.minutes <= minutes);
   const options = [], seen = new Set();
   for (const x of items) {
     const option = [x];

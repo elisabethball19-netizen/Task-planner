@@ -122,12 +122,19 @@ function oldData() {
     ok(await p.evaluate(() => ['t2', 't3'].map(i => appData.tasks.find(t => t.id === i).tags.join('+')).join() === 'gf,gk+gf'), `${T}: batch edit adds the tag once, keeping the others`);
     await p.click('#undo'); await p.evaluate(() => { taskSelection.clear(); renderView(); });
     // Edit tags: delete a tag, its tasks stay
-    await p.click('[data-tab=groups]'); await p.click('[data-action=edit-groups]'); await p.waitForTimeout(120);
+    await p.click('[data-tab=groups]');
+    ok(await p.locator('[data-action=edit-groups]').count() === 0, `${T}: no pencil on Tasks (v151)`);
+    await p.click('#settings'); await p.click('#settingsPanel > details[data-settings-group=lists] > summary');
+    ok((await p.locator('#masterListsSlot [data-master-list]').allTextContents()).at(-1) === 'Tags · 3 tags', `${T}: Settings > Master lists has a Tags row with its count`);
+    await p.screenshot({ path: `${shots}/${T}-tags-settings-360.png` });
+    await p.click('[data-master-list=tags]'); await p.waitForTimeout(120);
     ok((await p.locator('.group-pick-row').allTextContents()).join('|') === 'Floors (1)|Kitchen (2)|Trips and projects (1)', `${T}: Edit tags lists every tag A to Z with counts`);
     await p.screenshot({ path: `${shots}/${T}-tags-edit-tags-360.png` });
     await p.click('[data-group-row=gk]'); await top().locator('[aria-label="Delete tag"]').click(); await p.waitForTimeout(100);
     ok(await p.evaluate(() => appData.tasks.length === 5 && !appData.groups.some(g => g.id === 'gk') && appData.tasks.every(t => !t.tags.includes('gk'))), `${T}: deleting Kitchen keeps its tasks and takes the tag off them`);
     await p.$eval('.form-dialog [aria-label=Cancel]', b => b.click()); await p.waitForTimeout(80);
+    ok(await p.isVisible('#settingsPanel') && (await p.locator('#masterListsSlot [data-master-list]').allTextContents()).at(-1) === 'Tags · 2 tags', `${T}: X lands back in Settings, the count follows`);
+    await p.goBack(); await p.waitForTimeout(80);
     await p.click('#undo'); ok(await p.evaluate(() => groupTasks(appData, 'gk').length === 2), `${T}: Undo puts it back`);
     // Reload keeps it all
     const snap = await p.evaluate(() => JSON.stringify(appData.tasks));
