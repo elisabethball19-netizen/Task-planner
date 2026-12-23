@@ -75,8 +75,8 @@ function renderTrip(main) {
   const rows = packRows(appData, event, start, tripScreen.bag), sections = packSections(appData);
   // Her note 2026-12-22 3:24 PM: the bag buttons (Everyone, each person, Shared) sit behind a filter icon by the name.
   const bags = people.length && list?.items.length && going.length > 1, bagOn = tripScreen.bag !== 'all';
-  let html = tripTitle(event.name, bags ? `<button type="button" class="iconbtn${bagOn ? ' filter-on' : ''}" data-trip-action="bag-filter" title="Whose bag" aria-label="Whose bag${bagOn ? ' (on)' : ''}" aria-pressed="${bagOn}">${icon('filter')}</button>` : '');
-  if (bags && bagOn) html += `<p class="field-hint org-filter-line">${escapeHtml(`Showing ${tripScreen.bag === 'shared' ? 'shared things' : `${personName(appData, tripScreen.bag)}’s bag`}.`)} <button type="button" class="text-link" data-trip-bag="all">Clear</button></p>`;
+  let html = tripTitle(event.name, bags ? filterButton(bagOn, 'data-trip-action="bag-filter"', 'Whose bag', 'Show every bag') : '');
+  if (bags && bagOn) html += `<p class="field-hint org-filter-line">${filterLineHtml(`Showing ${tripScreen.bag === 'shared' ? 'shared things' : `${personName(appData, tripScreen.bag)}’s bag`}.`, 'data-trip-action="bag-edit"', 'data-trip-bag="all"')}</p>`;
   // A search bar at the top, like Organize's and Meal Groups' (her ask 2026-12-23 8:49 AM).
   if (rows.some(r => r.need > 1)) html += '<p class="field-hint" data-longpress-tip>Press and hold an item to pack all of it at once.</p>';   // above the search box (her note 2026-12-23 9:44 AM)
   if (list?.items.length) html += searchLine('trip-pack-search', tripScreen.packSearch, 'Search items');
@@ -311,7 +311,7 @@ function renderTripOrganize(main, { event, start }) {
   for (const id of [...tripScreen.picked]) if (!rest.some(r => r.id === id) && !(ctx.ticks && rows.some(r => r.id === id))) tripScreen.picked.delete(id);
   const filt = orgFiltered();
   // Filter first, then the pencil, like Meal Groups (her note 2026-12-22 3:25 PM).
-  const tools = `<button type="button" class="iconbtn${filt ? ' filter-on' : ''}" data-trip-action="org-filter" title="Filter" aria-label="Filter${filt ? ' (on)' : ''}" aria-pressed="${filt}">${icon('filter')}</button><button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit sections" aria-label="Edit sections">${icon('edit')}</button>`;
+  const tools = `${filterButton(filt, 'data-trip-action="org-filter"', 'Filter items')}<button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit sections" aria-label="Edit sections">${icon('edit')}</button>`;
   let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '));
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
   html += `<p class="field-hint" data-organize-tip>${escapeHtml(type ? `A switch puts an item on this trip or takes it off. Items under Not this trip join every ${kindTrip(type.name)} when you add them.` : 'Switch on what goes on this trip. Pick a trip kind in the trip’s window in Plan ahead to keep a list for next time.')}</p>`;   // the tip sits above the search box (her note 2026-12-23 9:44 AM)
@@ -320,7 +320,7 @@ function renderTripOrganize(main, { event, start }) {
   // One line, the amount underlined (her note 2026-12-23 8:49 AM).
   if (daily.length) html += `<div class="trip-set-rows"><button type="button" class="trip-set-row trip-set-inline" data-trip-action="daily"><span>Daily items</span><span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button></div>`;
   html += `
-    ${filt ? `<p class="field-hint org-filter-line">${escapeHtml(`Showing ${orgFilterText()}${type ? ' under Not this trip' : ''}.`)} <button type="button" class="text-link" data-trip-action="org-clear">Clear</button></p>` : ''}
+    ${filt ? `<p class="field-hint org-filter-line">${(n => filterLineHtml(`Showing ${n === 1 ? '1 item' : `${n} items`}${type ? ' under Not this trip' : ''}: ${orgFilterText()}.`, 'data-trip-action="org-filter-edit"', 'data-trip-action="org-clear"'))(orgFilterCount(event, start))}</p>` : ''}
     ${tripScreen.packNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.packNote)}</p>` : ''}`;
   const secs = [...packSections(appData).map(x => x.id), null], by = (list, sec) => list.filter(r => r.sec === sec).sort((a, b) => a.name.localeCompare(b.name));
   const sub = (key, part, title, items, tools2) => {
@@ -368,44 +368,41 @@ function renderTripOrganize(main, { event, start }) {
   main.innerHTML = html; main._tips = null;
   dismissibleTip(main, main.querySelector('[data-organize-tip]'), 'trip-organize'); main.querySelector('.tip-restore')?.remove();
 }
+// The same words as the filter sheet's choices.
 function orgFilterText() {
-  const bits = [];
-  if (orgView.kind === 'every') bits.push('Every trip items'); else if (orgView.kind !== 'all') bits.push(`${appData.tripTypes.find(t => t.id === orgView.kind)?.name || 'a kind'} items`);
-  if (orgView.weather !== 'any') bits.push(`${orgView.weather === 'cold' ? 'cold' : 'warm'} weather`);
-  if (orgView.who === 'shared') bits.push('shared'); else if (orgView.who !== 'any') bits.push(`for ${orgView.who.startsWith('@') ? PEOPLE_GROUPS.find(g => '@' + g.id === orgView.who)?.name.toLowerCase() : peopleList(appData).find(p => p.id === orgView.who)?.name}`);
-  return bits.length ? (bits[0].endsWith('items') ? '' : 'items ') + bits.join(', ') : 'everything';
+  return [orgView.kind === 'every' ? 'Every trip' : orgView.kind !== 'all' && (appData.tripTypes.find(t => t.id === orgView.kind)?.name || 'Trip kind'),
+    orgView.weather !== 'any' && (orgView.weather === 'cold' ? 'Cold' : 'Warm'),
+    orgView.who === 'shared' ? 'Shared' : orgView.who !== 'any' && (orgView.who.startsWith('@') ? PEOPLE_GROUPS.find(g => '@' + g.id === orgView.who)?.name : peopleList(appData).find(p => p.id === orgView.who)?.name)].filter(Boolean).join(', ');
 }
-// Filter sheet like All tasks' (openTaskListFilter): each tap applies at once; Clear filters puts everything back.
+// Whose bag is one choice, so a tap picks and closes (like the sort sheets).
 function openBagFilter(t) {
   const going = packGoing(appData, packList(t.event, t.start)), opts = [['all', 'Everyone'], ...going.map(id => [id, personName(appData, id)]), ['shared', 'Shared']];
   const dlg = openFormDialog({
     title: 'Whose bag', sheet: true, noSave: true,
     build: body => {
-      const draw = () => { body.innerHTML = `<div class="field sheet-section"><div class="quick-choices pack-people trip-bags">${opts.map(([v, txt]) => `<button type="button" class="week-nudge" data-bag-pick="${escapeHtml(v)}" aria-pressed="${tripScreen.bag === v}">${escapeHtml(txt)}</button>`).join('')}</div></div>`; };
+      const draw = () => { body.innerHTML = `<div class="field sheet-section"><div class="filter-chips trip-bags">${opts.map(([v, txt]) => `<button type="button" class="filter-chip" data-bag-pick="${escapeHtml(v)}" aria-pressed="${tripScreen.bag === v}">${escapeHtml(txt)}</button>`).join('')}</div></div>`; };
       body.addEventListener('click', e => { const b = e.target.closest('[data-bag-pick]'); if (!b) return; tripScreen.bag = b.dataset.bagPick; renderView(); dlg.close(); });   // one tap picks and closes
       draw();
     }
   });
   return dlg;
 }
-function openOrgFilter() {
+// The filter sheet (openFilterSheet in js/dialogs.js, the same as Meal Rotation's Filter meals).
+const ORG_FILTER_DEFAULTS = { kind: 'all', weather: 'any', who: 'any' };
+// How many items a filter finds: the ones not on this trip (with no trip kind, the ones not switched on), which is what it narrows.
+function orgFilterCount(event, start, view = orgView) {
+  const was = { ...orgView }; Object.assign(orgView, view);
+  try { const { type, rows, rest } = organizeRows(event, start); return (type ? rest : rows.filter(r => !r.entry)).length; } finally { Object.assign(orgView, was); }
+}
+function openOrgFilter(t) {
   const people = peopleList(appData);
-  const kinds = [['all', 'All'], ['every', 'Every trip'], ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(t => [t.id, t.name])];
-  const who = [['any', 'Anyone'], ['shared', 'Shared'], ...PEOPLE_GROUPS.map(g => ['@' + g.id, g.name]), ...people.map(p => [p.id, p.name])];
-  const section = (key, label, list) => `<div class="field sheet-section"><span class="cal-section-title">${label}</span><div class="quick-choices">${list.map(([v, t]) =>
-    `<button type="button" class="week-nudge" data-org-filter="${key}" data-value="${escapeHtml(String(v))}" aria-pressed="${orgView[key] === v}">${escapeHtml(t)}</button>`).join('')}</div></div>`;
-  return openFormDialog({
-    title: 'Filter items', sheet: true, noSave: true,
-    build: body => {
-      const draw = () => { body.innerHTML = section('kind', 'Trip kind', kinds) + section('weather', 'Weather', [['any', 'Any'], ['cold', 'Cold'], ['warm', 'Warm']]) + (people.length ? section('who', 'Who it’s for', who) : '')
-        + (orgFiltered() ? '<button type="button" class="text-link sheet-clear" data-org-clear>Clear filters</button>' : ''); };
-      body.addEventListener('click', e => {
-        if (e.target.closest('[data-org-clear]')) { Object.assign(orgView, { kind: 'all', weather: 'any', who: 'any' }); draw(); renderView(); return; }
-        const b = e.target.closest('[data-org-filter]'); if (!b) return;
-        orgView[b.dataset.orgFilter] = b.dataset.value; draw(); renderView();
-      });
-      draw();
-    }
+  return openFilterSheet({
+    title: 'Filter items', view: orgView, defaults: ORG_FILTER_DEFAULTS,
+    sections: [{ key: 'kind', label: 'Trip kind', options: [['every', 'Every trip'], ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.id, x.name])] },
+      { key: 'weather', label: 'Weather', options: [['cold', 'Cold'], ['warm', 'Warm']] },
+      { key: 'who', label: 'Who it’s for', options: people.length ? [['shared', 'Shared'], ...PEOPLE_GROUPS.map(g => ['@' + g.id, g.name]), ...people.map(p => [p.id, p.name])] : [] }],
+    count: draft => { const n = orgFilterCount(t.event, t.start, draft); return n === 1 ? '1 item matches.' : `${n} items match.`; },
+    onApply: draft => { Object.assign(orgView, draft); renderView(); }
   });
 }
 // Move items up (onto the kind and this trip) or down (off the kind, off Every trip, off this trip), in one Undo step.
@@ -516,7 +513,7 @@ function tripNotesTab(event, start) {
   if (!type) return `<p class="cal-none">Pick a trip kind to keep notes for next time.</p><button type="button" class="add-part" data-trip-action="edit-trip">${icon('edit')}<span>Pick a trip kind</span></button>`;
   const notes = packNotes(type);
   return `<button type="button" class="add-part" data-trip-action="add-note">${icon('plus')}<span>${escapeHtml(`Add a note for ${type.name} trips`)}</span></button>
-    <div class="trip-set-items">${notes.map(n => `<button type="button" class="trip-set-name trip-note" data-trip-note="${n.id}"><span>${escapeHtml(n.text)}</span><small>${escapeHtml([n.date ? `${eventDateText(n.date)} ${parseDate(n.date).getFullYear()}` : '', n.used === 'pack' ? 'on the packing list' : n.used ? 'made a job' : ''].filter(Boolean).join(' · '))}</small></button>`).join('')
+    <div class="trip-set-items">${notes.map(n => `<button type="button" class="trip-set-name trip-note" data-trip-note="${n.id}"><span>${escapeHtml(n.text)}</span><small>${escapeHtml([n.date ? `${eventDateText(n.date)}` : '', n.used === 'pack' ? 'on the packing list' : n.used ? 'made a job' : ''].filter(Boolean).join(' · '))}</small></button>`).join('')
     || '<p class="cal-none">No notes yet. After a trip, write what to change next time.</p>'}</div>`;
 }
 
@@ -603,10 +600,12 @@ function handleTripsClick(event) {
     case 'note': if (t) { const typeId = packList(t.event, t.start)?.typeId; if (typeId) openPackNoteDialog(typeId, null, t.event.id, t.start, renderView); else openEventDialog(t.event, t.start, renderView); } break;
     case 'edit-trip': if (t) openEventDialog(t.event, t.start, renderView); break;
     case 'daily': if (t) openPackDailyDialog(t.event.id, t.start, renderView); break;
-    case 'org-filter': openOrgFilter(); break;
-    case 'bag-filter': if (t) openBagFilter(t); break;
+    case 'org-filter': if (orgFiltered()) { Object.assign(orgView, ORG_FILTER_DEFAULTS); renderView(); } else if (t) openOrgFilter(t); break;
+    case 'org-filter-edit': if (t) openOrgFilter(t); break;
+    case 'bag-filter': if (tripScreen.bag !== 'all') { tripScreen.bag = 'all'; renderView(); } else if (t) openBagFilter(t); break;
+    case 'bag-edit': if (t) openBagFilter(t); break;
     case 'org-sections': openPackSectionsList(renderView); break;
-    case 'org-clear': Object.assign(orgView, { kind: 'all', weather: 'any', who: 'any' }); renderView(); break;
+    case 'org-clear': Object.assign(orgView, ORG_FILTER_DEFAULTS); renderView(); break;
     case 'org-select': tripScreen.orgSelect = !tripScreen.orgSelect; tripScreen.picked.clear(); tripScreen.orgMenu = ''; renderView(); break;
     case 'org-bulk-none': tripScreen.picked.clear(); renderView(); break;
     case 'org-bulk-up': if (t) { const { rest } = organizeRows(t.event, t.start); orgMove(t, [...tripScreen.picked].filter(id => rest.some(r => r.id === id)), true); } break;

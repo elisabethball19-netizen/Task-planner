@@ -28,11 +28,12 @@ function showUndoToast(message) {
    Opening is a history step, so Android Back cancels it. Returns { panel, close }. */
 const openDialogs = [];
 /* sheet: true makes it a bottom sheet like Meal Rotation's sort and menu sheets (compactMealDialog(..., {sheet:true}),
-   makeBottomSheet): anchored to the bottom, a grab handle, the title with an X, no check row; drag the handle down to close. */
+   makeBottomSheet): anchored to the bottom, a grab handle, the title with an X, no check row; drag the handle down to close.
+   headerAction: an element for the title's right in place of the X; the check and X then sit in a row at the bottom (filter sheets). */
 /* refresh: a list dialog's redraw, called after every change while it is open, so Undo (the toast or the top bar)
    shows at once on the list still open, like an item deleted and brought back (her report 2026-12-20). */
 let dialogRefreshWired = false;
-function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', noSave = false, sheet = false, refresh = null }) {
+function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', cancelLabel = 'Cancel', noSave = false, sheet = false, headerAction = null, refresh = null }) {
   if (!dialogRefreshWired && typeof onDataChange === 'function') { dialogRefreshWired = true; onDataChange(() => openDialogs.slice().forEach(d => { if (!d.closed) d.refresh?.(); })); }
   const overlay = document.createElement('div'); overlay.className = 'form-dialog';
   overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', label);
@@ -44,12 +45,12 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   const iconButton = (name, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'iconbtn'; b.title = text; b.setAttribute('aria-label', text); b.innerHTML = icon(name); return b; };
   const save = iconButton('check', saveLabel); save.dataset.dialogAct = 'save'; if (!noSave) actions.append(save);
   let remove = null; if (onDelete) { remove = iconButton('trash', deleteLabel); actions.append(remove); }
-  const cancel = iconButton('close', 'Cancel'); cancel.dataset.dialogAct = 'cancel'; actions.append(cancel);
+  const cancel = iconButton('close', cancelLabel); cancel.dataset.dialogAct = 'cancel'; actions.append(cancel);
   if (sheet) {
     overlay.classList.add('bottom-sheet');
     const handle = document.createElement('div'); handle.className = 'sheet-handle'; handle.setAttribute('aria-hidden', 'true');
-    const head = document.createElement('div'); head.className = 'sheet-header'; head.append(heading, cancel);
-    panel.append(handle, head, body, error); overlay.append(panel);
+    const head = document.createElement('div'); head.className = 'sheet-header'; head.append(heading, headerAction || cancel);
+    panel.append(handle, head, body, error); if (headerAction) panel.append(actions); overlay.append(panel);
     let startY = null, dy = 0;
     const down = e => { if (e.target.closest('button')) return; startY = e.clientY; dy = 0; panel.style.transition = 'none'; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
     const move = e => { if (startY == null) return; dy = Math.max(0, e.clientY - startY); panel.style.transform = dy ? `translateY(${dy}px)` : ''; };
@@ -139,6 +140,42 @@ function openChoiceDialog({ title, choices, value, onPick, search = false, allow
     }
   });
   return dialog;
+}
+/* Filter sheet, the same as Meal Rotation's Filter meals (ui.js openGroupsFacetFilter; her ask 2026-12-23, one filter in
+   both apps): round choices that are a draft until the check; the X, Back and dragging down close without filtering;
+   Clear all sits at the top right. One pick per section; tapping a pick again takes it off, and nothing picked = everything.
+   sections: [{ key, label, options: [[value, text]] }]; view/defaults: { key: value }; count(draft) -> 'N tasks match.' */
+function openFilterSheet({ title, sections, view, defaults, count, onApply }) {
+  const keys = sections.map(s => s.key), draft = Object.fromEntries(keys.map(k => [k, view[k]]));
+  const isOn = () => keys.some(k => String(draft[k]) !== String(defaults[k]));
+  const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'text-link filter-clear-all'; clear.textContent = 'Clear all';
+  return openFormDialog({
+    title, sheet: true, headerAction: clear, saveLabel: 'Apply filter', cancelLabel: 'Close without filtering',
+    build: body => {
+      const draw = () => {
+        clear.style.visibility = isOn() ? '' : 'hidden';
+        body.innerHTML = `<p class="field-hint">Tap to choose.</p>${sections.filter(s => s.options.length).map(s => `<div class="filter-section"><span class="filter-heading">${escapeHtml(s.label)}</span><div class="filter-chips">${s.options.map(([v, t]) =>
+          `<button type="button" class="filter-chip" data-filter="${s.key}" data-value="${escapeHtml(String(v))}" aria-pressed="${String(draft[s.key]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div></div>`).join('')}${isOn() ? `<p class="field-hint filter-count" role="status">${escapeHtml(count(draft))}</p>` : ''}`;
+      };
+      clear.onclick = () => { keys.forEach(k => { draft[k] = defaults[k]; }); draw(); };
+      body.addEventListener('click', e => {
+        const b = e.target.closest('[data-filter]'); if (!b) return;
+        const k = b.dataset.filter, picked = sections.find(s => s.key === k).options.find(([v]) => String(v) === b.dataset.value)[0];
+        draft[k] = draft[k] === picked ? defaults[k] : picked;
+        const at = body.scrollTop; draw(); body.scrollTop = at;
+      });
+      draw();
+    },
+    onSave: () => { onApply({ ...draft }); }
+  });
+}
+// The header's filter button (struck funnel while on: one tap turns the filter off) and the line under it (tap it to change the choices).
+function filterButton(on, attr, label = 'Filter', offLabel = 'Turn off filter') {
+  const text = on ? offLabel : label;
+  return `<button type="button" class="iconbtn" ${attr} title="${escapeHtml(text)}" aria-label="${escapeHtml(text)}" aria-pressed="${!!on}">${icon(on ? 'filterOff' : 'filter')}</button>`;
+}
+function filterLineHtml(text, editAttr, clearAttr) {
+  return `<span role="button" tabindex="0" class="filter-line-edit" ${editAttr} aria-label="${escapeHtml(`Change filter: ${text}`)}">${escapeHtml(text)}</span> <button type="button" class="text-link filter-line-clear" ${clearAttr}>Clear</button>`;
 }
 // A form field that looks like a text box and opens a choice list (value kept in data-value).
 function pickerButton(field, value, text, label) {

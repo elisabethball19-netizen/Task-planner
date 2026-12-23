@@ -97,7 +97,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.locator('[data-longpress-tip].tip-closed').count() === 1, `${tag}: the tip closes`);
     await p.evaluate(() => renderView()); ok(await p.locator('[data-longpress-tip].tip-closed').count() === 1, `${tag}: and stays closed`);
     await p.click('[data-trip-action=bag-filter]'); await p.waitForTimeout(150); await p.click('.form-dialog [data-bag-pick=p3]'); await p.waitForTimeout(150);
-    ok(await p.locator('.form-dialog').count() === 0 && await p.locator('.trip-title-row .filter-on').count() === 1 && (await p.locator('.org-filter-line').innerText()).includes('’s bag'), `${tag}: a pick closes the sheet; the icon shows it's on and a line says whose bag`);
+    ok(await p.locator('.form-dialog').count() === 0 && await p.locator('.trip-title-row [aria-label="Show every bag"]').count() === 1 && (await p.locator('.org-filter-line').innerText()).includes('’s bag'), `${tag}: a pick closes the sheet; the icon shows it's on and a line says whose bag`);
     ok((await text()).includes('Robin’s bag: 0 of') && !(await text()).includes('Tent') && (await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 3'), `${tag}: Robin's bag shows only Robin's things`);
     await p.click('[data-trip-bag=all]'); await p.waitForTimeout(100);
     await p.click('[data-trip-fold] >> nth=1'); await p.waitForTimeout(100);
@@ -171,10 +171,10 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('#undo'); await p.waitForTimeout(100);
     // Filter: Weather Cold leaves Sun hat out of Not this trip
     await p.click('[data-trip-action=org-filter]'); await p.waitForTimeout(150);
-    ok((await p.locator('.form-dialog .sheet-section .cal-section-title').allInnerTexts()).join() === 'Trip kind,Weather,Who it’s for', `${tag}: the filter sheet has Trip kind, Weather and Who it's for`);
-    await p.click('.form-dialog [data-org-filter=weather][data-value=cold]'); await p.waitForTimeout(100);
-    await p.goBack(); await p.waitForTimeout(150);
-    ok(await p.locator('[data-org-pick=iX]').count() === 1 && await p.locator('[data-org-pick=iY]').count() === 0 && (await text()).includes('Showing items cold weather under Not this trip') && await p.locator('.trip-title-row .filter-on').count() === 1, `${tag}: Cold weather hides Sun hat; a line says what's showing; the filter icon shows it's on`);
+    ok((await p.locator('.form-dialog .filter-heading').allTextContents()).join() === 'Trip kind,Weather,Who it’s for', `${tag}: the filter sheet has Trip kind, Weather and Who it's for`);
+    await p.click('.form-dialog [data-filter=weather][data-value=cold]'); await p.waitForTimeout(100);
+    await p.click('.form-dialog [aria-label="Apply filter"]'); await p.waitForTimeout(150);
+    ok(await p.locator('[data-org-pick=iX]').count() === 1 && await p.locator('[data-org-pick=iY]').count() === 0 && (await text()).includes(' under Not this trip: Cold.') && await p.locator('.trip-title-row [aria-label="Turn off filter"]').count() === 1, `${tag}: Cold weather hides Sun hat; a line says what's showing; the filter icon shows it's on`);
     await p.click('[data-trip-action=org-clear]'); await p.waitForTimeout(100);
     ok(await p.locator('[data-org-pick=iY]').count() === 1, `${tag}: Clear brings it back`);
     // A ticked item that moves up some other way (Every trip from its card) drops out of the selection

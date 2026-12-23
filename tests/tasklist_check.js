@@ -79,12 +79,26 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Filter Kitchen, 15 min or less
     await p.click('[data-action=tl-filter]'); await top().locator('[data-filter=group]', { hasText: 'Kitchen' }).click(); await top().locator('[data-filter=time][data-value="15"]').click();
     await p.waitForTimeout(250); await p.screenshot({ path: `${shots}/${T}-tasklist-filter-360.png` });
-    ok(await top().evaluate(el => el.classList.contains('bottom-sheet')) && await p.locator('.tl-row').count() < active, `${T}: Filter is a bottom sheet and each tap applies at once`);
-    await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
+    ok(await top().evaluate(el => el.classList.contains('bottom-sheet')) && await p.locator('.tl-row').count() === active && /^\d+ tasks? match(es)?\.$/.test(await top().locator('.filter-count').textContent()), `${T}: Filter is a bottom sheet; choices are a draft with a count`);
+    await top().locator('[aria-label="Close without filtering"]').click(); await p.waitForTimeout(80);
+    ok(await p.locator('.tl-row').count() === active && await p.getAttribute('[data-action=tl-filter]', 'aria-pressed') === 'false', `${T}: the X closes without filtering`);
+    await p.click('[data-action=tl-filter]'); await top().locator('[data-filter=group]', { hasText: 'Kitchen' }).click(); await p.goBack(); await p.waitForTimeout(80);
+    ok(await p.locator('.form-dialog').count() === 0 && await p.locator('.tl-row').count() === active, `${T}: Back closes without filtering`);
+    await p.click('[data-action=tl-filter]'); await top().locator('[data-filter=time][data-value="15"]').click(); await top().locator('[data-filter=time][data-value="15"]').click();
+    ok(await top().locator('.filter-chip[aria-pressed=true]').count() === 0 && !(await top().locator('.filter-clear-all').isVisible()), `${T}: a second tap takes a pick off; Clear all shows only with a pick`);
+    await top().locator('[data-filter=group]', { hasText: 'Kitchen' }).click(); await top().locator('[data-filter=time][data-value="15"]').click(); await top().locator('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
     const kitchen = await p.evaluate(() => { const g = appData.groups.find(x => x.name === 'Kitchen'); return appData.tasks.filter(t => t.groupId === g.id && !t.paused && taskMinutes(t) <= 15).map(t => t.name).sort().join(); });
-    ok((await p.locator('.tl-title').evaluateAll(t => t.map(x => { const c = x.cloneNode(true); c.querySelector('.task-day-pills')?.remove(); return c.textContent.trim(); }))).map(x => x.replace(/ \(\d+ min\)$/, '')).sort().join() === kitchen && (await p.textContent('.tl-count')).includes('Kitchen · 15 min or less') && await p.getAttribute('[data-action=tl-filter]', 'aria-pressed') === 'true', `${T}: Filter by group and time (${kitchen})`);
-    await p.click('[data-action=tl-filter]'); await top().locator('.sheet-clear').click(); await p.waitForTimeout(80); await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
-    ok(await p.locator('.tl-row').count() === active, `${T}: Clear filters shows everything again`);
+    ok((await p.locator('.tl-title').evaluateAll(t => t.map(x => { const c = x.cloneNode(true); c.querySelector('.task-day-pills')?.remove(); return c.textContent.trim(); }))).map(x => x.replace(/ \(\d+ min\)$/, '')).sort().join() === kitchen && /^Showing \d+ tasks?: Kitchen, 15 min or less\. Clear$/.test(await p.textContent('.tl-count')) && await p.getAttribute('[data-action=tl-filter]', 'aria-pressed') === 'true', `${T}: Filter by group and time (${kitchen})`);
+    await p.click('.filter-line-edit'); ok(await top().locator('.filter-chip[aria-pressed=true]').count() === 2, `${T}: tapping the Showing line reopens the choices`);
+    await top().locator('.filter-clear-all').click(); await top().locator('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
+    ok(await p.locator('.tl-row').count() === active, `${T}: Clear all and the check show everything again`);
+    await p.click('[data-action=tl-filter]'); await top().locator('[data-filter=group]', { hasText: 'Kitchen' }).click(); await top().locator('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
+    ok((await p.getAttribute('[data-action=tl-filter]', 'aria-label')) === 'Turn off filter' && await p.locator('[data-action=tl-filter] mask').count() === 1, `${T}: the funnel is struck while a filter is on`);
+    await p.click('[data-action=tl-filter]'); await p.waitForTimeout(80);
+    ok(await p.locator('.form-dialog').count() === 0 && await p.locator('.tl-row').count() === active, `${T}: one tap on it turns the filter off`);
+    await p.click('[data-action=tl-filter]'); await top().locator('[data-filter=group]', { hasText: 'Kitchen' }).click(); await top().locator('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
+    await p.click('[data-action=tl-clear-filters]'); await p.waitForTimeout(80);
+    ok(await p.locator('.tl-row').count() === active, `${T}: Clear on the line turns it off too`);
     // Tick two: the bar comes up
     ok(await p.locator('#selectionBar').count() === 0, `${T}: no bar until something is ticked`);
     const row = n => p.locator('.tl-row', { hasText: n });
@@ -165,12 +179,12 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Clean the oven').lastDone) === '2026-12-16', `${T}: Done today from the bar`);
     await row('Clean the oven').locator('.tl-check').check(); await row('Wash pillows').locator('.tl-check').check(); await p.click('[data-action=tl-pause]'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.tasks.filter(t => t.paused).length) === 2 && await p.locator('.tl-row', { hasText: 'Wash pillows' }).count() === 0, `${T}: Pause from the bar; paused tasks leave the Active list`);
-    await p.click('[data-action=tl-filter]'); await top().locator('[data-filter=status][data-value=paused]').click(); await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
+    await p.click('[data-action=tl-filter]'); await top().locator('[data-filter=status][data-value=paused]').click(); await top().locator('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
     await p.click('[data-action=tl-select-all]');
     ok(await p.locator('#selectionBar [data-action=tl-resume]').count() === 1, `${T}: with only paused tasks ticked the bar offers Resume`);
     await p.click('[data-action=tl-resume]'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.tasks.filter(t => t.paused).length) === 0, `${T}: Resume from the bar`);
-    await p.click('[data-action=tl-filter]'); await top().locator('.sheet-clear').click(); await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
+    await p.click('[data-action=tl-filter]'); await p.waitForTimeout(80);
     const before = await p.evaluate(() => appData.tasks.length);
     await row(LONG).locator('.tl-check').check(); await p.click('[data-action=tl-delete]'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.tasks.length) === before - 1 && await p.evaluate(() => appData.todoLists[0].taskIds.length) === 2, `${T}: Delete removes the task and takes it off lists`);

@@ -109,9 +109,9 @@ function oldData() {
     await p.click('[data-tab=all]'); await p.waitForTimeout(80);
     ok(!(await p.locator('.tl-meta').allTextContents()).some(t => /Kitchen|Floors|Trips/.test(t)), `${T}: All tasks rows don't show tags`);
     await p.click('[data-action=tl-filter]').catch(() => p.click('[aria-label*="Filter"]')); await p.waitForTimeout(100);
-    ok((await top().locator('.cal-section-title').first().textContent()) === 'Tag' && (await top().locator('[data-filter=group]').allTextContents()).join('|') === 'All tags|Floors|Kitchen|Trips and projects', `${T}: the filter sheet has Tag first, A to Z`);
+    ok((await top().locator('.filter-heading').first().textContent()) === 'Tag' && (await top().locator('[data-filter=group]').allTextContents()).join('|') === 'Floors|Kitchen|Trips and projects', `${T}: the filter sheet has Tag first, A to Z`);
     await top().locator('[data-filter=group][data-value=gk]').click(); await p.waitForTimeout(80);
-    await top().locator('[aria-label=Cancel]').click().catch(() => p.goBack()); await p.waitForTimeout(80);
+    await top().locator('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
     const rows = await p.locator('.tl-row .tl-title-text').allTextContents();
     ok(rows.length === 2 && rows.every(r => /Wipe counters|Dishes/.test(r)), `${T}: filtering by Kitchen shows its two tasks (${rows})`);
     await p.evaluate(() => setTaskListView({ group: 'all' })); await p.evaluate(() => renderView());

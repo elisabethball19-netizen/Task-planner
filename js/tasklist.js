@@ -8,7 +8,7 @@
    ticks for next time and keeps the dates. The plain functions come first; the screens and dialogs follow. */
 const TASK_LIST_SORTS = [['next', 'Up next'], ['last', 'Least recently done'], ['az', 'A to Z'], ['short', 'Shortest first'], ['long', 'Longest first']];   // 'Group' sort dropped with tags (2026-12-22); a saved 'group' falls back to Up next
 const TASK_LIST_TIMES = [['any', 'Any time'], [10, '10 min or less'], [15, '15 min or less'], [30, '30 min or less'], [60, '1 hour or less']];
-const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Daily'], ['turn', 'App decides'], ['pinned', 'Set days'], ['interval', 'Intervals'], ['oneTime', 'One-time']];
+const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Every day'], ['turn', 'Roughly'], ['pinned', 'Set days'], ['interval', 'Exact date'], ['oneTime', 'One-time']];
 const TASK_LIST_STATUS = [['active', 'Active'], ['paused', 'Paused'], ['all', 'Active and paused']];
 const TASK_LIST_DEFAULTS = { sort: 'next', group: 'all', time: 'any', kind: 'all', status: 'active' };
 
@@ -84,10 +84,10 @@ function listFilters(view) {
 function selectLine(rows, view) {
   const picked = rows.filter(t => taskSelection.has(t.id)).length, filters = listFilters(view);
   if (!rows.length && !filters.length) return '';
-  const text = picked ? `${picked} of ${rows.length} selected` : [rows.length === 1 ? '1 task' : `${rows.length} tasks`, ...filters].join(' · ');
-  // Clear after the filters (her ask 2026-12-22, like the Pack page's 'Showing Austin's bag. Clear'): turns every filter off, keeps sort and search.
-  const clear = !picked && filters.length ? ' <button type="button" class="text-link" data-action="tl-clear-filters">Clear</button>' : '';
-  return `<div class="tl-select-line"><span class="tl-count" role="status">${escapeHtml(text)}${clear}</span>
+  const count = rows.length === 1 ? '1 task' : `${rows.length} tasks`;
+  // While filtering: 'Showing 3 tasks: Kitchen, 15 min or less. Clear', as on Meal Groups (her ask 2026-12-23); Clear keeps sort and search.
+  const text = picked ? escapeHtml(`${picked} of ${rows.length} selected`) : filters.length ? filterLineHtml(`Showing ${count}: ${filters.join(', ')}.`, 'data-action="tl-filter-edit"', 'data-action="tl-clear-filters"') : count;
+  return `<div class="tl-select-line"><span class="tl-count" role="status">${text}</span>
     <button type="button" class="iconbtn tick-all" data-action="tl-select-all" title="Select all" aria-label="Select all">${icon('selectAll')}</button>
     <button type="button" class="iconbtn tick-all" data-action="tl-deselect-all" title="Deselect all" aria-label="Deselect all"${picked ? '' : ' disabled'}>${icon('deselectAll')}</button></div>`;
 }
@@ -98,7 +98,7 @@ function renderTaskList(main, tab) {
   const filtered = listFilters(view).length > 0;
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">All Tasks</h2>
     <button type="button" class="iconbtn" data-action="tl-sort" title="Sort" aria-label="Sort: ${escapeHtml(choiceLabel(TASK_LIST_SORTS, view.sort))}">${icon('sort')}</button>
-    <button type="button" class="iconbtn${filtered ? ' filter-on' : ''}" data-action="tl-filter" title="Filter" aria-label="Filter${filtered ? ' (on)' : ''}" aria-pressed="${filtered}">${icon('filter')}</button>
+    ${filterButton(filtered, 'data-action="tl-filter"', 'Filter tasks')}
     <button type="button" class="iconbtn" data-action="tl-add" title="Add task" aria-label="Add task">${icon('plus')}</button></div>`;
   const list = rows.map(t => taskListRow(t, today)).join('') || '<p class="empty-note">No tasks match.</p>';
   const search = searchLine('tl-search', taskSearch);
@@ -188,25 +188,17 @@ function openTaskListSort() {
   });
   return dialog;
 }
-// Filter sheet: each tap applies at once (the list behind updates); Clear filters puts everything back.
+// The filter sheet (openFilterSheet in js/dialogs.js, the same as Meal Rotation's Filter meals).
+const TASK_FILTER_DEFAULTS = { group: 'all', time: 'any', kind: 'all', status: 'active' };
 function openTaskListFilter() {
-  const groups = [['all', 'All tags'], ...[...appData.groups].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })).map(g => [g.id, g.name])];
-  const section = (view, key, label, list) => `<div class="field sheet-section"><span class="cal-section-title">${label}</span><div class="quick-choices">${list.map(([v, t]) =>
-    `<button type="button" class="week-nudge" data-filter="${key}" data-value="${escapeHtml(String(v))}" aria-pressed="${String(view[key]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div></div>`;
-  return openFormDialog({
-    title: 'Filter tasks', sheet: true, noSave: true,
-    build: body => {
-      const draw = () => { const view = taskListView();
-        body.innerHTML = section(view, 'group', 'Tag', groups) + section(view, 'time', 'Time', TASK_LIST_TIMES) + section(view, 'kind', 'Kind', TASK_LIST_KINDS) + section(view, 'status', 'Show', TASK_LIST_STATUS)
-          + (listFilters(view).length ? '<button type="button" class="text-link sheet-clear" data-action="clear-filters">Clear filters</button>' : ''); };
-      body.addEventListener('click', e => {
-        if (e.target.closest('[data-action=clear-filters]')) { setTaskListView({ group: 'all', time: 'any', kind: 'all', status: 'active' }); draw(); return; }
-        const b = e.target.closest('[data-filter]'); if (!b) return;
-        const key = b.dataset.filter, v = b.dataset.value;
-        setTaskListView({ [key]: key === 'time' && v !== 'any' ? Number(v) : v }); draw();
-      });
-      draw();
-    }
+  const tags = [...appData.groups].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })).map(g => [g.id, g.name]);
+  const real = (list, none) => list.filter(([v]) => v !== none);
+  return openFilterSheet({
+    title: 'Filter tasks', view: { ...taskListView(), ...(findGroup(taskListView().group) ? {} : { group: 'all' }) }, defaults: TASK_FILTER_DEFAULTS,
+    sections: [{ key: 'group', label: 'Tag', options: tags }, { key: 'time', label: 'Time', options: real(TASK_LIST_TIMES, 'any') },
+      { key: 'kind', label: 'Schedule', options: real(TASK_LIST_KINDS, 'all') }, { key: 'status', label: 'Show', options: real(TASK_LIST_STATUS, 'active') }],
+    count: draft => { const n = taskListRows(appData, todayString(), { ...currentListView(), ...draft }).length; return n === 1 ? '1 task matches.' : `${n} tasks match.`; },
+    onApply: draft => setTaskListView(draft)
   });
 }
 
@@ -350,8 +342,9 @@ function handleTaskListClick(event) {
     case 'tl-add': openTaskDialog(null); break;
     case 'tl-open': { const t = findTask(taskId); if (t) openTaskDialog(t); break; }
     case 'tl-sort': openTaskListSort(); break;
-    case 'tl-filter': openTaskListFilter(); break;
-    case 'tl-clear-filters': setTaskListView({ group: 'all', time: 'any', kind: 'all', status: 'active' }); break;
+    case 'tl-filter': if (listFilters(taskListView()).length) setTaskListView(TASK_FILTER_DEFAULTS); else openTaskListFilter(); break;   // struck funnel: one tap turns it off
+    case 'tl-filter-edit': openTaskListFilter(); break;
+    case 'tl-clear-filters': setTaskListView(TASK_FILTER_DEFAULTS); break;
     case 'tl-select-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.add(t.id)); renderView(); break;
     case 'tl-deselect-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.delete(t.id)); renderView(); break;
     case 'tl-clear': taskSelection.clear(); renderView(); break;
