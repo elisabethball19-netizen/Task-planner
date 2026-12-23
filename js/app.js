@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v161';
+const APP_VERSION = 'v162';
 // The test version wears a gold TEST strip on every screen (S61; .test-copy in styles.css). The real app never gets the class.
 if (APP_IS_TEST) document.body.classList.add('test-copy');
 

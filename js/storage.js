@@ -32,6 +32,18 @@ function writeCalendarHandoff(handoff) {
   try { window.localStorage.setItem(CALENDAR_HANDOFF_KEY, JSON.stringify({ ...handoff, writtenAt: new Date().toISOString() })); lastCalendarHandoff = body; return true; } catch (_) { return false; }
 }
 
+/* D9 (her go 2026-12-23): what is on Restock's To buy list, for Meal Rotation's Shopping List. Written only by this app,
+   read only by Meal Rotation (one-way). Shape: see restockHandoff in js/restock.js. The test version writes only into
+   the meal test app's sandbox. Not part of either backup. */
+const RESTOCK_HANDOFF_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:restock' : 'sharedHandoffV1:restock';
+function writeRestockHandoff(handoff) {
+  try {
+    const old = JSON.parse(window.localStorage.getItem(RESTOCK_HANDOFF_KEY) || 'null');
+    if (old ? JSON.stringify(old.items) === JSON.stringify(handoff.items) : !handoff.items.length) return true;   // unchanged: no write
+  } catch (_) {}
+  try { window.localStorage.setItem(RESTOCK_HANDOFF_KEY, JSON.stringify({ ...handoff, writtenAt: new Date().toISOString() })); return true; } catch (_) { return false; }
+}
+
 /* Her ask 2026-12-22 2:18 PM: trip food she adds in Meal Rotation's Trip groceries comes back to the trip's packing
    list. Written only by Meal Rotation, read only here (shape agreed with its thread):
    { app:'meal-rotation', version:1, adds:[{ id, name, tripId ('<event id>@<start>', or null = master list only), at }] }.

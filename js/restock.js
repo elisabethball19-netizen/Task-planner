@@ -10,6 +10,9 @@ const STARTER_SUPPLIES = ['Dish soap', 'Dishwasher pods', 'Laundry detergent', '
 function makeSupply(name) { return touch({ id: newId(), name, low: false, lowSince: null }); }
 // What to buy, oldest first (the thing that ran low first is at the top).
 function restockList(data) { return data.supplies.filter(s => s.low).sort((a, b) => (a.lowSince || 0) - (b.lowSince || 0)); }
+// D9: the To buy list as Meal Rotation reads it (its Shopping List, under Restock). since tells one time of running low
+// from the next, so a supply marked low again comes back unticked there.
+function restockHandoff(data) { return { app: 'task-planner', version: 1, items: restockList(data).map(s => ({ id: s.id, name: s.name, since: s.lowSince || 0 })) }; }
 function suppliesByName(data) { return [...data.supplies].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })); }
 function findSupply(id) { return appData.supplies.find(s => s.id === id); }
 
@@ -31,8 +34,13 @@ function renderRestock(main) {
   // Tick all: one tap marks the whole list bought (her S1 phone test, 2026-12-18; icon from Meal Rotation's select all).
   // "Reset all" is a button beside the To buy heading, like Busy week / Light week (her v21 look, 2026-12-18).
   const allBought = low.length ? '<button type="button" class="week-nudge restock-all" data-action="all-bought">Reset all</button>' : '';
-  main.innerHTML = head + `<div class="restock-head"><p class="days-group-label restock-label">To buy</p>${allBought}</div><div class="restock-list">${toBuy}</div>
+  // Only when Meal Rotation is in use on this phone (it writes its own hand-off).
+  const tip = readMealHandoff() ? '<p class="field-hint" data-restock-tip>What’s on To buy also shows on Meal Rotation’s Shopping List, under Restock.</p>' : '';
+  main._tips = null;
+  main.innerHTML = head + tip + `<div class="restock-head"><p class="days-group-label restock-label">To buy</p>${allBought}</div><div class="restock-list">${toBuy}</div>
     <p class="days-group-label restock-label">All supplies</p><div class="supply-list">${all}</div>`;
+  dismissibleTip(main, main.querySelector('[data-restock-tip]'), 'restock-groceries');
+  main.querySelector('.tip-restore')?.remove();   // as on the packing pages: a page has no corner for the (i) button
 }
 
 function setLow(id, low, label = low ? 'Running low' : 'Off the list') {

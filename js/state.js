@@ -111,6 +111,7 @@ function writeData(data) {
 // O20: every save also refreshes the calendar Meal Rotation reads (only when it changed). Never blocks a save.
 function shareCalendar(data = appData) {
   try { if (typeof calendarHandoff === 'function') writeCalendarHandoff(calendarHandoff(data, localDateString())); } catch (_) {}
+  try { if (typeof restockHandoff === 'function') writeRestockHandoff(restockHandoff(data)); } catch (_) {}   // D9: and the To buy list
 }
 
 // change(draft) edits a copy; nothing is saved or shown unless the whole change saves.
