@@ -159,3 +159,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-23 12:18 PM her pick (v165): ticking a supply on Meal Rotation's Shopping List clears it from To buy here too; replaces 'one-way for now' (2026-12-18). WHY: one tick while shopping, and reminders count from the purchase.
 - 2026-12-23 12:23 PM her note (v165, S62): a supply ticked on Restock stays under To buy, checked, muted and crossed out, until the new week starts. The 'bought / Undo' toast is gone there: the row itself is the way back.
 - 2026-12-23 12:25 PM her pick (today v51, v166): the Today app's test version gets the same test banner. Claude's choice: its Reset Test App resets Task Planner Test too, since Today shows its data.
+- 2026-12-23 12:49 PM her note (v167, S62): the All supplies switch stays on while a supply is on To buy, ticked or not; it goes off only when the supply leaves the list (new week, Reset all, switched off).

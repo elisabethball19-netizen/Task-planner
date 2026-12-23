@@ -73,8 +73,12 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await bags.locator('.restock-name').click(); await undo(); ok((await toBuy())[0] === 'Trash bags' && !(await bags.locator('input').isChecked()), `${T}: Undo unticks it too`);
     await bags.locator('.restock-name').click();
     ok(await p.evaluate(() => { const at = d => toBuyList(appData, d).filter(s => s.name === 'Trash bags').length, first = firstWeekday(appData), start = weekStartOf(localDateString(), first); return at(addDays(start, 6)) === 1 && at(addDays(start, 7)) === 0 && toBuyList(appData, addDays(start, 7)).length === 2; }), `${T}: it leaves when the new week starts; what is still to buy stays`);
-    await press('Trash bags'); ok((await toBuy()).at(-1) === 'Trash bags' && !(await bags.locator('input').isChecked()), `${T}: running low again: unticked`);
-    await undo(); await undo(); ok((await toBuy())[0] === 'Trash bags' && !(await bags.locator('input').isChecked()), `${T}: back to three to buy`);
+    const bagSwitch = p.locator('.supply-item', { hasText: 'Trash bags' }).locator('.preference-switch');
+    ok(await bagSwitch.isChecked(), `${T}: the switch stays on while the ticked row is on the list`);
+    await press('Trash bags'); ok(!(await toBuy()).includes('Trash bags') && !(await bagSwitch.isChecked()), `${T}: switching off takes the ticked row off the list`);
+    await undo(); ok((await toBuy())[0] === 'Trash bags' && await bags.locator('input').isChecked() && await bagSwitch.isChecked(), `${T}: Undo puts it back, still ticked`);
+    await press('Trash bags'); await press('Trash bags'); ok((await toBuy()).at(-1) === 'Trash bags' && !(await bags.locator('input').isChecked()), `${T}: running low again: unticked`);
+    await undo(); await undo(); await undo(); ok((await toBuy())[0] === 'Trash bags' && !(await bags.locator('input').isChecked()), `${T}: back to three to buy`);
     // All bought
     ok(await p.isVisible('[data-action=all-bought]'), `${T}: All bought shows when there is something to buy`);
     await p.screenshot({ path: `${shots}/${T}-s1-switch-360.png` });

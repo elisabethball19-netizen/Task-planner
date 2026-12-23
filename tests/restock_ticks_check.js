@@ -39,7 +39,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.locator('[data-bought=s]').click(); await back(); ok(await low() === 'b', `${T}: ticked here: an older untick there does not undo it`);
     await p.locator('[data-bought=s]').click(); await put([{ id: 's', since: 100, done: true, at: iso(-40) }]); await back(); ok(await low() === 's,b', `${T}: unticked here: an older tick there does not tick it`);
     await put([{ id: 's', since: 100, done: true, at: iso(60) }]); await p.reload(); ok(await low() === 'b', `${T}: taken on open`);
-    await p.click('#bottomNav [data-view=restock]'); await p.locator('[data-low=s]').click(); await back(); ok(await low() === 'b,s', `${T}: marked low again: the old tick does not clear it`);
+    await p.click('#bottomNav [data-view=restock]'); ok(await p.locator('[data-low=s]').isChecked(), `${T}: ticked there: the switch stays on`); await p.locator('[data-low=s]').click(); await p.locator('[data-low=s]').click(); await back(); ok(await low() === 'b,s', `${T}: marked low again: the old tick does not clear it`);
     await p.click('[data-action=all-bought]'); await put([{ id: 's', since: 100, done: false, at: iso(90) }, { id: 'b', since: 200, done: false, at: iso(90) }]); await back(); ok(await low() === '', `${T}: unticking there does not undo a Reset all here`);
     ok(!errors.length, `${T}: no errors ${errors.join('|')}`); await ctx.close();
   }

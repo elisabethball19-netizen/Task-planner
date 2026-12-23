@@ -84,3 +84,4 @@ RULES
 74. Whatever is tapped shows a rounded green press shade (the :where rules at the end of styles.css); a row with only a line under it stays square. [Meal Rotation D15; her ask 2026-12-23]
 75. The same thing has the same name everywhere: the filter's Schedule choices are the editor's words (Every day, Roughly, Set days, Exact date, One-time). [consistency check 2026-12-23]
 76. Delete right away and show Undo; ask first only when Undo cannot bring it back. The X in Settings undoes the changes made there. Both apps. [her answers 2026-12-23]
+77. A ticked row on any list (Today, To buy, packing) is muted and crossed out and stays in place; an on/off switch shows whether the item is on the list, not whether it is ticked. Both apps. [her asks 2026-12-23]
