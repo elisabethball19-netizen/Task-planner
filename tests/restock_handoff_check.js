@@ -39,9 +39,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok((await read(own)).items[1].since > since, `${T}: marked low again counts as a new time`);
     await p.locator('.supply-item', { hasText: 'Sponges' }).locator('.supply-name').click(); await p.locator('.form-dialog [data-field=name]').fill('Blue sponges'); await p.locator('.form-dialog [aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await names() === 'Trash bags,Blue sponges', `${T}: a rename reaches it`);
-    await p.locator('[data-bought]').first().click(); ok(await names() === 'Blue sponges', `${T}: ticked bought leaves it`);
+    await p.locator('[data-bought]').first().click(); const it = (await read(own)).items; ok(await names() === 'Trash bags,Blue sponges' && it[0].bought === true && it[0].at > 0 && !it[1].bought, `${T}: ticked stays on it, marked bought`);
     await p.evaluate(([k, o]) => { localStorage.removeItem(k); localStorage.setItem(o, JSON.stringify({ app: 'meal-rotation', version: 1, todos: [], upcoming: [] })); }, [own, mealKey]);
-    await p.reload(); ok(await names() === 'Blue sponges', `${T}: written on open`);
+    await p.reload(); ok(await names() === 'Trash bags,Blue sponges', `${T}: written on open`);
     await p.click('#bottomNav [data-view=restock]');
     ok((await p.locator('[data-restock-tip]').innerText()).includes('Meal Rotation’s Shopping List'), `${T}: tip shows with Meal Rotation in use`);
     await p.screenshot({ path: `${shots}/${T}-restock-tip-360.png` });

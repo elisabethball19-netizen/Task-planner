@@ -1,6 +1,9 @@
 /* Restock (S1): household supplies and the list of what is running low.
    Supply shape (data.supplies): { id, name, low (true = on the Restock list), lowSince (time it was marked), changedAt,
      boughtOn (date it was last ticked bought, missing = never),
+     bought (S62, after a tick here or in Meal Rotation: what it was before, { since, at, boughtOn, askSince, askAt, askTask }, so
+       unticking puts it back; until the new week it stays under To buy, ticked; gone when marked low again or by Reset all),
+     tickAt (time of the last tick or untick; the latest tap in either app wins),
      ask (D11, her picks 2026-12-23: link it to the task that uses it, and Today asks if it is running low; missing = never):
        { taskId, mode: 'before' (days before the task's next turn) | 'after' (once the task was done `times` times), days, times,
          since (time the count started: when linked or last bought), askAt (count to ask again at, after 'Still have some'),
@@ -14,11 +17,19 @@ const STARTER_SUPPLIES = ['Dish soap', 'Dishwasher pods', 'Laundry detergent', '
   'Sponges', 'Paper towels', 'Toilet paper', 'Trash bags', 'Furnace filters', 'Light bulbs', 'Batteries'];
 
 function makeSupply(name) { return touch({ id: newId(), name, low: false, lowSince: null }); }
+// The To buy list as shown: what to buy, plus what was ticked this week, in its place (her ask 2026-12-23 12:23 PM: checked,
+// muted and crossed out until the new week starts).
+function toBuyList(data, today) {
+  const from = weekStartOf(today, firstWeekday(data)), since = s => (s.low ? s.lowSince : s.bought.since) || 0;
+  return data.supplies.filter(s => s.low || (s.bought && localDateString(new Date(s.bought.at)) >= from)).sort((a, b) => since(a) - since(b));
+}
 // What to buy, oldest first (the thing that ran low first is at the top).
 function restockList(data) { return data.supplies.filter(s => s.low).sort((a, b) => (a.lowSince || 0) - (b.lowSince || 0)); }
 // D9: the To buy list as Meal Rotation reads it (its Shopping List, under Restock). since tells one time of running low
-// from the next, so a supply marked low again comes back unticked there.
-function restockHandoff(data) { return { app: 'task-planner', version: 1, items: restockList(data).map(s => ({ id: s.id, name: s.name, since: s.lowSince || 0 })) }; }
+// from the next, so a supply marked low again comes back unticked there. bought = ticked (S62), at = the last tap here.
+function restockHandoff(data, today = localDateString()) {
+  return { app: 'task-planner', version: 1, items: toBuyList(data, today).map(s => ({ id: s.id, name: s.name, since: (s.low ? s.lowSince : s.bought.since) || 0, ...(s.low ? {} : { bought: true }), ...(s.tickAt ? { at: s.tickAt } : {}) })) };
+}
 
 /* ---------- D11 reminders: plain functions ---------- */
 const ASK_DEFAULTS = { days: 7, times: 30 };
@@ -75,11 +86,40 @@ function answerAsk(data, supply) {
   if (askMode(supply.ask, task) === 'before') { supply.ask.answered = taskLastDone(task) || 'never'; return 0; }
   const more = Math.max(1, Math.round(supply.ask.times / 4)); supply.ask.askAt = Math.max(supply.ask.times, supplyUses(data, supply, task) + more); return more;
 }
-// Inside commitChange: ticked bought. A new pack starts a new count.
-function markBought(supply) {
-  Object.assign(supply, { low: false, lowSince: null, boughtOn: localDateString() });
-  if (supply.ask) Object.assign(supply.ask, { since: Date.now(), askAt: null });
+// Inside commitChange: ticked bought (now, or when it was ticked in Meal Rotation). A new pack starts a new count.
+function markBought(supply, at = Date.now()) {
+  supply.bought = { since: supply.lowSince || 0, at, boughtOn: supply.boughtOn || null, askSince: supply.ask?.since ?? null, askAt: supply.ask?.askAt ?? null, askTask: supply.ask?.taskId ?? null };
+  Object.assign(supply, { low: false, lowSince: null, boughtOn: localDateString(new Date(at)), tickAt: at });
+  if (supply.ask) Object.assign(supply.ask, { since: at, askAt: null });
   return touch(supply);
+}
+// Inside commitChange: unticked again, here or in Meal Rotation. Everything is as before the tick, its count too.
+function markNotBought(supply, at = Date.now()) {
+  const was = supply.bought; if (!was) return supply;
+  delete supply.bought; Object.assign(supply, { low: true, lowSince: was.since, tickAt: at });
+  if (was.boughtOn) supply.boughtOn = was.boughtOn; else delete supply.boughtOn;
+  if (supply.ask && supply.ask.taskId === was.askTask && was.askSince != null) Object.assign(supply.ask, { since: was.askSince, askAt: was.askAt });
+  return touch(supply);
+}
+// Inside commitChange: running low from now on; earlier ticks no longer count.
+function markLow(supply) { delete supply.bought; delete supply.tickAt; return touch(Object.assign(supply, { low: true, lowSince: Date.now() })); }
+/* S62 (her pick 2026-12-23): ticked on Meal Rotation's Shopping List = bought here; unticked there = back on To buy. Only for
+   the same time of running low (since) and only when it is newer than the last tap here. Saved quietly: the tap was made in
+   Meal Rotation, and unticking is its undo. */
+function applyRestockTicks(data, ticks) {
+  let n = 0;
+  for (const t of ticks) {
+    const s = data.supplies.find(x => x.id === t.id), at = Date.parse(t.at); if (!s || at <= (s.tickAt || 0)) continue;
+    if (t.done && s.low && (s.lowSince || 0) === t.since) { markBought(s, at); n++; }
+    else if (!t.done && !s.low && s.bought?.since === t.since) { markNotBought(s, at); n++; }
+  }
+  return n;
+}
+function takeMealRestockTicks() {
+  const ticks = readRestockTicks(); if (!ticks.length || !applyRestockTicks(clone(appData), ticks)) return false;
+  if (!saveQuietly(d => { applyRestockTicks(d, ticks); })) return false;
+  if (['restock', 'today'].includes(currentView)) renderView();
+  return true;
 }
 // The done log keeps its last 1000 lines, plus what a supply still counts (a long count must not lose its start).
 function trimDoneLog(data) {
@@ -100,7 +140,7 @@ function handleRestockAsk(button) {
   const yes = button.dataset.action === 'restock-yes'; if (!yes && button.dataset.action !== 'restock-no') return false;
   const supply = findSupply(button.closest('[data-supply-id]')?.dataset.supplyId); if (!supply) return true;
   let more = 0;
-  if (commitChange(yes ? 'Running low' : 'Still have some', d => { const s = d.supplies.find(x => x.id === supply.id); more = answerAsk(d, s); if (yes) Object.assign(s, { low: true, lowSince: Date.now() }); touch(s); }))
+  if (commitChange(yes ? 'Running low' : 'Still have some', d => { const s = d.supplies.find(x => x.id === supply.id); more = answerAsk(d, s); if (yes) markLow(s); else touch(s); }))
     showUndoToast(yes ? `${supply.name} is on To buy` : more ? `Asks again after ${more} more ${more === 1 ? 'time' : 'times'}` : 'Asks again before the next time');
   return true;
 }
@@ -117,8 +157,8 @@ function renderRestock(main) {
       <button type="button" class="welcome-secondary" data-action="add-supply">Add my own</button></div></section>`;
     return;
   }
-  const low = restockList(appData);
-  const toBuy = low.length ? low.map(s => `<div class="restock-item" data-supply-id="${s.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-bought="${s.id}" aria-label="Bought: ${escapeHtml(s.name)}"><span class="restock-name">${escapeHtml(s.name)}</span></label></div>`).join('')
+  const low = toBuyList(appData, todayString());
+  const toBuy = low.length ? low.map(s => `<div class="restock-item${s.low ? '' : ' done'}" data-supply-id="${s.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-bought="${s.id}" aria-label="Bought: ${escapeHtml(s.name)}"${s.low ? '' : ' checked'}><span class="restock-name">${escapeHtml(s.name)}</span></label></div>`).join('')
     : '<p class="restock-empty">Nothing to buy right now.</p>';
   const all = suppliesByName(appData).map(s => `<div class="supply-item" data-supply-id="${s.id}">
       <input type="checkbox" class="preference-switch" role="switch" data-low="${s.id}" aria-label="Running low: ${escapeHtml(s.name)}"${s.low ? ' checked' : ''}>
@@ -127,7 +167,7 @@ function renderRestock(main) {
   // "Reset all" is a button beside the To buy heading, like Busy week / Light week (her v21 look, 2026-12-18).
   const allBought = low.length ? '<button type="button" class="week-nudge restock-all" data-action="all-bought">Reset all</button>' : '';
   // The second sentence only when Meal Rotation is in use on this phone (it writes its own hand-off).
-  const tip = `<p class="field-hint" data-restock-tip>Tap a supply to link the task that uses it, and Today asks before it runs out.${readMealHandoff() ? ' What’s on To buy also shows on Meal Rotation’s Shopping List.' : ''}</p>`;
+  const tip = `<p class="field-hint" data-restock-tip>Tap a supply to link the task that uses it, and Today asks before it runs out.${readMealHandoff() ? ' What’s on To buy also shows on Meal Rotation’s Shopping List; ticking it in either app ticks it in both.' : ''}</p>`;
   main._tips = null;
   main.innerHTML = head + tip + `<div class="restock-head"><p class="days-group-label restock-label">To buy</p>${allBought}</div><div class="restock-list">${toBuy}</div>
     <p class="days-group-label restock-label">All supplies</p><div class="supply-list">${all}</div>`;
@@ -139,8 +179,8 @@ function setLow(id, low, label = low ? 'Running low' : 'Off the list') {
   if (!findSupply(id)) return false;
   return commitChange(label, d => {
     const s = d.supplies.find(x => x.id === id);
-    if (label === 'Bought') { markBought(s); return; }
-    touch(Object.assign(s, { low, lowSince: low ? Date.now() : null }));
+    if (low) { markLow(s); return; }
+    touch(Object.assign(s, { low, lowSince: null })); delete s.tickAt;
     // Switched off without buying while Today would ask: that is her answer (she still has some), so it does not ask at once.
     if (!low && supplyQuestions(d, localDateString()).some(x => x.supply.id === id)) answerAsk(d, s);
   });
@@ -223,9 +263,10 @@ function handleRestockClick(event) {
     case 'starter-supplies': commitChange('Add common supplies', d => { STARTER_SUPPLIES.forEach(n => d.supplies.push(makeSupply(n))); }) && showUndoToast('Common supplies added'); break;
     case 'edit-supply': openSupplyDialog(findSupply(id)); break;
     case 'all-bought': {
-      const ids = restockList(appData).map(s => s.id); if (!ids.length) break;
-      if (commitChange('All bought', d => { d.supplies.filter(s => ids.includes(s.id)).forEach(markBought); }))
-        showUndoToast(ids.length === 1 ? '1 item bought' : `${ids.length} items bought`);
+      // Buys what is left and clears the list, the ticked ones too.
+      const listed = toBuyList(appData, todayString()).map(s => s.id), left = restockList(appData).length; if (!listed.length) break;
+      if (commitChange('All bought', d => { for (const s of d.supplies) if (listed.includes(s.id)) { if (s.low) markBought(s); delete s.bought; touch(s); } }))
+        showUndoToast(!left ? 'To buy list cleared' : left === 1 ? '1 item bought' : `${left} items bought`);
       break;
     }
     default: return false;
@@ -236,7 +277,8 @@ function handleRestockChange(event) {
   const sw = event.target.closest('[data-low]');
   if (sw) { setLow(sw.dataset.low, sw.checked); return true; }
   const box = event.target.closest('[data-bought]'); if (!box) return false;
-  const supply = findSupply(box.dataset.bought);
-  if (box.checked && setLow(supply.id, false, 'Bought')) showUndoToast(`${supply.name}: bought`);
+  // The row stays, ticked, so a second tap is the way back (no toast, like Today).
+  const id = box.dataset.bought;
+  if (findSupply(id)) commitChange(box.checked ? 'Bought' : 'Not bought', d => { const s = d.supplies.find(x => x.id === id); box.checked ? markBought(s) : markNotBought(s); });
   return true;
 }
