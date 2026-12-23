@@ -1,6 +1,6 @@
 /* Logic checks for D9: Restock's To buy list shared with Meal Rotation (sharedHandoffV1:restock): written on every change,
    Undo, Redo, rename, delete, Reset all and open; not rewritten when unchanged; test version writes only into the meal
-   test sandbox; not in a backup; the tip shows only when Meal Rotation is in use, closes, and stays closed.
+   test sandbox; not in a backup; the tip names Meal Rotation only when it is in use, closes, and stays closed.
    Run from the repo root: node tests/restock_handoff_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -27,7 +27,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await read(own) === null, `${T}: nothing written while there is nothing to buy`);
     await p.click('#bottomNav [data-view=restock]'); await p.click('[data-action=starter-supplies]');
     const low = async n => { await p.locator('.supply-item', { hasText: n }).locator('.preference-switch').click(); await p.waitForTimeout(20); };
-    ok(await p.locator('[data-restock-tip]').count() === 0, `${T}: no tip when Meal Rotation is not in use`);
+    ok(!(await p.locator('[data-restock-tip]').innerText()).includes('Meal Rotation'), `${T}: the tip leaves Meal Rotation out when it is not in use`);
     await low('Trash bags'); await low('Sponges');
     const h = await read(own);
     ok(h.app === 'task-planner' && h.version === 1 && h.writtenAt && h.items.every(i => i.id && i.since > 0) && await names() === 'Trash bags,Sponges', `${T}: Running low writes both, first marked first`);
@@ -43,7 +43,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(([k, o]) => { localStorage.removeItem(k); localStorage.setItem(o, JSON.stringify({ app: 'meal-rotation', version: 1, todos: [], upcoming: [] })); }, [own, mealKey]);
     await p.reload(); ok(await names() === 'Blue sponges', `${T}: written on open`);
     await p.click('#bottomNav [data-view=restock]');
-    ok(await p.locator('[data-restock-tip]').isVisible(), `${T}: tip shows with Meal Rotation in use`);
+    ok((await p.locator('[data-restock-tip]').innerText()).includes('Meal Rotation’s Shopping List'), `${T}: tip shows with Meal Rotation in use`);
     await p.screenshot({ path: `${shots}/${T}-restock-tip-360.png` });
     ok(await p.evaluate(() => document.documentElement.scrollWidth) === 360, `${T}: no sideways scroll`);
     await p.locator('[data-restock-tip] button').click(); await low('Batteries');

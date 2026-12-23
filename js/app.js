@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v163';
+const APP_VERSION = 'v164';
 /* The test version (test.html) wears Meal Rotation's test banner (#test-banner, her pick 2026-12-23), stuck to the top while
    scrolling, with Reset Test App. The real app never gets it. */
 const testBanner = APP_IS_TEST ? document.createElement('div') : null;
