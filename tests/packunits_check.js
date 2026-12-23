@@ -48,6 +48,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await boots.locator('[data-trip-reset]').click(); await p.waitForTimeout(100);
   ok(Object.values(await p.evaluate(() => appData.events.find(e => e.id === 'tI').packing['2026-12-21'].items.find(x => x.id === 'xb').gotBy)).every(v => v === 0) && (await boots.locator('.restock-name').innerText()).includes('(0 of 3)') && await boots.locator('[data-trip-reset]').count() === 0, 'reset on the Boots row empties every bag and the icon goes');
   ok(await p.locator('.trip-units').count() === 2, 'the person rows stay open after a reset');
+  // Pack search (her ask 2026-12-23 8:49 AM): a bar at the top; typing shows only matching rows, sections open; the X clears
+  { const sb = p.locator('[data-action-input=trip-pack-search]');
+    ok(await sb.count() === 1 && await p.evaluate(() => { const s = document.querySelector('.search-line'), t = document.querySelector('.trip-summary'); return !!s && !!t && (s.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }), 'Pack has a search bar above the packed count');
+    await sb.click(); await p.keyboard.type('boo'); await p.waitForTimeout(150);
+    const names = await p.locator('.trip-rows > .trip-row-line > .trip-row .restock-name, .trip-rows > .trip-row .restock-name').allInnerTexts();
+    ok(names.length === 1 && names[0].startsWith('Boots') && await p.evaluate(() => document.activeElement?.matches('[data-action-input=trip-pack-search]')), `typing 'boo' shows only Boots, box keeps focus (${names.join('|')})`);
+    await sb.fill('zzqq'); await p.waitForTimeout(120);
+    ok((await p.locator('#view').innerText()).includes('No items match.'), 'no match says so');
+    await p.locator('.search-line .search-clear').click(); await p.waitForTimeout(150);
+    ok(await p.locator('[data-action-input=trip-pack-search]').inputValue() === '' && await p.locator('.trip-row', { hasText: 'Belt' }).count() === 1, 'the X clears it and every row is back');
+    ok(await p.locator('[data-longpress-tip] .tip-x').count() === 1 && (await p.locator('[data-longpress-tip]').innerText()).includes('Press and hold an item to pack all of it at once.'), 'the closable press-and-hold tip shows'); }
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 360), 'no sideways scroll');
   ok(!errors.length, 'no errors ' + errors.join('|'));
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); await b.close(); server.close();
