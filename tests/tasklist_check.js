@@ -242,7 +242,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('#quickAdd').isVisible(), `${T}: Quick add shows on Today`);
     await p.click('#quickAdd');
     ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-when-box] .field-picker-text').textContent() === 'Today' && await top().locator('[data-when-clear]').count() === 1 && await top().locator('.library-tabs').count() === 0, `${T}: Quick add opens with its date box on Today`);
-    ok(await top().evaluate(el => [...el.querySelectorAll('.field-label, .switch-option span')].map(x => x.textContent.trim()).join('|')) === 'Task|How long does it take you?|Repeats|When', `${T}: order is Task, How long, Repeats, When (her ask 2026-12-22)`);
+    ok(await top().evaluate(el => [...el.querySelectorAll('.field-label, .switch-option span')].map(x => x.textContent.trim()).join('|')) === 'Task|How long does it take you?|Repeats|When|More options|Notes|Who does it?', `${T}: order is Task, How long, Repeats, When, More options (her ask 2026-12-22)`);
     ok(!(await p.locator('#quickAdd').isVisible()), `${T}: the + hides behind the dialog`);
     await top().locator('[aria-label="Add task"]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a name is needed`);

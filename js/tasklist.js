@@ -393,7 +393,7 @@ function openQuickAdd(preset = {}) {
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
   // date: opened from a day in Plan ahead; Repeats then starts as an Exact date task from that day.
   const onDay = isDateString(preset.date) && preset.date >= today ? preset.date : null;
-  const draft = { when: onDay ? (onDay === today ? 'today' : onDay === addDays(today, 1) ? 'tomorrow' : 'date') : ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: onDay || today, mode: preset.mode === 'pack' ? 'pack' : 'task' };
+  const draft = { when: onDay ? (onDay === today ? 'today' : onDay === addDays(today, 1) ? 'tomorrow' : 'date') : ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: onDay || today, mode: preset.mode === 'pack' ? 'pack' : 'task', notes: preset.notes || '', who: preset.who || '' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   let trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
@@ -408,7 +408,10 @@ function openQuickAdd(preset = {}) {
     title: 'Quick add', saveLabel: 'Add task',
     build: body => {
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
+      const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = body.querySelector('[data-field=who]').dataset.value; draft.more = body.querySelector('[data-more]').open; } };
+      const showMore = () => { readMore(); body.querySelector('[data-more-set]').textContent = [draft.who && doerText(draft.who), draft.notes.trim() && 'Notes'].filter(Boolean).join(' · '); };
       const draw = () => {
+        readMore();
         const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? (Number.isInteger(preset.minutes) && preset.minutes > 0 ? String(preset.minutes) : '');   // optional (her ask 2026-12-22): empty counts as 15 min
         // Task / Packing list as folder tabs like the Tasks page (her ask 2026-12-20); only while a trip is coming up.
         const modes = trips.length ? quickAddTabs(draft.mode) : '';
@@ -424,9 +427,13 @@ function openQuickAdd(preset = {}) {
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
-            ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>`;
+            ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
+          ${MORE_OPTIONS_HEAD}<div class="more-options-body">${moreNotesWho(draft)}</div></details>`;
+        if (draft.more) Object.assign(body.querySelector('[data-more]'), { open: true, stay: true });   // stay: open again after a redraw, without scrolling to it
+        wireMoreOptions(body); showMore();
       };
       body.addEventListener('input', e => {
+        if (e.target.matches('[data-field=notes]')) showMore();
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
         if (row) row.hidden = !!findPackItemByName(appData, e.target.value);
       });
@@ -434,13 +441,15 @@ function openQuickAdd(preset = {}) {
         const rp = e.target.closest('[data-field=repeat]');
         // To the full repeat form (Repeats switch), name and minutes carried over.
         const toRepeat = () => {
+          readMore();
           const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
-          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}) };
+          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}), ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}), ...(draft.who ? { who: draft.who } : {}) };
           const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, none: onDay }[draft.when];
           if (day) Object.assign(preset, { kind: 'interval', every: 1, unit: 'month', startDate: day });
           swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day }));
         };
         if (rp) { toRepeat(); return; }
+        const who = e.target.closest('[data-field=who]'); if (who) { pickDoer(who, showMore); return; }
         const w = e.target.closest('[data-when-box],[data-when-clear]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
         // The window keeps its height when switching tabs (her note 2026-12-20: no jumping smaller).
         if (m) {
@@ -474,7 +483,7 @@ function openQuickAdd(preset = {}) {
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
       let label = '';
       const ok = commitChange('Quick add', d => {
-        addOneTimeTask(d, today, { name, minutes, dueDate });   // js/plan.js, shared with the Today app
+        addOneTimeTask(d, today, { name, minutes, dueDate, notes: dialog.panel.querySelector('[data-field=notes]').value.trim(), who: dialog.panel.querySelector('[data-field=who]').dataset.value });   // js/plan.js, shared with the Today app
         label = !dueDate ? 'added to One-time tasks' : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
       });
       if (ok) afterDialogClosed(() => showUndoToast(`${name}: ${label}`));

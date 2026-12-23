@@ -96,6 +96,20 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok((await p.textContent('#backupLine')).includes('Jan 22'), `${T}: Settings > Backups shows the last backup (${await p.textContent('#backupLine')})`);
     await at('2027-02-20'); ok(!(await p.locator('.form-dialog').count()), `${T}: quiet for 30 days after a backup`);
     ok(!(await p.evaluate(() => JSON.stringify(makeBackup()).includes('backupReminder'))), `${T}: the reminder's dates stay out of the backup`);
+    // Quick add has the same line (S73)
+    { const q = p.locator('.form-dialog').last(), f = x => q.locator(x), more = f('[data-more]'), last = () => p.evaluate(() => { const t = appData.tasks[appData.tasks.length - 1]; return { name: t.name, notes: t.notes, who: t.who, kind: t.kind, repeats: t.repeats }; }), saveQ = async () => { await f('[data-dialog-act=save]').click(); await p.waitForTimeout(150); };
+    await p.evaluate(() => { commitChange('x', d => { d.people.push(touch({ id: 'kid', name: 'Bartholomew-Alexander' })); d.events.push(touch({ id: 'tq', kind: 'trip', name: 'Lake', date: addDays(todayString(), 5), endDate: addDays(todayString(), 6), repeat: 'none' })); }); openQuickAdd(); });
+    ok(await more.count() === 1 && !(await more.evaluate(d => d.open)) && await f('[data-more-set]').textContent() === '', `${T}: Quick add has More options, closed`);
+    await p.screenshot({ path: `${shots}/${T}-quickadd-closed-360.png` });
+    await f('[data-field=name]').fill('Take out the recycling'); await more.locator('summary').click(); await f('[data-field=notes]').fill('Blue bin'); await f('[data-field=who]').click(); await p.locator('.form-dialog').last().locator('text=Bartholomew').click(); await saveQ();
+    await p.waitForTimeout(350); await p.screenshot({ path: `${shots}/${T}-quickadd-more-360.png` });
+    await f('[data-when-clear]').click(); ok(await more.evaluate(d => d.open) && await f('[data-field=notes]').inputValue() === 'Blue bin' && (await f('[data-more-set]').textContent()) === 'Bartholomew-Alexander · Notes', `${T}: changing the date keeps both, and the line says what's set`);
+    await f('[data-mode=pack]').click(); ok(await more.count() === 0, `${T}: not on the Packing list tab`); await f('[data-mode=task]').click(); ok(await f('[data-field=notes]').inputValue() === 'Blue bin' && await f('[data-field=who]').getAttribute('data-value') === 'kid', `${T}: and back again keeps them`);
+    await f('[data-field=repeat]').click(); await p.waitForTimeout(100); ok(await f('[data-field=notes]').inputValue() === 'Blue bin' && await f('[data-field=who]').getAttribute('data-value') === 'kid', `${T}: Repeats carries them over`);
+    await f('[data-field=repeat]').click(); await p.waitForTimeout(100); ok((await f('[data-more-set]').textContent()) === 'Bartholomew-Alexander · Notes', `${T}: and back`); await saveQ();
+    ok(JSON.stringify(await last()) === JSON.stringify({ name: 'Take out the recycling', notes: 'Blue bin', who: 'kid', kind: 'turn', repeats: false }), `${T}: they save with the task`);
+    await p.evaluate(() => openQuickAdd()); ok(!(await more.evaluate(d => d.open)) && await f('[data-field=notes]').inputValue() === '', `${T}: closed and empty the next time`); await f('[data-field=name]').fill('Plain one'); await saveQ();
+    const plain = await last(); ok(plain.name === 'Plain one' && !('notes' in plain && plain.notes) && !plain.who, `${T}: a plain task saves without them`); }
     ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();
   }));
