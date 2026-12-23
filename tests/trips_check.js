@@ -121,6 +121,16 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // v130 (her design 2026-12-21 4:43-4:51 PM): Meal-Groups-style cards; '<Kind> packing list' (switches) and 'Not this trip' (tick boxes)
     ok(await p.locator('[data-organize-tip] .tip-x').count() === 1 && (await text()).includes('join every Camping trip'), `${tag}: a closable tip says what the switches and Not this trip do`);
     ok(await p.locator('.org-card').count() === 4 && await p.locator('.org-item').count() === 0 && await p.locator('[data-trip-search]').count() === 0, `${tag}: Organize's category cards start closed (no search box)`);
+    // Search bar always at the top (her ask 2026-12-22 11:39 PM, like Meal Groups'): typing shows matches with their cards open, the X clears
+    { const sb = p.locator('[data-action-input=trip-org-search]');
+      ok(await sb.count() === 1 && await sb.getAttribute('placeholder') === 'Search items', `${tag}: Organize has a search bar at the top`);
+      await sb.click(); await p.keyboard.type('sock'); await p.waitForTimeout(150);
+      const shown = await p.locator('.org-item').allInnerTexts();
+      ok(shown.length > 0 && shown.every(x => /sock/i.test(x)) && await p.locator('.org-card').count() === 1 && await p.evaluate(() => document.activeElement?.matches('[data-action-input=trip-org-search]')), `${tag}: typing 'sock' shows only matching items in an open card and keeps the box focused (${shown.length})`);
+      await sb.fill('zzqq'); await p.waitForTimeout(120);
+      ok((await text()).includes('No items match.'), `${tag}: no match says so`);
+      await p.locator('.search-line .search-clear').click(); await p.waitForTimeout(150);
+      ok(await p.locator('[data-action-input=trip-org-search]').inputValue() === '' && await p.locator('.org-card').count() === 4 && await p.locator('.org-card.open').count() === 0, `${tag}: the X clears the search and the cards close again`); }
     const card = n => p.locator(`.org-card:has(.group-name:text-is("${n}")) [data-trip-setfold]`);
     await card('Clothes').click(); await p.waitForTimeout(100);
     ok(await p.locator('.org-item').count() === 3 && (await p.locator('[data-org-sub$=":top"]').innerText()).replace(/\s+/g, ' ').trim() === 'Camping packing list (3 of 3)' && (await p.locator('[data-org-sub$=":rest"]').innerText()).replace(/\s+/g, ' ').includes('Not this trip (0)'), `${tag}: Clothes opens on Camping packing list (3 of 3), Not this trip folded`);

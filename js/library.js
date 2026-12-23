@@ -37,8 +37,8 @@ function quickAddTabs(mode) {
   return `<div class="library-tabs" role="tablist">${[['task', 'Task'], ['pack', 'Packing list']].map(([k, t]) => `<button type="button" class="library-tab" role="tab" data-mode="${k}" aria-selected="${mode === k}">${t}</button>`).join('')}</div>`;
 }
 function repeatSwitch(on) { return `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="repeat"${on ? ' checked' : ''}><span>Repeats</span></label>`; }
-function searchLine(action, value) {
-  return `<div class="search-line"><input type="search" class="field-input tl-search" data-action-input="${action}" placeholder="Search tasks" aria-label="Search tasks" value="${escapeHtml(value)}">
+function searchLine(action, value, hint = 'Search tasks') {
+  return `<div class="search-line"><input type="search" class="field-input tl-search" data-action-input="${action}" placeholder="${escapeHtml(hint)}" aria-label="${escapeHtml(hint)}" autocomplete="off" value="${escapeHtml(value)}">
     <button type="button" class="iconbtn search-clear" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 }
 // Keeps the box focused on press, so the X isn't hidden (by the blur) before the tap lands.

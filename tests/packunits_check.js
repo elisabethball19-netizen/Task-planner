@@ -43,6 +43,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok((await sx()).p1 === 0 && (await p.locator('.undo-toast').last().innerText()).includes('Socks for Elisabeth · 0 of 3'), "reset puts Elisabeth's socks to 0, the toast names her");
   await p.click('#undo'); await p.waitForTimeout(100);
   ok((await sx()).p1 === 2, 'Undo brings back 2');
+  await p.locator('.trip-units').nth(1).locator('.trip-row', { hasText: 'Elisabeth' }).click(); await p.waitForTimeout(100);
+  ok((await sx()).p1 === 3 && await p.locator('.trip-units').nth(1).locator('.trip-row-line', { hasText: 'Elisabeth' }).count() === 0 && await p.locator('.trip-units').nth(1).locator('[data-trip-reset]').count() === 0, 'a full row (3 of 3) has no reset icon (her note 11:38 PM: the tick box empties it)');
   await boots.locator('[data-trip-reset]').click(); await p.waitForTimeout(100);
   ok(Object.values(await p.evaluate(() => appData.events.find(e => e.id === 'tI').packing['2026-12-21'].items.find(x => x.id === 'xb').gotBy)).every(v => v === 0) && (await boots.locator('.restock-name').innerText()).includes('(0 of 3)') && await boots.locator('[data-trip-reset]').count() === 0, 'reset on the Boots row empties every bag and the icon goes');
   ok(await p.locator('.trip-units').count() === 2, 'the person rows stay open after a reset');
