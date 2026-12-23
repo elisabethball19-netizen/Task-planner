@@ -873,3 +873,16 @@ body.trip-selecting .quick-add-fab{display:none}
 .days-task-open .task-note{padding-left:32px}
 .backup-copy{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.45;color:#34383c}
 .settings-panel .backup-line{margin:10px 0 0}
+
+/* Today (her go 2026-12-23): everything after today folds into one Coming up row; its days show as the usual cards under it. */
+.coming-up>summary{list-style:none;cursor:pointer}
+.coming-up>summary::-webkit-details-marker{display:none}
+.coming-up>summary .days-name{flex:none}
+.coming-up[open]>summary .days-summary{visibility:hidden}
+.coming-up[open]>summary .days-chev{transform:rotate(180deg)}
+/* 'Spread these out' sits by the Planned tasks heading; the How often suggestion uses the running-low question's look. */
+.days-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
+.days-group-head .days-group-label{padding-top:0}
+.rhythm-ask{padding:10px 12px 12px}
+/* Who does it: a small green name after the task (UI rule 20). */
+.who-note{font-size:calc(12px * var(--text-factor,1));color:var(--nav-current);white-space:nowrap}

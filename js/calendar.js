@@ -240,7 +240,8 @@ function easeBusyDays(data, today) {
   const live = week.entries.filter(e => !e.done && !e.skipped && entryTask(data, e));
   const load = Array(7).fill(0);
   days.forEach(d => { const b = busyMinutesOn(data, dateOf(d)); load[d] = b === Infinity ? 1e9 : b; });
-  live.forEach(e => { load[e.day] += entryMinutes(data, e); });
+  const own = e => !taskHelper(data, entryTask(data, e));   // someone else's tasks take none of her time and stay put
+  live.filter(own).forEach(e => { load[e.day] += entryMinutes(data, e); });
   let moved = 0;
   const companyKeep = new Set(prepListFor(data, 'company').keep);
   for (const d of days) {
@@ -248,7 +249,7 @@ function easeBusyDays(data, today) {
     // Away: tasks that can't move to another day this week are left for next time (Not this week, undoable).
     if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime) return; e.skipped = true; touch(e); moved++; });
     const company = !!rangeOn(data, dateOf(d), 'company');
-    const movable = live.filter(e => e.day === d && !e.skipped && !e.oneTime && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
+    const movable = live.filter(e => own(e) && e.day === d && !e.skipped && !e.oneTime && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     for (const e of movable) {
       const m = entryMinutes(data, e);

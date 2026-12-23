@@ -30,11 +30,11 @@ function doneBox(key, done, name) {
 
 function entryLine(entry) {
   const key = `e:${entry.id}`, task = entryTask(appData, entry), isOpen = openEntry === key;
-  const name = entryName(appData, entry), safe = escapeHtml(name);
+  const name = entryName(appData, entry), safe = escapeHtml(name), who = helperName(appData, task);
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     <div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-      ${displaySetting('showMinutes') ? `<span class="plan-task-group">${entryMinutes(appData, entry)} min</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
+      ${displaySetting('showMinutes') ? `<span class="plan-task-group">${entryMinutes(appData, entry)} min${who ? ` · ${escapeHtml(who)}` : ''}</span>` : who ? `<span class="plan-task-group">${escapeHtml(who)}</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
   if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
@@ -96,7 +96,7 @@ function renderWeek(main) {
     <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + bar + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  main.innerHTML = head + bar + rhythmAskHtml() + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
   dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove();
 }
 /* Her ask 2026-12-19: the Every day tasks listed under the week, like the Other meals card at the bottom of
@@ -127,7 +127,7 @@ function todayRow(item, day) {
   // The whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
   // planned tasks keep a small chevron on the right for Done earlier / Reschedule / Not this week.
   let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="days-task-hit">${doneBox(key, done, name)}`;
-  html += `<span class="days-task-name">${safe}</span>${minutes == null || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
+  html += `<span class="days-task-name">${safe}${item.who ? ` <span class="who-note">${escapeHtml(item.who)}</span>` : ''}</span>${minutes == null || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
   // O6: the trip's Pack task opens its packing list (the Today app has no packing list, so it keeps the space).
   const packBtn = item.pack && typeof openPackingList === 'function' ? `<button type="button" class="iconbtn days-task-more" data-action="open-packing" data-event-id="${item.pack.eventId}" data-start="${item.pack.start}" title="Packing list" aria-label="Packing list for ${safe}">${icon('suitcase')}</button>` : '';
   // A row with no button keeps the button's space only when it shows minutes, so those line up with the rows above;
@@ -165,7 +165,8 @@ function calendarItems(date, today) {
     : { key: `r:${x.event.id}|${x.date}`, name: x.date < today ? `${x.event.name} (${eventDateText(x.date, today)})` : x.event.name, done: x.done, minutes: null, actions: false, planned: false });
 }
 // ask: D11's 'running low?' questions (ready HTML, js/restock.js), after the tasks and before Completed.
-function dayList(day, daily, planned, meal = [], calendar = [], ask = '') {
+// spread: the 'Spread these out' button, by the Planned tasks heading.
+function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread = '') {
   const hide = appStorage.read(HIDE_DONE_KEY, false), bottom = appData.settings.doneToBottom;
   const keep = list => list.filter(x => !(hide && x.done) && !(bottom && x.done));
   const groups = [['calendar', keep(calendar)], ['meal', keep(meal)], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...calendar, ...meal, ...daily, ...planned].filter(x => x.done) : []]]
@@ -173,13 +174,18 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '') {
   if (!groups.length && ask) return ask;
   if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length || meal.length || calendar.length ? 'All done' : 'Nothing planned'}</span></div>`;
   const labels = { calendar: 'Calendar', daily: 'Daily tasks', meal: 'Meal prep', planned: 'Planned tasks', done: 'Completed tasks' };
-  const parts = groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => todayRow(x, day)).join('')}</div>`);
+  const parts = groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}">${kind === 'planned' && spread ? `<div class="days-group-head"><p class="days-group-label">${labels[kind]}</p>${spread}</div>` : `<p class="days-group-label">${labels[kind]}</p>`}${list.map(x => todayRow(x, day)).join('')}</div>`);
   if (ask) parts.splice(groups[groups.length - 1][0] === 'done' ? parts.length - 1 : parts.length, 0, ask);
   return parts.join('');
 }
 function plannedItems(day) {
-  return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true, notes: entryTask(appData, e).notes }));
+  return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true, notes: entryTask(appData, e).notes, who: helperName(appData, entryTask(appData, e)) }));
 }
+// Every day tasks as rows, for Today here and in the Today app.
+function everyDayItems(today) {
+  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
+}
+let comingUpOpen = false;   // Today's Coming up row (closed each time the app opens)
 function renderToday(main) {
   refreshWeek();
   const hidden = appStorage.read(HIDE_DONE_KEY, false);
@@ -189,21 +195,22 @@ function renderToday(main) {
   if (needsWelcome()) { main.innerHTML = head + `<p class="view-subtitle">${escapeHtml(todayHeading())}</p>` + welcomeCard(); return; }
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }
   const today = todayString(), todayIdx = todayIndex(today);
-  const everyDay = everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, planned: false, mealPrep: isMealPrepTask(t) }));
+  const everyDay = everyDayItems(today);
   const dailyItems = everyDay.filter(x => !x.mealPrep), prepItems = everyDay.filter(x => x.mealPrep);
-  // O10: always 7 days, rolling (her ask 2026-12-18, like Meal Rotation's Menu): Today and Tomorrow open,
-  // the next five closed. Days in next week show the preview plan (js/plan.js previewNextWeek).
+  // O10: always 7 days, rolling (her ask 2026-12-18, like Meal Rotation's Menu). Since 2026-12-23 (her go: Today is only about
+  // today) everything after today folds into one Coming up row; inside it Tomorrow is open and the next five closed. Days in next week show the preview plan (js/plan.js previewNextWeek).
   let preview;
   const handoff = readMealHandoff(), ticks = readMealTicks(), meals = date => mealItems(today, date, handoff, ticks);
   const itemsFor = date => {
     const day = daysBetween(appData.week.weekStart, date);
     if (day <= 6) return plannedItems(day);
     preview = preview === undefined ? previewNextWeek(appData, today) : preview;
-    return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true }));
+    return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true, who: helperName(appData, entryTask(appData, e)) }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
-  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today))}</section>`;
-  const tomorrow = addDays(today, 1);
+  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
+  const tomorrow = addDays(today, 1), soon = [...calendarItems(tomorrow, today), ...meals(tomorrow), ...itemsFor(tomorrow)].filter(x => !(hidden && x.done)).map(x => x.name).join(' · ');
+  html += `<details class="coming-up"${comingUpOpen ? ' open' : ''}><summary class="days-card days-head"><span class="days-name">Coming up</span><span class="days-summary">${escapeHtml(`Tomorrow: ${soon || 'nothing planned'}`)}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>`;
   html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow), meals(tomorrow), calendarItems(tomorrow, today))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);
   html += '<p class="days-label">Next five days</p>';
@@ -213,7 +220,9 @@ function renderToday(main) {
     const isOpen = open.has(date), day = daysBetween(appData.week.weekStart, date);
     html += `<details class="days-card days-collapsible" data-day="${day}" data-date="${date}"${isOpen ? ' open' : ''}><summary class="days-head">${dayChip(date)}<span class="days-summary">${escapeHtml(names || 'Nothing planned')}</span><span class="days-name days-open-name">${WEEKDAYS[weekdayOf(date)]}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>${dayList(day, [], items, mealList, cal)}</details>`;
   }
+  html += '</details>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
+  const coming = main.querySelector('.coming-up'); coming.addEventListener('toggle', () => { comingUpOpen = coming.open; });
   main.querySelectorAll('.days-collapsible').forEach(card => card.addEventListener('toggle', () => {
     const s = readSet(OPEN_DAYS_KEY); card.open ? s.add(card.dataset.date) : s.delete(card.dataset.date); writeSet(OPEN_DAYS_KEY, s);
   }));
@@ -223,7 +232,7 @@ function renderToday(main) {
 // Marks a task or step done today; returns the done-log id. Used inside commitChange.
 function markDone(d, taskId, partId, everyDay, today) {
   const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
-  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone });
+  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}) });
   // A backdated done never makes the last-done date older.
   if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
   d.doneLog.push(log); trimDoneLog(d);   // js/restock.js
@@ -284,9 +293,26 @@ function entryMove(id) {
     // Tasks strictly linked to this one move with it, keeping their gap in days (O9).
     if (day !== entry.day) commitChange('Move task', d => {
       linkedEntries(d.week, id).forEach(e => touch(Object.assign(e, { day: Math.max(0, Math.min(6, day + e.day - entry.day)) })));
-      touch(Object.assign(findEntry(d, id), { day }));
+      touch(Object.assign(findEntry(d, id), { day, carried: false }));
     });
   } });
+}
+function spreadOut() {
+  const today = todayString(); let moved = 0; openEntry = null;
+  if (commitChange('Spread out', d => { moved = spreadToday(d, today); })) showUndoToast(`${moved === 1 ? '1 task' : `${moved} tasks`} moved to the next few days`);
+}
+// The 'How often' suggestion (js/plan.js rhythmSuggestion), one at a time, above This Week's cards.
+function rhythmAskHtml() {
+  const s = rhythmSuggestion(appData, todayString()); if (!s) return '';
+  const often = t => rhythmText(t).replace(/^E/, 'e');
+  return `<section class="days-card rhythm-ask" data-rhythm-task="${s.task.id}" aria-label="How often suggestion"><p class="restock-ask-name">${escapeHtml(s.task.name)}: ${often(s.next)}?</p>
+    <p class="restock-ask-why">That’s about how often you do it. It’s set to ${often(s.task)}.</p>
+    <div class="restock-ask-actions"><button type="button" class="week-nudge" data-action="rhythm-yes">Change it</button><button type="button" class="week-nudge" data-action="rhythm-no">Keep ${often(s.task)}</button></div></section>`;
+}
+function answerRhythm(taskId, change) {
+  const today = todayString(), s = rhythmSuggestion(appData, today); if (!s || s.task.id !== taskId) { renderView(); return; }
+  if (commitChange(change ? 'Change how often' : 'Keep how often', d => { touch(Object.assign(d.tasks.find(t => t.id === taskId), change ? s.next : {}, { rhythmSince: today })); }))
+    showUndoToast(change ? `${s.task.name}: ${rhythmText(s.next).replace(/^E/, 'e')}` : `${s.task.name}: kept as it is`);
 }
 function setNudge(value) {
   const nudge = appData.week.nudge === value ? null : value, today = todayString(); openEntry = null;
@@ -447,6 +473,8 @@ function handleWeekClick(event) {
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;
     case 'replan': replan(); break;
+    case 'spread': spreadOut(); break;
+    case 'rhythm-yes': case 'rhythm-no': answerRhythm(button.closest('[data-rhythm-task]').dataset.rhythmTask, action === 'rhythm-yes'); break;
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;
     case 'plan-ahead': openPlanAhead(); break;
     case 'edit-daily': { const t = findTask(button.dataset.taskId); if (t) openTaskDialog(t); break; }

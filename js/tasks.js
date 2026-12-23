@@ -9,6 +9,8 @@
      months ([] = all year, else 1-12),
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
      days (0 = Monday ... 6 = Sunday; 'turn' and 'always': days it may go on, missing or [] = any day; 'pinned': its days),
+     who (a person's id from Settings > People when someone else does it: planned, but never on her weekly time; missing = her),
+     rhythmSince ('YYYY-MM-DD': 'How often' suggestions only look at times done from this day on; set when she answers one or changes the rhythm),
      notes (her own note, like the filter size; missing = none),
      dueDate (one-time tasks from Quick add: 'YYYY-MM-DD' to plan it on, or null), paused (true = in Paused),
      link (O9, her design 2026-12-19; missing = none): { taskId, roughly, days, before }: goes `days` days after (or
@@ -52,6 +54,10 @@ function isWeeklyGroup(group) { return !!group && group.weekly !== false; }
 // A repeating task has a rhythm; repeats false = one-time (like packing for a trip).
 function isRepeating(task) { return !!task && task.repeats !== false; }
 function taskTags(data, task) { return (task.tags || []).map(id => data.groups.find(g => g.id === id)).filter(Boolean); }
+// Who does a task when it isn't her (her go 2026-12-23): the person's record, or null for her own tasks. The person
+// marked 'This is me' counts as her, and so does someone deleted from People.
+function taskHelper(data, task) { const p = task?.who && (data.people || []).find(x => x.id === task.who); return p && !p.me ? p : null; }
+function helperName(data, task) { return taskHelper(data, task)?.name || ''; }
 function tagKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
 // Tag names to ids, making a tag for each new name (inside a commitChange draft).
 function tagIdsFor(draft, names) {

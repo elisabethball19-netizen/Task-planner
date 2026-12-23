@@ -305,6 +305,18 @@ function dayCircles(attr, picked) {
   return `<div class="day-circles">${SHORT_DAYS.map((d, i) => `<button type="button" class="day-circle day-circle-${i}" data-${attr}="${i}" aria-label="${WEEKDAYS[i]}" aria-pressed="${picked.includes(i)}">${d}</button>`).join('')}</div>`;
 }
 
+// Who does it (her go 2026-12-23): Me, or someone from Settings > People ('' = her). The one marked 'This is me' isn't listed twice.
+function doerValue(id) { return taskHelper(appData, { who: id }) ? id : ''; }
+function doerText(id) { return helperName(appData, { who: id }) || 'Me'; }
+function doerChoices() { return [{ value: '', label: 'Me' }, ...peopleList(appData).filter(p => !p.me).map(p => ({ value: p.id, label: p.name }))]; }
+function pickDoer(picker, after) {
+  const set = id => { picker.dataset.value = id; picker.querySelector('.field-picker-text').textContent = doerText(id); picker.setAttribute('aria-label', `Who does it?: ${doerText(id)}`); after(); };
+  openChoiceDialog({ title: 'Who does it?', choices: [...doerChoices(), { value: '+', label: 'Add a person…' }], value: picker.dataset.value, onPick: id => {
+    if (id !== '+') { set(id); return; }
+    const had = new Set(peopleList(appData).map(p => p.id));
+    afterDialogClosed(() => openPersonDialog(null, () => { const p = peopleList(appData).find(x => !had.has(x.id)); if (p) set(doerValue(p.id)); }));
+  } });
+}
 // quick: opened from Quick add's Repeats switch (her notes 2026-12-20): same title, tabs and switch on top, so it feels like one
 // window; the switch back off, or the Packing list tab, returns to Quick add with the name and minutes carried over.
 function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) {
@@ -334,6 +346,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <details class="more-options" data-more><summary><span class="field-label">More options</span><span class="more-options-set" data-more-set></span>${icon('chevronDown').replace('<svg', '<svg class="more-options-chev"')}</summary>
         <div class="more-options-body">
         <label class="field"><span class="field-label">Notes</span><textarea class="field-input field-notes" data-field="notes" rows="2" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(draft.notes || '')}</textarea></label>
+        <div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', doerValue(draft.who), doerText(draft.who), 'Who does it?')}<p class="field-hint" data-who-hint>Someone else’s tasks don’t use up your weekly time.</p></div>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
@@ -391,7 +404,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // What is set inside More options, said on its closed row so nothing hides there (her go 2026-12-23).
       const moreSummary = weekly => {
         const m = months(), leader = weekly && mode() === 'turn' && linkDraft && findTask(linkDraft.taskId), n = draft.parts.length;
-        return [body.querySelector('[data-field=notes]').value.trim() && 'Notes', weekly && m.length < 12 && (monthsText(m) || 'No months'), leader && capitalize(linkText(linkDraft, leader.name)),
+        const who = body.querySelector('[data-field=who]').dataset.value;
+        return [who && doerText(who), body.querySelector('[data-field=notes]').value.trim() && 'Notes', weekly && m.length < 12 && (monthsText(m) || 'No months'), leader && capitalize(linkText(linkDraft, leader.name)),
           n && (n === 1 ? '1 step' : `${n} steps`), tagNames.join(', ')].filter(Boolean).join(' · ');
       };
       const renderParts = () => {
@@ -429,6 +443,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           return;
         }
         const picker = event.target.closest('.field-picker');
+        if (picker?.dataset.field === 'who') { pickDoer(picker, refresh); return; }
         if (picker) {
           const spec = pickers[picker.dataset.field], choices = spec.choices();
           openChoiceDialog({ title: spec.title, choices, value: picker.dataset.value, onPick: value => {
@@ -458,6 +473,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       more.querySelector('summary').addEventListener('click', () => { const h = panelEl.offsetHeight; panelEl.style.minHeight = `min(${h}px, 100%)`; body.style.flex = '1 1 auto'; });
       more.addEventListener('toggle', () => { if (more.open) more.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-tags-hint]'), 'task-tags');
+      dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-who-hint]'), 'task-who');
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-steps-hint]'), 'task-steps');
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
       readForm = () => {
@@ -471,6 +487,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
         const m = months(); draft.months = m.length === 12 ? [] : m;
         const notes = body.querySelector('[data-field=notes]').value.trim(); if (notes) draft.notes = notes; else delete draft.notes;
+        const who = body.querySelector('[data-field=who]').dataset.value; if (who) draft.who = who; else delete draft.who;
         delete draft.link;
         if (weeklyGroup && m0 === 'turn') {
           if (linkDraft && findTask(linkDraft.taskId)) draft.link = { ...linkDraft };
@@ -505,6 +522,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const old = new Map(task.parts.map(p => [p.id, JSON.stringify(p)]));
         draft.parts.forEach(p => { if (old.get(p.id) !== JSON.stringify(p)) touch(p); });
         if (JSON.stringify(draft) === before) return true;
+        if (draft.every !== task.every || draft.unit !== task.unit) draft.rhythmSince = todayString();   // her own choice: suggestions start counting over
         return commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = withTags(d); });
       }
       if (!commitChange('Add task', d => { d.tasks.push(withTags(d)); d.settings.setupDone = true; })) return false;

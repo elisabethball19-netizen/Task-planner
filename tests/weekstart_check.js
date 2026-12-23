@@ -84,8 +84,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok((await p.locator('.day-cards .plan-date strong').first().textContent()) === 'SUN', `${T}: the setting survives a reload`);
     await p.click('#bottomNav [data-view=today]');
     // O10: Today rolls 7 days (Wed 16 .. Tue 22) whatever the week start; Sun 20 on are next week's preview.
+    await p.locator('.coming-up').evaluate(d => { d.open = true; }); await p.waitForTimeout(60);
     const chips = await p.locator('.days-card .days-chip b').allTextContents();
-    ok(chips.join(',') === '16,17,18,19,20,21,22' && await p.locator('.days-collapsible').count() === 5, `${T}: Today shows 7 rolling days, Today and Tomorrow open, 5 closed (${chips})`);
+    ok(chips.join(',') === '16,17,18,19,20,21,22' && await p.locator('.days-collapsible').count() === 5, `${T}: Today shows 7 rolling days, Coming up holds Tomorrow open and 5 closed (${chips})`);
     ok((await p.locator('.days-label').allTextContents()).join('|') === 'Next five days|Next week (not planned yet)', `${T}: next week's days are labelled as not planned yet`);
     const prevNames = await p.locator('.days-collapsible[data-date="2026-12-21"] .days-task-name').allTextContents();
     const pv = await p.evaluate(() => { const w = previewNextWeek(appData, todayString()); return { start: w.weekStart, n: w.entries.length, saved: appData.week.weekStart }; });
@@ -108,6 +109,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.screenshot({ path: `${shots}/${T}-o10-today-360.png`, fullPage: true });
     // Last day of the week: tomorrow is already next week
     await p.clock.setFixedTime(new Date('2026-12-19T10:00:00')); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});
+    await p.locator('.coming-up').evaluate(d => { d.open = true; }); 
     const labels2 = await p.locator('.days-label').allTextContents();
     ok(labels2[0] === 'Next week (not planned yet)' && await p.locator('.days-open').count() === 2 && await p.locator('.days-collapsible').count() === 5, `${T}: on the week's last day Tomorrow is next week's preview (${labels2})`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);

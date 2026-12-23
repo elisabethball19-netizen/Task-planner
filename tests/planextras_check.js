@@ -1,0 +1,142 @@
+/* Logic checks for the 2026-12-23 planning extras: Coming up on Today, Spread these out, How often suggestions and
+   Who does it. Plain functions first, then both pages at 360px. Run from the repo root: node tests/planextras_check.js */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room, including the very top one';
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  { // ---------- plain functions
+    const p = await (await browser.newContext()).newPage(); await p.clock.setFixedTime(new Date('2026-12-16T09:00:00')); await p.goto(`${base}/index.html`);
+    const r = await p.evaluate(() => {
+      const out = {}, T = (name, f = {}) => makeTask({ name, minutes: 20, lastDone: '2026-12-01', ...f });
+      const mk = (tasks, extra = {}) => ({ ...emptyData(), tasks, ...extra });
+      const log = (t, dates) => dates.map((date, i) => ({ id: newId(), taskId: t.id, partId: null, date, minutes: 10, everyDay: false, changedAt: i + 1 }));
+      const back = gaps => { let d = '2026-12-15'; const o = [d]; for (const g of [...gaps].reverse()) o.unshift(d = addDays(d, -g)); return o; };
+      const sug = (f, gaps, today = '2026-12-16', since = undefined) => { const t = T('Mop', { every: 2, unit: 'week', ...f, ...(since ? { rhythmSince: since } : {}) }), d = mk([t]); d.doneLog = log(t, back(gaps)); const s = rhythmSuggestion(d, today); return s ? rhythmText(s.next) : '-'; };
+      out.sug = { late: sug({}, [21, 22, 20]), few: sug({}, [21, 22]), onTime: sug({}, [14, 15, 13, 16]), trip: sug({}, [14, 40, 14, 15]), soon: sug({ every: 1, unit: 'month' }, [14, 13, 15]), mixed: sug({}, [7, 30, 21, 9, 28]), old: sug({}, [21, 22, 20], '2027-03-16'),
+        months: sug({ months: [4, 5] }, [21, 22, 20]), set: sug({ kind: 'pinned', days: [1] }, [21, 22, 20]), paused: sug({ paused: true }, [21, 22, 20]), once: sug({ repeats: false }, [21, 22, 20]), since: sug({}, [21, 22, 20], '2026-12-16', '2026-12-10'), monthly: sug({}, [31, 30, 29]), ten: sug({ every: 1, unit: 'week' }, [10, 11, 10]), sameDay: sug({}, [0, 0, 21, 0]) };
+      out.neat = [2, 3, 5, 7, 10, 14, 21, 25, 30, 61, 183, 365, 730].map(d => rhythmText(neatRhythm(d))).join('|');
+      // ---- who
+      const sam = { id: 'sam', name: 'Sam', changedAt: 1 }, me = { id: 'me', name: 'Lee', me: true, changedAt: 1 };
+      const mine = Array.from({ length: 8 }, (_, i) => T('Mine ' + i, { minutes: 30 })), his = Array.from({ length: 5 }, (_, i) => T('His ' + i, { minutes: 60, who: 'sam' }));
+      const only = mk(mine, { people: [sam, me] }), both = mk([...his, ...mine], { people: [sam, me] });
+      const a = makeWeekPlan(only, '2026-12-14'), b = makeWeekPlan(both, '2026-12-14');
+      const cnt = (d, w, x) => w.entries.filter(e => entryName(d, e).startsWith(x)).length;
+      out.who = { mineAlone: cnt(only, a, 'Mine'), mineWith: cnt(both, b, 'Mine'), his: cnt(both, b, 'His'), hisDays: new Set(b.entries.filter(e => entryName(both, e).startsWith('His')).map(e => e.day)).size, planned: plannedMinutes({ ...both, week: b }), plannedAlone: plannedMinutes({ ...only, week: a }) };
+      out.pocket = pocketOptions({ ...both, week: b }, '2026-12-14', 60).flat().every(x => !both.tasks.find(t => t.id === x.taskId).who);
+      const pinned = Array.from({ length: 5 }, (_, i) => T('P' + i, { minutes: 60, kind: 'pinned', days: [i] })), over = mk([...pinned, his[0]], { people: [sam] });
+      out.over = cnt(over, makeWeekPlan(over, '2026-12-14'), 'His');
+      const hist = mk([T('x')], { people: [sam] }); hist.doneLog = [7, 14, 21, 28].map(k => ({ id: 'l' + k, taskId: 'q', date: addDays('2026-12-14', -k), minutes: 300, everyDay: false, who: 'sam', changedAt: 1 }));
+      out.budget = learnedBudget(hist, '2026-12-14');
+      out.meIsHer = [taskHelper(both, { who: 'me' }), taskHelper(both, { who: 'gone' }), taskHelper(both, {})].every(x => x === null) && taskHelper(both, { who: 'sam' }).name === 'Sam';
+      const d5 = mk([T('a', { who: 'sam' })], { people: [sam] }); markDone(d5, d5.tasks[0].id, null, false, '2026-12-16'); out.logWho = d5.doneLog[0].who;
+      // ---- spread: Wed 16; missed set-day / one-time tasks
+      const pile = (n, today, more = [], o = {}) => { const ts = Array.from({ length: n }, (_, i) => T('Missed ' + i, { kind: 'pinned', days: [0], minutes: 20 + i })); const d = mk([...ts, ...more], o); const ws = weekStartOf(today);
+        d.week = { id: 'w', weekStart: ws, startDay: 0, budget: 120, nudge: null, changedAt: 1, entries: [...ts.map(t => newEntry({ taskId: t.id, day: daysBetween(ws, today) - 1 })), ...more.map(t => newEntry({ taskId: t.id, day: daysBetween(ws, today) }))] }; rollForward(d, d.week, today); return d; };
+      const d1 = pile(5, '2026-12-16', [T('Today own', { minutes: 15 })]);
+      out.can = canSpread(d1, '2026-12-16'); out.moved = spreadToday(d1, '2026-12-16');
+      out.days = d1.week.entries.map(e => e.day).sort().join(''); out.own = d1.week.entries.find(e => entryName(d1, e) === 'Today own').day; out.again = canSpread(d1, '2026-12-16');
+      out.two = canSpread(pile(2, '2026-12-16'), '2026-12-16'); out.oneMissed = canSpread(pile(1, '2026-12-16', [T('q'), T('r'), T('s')]), '2026-12-16');
+      const trip = { id: 'tr', kind: 'trip', name: 'Lake', date: '2026-12-17', endDate: '2026-12-18', repeat: 'none', changedAt: 1 };
+      const d2 = pile(5, '2026-12-16', [], { events: [trip] }); spreadToday(d2, '2026-12-16'); out.trip = [...new Set(d2.week.entries.map(e => e.day))].sort().join('');
+      const d3 = pile(4, '2026-12-16', [], { settings: { dayKinds: { dates: { '2026-12-17': 'off' } } } }); spreadToday(d3, '2026-12-16'); out.off = d3.week.entries.some(e => e.day === 3);
+      // Sunday: the other days are in next week
+      const d4 = pile(5, '2026-12-20'); out.sunMoved = spreadToday(d4, '2026-12-20'); const away = d4.week.entries.filter(e => e.moveTo); out.sunSet = away.length > 0 && away.every(e => e.skipped && e.moveTo > '2026-12-20' && e.moveTo <= '2026-12-23');
+      out.preview = away.every(e => previewNextWeek(d4, '2026-12-20').entries.some(x => x.taskId === e.taskId && x.day === daysBetween('2026-12-21', e.moveTo)));
+      const gone = away[0].taskId; markDone(d4, gone, null, false, '2026-12-20'); const kept = away.slice(1).map(e => [e.taskId, daysBetween('2026-12-21', e.moveTo)]);
+      ensureWeek(d4, '2026-12-21'); out.landed = kept.every(([id, day]) => d4.week.entries.some(e => e.taskId === id && e.day === day && !e.skipped && !e.moveTo));
+      const c = d4.week.entries.map(e => `${e.taskId}:${e.day}`); out.noTwins = new Set(c).size === c.length;
+      const d6 = pile(5, '2026-12-20'); spreadToday(d6, '2026-12-20'); const w6 = d6.week.entries.filter(e => e.moveTo).map(e => e.taskId); ensureWeek(d6, '2026-12-25'); out.late = w6.every(id => d6.week.entries.some(e => e.taskId === id && !e.skipped && e.day === 4));
+      const d7 = pile(5, '2026-12-19', [], { settings: {} }); spreadToday(d7, '2026-12-19'); const w7 = d7.week.entries.filter(e => e.moveTo).length; d7.settings.weekStartDay = 5; changeWeekStart(d7, '2026-12-19'); out.weekStart = `${w7 > 0}:${d7.week.entries.filter(e => e.moveTo).length}:${new Set(d7.week.entries.filter(e => !e.skipped && !e.done).map(e => e.taskId)).size}`;
+      const linkMain = T('Main', { kind: 'pinned', days: [0], minutes: 60 }), follow = T('Follow', { link: { taskId: linkMain.id, roughly: false, days: 0, before: false } }); const d8 = pile(3, '2026-12-16', [linkMain, follow]); const em = d8.week.entries.find(e => e.taskId === linkMain.id), ef = d8.week.entries.find(e => e.taskId === follow.id); em.carried = true; ef.carried = true; ef.linkedTo = em.id; spreadToday(d8, '2026-12-16'); out.link = em.day === ef.day;
+      return out;
+    });
+    const s = r.sug;
+    ok(s.late === 'Every 3 weeks' && s.soon === 'Every 2 weeks' && s.monthly === 'Every month' && s.ten === 'Every 10 days', `suggests what she really does (${s.late}, ${s.soon}, ${s.monthly}, ${s.ten})`);
+    ok([s.few, s.onTime, s.trip, s.mixed, s.old, s.months, s.set, s.paused, s.once, s.since, s.sameDay].every(x => x === '-'), `says nothing with few times, on time, one long gap, no pattern, an old habit, months, set days, paused, one-time or just answered (${JSON.stringify(s)})`);
+    ok(r.neat === 'Every 2 days|Every 3 days|Every 5 days|Every week|Every 10 days|Every 2 weeks|Every 3 weeks|Every 4 weeks|Every month|Every 2 months|Every 6 months|Every year|Every 2 years', `gaps read as plain rhythms (${r.neat})`);
+    ok(r.who.his === 5 && r.who.mineWith === r.who.mineAlone && r.who.planned === r.who.plannedAlone && r.who.hisDays === 5, `someone else's tasks are planned, spread out, and take none of her time (${JSON.stringify(r.who)})`);
+    ok(r.over === 1, 'a full week of hers still plans theirs'); ok(r.pocket, 'I have a few minutes never offers theirs'); ok(r.budget === 120 && r.logWho === 'sam', `their finished minutes don't teach the app her time (${r.budget})`);
+    ok(r.meIsHer, "her own card, a deleted person and nobody all count as her");
+    ok(r.can && r.moved >= 3 && /^2+3+4+5+$/.test(r.days) && r.own === 2 && !r.again, `Spread moves missed tasks over today and three days, once (${r.days}, ${r.moved} moved)`);
+    ok(!r.two && !r.oneMissed, 'not offered for a short list or one missed task'); ok(r.trip === '25' && !r.off, `never onto a trip day or a day off (${r.trip})`);
+    ok(r.sunMoved > 0 && r.sunSet && r.preview && r.landed && r.noTwins, `at the week's end they land on their days next week, not twice, not when done meanwhile (${[r.sunMoved, r.sunSet, r.preview, r.landed, r.noTwins]})`);
+    ok(r.late, 'opened days late, they wait on today'); ok(r.weekStart === 'true:0:5', `changing the week start keeps them (${r.weekStart})`); ok(r.link, 'a strictly linked task moves with its main task');
+    await p.close();
+  }
+  await Promise.all(['index.html', 'test.html'].map(async page => {
+    const T = page.replace('.html', '');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));
+    await p.goto(`${base}/${page}`); await p.click('[data-action=starter]'); await p.waitForTimeout(80);
+    const top = () => p.locator('.form-dialog').last(), box = sel => top().locator(sel);
+    const save = async () => { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150); };
+    const edit = name => p.evaluate(n => { openTaskDialog(appData.tasks.find(t => t.name === n)); document.querySelector('details[data-more]').open = true; }, name);
+    const task = name => p.evaluate(n => appData.tasks.find(t => t.name === n), name);
+    // ---- Coming up
+    await p.click('[data-view=today]');
+    ok(await p.locator('.days-card:visible').count() === 2 && (await p.locator('.coming-up>summary').innerText()).startsWith('Coming up') && await p.locator('.coming-up>summary .days-summary').textContent().then(x => x.startsWith('Tomorrow: ')), `${T}: Today is one card and a closed Coming up row (${(await p.locator('.coming-up>summary .days-summary').textContent())})`);
+    await p.screenshot({ path: `${shots}/${T}-today-closed-360.png` });
+    await p.click('.coming-up>summary'); await p.waitForTimeout(80);
+    ok(await p.locator('.days-card:visible').count() === 8, `${T}: it opens to tomorrow and the next five days`);
+    await p.click('.coming-up .days-task-hit >> nth=0'); await p.waitForTimeout(100);
+    ok(await p.locator('.coming-up').evaluate(d => d.open), `${T}: ticking something in it keeps it open`);
+    await p.screenshot({ path: `${shots}/${T}-today-open-360.png`, fullPage: true });
+    await p.click('#undo'); await p.reload(); ok(!(await p.locator('.coming-up').evaluate(d => d.open)), `${T}: closed again the next time the app opens`);
+    // ---- Who does it
+    await edit('Vacuum the main floor');
+    ok((await box('[data-field=who]').innerText()).trim() === 'Me', `${T}: Who does it starts at Me`);
+    await box('[data-field=who]').click(); await box('text=Add a person…').click(); await save(); await p.waitForTimeout(100);
+    await box('[data-field=name]').fill('Bartholomew-Alexander'); await save();
+    ok((await box('[data-field=who]').innerText()).trim() === 'Bartholomew-Alexander', `${T}: a new person can be added on the way and is picked`);
+    await p.screenshot({ path: `${shots}/${T}-who-editor-360.png` });
+    await save(); const pid = await p.evaluate(() => appData.people[0].id); ok((await task('Vacuum the main floor')).who === pid, `${T}: it saves by the person's id`);
+    await p.evaluate(l => commitChange('x', d => { d.tasks.find(t => t.name === 'Vacuum the main floor').name = l; d.week = makeWeekPlan(d, '2026-12-16'); d.week.entries.find(e => entryName(d, e) === l).day = 2; }), LONG);
+    await p.click('[data-view=today]');
+    ok(await p.locator('.days-planned .who-note').first().textContent() === 'Bartholomew-Alexander', `${T}: Today shows the name after the task`); await p.screenshot({ path: `${shots}/${T}-who-today-360.png` });
+    await p.click('[data-view=week]'); ok((await p.locator('.plan-task-group', { hasText: 'Bartholomew' }).count()) === 1, `${T}: This Week shows it by the minutes`); await p.screenshot({ path: `${shots}/${T}-who-week-360.png` });
+    await p.click('[data-view=tasks]'); await p.click('[data-tab=all]'); await p.click('[data-action=tl-filter]');
+    await box('[data-filter=who]', { hasText: 'x' }).last().click(); await box('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
+    ok(await p.locator('.tl-row').count() === 1 && (await p.locator('.tl-count').textContent()).includes('Bartholomew') && (await p.locator('.tl-meta').textContent()).startsWith('Bartholomew'), `${T}: All tasks filters by person`);
+    await p.screenshot({ path: `${shots}/${T}-who-filter-360.png` }); await p.click('[data-action=tl-filter]');
+    await p.locator('.tl-row', { hasText: 'Clean the oven' }).locator('.tl-check').check(); await p.click('[data-action=tl-batch-edit]'); await box('[data-field=who]').click(); await box('text=Bartholomew').click(); await save(); await save();
+    ok((await task('Clean the oven')).who === pid, `${T}: batch edit sets who`);
+    await p.evaluate(id => { openPersonDialog(findPerson(appData, id)); }, pid); await box('[data-field=me]').check(); await save();
+    ok(await p.evaluate(() => appData.tasks.every(t => !taskHelper(appData, t))), `${T}: 'This is me' makes that person's tasks hers`);
+    await p.click('#undo'); await p.evaluate(id => { openPersonDialog(findPerson(appData, id)); }, pid); await top().locator('.form-dialog-actions .iconbtn').nth(1).click(); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => appData.tasks.every(t => !('who' in t))), `${T}: deleting a person hands their tasks back`); await p.click('#undo');
+    // ---- Spread these out
+    await p.click('[data-action=tl-deselect-all]');
+    await p.evaluate(() => commitChange('x', d => { const k = ['Clean the fridge', 'Dust living areas', 'Tidy the entry', 'Change bed sheets', 'Wash pillows'].map(n => d.tasks.find(t => t.name === n)); k.forEach(t => Object.assign(t, { kind: 'pinned', days: [1], pinnedDay: 1, every: 1, unit: 'week' })); d.week.entries = k.map(t => newEntry({ taskId: t.id, day: 1 })); }));
+    await p.click('[data-view=today]'); await p.waitForTimeout(80);
+    ok(await p.locator('.spread-btn').count() === 1 && await p.locator('.days-open >> nth=0 >> .days-planned .days-task').count() === 5, `${T}: five missed tasks on Today bring up Spread these out`);
+    await p.screenshot({ path: `${shots}/${T}-spread-360.png` });
+    const was = await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day])));
+    await p.click('.spread-btn'); await p.waitForTimeout(80); const left = await p.evaluate(() => dayEntries(appData, 2).length);
+    ok(left >= 1 && left <= 2 && await p.locator('.spread-btn').count() === 0 && (await p.locator('.undo-toast').textContent()).includes('moved to the next few days'), `${T}: one tap leaves ${left} on today`);
+    await p.locator('.undo-toast button').click(); await p.waitForTimeout(80); ok(await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day]))) === was && await p.locator('.spread-btn').count() === 1, `${T}: Undo puts them back`);
+    // ---- How often
+    await p.evaluate(l => commitChange('x', d => { const t = d.tasks.find(x => x.name === l); t.unit = 'week'; t.every = 2; for (const date of ['2026-10-10', '2026-11-01', '2026-11-21', '2026-12-13']) d.doneLog.push(touch({ id: newId(), taskId: t.id, partId: null, date, minutes: 30, everyDay: false })); }), LONG);
+    await p.click('[data-view=week]'); ok((await p.locator('.rhythm-ask').innerText()).includes('every 3 weeks?') && (await p.locator('.rhythm-ask').innerText()).includes('set to every 2 weeks'), `${T}: This Week asks about how often`);
+    await p.screenshot({ path: `${shots}/${T}-rhythm-360.png` });
+    await p.click('[data-action=rhythm-no]'); await p.waitForTimeout(60); ok(await p.locator('.rhythm-ask').count() === 0 && (await task(LONG)).every === 2, `${T}: Keep leaves it and stops asking`);
+    await p.click('#undo'); await p.click('[data-action=rhythm-yes]'); await p.waitForTimeout(60); const t = await task(LONG); ok(t.every === 3 && t.unit === 'week' && t.rhythmSince === '2026-12-16' && await p.locator('.rhythm-ask').count() === 0, `${T}: Change it sets every 3 weeks`);
+    await p.click('#undo'); ok((await task(LONG)).every === 2 && await p.locator('.rhythm-ask').count() === 1, `${T}: Undo takes it back`);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: nothing pokes past the edge`);
+    ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }));
+  await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'All passed'); process.exit(failures ? 1 : 0);
+})();

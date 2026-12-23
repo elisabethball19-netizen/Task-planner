@@ -10,7 +10,7 @@ const TASK_LIST_SORTS = [['next', 'Up next'], ['last', 'Least recently done'], [
 const TASK_LIST_TIMES = [['any', 'Any time'], [10, '10 min or less'], [15, '15 min or less'], [30, '30 min or less'], [60, '1 hour or less']];
 const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Every day'], ['turn', 'Roughly'], ['pinned', 'Set days'], ['interval', 'Exact date'], ['oneTime', 'One-time']];
 const TASK_LIST_STATUS = [['active', 'Active'], ['paused', 'Paused'], ['all', 'Active and paused']];
-const TASK_LIST_DEFAULTS = { sort: 'next', group: 'all', time: 'any', kind: 'all', status: 'active' };
+const TASK_LIST_DEFAULTS = { sort: 'next', group: 'all', time: 'any', kind: 'all', status: 'active', who: 'all' };   // who: 'all', 'me' or a person's id
 
 function taskKindKey(data, task) { return !isRepeating(task) ? 'oneTime' : task.kind; }
 // How due a task is for "Up next": Every day tasks not done today count as due; one-time tasks go last.
@@ -29,7 +29,8 @@ function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
     && (v.status === 'all' || (v.status === 'paused') === !!t.paused)
     && (v.group === 'all' || !data.groups.some(g => g.id === v.group) || (t.tags || []).includes(v.group))
     && (v.time === 'any' || taskMinutes(t) <= Number(v.time))
-    && (v.kind === 'all' || taskKindKey(data, t) === v.kind));
+    && (v.kind === 'all' || taskKindKey(data, t) === v.kind)
+    && (v.who === 'all' || (v.who === 'me' ? !taskHelper(data, t) : !data.people.some(p => p.id === v.who && !p.me) || t.who === v.who)));
   const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
   const last = t => taskLastDone(t) || '';
   const sorts = {
@@ -77,7 +78,8 @@ function choiceLabel(list, value) { return (list.find(([v]) => String(v) === Str
 
 function listFilters(view) {
   return [view.group !== 'all' && (findGroup(view.group)?.name || ''), view.time !== 'any' && choiceLabel(TASK_LIST_TIMES, view.time),
-    view.kind !== 'all' && choiceLabel(TASK_LIST_KINDS, view.kind), view.status !== 'active' && choiceLabel(TASK_LIST_STATUS, view.status)].filter(Boolean);
+    view.kind !== 'all' && choiceLabel(TASK_LIST_KINDS, view.kind), view.status !== 'active' && choiceLabel(TASK_LIST_STATUS, view.status),
+    view.who === 'me' ? 'Me' : view.who !== 'all' && helperName(appData, { who: view.who })].filter(Boolean);
 }
 // Count line above the list: how many tasks (and which filters), or how many are ticked; select all / deselect all
 // icons on the right (Meal Rotation's grocerySelectionIcon pair, her ask 2026-12-19, S21).
@@ -108,7 +110,7 @@ function renderTaskList(main, tab) {
 function taskListRow(task, today) {
   const weekly = isRepeating(task), last = taskLastDone(task);
   // Minutes in brackets after the name (her ask 2026-12-19, S18), not on the line under it.
-  const bits = [weekly ? scheduleText(task) : 'One-time',
+  const bits = [helperName(appData, task), weekly ? scheduleText(task) : 'One-time',
     weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="done-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
@@ -189,14 +191,15 @@ function openTaskListSort() {
   return dialog;
 }
 // The filter sheet (openFilterSheet in js/dialogs.js, the same as Meal Rotation's Filter meals).
-const TASK_FILTER_DEFAULTS = { group: 'all', time: 'any', kind: 'all', status: 'active' };
+const TASK_FILTER_DEFAULTS = { group: 'all', time: 'any', kind: 'all', status: 'active', who: 'all' };
 function openTaskListFilter() {
   const tags = [...appData.groups].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })).map(g => [g.id, g.name]);
   const real = (list, none) => list.filter(([v]) => v !== none);
   return openFilterSheet({
     title: 'Filter tasks', view: { ...taskListView(), ...(findGroup(taskListView().group) ? {} : { group: 'all' }) }, defaults: TASK_FILTER_DEFAULTS,
     sections: [{ key: 'group', label: 'Tag', options: tags }, { key: 'time', label: 'Time', options: real(TASK_LIST_TIMES, 'any') },
-      { key: 'kind', label: 'Schedule', options: real(TASK_LIST_KINDS, 'all') }, { key: 'status', label: 'Show', options: real(TASK_LIST_STATUS, 'active') }],
+      { key: 'kind', label: 'Schedule', options: real(TASK_LIST_KINDS, 'all') }, { key: 'status', label: 'Show', options: real(TASK_LIST_STATUS, 'active') },
+      { key: 'who', label: 'Who does it', options: doerChoices().length > 1 ? doerChoices().map(c => [c.value || 'me', c.label]) : [] }],
     count: draft => { const n = taskListRows(appData, todayString(), { ...currentListView(), ...draft }).length; return n === 1 ? '1 task matches.' : `${n} tasks match.`; },
     onApply: draft => setTaskListView(draft)
   });
@@ -205,7 +208,7 @@ function openTaskListFilter() {
 // Batch edit: each field starts at "Keep as is"; only what she changes is applied, to every ticked task, in one Undo step.
 function openBatchEdit() {
   const picked = [...taskSelection].map(findTask).filter(Boolean); if (!picked.length) return;
-  const draft = { groupId: null, minutes: '', every: '', unit: null, kind: null, pinnedDay: 0 };
+  const draft = { groupId: null, minutes: '', every: '', unit: null, kind: null, pinnedDay: 0, who: null };
   const dialog = openFormDialog({
     title: picked.length === 1 ? 'Edit 1 task' : `Edit ${picked.length} tasks`, saveLabel: 'Apply',
     build: body => {
@@ -216,6 +219,7 @@ function openBatchEdit() {
           <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" placeholder="–" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
           <div class="field"><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" placeholder="–" aria-label="How many" value="${draft.every}">
             ${pickerButton('unit', draft.unit ?? '', draft.unit ? draft.unit + 's' : 'Keep', 'Days, weeks, months or years')}</div></div>
+          <div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', draft.who === null ? 'keep' : draft.who, draft.who === null ? 'Keep as is' : doerText(draft.who), 'Who does it?')}</div>
           <div class="field"><span class="field-label">Schedule</span><div class="quick-choices">${kinds.map(([k, t]) => `<button type="button" class="week-nudge" data-kind="${k ?? ''}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
             ${draft.kind === 'pinned' ? pickerButton('day', draft.pinnedDay, WEEKDAYS[draft.pinnedDay], 'Day') : ''}</div>`;
       };
@@ -228,6 +232,7 @@ function openBatchEdit() {
         const specs = {
           group: { title: 'Add a tag', choices: [{ value: '', label: 'Keep as is' }, ...appData.groups.map(g => ({ value: g.id, label: g.name }))], set: v => { draft.groupId = v || null; } },
           unit: { title: 'How often', choices: [{ value: '', label: 'Keep as is' }, ...UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' }))], set: v => { draft.unit = v || null; } },
+          who: { title: 'Who does it?', choices: [{ value: 'keep', label: 'Keep as is' }, ...doerChoices()], set: v => { draft.who = v === 'keep' ? null : v; } },
           day: { title: 'Day', choices: WEEKDAYS.map((d, i) => ({ value: i, label: d })), set: v => { draft.pinnedDay = Number(v); } }
         }, spec = specs[picker.dataset.field];
         openChoiceDialog({ title: spec.title, choices: spec.choices, value: picker.dataset.value, onPick: v => { spec.set(v); draw(); } });
@@ -241,6 +246,8 @@ function openBatchEdit() {
       if (every) changes.every = Number(every);
       if (draft.unit) changes.unit = draft.unit;
       if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
+      if (changes.every || changes.unit) changes.rhythmSince = todayString();
+      if (draft.who !== null) changes.who = draft.who || undefined;
       if (!Object.keys(changes).length && !draft.groupId) return true;
       // Check every task first, so one bad value changes nothing.
       const edited = picked.map(t => {

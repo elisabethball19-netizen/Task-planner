@@ -204,7 +204,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('#bottomNav [data-view=today]');
     const dayLine = name => p.locator(`.days-task:has(.days-task-name:text-is("${name}"))`);
     const daily = await p.locator('.days-card[data-day="2"] .days-daily .days-task, .days-card[data-day="2"] .days-meal .days-task').count();
-    ok(daily === 3 && (await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Tomorrow' && await p.locator('.days-collapsible').count() === 5 && await p.textContent('.days-label') === 'Next five days', `${T}: Today shows Today and Tomorrow cards, 3 Every day tasks, the next five days closed (${daily})`);
+    ok(daily === 3 && (await p.locator('.coming-up').evaluate(d => { d.open = true; }), await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Tomorrow' && await p.locator('.days-collapsible').count() === 5 && await p.textContent('.days-label') === 'Next five days', `${T}: Today shows Today and Tomorrow cards, 3 Every day tasks, the next five days closed (${daily})`);
     ok(await p.textContent('.days-open .days-chip') === 'Wed16', `${T}: the Today card has a Wednesday chip`);
     const todayPlanned = await p.locator('.days-card[data-day="2"] .days-planned .days-task.planned').count();
     ok(await p.locator('.days-tab').count() === 0 && (await p.locator('.days-card[data-day="2"] .days-group-label').allTextContents()).join('|') === 'Meal prep|Daily tasks|Planned tasks', `${T}: small Meal prep / Daily tasks / Planned tasks headings, no label column`);
@@ -244,7 +244,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(align !== null && align >= 2 && align <= 8, `${T}: on a wrapped name the tick box sits by the first line (${align}px below its top)`);
     // Reschedule from Today
     const tName = await p.evaluate(() => { const e = dayEntries(appData, 3)[0]; return e && entryName(appData, e); });
-    if (tName) { await dayLine(tName).locator('[data-action=toggle-line]').click(); await p.click('.days-task-actions [data-action=move]');
+    await p.locator('.coming-up').evaluate(d => { d.open = true; }); if (tName) { await dayLine(tName).locator('[data-action=toggle-line]').click(); await p.click('.days-task-actions [data-action=move]');
       ok(await top().locator('.form-dialog-title').textContent() === 'Reschedule to', `${T}: Reschedule opens from Today`); await top().locator('[aria-label=Cancel]').click(); }
 
     // Schedule a one-time task
