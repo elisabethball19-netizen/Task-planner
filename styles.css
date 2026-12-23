@@ -844,9 +844,9 @@ body.trip-selecting .quick-add-fab{display:none}
 #topQuickBar.show{transform:translate(-50%,0);pointer-events:auto}
 #topQuickBar .iconbtn{width:42px;height:42px;padding:6px;color:#444}
 #topQuickBar svg{width:24px;height:24px}
-/* S61: the test version's TEST strip, in its icon's gold. Fixed above everything, windows included (they keep 18px free
-   at the top), and never in the way of a tap. */
-body.test-copy{padding-top:32px}
-body.test-copy::before{content:'TEST';position:fixed;top:0;left:0;right:0;height:18px;z-index:14000;background:#d3a045;color:#242424;font-size:12px;font-weight:700;line-height:18px;letter-spacing:4px;text-indent:4px;text-align:center;pointer-events:none}
-body.test-copy #topQuickBar{top:18px;transform:translate(-50%,calc(-110% - 18px))}
-body.test-copy #topQuickBar.show{transform:translate(-50%,0)}
+/* S61: the test version's banner, copied from Meal Rotation's #test-banner (meal-rotation-test.html v928) */
+#test-banner{position:sticky;top:0;z-index:10000;background:#fff1bc;border:2px solid #bd7b00;color:#332600;border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:18px;font-size:12px;box-shadow:0 2px 8px #0002}
+#test-banner strong{min-width:0;line-height:1.2}
+#test-reset{background:#fff;border:1px solid #a46c00;border-radius:8px;padding:6px 9px;font-weight:600;color:#332600;white-space:nowrap;font-size:12px;flex-shrink:0}
+#test-banner~#topQuickBar{top:var(--test-banner-height,0px);transform:translate(-50%,calc(-110% - var(--test-banner-height,0px)))}
+#test-banner~#topQuickBar.show{transform:translate(-50%,0)}

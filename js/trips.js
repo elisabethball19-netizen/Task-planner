@@ -635,7 +635,7 @@ function handleTripsClick(event) {
 // screen (her note 2026-12-21 7:10 PM). Scroll its heading to just under the top bar when it isn't in view.
 function keepTopInView(card) {
   if (!card) return;
-  const bar = document.getElementById('topActions')?.getBoundingClientRect().bottom || 0, top = card.getBoundingClientRect().top;
+  const bar = Math.max(testBannerHeight(), document.getElementById('topActions')?.getBoundingClientRect().bottom || 0), top = card.getBoundingClientRect().top;
   if (top < bar || top > window.innerHeight * 0.5) window.scrollBy(0, top - bar - 8);
 }
 // A bottom-bar tab: a history step, so Back goes to the tab before (and then out of packing).

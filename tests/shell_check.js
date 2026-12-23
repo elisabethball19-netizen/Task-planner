@@ -36,9 +36,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       ok(await p.textContent('h2') === 'Today', `${tag} opens on Today`);
       ok(await p.locator('#bottomNav .nav-btn').count() === 4, `${tag} 4 nav buttons`);
       ok(await p.locator('#topActions > .iconbtn:disabled').count() === 2 && await p.locator('#help').count() === 0 && !(await p.isDisabled('#settings')), `${tag} undo and redo muted, no Help button; settings usable`);
-      // S61: the TEST strip is on the test version only, and the real app's top bar stays where it was.
-      const strip = await p.evaluate(() => ({ text: getComputedStyle(document.body, '::before').content, top: document.getElementById('topActions').getBoundingClientRect().top }));
-      ok(page === 'test.html' ? strip.text === '"TEST"' && strip.top === 32 : strip.text === 'none' && strip.top === 16, `${tag} ${page === 'test.html' ? 'shows the TEST strip above the top bar' : 'has no TEST strip'}`);
+      // S61: the test banner is on the test version only, and the real app's top bar stays where it was.
+      const banner = await p.locator('#test-banner').count(), top = await p.evaluate(() => document.getElementById('topActions').getBoundingClientRect().top);
+      ok(page === 'test.html' ? banner === 1 && await p.isVisible('#test-reset') : banner === 0 && top === 16, `${tag} ${page === 'test.html' ? 'shows the test banner' : 'has no test banner'}`);
       const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       ok(!overflow, `${tag} no sideways scroll`);
       const cut = await p.$$eval('#bottomNav span', s => s.filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent));
@@ -72,6 +72,21 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   await p.goto(`${base}/index.html`);
   ok((await p.evaluate(() => appStorage.read('probe')))?.from === 'real', 'real app data unchanged by test app');
   ok(await p.evaluate(() => localStorage.getItem('mealRotationExample')) === 'keep', 'Meal Rotation style keys untouched');
+  // S61 Reset Test App: X and Back change nothing; the check empties the test version only.
+  await p.goto(`${base}/test.html`); await p.click('[data-action=starter]');
+  await p.evaluate(() => { writeMealTicks([{ id: 'x', done: true, at: 1 }]); localStorage.setItem('mealRotationTestSandboxV1:meals', 'keep'); });
+  const store = () => p.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).filter(([k]) => !k.includes('taskCalendar')).sort()));
+  const full = await store();
+  await p.click('#test-reset'); await p.click('.form-dialog [aria-label=Cancel]'); await p.waitForTimeout(100);
+  await p.click('#test-reset'); await p.goBack(); await p.waitForTimeout(100);
+  ok(await store() === full && await p.locator('.form-dialog').count() === 0, 'reset: X and Back change nothing');
+  await p.click('#test-reset'); await Promise.all([p.waitForNavigation(), p.click('.form-dialog [aria-label="Reset test app"]')]); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => appData.tasks.length === 0 && !canUndo()) && await p.isVisible('[data-action=starter]'), 'reset: the test version starts over');
+  const kept = JSON.parse(full).filter(([k]) => !k.startsWith('taskPlannerTest:') && !k.includes('mealTodoTicks'));
+  const now = JSON.parse(await store());
+  ok(kept.length >= 3 && kept.every(([k, v]) => now.some(([a, b]) => a === k && b === v)), 'reset: real app and Meal Rotation data untouched');
+  await p.goto(`${base}/index.html`);
+  ok(await p.evaluate(() => { const n = localStorage.length; resetTestApp(); return localStorage.length === n; }), 'reset does nothing in the real app');
   // Offline: the service worker installs and serves the shell with the network off.
   await p.goto(`${base}/index.html`); await p.evaluate(() => navigator.serviceWorker.ready.then(() => true)); await p.reload(); await p.waitForTimeout(500);
   await ctx.setOffline(true); await p.reload(); await p.waitForTimeout(500);
