@@ -1377,7 +1377,7 @@ function openPackNoteDialog(typeId, noteId, eventId, start, after = null) {
     onSave: () => { const ok = !!saveNote(); after?.(); return ok; },
     onDelete: note ? () => {
       if (!commitChange('Delete note', d => { const ty = d.tripTypes.find(x => x.id === typeId); if (ty) touch(Object.assign(ty, { notes: ty.notes.filter(n => n.id !== noteId) })); })) return false;
-      after?.(); return true;
+      after?.(); afterDialogClosed(() => showUndoToast('Note deleted')); return true;
     } : null
   });
   return dialog;

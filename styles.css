@@ -839,3 +839,8 @@ body.trip-selecting .quick-add-fab{display:none}
 /* Rows with only a line under them stay square, so the line runs straight. */
 .group-kind-toggle,.cal-event,.sheet-choice,.trip-set-row,.trip-set-item,.trip-prep,.trip-note,.group-pick-kind,.group-pick-row,.trip-add-hit,button.plan-date{border-radius:0}
 :where(button,a,label,summary,[role=button],[role=tab],[role=option]):where(:not(:disabled,.bottom-sheet *,.sel-action,.pocket-time)):active{box-shadow:inset 0 0 0 999px rgba(63,122,92,.16)}
+/* Quick bar when scrolling back up: Meal Rotation's #topQuickBar (styles.css v663) */
+#topQuickBar{position:fixed;top:0;left:50%;width:100%;max-width:760px;display:flex;gap:6px;padding:6px 14px;background:#fff;border-bottom:1px solid #dfe6e1;box-shadow:0 2px 6px rgba(0,0,0,.08);z-index:40;transform:translate(-50%,-110%);transition:transform .18s ease;pointer-events:none}
+#topQuickBar.show{transform:translate(-50%,0);pointer-events:auto}
+#topQuickBar .iconbtn{width:42px;height:42px;padding:6px;color:#444}
+#topQuickBar svg{width:24px;height:24px}

@@ -48,7 +48,7 @@ function chooseBackupFile() {
   input.onchange = async () => {
     const file = input.files?.[0]; if (!file) return;
     try {
-      if (restoreBackupText(await file.text())) showUndoToast('Backup restored');
+      if (restoreBackupText(await file.text())) { markSettingsStart(); showUndoToast('Backup restored'); }   // the X in Settings leaves the backup in place
     } catch (error) { showAppMessage(error.message); }
   };
   input.click();

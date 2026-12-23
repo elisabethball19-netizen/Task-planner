@@ -2,7 +2,7 @@
    file list changed. Its scope is this folder, so it never controls Task Planner's own pages. It also keeps Task Planner's
    files that Today loads (../js), always fetched fresh when online, so Task Planner updates reach Today too. */
 /* Bump this version when changing Today's files (and TODAY_VERSION in today.js). */
-const SHELL_VERSION = 'v46';
+const SHELL_VERSION = 'v47';
 const CACHE_PREFIX = `today-shell:${self.registration.scope}:`;
 const CACHE_NAME = CACHE_PREFIX + SHELL_VERSION;
 const SHELL_FILES = [

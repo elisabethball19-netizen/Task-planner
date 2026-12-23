@@ -558,10 +558,13 @@ function openLastDoneDialog(task) {
         touch(t);
       });
     },
-    onDelete: () => commitChange('Clear last done', d => {
-      const t = d.tasks.find(x => x.id === task.id);
-      t.lastDone = null; t.parts.forEach(p => touch(Object.assign(p, { lastDone: null }))); touch(t);
-    })
+    onDelete: () => {
+      if (!commitChange('Clear last done', d => {
+        const t = d.tasks.find(x => x.id === task.id);
+        t.lastDone = null; t.parts.forEach(p => touch(Object.assign(p, { lastDone: null }))); touch(t);
+      })) return false;
+      afterDialogClosed(() => showUndoToast('Last done date cleared')); return true;
+    }
   });
 }
 

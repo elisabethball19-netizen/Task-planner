@@ -12,8 +12,8 @@ const TOP_ACTIONS = [
   { id: 'undo', label: 'Undo' },
   { id: 'redo', label: 'Redo' },
   { id: 'packing', label: 'Packing', icon: 'suitcase' },
-  { id: 'settings', label: 'Settings and backups' },
-  { id: 'help', label: 'Help' }
+  { id: 'settings', label: 'Settings and backups' }
+  // Help is hidden until there is help to show (her pick 2026-12-23); its icon stays in js/icons.js.
 ];
 let currentView = 'today', viewParams = null;
 // Her ask 2026-12-21: on the Trips pages the suitcase turns into a house that goes back to the screen she left.
@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v159';
+const APP_VERSION = 'v160';
 
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
@@ -66,12 +66,12 @@ function renderTopActions() {
       <div class="settings-group-content"><p class="muted">Save or restore all your tasks, groups, supplies and settings.</p>
         <div class="settings-backup-controls"><button type="button" id="saveBackup">Save backup</button><button type="button" id="restoreBackup">Restore backup</button></div>
       </div></details>
-    <div class="settings-footer"><button type="button" id="settingsDone" aria-label="Close settings" title="Close settings">${icon('check')}</button><button type="button" id="settingsCancel" aria-label="Close settings" title="Close settings">${icon('close')}</button></div>
+    <div class="settings-footer"><button type="button" id="settingsDone" aria-label="Save settings" title="Save settings">${icon('check')}</button><button type="button" id="settingsCancel" aria-label="Cancel settings" title="Cancel settings">${icon('close')}</button></div>
   </div>`;
   updateTopActions();
 }
 
-// Undo/Redo look muted when there is nothing to undo or redo. Help has no content yet.
+// Undo/Redo look muted when there is nothing to undo or redo.
 function updateTopActions() {
   const sw = document.getElementById('doneToBottom'); if (sw) sw.checked = !!appData.settings.doneToBottom;
   document.querySelectorAll('#settingsPanel [data-setting]').forEach(el => { el.checked = !!displaySetting(el.dataset.setting); });
@@ -85,7 +85,7 @@ function updateTopActions() {
   if (slot) { const first = firstWeekday(appData); slot.innerHTML = pickerButton('weekStart', first, WEEKDAYS[first], 'Week starts on'); slot.firstElementChild.id = 'weekStartPicker'; }
   document.getElementById('undo').disabled = !canUndo();
   document.getElementById('redo').disabled = !canRedo();
-  document.getElementById('help').disabled = true;
+  syncQuickBar();
 }
 
 function settingsOpen() { return !document.getElementById('settingsPanel').hidden; }
@@ -114,7 +114,28 @@ function openMasterList(list) {
 function openSettings() {
   if (settingsOpen()) return;
   history.pushState({ taskPlannerView: currentView, params: viewParams, pageDepth, returnView, settings: true }, '');
-  setSettingsShown(true);
+  setSettingsShown(true); markSettingsStart();
+  window.scrollTo(0, 0);   // the panel sits at the top; the quick bar can open it from further down
+}
+/* The X in Settings undoes what was changed there since it opened, like Meal Rotation (her pick 2026-12-23). Only the
+   panel's own settings: a window opened from Settings (a person, a master list) has its own check and X, and a restored
+   backup stays. The check, Back and the gear keep the changes. */
+const SETTINGS_STEPS = ['Display setting', 'Text size', 'Today setting', 'Week start day'];
+let settingsStart = null;
+function panelSettings() { return { ...Object.fromEntries([...Object.keys(DISPLAY_DEFAULTS), 'doneToBottom', 'weekStartDay'].map(k => [k, appData.settings[k]])) }; }
+function markSettingsStart() { settingsStart = { depth: undoStack.length, top: undoStack[undoStack.length - 1], settings: panelSettings() }; }
+function cancelSettings() {
+  const start = settingsStart, now = panelSettings();
+  if (start && Object.keys(now).some(k => now[k] !== start.settings[k])) {
+    const steps = undoStack.slice(start.depth);
+    if (steps.length && undoStack[start.depth - 1] === start.top && steps.every(s => SETTINGS_STEPS.includes(s.label))) {
+      while (undoStack.length > start.depth) if (undoChange() === null) return;   // nothing else changed: step back (Redo brings it back)
+    } else if (!commitChange('Settings', d => {
+      for (const [k, v] of Object.entries(start.settings)) if (v === undefined) delete d.settings[k]; else d.settings[k] = v;
+      if (now.weekStartDay !== start.settings.weekStartDay) changeWeekStart(d, todayString());
+    })) return;
+  }
+  closeSettings();
 }
 function closeSettings() {
   if (!settingsOpen()) return;
@@ -133,7 +154,7 @@ function renderNav() {
   const pk = document.getElementById('packing');
   if (pk && pk.dataset.home !== String(onPage)) {
     pk.dataset.home = String(onPage); const label = onPage ? 'Back to tasks' : 'Packing';
-    pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'today' : 'suitcase');
+    pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'today' : 'suitcase'); syncQuickBar();
   }
   document.getElementById('bottomNav').setAttribute('aria-label', onPage ? 'Packing' : 'Main navigation');
   document.getElementById('bottomNav').innerHTML = onPage ? tripTabNav() : VIEWS.filter(v => !v.page).map(v =>
@@ -203,12 +224,39 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'redo') redoChange();
   else if (button.id === 'packing') { if (VIEWS.find(v => v.id === currentView)?.page) leaveTripPages(); else openPacking(); }
   else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
-  else if (button.id === 'settingsDone' || button.id === 'settingsCancel') closeSettings();
+  else if (button.id === 'settingsDone') closeSettings();
+  else if (button.id === 'settingsCancel') cancelSettings();
   else if (button.id === 'saveBackup') saveBackup();
   else if (button.id === 'restoreBackup') chooseBackupFile();
   else if (button.id === 'weekStartPicker') pickWeekStart();
   else if (button.dataset.masterList) openMasterList(button.dataset.masterList);
 });
+/* Quick bar, copied from Meal Rotation's #topQuickBar (ui.js, v663; her pick 2026-12-23): scrolling back up shows the top
+   buttons in a slim bar, so they are never a long scroll away. Each button presses the real one. */
+let quickBar = null, quickBarShown = false, lastScrollY = window.scrollY;
+function syncQuickBar() {
+  if (!quickBar) return;
+  for (const b of quickBar.children) {
+    const real = document.getElementById(b.dataset.quick); if (!real) continue;
+    b.innerHTML = real.innerHTML; b.title = real.title; b.setAttribute('aria-label', real.getAttribute('aria-label')); b.disabled = real.disabled;
+  }
+}
+function showQuickBar(shown) {
+  if (shown && !quickBar) {
+    quickBar = document.createElement('div'); quickBar.id = 'topQuickBar'; quickBar.setAttribute('role', 'toolbar'); quickBar.setAttribute('aria-label', 'Quick actions');
+    quickBar.innerHTML = TOP_ACTIONS.map(a => `<button type="button" class="iconbtn" data-quick="${a.id}"></button>`).join('');
+    quickBar.addEventListener('click', event => { const b = event.target.closest('button'); if (b) document.getElementById(b.dataset.quick).click(); });
+    document.body.append(quickBar); quickBar.getBoundingClientRect();   // laid out hidden first, so the first time slides in too
+  }
+  if (shown) syncQuickBar();
+  quickBar?.classList.toggle('show', shown); quickBarShown = shown;
+}
+window.addEventListener('scroll', () => {
+  const y = window.scrollY, up = y < lastScrollY - 4, down = y > lastScrollY + 4; if (up || down) lastScrollY = y;
+  if (openDialogs.length || document.getElementById('undo').getBoundingClientRect().bottom >= 0) { if (quickBarShown) showQuickBar(false); }
+  else if (up && !quickBarShown) showQuickBar(true);
+  else if (down && quickBarShown) showQuickBar(false);
+}, { passive: true });
 // O8: which day the week starts on (like Meal Rotation's setting). The week holding today is re-planned
 // from today in the same step, so one Undo puts both back.
 function pickWeekStart() {
