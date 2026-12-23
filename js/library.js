@@ -135,6 +135,8 @@ function dayPills(task) {
   const today = daysBetween(appData.week.weekStart, localDateString());
   return `<span class="task-day-pills">${days.map(d => { const wd = weekdayOf(addDays(appData.week.weekStart, d)); return `<span class="task-day-pill day-${wd}">${d === today ? 'Today' : WEEKDAYS[wd].slice(0, 3)}</span>`; }).join(' ')}</span>`;
 }
+// A task's note, shown wherever the task is open (her go 2026-12-23).
+function taskNoteHtml(task) { return task?.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ''; }
 function taskRow(task, showGroup = false) {
   const isOpen = openTaskRow === task.id, name = escapeHtml(task.name);
   const done = task.parts.length && task.parts.some(p => p.lastDone) && task.parts.some(p => !p.lastDone)
@@ -148,6 +150,7 @@ function taskRow(task, showGroup = false) {
       // Closed with Show last done dates on: one line, 'Last done: Never · 30 min' (her ask 2026-12-22 8:12 PM).
       : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}</div>` : ''}`;
   if (isOpen) {
+    html += taskNoteHtml(task);
     const pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
@@ -328,11 +331,15 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">When <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
         <div class="field" data-weekly-only data-sched="interval" data-date-field><span class="field-label">Date</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="Date"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
+        <details class="more-options" data-more><summary><span class="field-label">More options</span><span class="more-options-set" data-more-set></span>${icon('chevronDown').replace('<svg', '<svg class="more-options-chev"')}</summary>
+        <div class="more-options-body">
+        <label class="field"><span class="field-label">Notes</span><textarea class="field-input field-notes" data-field="notes" rows="2" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(draft.notes || '')}</textarea></label>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
         <div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>
-        <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find tasks with search and the filter on All tasks.</p><div class="recipe-tag-chips" data-tags></div></div>`;
+        <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find tasks with search and the filter on All tasks.</p><div class="recipe-tag-chips" data-tags></div></div>
+        </div></details>`;
       const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
       const mode = () => body.querySelector('[data-sched-mode][aria-pressed=true]')?.dataset.schedMode || 'turn';
@@ -379,6 +386,13 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           body.querySelector('[data-links]').innerHTML = leader ? `<button type="button" class="prep-line" data-action="edit-link">${escapeHtml(capitalize(linkText(linkDraft, leader.name)))}</button>` : '';
           body.querySelector('[data-action=add-link]').hidden = !!leader;
         }
+        body.querySelector('[data-more-set]').textContent = moreSummary(weekly);
+      };
+      // What is set inside More options, said on its closed row so nothing hides there (her go 2026-12-23).
+      const moreSummary = weekly => {
+        const m = months(), leader = weekly && mode() === 'turn' && linkDraft && findTask(linkDraft.taskId), n = draft.parts.length;
+        return [body.querySelector('[data-field=notes]').value.trim() && 'Notes', weekly && m.length < 12 && (monthsText(m) || 'No months'), leader && capitalize(linkText(linkDraft, leader.name)),
+          n && (n === 1 ? '1 step' : `${n} steps`), tagNames.join(', ')].filter(Boolean).join(' · ');
       };
       const renderParts = () => {
         body.querySelector('[data-parts]').innerHTML = draft.parts.map((p, i) =>
@@ -390,6 +404,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         body.querySelector('[data-tags]').innerHTML = tagNames.map((n, i) => `<span class="recipe-tag-chip">${escapeHtml(n)}<button type="button" class="recipe-tag-remove" data-action="remove-tag" data-index="${i}" aria-label="Remove tag ${escapeHtml(n)}">×</button></span>`).join('');
         body.querySelector('[data-tags]').hidden = !tagNames.length;
         body.querySelector('[data-tags-hint]').hidden = tagNames.length > 0;
+        refresh();
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
@@ -436,8 +451,12 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         }
       });
       body.addEventListener('change', refresh);
-      body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes]')) refresh(); });
+      body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes],[data-field=notes]')) refresh(); });
       renderParts(); renderTags();
+      // Folding More options never makes the window smaller than it was (UI rule 64); opening it brings its first field into view.
+      const more = body.querySelector('[data-more]'), panelEl = body.closest('.form-dialog-panel');
+      more.querySelector('summary').addEventListener('click', () => { const h = panelEl.offsetHeight; panelEl.style.minHeight = `min(${h}px, 100%)`; body.style.flex = '1 1 auto'; });
+      more.addEventListener('toggle', () => { if (more.open) more.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-tags-hint]'), 'task-tags');
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-steps-hint]'), 'task-steps');
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
@@ -451,6 +470,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const weeklyGroup = draft.repeats, m0 = mode();
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
         const m = months(); draft.months = m.length === 12 ? [] : m;
+        const notes = body.querySelector('[data-field=notes]').value.trim(); if (notes) draft.notes = notes; else delete draft.notes;
         delete draft.link;
         if (weeklyGroup && m0 === 'turn') {
           if (linkDraft && findTask(linkDraft.taskId)) draft.link = { ...linkDraft };
@@ -467,7 +487,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             else { draft.kind = 'pinned'; draft.days = w; draft.pinnedDay = w[0]; draft.every = 1; draft.unit = 'week'; }
           } else { draft.kind = 'interval'; draft.startDate = body.querySelector('[data-field=start]').dataset.value; }
         }
-        if (!m.length && weeklyGroup) throw Error('Pick at least one month.');
+        if (!m.length && weeklyGroup) { body.querySelector('[data-more]').open = true; throw Error('Pick at least one month.'); }
         draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));
         if (draft.parts.length && draft.parts.every(p => p.minutes !== null)) draft.minutes = taskMinutes(draft);
       };

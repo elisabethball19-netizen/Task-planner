@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v167';
+const APP_VERSION = 'v168';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -64,10 +64,11 @@ function renderTopActions() {
     <details class="settings-group" data-settings-group="backups"><summary>Backups${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><p class="muted">Save or restore all your tasks, groups, supplies and settings.</p>
         <div class="settings-backup-controls"><button type="button" id="saveBackup">Save backup</button><button type="button" id="restoreBackup">Restore backup</button></div>
+        <p class="muted backup-line" id="backupLine"></p>
       </div></details>
     <div class="settings-footer"><button type="button" id="settingsDone" aria-label="Save settings" title="Save settings">${icon('check')}</button><button type="button" id="settingsCancel" aria-label="Cancel settings" title="Cancel settings">${icon('close')}</button></div>
   </div>`;
-  updateTopActions();
+  renderBackupLine(); updateTopActions();
 }
 
 // Undo/Redo look muted when there is nothing to undo or redo.
@@ -87,6 +88,7 @@ function updateTopActions() {
   syncQuickBar();
 }
 
+function renderBackupLine() { const el = document.getElementById('backupLine'); if (el) el.textContent = backupLineText(); }
 function settingsOpen() { return !document.getElementById('settingsPanel').hidden; }
 function setSettingsShown(shown) {
   document.getElementById('settingsPanel').hidden = !shown;
@@ -295,6 +297,7 @@ document.addEventListener('visibilitychange', () => {
   takeMealTripFood(); takeMealRestockTicks();
   if (localDateString() !== shownDay) { shownDay = localDateString(); renderView(); }
   else if (currentView === 'today') renderView();   // D10: Meal Rotation may have new to-dos
+  maybeRemindBackup();
 });
 // D10: Meal Rotation open in another tab of the same browser writes its to-dos; show them right away.
 window.addEventListener('storage', event => { if (event.key === TRIP_FOOD_ADDS_KEY) takeMealTripFood(); else if (event.key === RESTOCK_TICKS_KEY) takeMealRestockTicks(); else if (event.key === STORAGE_PREFIX + DATA_KEY) reloadIfChangedElsewhere(); else if (event.key === MEAL_TODOS_KEY && currentView === 'today') renderView(); });
@@ -308,4 +311,4 @@ showView('today', { push: false });
 // O19: the app icon's Packing shortcut (manifest shortcuts) opens on Today with Pack on top, so Back lands on Today.
 if (['trips', 'packing'].includes(new URLSearchParams(location.search).get('view'))) { history.replaceState({ taskPlannerView: 'today' }, '', location.pathname); openPacking(); }
 if (dataLoadNote) showAppMessage(dataLoadNote);
-else { takeMealTripFood(); takeMealRestockTicks(); }   // trip food added and supplies ticked in Meal Rotation since the last visit
+else { takeMealTripFood(); takeMealRestockTicks(); maybeRemindBackup(); }   // trip food added and supplies ticked in Meal Rotation since the last visit

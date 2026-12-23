@@ -38,7 +38,7 @@ function oldData() {
   const browser = await chromium.launch();
   for (const page of ['index.html', 'test.html']) {
     const T = page.replace('.html', '');
-    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); await require('./open_more')(ctx); const p = await ctx.newPage();
     await p.clock.setFixedTime(new Date('2026-12-16T09:00:00'));
     await p.goto(`${base}/${page}`);
     await p.evaluate(d => { localStorage.setItem(STORAGE_PREFIX + 'data', JSON.stringify(d)); }, oldData()); await p.reload();

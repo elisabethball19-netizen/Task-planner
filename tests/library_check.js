@@ -39,7 +39,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
   }
   for (const page of ['index.html', 'test.html']) {
     const T = page.replace('.html', '');
-    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); await require('./open_more')(ctx); const p = await ctx.newPage();
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.goto(`${base}/${page}`);
     const count = () => p.evaluate(() => ({ g: appData.groups.length, t: appData.tasks.length }));

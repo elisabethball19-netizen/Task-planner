@@ -37,7 +37,7 @@ function entryLine(entry) {
       ${displaySetting('showMinutes') ? `<span class="plan-task-group">${entryMinutes(appData, entry)} min</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
+  if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
 // O11: a reminder or busy day on This Week's card; a tap opens it in the Plan ahead editor.
@@ -94,7 +94,10 @@ function renderWeek(main) {
   const today = todayString(), nudge = appData.week.nudge;
   const bar = `<div class="week-bar"><span class="week-planned">${plannedText(plannedMinutes(appData))}</span>
     <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
-  main.innerHTML = head + bar + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
+  const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
+  main.innerHTML = head + bar + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove();
 }
 /* Her ask 2026-12-19: the Every day tasks listed under the week, like the Other meals card at the bottom of
    Meal Rotation's week page (.extra-meals-card: soft green card, bold title with +, rows split by thin lines).
@@ -132,7 +135,8 @@ function todayRow(item, day) {
   const showsMin = minutes != null && displaySetting('showMinutes');
   html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
-  if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(TODAY_ACTIONS, done)}</div>`;
+  // An Every day task has a menu only for its note (note rows: just the note and Edit task).
+  if (isOpen) html += `${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}</div>`;
   return html;
 }
 const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (screen state, not undoable)
@@ -174,7 +178,7 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '') {
   return parts.join('');
 }
 function plannedItems(day) {
-  return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true }));
+  return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true, notes: entryTask(appData, e).notes }));
 }
 function renderToday(main) {
   refreshWeek();
@@ -185,7 +189,7 @@ function renderToday(main) {
   if (needsWelcome()) { main.innerHTML = head + `<p class="view-subtitle">${escapeHtml(todayHeading())}</p>` + welcomeCard(); return; }
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }
   const today = todayString(), todayIdx = todayIndex(today);
-  const everyDay = everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false, mealPrep: isMealPrepTask(t) }));
+  const everyDay = everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, planned: false, mealPrep: isMealPrepTask(t) }));
   const dailyItems = everyDay.filter(x => !x.mealPrep), prepItems = everyDay.filter(x => x.mealPrep);
   // O10: always 7 days, rolling (her ask 2026-12-18, like Meal Rotation's Menu): Today and Tomorrow open,
   // the next five closed. Days in next week show the preview plan (js/plan.js previewNextWeek).
@@ -438,7 +442,7 @@ function handleWeekClick(event) {
     case 'skip': entrySkip(id); break;
     case 'done': entryDone(id); break;
     case 'timer': startTimer(id); break;
-    case 'edit-entry': { const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
+    case 'edit-entry': { if (kind === 'd') { if (findTask(id)) openTaskDialog(findTask(id)); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
     case 'not-done': entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;

@@ -9,6 +9,7 @@
      months ([] = all year, else 1-12),
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
      days (0 = Monday ... 6 = Sunday; 'turn' and 'always': days it may go on, missing or [] = any day; 'pinned': its days),
+     notes (her own note, like the filter size; missing = none),
      dueDate (one-time tasks from Quick add: 'YYYY-MM-DD' to plan it on, or null), paused (true = in Paused),
      link (O9, her design 2026-12-19; missing = none): { taskId, roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold

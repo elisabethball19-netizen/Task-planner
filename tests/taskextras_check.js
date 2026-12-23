@@ -1,0 +1,103 @@
+/* Logic checks for the 2026-12-23 simplify batch: More options in Edit task, notes on a task, the backup reminder and
+   the tap-a-date tip on This Week. Both pages, 360px. Run from the repo root: node tests/taskextras_check.js */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room, including the very top one';
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  await Promise.all(['index.html', 'test.html'].map(async page => {
+    const T = page.replace('.html', '');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, acceptDownloads: true }); const p = await ctx.newPage();
+    const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));   // a Wednesday
+    await p.goto(`${base}/${page}`); await p.click('[data-action=starter]'); await p.waitForTimeout(80);
+    const top = () => p.locator('.form-dialog').last(), box = sel => top().locator(sel);
+    const task = name => p.evaluate(n => appData.tasks.find(t => t.name === n), name);
+    const edit = name => p.evaluate(n => { openTaskDialog(appData.tasks.find(t => t.name === n)); }, name);
+    const save = async () => { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120); };
+
+    // ---- More options
+    await edit('Mop floors'); await p.waitForTimeout(80);
+    ok(!(await box('[data-more]').evaluate(d => d.open)) && await box('[data-field=name]').isVisible() && await box('[data-sched-mode=turn]').isVisible() && !(await box('.month-chips').isVisible()) && !(await box('[data-parts]').isVisible()), `${T}: More options starts closed; name, minutes, Repeats and Schedule stay in view`);
+    ok((await box('[data-more-set]').textContent()) === '3 steps · Floors', `${T}: the closed row says what is set (${await box('[data-more-set]').textContent()})`);
+    await p.screenshot({ path: `${shots}/${T}-more-closed-360.png` });
+    const h0 = (await box('.form-dialog-panel').boundingBox()).height;
+    await box('[data-more] summary').click(); await p.waitForTimeout(500);
+    ok(await box('.month-chips').isVisible() && await box('[data-field=notes]').isVisible(), `${T}: it opens to notes, months, links, steps and tags`);
+    await p.screenshot({ path: `${shots}/${T}-more-open-360.png` });
+    await box('[data-more] summary').click(); await p.waitForTimeout(200);
+    ok((await box('.form-dialog-panel').boundingBox()).height >= h0 - 1, `${T}: folding it keeps the window's height`);
+    await box('[data-more] summary').click(); await box('[data-field=notes]').fill('  Blue bottle under the sink\nOnly on tile  ');
+    ok((await box('[data-more-set]').textContent()).startsWith('Notes · 3 steps'), `${T}: a typed note shows in the summary`);
+    await save();
+    ok((await task('Mop floors')).notes === 'Blue bottle under the sink\nOnly on tile', `${T}: the note saves, trimmed`);
+    await p.click('#undo'); ok(!('notes' in await task('Mop floors')), `${T}: Undo takes it away`);
+    await p.click('#redo'); ok(!!(await task('Mop floors')).notes, `${T}: Redo brings it back`);
+    await edit('Mop floors'); await box('[data-more] summary').click(); await box('[data-field=notes]').fill('changed'); await p.goBack(); await p.waitForTimeout(100);
+    ok((await task('Mop floors')).notes.startsWith('Blue'), `${T}: Back leaves the note as it was`);
+    await edit('Mop floors'); await save(); ok(!(await p.locator('.form-dialog').count()) && (await task('Mop floors')).parts.length === 3, `${T}: saving with More options closed keeps steps and note`);
+    // No month picked: the window opens the fold and says why
+    await edit('Clean the gutters'); await box('[data-more] summary').click();
+    for (const m of [4, 5, 10, 11]) await box(`[data-month="${m}"]`).click();
+    await box('[data-more] summary').click(); await top().locator('[data-dialog-act=save]').click();
+    ok(await box('[data-more]').evaluate(d => d.open) && (await box('.form-dialog-error').textContent()).includes('month'), `${T}: a problem inside More options opens it`);
+    await p.goBack(); await p.waitForTimeout(80);
+    // One-time task: no months or links in it
+    await edit('Pack for a trip'); await box('[data-more] summary').click();
+    ok(!(await box('.month-chips').isVisible()) && await box('[data-field=notes]').isVisible() && await box('[data-parts]').count() === 1, `${T}: a one-time task has notes, steps and tags only`);
+    await p.goBack(); await p.waitForTimeout(80);
+
+    // ---- Notes where a task is open; text is safe
+    await p.evaluate(l => commitChange('x', d => { for (const n of ['Vacuum the main floor', 'Dishes and kitchen reset']) { const t = d.tasks.find(x => x.name === n); t.notes = `<b>Bag type C</b> ${l}`; touch(t); } d.week = makeWeekPlan(d, '2026-12-16'); const e = d.week.entries.find(x => d.tasks.find(t => t.id === x.taskId).name === 'Vacuum the main floor'); e.day = 2; }), LONG);
+    await p.click('[data-view=today]');
+    ok(await p.locator('.task-note').count() === 0, `${T}: Today shows no note on a closed task`);
+    await p.locator('.days-planned [data-action=toggle-line][aria-label*=Vacuum]').first().click();
+    ok((await p.locator('.task-note').textContent()).startsWith('<b>Bag type C</b>') && await p.locator('.days-task-actions .task-action').count() === 5, `${T}: opening it on Today shows the note above its actions`);
+    await p.screenshot({ path: `${shots}/${T}-note-today-360.png` });
+    await p.locator('.days-daily [data-action=toggle-line]').click();
+    ok(await p.locator('.task-note').count() === 1 && await p.locator('.days-task-actions .task-action').allTextContents().then(x => x.join()) === 'Edit task', `${T}: a daily task with a note opens to the note and Edit task`);
+    await p.locator('.days-task-actions [data-action=edit-entry]').click(); await p.waitForTimeout(60);
+    ok((await box('[data-field=name]').inputValue()) === 'Dishes and kitchen reset', `${T}: Edit task opens that daily task`);
+    await p.goBack(); await p.waitForTimeout(80);
+    ok(await p.locator('.days-daily [data-action=toggle-line]').count() === 1, `${T}: daily tasks without a note keep no menu`);
+    await p.click('[data-view=week]'); await p.locator('.plan-task [data-action=toggle-line]', { hasText: 'Vacuum' }).first().click();
+    ok(await p.locator('.plan-task .task-note').count() === 1, `${T}: This Week shows the note on the open task`);
+
+    // ---- Tap-a-date tip
+    ok(await p.locator('[data-day-tip]').isVisible(), `${T}: This Week says a date can be tapped`);
+    await p.screenshot({ path: `${shots}/${T}-week-tip-360.png` });
+    await p.locator('[data-day-tip] .tip-x').click(); await p.click('[data-view=today]'); await p.click('[data-view=week]');
+    ok(!(await p.locator('[data-day-tip]').isVisible()), `${T}: its X hides it for good`);
+
+    // ---- Backup reminder
+    const due = await p.evaluate(() => [[{}, '2026-12-23'], [{ first: '2026-12-16' }, '2026-12-22'], [{ first: '2026-12-16' }, '2026-12-23'], [{ first: '2026-01-01', saved: '2026-12-16' }, '2027-01-14'], [{ first: '2026-01-01', saved: '2026-12-16' }, '2027-01-15'], [{ first: '2026-01-01', saved: '2026-12-01', asked: '2026-12-20' }, '2027-01-10'], [{ first: 'x', saved: 5 }, '2027-01-10']].map(([n, t]) => backupDue(n, t)).join());
+    ok(due === 'false,false,true,false,true,false,false', `${T}: asks after 7 days, then 30 days after the last backup or reminder (${due})`);
+    const at = async d => { await p.clock.setFixedTime(new Date(`${d}T10:00:00`)); await p.reload(); await p.waitForTimeout(150); };
+    await at('2026-12-16'); ok(!(await p.locator('.form-dialog').count()), `${T}: nothing on the first day`);
+    await at('2026-12-23'); ok((await top().getAttribute('aria-label')) === 'Save a backup?', `${T}: after a week it asks`);
+    await p.screenshot({ path: `${shots}/${T}-backup-reminder-360.png` });
+    await p.goBack(); await p.waitForTimeout(80); ok(!(await p.locator('.form-dialog').count()) && await p.locator('.days-card').count() > 0, `${T}: Back closes it, still on Today`);
+    await at('2026-12-24'); ok(!(await p.locator('.form-dialog').count()), `${T}: not again the next day`);
+    await at('2027-01-22');
+    const [dl] = await Promise.all([p.waitForEvent('download'), top().locator('[data-backup-now]').click()]);
+    ok(dl.suggestedFilename().startsWith('task-planner-backup 2027-01-22') && (await p.evaluate(() => backupNote().saved)) === '2027-01-22', `${T}: Save backup saves the file and remembers the day`);
+    await p.waitForTimeout(100); await p.click('#settings'); await p.locator('[data-settings-group=backups] summary').click();
+    ok((await p.textContent('#backupLine')).includes('Jan 22'), `${T}: Settings > Backups shows the last backup (${await p.textContent('#backupLine')})`);
+    await at('2027-02-20'); ok(!(await p.locator('.form-dialog').count()), `${T}: quiet for 30 days after a backup`);
+    ok(!(await p.evaluate(() => JSON.stringify(makeBackup()).includes('backupReminder'))), `${T}: the reminder's dates stay out of the backup`);
+    ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`);
+    await ctx.close();
+  }));
+  await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'All passed'); process.exit(failures ? 1 : 0);
+})();

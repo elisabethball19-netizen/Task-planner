@@ -19,6 +19,37 @@ function saveBackup() {
   document.body.append(a); a.click();
   // A phone can still be writing a large file after a second; revoking early left a hidden .pending file in Meal Rotation.
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 120000);
+  noteBackup({ saved: localDateString(), asked: null });
+}
+
+/* Backup reminder (her go 2026-12-23; Meal Rotation asks once, a week after first use). The first one comes 7 days after
+   she starts, then one 30 days after the last backup or the last reminder, so it never nags. Kept outside the data
+   (which day a backup was saved belongs to this phone, not to a backup). { first, saved, asked }: dates or null. */
+const BACKUP_NOTE_KEY = 'ui:backupReminder', BACKUP_FIRST_DAYS = 7, BACKUP_EVERY_DAYS = 30;
+function backupNote() { const v = appStorage.read(BACKUP_NOTE_KEY, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+function noteBackup(patch) { const ok = appStorage.write(BACKUP_NOTE_KEY, { ...backupNote(), ...patch }); if (typeof renderBackupLine === 'function') renderBackupLine(); return ok; }
+// Whether to ask today (plain function): last = the later of the last backup and the last reminder.
+function backupDue(note, today) {
+  const last = [note.saved, note.asked].filter(isDateString).sort().pop();
+  if (last) return daysBetween(last, today) >= BACKUP_EVERY_DAYS;
+  return isDateString(note.first) && daysBetween(note.first, today) >= BACKUP_FIRST_DAYS;
+}
+function backupLineText() { const { saved } = backupNote(); return saved ? `Last backup saved from this phone: ${friendlyDate(saved)}.` : 'No backup saved from this phone yet.'; }
+// Called when the app opens or comes back; never on top of another window. Returns true when it asked.
+function maybeRemindBackup() {
+  if (openDialogs.length || document.querySelector('.app-message-overlay') || settingsOpen() || currentView !== 'today' || document.hidden || dataLoadNote || !appData.tasks.length) return false;
+  const today = localDateString(), note = backupNote();
+  if (!isDateString(note.first)) { noteBackup({ first: today }); return false; }
+  // Counted as asked only when that can be remembered, or it would ask on every open.
+  if (!backupDue(note, today) || !noteBackup({ asked: today })) return false;
+  const dialog = openFormDialog({
+    title: 'Save a backup?', noSave: true, cancelLabel: 'Not now',
+    build: body => {
+      body.innerHTML = `<p class="backup-copy">Your tasks are saved only on this phone. A backup file keeps them safe if you lose or change it.</p><button type="button" class="welcome-primary" data-backup-now>Save backup</button>`;
+      body.querySelector('[data-backup-now]').onclick = () => { dialog.close(); saveBackup(); };
+    }
+  });
+  return true;
 }
 
 // Returns the data document from a backup file's text, or throws an Error with a plain message.
@@ -48,7 +79,7 @@ function chooseBackupFile() {
   input.onchange = async () => {
     const file = input.files?.[0]; if (!file) return;
     try {
-      if (restoreBackupText(await file.text())) { markSettingsStart(); showUndoToast('Backup restored'); }   // the X in Settings leaves the backup in place
+      if (restoreBackupText(await file.text())) { noteBackup({ asked: localDateString() }); markSettingsStart(); showUndoToast('Backup restored'); }   // the X in Settings leaves the backup in place
     } catch (error) { showAppMessage(error.message); }
   };
   input.click();

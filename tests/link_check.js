@@ -79,7 +79,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
   }
   for (const page of ['index.html', 'test.html']) {
     const T = page.replace('.html', '');
-    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); await require('./open_more')(ctx); const p = await ctx.newPage();
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.clock.setFixedTime(new Date('2026-12-14T09:00:00'));
     await p.goto(`${base}/${page}`);

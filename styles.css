@@ -857,3 +857,19 @@ body.trip-selecting .quick-add-fab{display:none}
 #test-reset{background:#fff;border:1px solid #a46c00;border-radius:8px;padding:6px 9px;font-weight:600;color:#332600;white-space:nowrap;font-size:12px;flex-shrink:0}
 #test-banner~#topQuickBar{top:var(--test-banner-height,0px);transform:translate(-50%,calc(-110% - var(--test-banner-height,0px)))}
 #test-banner~#topQuickBar.show{transform:translate(-50%,0)}
+
+/* Edit task > More options (her go 2026-12-23): Notes, months, links, steps and tags fold away; the closed row says what is set. */
+.more-options{border-top:1px solid #dedede;padding-top:4px}
+.more-options>summary{display:flex;align-items:center;gap:10px;min-height:44px;list-style:none;cursor:pointer}
+.more-options>summary::-webkit-details-marker{display:none}
+.more-options>summary .field-label{flex:none}
+.more-options-set{flex:1;min-width:0;font-size:calc(13px * var(--text-factor,1));line-height:1.3;color:var(--text-secondary);text-align:right;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.more-options[open]>summary .more-options-set{visibility:hidden}
+.more-options-chev{flex:none;width:24px;height:24px;fill:none;stroke:#555;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.more-options[open]>summary .more-options-chev{transform:rotate(180deg)}
+.more-options-body{display:flex;flex-direction:column;gap:24px;padding-top:12px}
+.field-notes{min-height:64px;padding-top:9px;padding-bottom:9px;line-height:1.4;resize:none;field-sizing:content;font-family:inherit}
+.task-note{margin:2px 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line;overflow-wrap:anywhere}
+.days-task-open .task-note{padding-left:32px}
+.backup-copy{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.45;color:#34383c}
+.settings-panel .backup-line{margin:10px 0 0}
