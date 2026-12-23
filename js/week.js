@@ -127,7 +127,10 @@ function todayRow(item, day) {
   html += `<span class="days-task-name">${safe}</span>${minutes == null || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
   // O6: the trip's Pack task opens its packing list (the Today app has no packing list, so it keeps the space).
   const packBtn = item.pack && typeof openPackingList === 'function' ? `<button type="button" class="iconbtn days-task-more" data-action="open-packing" data-event-id="${item.pack.eventId}" data-start="${item.pack.start}" title="Packing list" aria-label="Packing list for ${safe}">${icon('suitcase')}</button>` : '';
-  html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || '<span class="days-task-more-space" aria-hidden="true"></span>';
+  // A row with no button keeps the button's space only when it shows minutes, so those line up with the rows above;
+  // otherwise its name runs the full width (her note 2026-12-22: meal prep rows wrapped too soon).
+  const showsMin = minutes != null && displaySetting('showMinutes');
+  html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
   if (isOpen) html += `<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(TODAY_ACTIONS, done)}</div>`;
   return html;
