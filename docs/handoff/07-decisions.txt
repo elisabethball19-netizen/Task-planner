@@ -135,6 +135,7 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-22 2:55 PM (Prep page notes): no Add a job box or master list link; the + adds a job; minutes beside the name; no chevron, tap a job to edit (edit window has Delete); jobs added, edited or deleted here save to the Before each trip master list. v143.
 - 2026-12-22 3:24-3:30 PM her notes (v144): Pack page bag buttons (Everyone, names, Shared) behind a filter icon by the trip name; Organize title icons filter first, then pencil (like Meal Groups); Prep rows: minutes at the right edge, switch level with the job's first line; heading "Prep for <trip>" with no line under it; "The day before" and "The day you leave" are separate groups.
 - 2026-12-22 4:05-4:08 PM her notes (v145): Prep groups show their all on/off switch in the heading row, beside the arrow, and only when the group has two or more jobs.
+- 2026-12-22 10:09 PM her answers: O19 phone check 1 of 3 PASS (suitcase opens Pack with Pack/Organize/Prep/Notes, house goes back to tasks); the Pack page's bag filter stays as it is (v144), alongside the per-person rows.
 2026-12-22 Day pills on Tasks rows sit on the right, left of the chevron (S49, v146). WHY: her ask, like Meal Groups.
 2026-12-22 Closed task rows on Tasks show only the name unless Show last done dates is on (S52, v147). WHY: her ask, like Meal Groups.
 2026-12-22 Closed task rows with Show last done dates on: one line 'Last done: … · N min'; room and schedule only when open (S52, v148). WHY: her ask.
@@ -142,3 +143,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-22 Edit tags lives in Settings > Master lists, no pencil on Tasks (S55, v152). WHY: her call; rarely used.
 2026-12-22 Quick add When is one date box preset to Today, x = No date (S56, v152). WHY: her pick; one line instead of four.
 2026-12-22 I have a few minutes also offers undated one-time tasks, after anything due (S57, v152). WHY: her yes, so someday jobs come up again.
+- 2026-12-22 10:13 PM: O19 phone check 2 of 3 PASS (per-person rows tick one person). 3 of 3 (Packing shortcut on a long-press of the icon) missing on her phone: code and manifest are right (?view=packing opens Pack), so it's waiting on Chrome to refresh the installed app (about once a day, when the app opens). Recheck Dec 23; no reinstall (keeps her data safe).
