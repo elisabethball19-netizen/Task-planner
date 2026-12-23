@@ -78,6 +78,7 @@ function renderTrip(main) {
   let html = tripTitle(event.name, bags ? `<button type="button" class="iconbtn${bagOn ? ' filter-on' : ''}" data-trip-action="bag-filter" title="Whose bag" aria-label="Whose bag${bagOn ? ' (on)' : ''}" aria-pressed="${bagOn}">${icon('filter')}</button>` : '');
   if (bags && bagOn) html += `<p class="field-hint org-filter-line">${escapeHtml(`Showing ${tripScreen.bag === 'shared' ? 'shared things' : `${personName(appData, tripScreen.bag)}’s bag`}.`)} <button type="button" class="text-link" data-trip-bag="all">Clear</button></p>`;
   // A search bar at the top, like Organize's and Meal Groups' (her ask 2026-12-23 8:49 AM).
+  if (rows.some(r => r.need > 1)) html += '<p class="field-hint" data-longpress-tip>Press and hold an item to pack all of it at once.</p>';   // above the search box (her note 2026-12-23 9:44 AM)
   if (list?.items.length) html += searchLine('trip-pack-search', tripScreen.packSearch, 'Search items');
   if (today > end) html += `<button type="button" class="welcome-primary trip-note-btn" data-trip-action="note">Add a note for next time</button><p class="field-hint trip-note-hint">${escapeHtml(tripKindName(appData, event, start) ? `Like “we needed more covers”. Your next ${tripKindName(appData, event, start)} trip shows it while you set up.` : 'Like “we needed more covers”. Pick a trip kind in the trip’s window in Plan ahead to keep notes for next time.')}</p>`;
   if (!list?.items.length) {
@@ -90,7 +91,6 @@ function renderTrip(main) {
     html += `<p class="trip-summary">${escapeHtml(packed >= all ? (who ? `${who}all packed` : 'All packed') : `${who}${packed} of ${all} packed`)}</p>`;
   } else html += '<p class="empty-note">Nothing in this bag.</p>';
   // Her ask 2026-12-21 12:19 PM: press and hold packs all of an item at once (Boots · 3 of 3); a closable tip says so.
-  if (rows.some(r => r.need > 1)) html += '<p class="field-hint" data-longpress-tip>Press and hold an item to pack all of it at once.</p>';
   const pq = packNameKey(tripScreen.packSearch), shownRows = pq ? rows.filter(r => packNameKey(r.name).includes(pq)) : rows;
   if (pq && rows.length && !shownRows.length) html += '<p class="cal-none">No items match.</p>';
   const groups = [];
@@ -314,11 +314,12 @@ function renderTripOrganize(main, { event, start }) {
   const tools = `<button type="button" class="iconbtn${filt ? ' filter-on' : ''}" data-trip-action="org-filter" title="Filter" aria-label="Filter${filt ? ' (on)' : ''}" aria-pressed="${filt}">${icon('filter')}</button><button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit sections" aria-label="Edit sections">${icon('edit')}</button>`;
   let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '));
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
+  html += `<p class="field-hint" data-organize-tip>${escapeHtml(type ? `A switch puts an item on this trip or takes it off. Items under Not this trip join every ${kindTrip(type.name)} when you add them.` : 'Switch on what goes on this trip. Pick a trip kind in the trip’s window in Plan ahead to keep a list for next time.')}</p>`;   // the tip sits above the search box (her note 2026-12-23 9:44 AM)
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
   const sq = packNameKey(tripScreen.search), hit = r => !sq || packNameKey(r.name).includes(sq), fRows = rows.filter(hit), fRest = rest.filter(hit);
   // One line, the amount underlined (her note 2026-12-23 8:49 AM).
   if (daily.length) html += `<div class="trip-set-rows"><button type="button" class="trip-set-row trip-set-inline" data-trip-action="daily"><span>Daily items</span><span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button></div>`;
-  html += `<p class="field-hint" data-organize-tip>${escapeHtml(type ? `A switch puts an item on this trip or takes it off. Items under Not this trip join every ${kindTrip(type.name)} when you add them.` : 'Switch on what goes on this trip. Pick a trip kind in the trip’s window in Plan ahead to keep a list for next time.')}</p>
+  html += `
     ${filt ? `<p class="field-hint org-filter-line">${escapeHtml(`Showing ${orgFilterText()}${type ? ' under Not this trip' : ''}.`)} <button type="button" class="text-link" data-trip-action="org-clear">Clear</button></p>` : ''}
     ${tripScreen.packNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.packNote)}</p>` : ''}`;
   const secs = [...packSections(appData).map(x => x.id), null], by = (list, sec) => list.filter(r => r.sec === sec).sort((a, b) => a.name.localeCompare(b.name));
