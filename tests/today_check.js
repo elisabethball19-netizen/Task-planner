@@ -168,7 +168,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok(await p.locator('.form-dialog').count() === 0 && await saved() === null && p.url().endsWith(`/today/${page}`), `${T}: Back closes it, nothing saved, still on Today`);
     await p.click('#quickAdd'); await p.fill('.form-dialog [data-field=name]', 'Call the plumber'); await p.click('[data-dialog-act=save]'); await p.waitForTimeout(80);
     let d = await saved(); let t = d && d.tasks.find(x => x.name === 'Call the plumber');
-    ok(t && t.dueDate === '2026-12-19' && t.minutes === 15 && d.groups.find(g => g.id === t.groupId)?.name === 'One-time tasks' && d.groups.find(g => g.id === t.groupId).weekly === false, `${T}: with nothing set up: saved as a one-time task for today, 15 min, in a new One-time tasks group`);
+    ok(t && t.dueDate === '2026-12-19' && t.minutes === 15 && t.repeats === false && t.tags.length === 0 && d.groups.length === 0, `${T}: with nothing set up: saved as a one-time task for today, 15 min, no tags (no group made since tags)`);
     ok((await names()).includes('Call the plumber') && await p.locator('.undo-toast').textContent() === 'Call the plumber: todayUndo', `${T}: shows in today's list at once, with an Undo toast`);
     await p.click('.undo-toast button'); await p.waitForTimeout(50);
     ok(!(await names()).includes('Call the plumber') && !(await saved()).tasks.some(x => x.name === 'Call the plumber'), `${T}: Undo takes it back`);
@@ -188,8 +188,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     await p.setViewportSize({ width: 360, height: 760 });
     await p.click('[data-dialog-act=save]'); await p.waitForTimeout(80);
     d = await saved(); t = d.tasks.find(x => x.name.startsWith('Return the library'));
-    const oneTime = d.groups.filter(g => !g.weekly);
-    ok(t.dueDate === '2026-12-19' && t.minutes === 25 && t.groupId === oneTime[0].id && d.week.entries.some(e => e.taskId === t.id && e.oneTime && e.day === Math.round((new Date('2026-12-19') - new Date(d.week.weekStart)) / 864e5)), `${T}: set up: on today's card as a one-time entry, 25 min, in the first one-time group (${oneTime.map(g => g.name).join(', ')})`);
+    ok(t.dueDate === '2026-12-19' && t.minutes === 25 && t.repeats === false && d.week.entries.some(e => e.taskId === t.id && e.oneTime && e.day === Math.round((new Date('2026-12-19') - new Date(d.week.weekStart)) / 864e5)), `${T}: set up: on today's card as a one-time entry, 25 min`);
     await tpPage.waitForTimeout(80);
     const tpNames = await tpPage.evaluate(() => { renderView(); return [...document.querySelector('.days-open').querySelectorAll('.days-task-name')].map(x => x.textContent); });
     ok(tpNames.some(n => n.startsWith('Return the library')) && JSON.stringify(tpNames) === JSON.stringify(await names()), `${T}: Task Planner's Today shows it too, same list`);

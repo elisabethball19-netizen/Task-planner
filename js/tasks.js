@@ -14,7 +14,10 @@
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
        1 day after wash, feed starter 1 day before bread); it waits for it. roughly true = keeps its own rhythm, but goes
        on the linked day when both are in the week, a couple of days early if need be (towels with laundry). changedAt }
-   Group shape: { id, name, weekly (false = Other groups: one-time tasks, rhythm fields unused), changedAt }
+   tags (her ask 2026-12-22: groups became tags, for filtering and search only, never shown on rows): [ids in data.groups],
+   repeats (false = a one-time task: no rhythm, days or months; was the group's weekly switch),
+   groupId (the group it was in before tags: kept, unused, so older versions and backups still read it).
+   Tag shape (stored in data.groups, the old group list): { id, name, weekly (old group switch, unused since tags), changedAt }
    A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
    part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */
 const UNITS = ['day', 'week', 'month', 'year'];
@@ -35,22 +38,38 @@ function isDateString(value) {
 
 function makeTask(fields = {}) {
   const task = {
-    id: newId(), groupId: null, name: '', every: 1, unit: 'week', minutes: DEFAULT_MINUTES,
+    id: newId(), groupId: null, tags: [], repeats: true, name: '', every: 1, unit: 'week', minutes: DEFAULT_MINUTES,
     kind: 'turn', pinnedDay: null, months: [], parts: [], lastDone: null, paused: false, ...fields
   };
   task.parts = (task.parts || []).map(part => ({ id: newId(), name: '', minutes: null, lastDone: null, ...part, changedAt: Date.now() }));
   return touch(task);
 }
 function makeGroup(name, weekly = true) { return touch({ id: newId(), name, weekly }); }
-// Weekly groups hold tasks on a rhythm; other groups hold one-time tasks (like packing for a trip).
+// Old groups: weekly ones held tasks on a rhythm, other groups one-time tasks. Since tags (2026-12-22) only the
+// first load reads it, to set task.repeats (normalizeData in js/state.js).
 function isWeeklyGroup(group) { return !!group && group.weekly !== false; }
+// A repeating task has a rhythm; repeats false = one-time (like packing for a trip).
+function isRepeating(task) { return !!task && task.repeats !== false; }
+function taskTags(data, task) { return (task.tags || []).map(id => data.groups.find(g => g.id === id)).filter(Boolean); }
+function tagKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+// Tag names to ids, making a tag for each new name (inside a commitChange draft).
+function tagIdsFor(draft, names) {
+  const ids = [];
+  for (const raw of names) {
+    const name = String(raw || '').trim().replace(/\s+/g, ' '); if (!name) continue;
+    let tag = draft.groups.find(g => tagKey(g.name) === tagKey(name));
+    if (!tag) { tag = makeGroup(name); draft.groups.push(tag); }
+    if (!ids.includes(tag.id)) ids.push(tag.id);
+  }
+  return ids;
+}
 
 // The task a task is linked to, if it still exists as a weekly, not-daily task (otherwise the link is ignored).
 // A paused main task keeps the link: a 'needs' task then waits, a 'with' task goes on its own.
 function linkLeader(data, task) {
   const l = task.link?.taskId && data.tasks.find(t => t.id === task.link.taskId);
   if (!l || l.id === task.id || l.kind === 'always' || l.link?.taskId === task.id) return null;
-  return isWeeklyGroup(data.groups.find(g => g.id === l.groupId)) ? l : null;
+  return isRepeating(l) ? l : null;
 }
 // Her wording (2026-12-19): 'the same day as Sweep floors', 'the day after Wash laundry', '3 days before Make bread';
 // Roughly: 'within a day or two of Wash laundry', 'a few days before Make bread' (O9).
@@ -62,7 +81,6 @@ function linkText(link, leaderName) {
 // Throws a plain-language Error when a task cannot be saved.
 function validateTask(task, groups) {
   if (!String(task.name || '').trim()) throw Error('Give the task a name.');
-  if (!groups.some(g => g.id === task.groupId)) throw Error('Pick a group for the task.');
   if (!Number.isInteger(task.every) || task.every < 1 || task.every > 999) throw Error('How often must be a whole number from 1 to 999.');
   if (!UNITS.includes(task.unit)) throw Error('Pick days, weeks, months or years.');
   if (!KINDS.includes(task.kind)) throw Error('Pick when the task shows.');
@@ -183,14 +201,14 @@ const RHYTHM_BUCKETS = [['daily', 'Every day'], ['fewweek', 'A few times a week'
 // What a section's + starts with (her yes 2026-12-20): that rhythm, Roughly (Every day = daily).
 const BUCKET_PRESETS = { daily: { kind: 'always', every: 1, unit: 'day' }, fewweek: { every: 3, unit: 'day' }, weekly: { every: 1, unit: 'week' },
   fewweeks: { every: 2, unit: 'week' }, monthly: { every: 1, unit: 'month' }, fewyear: { every: 3, unit: 'month' }, yearly: { every: 1, unit: 'year' } };
-function rhythmBucket(task, group) {
-  if (!isWeeklyGroup(group)) return 'once';
+function rhythmBucket(task) {
+  if (!isRepeating(task)) return 'once';
   if (task.kind === 'always') return 'daily';
   if (task.kind === 'pinned') { const n = pinnedDays(task).length; return n >= 6 ? 'daily' : n >= 2 ? 'fewweek' : 'weekly'; }
   const days = (Number(task.every) || 1) * ({ day: 1, week: 7, month: 30, year: 365 }[task.unit] || 7);
   return days <= 1 ? 'daily' : days <= 4 ? 'fewweek' : days <= 10 ? 'weekly' : days <= 27 ? 'fewweeks' : days <= 45 ? 'monthly' : days <= 200 ? 'fewyear' : 'yearly';
 }
-function groupTasks(data, groupId) { return data.tasks.filter(t => t.groupId === groupId); }
+function groupTasks(data, tagId) { return data.tasks.filter(t => (t.tags || []).includes(tagId)); }   // the tasks with a tag
 
 /* Starter tasks (draft defaults from docs/handoff/01-app-vision.txt; she edits freely). */
 const STARTER_GROUPS = [
@@ -237,7 +255,7 @@ function addStarterTasks(draft) {
     const group = makeGroup(groupName, options.weekly !== false); draft.groups.push(group);
     for (const [name, every, unit, minutes, extra = {}] of tasks) {
       const parts = (extra.parts || []).map(([partName, partMinutes]) => ({ name: partName, minutes: partMinutes }));
-      draft.tasks.push(makeTask({ groupId: group.id, name, every, unit, minutes, ...extra, parts }));
+      draft.tasks.push(makeTask({ groupId: group.id, tags: [group.id], repeats: options.weekly !== false, name, every, unit, minutes, ...extra, parts }));
     }
   }
   draft.settings.setupDone = true;

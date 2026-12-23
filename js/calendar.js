@@ -356,7 +356,7 @@ function prepLineHtml(p, extra) {
 }
 // Tasks for the Keep doing / Can't wait list, likeliest first: picked ones, then Every day, then the ones that come round most often.
 function keepCandidates(data, keep) {
-  return data.tasks.filter(t => !t.paused && isWeeklyGroup(data.groups.find(g => g.id === t.groupId)))
+  return data.tasks.filter(t => !t.paused && isRepeating(t))
     .sort((a, b) => keep.has(b.id) - keep.has(a.id) || (b.kind === 'always') - (a.kind === 'always')
       || (a.kind === 'always' ? 0 : rhythmDays(a)) - (b.kind === 'always' ? 0 : rhythmDays(b)) || a.name.localeCompare(b.name));
 }

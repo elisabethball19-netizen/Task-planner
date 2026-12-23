@@ -40,11 +40,10 @@ const FIXED_KINDS = ['pinned', 'interval'];
 
 // Everything that could go on this week's cards: whole tasks, or each step of a split task.
 function planCandidates(data, weekStart, startDay) {
-  const groups = new Map(data.groups.map(g => [g.id, g]));
   const lastDay = addDays(weekStart, 6), months = [...new Set([addDays(weekStart, startDay), lastDay].map(d => parseDate(d).getMonth() + 1))];
   const out = [];
   for (const task of data.tasks) {
-    if (task.paused || !isWeeklyGroup(groups.get(task.groupId)) || isEveryDayTask(task) || !taskActiveIn(task, months)) continue;
+    if (task.paused || !isRepeating(task) || isEveryDayTask(task) || !taskActiveIn(task, months)) continue;
     const pieces = task.parts.length ? task.parts.map(p => ({ partId: p.id, lastDone: p.lastDone, minutes: partMinutes(task, p) }))
       : [{ partId: null, lastDone: task.lastDone, minutes: task.minutes }];
     for (const piece of pieces) out.push({ task, ...piece, rank: rankOn(task, piece.lastDone, lastDay) });
@@ -196,7 +195,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   // Quick add one-time tasks with a date in this week go on that day (her ask 2026-12-19).
   const planned = new Set(keep.map(e => e.taskId));
   for (const t of data.tasks) {
-    if (t.paused || !t.dueDate || t.lastDone || planned.has(t.id) || isWeeklyGroup(data.groups.find(g => g.id === t.groupId))) continue;
+    if (t.paused || !t.dueDate || t.lastDone || planned.has(t.id) || isRepeating(t)) continue;
     const day = daysBetween(weekStart, t.dueDate);
     if (day >= startDay && day <= 6) chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: true });
   }
@@ -258,7 +257,7 @@ function replanWeek(data, week, today, nudge = week.nudge) {
    aren't week entries, so they never carry. When the moved entry's task is already on today's list, the two merge. */
 function carriesOver(data, entry) {
   const task = entryTask(data, entry); if (!task || task.paused) return false;
-  return !!entry.oneTime || !isWeeklyGroup(data.groups.find(g => g.id === task.groupId)) || FIXED_KINDS.includes(task.kind);
+  return !!entry.oneTime || !isRepeating(task) || FIXED_KINDS.includes(task.kind);
 }
 function waitingEntry(data, e, todayIdx) { return !e.done && !e.skipped && e.day < todayIdx && carriesOver(data, e); }
 function rollForward(data, week, today) {
@@ -300,13 +299,9 @@ function ensureWeek(data, today) {
 }
 
 /* A one-time task (Quick add in js/tasklist.js; the + in the Today app, today/today.js), inside a commitChange draft.
-   It goes in groupId when that is a one-time (Other) group, else in the first one; "One-time tasks" is made if there is
-   none. A date in this week puts it on that day's card; a later date is planned when its week comes (task.dueDate). */
-function addOneTimeTask(d, today, { name, minutes, dueDate, groupId = null }) {
-  const others = d.groups.filter(g => !isWeeklyGroup(g));
-  if (!others.some(g => g.id === groupId)) groupId = others[0]?.id || null;
-  if (!groupId) { const g = makeGroup('One-time tasks', false); d.groups.push(g); groupId = g.id; }
-  const task = makeTask({ groupId, name, minutes, dueDate });
+   It repeats: false and has no tags (since tags, 2026-12-22; it used to go in a one-time group). A date in this week puts it on that day's card; a later date is planned when its week comes (task.dueDate). */
+function addOneTimeTask(d, today, { name, minutes, dueDate, tags = [] }) {
+  const task = makeTask({ tags: tags.filter(id => d.groups.some(g => g.id === id)), repeats: false, name, minutes, dueDate });
   d.tasks.push(task); d.settings.setupDone = true;
   if (dueDate) {
     ensureWeek(d, today);
@@ -401,8 +396,8 @@ function dayEntries(data, day) { return (data.week?.entries || []).filter(e => e
 function plannedMinutes(data) { return (data.week?.entries || []).filter(e => !e.skipped && entryTask(data, e)).reduce((n, e) => n + entryMinutes(data, e), 0); }
 // Every day tasks for Today, with whether each is done today.
 function everyDayTasks(data, today) {
-  const month = parseDate(today).getMonth() + 1, groups = new Map(data.groups.map(g => [g.id, g]));
-  return data.tasks.filter(t => !t.paused && isEveryDayTask(t) && isWeeklyGroup(groups.get(t.groupId)) && taskActiveIn(t, [month]) && allowedOn(t, weekdayOf(today)));
+  const month = parseDate(today).getMonth() + 1;
+  return data.tasks.filter(t => !t.paused && isEveryDayTask(t) && isRepeating(t) && taskActiveIn(t, [month]) && allowedOn(t, weekdayOf(today)));
 }
 
 // "About 2 hours planned", calm and rounded.
