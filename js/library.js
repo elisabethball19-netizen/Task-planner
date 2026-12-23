@@ -20,13 +20,12 @@ function needsWelcome() { return !appData.settings.setupDone && !appData.groups.
 
 function renderLibrary(main) {
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Tasks</h2>
-    <button type="button" class="iconbtn" data-action="edit-groups" title="Edit groups" aria-label="Edit groups">${icon('edit')}</button></div>`;
+    <button type="button" class="iconbtn" data-action="edit-groups" title="Edit tags" aria-label="Edit tags">${icon('edit')}</button></div>`;
   if (needsWelcome()) { main.innerHTML = head + welcomeCard(); return; }
   // Her ask 2026-12-19: All tasks and To-do lists sit beside Groups (js/tasklist.js).
   const tab = libraryTab();
   if (tab === 'all') { renderTaskList(main, tab); return; }
   if (tab === 'lists') { renderTodoLists(main, tab); return; }
-  if (!appData.groups.length) { main.innerHTML = head + libraryTabs(tab) + '<p class="empty-note">No groups yet.</p>'; return; }
   // Search box at the top (her ask 2026-12-19, S22), the same box as All tasks.
   const search = searchLine('group-search', groupSearch);
   main.innerHTML = head + libraryTabs(tab) + search + `<div class="lib-results">${groupResults()}</div>`;
@@ -52,10 +51,11 @@ document.addEventListener('click', event => {
 let groupSearch = '';   // the search box on Groups (screen state)
 function groupResults() {
   const q = groupSearch.trim().toLowerCase(), open = readSet(OPEN_GROUPS_KEY);
-  const hit = t => { const g = findGroup(t.groupId); return !q || t.name.toLowerCase().includes(q) || g.name.toLowerCase().includes(q) || t.parts.some(p => p.name.toLowerCase().includes(q)); };
-  const tasks = appData.tasks.filter(t => findGroup(t.groupId) && hit(t)), live = tasks.filter(t => !t.paused), paused = tasks.filter(t => t.paused);
+  // Search also finds a task by its tags (tags are for filtering and search, never shown; her ask 2026-12-22).
+  const hit = t => !q || t.name.toLowerCase().includes(q) || taskTags(appData, t).some(g => g.name.toLowerCase().includes(q)) || t.parts.some(p => p.name.toLowerCase().includes(q));
+  const tasks = appData.tasks.filter(hit), live = tasks.filter(t => !t.paused), paused = tasks.filter(t => t.paused);
   const html = RHYTHM_BUCKETS.map(([key, label]) => {
-    const list = live.filter(t => rhythmBucket(t, findGroup(t.groupId)) === key);
+    const list = live.filter(t => rhythmBucket(t) === key);
     return list.length ? bucketCard(key, label, q ? true : open.has(`bucket:${key}`), list) : '';
   }).join('') + (paused.length ? pausedCard(q ? true : open.has(PAUSED_CARD), paused) : '');
   return html || (q ? '<p class="empty-note">No tasks match.</p>' : '<p class="empty-note">No tasks yet. Tap + to add one.</p>');
@@ -69,8 +69,8 @@ function handleGroupSearchInput(event) {
 }
 
 // Paused tasks from every group sit in one Paused card at the bottom of Groups (her pick 2026-12-20, replacing the
-// Active / Paused sections inside each group). It isn't a real group: no add or edit, and each task names its own group.
-const PAUSED_CARD = '__paused', NEW_GROUP = '__new-group';
+// Active / Paused sections inside each group). It isn't a real section: no add.
+const PAUSED_CARD = '__paused';
 function pausedCard(isOpen, tasks) {
   let html = `<section class="group-card paused-card${isOpen ? ' open' : ''}" data-group-id="${PAUSED_CARD}">
     <div class="group-header"><button type="button" class="group-title" data-action="toggle-group" aria-expanded="${isOpen}">
@@ -78,7 +78,7 @@ function pausedCard(isOpen, tasks) {
   if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks).map(t => taskRow(t, true)).join('')}</div></div>`;
   return html + '</section>';
 }
-// A how-often section: title and count, a + that starts a task with that rhythm, and its tasks with their group names.
+// A how-often section: title and count, a + that starts a task with that rhythm, and its tasks.
 function bucketCard(key, label, isOpen, tasks) {
   let html = `<section class="group-card bucket-card${isOpen ? ' open' : ''}" data-group-id="bucket:${key}" data-bucket="${key}">
     <div class="group-header"><button type="button" class="group-title" data-action="toggle-group" aria-expanded="${isOpen}">
@@ -88,32 +88,26 @@ function bucketCard(key, label, isOpen, tasks) {
   if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks).map(t => taskRow(t, true)).join('')}</div></div>`;
   return html + '</section>';
 }
-// Every group as a plain line ('Kitchen · 5 tasks'), a tap opens Edit group; + on the heading adds one.
-// Opened by the pencil beside the + at the top of Tasks (her ask 2026-12-21: pencil and + like Meal Groups, no ⋯ menu).
-// 'Edit groups' (was 'Edit which group?'; her ask 2026-12-21, the same as Meal Rotation v905's Meal Groups pencil): a + at the top right adds
-// a group, Weekly / One-time headings fold with a chevron, and tapping a name opens Edit group.
-const closedGroupKinds = new Set();   // which headings in the list are folded (screen state)
+// Edit tags (was Edit groups; her ask 2026-12-22: groups became tags). Opened by the pencil at the top of Tasks. Every tag
+// as a plain line, 'Kitchen (5)'; a tap opens Edit tag; the + at the top right adds one (layout of Meal Rotation v905's Meal Groups pencil).
 function openGroupsList() {
-  let host = null; closedGroupKinds.clear();   // opens unfolded, so the height it keeps fits every group
+  let host = null;
   const draw = () => {
     if (!host) return;
-    const parts = [['weekly', 'Weekly groups', appData.groups.filter(isWeeklyGroup)], ['other', 'One-time groups', appData.groups.filter(g => !isWeeklyGroup(g))]].filter(x => x[2].length);
-    host.innerHTML = '<p class="field-hint">Tap on a group to edit it.</p>' + parts.map(([k, label, list]) => { const open = !closedGroupKinds.has(k);
-      return `<button type="button" class="group-pick-kind" data-kind-toggle="${k}" aria-expanded="${open}"><span>${label}</span>${icon('chevronDown')}</button>`
-        + (open ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(`${g.name} (${groupTasks(appData, g.id).length})`)}</button>`).join('')}</div>` : ''); }).join('')
-      + (parts.length ? '' : '<p class="section-empty">No groups yet. Tap + to add one.</p>');
+    const list = [...appData.groups].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    host.innerHTML = '<p class="field-hint">Tap on a tag to edit it.</p>' + (list.length
+      ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(`${g.name} (${groupTasks(appData, g.id).length})`)}</button>`).join('')}</div>`
+      : '<p class="section-empty">No tags yet. Tap + to add one.</p>');
   };
   const dialog = openFormDialog({
-    title: 'Edit groups', noSave: true, refresh: draw,
+    title: 'Edit tags', noSave: true, refresh: draw,
     build: body => {
       host = body; draw();
-      const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New group'; add.setAttribute('aria-label', 'New group'); add.innerHTML = icon('plus');
+      const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.title = 'New tag'; add.setAttribute('aria-label', 'New tag'); add.innerHTML = icon('plus');
       body.closest('.form-dialog-panel').append(add);
       body.closest('.form-dialog-panel').addEventListener('click', e => {
-        const row = e.target.closest('[data-group-row]'), kind = e.target.closest('[data-kind-toggle]');
-        // Folding keeps the window's height (her ask 2026-12-21: the screen must not change size).
-        if (kind) { const panel = body.closest('.form-dialog-panel'); panel.style.minHeight = `${panel.offsetHeight}px`; const k = kind.dataset.kindToggle; closedGroupKinds.has(k) ? closedGroupKinds.delete(k) : closedGroupKinds.add(k); draw(); return; }
-        // Edit group and New group open over the list, so Back, X, Save or Delete land back in it (her ask 2026-12-21).
+        const row = e.target.closest('[data-group-row]');
+        // Edit tag and New tag open over the list, so Back, X, Save or Delete land back in it (her ask 2026-12-21).
         if (row) openGroupDialog(findGroup(row.dataset.groupRow), draw);
         else if (e.target.closest('.group-pick-add')) openGroupDialog(null, draw);
       });
@@ -149,7 +143,7 @@ function taskRow(task, showGroup = false) {
   let html = `<div class="task-row${isOpen ? ' open' : ''}" data-task-id="${task.id}">
     <div class="task-name-line"><button type="button" class="task-name" data-action="toggle-task">${name}</button>${task.paused ? '' : dayPills(task)}
       <button type="button" class="iconbtn task-toggle" data-action="toggle-task" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${name}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
-    ${isOpen ? `<div class="task-summary">${showGroup ? `<span class="tl-bit">${escapeHtml(findGroup(task.groupId)?.name || '')}</span> · ` : ''}${taskSummary(task, isWeeklyGroup(findGroup(task.groupId))).split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}${linkNote(task)}</div>
+    ${isOpen ? `<div class="task-summary">${taskSummary(task, isRepeating(task)).split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}${linkNote(task)}</div>
     <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>`
       // Closed with Show last done dates on: one line, 'Last done: Never · 30 min' (her ask 2026-12-22 8:12 PM).
       : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}</div>` : ''}`;
@@ -159,7 +153,7 @@ function taskRow(task, showGroup = false) {
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>
       ${!task.paused ? `<button type="button" class="task-action" data-action="done-today">${icon('check')}<span>Done today</span></button>` : ''}
-      ${!task.paused && !isWeeklyGroup(findGroup(task.groupId)) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : ''}</div>`;
+      ${!task.paused && !isRepeating(task) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : ''}</div>`;
   }
   return html + '</div>';
 }
@@ -185,11 +179,11 @@ function deleteTask(id) {
   showUndoToast(`${task.name} deleted`);
 }
 
+// Deleting a tag takes it off its tasks; the tasks stay (since tags, 2026-12-22; deleting a group used to delete its tasks).
 function deleteGroup(id) {
   const group = findGroup(id); if (!group) return false;
-  const count = groupTasks(appData, id).length;
-  if (!commitChange('Delete group', d => { d.groups = d.groups.filter(g => g.id !== id); d.tasks = d.tasks.filter(t => t.groupId !== id); })) return false;
-  showUndoToast(count ? `${group.name} and ${count} task${count === 1 ? '' : 's'} deleted` : `${group.name} deleted`);
+  if (!commitChange('Delete tag', d => { d.groups = d.groups.filter(g => g.id !== id); for (const t of d.tasks) if ((t.tags || []).includes(id)) touch(Object.assign(t, { tags: t.tags.filter(x => x !== id) })); })) return false;
+  showUndoToast(`${group.name} deleted`);
 }
 
 /* ---------- dialogs ---------- */
@@ -227,7 +221,7 @@ function openStepDialog(step, onSave, onDelete = null) {
    (at 0 the sentence reads 'the same day as') and one sentence. Nothing is saved here; the task editor saves it with the task. */
 function openLinkDialog(link, selfId, onSave, onDelete = null) {
   let dialog_read = null;
-  const choices = () => appData.tasks.filter(t => t.id !== selfId && !t.paused && t.kind !== 'always' && t.link?.taskId !== selfId && isWeeklyGroup(findGroup(t.groupId))).map(t => ({ value: t.id, label: t.name }));
+  const choices = () => appData.tasks.filter(t => t.id !== selfId && !t.paused && t.kind !== 'always' && t.link?.taskId !== selfId && isRepeating(t)).map(t => ({ value: t.id, label: t.name }));
   const dialog = openFormDialog({
     title: link ? 'Edit link' : 'Link task', saveLabel: 'Save link', deleteLabel: 'Remove link',
     build: body => {
@@ -276,22 +270,22 @@ function openLinkDialog(link, selfId, onSave, onDelete = null) {
   return dialog;
 }
 
-function openGroupDialog(group = null, after = null) { // after(groupId) runs once a change is saved
+// One tag: its name (tags have no weekly switch; one-time vs repeating is on each task since 2026-12-22).
+function openGroupDialog(group = null, after = null) { // after(tagId) runs once a change is saved
   const dialog = openFormDialog({
-    title: group ? 'Edit group' : 'New group', deleteLabel: 'Delete group',
-    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Group name" placeholder="Group name" value="${escapeHtml(group?.name || '')}">
-      <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="weekly"${!group || isWeeklyGroup(group) ? ' checked' : ''}><span>Use for weekly tasks</span></label>`; },
+    title: group ? 'Edit tag' : 'New tag', deleteLabel: 'Delete tag',
+    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Tag name" placeholder="Tag name" value="${escapeHtml(group?.name || '')}">`; },
     onSave: () => {
-      const name = dialog.panel.querySelector('[data-field=name]').value.trim();
-      const weekly = dialog.panel.querySelector('[data-field=weekly]').checked;
-      if (!name) throw Error('Give the group a name.');
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim().replace(/\s+/g, ' ');
+      if (!name) throw Error('Give the tag a name.');
+      if (appData.groups.some(g => g.id !== group?.id && tagKey(g.name) === tagKey(name))) throw Error('You already have a tag with that name.');
       if (group) {
-        if (name === group.name && weekly === isWeeklyGroup(group)) return true;
-        const ok = commitChange('Edit group', d => { touch(Object.assign(d.groups.find(g => g.id === group.id), { name, weekly })); });
+        if (name === group.name) return true;
+        const ok = commitChange('Edit tag', d => { touch(Object.assign(d.groups.find(g => g.id === group.id), { name })); });
         if (ok) after?.(group.id); return ok;
       }
-      const created = makeGroup(name, weekly);
-      if (!commitChange('Add group', d => { d.groups.push(created); d.settings.setupDone = true; })) return false;
+      const created = makeGroup(name);
+      if (!commitChange('Add tag', d => { d.groups.push(created); d.settings.setupDone = true; })) return false;
       renderView(); after?.(created.id);
     },
     onDelete: group ? () => { const ok = deleteGroup(group.id); if (ok !== false) after?.(null); return ok; } : null
@@ -314,14 +308,15 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
   const draft = clone(task || makeTask({ groupId, ...preset }));
   let linkDraft = draft.link && findTask(draft.link.taskId) ? { ...draft.link } : null; // edited in its own window (openLinkDialog)
   let readForm = null;
+  // Tags by name while the window is open (her ask 2026-12-22, like Meal Rotation's recipe Tags); new names become tags on save.
+  let tagNames = taskTags(appData, draft).map(g => g.name);
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
-        ${quick ? repeatSwitch(true) : ''}
-        <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId, findGroup(draft.groupId)?.name || 'Pick a group', 'Group')}</div>
+        ${repeatSwitch(quick ? true : isRepeating(draft))}
         <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
           <div class="quick-choices sched-choices" role="group" aria-label="Schedule">${SCHEDULE_CHOICES.map(([k, text]) => `<button type="button" class="week-nudge" data-sched-mode="${k}" aria-pressed="${scheduleMode(draft) === k}">${text}</button>`).join('')}</div>
@@ -336,7 +331,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
-        <div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>`;
+        <div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>
+        <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find tasks with search and the filter on All tasks.</p><div class="recipe-tag-chips" data-tags></div></div>`;
       const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
       const mode = () => body.querySelector('[data-sched-mode][aria-pressed=true]')?.dataset.schedMode || 'turn';
@@ -362,8 +358,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         // O7: minutes kept up by the timer say so until she types her own number.
         body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : timed ? '(from your timer)' : draft.parts.length ? '(whole task)' : '';
         body.querySelector('[data-steps-hint]').hidden = draft.parts.length > 0;
-        // Tasks in other groups are one-time: no rhythm, day or months.
-        const weekly = isWeeklyGroup(findGroup(body.querySelector('[data-field=group]').dataset.value));
+        // A one-time task (Repeats off) has no rhythm, day or months.
+        const weekly = body.querySelector('[data-field=repeat]').checked;
         body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
         // Only the parts of the picked Schedule choice show (D14): app decides = how often + days it may use,
         // schedule days = the days, schedule intervals = how often + first date.
@@ -389,9 +385,14 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           `<button type="button" class="prep-line" data-action="edit-part" data-index="${i}">${escapeHtml(p.name + (p.minutes !== null ? ` · ${p.minutes} min` : ''))}</button>`).join('');
         refresh();
       };
-      // Group, unit and day open the app's own choice list instead of the phone's pop-up list.
+      // Chips with an x, like Meal Rotation's recipe tags; the + on the heading opens Add tags.
+      const renderTags = () => {
+        body.querySelector('[data-tags]').innerHTML = tagNames.map((n, i) => `<span class="recipe-tag-chip">${escapeHtml(n)}<button type="button" class="recipe-tag-remove" data-action="remove-tag" data-index="${i}" aria-label="Remove tag ${escapeHtml(n)}">×</button></span>`).join('');
+        body.querySelector('[data-tags]').hidden = !tagNames.length;
+        body.querySelector('[data-tags-hint]').hidden = tagNames.length > 0;
+      };
+      // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
-        group: { title: 'Group', choices: () => [...appData.groups.map(g => ({ value: g.id, label: g.name })), { value: NEW_GROUP, label: 'New group' }] },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
       if (quick) body.addEventListener('click', event => {
@@ -416,8 +417,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (picker) {
           const spec = pickers[picker.dataset.field], choices = spec.choices();
           openChoiceDialog({ title: spec.title, choices, value: picker.dataset.value, onPick: value => {
-            // 'New group' at the bottom of the list (her yes 2026-12-20) makes one and picks it.
-            if (value === NEW_GROUP) { afterDialogClosed(() => openGroupDialog(null, id => { const g = id && findGroup(id); if (!g) return; picker.dataset.value = g.id; picker.querySelector('.field-picker-text').textContent = g.name; picker.setAttribute('aria-label', `Group: ${g.name}`); refresh(); })); return; }
             const text = spec.text ? spec.text(value) : choices.find(c => c.value === value).label;
             picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text;
             picker.setAttribute('aria-label', `${spec.title}: ${text}`); refresh();
@@ -426,7 +425,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         }
         const button = event.target.closest('[data-action]'); if (!button) return;
         const act = button.dataset.action;
-        if (act === 'add-part') openStepDialog(null, step => { draft.parts.push({ id: newId(), ...step, lastDone: null, changedAt: Date.now() }); renderParts(); });
+        if (act === 'add-tag') openTagPicker(tagNames, names => { tagNames = names; renderTags(); });
+        else if (act === 'remove-tag') { tagNames.splice(Number(button.dataset.index), 1); renderTags(); }
+        else if (act === 'add-part') openStepDialog(null, step => { draft.parts.push({ id: newId(), ...step, lastDone: null, changedAt: Date.now() }); renderParts(); });
         else if (act === 'edit-part') {
           const i = Number(button.dataset.index), part = draft.parts[i];
           openStepDialog(part, step => { Object.assign(part, step, { changedAt: Date.now() }); renderParts(); }, () => { draft.parts.splice(i, 1); renderParts(); });
@@ -436,17 +437,18 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       });
       body.addEventListener('change', refresh);
       body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes]')) refresh(); });
-      renderParts();
+      renderParts(); renderTags();
+      dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-tags-hint]'), 'task-tags');
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-steps-hint]'), 'task-steps');
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
       readForm = () => {
         draft.name = body.querySelector('[data-field=name]').value.trim();
-        draft.groupId = body.querySelector('[data-field=group]').dataset.value;
         draft.every = Number(body.querySelector('[data-field=every]').value);
         draft.unit = body.querySelector('[data-field=unit]').dataset.value;
         draft.minutes = Number(body.querySelector('[data-field=minutes]').value);
         if (draft.timedRuns && draft.minutes !== task?.minutes) delete draft.timedRuns; // her own number starts the average over
-        const weeklyGroup = isWeeklyGroup(findGroup(draft.groupId)), m0 = mode();
+        draft.repeats = body.querySelector('[data-field=repeat]').checked;
+        const weeklyGroup = draft.repeats, m0 = mode();
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
         const m = months(); draft.months = m.length === 12 ? [] : m;
         delete draft.link;
@@ -473,18 +475,66 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
     onSave: () => {
       readForm();
       validateTask(draft, appData.groups);
+      // Tag names to ids; a new name makes a tag inside the same Undo step.
+      const known = tagNames.map(n => appData.groups.find(g => tagKey(g.name) === tagKey(n))?.id);
+      if (known.every(Boolean)) draft.tags = known;
+      const withTags = d => { const t = touch(clone(draft)); t.tags = tagIdsFor(d, tagNames); return t; };
       const before = task ? JSON.stringify(task) : null;
       if (task) {
         // Parts that are new or edited get a fresh change time; untouched ones keep theirs.
         const old = new Map(task.parts.map(p => [p.id, JSON.stringify(p)]));
         draft.parts.forEach(p => { if (old.get(p.id) !== JSON.stringify(p)) touch(p); });
         if (JSON.stringify(draft) === before) return true;
-        return commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); });
+        return commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = withTags(d); });
       }
-      if (!commitChange('Add task', d => { d.tasks.push(touch(clone(draft))); d.settings.setupDone = true; })) return false;
-      setGroupOpen(`bucket:${rhythmBucket(draft, findGroup(draft.groupId))}`, true); renderView();
+      if (!commitChange('Add task', d => { d.tasks.push(withTags(d)); d.settings.setupDone = true; })) return false;
+      setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); renderView();
     },
     onDelete: task ? () => deleteTask(task.id) : null
+  });
+  return dialog;
+}
+
+/* Add tags (Meal Rotation v878's recipe tag pop-up, copied 2026-12-22): the task's tags as chips with an x, a box to type
+   in, your other tags as '+ Kitchen' buttons that narrow as you type, and '+ Add "…"' for a new one. It stays open for
+   several; the check keeps them (with anything still typed) and X drops them. Nothing is saved until the task is. */
+function openTagPicker(current, onDone) {
+  let draft = [...current];
+  const addName = v => {   // an existing tag keeps its own spelling
+    v = String(v || '').trim().replace(/\s+/g, ' '); if (!v) return;
+    const known = appData.groups.find(g => tagKey(g.name) === tagKey(v))?.name || v;
+    if (!draft.some(n => tagKey(n) === tagKey(known))) draft.push(known);
+  };
+  const dialog = openFormDialog({
+    title: 'Add tags',
+    build: body => {
+      body.innerHTML = `<div class="recipe-tag-chips recipe-tag-dialog-chips" data-have></div>
+        <input type="text" class="field-input recipe-tag-dialog-field" data-field="tag" placeholder="Type a tag" aria-label="Type a tag" autocomplete="off">
+        <div class="recipe-tag-chips recipe-tag-suggestions" data-suggest aria-label="Your tags"></div>`;
+      const input = body.querySelector('[data-field=tag]');
+      const paint = () => {
+        const have = body.querySelector('[data-have]'), list = body.querySelector('[data-suggest]');
+        have.innerHTML = draft.map((n, i) => `<span class="recipe-tag-chip">${escapeHtml(n)}<button type="button" class="recipe-tag-remove" data-drop="${i}" aria-label="Remove tag ${escapeHtml(n)}">×</button></span>`).join('');
+        have.hidden = !draft.length;
+        const typed = input.value.trim().replace(/\s+/g, ' '), q = tagKey(typed), all = appData.groups.map(g => g.name);
+        const fresh = typed && !all.some(n => tagKey(n) === q) && !draft.some(n => tagKey(n) === q);
+        list.innerHTML = (fresh ? `<button type="button" class="recipe-tag-chip recipe-tag-suggestion recipe-tag-new" data-put="${escapeHtml(typed)}">+ Add “${escapeHtml(typed)}”</button>` : '')
+          + all.filter(n => !draft.some(d => tagKey(d) === tagKey(n)) && (!q || tagKey(n).includes(q))).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+            .map(n => `<button type="button" class="recipe-tag-chip recipe-tag-suggestion" data-put="${escapeHtml(n)}" aria-label="Add tag ${escapeHtml(n)}">+ ${escapeHtml(n)}</button>`).join('');
+        list.hidden = !list.childElementCount;
+      };
+      const put = v => { addName(v); input.value = ''; paint(); };
+      // Tapping a tag keeps the keyboard up (no blur and refocus), as in Meal Rotation.
+      body.addEventListener('pointerdown', e => { if (e.target.closest('[data-put],[data-drop]')) e.preventDefault(); });
+      body.addEventListener('click', e => {
+        const p = e.target.closest('[data-put]'), x = e.target.closest('[data-drop]');
+        if (p) put(p.dataset.put); else if (x) { draft.splice(Number(x.dataset.drop), 1); paint(); }
+      });
+      input.addEventListener('input', paint);
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); put(input.value); } });
+      paint();
+    },
+    onSave: () => { addName(dialog.panel.querySelector('[data-field=tag]').value); onDone(draft); return true; }
   });
   return dialog;
 }
@@ -531,14 +581,13 @@ function handleLibraryClick(event) {
     case 'add-bucket': {
       const key = button.closest('[data-bucket]').dataset.bucket;
       if (key === 'once') openQuickAdd({ when: 'none' });
-      else openTaskDialog(null, appData.groups.find(isWeeklyGroup)?.id || null, BUCKET_PRESETS[key] || {});
+      else openTaskDialog(null, null, BUCKET_PRESETS[key] || {});
       break;
     }
     case 'toggle-kind': { const s = readSet(CLOSED_KINDS_KEY), key = button.closest('[data-kind]').dataset.kind; s.has(key) ? s.delete(key) : s.add(key); writeSet(CLOSED_KINDS_KEY, s); renderView(); break; }
     case 'toggle-group': setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
     case 'edit-group': openGroupDialog(findGroup(groupId)); break;
-    // A one-time group's + opens Quick add with that group picked; a weekly group's opens the plain New task window (her pick 2026-12-20).
-    case 'add-task': isWeeklyGroup(findGroup(groupId)) ? openTaskDialog(null, groupId) : openQuickAdd({ groupId }); break;
+    case 'add-task': openTaskDialog(null); break;
     case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; renderView(); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;

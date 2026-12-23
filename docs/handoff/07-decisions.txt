@@ -138,3 +138,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-22 Day pills on Tasks rows sit on the right, left of the chevron (S49, v146). WHY: her ask, like Meal Groups.
 2026-12-22 Closed task rows on Tasks show only the name unless Show last done dates is on (S52, v147). WHY: her ask, like Meal Groups.
 2026-12-22 Closed task rows with Show last done dates on: one line 'Last done: … · N min'; room and schedule only when open (S52, v148). WHY: her ask.
+2026-12-22 Groups became tags (S54, v150): her ask; tags are for filtering and search only, never shown. My picks, confirmed by go: repeating vs one-time is a Repeats switch on each task; no room names on This Week; the Tasks pencil opens Edit tags; deleting a tag keeps its tasks. WHY: the How often sections replaced groups as the way to browse.

@@ -64,6 +64,11 @@ function normalizeData(data) {
   });
   // O9 v47: links became { taskId, roughly, days, before } (v46 had mode 'needs' / 'with' and next).
   out.tasks = out.tasks.map(t => !t?.link?.mode ? t : { ...t, link: { taskId: t.link.taskId, roughly: t.link.mode === 'with', days: t.link.next ? 1 : 0, before: false } });
+  // Groups became tags (her ask 2026-12-22): each task keeps its group as its first tag, and its group's weekly switch
+  // becomes task.repeats. groupId and the groups' weekly switch stay as they were, so the change can be undone.
+  const oldGroups = new Map(out.groups.filter(g => g && typeof g === 'object').map(g => [g.id, g]));
+  out.tasks = out.tasks.map(t => !t || typeof t !== 'object' || (Array.isArray(t.tags) && typeof t.repeats === 'boolean') ? t
+    : { ...t, tags: Array.isArray(t.tags) ? t.tags : oldGroups.has(t.groupId) ? [t.groupId] : [], repeats: typeof t.repeats === 'boolean' ? t.repeats : !!oldGroups.get(t.groupId) && oldGroups.get(t.groupId).weekly !== false });
   out.version = DATA_VERSION;
   return out;
 }

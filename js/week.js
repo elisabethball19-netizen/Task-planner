@@ -30,11 +30,11 @@ function doneBox(key, done, name) {
 
 function entryLine(entry) {
   const key = `e:${entry.id}`, task = entryTask(appData, entry), isOpen = openEntry === key;
-  const group = appData.groups.find(g => g.id === task.groupId), name = entryName(appData, entry), safe = escapeHtml(name);
+  const name = entryName(appData, entry), safe = escapeHtml(name);
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     <div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-      <span class="plan-task-group">${escapeHtml([group?.name || '', displaySetting('showMinutes') ? `${entryMinutes(appData, entry)} min` : ''].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
+      ${displaySetting('showMinutes') ? `<span class="plan-task-group">${entryMinutes(appData, entry)} min</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
   if (isOpen) html += `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
@@ -50,7 +50,7 @@ function eventLine(item) {
     <span class="plan-task-group">${escapeHtml([item.prep ? 'Prep' : KIND_LABEL[e.kind], note].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
     </button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
 }
-// Minutes sit on the group line ('KITCHEN · 10 MIN', her note 2026-12-19, S16), so a task is two lines.
+// Minutes sit on a small line over the name ('10 MIN'; was 'KITCHEN · 10 MIN' before tags, S16), so a task is two lines.
 // The small line under it is only the last done date, when turned on (Settings > Display > Task cards).
 function entryMeta(entry, task) {
   const part = entry.partId && task.parts.find(p => p.id === entry.partId), last = (part || task).lastDone;
@@ -372,8 +372,8 @@ function showPocket(minutes) {
         if (!options.length) { body.innerHTML = '<p class="pocket-empty">Nothing else fits in that time right now. Enjoy the break.</p>'; return; }
         const option = options[index];
         body.innerHTML = `<div class="pocket-option">${option.map(item => {
-          const task = appData.tasks.find(t => t.id === item.taskId), group = appData.groups.find(g => g.id === task.groupId);
-          return `<div class="pocket-item"><span class="plan-task-group">${escapeHtml(group?.name || '')}</span><span class="pocket-name">${escapeHtml(pocketItemName(appData, item))}</span><span class="plan-task-minutes">${item.minutes} min</span></div>`;
+          // No tag line since tags (2026-12-22): tags are for filtering only.
+          return `<div class="pocket-item"><span class="pocket-name">${escapeHtml(pocketItemName(appData, item))}</span><span class="plan-task-minutes">${item.minutes} min</span></div>`;
         }).join('')}</div>${options.length > 1 ? '<button type="button" class="pocket-next" data-pocket="next">Show me a different task</button>' : ''}`;
       };
       body.addEventListener('click', event => { if (event.target.closest('[data-pocket=next]')) { index = (index + 1) % options.length; draw(); } });

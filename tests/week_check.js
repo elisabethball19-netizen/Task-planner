@@ -32,7 +32,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       // Floor, months, paused, every day and other-group tasks
       const d1 = data();
       d1.tasks = [T('Weekly', { lastDone: '2026-12-13' }), T('Fresh', { every: 2, lastDone: '2026-12-13' }), T('Summer', { months: [6, 7] }), T('Winter', { months: [12] }),
-        T('Paused', { paused: true }), T('Daily', { kind: 'always', every: 1, unit: 'day' }), makeTask({ groupId: other.id, name: 'Pack' })];
+        T('Paused', { paused: true }), T('Daily', { kind: 'always', every: 1, unit: 'day' }), makeTask({ groupId: other.id, repeats: false, name: 'Pack' })];
       const w1 = makeWeekPlan(d1, '2026-12-14');
       out.names1 = w1.entries.map(e => entryName({ ...d1, week: w1 }, e)).sort();
       // Budget: start value, learned, all-done week counts at least its budget, nudges
@@ -80,7 +80,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       ensureWeek(d5, '2026-12-21');
       out.newWeek = [d5.week.weekStart, JSON.stringify(d5.weekHistory), d5.week.entries.length];
       // D20: Set days, Exact date and one-time tasks carry over (across weeks too); Roughly ones go back to the pool
-      const d20 = data(), R = T('Roughly'), M = T('Mondays', { kind: 'pinned', pinnedDay: 0, days: [0] }), MW = T('Mon Wed', { kind: 'pinned', pinnedDay: 0, days: [0, 2] }), P = makeTask({ groupId: other.id, name: 'One-time' });
+      const d20 = data(), R = T('Roughly'), M = T('Mondays', { kind: 'pinned', pinnedDay: 0, days: [0] }), MW = T('Mon Wed', { kind: 'pinned', pinnedDay: 0, days: [0, 2] }), P = makeTask({ groupId: other.id, repeats: false, name: 'One-time' });
       d20.tasks = [R, M, MW, P];
       d20.week = { id: newId(), weekStart: '2026-12-14', startDay: 0, budget: 120, nudge: null, changedAt: 1, entries: [
         newEntry({ taskId: R.id, day: 0 }), newEntry({ taskId: M.id, day: 0 }), newEntry({ taskId: MW.id, day: 0 }), newEntry({ taskId: MW.id, day: 2 }), newEntry({ taskId: P.id, day: 1, oneTime: true })] };
@@ -92,7 +92,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       ensureWeek(d20, '2026-12-21');
       out.d20Next = [at(d20, M), at(d20, MW), at(d20, P), d20.week.entries.filter(e => e.taskId === P.id && e.oneTime).length].join('|');
       // Re-plan keeps done, Not this week and scheduled one-time tasks
-      const d6 = data(); d6.tasks = [T('A', { minutes: 20 }), T('B', { minutes: 20 }), T('C', { minutes: 20 }), makeTask({ groupId: other.id, name: 'Pack' })];
+      const d6 = data(); d6.tasks = [T('A', { minutes: 20 }), T('B', { minutes: 20 }), T('C', { minutes: 20 }), makeTask({ groupId: other.id, repeats: false, name: 'Pack' })];
       d6.week = makeWeekPlan(d6, '2026-12-14');
       const [ea, eb] = d6.week.entries; ea.done = true; eb.skipped = true;
       d6.week.entries.push(newEntry({ taskId: d6.tasks[3].id, day: 6, oneTime: true }));

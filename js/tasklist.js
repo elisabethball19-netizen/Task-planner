@@ -6,13 +6,13 @@
    To-do list shape (data.todoLists): { id, name, taskIds: [ids, in order], ticks: { taskId: { date, logIds } }, changedAt }
    Ticking a task on a list marks it done today (last done and the week plan, like Done today); Reset ticks clears the
    ticks for next time and keeps the dates. The plain functions come first; the screens and dialogs follow. */
-const TASK_LIST_SORTS = [['next', 'Up next'], ['last', 'Least recently done'], ['az', 'A to Z'], ['short', 'Shortest first'], ['long', 'Longest first'], ['group', 'Group']];
+const TASK_LIST_SORTS = [['next', 'Up next'], ['last', 'Least recently done'], ['az', 'A to Z'], ['short', 'Shortest first'], ['long', 'Longest first']];   // 'Group' sort dropped with tags (2026-12-22); a saved 'group' falls back to Up next
 const TASK_LIST_TIMES = [['any', 'Any time'], [10, '10 min or less'], [15, '15 min or less'], [30, '30 min or less'], [60, '1 hour or less']];
 const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Daily'], ['turn', 'App decides'], ['pinned', 'Set days'], ['interval', 'Intervals'], ['oneTime', 'One-time']];
 const TASK_LIST_STATUS = [['active', 'Active'], ['paused', 'Paused'], ['all', 'Active and paused']];
 const TASK_LIST_DEFAULTS = { sort: 'next', group: 'all', time: 'any', kind: 'all', status: 'active' };
 
-function taskKindKey(data, task) { return !isWeeklyGroup(data.groups.find(g => g.id === task.groupId)) ? 'oneTime' : task.kind; }
+function taskKindKey(data, task) { return !isRepeating(task) ? 'oneTime' : task.kind; }
 // How due a task is for "Up next": Every day tasks not done today count as due; one-time tasks go last.
 function upNextRank(data, task, today) {
   const kind = taskKindKey(data, task);
@@ -22,11 +22,12 @@ function upNextRank(data, task, today) {
   return Math.max(...pieces.map(d => rankOn(task, d, today)));
 }
 function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
-  const v = { ...TASK_LIST_DEFAULTS, ...view }, groups = new Map(data.groups.map((g, i) => [g.id, { g, i }]));
+  // view.group holds the picked tag's id (the key kept its old name so saved views still work).
+  const v = { ...TASK_LIST_DEFAULTS, ...view };
   const q = String(v.q || '').trim().toLowerCase();
-  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || (groups.get(t.groupId)?.g.name || '').toLowerCase().includes(q))
+  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || taskTags(data, t).some(g => g.name.toLowerCase().includes(q)))
     && (v.status === 'all' || (v.status === 'paused') === !!t.paused)
-    && (v.group === 'all' || t.groupId === v.group)
+    && (v.group === 'all' || !data.groups.some(g => g.id === v.group) || (t.tags || []).includes(v.group))
     && (v.time === 'any' || taskMinutes(t) <= Number(v.time))
     && (v.kind === 'all' || taskKindKey(data, t) === v.kind));
   const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
@@ -36,8 +37,7 @@ function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
     last: (a, b) => last(a).localeCompare(last(b)) || name(a, b),
     az: name,
     short: (a, b) => taskMinutes(a) - taskMinutes(b) || name(a, b),
-    long: (a, b) => taskMinutes(b) - taskMinutes(a) || name(a, b),
-    group: (a, b) => (groups.get(a.groupId)?.i ?? 999) - (groups.get(b.groupId)?.i ?? 999) || name(a, b)
+    long: (a, b) => taskMinutes(b) - taskMinutes(a) || name(a, b)
   };
   return [...rows].sort(sorts[v.sort] || sorts.next);
 }
@@ -104,9 +104,9 @@ function renderTaskList(main, tab) {
   renderSelectionBar();
 }
 function taskListRow(task, today) {
-  const group = findGroup(task.groupId), weekly = isWeeklyGroup(group), last = taskLastDone(task);
+  const weekly = isRepeating(task), last = taskLastDone(task);
   // Minutes in brackets after the name (her ask 2026-12-19, S18), not on the line under it.
-  const bits = [group?.name, weekly ? scheduleText(task) : 'One-time',
+  const bits = [weekly ? scheduleText(task) : 'One-time',
     weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="done-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
@@ -188,14 +188,14 @@ function openTaskListSort() {
 }
 // Filter sheet: each tap applies at once (the list behind updates); Clear filters puts everything back.
 function openTaskListFilter() {
-  const groups = [['all', 'All groups'], ...appData.groups.map(g => [g.id, g.name])];
+  const groups = [['all', 'All tags'], ...[...appData.groups].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })).map(g => [g.id, g.name])];
   const section = (view, key, label, list) => `<div class="field sheet-section"><span class="cal-section-title">${label}</span><div class="quick-choices">${list.map(([v, t]) =>
     `<button type="button" class="week-nudge" data-filter="${key}" data-value="${escapeHtml(String(v))}" aria-pressed="${String(view[key]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div></div>`;
   return openFormDialog({
     title: 'Filter tasks', sheet: true, noSave: true,
     build: body => {
       const draw = () => { const view = taskListView();
-        body.innerHTML = section(view, 'group', 'Group', groups) + section(view, 'time', 'Time', TASK_LIST_TIMES) + section(view, 'kind', 'Kind', TASK_LIST_KINDS) + section(view, 'status', 'Show', TASK_LIST_STATUS)
+        body.innerHTML = section(view, 'group', 'Tag', groups) + section(view, 'time', 'Time', TASK_LIST_TIMES) + section(view, 'kind', 'Kind', TASK_LIST_KINDS) + section(view, 'status', 'Show', TASK_LIST_STATUS)
           + (listFilters(view).length ? '<button type="button" class="text-link sheet-clear" data-action="clear-filters">Clear filters</button>' : ''); };
       body.addEventListener('click', e => {
         if (e.target.closest('[data-action=clear-filters]')) { setTaskListView({ group: 'all', time: 'any', kind: 'all', status: 'active' }); draw(); return; }
@@ -218,7 +218,7 @@ function openBatchEdit() {
       const draw = () => {
         const kinds = [[null, 'Keep as is'], ['turn', 'Let the app decide'], ['always', 'Every day'], ['pinned', 'On a set day']];
         body.innerHTML = `<p class="field-hint">Change only what you want; the rest stays as it is.</p>
-          <div class="field"><span class="field-label">Group</span>${pickerButton('group', draft.groupId ?? '', draft.groupId ? findGroup(draft.groupId)?.name : 'Keep as is', 'Group')}</div>
+          <div class="field"><span class="field-label">Add a tag</span>${pickerButton('group', draft.groupId ?? '', draft.groupId ? findGroup(draft.groupId)?.name : 'Keep as is', 'Add a tag')}</div>
           <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" placeholder="–" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
           <div class="field"><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" placeholder="–" aria-label="How many" value="${draft.every}">
             ${pickerButton('unit', draft.unit ?? '', draft.unit ? draft.unit + 's' : 'Keep', 'Days, weeks, months or years')}</div></div>
@@ -232,7 +232,7 @@ function openBatchEdit() {
         if (!picker) return;
         keep();
         const specs = {
-          group: { title: 'Group', choices: [{ value: '', label: 'Keep as is' }, ...appData.groups.map(g => ({ value: g.id, label: g.name }))], set: v => { draft.groupId = v || null; } },
+          group: { title: 'Add a tag', choices: [{ value: '', label: 'Keep as is' }, ...appData.groups.map(g => ({ value: g.id, label: g.name }))], set: v => { draft.groupId = v || null; } },
           unit: { title: 'How often', choices: [{ value: '', label: 'Keep as is' }, ...UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' }))], set: v => { draft.unit = v || null; } },
           day: { title: 'Day', choices: WEEKDAYS.map((d, i) => ({ value: i, label: d })), set: v => { draft.pinnedDay = Number(v); } }
         }, spec = specs[picker.dataset.field];
@@ -243,15 +243,15 @@ function openBatchEdit() {
     onSave: () => {
       const minutes = dialog.panel.querySelector('[data-field=minutes]').value.trim(), every = dialog.panel.querySelector('[data-field=every]').value.trim();
       const changes = {};
-      if (draft.groupId) changes.groupId = draft.groupId;
       if (minutes) changes.minutes = Number(minutes);
       if (every) changes.every = Number(every);
       if (draft.unit) changes.unit = draft.unit;
       if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
-      if (!Object.keys(changes).length) return true;
+      if (!Object.keys(changes).length && !draft.groupId) return true;
       // Check every task first, so one bad value changes nothing.
       const edited = picked.map(t => {
         const copy = { ...clone(t), ...changes };
+        if (draft.groupId && !(copy.tags || []).includes(draft.groupId)) copy.tags = [...(copy.tags || []), draft.groupId];   // batch edit adds a tag (since tags, 2026-12-22)
         if (changes.minutes && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
         validateTask(copy, appData.groups);
         return copy;
@@ -382,13 +382,13 @@ function handleTaskListInput(event) {
 }
 
 /* Quick add (her ask 2026-12-19): a one-time task from any page, by the + at the bottom right (like Meal Rotation's
-   corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It goes in an Other group
-   (one-time tasks); "One-time tasks" is made the first time if there is none. A date in this week puts it on that
+   corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It is a one-time task
+   (repeats: false; no Group field since tags, 2026-12-22, tags can be added later in Edit task). A date in this week puts it on that
    day's card; a later date is planned when that week comes (task.dueDate). */
 function openQuickAdd(preset = {}) {
-  const today = todayString(), others = appData.groups.filter(g => !isWeeklyGroup(g)), weekly = appData.groups.filter(isWeeklyGroup);
+  const today = todayString();
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
-  const draft = { when: ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: today, groupId: others.some(g => g.id === preset.groupId) ? preset.groupId : others[0]?.id || null, mode: preset.mode === 'pack' ? 'pack' : 'task' };
+  const draft = { when: ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: today, mode: preset.mode === 'pack' ? 'pack' : 'task' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   let trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
@@ -412,13 +412,11 @@ function openQuickAdd(preset = {}) {
             <div class="field" data-pack-section${known ? ' hidden' : ''}><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
           return;
         }
-        const groups = others, groupId = draft.groupId;
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="choice-list" role="radiogroup" aria-label="When">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', whenText()], ['none', 'No date']].map(([k, t]) =>
             `<label class="choice-option"><input type="radio" name="quick-when" data-when="${k}" value="${k}"${draft.when === k ? ' checked' : ''}><span>${escapeHtml(t)}</span></label>`).join('')}</div></div>
-          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
-          ${groups.length ? `<div class="field"><span class="field-label">Group</span>${pickerButton('group', groupId, findGroup(groupId)?.name || '', 'Group')}</div>` : ''}`;
+          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>`;
       };
       body.addEventListener('input', e => {
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
@@ -426,14 +424,14 @@ function openQuickAdd(preset = {}) {
       });
       body.addEventListener('click', e => {
         const rp = e.target.closest('[data-field=repeat]');
-        // To the full repeat form (Repeats switch, or a weekly group picked), name and minutes carried over.
-        const toRepeat = weeklyId => {
+        // To the full repeat form (Repeats switch), name and minutes carried over.
+        const toRepeat = () => {
           const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
           const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}) };
-          swapDialog(dialog, () => openTaskDialog(null, weeklyId, preset, { trips: trips.length > 0 }));
+          swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0 }));
         };
-        if (rp) { toRepeat(weekly[0]?.id || null); return; }
-        const w = e.target.closest('[data-when]'), g = e.target.closest('[data-field=group]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
+        if (rp) { toRepeat(); return; }
+        const w = e.target.closest('[data-when]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
         // The window keeps its height when switching tabs (her note 2026-12-20: no jumping smaller).
         if (m) {
           const panel = body.closest('.form-dialog-panel'), h = Math.max(panel.offsetHeight, Number(panel.dataset.keepHeight) || 0);
@@ -445,12 +443,6 @@ function openQuickAdd(preset = {}) {
         if (w) {
           if (w.dataset.when === 'date') { e.preventDefault(); openDatePicker(draft.when === 'date' ? draft.date : addDays(today, 2), picked => { draft.when = 'date'; draft.date = picked; draw(); }); return; }
           draft.when = w.dataset.when; draw();
-        } else if (g) {
-          // Every group is offered (her note 2026-12-20); a weekly group means a repeating task, so it opens the full form.
-          openChoiceDialog({ title: 'Group', choices: [...others, ...weekly].map(x => ({ value: x.id, label: x.name })), value: draft.groupId, onPick: v => {
-            if (weekly.some(x => x.id === v)) { afterDialogClosed(() => toRepeat(v)); return; }
-            draft.groupId = v; draw();
-          } });
         }
       });
       draw();
@@ -470,7 +462,7 @@ function openQuickAdd(preset = {}) {
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
       let label = '';
       const ok = commitChange('Quick add', d => {
-        addOneTimeTask(d, today, { name, minutes, dueDate, groupId: draft.groupId });   // js/plan.js, shared with the Today app
+        addOneTimeTask(d, today, { name, minutes, dueDate });   // js/plan.js, shared with the Today app
         label = !dueDate ? 'added to One-time tasks' : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
       });
       if (ok) afterDialogClosed(() => showUndoToast(`${name}: ${label}`));

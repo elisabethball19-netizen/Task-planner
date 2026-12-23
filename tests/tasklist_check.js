@@ -21,19 +21,20 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const p = await (await browser.newContext()).newPage(); await p.goto(`${base}/index.html`);
     const r = await p.evaluate(() => {
       const g = makeGroup('Kitchen'), h = makeGroup('Floors'), o = makeGroup('Trips', false);
-      const T = (name, f, gr = g) => makeTask({ groupId: gr.id, name, ...f });
+      const T = (name, f, gr = g) => makeTask({ groupId: gr.id, tags: [gr.id], repeats: gr.weekly !== false, name, ...f });
       const data = { ...emptyData(), groups: [g, h, o], tasks: [T('b dishes', { minutes: 10, lastDone: '2026-12-10' }), T('A mop', { minutes: 40, lastDone: '2026-12-01' }, h), T('c fresh', { minutes: 5, lastDone: '2026-12-16' }),
         T('Daily', { kind: 'always', every: 1, unit: 'day', minutes: 15 }), T('Pack', { minutes: 60 }, o), T('Paused one', { paused: true, minutes: 5 })] };
       const names = v => taskListRows(data, '2026-12-16', v).map(t => t.name).join();
-      return { next: names({ sort: 'next' }), az: names({ sort: 'az' }), short: names({ sort: 'short' }), long: names({ sort: 'long' }), last: names({ sort: 'last' }), group: names({ sort: 'group' }),
+      return { next: names({ sort: 'next' }), az: names({ sort: 'az' }), short: names({ sort: 'short' }), long: names({ sort: 'long' }), last: names({ sort: 'last' }), group: names({ sort: 'group' }), byTag: names({ q: 'floor' }), gone: names({ group: 'no-such-tag' }).split(',').length,
         kitchen15: names({ group: g.id, time: 15, sort: 'az' }), oneTime: names({ kind: 'oneTime' }), always: names({ kind: 'always' }), paused: names({ status: 'paused' }), all: taskListRows(data, '2026-12-16', { status: 'all' }).length };
     });
     ok(r.next.startsWith('A mop,Daily,b dishes') && r.next.endsWith('Pack'), `Up next: most due first, one-time last (${r.next})`);
     ok(r.az === 'A mop,b dishes,c fresh,Daily,Pack', `A to Z ignores case (${r.az})`);
     ok(r.short.startsWith('c fresh,b dishes') && r.long.startsWith('Pack,A mop'), `shortest and longest first (${r.short} / ${r.long})`);
     ok(r.last.startsWith('Daily,Pack,A mop'), `least recently done first, never done at the top (${r.last})`);
-    ok(r.group.startsWith('b dishes,c fresh,Daily,A mop'), `by group in the library's order (${r.group})`);
-    ok(r.kitchen15 === 'b dishes,c fresh,Daily' && r.oneTime === 'Pack' && r.always === 'Daily' && r.paused === 'Paused one' && r.all === 6, `filters: group and time, kind, paused (${r.kitchen15})`);
+    ok(r.group === r.next, `the old Group sort falls back to Up next (tags, 2026-12-22) (${r.group})`);
+    ok(r.byTag === 'A mop' && r.gone === 5, `search finds a task by its tag; a deleted tag in the filter shows everything (${r.byTag} / ${r.gone})`);
+    ok(r.kitchen15 === 'b dishes,c fresh,Daily' && r.oneTime === 'Pack' && r.always === 'Daily' && r.paused === 'Paused one' && r.all === 6, `filters: tag and time, kind, paused (${r.kitchen15})`);
     // Weekdays (her ask 2026-12-19)
     const w = await p.evaluate(() => {
       const g = makeGroup('Home'), T = (name, f) => makeTask({ groupId: g.id, name, minutes: 20, ...f });
@@ -234,8 +235,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.screenshot({ path: `${shots}/${T}-quickadd-360.png` });
     await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
     ok(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Return the library books' }).count() === 1 && (await p.textContent('.undo-toast')).includes('today'), `${T}: a quick task for today lands on Today`);
-    const qa = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Return the library books'), g = appData.groups.find(x => x.id === t.groupId); return `${g.name}/${isWeeklyGroup(g)}/${t.dueDate}`; });
-    ok(qa === 'Trips and projects/false/2026-12-16', `${T}: it goes in the one-time group with its date (${qa})`);
+    const qa = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Return the library books'); return `${t.tags.length}/${t.repeats}/${t.dueDate}`; });
+    ok(qa === '0/false/2026-12-16', `${T}: it is a one-time task with no tags, with its date (${qa})`);
     await p.click('#undo'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => !appData.tasks.some(x => x.name === 'Return the library books')), `${T}: one Undo takes it back`);
     // A later date: planned when that week comes
