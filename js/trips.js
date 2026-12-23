@@ -107,8 +107,8 @@ function renderTrip(main) {
       const full = r.got >= r.need;
       return `<label class="restock-item pack-item trip-row${full ? ' done' : ''}${sub ? ' trip-unit-row' : ''}"><input type="checkbox" class="done-check" data-trip-tick="${escapeHtml(key2)}"${full ? ' checked' : ''} aria-label="${escapeHtml(`${full ? 'Unpack' : 'Pack'} ${name}`)}"><span class="restock-name">${escapeHtml(name)}${r.who && !sub ? ` <span class="trip-row-who">${escapeHtml(r.who)}</span>` : ''}${r.counted && r.need > 1 ? ` <span class="trip-row-count">(${r.got} of ${r.need})</span>` : ''}</span></label>`;
     };
-    // Her ask 2026-12-22 10:14 PM: a reset icon at the end of a counted row that has any packed, back to 0 in one tap.
-    const resetBtn = (r, name, key2) => r.counted && r.need > 1 && r.got > 0 ? `<button type="button" class="trip-units-btn trip-reset-btn" data-trip-reset="${escapeHtml(key2)}" aria-label="${escapeHtml(`Reset ${name} to 0`)}">${icon('reset')}</button>` : '';
+    // Her asks 2026-12-22 10:14 / 11:38 PM: a reset icon at the end of a counted row that is part packed (a full row's tick box already empties it).
+    const resetBtn = (r, name, key2) => r.counted && r.need > 1 && r.got > 0 && r.got < r.need ? `<button type="button" class="trip-units-btn trip-reset-btn" data-trip-reset="${escapeHtml(key2)}" aria-label="${escapeHtml(`Reset ${name} to 0`)}">${icon('reset')}</button>` : '';
     const lineHtml = (r, name, key2, sub = false) => { const rb = resetBtn(r, name, key2); return rb ? `<div class="trip-row-line">${rowHtml(r, name, key2, sub)}${rb}</div>` : rowHtml(r, name, key2, sub); };
     if (open) html += `<div class="pack-list trip-rows">${g.rows.map(r => {
       const key2 = `${r.entry.id}|${r.pid || ''}|${r.group ? 'g' : ''}`;
@@ -309,13 +309,16 @@ function renderTripOrganize(main, { event, start }) {
   // Filter first, then the pencil, like Meal Groups (her note 2026-12-22 3:25 PM).
   const tools = `<button type="button" class="iconbtn${filt ? ' filter-on' : ''}" data-trip-action="org-filter" title="Filter" aria-label="Filter${filt ? ' (on)' : ''}" aria-pressed="${filt}">${icon('filter')}</button><button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit sections" aria-label="Edit sections">${icon('edit')}</button>`;
   let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '));
+  // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
+  html += searchLine('trip-org-search', tripScreen.search, 'Search items');
+  const sq = packNameKey(tripScreen.search), hit = r => !sq || packNameKey(r.name).includes(sq), fRows = rows.filter(hit), fRest = rest.filter(hit);
   if (daily.length) html += `<div class="trip-set-rows">${tripSetRow('daily', 'Daily items', `${list?.daily ?? 1} of each`)}</div>`;
   html += `<p class="field-hint" data-organize-tip>${escapeHtml(type ? `A switch puts an item on this trip or takes it off. Items under Not this trip join every ${kindTrip(type.name)} when you add them.` : 'Switch on what goes on this trip. Pick a trip kind in the trip’s window in Plan ahead to keep a list for next time.')}</p>
     ${filt ? `<p class="field-hint org-filter-line">${escapeHtml(`Showing ${orgFilterText()}${type ? ' under Not this trip' : ''}.`)} <button type="button" class="text-link" data-trip-action="org-clear">Clear</button></p>` : ''}
     ${tripScreen.packNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.packNote)}</p>` : ''}`;
   const secs = [...packSections(appData).map(x => x.id), null], by = (list, sec) => list.filter(r => r.sec === sec).sort((a, b) => a.name.localeCompare(b.name));
   const sub = (key, part, title, items, tools2) => {
-    const k = `${key}:${part}`, open = tripScreen.subOpen.has(k), on = items.filter(r => r.entry).length;
+    const k = `${key}:${part}`, open = !!sq || tripScreen.subOpen.has(k), on = items.filter(r => r.entry).length;
     const count = part === 'top' && !ctx.ticks ? `${on} of ${items.length}` : `${items.length}`;
     return `<div class="section-head org-sub"><button type="button" class="section-label" data-org-sub="${k}" aria-expanded="${open}"><span class="section-arrow${open ? ' open' : ''}">${icon('chevronRight')}</span><span class="org-sub-name">${escapeHtml(title)} <span class="section-count">(${count})</span></span></button>
       ${open ? `<span class="org-sub-tools">${tools2}</span>` : ''}</div>${open ? `<div class="trip-set-items org-items">${items.map(r => orgRowHtml(r, ctx)).join('') || `<p class="cal-none">${part === 'top' ? `Nothing here yet. Add from Not this trip.` : 'Nothing else here.'}</p>`}</div>` : ''}`;
@@ -325,10 +328,10 @@ function renderTripOrganize(main, { event, start }) {
   const pickAll = (items, name) => { const ids = items.map(r => r.id), all = ids.length && ids.every(id => tripScreen.picked.has(id)), any = ids.some(id => tripScreen.picked.has(id)), j = escapeHtml(ids.join(' '));
     return ids.length ? `${all ? '' : `<button type="button" class="iconbtn tick-all" data-org-pickall="${j}" data-on="1" title="Select all" aria-label="${escapeHtml(`Select all ${name}`)}">${icon('selectAll')}</button>`}${any ? `<button type="button" class="iconbtn tick-all" data-org-pickall="${j}" data-on="" title="Deselect all" aria-label="${escapeHtml(`Deselect all ${name}`)}">${icon('deselectAll')}</button>` : ''}` : ''; };
   for (const sec of secs) {
-    const top = by(rows, sec), low = by(rest, sec), key = sec || 'other', name = sec ? packSectionName(appData, sec) : 'Other';
+    const top = by(fRows, sec), low = by(fRest, sec), key = sec || 'other', name = sec ? packSectionName(appData, sec) : 'Other';
     if (!top.length && !low.length && (!sec || !filt)) { if (!sec || type || !appData.packItems.some(i => i.sectionId === sec)) continue; }
     if (!top.length && !low.length) continue;
-    const open = tripScreen.setOpen.has(key), total = top.length + low.length;
+    const open = !!sq || tripScreen.setOpen.has(key), total = top.length + low.length;
     html += `<section class="group-card org-card${open ? ' open' : ''}" data-org-card="${key}"><div class="group-header"><button type="button" class="group-title" data-trip-setfold="${key}" aria-expanded="${open}">
       <strong><span class="group-name">${escapeHtml(name)}</span><span class="group-count"> (${total})</span></strong>${icon(open ? 'chevronUp' : 'chevronDown')}</button>
 </div>`;   // the pencil moved up beside the filter (her ask 2026-12-21 7:12 PM)
@@ -341,7 +344,8 @@ function renderTripOrganize(main, { event, start }) {
     }
     html += '</section>';
   }
-  if (!rows.length && !rest.length) html += `<p class="cal-none">${filt ? 'Nothing matches the filter.' : 'Your master list is empty. Add what you’ll take below.'}</p>`;
+  if (sq && !fRows.length && !fRest.length && (rows.length || rest.length)) html += '<p class="cal-none">No items match.</p>';
+  else if (!rows.length && !rest.length) html += `<p class="cal-none">${filt ? 'Nothing matches the filter.' : 'Your master list is empty. Add what you’ll take below.'}</p>`;
   // Add an item: matching master items show as you type (one tap puts it on); Add makes a new one.
   const q = packNameKey(tripScreen.addq), shownIds = new Set(rows.filter(r => r.entry).map(r => r.id));
   const hits = q ? appData.packItems.filter(i => !shownIds.has(i.id) && packNameKey(i.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 6) : [];
@@ -639,6 +643,10 @@ function handleTripsChange(event) {
   return false;
 }
 function handleTripsInput(event) {
+  const s = event.target.closest('[data-action-input=trip-org-search]');
+  if (s) { tripScreen.search = s.value; const pos = s.selectionStart; renderView();
+    if (event.isTrusted) { const again = document.querySelector('[data-action-input=trip-org-search]'); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} } }   // the big X blurs instead
+    return true; }
   const box = event.target.closest('[data-trip-addq]'); if (!box) return false;
   tripScreen.addq = box.value; const pos = box.selectionStart; renderView();
   const again = document.querySelector('[data-trip-addq]'); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} }
