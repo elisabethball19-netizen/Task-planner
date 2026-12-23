@@ -407,7 +407,7 @@ function openQuickAdd(preset = {}) {
     build: body => {
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
       const draw = () => {
-        const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? String(Number.isInteger(preset.minutes) && preset.minutes > 0 ? preset.minutes : DEFAULT_MINUTES);
+        const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? (Number.isInteger(preset.minutes) && preset.minutes > 0 ? String(preset.minutes) : '');   // optional (her ask 2026-12-22): empty counts as 15 min
         // Task / Packing list as folder tabs like the Tasks page (her ask 2026-12-20); only while a trip is coming up.
         const modes = trips.length ? quickAddTabs(draft.mode) : '';
         if (draft.mode === 'pack') {
@@ -418,7 +418,7 @@ function openQuickAdd(preset = {}) {
           return;
         }
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
-          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${escapeHtml(minutes)}"><span class="field-word">min</span></span></label>
+          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note">(optional)</span></span></span></label>
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
@@ -463,7 +463,8 @@ function openQuickAdd(preset = {}) {
         if (ok) afterDialogClosed(() => showUndoToast(`${item}: on the ${trip.event.name} list`));
         return ok;
       }
-      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = Number(dialog.panel.querySelector('[data-field=minutes]').value);
+      // How long is optional (her ask 2026-12-22 11:35 PM): left empty, the task counts as 15 min for planning.
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), typed = dialog.panel.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : DEFAULT_MINUTES;
       if (!name) throw Error('Give the task a name.');
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error('How long must be from 1 to 600 minutes.');
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];

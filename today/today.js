@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v39';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v40';   // keep equal to SHELL_VERSION in today/service-worker.js
 // index.html exactly: the installed meal app's scope is ./index.html, so /meal-rotation/ alone opened inside Today (S31).
 const MEAL_APP_URL = APP_IS_TEST ? 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/index.html';
 // Meal Rotation v861 opens a recipe from ?recipe=<id>&plan=<planId>&date=<YYYY-MM-DD> (as that day's meal or side).
@@ -71,17 +71,17 @@ function links() {
 }
 
 /* The + (her ask 2026-12-21: 'a simple, one-time, just today task'): Task Planner's Quick add cut down to a name and
-   minutes, always for today, in the first one-time group (One-time tasks). Same corner button and window as there. */
+   minutes (optional, empty = 15), always for today, in the first one-time group (One-time tasks). Same corner button and window as there. */
 function openAddToday() {
   const dialog = openFormDialog({
     title: 'Add a task for today', saveLabel: 'Add task',
     build: body => {
       body.classList.add('task-editor');
       body.innerHTML = `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}"></label>
-        <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${DEFAULT_MINUTES}"><span class="field-word">min</span></span></label>`;
+        <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value=""><span class="field-word">min <span class="field-note">(optional)</span></span></span></label>`;
     },
     onSave: () => {
-      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = Number(dialog.panel.querySelector('[data-field=minutes]').value);
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), typed = dialog.panel.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : DEFAULT_MINUTES;   // optional, like Quick add (her ask 2026-12-22)
       if (!name) throw Error('Give the task a name.');
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error('How long must be from 1 to 600 minutes.');
       loadData();   // Task Planner may have saved since this page drew

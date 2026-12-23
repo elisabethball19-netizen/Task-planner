@@ -237,6 +237,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
     ok(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Return the library books' }).count() === 1 && (await p.textContent('.undo-toast')).includes('today'), `${T}: a quick task for today lands on Today`);
     const qa = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Return the library books'); return `${t.tags.length}/${t.repeats}/${t.dueDate}`; });
+    ok(await p.evaluate(() => appData.tasks.find(x => x.name === 'Return the library books').minutes) === 15, `${T}: How long is optional: left empty it counts as 15 min`);
     ok(qa === '0/false/2026-12-16', `${T}: it is a one-time task with no tags, with its date (${qa})`);
     await p.click('#undo'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => !appData.tasks.some(x => x.name === 'Return the library books')), `${T}: one Undo takes it back`);
