@@ -88,8 +88,15 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // ---- Coming up
     await p.click('[data-view=today]');
     ok(await p.locator('.days-card:visible').count() === 2 && (await p.locator('.coming-up>summary').innerText()).startsWith('Coming up') && await p.locator('.coming-up>summary .days-summary').textContent() === '', `${T}: Today is one card and a closed Coming up row (${(await p.locator('.coming-up>summary .days-summary').textContent())})`);
-    await p.evaluate(() => commitChange('x', d => d.events.push(...[['trip', 'Idaho', '2026-12-14', '2026-12-18'], ['trip', 'Lake trip', '2026-12-21', '2026-12-22'], ['busy', 'Piano lessons for both of the children', '2026-12-17'], ['company', 'Grandma', '2026-12-30', '2026-12-31']].map(([kind, name, date, endDate]) => touch({ id: newId(), kind, name, date, endDate, repeat: 'none', busy: 60 })))));
-    const sum = p.locator('.coming-up>summary'); ok(await sum.locator('.days-summary').textContent() === 'Idaho trip · Piano lessons for both of the children · Lake trip' && await sum.evaluate(s => s.offsetHeight < 60 && s.querySelector('.days-summary').scrollWidth > s.querySelector('.days-summary').clientWidth), `${T}: the closed row previews calendar items only, on one line`);
+    const names = await p.evaluate(() => {
+      const was = appData.events, E = (kind, name, date, endDate = date, repeat = 'none') => ({ id: name, kind, name, date, endDate, repeat, busy: 60, changedAt: 1 }), now = '2026-12-16';
+      const say = (...ev) => { appData.events = ev; return comingUpName(now); };
+      const idaho = E('trip', 'Idaho', '2026-12-18', '2026-12-24'), out = [say(idaho), say(E('busy', 'Piano', '2026-12-17'), idaho), say(E('trip', 'Idaho', now, '2026-12-20')), say(E('trip', 'Idaho', '2026-12-15', '2026-12-20')), say(E('trip', 'Idaho', '2026-12-15', '2026-12-20'), E('company', 'Grandma', '2026-12-22', '2026-12-23')),
+        say(E('trip', 'Lake trip', '2026-12-23', '2026-12-24')), say(E('busy', 'Dentist', now)), say(E('busy', 'Choir', '2026-12-02', undefined, 'week')), say(E('busy', 'Choir', '2026-12-03', undefined, 'week')), say(E('trip', 'Lake Trip', '2026-12-22', '2026-12-24')), say()];
+      appData.events = was; return out.join('|'); });
+    ok(names === 'Idaho trip|Piano|Idaho trip||Grandma|||||Choir|Lake Trip|'.replace('|||||', '||||'), `${T}: Coming up names the next calendar item this week, not after a trip's first day (${names})`);
+    await p.evaluate(() => commitChange('x', d => d.events.push(touch({ id: newId(), kind: 'trip', name: 'Idaho with the whole extended family and both dogs', date: '2026-12-18', endDate: '2026-12-20', repeat: 'none' }))));
+    const sum = p.locator('.coming-up>summary'); ok(await sum.evaluate(s => s.offsetHeight < 60 && s.querySelector('.days-summary').scrollWidth > s.querySelector('.days-summary').clientWidth), `${T}: a long name stays on one line`);
     await p.screenshot({ path: `${shots}/${T}-today-closed-360.png` }); await p.click('#undo');
     await p.click('.coming-up>summary'); await p.waitForTimeout(80);
     ok(await p.locator('.days-card:visible').count() === 8, `${T}: it opens to tomorrow and the next five days`);

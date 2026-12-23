@@ -183,11 +183,13 @@ function plannedItems(day) {
 function everyDayItems(today) {
   return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
 }
-// The closed Coming up row previews only what's on the calendar in the days it holds (trips, company, busy days), never
-// tasks (her ask 2026-12-23): 'Idaho trip · Piano lessons', or just the heading when there is nothing.
-function comingUpNames(today) {
-  const events = new Set([1, 2, 3, 4, 5, 6].flatMap(k => eventsOn(appData, addDays(today, k)).sort((a, b) => isRange(b) - isRange(a))));
-  return [...events].map(e => e.kind === 'trip' && !/\btrip\b/i.test(e.name) ? `${e.name} trip` : e.name).join(' · ');
+// The closed Coming up row names only the next thing on the calendar (a trip, company or a busy day) that starts within the
+// days it holds, never tasks; nothing otherwise (her rule 2026-12-23). A trip or visit is still named on its first day, not after.
+function comingUpName(today) {
+  const order = e => ['trip', 'company', 'busy'].indexOf(e.kind);
+  const next = (appData.events || []).map(e => ({ e, date: startsBetween(e, isRange(e) ? today : addDays(today, 1), addDays(today, 6))[0] })).filter(x => x.date)
+    .sort((a, b) => a.date.localeCompare(b.date) || order(a.e) - order(b.e))[0]?.e;
+  return !next ? '' : next.kind === 'trip' && !/\btrip\b/i.test(next.name) ? `${next.name} trip` : next.name;
 }
 let comingUpOpen = false;   // Today's Coming up row (closed each time the app opens)
 function renderToday(main) {
@@ -213,7 +215,7 @@ function renderToday(main) {
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
-  const tomorrow = addDays(today, 1), soon = comingUpNames(today);
+  const tomorrow = addDays(today, 1), soon = comingUpName(today);
   html += `<details class="coming-up"${comingUpOpen ? ' open' : ''}><summary class="days-card days-head"><span class="days-name">Coming up</span><span class="days-summary">${escapeHtml(soon)}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>`;
   html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow), meals(tomorrow), calendarItems(tomorrow, today))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);
