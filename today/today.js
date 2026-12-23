@@ -61,7 +61,7 @@ function todoCard(today) {
   const everyDay = everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: false, planned: false, mealPrep: isMealPrepTask(t) }));
   const planned = plannedItems(todayIdx).map(x => ({ ...x, actions: false }));
   const calendar = calendarItems(today, today);
-  return `<section class="days-card today-todos">${dayList(todayIdx, everyDay.filter(x => !x.mealPrep), planned, [...everyDay.filter(x => x.mealPrep), ...mealItems(today)], calendar)}</section>`;
+  return `<section class="days-card today-todos">${dayList(todayIdx, everyDay.filter(x => !x.mealPrep), planned, [...everyDay.filter(x => x.mealPrep), ...mealItems(today)], calendar, restockAskHtml(today))}</section>`;
 }
 
 function links() {
@@ -117,7 +117,13 @@ document.getElementById('view').addEventListener('change', event => {
   handleWeekChange(event);
 });
 // Busy days and other lines have nothing to open here.
-document.getElementById('view').addEventListener('click', event => { if (event.target.closest('button[data-action]')) event.preventDefault(); });
+document.getElementById('view').addEventListener('click', event => {
+  const button = event.target.closest('button[data-action]'); if (!button) return; event.preventDefault();
+  // D11: 'running low?' is answered here too. Work from what is saved now, and only if the question still stands.
+  if (!button.dataset.action.startsWith('restock-')) return;
+  const id = button.closest('[data-supply-id]').dataset.supplyId; loadData();
+  if (supplyQuestions(appData, todayString()).some(x => x.supply.id === id)) handleRestockAsk(button); else renderView();
+});
 onDataChange(renderView);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
 window.addEventListener('pageshow', event => { if (event.persisted) reload(); });

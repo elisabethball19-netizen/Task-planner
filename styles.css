@@ -333,6 +333,13 @@ input.preference-switch:checked::after{left:17px}
 .restock-hit{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .restock-hit>.done-check{margin-top:1px}
 .restock-name{flex:1;min-width:0;font-size:calc(16px * var(--text-factor,1));line-height:1.35;overflow-wrap:anywhere}
+.supply-ask{display:block;margin-top:1px;font-size:calc(13px * var(--text-factor,1));line-height:1.3;color:var(--text-secondary)}
+.restock-ask{padding:6px 0 10px}
+.restock-ask+.restock-ask{border-top:1px solid #eee}
+.restock-ask-name{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.35;overflow-wrap:anywhere}
+.restock-ask-why{margin:1px 0 7px;font-size:calc(13px * var(--text-factor,1));line-height:1.3;color:var(--text-secondary);overflow-wrap:anywhere}
+.restock-ask-actions{display:flex;flex-wrap:wrap;gap:6px}
+.restock-ask-actions .week-nudge{min-height:40px;font-size:calc(15px * var(--text-factor,1))}
 .restock-empty{margin:0;padding:10px 0;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}
 .supply-name{flex:1;min-width:0;padding:6px 0;border:0;background:transparent;color:var(--text);font:inherit;font-size:calc(16px * var(--text-factor,1));line-height:1.35;text-align:left;overflow-wrap:anywhere}
 .supply-item{gap:10px}

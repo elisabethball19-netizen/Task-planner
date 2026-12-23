@@ -160,14 +160,18 @@ function calendarItems(date, today) {
     ? { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false }
     : { key: `r:${x.event.id}|${x.date}`, name: x.date < today ? `${x.event.name} (${eventDateText(x.date, today)})` : x.event.name, done: x.done, minutes: null, actions: false, planned: false });
 }
-function dayList(day, daily, planned, meal = [], calendar = []) {
+// ask: D11's 'running low?' questions (ready HTML, js/restock.js), after the tasks and before Completed.
+function dayList(day, daily, planned, meal = [], calendar = [], ask = '') {
   const hide = appStorage.read(HIDE_DONE_KEY, false), bottom = appData.settings.doneToBottom;
   const keep = list => list.filter(x => !(hide && x.done) && !(bottom && x.done));
   const groups = [['calendar', keep(calendar)], ['meal', keep(meal)], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...calendar, ...meal, ...daily, ...planned].filter(x => x.done) : []]]
     .filter(([, list]) => list.length);
+  if (!groups.length && ask) return ask;
   if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length || meal.length || calendar.length ? 'All done' : 'Nothing planned'}</span></div>`;
   const labels = { calendar: 'Calendar', daily: 'Daily tasks', meal: 'Meal prep', planned: 'Planned tasks', done: 'Completed tasks' };
-  return groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => todayRow(x, day)).join('')}</div>`).join('');
+  const parts = groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}"><p class="days-group-label">${labels[kind]}</p>${list.map(x => todayRow(x, day)).join('')}</div>`);
+  if (ask) parts.splice(groups[groups.length - 1][0] === 'done' ? parts.length - 1 : parts.length, 0, ask);
+  return parts.join('');
 }
 function plannedItems(day) {
   return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true }));
@@ -194,7 +198,7 @@ function renderToday(main) {
     return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
-  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today))}</section>`;
+  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today))}</section>`;
   const tomorrow = addDays(today, 1);
   html += `${nextWeek(tomorrow) ? '<p class="days-label">Next week (not planned yet)</p>' : ''}<section class="days-card days-open" data-day="${todayIdx + 1}"><div class="days-head">${dayChip(tomorrow)}<div class="days-name">Tomorrow</div></div>${dayList(todayIdx + 1, [], itemsFor(tomorrow), meals(tomorrow), calendarItems(tomorrow, today))}</section>`;
   const open = readSet(OPEN_DAYS_KEY);
@@ -218,7 +222,7 @@ function markDone(d, taskId, partId, everyDay, today) {
   const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone });
   // A backdated done never makes the last-done date older.
   if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
-  d.doneLog.push(log); d.doneLog = d.doneLog.slice(-1000);
+  d.doneLog.push(log); trimDoneLog(d);   // js/restock.js
   return log.id;
 }
 // Takes a done mark back: the task or step gets its earlier last-done date again.
@@ -423,6 +427,7 @@ function handleWeekChange(event) {
 }
 function handleWeekClick(event) {
   const button = event.target.closest('[data-action]'); if (!button) return false;
+  if (handleRestockAsk(button)) return true;   // D11: Add to list / Still have some
   const action = button.dataset.action, line = button.closest('[data-line]')?.dataset.line || '';
   const [kind, id] = [line.slice(0, 1), line.slice(2)];
   switch (action) {
