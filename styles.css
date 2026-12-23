@@ -801,3 +801,6 @@ body.trip-selecting .quick-add-fab{display:none}
 .org-row.prep-row{padding-right:4px;align-items:flex-start}
 .prep-row>.preference-switch{align-self:flex-start;margin-top:9px}
 .prep-row .trip-set-name{align-self:stretch}
+.task-closed-line{display:flex;align-items:baseline;flex-wrap:wrap;font-size:calc(12px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary)}
+.task-closed-line .task-last-done{display:inline;margin:0}
+.task-closed-min{white-space:pre}

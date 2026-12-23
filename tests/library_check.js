@@ -93,8 +93,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       return b('turn', 3, 'day') === 'fewweek' && b('turn', 2, 'week') === 'fewweeks' && b('turn', 1, 'month') === 'monthly' && b('turn', 6, 'month') === 'fewyear' && b('turn', 1, 'year') === 'yearly' && b('pinned', 1, 'week', [1, 3]) === 'fewweek' && b('pinned', 1, 'week', [0,1,2,3,4,5]) === 'daily'; }), `${T}: rhythms sort into the right sections`);
     await p.screenshot({ path: `${shots}/${T}-o3-groups-360.png` });
     await p.click('[data-bucket=once] [data-action=toggle-group]');
-    ok(await p.locator('[data-bucket=once] .task-summary').textContent() === 'Trips and projects · 60 min', `${T}: a one-time task shows its group and minutes`);
-    await p.click('[data-bucket=once] .task-toggle'); await p.click('[data-bucket=once] [data-action=edit-task]');
+    ok(await p.locator('[data-bucket=once] .task-summary').count() === 0 && (await p.locator('[data-bucket=once] .task-closed-line').textContent()) === 'Last done: Never · 60 min', `${T}: a closed row shows one line, 'Last done: Never · 60 min' (her ask 2026-12-22)`);
+    await p.click('[data-bucket=once] .task-toggle');
+    ok(await p.locator('[data-bucket=once] .task-summary').textContent() === 'Trips and projects · 60 min' && await p.locator('[data-bucket=once] .task-closed-line').count() === 0, `${T}: opened, a one-time task shows its group and minutes`);
+    await p.click('[data-bucket=once] [data-action=edit-task]');
     ok(!(await p.isVisible('.form-dialog [data-field=every]')) && !(await p.isVisible('.form-dialog .month-chips')) && !(await p.isVisible('.form-dialog [data-sched-mode]')) && await p.isVisible('.form-dialog [data-field=minutes]'), `${T}: one-time task editor hides how often, when and months`);
     ok(await p.evaluate(() => document.activeElement === document.body || !document.activeElement.closest('.form-dialog')), `${T}: the editor opens with nothing focused (no keyboard)`);
     await p.click('.form-dialog [data-field=group]');
@@ -216,8 +218,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(!(await p.isVisible('.form-dialog')), `${T}: valid task saves`);
     const t1 = await p.evaluate(n => appData.tasks.find(t => t.name === n), LONG);
     ok(t1 && t1.every === 1 && t1.unit === 'week' && t1.minutes === 25 && t1.kind === 'pinned' && t1.pinnedDay === 5 && JSON.stringify(t1.days) === '[5]' && JSON.stringify(t1.months) === '[1,11,12]' && t1.lastDone === null && !t1.paused, `${T}: task fields saved exactly (Saturdays, every week)`);
+    await p.click(`.task-row[data-task-id="${t1.id}"] .task-toggle`);
     const sum1 = await p.textContent(`.group-card.open .task-row[data-task-id="${t1.id}"] .task-summary`), g1 = await p.evaluate(i => findGroup(i).name, t1.groupId);
     ok(sum1 === `${g1} · Saturdays · 25 min · Nov–Jan`, `${T}: row summary with its group (${sum1})`);
+    await p.click(`.task-row[data-task-id="${t1.id}"] .task-toggle`);
     await p.screenshot({ path: `${shots}/${T}-o3-long-task-360.png` });
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: long task name does not scroll sideways`);
     // Edit: parts; split keeps total; unchanged save adds no Undo step
