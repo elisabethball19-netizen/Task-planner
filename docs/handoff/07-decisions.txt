@@ -148,3 +148,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-22 Quick add's How long is optional; empty counts as 15 min (S58, v154). WHY: her ask.
 - 2026-12-22 11:38 PM her note (v153): no reset icon on full Pack rows (n of n); the tick box already empties them. Reset shows only on part-packed rows.
 - 2026-12-22 11:39 PM her ask (v153): Organize has a search bar always at the top, like Meal Groups' (the app's searchLine, hint 'Search items'); matches show with their cards open, the big X clears.
+- 2026-12-23 8:49 AM her asks (v155): Pack gets the same search bar at the top; the closable press-and-hold tip shows again (new tip id; she had closed it), wording kept 'Press and hold an item to pack all of it at once.' (my advice: 'pack' matches the page, and the whole row works, not only the box); Organize's Daily items is one line with '7 of each' underlined.

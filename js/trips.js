@@ -8,7 +8,7 @@
    { eventId, start, tab }; each tab is a history step. The data and windows are the packing ones (js/packing.js). */
 const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['organize', 'Organize', 'listCheck'], ['prep', 'Prep', 'tickBox'], ['notes', 'Notes', 'note']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
 
 function tripOf(id) { return appData.events.find(e => e.id === id && e.kind === 'trip') || null; }
 function tripEndOf(event, start) { return addDays(start, spanDays(event)); }
@@ -60,7 +60,7 @@ function renderTripPage(main) {
 }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() }); }
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() }); }
 // Her mockups 2026-12-21: no back chevron while packing (the bottom bar and the house replace it).
 const tripTitle = (text, tools = '', sub = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}</p>` : ''}`;
 
@@ -77,6 +77,8 @@ function renderTrip(main) {
   const bags = people.length && list?.items.length && going.length > 1, bagOn = tripScreen.bag !== 'all';
   let html = tripTitle(event.name, bags ? `<button type="button" class="iconbtn${bagOn ? ' filter-on' : ''}" data-trip-action="bag-filter" title="Whose bag" aria-label="Whose bag${bagOn ? ' (on)' : ''}" aria-pressed="${bagOn}">${icon('filter')}</button>` : '');
   if (bags && bagOn) html += `<p class="field-hint org-filter-line">${escapeHtml(`Showing ${tripScreen.bag === 'shared' ? 'shared things' : `${personName(appData, tripScreen.bag)}’s bag`}.`)} <button type="button" class="text-link" data-trip-bag="all">Clear</button></p>`;
+  // A search bar at the top, like Organize's and Meal Groups' (her ask 2026-12-23 8:49 AM).
+  if (list?.items.length) html += searchLine('trip-pack-search', tripScreen.packSearch, 'Search items');
   if (today > end) html += `<button type="button" class="welcome-primary trip-note-btn" data-trip-action="note">Add a note for next time</button><p class="field-hint trip-note-hint">${escapeHtml(tripKindName(appData, event, start) ? `Like “we needed more covers”. Your next ${tripKindName(appData, event, start)} trip shows it while you set up.` : 'Like “we needed more covers”. Pick a trip kind in the trip’s window in Plan ahead to keep notes for next time.')}</p>`;
   if (!list?.items.length) {
     html += `<p class="empty-note">Nothing to pack yet.</p><button type="button" class="add-part" data-trip-nav="organize">${icon('plus')}<span>Choose what to pack</span></button>`;
@@ -89,13 +91,15 @@ function renderTrip(main) {
   } else html += '<p class="empty-note">Nothing in this bag.</p>';
   // Her ask 2026-12-21 12:19 PM: press and hold packs all of an item at once (Boots · 3 of 3); a closable tip says so.
   if (rows.some(r => r.need > 1)) html += '<p class="field-hint" data-longpress-tip>Press and hold an item to pack all of it at once.</p>';
+  const pq = packNameKey(tripScreen.packSearch), shownRows = pq ? rows.filter(r => packNameKey(r.name).includes(pq)) : rows;
+  if (pq && rows.length && !shownRows.length) html += '<p class="cal-none">No items match.</p>';
   const groups = [];
-  for (const r of rows) { const g = groups.at(-1); if (g && g.id === r.sectionId) g.rows.push(r); else groups.push({ id: r.sectionId, rows: [r] }); }
+  for (const r of shownRows) { const g = groups.at(-1); if (g && g.id === r.sectionId) g.rows.push(r); else groups.push({ id: r.sectionId, rows: [r] }); }
   /* Her ask 2026-12-21 12:19 PM: opening one section closes the others (like Meal Groups). It starts on the first
      section with something left to pack. tripScreen.openSec: a section key, '' = all closed, null = not chosen yet. */
   if (tripScreen.openSec == null) tripScreen.openSec = (groups.find(g => g.rows.some(r => r.got < r.need)) || groups[0])?.id || (groups.length ? 'other' : '');
   for (const g of groups) {
-    const key = g.id || 'other', open = tripScreen.openSec === key, name = g.id ? packSectionName(appData, g.id) : 'Other';
+    const key = g.id || 'other', open = !!pq || tripScreen.openSec === key, name = g.id ? packSectionName(appData, g.id) : 'Other';
     const left = g.rows.filter(r => r.got < r.need).length, label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
     html += `<div class="pack-fold trip-section"><div class="pack-fold-head" aria-expanded="${open}">
       <button type="button" class="pack-fold-chevbtn" data-trip-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
@@ -121,7 +125,7 @@ function renderTrip(main) {
     html += '</div>';
   }
   void sections; main.innerHTML = html; main._tips = null;
-  dismissibleTip(main, main.querySelector('[data-longpress-tip]'), 'trip-longpress');
+  dismissibleTip(main, main.querySelector('[data-longpress-tip]'), 'trip-longpress-2');   // a new id: shown again (her ask 2026-12-23 8:49 AM, she had closed it)
   main.querySelector('.tip-restore')?.remove(); // a page has no corner for the (i) button (it covered the version number)
 }
 // Press and hold (500 ms) on a trip row: pack all of it (all bags on an Everyone row); a full one empties. The tap that
@@ -312,7 +316,8 @@ function renderTripOrganize(main, { event, start }) {
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
   const sq = packNameKey(tripScreen.search), hit = r => !sq || packNameKey(r.name).includes(sq), fRows = rows.filter(hit), fRest = rest.filter(hit);
-  if (daily.length) html += `<div class="trip-set-rows">${tripSetRow('daily', 'Daily items', `${list?.daily ?? 1} of each`)}</div>`;
+  // One line, the amount underlined (her note 2026-12-23 8:49 AM).
+  if (daily.length) html += `<div class="trip-set-rows"><button type="button" class="trip-set-row trip-set-inline" data-trip-action="daily"><span>Daily items</span><span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button></div>`;
   html += `<p class="field-hint" data-organize-tip>${escapeHtml(type ? `A switch puts an item on this trip or takes it off. Items under Not this trip join every ${kindTrip(type.name)} when you add them.` : 'Switch on what goes on this trip. Pick a trip kind in the trip’s window in Plan ahead to keep a list for next time.')}</p>
     ${filt ? `<p class="field-hint org-filter-line">${escapeHtml(`Showing ${orgFilterText()}${type ? ' under Not this trip' : ''}.`)} <button type="button" class="text-link" data-trip-action="org-clear">Clear</button></p>` : ''}
     ${tripScreen.packNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.packNote)}</p>` : ''}`;
@@ -643,9 +648,9 @@ function handleTripsChange(event) {
   return false;
 }
 function handleTripsInput(event) {
-  const s = event.target.closest('[data-action-input=trip-org-search]');
-  if (s) { tripScreen.search = s.value; const pos = s.selectionStart; renderView();
-    if (event.isTrusted) { const again = document.querySelector('[data-action-input=trip-org-search]'); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} } }   // the big X blurs instead
+  const s = event.target.closest('[data-action-input=trip-org-search], [data-action-input=trip-pack-search]');
+  if (s) { const which = s.dataset.actionInput; tripScreen[which === 'trip-pack-search' ? 'packSearch' : 'search'] = s.value; const pos = s.selectionStart; renderView();
+    if (event.isTrusted) { const again = document.querySelector(`[data-action-input=${which}]`); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} } }   // the big X blurs instead
     return true; }
   const box = event.target.closest('[data-trip-addq]'); if (!box) return false;
   tripScreen.addq = box.value; const pos = box.selectionStart; renderView();

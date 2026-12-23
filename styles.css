@@ -676,6 +676,8 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .trip-note-hint{margin:0 0 12px}
 .trip-set-rows{margin:0 0 6px}
 .trip-set-row{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;width:100%;min-height:48px;padding:8px 0;border:0;border-bottom:1px solid #eee;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));color:#242424;cursor:pointer}
+.trip-set-row.trip-set-inline{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:8px}
+.trip-set-link{color:#3a424b;text-decoration:underline;text-underline-offset:3px}
 .trip-set-value{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;overflow-wrap:anywhere}
 .trip-set-items{padding:2px 0 6px 8px;border-bottom:1px solid #e3e6e8}
 .trip-set-item{display:flex;align-items:center;gap:6px;border-bottom:1px solid #f0f0f0}
