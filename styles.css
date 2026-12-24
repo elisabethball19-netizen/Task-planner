@@ -651,7 +651,7 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:14px}  /* v85: small windows now show whole above the keyboard (no bar); a tall one scrolls to here */
 .form-dialog.keyboard-bar-on{align-items:flex-end}
 .form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:56px}  /* v83-v84: room above the bar, her notes 2026-12-20 2:50 and 4:01 PM */
-.form-dialog.keyboard-bar-on :is(input,textarea){scroll-margin-bottom:56px}  /* v177: the tapped box stops the same distance above the bar, not against it (her note on Notes 2026-12-23) */
+.form-dialog.keyboard-bar-on :is(input,textarea){scroll-margin-bottom:80px}  /* v177, v179: the tapped box stops well above the bar, not against it (her notes on Notes 2026-12-23 and 24) */
 /* One trip window (v87): the dates, then Edit trip as a worded button (v91); Before you leave tasks tick like packing rows. */
 .pack-trip-dates{margin:0;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}
 .pack-edit-trip{margin-top:2px}
