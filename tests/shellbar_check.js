@@ -84,7 +84,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { commitChange('x', d => { d.tasks[0].lastDone = '2026-12-10'; d.tasks[0].parts = []; }); openLastDoneDialog(appData.tasks[0]); });
     await p.click('.form-dialog [aria-label="Clear the date"]'); await wait(50); await p.waitForTimeout(80); await wait(10);
     ok(await p.evaluate(() => appData.tasks[0].lastDone) === null && await p.textContent('.undo-toast span') === 'Last done date cleared', `${T}: clearing a last done date offers Undo`);
-    await p.click('.undo-toast button'); ok(await p.evaluate(() => appData.tasks[0].lastDone) === '2026-12-10', `${T}: Undo brings the date back`);
+    await p.click('.undo-toast .toast-undo'); ok(await p.evaluate(() => appData.tasks[0].lastDone) === '2026-12-10', `${T}: Undo brings the date back`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();
   }

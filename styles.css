@@ -86,10 +86,15 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .app-message-actions{display:flex;gap:12px;justify-content:center}
 .app-message-actions .smallbtn{min-width:100px;padding:11px 20px}
 
-/* Undo toast (Meal Rotation .serving-undo-toast) */
-.undo-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:13030;display:flex;align-items:center;gap:14px;background:#2f3439;color:#fff;border-radius:10px;padding:4px 6px 4px 16px;box-shadow:0 4px 14px #0004;font-size:calc(15px * var(--text-factor,1));max-width:calc(100vw - 32px);white-space:normal;width:max-content}
-.undo-toast>span{min-width:0;line-height:1.3;padding:8px 0}
+/* Undo toast (Meal Rotation .serving-undo-toast): at the top of the screen, sent away with the X or a swipe (S78) */
+.undo-toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:13030;display:flex;align-items:center;gap:4px;background:#2f3439;color:#fff;border-radius:10px;padding:4px 2px 4px 16px;box-shadow:0 4px 14px #0004;font-size:calc(15px * var(--text-factor,1));max-width:calc(100vw - 32px);white-space:normal;width:max-content}
+.undo-toast{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;animation:toast-down .18s ease-out}
+.undo-toast.toast-settling{transition:translate .15s ease-out,opacity .15s ease-out}
+@keyframes toast-down{from{translate:0 -24px;opacity:0}to{translate:0 0;opacity:1}}
+@media(prefers-reduced-motion:reduce){.undo-toast{animation:none}}
+.undo-toast>span{min-width:0;line-height:1.3;padding:8px 0;margin-right:6px;overflow-wrap:anywhere}
 .undo-toast button{flex:none;border:0;background:transparent;color:#c9efdc;font:inherit;font-weight:650;min-height:44px;padding:0 12px}
+.undo-toast button.toast-dismiss{display:grid;place-items:center;width:40px;min-width:40px;height:44px;margin:0;padding:0;color:#cfd4d9}
 
 /* Page title row with icons on the right (Meal Groups title row) */
 .page-title-row{display:flex;align-items:center;gap:2px;min-height:44px;margin:-8px 0 2px;padding-right:2px}   /* icons 44px, the ⋯ / + on Meal Groups' line (Meal Rotation v899) */
@@ -778,7 +783,6 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .trip-sel-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;margin:0;max-width:calc(100% - 16px);flex-wrap:nowrap}
 .trip-sel-bar{gap:4px;padding:6px 10px}
 .trip-sel-bar .sel-action{padding:4px 8px}   /* her note 2026-12-21 7:23 PM: the bar was cramped ('Not this kind' is now 'Remove') */
-body.trip-selecting .undo-toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}   /* above the bar */
 body.trip-selecting #bottomNav{display:none}
 body.trip-selecting #view{padding-bottom:96px}
 body:has(.form-dialog) .trip-sel-bar{visibility:hidden;pointer-events:none}

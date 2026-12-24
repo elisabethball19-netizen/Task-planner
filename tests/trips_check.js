@@ -74,7 +74,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await socks.click(); await p.waitForTimeout(100);
     ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('1 of 9'), `${tag}: a tap counts one`);
     ok((await p.locator('.undo-toast').innerText()).includes('Socks · 1 of 9'), `${tag}: the toast says what changed`);
-    await p.click('.undo-toast button'); await p.waitForTimeout(100);
+    await p.click('.undo-toast .toast-undo'); await p.waitForTimeout(100);
     ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 9'), `${tag}: Undo takes it back on the page`);
     // One section open at a time (her ask 12:19 PM): Clothes starts open; opening Tent's section closes it
     const openFor = async item => { if (await p.locator('.trip-row', { hasText: item }).count()) return; const sec = await p.evaluate(n => { const it = appData.packItems.find(i => i.name === n); return it && packSections(appData).find(s => s.id === it.sectionId)?.name || 'Other'; }, item); await p.locator('.pack-fold-toggle', { hasText: sec }).first().click(); await p.waitForTimeout(100); };

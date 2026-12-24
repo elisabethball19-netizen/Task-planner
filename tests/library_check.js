@@ -66,7 +66,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => appData.tasks.every(t => t.id && t.changedAt && t.groupId && appData.groups.some(g => g.id === t.groupId))), `${T}: every starter task has an id, change time and group`);
     ok(await p.evaluate(() => { try { appData.tasks.forEach(t => validateTask(t, appData.groups)); return true; } catch (e) { return e.message; } }) === true, `${T}: every starter task passes the editor's rules`);
     ok(await p.evaluate(() => new Set(appData.tasks.flatMap(t => [t.id, ...t.parts.map(x => x.id)])).size === appData.tasks.length + appData.tasks.reduce((n, t) => n + t.parts.length, 0)), `${T}: all ids unique, parts included`);
-    await p.click('.undo-toast button'); ok((await count()).t === 0 && await p.isVisible('.welcome-card'), `${T}: Undo on the toast removes the starter tasks`);
+    await p.click('.undo-toast .toast-undo'); ok((await count()).t === 0 && await p.isVisible('.welcome-card'), `${T}: Undo on the toast removes the starter tasks`);
     await p.click('#redo'); ok((await count()).t === 27, `${T}: Redo adds them back`);
     // Show last done dates off (the default): a closed row shows only its name; an open one shows its lines (her ask 2026-12-22)
     await p.click('[data-bucket=weekly] [data-action=toggle-group]');
@@ -336,7 +336,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`).catch(() => {});
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=edit-task]`); await p.click('.form-dialog [aria-label="Delete task"]');
     ok((await count()).t === before.t - 1 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: task deleted with Undo toast`);
-    await p.click('.undo-toast button'); ok((await count()).t === before.t, `${T}: Undo restores the task`);
+    await p.click('.undo-toast .toast-undo'); ok((await count()).t === before.t, `${T}: Undo restores the task`);
     await p.evaluate(() => openGroupsList()); await p.waitForTimeout(120);
     await p.click(`.form-dialog [data-group-row="${await p.evaluate(() => appData.groups.find(g => g.name === 'Floors').id)}"]`); await top().locator('[aria-label="Delete tag"]').click(); await p.waitForTimeout(120);
     ok(await p.locator('.form-dialog').count() === 1 && await p.textContent('.form-dialog-title') === 'Edit tags', `${T}: deleting lands back in Edit tags`);

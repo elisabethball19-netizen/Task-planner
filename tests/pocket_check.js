@@ -92,7 +92,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const mop = await p.evaluate(() => appData.tasks.find(x => x.name === 'Mop floors').id);
     await p.click(`.task-row[data-task-id="${mop}"] .task-toggle`); await p.click(`.task-row[data-task-id="${mop}"] [data-action=done-today]`);
     ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === '2026-12-16'), mop) && await p.evaluate(i => appData.week.entries.filter(e => e.taskId === i && !e.skipped).every(e => e.done), mop), `${T}: a split task done from Tasks marks every step, and ticks its planned steps`);
-    await p.click('.undo-toast button'); ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === null), mop), `${T}: Undo takes it back`);
+    await p.click('.undo-toast .toast-undo'); ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === null), mop), `${T}: Undo takes it back`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();
   }

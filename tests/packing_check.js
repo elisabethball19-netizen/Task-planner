@@ -442,7 +442,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     const rj = () => top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' });
     await rj().click(); await top().locator('[aria-label="Delete item"]').click(); await p.waitForTimeout(100);
     ok(await rj().count() === 0 && (await p.textContent('.undo-toast')).includes('Rain jacket deleted'), `${T}: deleting an item takes it off the master list`);
-    await p.click('.undo-toast button'); await p.waitForTimeout(100);
+    await p.click('.undo-toast .toast-undo'); await p.waitForTimeout(100);
     ok(await rj().count() === 1 && await p.locator('.form-dialog').count() >= 1, `${T}: Undo brings it back on the open master list`);
     await p.evaluate(() => redoChange()); await p.waitForTimeout(80);
     ok(await rj().count() === 0, `${T}: Redo takes it off again`);

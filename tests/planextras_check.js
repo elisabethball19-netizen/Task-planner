@@ -145,7 +145,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const was = await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day])));
     await p.click('.spread-btn'); await p.waitForTimeout(80); const left = await p.evaluate(() => dayEntries(appData, 2).length);
     ok(left >= 1 && left <= 2 && await p.locator('.spread-btn').count() === 0 && (await p.locator('.undo-toast').textContent()).includes('moved to the next few days'), `${T}: one tap leaves ${left} on today`);
-    await p.locator('.undo-toast button').click(); await p.waitForTimeout(80); ok(await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day]))) === was && await p.locator('.spread-btn').count() === 1, `${T}: Undo puts them back`);
+    await p.locator('.undo-toast .toast-undo').click(); await p.waitForTimeout(80); ok(await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day]))) === was && await p.locator('.spread-btn').count() === 1, `${T}: Undo puts them back`);
     // ---- How often
     await p.evaluate(l => commitChange('x', d => { const t = d.tasks.find(x => x.name === l); t.unit = 'week'; t.every = 2; for (const date of ['2026-10-10', '2026-11-01', '2026-11-21', '2026-12-13']) d.doneLog.push(touch({ id: newId(), taskId: t.id, partId: null, date, minutes: 30, everyDay: false })); }), LONG);
     await p.click('[data-view=week]'); ok((await p.locator('.rhythm-ask').innerText()).includes('every 3 weeks?') && (await p.locator('.rhythm-ask').innerText()).includes('set to every 2 weeks'), `${T}: This Week asks about how often`);

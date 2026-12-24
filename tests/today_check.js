@@ -170,7 +170,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     let d = await saved(); let t = d && d.tasks.find(x => x.name === 'Call the plumber');
     ok(t && t.dueDate === '2026-12-19' && t.minutes === 15 && t.repeats === false && t.tags.length === 0 && d.groups.length === 0, `${T}: with nothing set up: saved as a one-time task for today, 15 min, no tags (no group made since tags)`);
     ok((await names()).includes('Call the plumber') && await p.locator('.undo-toast').textContent() === 'Call the plumber: todayUndo', `${T}: shows in today's list at once, with an Undo toast`);
-    await p.click('.undo-toast button'); await p.waitForTimeout(50);
+    await p.click('.undo-toast .toast-undo'); await p.waitForTimeout(50);
     ok(!(await names()).includes('Call the plumber') && !(await saved()).tasks.some(x => x.name === 'Call the plumber'), `${T}: Undo takes it back`);
     // With Task Planner set up (starter tasks) and open at the same time.
     const tpPage = await ctx.newPage(); await tpPage.clock.setFixedTime(NOW);

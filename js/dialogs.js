@@ -12,14 +12,40 @@ function showAppMessage(message) {
   });
 }
 
+/* Messages show at the top of the screen, with an X at the right end; a swipe up or to either side sends one away too
+   (S78, copied from Meal Rotation's dismissibleToast in serving.js, v950). */
+function dismissibleToast(toast, close = () => toast.remove()) {
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'toast-dismiss'; x.setAttribute('aria-label', 'Dismiss');
+  x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  x.onclick = e => { e.preventDefault(); e.stopPropagation(); close(); };
+  toast.append(x);
+  let start = null, moved = false, dx = 0, dy = 0;
+  toast.addEventListener('pointerdown', e => { if (e.button) return; start = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = false; dx = dy = 0; toast.classList.remove('toast-settling'); });
+  toast.addEventListener('pointermove', e => {
+    if (!start || e.pointerId !== start.id) return;
+    dx = e.clientX - start.x; dy = Math.min(0, e.clientY - start.y);
+    if (!moved) { if (Math.hypot(dx, dy) < 8) return; moved = true; try { toast.setPointerCapture(e.pointerId); } catch (_) { /* already lifted */ } }
+    if (Math.abs(dx) > -dy) dy = 0; else dx = 0;
+    toast.style.translate = `${dx}px ${dy}px`; toast.style.opacity = String(Math.max(.3, 1 - Math.max(Math.abs(dx) / 220, -dy / 90)));
+  });
+  const end = e => {
+    if (!start || e.pointerId !== start.id) return;
+    start = null; if (!moved) return;
+    if (e.type === 'pointerup' && (Math.abs(dx) > 60 || dy < -24)) { close(); return; }
+    toast.classList.add('toast-settling'); toast.style.translate = ''; toast.style.opacity = '';
+  };
+  toast.addEventListener('pointerup', end); toast.addEventListener('pointercancel', end);
+  // A swipe that starts on Undo is not a tap on Undo.
+  toast.addEventListener('click', e => { if (moved) { moved = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+}
 let undoToastTimer = null;
 function showUndoToast(message) {
   document.querySelector('.undo-toast')?.remove(); clearTimeout(undoToastTimer);
   const toast = document.createElement('div'); toast.className = 'undo-toast'; toast.setAttribute('role', 'status');
   const text = document.createElement('span'); text.textContent = message;
-  const undo = document.createElement('button'); undo.type = 'button'; undo.textContent = 'Undo';
+  const undo = document.createElement('button'); undo.type = 'button'; undo.className = 'toast-undo'; undo.textContent = 'Undo';
   undo.onclick = () => { toast.remove(); clearTimeout(undoToastTimer); undoChange(); };
-  toast.append(text, undo); document.body.append(toast);
+  toast.append(text, undo); dismissibleToast(toast, () => { toast.remove(); clearTimeout(undoToastTimer); }); document.body.append(toast);
   undoToastTimer = setTimeout(() => toast.remove(), 5000);
 }
 

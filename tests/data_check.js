@@ -106,7 +106,7 @@ const dismiss = async p => { const b = p.locator('.app-message button'); if (awa
     ok(await p.locator('.undo-toast').isVisible(), `${T}: restore shows an Undo toast`);
     await p.screenshot({ path: `${shots}/${T}-restored-toast-360.png` });
     ok(JSON.parse(await stored(p, 'beforeLastRestore')).settings.after === true, `${T}: data before the restore is kept as a safety copy`);
-    await p.click('.undo-toast button');
+    await p.click('.undo-toast .toast-undo');
     ok((await groups(p)).length === 0 && await p.evaluate(() => appData.settings.after === true), `${T}: Undo on the toast reverses the restore`);
     await p.click('#redo');
     await p.reload();
@@ -129,7 +129,7 @@ const dismiss = async p => { const b = p.locator('.app-message button'); if (awa
     // An older backup missing newer lists still restores
     await restore(JSON.stringify({ app: 'task-planner', version: 1, data: { version: 1, groups: [{ id: 'old', name: 'Old', changedAt: 1 }], tasks: [], settings: {} } }));
     ok(JSON.stringify(await groups(p)) === '["Old"]' && await p.evaluate(() => Array.isArray(appData.supplies)), `${T}: backup missing a list fills it in`);
-    await p.click('.undo-toast button');
+    await p.click('.undo-toast .toast-undo');
 
     // Unreadable saved data is kept, never deleted
     await p.evaluate(() => localStorage.setItem(STORAGE_PREFIX + 'data', '{broken'));
