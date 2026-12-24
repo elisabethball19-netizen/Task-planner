@@ -181,17 +181,8 @@ function plannedItems(day) {
 function everyDayItems(today) {
   return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
 }
-// The closed Coming up row names only the next thing on the calendar (a trip, company or a busy day) that starts within the
-// days it holds, never tasks; nothing otherwise (her rule 2026-12-23). A trip or visit is still named on its first day, not after.
-function comingUpName(today) {
-  const order = e => ['trip', 'company', 'busy'].indexOf(e.kind);
-  const next = (appData.events || []).map(e => ({ e, date: startsBetween(e, isRange(e) ? today : addDays(today, 1), addDays(today, 6))[0] })).filter(x => x.date)
-    .sort((a, b) => a.date.localeCompare(b.date) || order(a.e) - order(b.e))[0]?.e;
-  return !next ? '' : next.kind === 'trip' && !/\btrip\b/i.test(next.name) ? `${next.name} trip` : next.name;
-}
-let comingUpOpen = false;   // Today's Coming up row (closed each time the app opens)
-let comingDay;              // the day open below the squares: undefined = tomorrow (each time the app opens), null = none
-let comingHeight = 0;       // the tallest day seen while it's open, so a shorter one never makes the page (and the squares) jump
+let comingDay = null;       // the day open below the Coming up squares (none each time the app opens, her yes 2026-12-23)
+let comingHeight = 0;       // room kept below the squares so they stay put when a shorter day opens or the day closes
 // A day's square: its colour, a small dot when it holds tasks (or meal to-dos) and a small calendar for a trip, company or busy day.
 function comingSquare({ date, items, meals, cal }, hideDone, tomorrow) {
   const tasks = [...items, ...meals, ...cal.filter(x => !x.busy)].filter(x => !(hideDone && x.done)).length, plans = cal.some(x => x.busy), open = date === comingDay;
@@ -200,7 +191,9 @@ function comingSquare({ date, items, meals, cal }, hideDone, tomorrow) {
     <span class="coming-marks">${tasks ? '<i class="coming-dot"></i>' : ''}${plans ? icon('week') : ''}</span></button>`;
 }
 function openComingDay(date) {
-  comingHeight = Math.max(comingHeight, document.querySelector('.coming-day')?.offsetHeight || 0);
+  // Only as much room as the scroll position needs, so nothing is left over at the top of the page.
+  const room = document.querySelector('.coming-day'), below = document.documentElement.scrollHeight - innerHeight - scrollY;
+  comingHeight = scrollY > 0 && room ? Math.max(0, Math.ceil(room.offsetHeight - below)) : 0;
   comingDay = comingDay === date ? null : date; openEntry = null; renderView();
   document.querySelector(`.coming-square[data-date="${date}"]`)?.focus({ preventScroll: true });
 }
@@ -216,7 +209,7 @@ function renderToday(main) {
   const everyDay = everyDayItems(today);
   const dailyItems = everyDay.filter(x => !x.mealPrep), prepItems = everyDay.filter(x => x.mealPrep);
   // O10: always 7 days, rolling (her ask 2026-12-18, like Meal Rotation's Menu). Since 2026-12-23 (her go: Today is only about
-  // today) everything after today folds into one Coming up row; inside it each day is a square and one opens at a time, Tomorrow first. Days in next week show the preview plan (js/plan.js previewNextWeek).
+  // today) everything after today is under Coming up: a square for each day, always showing (her yes 2026-12-23 7:07 PM), one opens at a time. Days in next week show the preview plan (js/plan.js previewNextWeek).
   let preview;
   const handoff = readMealHandoff(), ticks = readMealTicks(), meals = date => mealItems(today, date, handoff, ticks);
   const itemsFor = date => {
@@ -227,11 +220,11 @@ function renderToday(main) {
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
-  const tomorrow = addDays(today, 1), soon = comingUpName(today);
-  html += `<details class="coming-up"${comingUpOpen ? ' open' : ''}><summary class="days-card days-head"><span class="days-name">Coming up</span><span class="days-summary">${escapeHtml(soon)}</span>${icon('chevronDown').replace('<svg', '<svg class="days-chev"')}</summary>`;
+  const tomorrow = addDays(today, 1);
+  html += '<h3 class="days-name coming-title">Coming up</h3>';
   // One square per day, never moving; the tapped day opens below them, one at a time (her yes 2026-12-23).
   const days = [1, 2, 3, 4, 5, 6].map(k => addDays(today, k)).map(date => ({ date, items: itemsFor(date), meals: meals(date), cal: calendarItems(date, today) }));
-  if (comingDay !== null && !days.some(x => x.date === comingDay)) comingDay = tomorrow;
+  if (!days.some(x => x.date === comingDay)) comingDay = null;
   html += `<div class="coming-grid" role="group" aria-label="Days coming up">${days.map(x => comingSquare(x, hidden, tomorrow)).join('')}</div><div class="coming-day"${comingHeight ? ` style="min-height:${comingHeight}px"` : ''}>`;
   const shown = days.find(x => x.date === comingDay);
   if (shown) {
@@ -239,9 +232,19 @@ function renderToday(main) {
     html += `<section class="days-card days-open" data-day="${day}" data-date="${date}"><div class="days-head"><div class="days-name">${escapeHtml(date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${nextWeek(date) ? '<span class="days-name-note">Next week (not planned yet)</span>' : ''}</div></div>${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
   }
   html += '</div>';
-  html += '</details>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
-  const coming = main.querySelector('.coming-up'); coming.addEventListener('toggle', () => { comingUpOpen = coming.open; if (!coming.open) { comingHeight = 0; coming.querySelector('.coming-day').style.minHeight = ''; } });
+}
+
+/* The + never sits on the squares (her yes 2026-12-23): where they would meet, it moves up onto the empty end of the
+   Coming up heading and glides back once they have passed. Runs after each redraw, scroll and resize (js/app.js). */
+function keepAddClear() {
+  const fab = document.getElementById('quickAdd'); if (!fab) return;
+  const grid = document.querySelector('#view .coming-grid')?.getBoundingClientRect(); if (!grid) comingHeight = 0;
+  const lifted = Number(fab.dataset.lift) || 0, bottom = parseFloat(getComputedStyle(fab).bottom), base = innerHeight - bottom, top = base - fab.offsetHeight;
+  const lift = grid && fab.offsetHeight && grid.top < base + 8 && grid.bottom > top - 8 ? Math.round(base + 8 - grid.top) : 0;
+  if (lift === lifted) return;
+  fab.classList.toggle('gliding', Math.abs(lift - lifted) > 24);   // a jump glides; following the scroll does not lag
+  fab.dataset.lift = lift; fab.style.transform = lift ? `translateY(${-lift}px)` : '';
 }
 
 /* ---------- changes ---------- */

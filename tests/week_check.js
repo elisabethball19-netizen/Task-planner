@@ -204,14 +204,14 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('#bottomNav [data-view=today]');
     const dayLine = name => p.locator(`.days-task:has(.days-task-name:text-is("${name}"))`);
     const daily = await p.locator('.days-card[data-day="2"] .days-daily .days-task, .days-card[data-day="2"] .days-meal .days-task').count();
-    ok(daily === 3 && (await p.locator('.coming-up').evaluate(d => { d.open = true; }), await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Tomorrow' && await p.locator('.coming-square').count() === 6, `${T}: Today shows Today and Tomorrow cards, 3 Every day tasks and a square for each of the next six days (${daily})`);
+    ok(daily === 3 && (await p.locator('.days-open .days-name').allTextContents()).join() === 'Today' && await p.locator('.coming-square').count() === 6, `${T}: Today shows today's card, 3 Every day tasks and a square for each of the next six days (${daily})`);
     ok(await p.textContent('.days-open .days-chip') === 'Wed16', `${T}: the Today card has a Wednesday chip`);
     const todayPlanned = await p.locator('.days-card[data-day="2"] .days-planned .days-task.planned').count();
     ok(await p.locator('.days-tab').count() === 0 && (await p.locator('.days-card[data-day="2"] .days-group-label').allTextContents()).join('|') === 'Meal prep|Daily tasks|Planned tasks', `${T}: small Meal prep / Daily tasks / Planned tasks headings, no label column`);
     ok(await p.evaluate(() => [...document.querySelectorAll('.days-group, .days-task')].every(el => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)')), `${T}: no colour behind task rows or groups`);
     ok(todayPlanned === await p.evaluate(() => dayEntries(appData, 2).length), `${T}: Today's Planned row matches the week (${todayPlanned})`);
-    await p.click('.coming-square >> nth=1'); ok((await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Friday, Dec 18', `${T}: a later day opens in Tomorrow's place`);
-    await p.click('.coming-square >> nth=0');
+    await p.click('.coming-square >> nth=1'); ok((await p.locator('.days-open .days-name').allTextContents()).join() === 'Today,Friday, Dec 18', `${T}: a later day opens below the squares`);
+    await p.click('.coming-square >> nth=1');
     await dayLine('Dinner prep').locator('.done-check').check();
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone) === '2026-12-16' && await p.evaluate(() => appData.doneLog.some(l => l.everyDay)), `${T}: an Every day task can be marked done (logged as Every day)`);
     await p.screenshot({ path: `${shots}/${T}-o4-today-360.png`, fullPage: true });
@@ -244,7 +244,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(align !== null && align >= 2 && align <= 8, `${T}: on a wrapped name the tick box sits by the first line (${align}px below its top)`);
     // Reschedule from Today
     const tName = await p.evaluate(() => { const e = dayEntries(appData, 3)[0]; return e && entryName(appData, e); });
-    await p.locator('.coming-up').evaluate(d => { d.open = true; }); if (tName) { await dayLine(tName).locator('[data-action=toggle-line]').click(); await p.click('.days-task-actions [data-action=move]');
+    if (tName) { await p.click('.coming-square >> nth=0'); await dayLine(tName).locator('[data-action=toggle-line]').click(); await p.click('.days-task-actions [data-action=move]');
       ok(await top().locator('.form-dialog-title').textContent() === 'Reschedule to', `${T}: Reschedule opens from Today`); await top().locator('[aria-label=Cancel]').click(); }
 
     // Schedule a one-time task

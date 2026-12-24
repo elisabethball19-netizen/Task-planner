@@ -87,20 +87,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const task = name => p.evaluate(n => appData.tasks.find(t => t.name === n), name);
     // ---- Coming up
     await p.click('[data-view=today]');
-    ok(await p.locator('.days-card:visible').count() === 2 && (await p.locator('.coming-up>summary').innerText()).startsWith('Coming up') && await p.locator('.coming-up>summary .days-summary').textContent() === '', `${T}: Today is one card and a closed Coming up row (${(await p.locator('.coming-up>summary .days-summary').textContent())})`);
-    const names = await p.evaluate(() => {
-      const was = appData.events, E = (kind, name, date, endDate = date, repeat = 'none') => ({ id: name, kind, name, date, endDate, repeat, busy: 60, changedAt: 1 }), now = '2026-12-16';
-      const say = (...ev) => { appData.events = ev; return comingUpName(now); };
-      const idaho = E('trip', 'Idaho', '2026-12-18', '2026-12-24'), out = [say(idaho), say(E('busy', 'Piano', '2026-12-17'), idaho), say(E('trip', 'Idaho', now, '2026-12-20')), say(E('trip', 'Idaho', '2026-12-15', '2026-12-20')), say(E('trip', 'Idaho', '2026-12-15', '2026-12-20'), E('company', 'Grandma', '2026-12-22', '2026-12-23')),
-        say(E('trip', 'Lake trip', '2026-12-23', '2026-12-24')), say(E('busy', 'Dentist', now)), say(E('busy', 'Choir', '2026-12-02', undefined, 'week')), say(E('busy', 'Choir', '2026-12-03', undefined, 'week')), say(E('trip', 'Lake Trip', '2026-12-22', '2026-12-24')), say()];
-      appData.events = was; return out.join('|'); });
-    ok(names === 'Idaho trip|Piano|Idaho trip||Grandma|||||Choir|Lake Trip|'.replace('|||||', '||||'), `${T}: Coming up names the next calendar item this week, not after a trip's first day (${names})`);
-    await p.evaluate(() => commitChange('x', d => d.events.push(touch({ id: newId(), kind: 'trip', name: 'Idaho with the whole extended family and both dogs', date: '2026-12-18', endDate: '2026-12-20', repeat: 'none' }))));
-    const sum = p.locator('.coming-up>summary'); ok(await sum.evaluate(s => s.offsetHeight < 60 && s.querySelector('.days-summary').scrollWidth > s.querySelector('.days-summary').clientWidth), `${T}: a long name stays on one line`);
-    await p.screenshot({ path: `${shots}/${T}-today-closed-360.png` }); await p.click('#undo');
-    await p.click('.coming-up>summary'); await p.waitForTimeout(80);
     const sq = p.locator('.coming-square'), shownDay = () => p.locator('.coming-day .days-name').allTextContents().then(x => x.join());
-    ok(await sq.count() === 6 && await p.locator('.days-card:visible').count() === 3 && await shownDay() === 'Tomorrow', `${T}: it opens to six day squares with tomorrow open below`);
+    ok(await p.locator('.coming-title').textContent() === 'Coming up' && await sq.count() === 6 && await p.locator('.days-card:visible').count() === 1 && await shownDay() === '', `${T}: Today is one card, then six day squares with none open`);
+    await p.screenshot({ path: `${shots}/${T}-today-closed-360.png` });
     ok(await p.evaluate(() => [...document.querySelectorAll('.coming-square')].every(b => { const day = daysBetween(appData.week.weekStart, b.dataset.date), n = day <= 6 ? dayEntries(appData, day).length : null; return n === null || !!b.querySelector('.coming-dot') === n > 0; })), `${T}: a dot only on days with tasks`);
     const at = () => sq.first().evaluate(b => Math.round(b.getBoundingClientRect().top));
     await p.evaluate(() => commitChange('x', d => { d.events.push(touch({ id: newId(), kind: 'trip', name: 'Lake', date: '2026-12-19', endDate: '2026-12-20', repeat: 'none' })); for (let i = 0; i < 9; i++) { const t = makeTask({ name: 'Extra ' + i }); d.tasks.push(t); d.week.entries.push(newEntry({ taskId: t.id, day: 4 })); } }));
@@ -110,10 +99,18 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.evaluate(() => scrollTo(0, 1e6)); const top0 = await at(); await sq.nth(2).evaluate(b => b.click()); await p.waitForTimeout(60); ok(await at() === top0, `${T}: the squares don't move when a shorter day opens (${top0}, ${await at()})`);
     await sq.nth(2).click(); ok(await shownDay() === '' && await p.locator('.coming-square[aria-expanded=true]').count() === 0, `${T}: tapping the open one closes it`);
     await p.click('#undo'); await sq.nth(0).click(); ok(await shownDay() === 'Tomorrow', `${T}: and opens again`);
-    await p.click('.coming-up .days-task-hit >> nth=0'); await p.waitForTimeout(100);
-    ok(await p.locator('.coming-up').evaluate(d => d.open), `${T}: ticking something in it keeps it open`);
+    // The + never covers a square, wherever the page is scrolled, on a tall and a short screen, with a long and a short day open
+    const covers = () => p.evaluate(() => { const f = document.getElementById('quickAdd').getBoundingClientRect(); return [...document.querySelectorAll('.coming-square')].some(b => { const r = b.getBoundingClientRect(); return r.right > f.left && r.left < f.right && r.bottom > f.top && r.top < f.bottom; }); });
+    let hit = 0, lifted = 0, gone = 0; await p.addStyleTag({ content: '.quick-add-fab.gliding{transition:none!important}' });   // where it comes to rest, not the short glide
+    for (const height of [560, 640, 700, 760, 900]) { await p.setViewportSize({ width: 360, height }); for (const n of [0, 1]) { await p.evaluate(() => scrollTo(0, 0)); await sq.nth(n).evaluate(b => b.click());
+      for (let y = 0; y <= await p.evaluate(() => document.documentElement.scrollHeight - innerHeight) + 20; y += 20) { await p.evaluate(v => scrollTo(0, v), y); await p.waitForTimeout(25); if (await covers()) hit++;
+        const f = await p.locator('#quickAdd').evaluate(b => ({ lift: Number(b.dataset.lift) || 0, top: b.getBoundingClientRect().top })); if (f.lift) lifted++; if (f.top < 0) gone++; } } }
+    ok(hit === 0 && lifted > 0 && gone === 0, `${T}: the + never covers a square or leaves the screen (${hit} hits, moved up ${lifted} times)`);
+    await p.setViewportSize({ width: 360, height: 560 }); await p.evaluate(() => scrollTo(0, 60)); await p.waitForTimeout(60); await p.screenshot({ path: `${shots}/${T}-add-lifted-360.png` }); await p.setViewportSize({ width: 360, height: 760 }); await p.evaluate(() => scrollTo(0, 0)); await p.click('[data-view=tasks]'); ok(await p.locator('#quickAdd').evaluate(b => !Number(b.dataset.lift) && !b.style.transform), `${T}: it's back in its corner on other pages`); await p.click('[data-view=today]');
+    await sq.nth(1).click(); await sq.nth(0).click(); await p.click('.coming-day .days-task-hit >> nth=0'); await p.waitForTimeout(100);
+    ok(await shownDay() === 'Tomorrow', `${T}: ticking something keeps its day open`);
     await p.screenshot({ path: `${shots}/${T}-today-open-360.png`, fullPage: true });
-    await p.click('#undo'); await p.reload(); ok(!(await p.locator('.coming-up').evaluate(d => d.open)), `${T}: closed again the next time the app opens`);
+    await p.click('#undo'); await p.reload(); ok(await shownDay() === '' && await sq.count() === 6, `${T}: none open the next time the app opens`);
     // ---- Who does it
     await edit('Vacuum the main floor');
     ok((await box('[data-field=who]').innerText()).trim() === 'Me', `${T}: Who does it starts at Me`);

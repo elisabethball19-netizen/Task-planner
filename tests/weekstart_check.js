@@ -84,9 +84,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok((await p.locator('.day-cards .plan-date strong').first().textContent()) === 'SUN', `${T}: the setting survives a reload`);
     await p.click('#bottomNav [data-view=today]');
     // O10: Today rolls 7 days (Wed 16 .. Tue 22) whatever the week start; Sun 20 on are next week's preview.
-    await p.locator('.coming-up').evaluate(d => { d.open = true; }); await p.waitForTimeout(60);
     const chips = await p.locator('.days-card .days-chip b, .coming-square b').allTextContents();
-    ok(chips.join(',') === '16,17,18,19,20,21,22' && await p.locator('.coming-square[aria-expanded=true]').count() === 1, `${T}: Today shows 7 rolling days, Coming up has six squares with Tomorrow open (${chips})`);
+    ok(chips.join(',') === '16,17,18,19,20,21,22' && await p.locator('.coming-square[aria-expanded=true]').count() === 0, `${T}: Today shows 7 rolling days: today and six squares, none open (${chips})`); await p.click('.coming-square >> nth=0');
     const note = p.locator('.coming-day .days-name-note'); ok(await note.count() === 0, `${T}: this week's days have no note`);
     await p.click('.coming-square[data-date="2026-12-20"]'); ok(await note.textContent() === 'Next week (not planned yet)', `${T}: next week's days are labelled as not planned yet`);
     const pv = await p.evaluate(() => { const w = previewNextWeek(appData, todayString()); return { start: w.weekStart, n: w.entries.length, saved: appData.week.weekStart }; });
@@ -105,7 +104,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.screenshot({ path: `${shots}/${T}-o10-today-360.png`, fullPage: true });
     // Last day of the week: tomorrow is already next week
     await p.clock.setFixedTime(new Date('2026-12-19T10:00:00')); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});
-    await p.locator('.coming-up').evaluate(d => { d.open = true; }); 
+    await p.click('.coming-square >> nth=0');
     ok(await note.textContent() === 'Next week (not planned yet)' && await p.locator('.days-open').count() === 2, `${T}: on the week's last day Tomorrow is next week's preview`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();

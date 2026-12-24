@@ -267,8 +267,6 @@ input.preference-switch:checked::after{left:17px}
 .days-chip b{display:block;font-size:calc(15px * var(--text-factor,1));font-weight:500}
 .day-chip-0{background:color-mix(in srgb,var(--day-0) 85%,#fff)}.day-chip-1{background:color-mix(in srgb,var(--day-1) 85%,#fff)}.day-chip-2{background:color-mix(in srgb,var(--day-2) 85%,#fff)}.day-chip-3{background:color-mix(in srgb,var(--day-3) 85%,#fff)}.day-chip-4{background:color-mix(in srgb,var(--day-4) 85%,#fff)}.day-chip-5{background:color-mix(in srgb,var(--day-5) 85%,#fff)}.day-chip-6{background:color-mix(in srgb,var(--day-6) 85%,#fff)}
 .days-name{font-size:calc(14px * var(--text-factor,1));font-weight:600;line-height:1.2}
-.days-summary{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(13px * var(--text-factor,1));color:#555}
-.days-chev{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:#555}
 .days-row{display:flex;align-items:flex-start;gap:10px;padding:4px 12px;border-top:1px solid #ececec;font-size:calc(15px * var(--text-factor,1))}
 .days-tab{flex:none;width:72px;padding-top:10px;color:#666;font-size:calc(13px * var(--text-factor,1));overflow-wrap:anywhere}
 .days-tasks{flex:1;min-width:0}
@@ -867,12 +865,10 @@ body.trip-selecting .quick-add-fab{display:none}
 .backup-copy{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.45;color:#34383c}
 .settings-panel .backup-line{margin:10px 0 0}
 
-/* Today (her go 2026-12-23): everything after today folds into one Coming up row; its days show as the usual cards under it. */
-.coming-up>summary{list-style:none;cursor:pointer}
-.coming-up>summary::-webkit-details-marker{display:none}
-.coming-up>summary .days-name{flex:none}
-.coming-up[open]>summary .days-summary{visibility:hidden}
-.coming-up[open]>summary .days-chev{transform:rotate(180deg)}
+/* Today: the days after today are squares under a plain Coming up heading, always showing (her yes 2026-12-23). The heading
+   is tall enough for the + to rest on its empty end. */
+.coming-title{display:flex;align-items:center;min-height:44px;margin:0 0 8px;padding:0 12px}
+.quick-add-fab.gliding{transition:transform .16s ease-out}
 .coming-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .coming-square{display:flex;flex-direction:column;align-items:center;min-height:62px;padding:6px 0 5px;border:0;border-radius:8px;font:inherit;font-size:calc(11px * var(--text-factor,1));line-height:1.25;color:#2f3a48;cursor:pointer}
 .coming-square b{font-size:calc(15px * var(--text-factor,1));font-weight:500}
