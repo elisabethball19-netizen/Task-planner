@@ -2,7 +2,7 @@ APP EXPERIENCE AND ACCEPTED BEHAVIOR
 Updated: 2026-12-18. Nothing built yet. Record behavior here once it is built AND phone-confirmed; planned behavior lives in 01-app-vision.txt.
 
 APP SHELL (O1, phone-confirmed 2026-12-18)
-- Opens on Today. Top bar: Undo, Redo (muted when there is nothing to undo or redo), Settings and backups (gear turns green while open; Back, check or the gear closes it and keeps the changes, X undoes them). Help is hidden until there is help to show (v160). Bottom nav: Today, This Week, Tasks, Restock; the current item has the green pill and bold label. Titles: Today (with the date), This Week's Tasks, Task Groups, Restock List.
+- Opens on Today. Top bar: Undo, Redo (muted when there is nothing to undo or redo), Settings and backups (gear turns green while open; Back, check or the gear closes it and keeps the changes, X undoes them). Help (?) opens short help for the page she is on (v180). Bottom nav: Today, This Week, Tasks, Restock; the current item has the green pill and bold label. Titles: Today (with the date), This Week's Tasks, Task Groups, Restock List.
 - Back steps through the screens visited. Installs to the home screen and opens offline. test.html installs separately as Task Test (gold border) with its own storage.
 - Live at https://elisabethball19-netizen.github.io/Task-planner/ (capital T).
 

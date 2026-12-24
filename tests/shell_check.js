@@ -35,7 +35,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const tag = `${page} @${width}`;
       ok(await p.textContent('h2') === 'Today', `${tag} opens on Today`);
       ok(await p.locator('#bottomNav .nav-btn').count() === 4, `${tag} 4 nav buttons`);
-      ok(await p.locator('#topActions > .iconbtn:disabled').count() === 2 && await p.locator('#help').count() === 0 && !(await p.isDisabled('#settings')), `${tag} undo and redo muted, no Help button; settings usable`);
+      ok(await p.locator('#topActions > .iconbtn:disabled').count() === 2 && await p.isEnabled('#help') && !(await p.isDisabled('#settings')), `${tag} undo and redo muted; Help and settings usable`);
       // S61: the test banner is on the test version only, and the real app's top bar stays where it was.
       const banner = await p.locator('#test-banner').count(), top = await p.evaluate(() => document.getElementById('topActions').getBoundingClientRect().top);
       ok(page === 'test.html' ? banner === 1 && await p.isVisible('#test-reset') : banner === 0 && top === 16, `${tag} ${page === 'test.html' ? 'shows the test banner' : 'has no test banner'}`);

@@ -12,8 +12,8 @@ const TOP_ACTIONS = [
   { id: 'undo', label: 'Undo' },
   { id: 'redo', label: 'Redo' },
   { id: 'packing', label: 'Packing', icon: 'suitcase' },
-  { id: 'settings', label: 'Settings and backups' }
-  // Help is hidden until there is help to show (her pick 2026-12-23); its icon stays in js/icons.js.
+  { id: 'settings', label: 'Settings and backups' },
+  { id: 'help', label: 'Help' }   // js/help.js
 ];
 let currentView = 'today', viewParams = null;
 // Her ask 2026-12-21: on the Trips pages the suitcase turns into a house that goes back to the screen she left.
@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v179';
+const APP_VERSION = 'v180';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -225,6 +225,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'redo') redoChange();
   else if (button.id === 'packing') { if (VIEWS.find(v => v.id === currentView)?.page) leaveTripPages(); else openPacking(); }
   else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
+  else if (button.id === 'help') openHelp();
   else if (button.id === 'settingsDone') closeSettings();
   else if (button.id === 'settingsCancel') cancelSettings();
   else if (button.id === 'saveBackup') saveBackup();

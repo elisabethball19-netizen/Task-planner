@@ -1,4 +1,4 @@
-/* Her picks 2026-12-23: the X in Settings undoes, no Help button, the quick bar when scrolling back up, and Undo after
+/* Her picks 2026-12-23: the X in Settings undoes, the quick bar when scrolling back up, and Undo after
    clearing a date. Run from the repo root: node tests/shellbar_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -60,7 +60,6 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { writeData = window.realWrite; document.querySelector('.app-message-overlay').remove(); }); await p.click('#settingsCancel'); await wait(100);
 
     // Quick bar
-    ok(await p.locator('#help').count() === 0, `${T}: no Help button`);
     await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]'); await wait(50);
     const shown = () => p.evaluate(() => !!document.querySelector('#topQuickBar.show'));
     const to = async y => { await p.evaluate(v => window.scrollTo(0, v), y); await p.waitForTimeout(80); };
@@ -68,7 +67,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await to(700); ok(await shown(), `${T}: scrolling back up shows it`);
     await p.waitForTimeout(250); await p.screenshot({ path: `${shots}/${T}-quickbar-360.png` });
     const box = await p.locator('#topQuickBar').boundingBox(); ok(box.y === await p.evaluate(() => testBannerHeight()) && box.width === 360, `${T}: the bar sits at the top (under the test banner on the test version), full width`);
-    ok(await p.locator('#topQuickBar button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')).join()) === 'Undo,Redo,Packing,Settings and backups', `${T}: Undo, Redo, Packing, Settings`);
+    ok(await p.locator('#topQuickBar button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')).join()) === 'Undo,Redo,Packing,Settings and backups,Help', `${T}: Undo, Redo, Packing, Settings, Help`);
     ok(await p.locator('#topQuickBar [data-quick=undo]').isEnabled() === await p.locator('#undo').isEnabled(), `${T}: Undo muted like the real one`);
     const c = await p.evaluate(() => undoStack.length); await p.click('#topQuickBar [data-quick=undo]'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => undoStack.length) === c - 1 && await p.locator('#topQuickBar [data-quick=redo]').isEnabled(), `${T}: Undo works from the bar and Redo wakes up`);

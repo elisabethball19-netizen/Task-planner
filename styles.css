@@ -885,3 +885,14 @@ body.trip-selecting .quick-add-fab{display:none}
 .rhythm-ask{padding:10px 12px 12px}
 /* Who does it: a small green name after the task (UI rule 20). */
 .who-note{font-size:calc(12px * var(--text-factor,1));color:var(--nav-current);white-space:nowrap}
+
+/* Help (js/help.js), sized like Meal Rotation's help window: bold 16px names, 14px grey text, 12px apart */
+.help-body{flex:1 1 auto}
+.help-intro{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.45}
+.help-item strong{font-size:calc(16px * var(--text-factor,1));line-height:1.35}
+.help-item p{margin:1px 0 0;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary)}
+.help-icon{white-space:nowrap}
+.help-icon::before{content:"\00a0"}
+.help-icon svg{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:#555;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.help-more{margin-top:6px}
+.help-more-title{margin:0;padding-bottom:4px;border-bottom:1px solid #eee;font-size:calc(16px * var(--text-factor,1));font-weight:700}
