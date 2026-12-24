@@ -453,7 +453,7 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .quick-add-fab{position:fixed;right:max(14px,calc((100vw - 760px)/2 + 14px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;width:44px;height:44px;padding:9px;border:1px solid #cbd2d9;border-radius:11px;background:#fff;box-shadow:0 2px 6px #0002;color:#333;display:grid;place-items:center}
 .quick-add-fab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has(#settingsPanel:not([hidden])) .quick-add-fab{display:none}
-#view{padding-bottom:60px}
+#view{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}   /* room to scroll the last row clear of the + */
 .tl-search{width:100%;box-sizing:border-box;margin:0 0 8px}
 
 /* Plan ahead dialogs, feedback 2026-12-19 (S9-S14, O15). Section headers match Meal Rotation's recipe editor
@@ -866,9 +866,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .settings-panel .backup-line{margin:10px 0 0}
 
 /* Today: the days after today are squares under a plain Coming up heading, always showing (her yes 2026-12-23). The heading
-   is tall enough for the + to rest on its empty end. */
-.coming-title{display:flex;align-items:center;min-height:44px;margin:0 0 8px;padding:0 12px}
-.quick-add-fab.gliding{transition:transform .16s ease-out}
+   is the size of the page's own title (her ask 2026-12-23 7:14 PM). */
+.coming-title{margin:18px 0 8px}
 .coming-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .coming-square{display:flex;flex-direction:column;align-items:center;min-height:62px;padding:6px 0 5px;border:0;border-radius:8px;font:inherit;font-size:calc(11px * var(--text-factor,1));line-height:1.25;color:#2f3a48;cursor:pointer}
 .coming-square b{font-size:calc(15px * var(--text-factor,1));font-weight:500}

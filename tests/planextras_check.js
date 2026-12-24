@@ -99,14 +99,14 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.evaluate(() => scrollTo(0, 1e6)); const top0 = await at(); await sq.nth(2).evaluate(b => b.click()); await p.waitForTimeout(60); ok(await at() === top0, `${T}: the squares don't move when a shorter day opens (${top0}, ${await at()})`);
     await sq.nth(2).click(); ok(await shownDay() === '' && await p.locator('.coming-square[aria-expanded=true]').count() === 0, `${T}: tapping the open one closes it`);
     await p.click('#undo'); await sq.nth(0).click(); ok(await shownDay() === 'Tomorrow', `${T}: and opens again`);
-    // The + never covers a square, wherever the page is scrolled, on a tall and a short screen, with a long and a short day open
-    const covers = () => p.evaluate(() => { const f = document.getElementById('quickAdd').getBoundingClientRect(); return [...document.querySelectorAll('.coming-square')].some(b => { const r = b.getBoundingClientRect(); return r.right > f.left && r.left < f.right && r.bottom > f.top && r.top < f.bottom; }); });
-    let hit = 0, lifted = 0, gone = 0; await p.addStyleTag({ content: '.quick-add-fab.gliding{transition:none!important}' });   // where it comes to rest, not the short glide
-    for (const height of [560, 640, 700, 760, 900]) { await p.setViewportSize({ width: 360, height }); for (const n of [0, 1]) { await p.evaluate(() => scrollTo(0, 0)); await sq.nth(n).evaluate(b => b.click());
-      for (let y = 0; y <= await p.evaluate(() => document.documentElement.scrollHeight - innerHeight) + 20; y += 20) { await p.evaluate(v => scrollTo(0, v), y); await p.waitForTimeout(25); if (await covers()) hit++;
-        const f = await p.locator('#quickAdd').evaluate(b => ({ lift: Number(b.dataset.lift) || 0, top: b.getBoundingClientRect().top })); if (f.lift) lifted++; if (f.top < 0) gone++; } } }
-    ok(hit === 0 && lifted > 0 && gone === 0, `${T}: the + never covers a square or leaves the screen (${hit} hits, moved up ${lifted} times)`);
-    await p.setViewportSize({ width: 360, height: 560 }); await p.evaluate(() => scrollTo(0, 60)); await p.waitForTimeout(60); await p.screenshot({ path: `${shots}/${T}-add-lifted-360.png` }); await p.setViewportSize({ width: 360, height: 760 }); await p.evaluate(() => scrollTo(0, 0)); await p.click('[data-view=tasks]'); ok(await p.locator('#quickAdd').evaluate(b => !Number(b.dataset.lift) && !b.style.transform), `${T}: it's back in its corner on other pages`); await p.click('[data-view=today]');
+    // The heading matches the page's title; the + stays in its corner, and scrolling down always gets the squares clear of it
+    ok(await p.evaluate(() => { const [a, b] = [...document.querySelectorAll('.view-page-title')].map(x => ({ size: getComputedStyle(x).fontSize, weight: getComputedStyle(x).fontWeight, left: x.getBoundingClientRect().left })); return JSON.stringify(a) === JSON.stringify(b); }), `${T}: Coming up has the size and left edge of the Today heading`);
+    const spots = new Set(), stuck = [];
+    for (const height of [480, 560, 600, 640, 680, 720, 760, 900]) { await p.setViewportSize({ width: 360, height }); if (await shownDay()) await p.evaluate(() => openComingDay(comingDay));
+      for (const y of [0, 40, 1e6]) { await p.evaluate(v => scrollTo(0, v), y); await p.waitForTimeout(30); spots.add(await p.locator('#quickAdd').evaluate(b => innerHeight - b.getBoundingClientRect().bottom)); }
+      if (await p.evaluate(() => { const f = document.getElementById('quickAdd').getBoundingClientRect(); return document.querySelector('.coming-grid').getBoundingClientRect().bottom > f.top - 8; })) stuck.push(height); }
+    ok(spots.size === 1 && !stuck.length, `${T}: the + never moves, and scrolled down it's clear of the squares with no day open (${[...spots]}; ${stuck})`);
+    await p.setViewportSize({ width: 360, height: 760 }); await p.evaluate(() => scrollTo(0, 0));
     await sq.nth(1).click(); await sq.nth(0).click(); await p.click('.coming-day .days-task-hit >> nth=0'); await p.waitForTimeout(100);
     ok(await shownDay() === 'Tomorrow', `${T}: ticking something keeps its day open`);
     await p.screenshot({ path: `${shots}/${T}-today-open-360.png`, fullPage: true });

@@ -199,6 +199,7 @@ function openComingDay(date) {
 }
 function renderToday(main) {
   refreshWeek();
+  if (main.dataset.view !== 'today') comingHeight = 0;   // coming from another page
   const hidden = appStorage.read(HIDE_DONE_KEY, false);
   const eye = `<button type="button" class="iconbtn" data-action="show-done" aria-pressed="${hidden}" title="${hidden ? 'Show done tasks' : 'Hide done tasks'}" aria-label="${hidden ? 'Show done tasks' : 'Hide done tasks'}">${icon(hidden ? 'hide' : 'show')}</button>`;
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Today</h2>${appData.week && !needsWelcome() ? eye : ''}</div>`
@@ -221,7 +222,7 @@ function renderToday(main) {
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
   const tomorrow = addDays(today, 1);
-  html += '<h3 class="days-name coming-title">Coming up</h3>';
+  html += '<h3 class="view-page-title coming-title">Coming up</h3>';
   // One square per day, never moving; the tapped day opens below them, one at a time (her yes 2026-12-23).
   const days = [1, 2, 3, 4, 5, 6].map(k => addDays(today, k)).map(date => ({ date, items: itemsFor(date), meals: meals(date), cal: calendarItems(date, today) }));
   if (!days.some(x => x.date === comingDay)) comingDay = null;
@@ -233,18 +234,6 @@ function renderToday(main) {
   }
   html += '</div>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
-}
-
-/* The + never sits on the squares (her yes 2026-12-23): where they would meet, it moves up onto the empty end of the
-   Coming up heading and glides back once they have passed. Runs after each redraw, scroll and resize (js/app.js). */
-function keepAddClear() {
-  const fab = document.getElementById('quickAdd'); if (!fab) return;
-  const grid = document.querySelector('#view .coming-grid')?.getBoundingClientRect(); if (!grid) comingHeight = 0;
-  const lifted = Number(fab.dataset.lift) || 0, bottom = parseFloat(getComputedStyle(fab).bottom), base = innerHeight - bottom, top = base - fab.offsetHeight;
-  const lift = grid && fab.offsetHeight && grid.top < base + 8 && grid.bottom > top - 8 ? Math.round(base + 8 - grid.top) : 0;
-  if (lift === lifted) return;
-  fab.classList.toggle('gliding', Math.abs(lift - lifted) > 24);   // a jump glides; following the scroll does not lag
-  fab.dataset.lift = lift; fab.style.transform = lift ? `translateY(${-lift}px)` : '';
 }
 
 /* ---------- changes ---------- */
