@@ -873,6 +873,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .coming-square b{font-size:calc(15px * var(--text-factor,1));font-weight:500}
 .coming-square[aria-expanded=true]{box-shadow:inset 0 0 0 2px rgba(61,74,90,.55)}
 .coming-marks{display:flex;align-items:center;justify-content:center;gap:4px;height:14px;margin-top:3px}
+.coming-spot{display:flex;align-items:center;width:6px;height:15px}
+.coming-spot-plan{width:15px}
 .coming-marks svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .coming-dot{width:6px;height:6px;border-radius:50%;background:#2f3a48}
 .days-name-note{display:block;margin-top:2px;font-size:calc(12px * var(--text-factor,1));font-weight:400;color:#777}

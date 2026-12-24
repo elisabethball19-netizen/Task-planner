@@ -86,3 +86,4 @@ RULES
 76. Delete right away and show Undo; ask first only when Undo cannot bring it back. The X in Settings undoes the changes made there. Both apps. [her answers 2026-12-23]
 77. A ticked row on any list (Today, To buy, packing) is muted and crossed out and stays in place; an on/off switch shows whether the item is on the list, not whether it is ticked. Both apps. [her asks 2026-12-23]
 78. The + (Quick add) never moves: it stays in its bottom corner, and every page has room below its last row to scroll clear of it. A heading directly on a page is the size of the page title. [her answer 2026-12-23]
+79. Marks in a repeated row or grid each keep their own fixed spot, left empty when a mark isn't there; one alone never re-centres. [her ask 2026-12-23]

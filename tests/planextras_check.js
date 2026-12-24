@@ -95,6 +95,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.evaluate(() => commitChange('x', d => { d.events.push(touch({ id: newId(), kind: 'trip', name: 'Lake', date: '2026-12-19', endDate: '2026-12-20', repeat: 'none' })); for (let i = 0; i < 9; i++) { const t = makeTask({ name: 'Extra ' + i }); d.tasks.push(t); d.week.entries.push(newEntry({ taskId: t.id, day: 4 })); } }));
     ok((await sq.evaluateAll(l => l.map(b => +!!b.querySelector('svg')).join(''))) === '001100', `${T}: a calendar icon on trip days`);
     await sq.nth(1).click(); ok(await shownDay() === 'Friday, Dec 18' && await sq.nth(1).getAttribute('aria-expanded') === 'true' && await p.locator('.coming-square[aria-expanded=true]').count() === 1, `${T}: tapping a square swaps the open day`);
+    ok(await p.evaluate(() => { const at = (sel, b) => { const m = b.querySelector(sel); return m && Math.round((m.getBoundingClientRect().left - b.getBoundingClientRect().left) * 10) / 10; }, all = document.querySelectorAll('.coming-square');
+      all[4].querySelector('.coming-spot').innerHTML = ''; all[4].querySelector('.coming-spot-plan').innerHTML = icon('week');
+      const spots = s => new Set([...all].map(b => at(s, b)).filter(x => x !== null)); return spots('.coming-dot').size === 1 && spots('.coming-marks svg').size === 1; }), `${T}: the dot and the calendar keep their own spots, alone or together`);
     await p.screenshot({ path: `${shots}/${T}-coming-grid-360.png` });
     await p.evaluate(() => scrollTo(0, 1e6)); const top0 = await at(); await sq.nth(2).evaluate(b => b.click()); await p.waitForTimeout(60); ok(await at() === top0, `${T}: the squares don't move when a shorter day opens (${top0}, ${await at()})`);
     await sq.nth(2).click(); ok(await shownDay() === '' && await p.locator('.coming-square[aria-expanded=true]').count() === 0, `${T}: tapping the open one closes it`);

@@ -184,11 +184,12 @@ function everyDayItems(today) {
 let comingDay = null;       // the day open below the Coming up squares (none each time the app opens, her yes 2026-12-23)
 let comingHeight = 0;       // room kept below the squares so they stay put when a shorter day opens or the day closes
 // A day's square: its colour, a small dot when it holds tasks (or meal to-dos) and a small calendar for a trip, company or busy day.
+// Each mark has its own spot, kept empty when it isn't there, so neither ever shifts (her ask 2026-12-23).
 function comingSquare({ date, items, meals, cal }, hideDone, tomorrow) {
   const tasks = [...items, ...meals, ...cal.filter(x => !x.busy)].filter(x => !(hideDone && x.done)).length, plans = cal.some(x => x.busy), open = date === comingDay;
   const says = [date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), tasks && (tasks === 1 ? '1 task' : `${tasks} tasks`), plans && cal.filter(x => x.busy).map(x => x.name).join(', '), !tasks && !plans && 'nothing planned'].filter(Boolean).join(', ');
   return `<button type="button" class="coming-square day-chip-${weekdayOf(date)}" data-action="coming-day" data-date="${date}" aria-expanded="${open}" aria-label="${escapeHtml(says)}"><span>${SHORT_DAYS[weekdayOf(date)]}</span><b>${parseDate(date).getDate()}</b>
-    <span class="coming-marks">${tasks ? '<i class="coming-dot"></i>' : ''}${plans ? icon('week') : ''}</span></button>`;
+    <span class="coming-marks"><span class="coming-spot">${tasks ? '<i class="coming-dot"></i>' : ''}</span><span class="coming-spot coming-spot-plan">${plans ? icon('week') : ''}</span></span></button>`;
 }
 function openComingDay(date) {
   // Only as much room as the scroll position needs, so nothing is left over at the top of the page.
