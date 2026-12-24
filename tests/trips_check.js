@@ -563,7 +563,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.evaluate(() => currentView) === 'today', `shortcut: Back lands on Today`);
     await ctx.close();
   }
-  for (const m of ['manifest.webmanifest', 'manifest-test.webmanifest']) { const j = JSON.parse(fs.readFileSync(path.join(root, m), 'utf8')); ok(j.shortcuts?.[0]?.name === 'Packing' && j.shortcuts[0].url.endsWith('?view=packing'), `${m}: has the Packing shortcut`); }
+  for (const m of ['manifest.webmanifest', 'manifest-test.webmanifest']) { const j = JSON.parse(fs.readFileSync(path.join(root, m), 'utf8')); ok(j.shortcuts?.[0]?.name === 'Packing' && j.shortcuts[0].url.endsWith('?view=packing'), `${m}: has the Packing shortcut`); ok(j.shortcuts[0].icons.every(i => fs.existsSync(path.join(root, i.src)) && !j.icons.some(a => a.src === i.src)), `${m}: the shortcut has its own icon file (Chrome blanks a shared one)`); }
   await browser.close(); server.close();
   console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);
 })();
