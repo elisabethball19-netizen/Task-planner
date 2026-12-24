@@ -162,7 +162,10 @@ function calendarItems(date, today) {
 }
 // ask: D11's 'running low?' questions (ready HTML, js/restock.js), after the tasks and before Completed.
 // spread: the 'Spread these out' button, by the Planned tasks heading.
+// Prep tasks for a trip or visit come in with the calendar's items but are things to tick, so they lead Planned tasks
+// (her yes 2026-12-23); Calendar keeps the trip, visit or busy day itself.
 function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread = '') {
+  planned = [...calendar.filter(x => !x.busy), ...planned]; calendar = calendar.filter(x => x.busy);
   const hide = appStorage.read(HIDE_DONE_KEY, false), bottom = appData.settings.doneToBottom;
   const keep = list => list.filter(x => !(hide && x.done) && !(bottom && x.done));
   const groups = [['calendar', keep(calendar)], ['meal', keep(meal)], ['daily', keep(daily)], ['planned', keep(planned)], ['done', bottom && !hide ? [...calendar, ...meal, ...daily, ...planned].filter(x => x.done) : []]]

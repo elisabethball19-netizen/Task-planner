@@ -258,7 +258,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.click('#bottomNav [data-view=today]');
     const tc = p.locator('.days-open').first();
     ok((await tc.locator('.days-daily .days-task-name').allTextContents()).join() === 'Dishes and kitchen reset' && await tc.locator('.days-meal .days-task', { hasText: 'Dinner prep' }).count() === 0, `${T}: with company here, Today shows only the daily tasks she picked`);
-    ok(await tc.locator('.days-calendar .days-busy', { hasText: 'Grandma' }).count() === 1 && await tc.locator('.days-calendar .days-task', { hasText: 'Prepare the guest room (Grandma and Grandpa)' }).locator('.done-check').count() === 1, `${T}: the visit and its prep task show under Calendar`);
+    ok(await tc.locator('.days-calendar .days-busy', { hasText: 'Grandma' }).count() === 1 && await tc.locator('.days-calendar .days-task', { hasText: 'Prepare the guest room' }).count() === 0 && await tc.locator('.days-planned .days-task', { hasText: 'Prepare the guest room (Grandma and Grandpa)' }).locator('.done-check').count() === 1, `${T}: the visit shows under Calendar, its prep task under Planned tasks`);
     await p.screenshot({ path: `${shots}/${T}-o12-today-company-360.png` });
     await tc.locator('.days-task', { hasText: 'Prepare the guest room' }).locator('.days-task-name').click(); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.events.find(e => e.id === 'co').done['prep:c1']) === '2026-12-16', `${T}: ticking a prep task marks it done`);

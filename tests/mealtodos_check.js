@@ -62,6 +62,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(([k, v]) => localStorage.setItem(k, v), [own, JSON.stringify(H())]); await p.reload(); await p.click('#bottomNav [data-view=today]').catch(() => {});
     const first = p.locator('.days-open').first();
     ok((await first.locator('.days-meal .days-task-name').allTextContents()).join('|') === 'Dinner prep|Marinate tonight’s dinner|Pickle onions' && (await first.locator('.days-meal .days-group-label').textContent()) === 'Meal prep', `${T}: Today shows the meal to-dos under Meal prep`);
+    await p.locator('.coming-square').first().click(); await p.waitForTimeout(80); // days in Coming up start closed
     ok(await first.locator('.days-meal .done-check').count() === 3 && await first.locator('.days-meal .days-task.done').count() === 1 && await first.locator('.days-meal .days-task-min').count() === 1 && (await p.locator('.days-open').nth(1).locator('.days-meal .days-task-name').allTextContents()).join() === 'Defrost the chicken (Curry)', `${T}: tick rows (done one ticked), minutes only on Dinner prep; tomorrow's due to-do on Tomorrow`);
     const groups = await first.locator('.days-group-label').allTextContents();
     ok(groups[0] === 'Meal prep' && groups[1] === 'Daily tasks', `${T}: meal to-dos are listed first (${groups})`);
