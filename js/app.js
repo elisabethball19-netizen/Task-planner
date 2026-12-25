@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v181';
+const APP_VERSION = 'v182';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -181,6 +181,8 @@ function renderView() {
       <p class="empty-note">${escapeHtml(view.empty)}</p>`;
   }
   main.dataset.view = view.id;
+  // Items ticked on Organize stay ticked there, but only that page swaps the bottom menu for their bar.
+  if (!main.querySelector('.trip-sel-bar')) document.body.classList.remove('trip-selecting');
   renderSelectionBar();   // the All tasks selection bar shows only on that tab
   if (typeof renderTimerBar === 'function') renderTimerBar();   // O7: the running timer's bar, on every page
 }

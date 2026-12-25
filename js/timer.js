@@ -54,10 +54,10 @@ function stopTimer() {
     if (t.partId && !part) return;
     ensureWeek(d, today);
     // The line it was started from; after a re-plan, the same task's open line this week; else a new done line today.
-    let e = d.week.entries.find(x => x.id === t.entryId) || d.week.entries.find(x => x.taskId === t.taskId && (x.partId || null) === t.partId && !x.done && !x.skipped);
+    let e = d.week.entries.find(x => x.id === t.entryId) || d.week.entries.find(x => x.taskId === t.taskId && (x.partId || null) === (t.partId || null) && !x.done && !x.skipped);
     recordTimedRun(task, part, minutes); touch(task); if (part) touch(part);
     if (e && e.done) { const log = d.doneLog.find(l => l.id === e.doneLogId); if (log) { log.minutes = minutes; touch(log); } return; }
-    const logId = markDone(d, t.taskId, t.partId, false, today);
+    const logId = markDone(d, t.taskId, t.partId, false, today, e?.late);
     const log = d.doneLog.find(l => l.id === logId); log.minutes = minutes;
     if (!e) { e = newEntry({ taskId: t.taskId, partId: t.partId, day: dayIndex(today, firstWeekday(d)) }); d.week.entries.push(e); }
     Object.assign(e, { done: true, doneDate: today, doneLogId: logId, day: Math.max(e.day, 0) }); touch(e);

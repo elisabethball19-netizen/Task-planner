@@ -76,8 +76,16 @@ function tagIdsFor(draft, names) {
 // A paused main task keeps the link: a 'needs' task then waits, a 'with' task goes on its own.
 function linkLeader(data, task) {
   const l = task.link?.taskId && data.tasks.find(t => t.id === task.link.taskId);
-  if (!l || l.id === task.id || l.kind === 'always' || l.link?.taskId === task.id) return null;
+  if (!l || l.id === task.id || l.kind === 'always' || linksBackTo(data, l, task.id)) return null;
   return isRepeating(l) ? l : null;
+}
+// Whether following a task's links ends up at this id: a circle has no main task, so nobody waits for anybody.
+function linksBackTo(data, task, id) {
+  for (const seen = new Set(); task?.link?.taskId && !seen.has(task.id);) {
+    if (task.link.taskId === id) return true;
+    seen.add(task.id); const next = task.link.taskId; task = data.tasks.find(t => t.id === next);
+  }
+  return false;
 }
 // Her wording (2026-12-19): 'the same day as Sweep floors', 'the day after Wash laundry', '3 days before Make bread';
 // Roughly: 'within a day or two of Wash laundry', 'a few days before Make bread' (O9).

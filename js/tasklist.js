@@ -48,9 +48,12 @@ function listTasks(data, list) { return list.taskIds.map(id => data.tasks.find(t
 function markTaskDoneToday(d, taskId, today) {
   const t = d.tasks.find(x => x.id === taskId); if (!t) return [];
   const logIds = [];
-  for (const partId of t.parts.length ? t.parts.map(p => p.id) : [null]) {
-    const logId = markDone(d, taskId, partId, isEveryDayTask(t), today); logIds.push(logId);
-    const e = d.week?.entries.find(x => x.taskId === taskId && x.partId === partId && !x.done && !x.skipped);
+  const open = (d.week?.entries || []).filter(x => x.taskId === taskId && !x.done && !x.skipped).sort((a, b) => a.day - b.day);
+  // A one-time task's line stands for all its steps, and an Every day task is ticked as a whole on Today.
+  const whole = !t.parts.length || isEveryDayTask(t) || open.some(x => !x.partId);
+  for (const partId of whole ? [null] : t.parts.map(p => p.id)) {
+    const e = open.find(x => (x.partId || null) === partId);
+    const logId = markDone(d, taskId, partId, isEveryDayTask(t), today, e?.late); logIds.push(logId);
     if (e) touch(Object.assign(e, { done: true, doneDate: today, doneLogId: logId }));
   }
   return logIds;
@@ -84,14 +87,15 @@ function listFilters(view) {
 // Count line above the list: how many tasks (and which filters), or how many are ticked; select all / deselect all
 // icons on the right (Meal Rotation's grocerySelectionIcon pair, her ask 2026-12-19, S21).
 function selectLine(rows, view) {
-  const picked = rows.filter(t => taskSelection.has(t.id)).length, filters = listFilters(view);
-  if (!rows.length && !filters.length) return '';
+  // Ticked tasks that a search or filter hides still count: the bar's buttons act on all of them.
+  const picked = rows.filter(t => taskSelection.has(t.id)).length, unseen = taskSelection.size - picked, filters = listFilters(view);
+  if (!rows.length && !filters.length && !unseen) return '';
   const count = rows.length === 1 ? '1 task' : `${rows.length} tasks`;
   // While filtering: 'Showing 3 tasks: Kitchen, 15 min or less. Clear', as on Meal Groups (her ask 2026-12-23); Clear keeps sort and search.
-  const text = picked ? escapeHtml(`${picked} of ${rows.length} selected`) : filters.length ? filterLineHtml(`Showing ${count}: ${filters.join(', ')}.`, 'data-action="tl-filter-edit"', 'data-action="tl-clear-filters"') : count;
+  const text = taskSelection.size ? escapeHtml(`${picked} of ${rows.length} selected${unseen ? `, plus ${unseen} not shown` : ''}`) : filters.length ? filterLineHtml(`Showing ${count}: ${filters.join(', ')}.`, 'data-action="tl-filter-edit"', 'data-action="tl-clear-filters"') : count;
   return `<div class="tl-select-line"><span class="tl-count" role="status">${text}</span>
     <button type="button" class="iconbtn tick-all" data-action="tl-select-all" title="Select all" aria-label="Select all">${icon('selectAll')}</button>
-    <button type="button" class="iconbtn tick-all" data-action="tl-deselect-all" title="Deselect all" aria-label="Deselect all"${picked ? '' : ' disabled'}>${icon('deselectAll')}</button></div>`;
+    <button type="button" class="iconbtn tick-all" data-action="tl-deselect-all" title="Deselect all" aria-label="Deselect all"${taskSelection.size ? '' : ' disabled'}>${icon('deselectAll')}</button></div>`;
 }
 function renderTaskList(main, tab) {
   const today = todayString(), view = currentListView(), rows = taskListRows(appData, today, view);
@@ -245,7 +249,7 @@ function openBatchEdit() {
       if (minutes) changes.minutes = Number(minutes);
       if (every) changes.every = Number(every);
       if (draft.unit) changes.unit = draft.unit;
-      if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
+      if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; changes.until = undefined; changes.evenAway = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
       if (changes.every || changes.unit) changes.rhythmSince = todayString();
       if (draft.who !== null) changes.who = draft.who || undefined;
       if (!Object.keys(changes).length && !draft.groupId) return true;
@@ -254,11 +258,16 @@ function openBatchEdit() {
         const copy = { ...clone(t), ...changes };
         if (draft.groupId && !(copy.tags || []).includes(draft.groupId)) copy.tags = [...(copy.tags || []), draft.groupId];   // batch edit adds a tag (since tags, 2026-12-22)
         if (changes.minutes && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
+        if (copy.kind !== 'turn') delete copy.link;   // links are for Roughly tasks, as in Edit task
+        // 'Every 2 weeks' for a task on one set day gives it dates; one on several days keeps its days every week.
+        if (copy.kind === 'pinned' && (changes.every || changes.unit)) {
+          if (pinnedDays(copy).length > 1 || rhythmDays(copy) <= 7) Object.assign(copy, { every: 1, unit: 'week' }); else { copy.pinnedDay = pinnedDays(copy)[0]; Object.assign(copy, pinnedToDates(copy)); delete copy.days; }
+        }
         validateTask(copy, appData.groups);
         return copy;
       });
       const ok = commitChange(picked.length === 1 ? 'Edit task' : `Edit ${picked.length} tasks`, d => {
-        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) d.tasks[i] = touch(copy); }
+        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) { const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy); } }
       });
       if (ok) afterDialogClosed(() => showUndoToast(picked.length === 1 ? '1 task changed' : `${picked.length} tasks changed`));
       return ok;
@@ -318,7 +327,7 @@ function batchDone() {
 }
 function batchPause(paused) {
   const ids = [...taskSelection].filter(id => findTask(id));
-  if (commitChange(paused ? 'Pause tasks' : 'Resume tasks', d => { d.tasks.filter(t => ids.includes(t.id)).forEach(t => touch(Object.assign(t, { paused }))); })) {
+  if (commitChange(paused ? 'Pause tasks' : 'Resume tasks', d => { d.tasks.filter(t => ids.includes(t.id) && !!t.paused !== paused).forEach(t => { touch(Object.assign(t, { paused })); if (!paused) placeResumed(d, t, todayString()); }); })) {
     taskSelection.clear(); renderView(); showUndoToast(`${ids.length === 1 ? '1 task' : `${ids.length} tasks`} ${paused ? 'paused' : 'resumed'}`);
   }
 }
@@ -353,7 +362,7 @@ function handleTaskListClick(event) {
     case 'tl-filter-edit': openTaskListFilter(); break;
     case 'tl-clear-filters': setTaskListView(TASK_FILTER_DEFAULTS); break;
     case 'tl-select-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.add(t.id)); renderView(); break;
-    case 'tl-deselect-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.delete(t.id)); renderView(); break;
+    case 'tl-deselect-all': taskSelection.clear(); renderView(); break;
     case 'tl-clear': taskSelection.clear(); renderView(); break;
     case 'tl-batch-edit': openBatchEdit(); break;
     case 'tl-to-list': openAddToList(); break;

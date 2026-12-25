@@ -182,7 +182,7 @@ function plannedItems(day) {
 }
 // Every day tasks as rows, for Today here and in the Today app.
 function everyDayItems(today) {
-  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: t.lastDone === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
+  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: taskLastDone(t) === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
 }
 let comingDay = null;       // the day open below the Coming up squares (none each time the app opens, her yes 2026-12-23)
 let comingHeight = 0;       // room kept below the squares so they stay put when a shorter day opens or the day closes
@@ -221,7 +221,7 @@ function renderToday(main) {
     const day = daysBetween(appData.week.weekStart, date);
     if (day <= 6) return plannedItems(day);
     preview = preview === undefined ? previewNextWeek(appData, today) : preview;
-    return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true, who: helperName(appData, entryTask(appData, e)) }));
+    return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}:${date}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true, who: helperName(appData, entryTask(appData, e)) }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
@@ -244,9 +244,12 @@ function renderToday(main) {
 // Marks a task or step done today; returns the done-log id. Used inside commitChange.
 function markDone(d, taskId, partId, everyDay, today, late = false) {
   const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
-  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}) });
+  // A task with steps done as a whole (a one-time task's line, an Every day task) marks every step.
+  const steps = part ? [] : task.parts, prevParts = steps.length ? Object.fromEntries(steps.map(p => [p.id, p.lastDone])) : null;
+  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}), ...(prevParts ? { prevParts } : {}) });
   // A backdated done never makes the last-done date older.
   if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
+  steps.forEach(p => { if (!p.lastDone || today >= p.lastDone) { p.lastDone = today; touch(p); } });
   d.doneLog.push(log); trimDoneLog(d);   // js/restock.js
   return log.id;
 }
@@ -255,6 +258,7 @@ function markUndone(d, logId) {
   const log = d.doneLog.find(l => l.id === logId); if (!log) return;
   const task = d.tasks.find(t => t.id === log.taskId), part = task && log.partId && task.parts.find(p => p.id === log.partId), target = part || task;
   if (target && target.lastDone === log.date) { target.lastDone = log.prevLastDone; touch(target); touch(task); }
+  if (task && log.prevParts) task.parts.forEach(p => { if (p.id in log.prevParts && p.lastDone === log.date) { p.lastDone = log.prevParts[p.id]; touch(p); } });
   d.doneLog = d.doneLog.filter(l => l.id !== logId);
 }
 
@@ -266,27 +270,34 @@ function entryDone(id) {
   commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today, e.late); e.done = true; e.doneDate = today; touch(e); });
 }
 // O10: ticking a task from next week's preview does it today: it joins today's list as done.
-function previewDone(taskId, partId) {
+// date: the day it was planned for, so a task on set days isn't asked again for that day.
+function previewDone(taskId, partId, date) {
   const today = todayString(); partId = partId || null;
   if (!findTask(taskId)) return;
   commitChange('Done', d => {
     ensureWeek(d, today);
-    const logId = markDone(d, taskId, partId, false, today);
-    d.week.entries.push(newEntry({ taskId, partId, day: dayIndex(today, firstWeekday(d)), done: true, doneDate: today, doneLogId: logId }));
+    const logId = markDone(d, taskId, partId, false, today), ahead = date && FIXED_KINDS.includes(d.tasks.find(t => t.id === taskId).kind) ? { forDate: date } : {};
+    Object.assign(d.doneLog.find(l => l.id === logId), ahead);
+    d.week.entries.push(newEntry({ ...ahead, ahead: true, taskId, partId, day: dayIndex(today, firstWeekday(d)), done: true, doneDate: today, doneLogId: logId }));
   });
 }
 function entryNotDone(id) {
   openEntry = null;
-  commitChange('Not done', d => { const e = findEntry(d, id); markUndone(d, e.doneLogId); Object.assign(e, { done: false, doneDate: null, doneLogId: null }); touch(e); });
+  commitChange('Not done', d => { const e = findEntry(d, id), task = d.tasks.find(t => t.id === e.taskId); markUndone(d, e.doneLogId);
+    // Ticked from Coming up: it goes back to its own day there. An Every day task has no line on the week's plan,
+    // and a re-plan may already have put the same task on that day.
+    const twin = d.week.entries.some(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.day === e.day && !x.done && !x.skipped);
+    if (e.ahead || twin || (task && isRepeating(task) && isEveryDayTask(task))) { d.week.entries = d.week.entries.filter(x => x !== e); if (task && !isRepeating(task)) placeResumed(d, task, todayString()); return; }
+    Object.assign(e, { done: false, doneDate: null, doneLogId: null }); touch(e); });
 }
 function everyDayDone(taskId) {
   const task = findTask(taskId), today = todayString();
   commitChange('Done', d => { markDone(d, taskId, null, true, today); });
 }
 function everyDayNotDone(taskId) {
-  const today = todayString(), log = [...appData.doneLog].reverse().find(l => l.taskId === taskId && l.everyDay && l.date === today);
+  const today = todayString(), logs = appData.doneLog.filter(l => l.taskId === taskId && l.everyDay && l.date === today).reverse();   // steps ticked one by one have a log each
   openEntry = null;
-  if (log) commitChange('Not done', d => markUndone(d, log.id));
+  if (logs.length) commitChange('Not done', d => logs.forEach(l => markUndone(d, l.id)));
 }
 function entrySkip(id) {
   const name = entryName(appData, findEntry(appData, id));
@@ -303,10 +314,7 @@ function entryMove(id) {
   openChoiceDialog({ title: 'Reschedule to', choices: dayChoices(), value: entry.day, onPick: day => {
     openEntry = null;
     // Tasks strictly linked to this one move with it, keeping their gap in days (O9).
-    if (day !== entry.day) commitChange('Move task', d => {
-      linkedEntries(d.week, id).forEach(e => touch(Object.assign(e, { day: Math.max(0, Math.min(6, day + e.day - entry.day)) })));
-      touch(Object.assign(findEntry(d, id), { day, carried: false }));
-    });
+    if (day !== entry.day) commitChange('Move task', d => moveEntry(d, id, day, todayString()));
   } });
 }
 function spreadOut() {
@@ -433,7 +441,7 @@ function showPocket(minutes) {
         const todayIdx = todayIndex(today);
         for (const item of option) {
           const e = item.entryId && findEntry(d, item.entryId);
-          if (e) touch(Object.assign(e, { day: todayIdx }));
+          if (e) moveEntry(d, e.id, todayIdx, today);
           else d.week.entries.push(newEntry({ taskId: item.taskId, partId: item.partId, day: todayIdx, ...(isRepeating(d.tasks.find(t => t.id === item.taskId)) ? {} : { oneTime: true }) }));
         }
       }) && (showUndoToast(option.length > 1 ? 'Added to today' : `${pocketItemName(appData, option[0])}: added to today`), true);
@@ -445,14 +453,7 @@ function showPocket(minutes) {
 // Done today from Task Groups, planned or not; a planned entry this week is ticked too.
 function doneFromLibrary(taskId) {
   const task = findTask(taskId), today = todayString();
-  if (commitChange('Done', d => {
-    const t = d.tasks.find(x => x.id === taskId), parts = t.parts.length ? t.parts.map(p => p.id) : [null];
-    for (const partId of parts) {
-      const e = d.week?.entries.find(x => x.taskId === taskId && x.partId === partId && !x.done && !x.skipped);
-      const logId = markDone(d, taskId, partId, isEveryDayTask(t), today, e?.late);
-      if (e) touch(Object.assign(e, { done: true, doneDate: today, doneLogId: logId }));
-    }
-  })) showUndoToast(`${task.name} done`);
+  if (commitChange('Done', d => { markTaskDoneToday(d, taskId, today); })) showUndoToast(`${task.name} done`);
 }
 
 /* ---------- taps ---------- */

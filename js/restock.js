@@ -41,7 +41,7 @@ function askMode(ask, task) { return isEveryDayTask(task) ? 'after' : ask.mode; 
 function supplyUses(data, supply, task) {
   const log = data.doneLog.filter(l => l.taskId === task.id && l.changedAt > (supply.ask.since || 0));
   const days = list => new Set(list.map(l => l.date)).size;
-  return task.parts.length ? Math.min(...task.parts.map(p => days(log.filter(l => l.partId === p.id)))) : days(log);
+  return task.parts.length ? Math.min(...task.parts.map(p => days(log.filter(l => !l.partId || l.partId === p.id)))) : days(log);
 }
 // The date of the task's next turn: where this week's plan has it, or next week's preview (a Roughly task can be planned
 // some weeks before its rhythm is up), else by its schedule. Null when it has none (paused, out of season).

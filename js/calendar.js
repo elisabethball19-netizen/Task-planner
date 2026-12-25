@@ -221,12 +221,18 @@ function everyDayFilter(data, date) {
   return () => true;
 }
 
+// Tasks left out for a trip (away) come back when the trip is deleted or no longer covers their day.
+function bringBackFromTrips(data, today) {
+  const week = data.week; if (!week) return;
+  for (const e of week.entries) { const date = addDays(week.weekStart, e.day); if (e.away && e.skipped && date >= today && !isTripDay(data, date) && !week.entries.some(x => x !== e && !x.skipped && x.taskId === e.taskId && x.partId === e.partId && x.day === e.day)) { e.skipped = false; delete e.away; touch(e); } }
+}
 /* After a busy day is added in the current week, planned tasks on it move to lighter days, biggest first,
    while that evens things out. Set-day tasks, scheduled one-time tasks, done ones and tasks that come up more
    than once a week stay where they are. Returns how many moved. Used inside commitChange. */
 function easeBusyDays(data, today) {
   const week = data.week; if (!week) return 0;
   const todayIdx = daysBetween(week.weekStart, today); if (todayIdx > 6) return 0;
+  bringBackFromTrips(data, today);
   const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= todayIdx), dateOf = d => addDays(week.weekStart, d);
   const live = week.entries.filter(e => !e.done && !e.skipped && entryTask(data, e));
   const load = Array(7).fill(0);
@@ -238,16 +244,16 @@ function easeBusyDays(data, today) {
   for (const d of days) {
     if (!busyMinutesOn(data, dateOf(d))) continue;
     // Away: tasks that can't move to another day this week are left for next time (Not this week, undoable).
-    if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime || entryTask(data, e).evenAway) return; e.skipped = true; touch(e); moved++; });
+    if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime || entryTask(data, e).evenAway) return; for (const x of [e, ...linkedEntries(week, e.id)]) if (!x.skipped) { Object.assign(touch(x), { skipped: true, away: true }); moved++; } });
     const company = !!rangeOn(data, dateOf(d), 'company');
-    const movable = live.filter(e => own(e) && e.day === d && !e.skipped && !e.oneTime && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
+    const movable = live.filter(e => own(e) && e.day === d && !e.skipped && !e.oneTime && !live.some(x => x.id === e.linkedTo && !x.skipped) && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     for (const e of movable) {
       const m = entryMinutes(data, e);
       let best = null;
-      for (const t of days) if (t !== d && !isTripDay(data, dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && (best === null || load[t] < load[best])) best = t;
+      for (const t of days) if (t !== d && dayWeight(data, dateOf(t)) && !isTripDay(data, dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && (best === null || load[t] < load[best])) best = t;
       if (best === null || load[best] + m >= load[d]) continue;
-      load[d] -= m; load[best] += m; e.day = best; touch(e); moved++;
+      load[d] -= m; load[best] += m; moveEntry(data, e.id, best, today); moved++;
     }
   }
   return moved;
@@ -534,7 +540,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
       return true;
     },
     onDelete: event ? () => {
-      if (!commitChange('Delete plan', d => { d.events = d.events.filter(x => x.id !== event.id); })) return false;
+      if (!commitChange('Delete plan', d => { d.events = d.events.filter(x => x.id !== event.id); bringBackFromTrips(d, todayString()); })) return false;
       after?.(); afterDialogClosed(() => showUndoToast(`${event.name} deleted`)); return true;
     } : null
   });

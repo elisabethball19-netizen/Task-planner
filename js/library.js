@@ -170,7 +170,7 @@ function findGroup(id) { return appData.groups.find(g => g.id === id); }
 
 function setTaskPaused(id, paused) {
   const task = findTask(id); if (!task) return;
-  if (commitChange(paused ? 'Pause task' : 'Resume task', d => { touch(Object.assign(d.tasks.find(t => t.id === id), { paused })); })) {
+  if (commitChange(paused ? 'Pause task' : 'Resume task', d => { const t = touch(Object.assign(d.tasks.find(x => x.id === id), { paused })); if (!paused) placeResumed(d, t, todayString()); })) {
     showUndoToast(`${task.name} ${paused ? 'paused' : 'resumed'}`);
   }
 }
@@ -224,7 +224,7 @@ function openStepDialog(step, onSave, onDelete = null) {
    (at 0 the sentence reads 'the same day as') and one sentence. Nothing is saved here; the task editor saves it with the task. */
 function openLinkDialog(link, selfId, onSave, onDelete = null) {
   let dialog_read = null;
-  const choices = () => appData.tasks.filter(t => t.id !== selfId && !t.paused && t.kind !== 'always' && t.link?.taskId !== selfId && isRepeating(t)).map(t => ({ value: t.id, label: t.name }));
+  const choices = () => appData.tasks.filter(t => t.id !== selfId && !t.paused && t.kind !== 'always' && !linksBackTo(appData, t, selfId) && isRepeating(t)).map(t => ({ value: t.id, label: t.name }));
   const dialog = openFormDialog({
     title: link ? 'Edit link' : 'Link task', saveLabel: 'Save link', deleteLabel: 'Remove link',
     build: body => {
@@ -556,7 +556,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         draft.parts.forEach(p => { if (old.get(p.id) !== JSON.stringify(p)) touch(p); });
         if (JSON.stringify(draft) === before && !dueMoved) return true;
         if (draft.every !== task.every || draft.unit !== task.unit) draft.rhythmSince = todayString();   // her own choice: suggestions start counting over
-        return commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = withTags(d); place(d, d.tasks[i]); });
+        return commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = withTags(d); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); });
       }
       if (!commitChange('Add task', d => { const t = withTags(d); d.tasks.push(t); d.settings.setupDone = true; place(d, t); })) return false;
       setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); renderView();

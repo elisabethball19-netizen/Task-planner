@@ -41,7 +41,6 @@ function tripProgressText(data, event, start) {
 function openTripPage(eventId, start = null, { replace = false, tab = 'pack' } = {}) {
   const e = eventId && tripOf(eventId);
   if (e) start = start || tripStartFor(e, todayString());
-  if (settingsOpen()) closeSettings();
   showView('trip', { params: e ? { eventId, start, tab } : { tab }, replace });
 }
 // The suitcase: Pack for the trip under way or coming next (none: a note to add one in Plan ahead).

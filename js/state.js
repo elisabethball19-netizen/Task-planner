@@ -40,6 +40,16 @@ function validateData(data) {
   if (data.week !== null && (typeof data.week !== 'object' || !Array.isArray(data.week.entries) || !isDateString(data.week.weekStart))) throw Error('This week’s plan is not valid.');
 }
 
+// A task set to one weekday with a rhythm longer than a week becomes Exact date from its next turn on that weekday.
+function pinnedToDates(t) {
+  const span = t.kind === 'pinned' ? (t.every || 1) * ({ day: 1, week: 7, month: 30.44, year: 365.25 }[t.unit] || 7) : 0;
+  if (span <= 7 || !Number.isInteger(t.pinnedDay)) return t;
+  const base = new Date((t.lastDone || localDateString(new Date(t.changedAt || Date.now()))) + 'T12:00:00');
+  if (t.lastDone) base.setDate(base.getDate() + Math.round(span));
+  while ((base.getDay() + 6) % 7 !== t.pinnedDay) base.setDate(base.getDate() + 1);
+  return { ...t, kind: 'interval', startDate: localDateString(base) };
+}
+
 // Fills in anything an older document is missing, without changing what is there.
 function normalizeData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('The data is not in the expected format.');
@@ -54,14 +64,7 @@ function normalizeData(data) {
   if (out.timer === undefined) out.timer = null;   // O7 js/timer.js
   // D14 (2026-12-19): set-day tasks now come every week on their days. An older set-day task with a longer rhythm
   // (every 2 weeks on Monday) becomes Schedule intervals from its next turn on that weekday (same result each load).
-  out.tasks = out.tasks.map(t => {
-    const span = t && t.kind === 'pinned' ? (t.every || 1) * ({ day: 1, week: 7, month: 30.44, year: 365.25 }[t.unit] || 7) : 0;
-    if (span <= 7 || !Number.isInteger(t.pinnedDay)) return t;
-    const base = new Date((t.lastDone || localDateString(new Date(t.changedAt || Date.now()))) + 'T12:00:00');
-    if (t.lastDone) base.setDate(base.getDate() + Math.round(span));
-    while ((base.getDay() + 6) % 7 !== t.pinnedDay) base.setDate(base.getDate() + 1);
-    return { ...t, kind: 'interval', startDate: localDateString(base) };
-  });
+  out.tasks = out.tasks.map(t => t ? pinnedToDates(t) : t);
   // O9 v47: links became { taskId, roughly, days, before } (v46 had mode 'needs' / 'with' and next).
   out.tasks = out.tasks.map(t => !t?.link?.mode ? t : { ...t, link: { taskId: t.link.taskId, roughly: t.link.mode === 'with', days: t.link.next ? 1 : 0, before: false } });
   // Groups became tags (her ask 2026-12-22): each task keeps its group as its first tag, and its group's weekly switch
