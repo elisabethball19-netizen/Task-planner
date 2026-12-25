@@ -17,10 +17,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const browser = await chromium.launch();
   // Words the help uses for things on screen: each must still be in the app's own files (not help.js).
   const app = fs.readdirSync(`${root}/js`).filter(f => f !== 'help.js').map(f => fs.readFileSync(`${root}/js/${f}`, 'utf8')).join('\n');
-  const words = ['I have a few minutes', 'Start timer', 'Spread these out', 'Coming up', 'Meal prep', 'Repeats', 'Busy week', 'Light week', 'Re-plan', 'Plan ahead', 'Daily tasks', 'How often', 'Paused', 'Resume', 'Roughly', 'Set days', 'Exact date', 'More options', 'All tasks', 'To-do list', 'To buy', 'Reset all', 'Organize', 'Prep', 'Notes', 'People', 'Master lists', 'Display', 'Week starts on'];
+  const words = ['I have a few minutes', 'Spread these out', 'Coming up', 'Meal prep', 'Repeats', 'Busy week', 'Light week', 'Create packing list', 'Daily tasks', 'How often', 'Last done', 'Resume', 'Roughly', 'Set days', 'Exact date', 'More options', 'All tasks', 'To-do list', 'To buy', 'Reset all', 'Organize', 'Prep', 'People', 'Master lists', 'Display', 'Backups'];
   const help = fs.readFileSync(`${root}/js/help.js`, 'utf8');
   for (const w of words) ok(app.includes(w) && help.includes(w), `'${w}' is in the help and in the app`);
-  for (const page of ['index.html', 'test.html']) {
+  await Promise.all(['index.html', 'test.html'].map(async page => {
     const T = page.replace('.html', '');
     for (const width of [320, 360]) {
       const ctx = await browser.newContext({ viewport: { width, height: 640 }, deviceScaleFactor: width === 360 ? 2 : 1 }); const p = await ctx.newPage();
@@ -57,8 +57,37 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       if (width === 360) await p.screenshot({ path: `${shots}/${T}-help-extra-360.png` });
       ok(!errors.length, `${tag}: no errors ${errors.join()}`); await ctx.close();
     }
+    // S80: every button drawn in the help is a real button with that name and that icon, read from the live pages.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 360, height: 800 } }); const p = await ctx.newPage(), seen = {}; p.setDefaultTimeout(5000); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.undo-toast{pointer-events:none}'; document.head.append(st); }));   // messages show over the top bar
+      const closeAll = async () => { await p.waitForTimeout(120); while (await p.locator('.form-dialog').count()) { await p.locator('[data-dialog-act=save]').last().click(); await p.waitForTimeout(100); } };
+      await p.goto(`${base}/${page}`); await p.click('[data-action=starter]');
+      const look = async where => { await p.waitForTimeout(60); (seen[where] ||= []).push(...await p.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.offsetParent || getComputedStyle(b).position === 'fixed' || b.closest('#bottomNav,#timerBar,#selectionBar')).map(b => ({ art: b.querySelector('svg')?.innerHTML || '', names: [b.textContent.trim(), b.title, b.getAttribute('aria-label') || ''] })).filter(x => x.art))); };
+      await p.evaluate(() => commitChange('t', d => {
+        d.people.push(touch({ id: 'pa', name: 'Ana' }), touch({ id: 'pb', name: 'Ben' }));
+        d.week.entries = [newEntry({ taskId: d.tasks.find(t => isRepeating(t) && t.kind === 'turn').id, day: todayIndex(todayString()) })];
+        d.tasks.push(touch(makeTask({ name: 'One off', minutes: 5, repeats: false })));
+        const start = addDays(todayString(), 3); d.events.push(touch({ id: 'trip1', kind: 'trip', name: 'Lake', date: start, endDate: addDays(start, 2) }));
+      }));
+      await p.click('[data-view=today]'); await look('today'); await p.locator('.days-planned [data-action=toggle-line]').first().click(); await look('today');
+      await p.click('[data-action=timer]'); await look('today'); await p.click('[data-timer=cancel]');
+      await p.click('[data-view=week]'); await look('week'); await p.locator('.plan-task-toggle').first().click(); await look('week');
+      await p.click('[data-view=tasks]'); await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'One off'); await p.locator('.task-toggle').first().click(); await look('tasks');
+      await p.click('[data-tab=all]'); await p.locator('.tl-check').first().check(); await look('tasks'); await p.click('[data-action=tl-deselect-all]');
+      await p.click('[data-view=restock]'); await p.click('[data-action=starter-supplies]'); await look('restock');
+      await p.click('#packing'); await closeAll();
+      await p.evaluate(() => { const t = viewTrip(); commitChange('t', d => { const e = d.events.find(x => x.id === t.event.id); e.packing = { [t.start]: touch({ people: ['pa', 'pb'], daily: 1, items: d.packItems.slice(0, 3).map(i => ({ id: 'e' + i.id, itemId: i.id, name: i.name })) }) }; }); });
+      await closeAll(); await look('packing'); await p.click('[data-trip-nav=organize]'); await closeAll(); await look('packing');
+      await p.click('#packing'); await p.click('#settings'); await look('settings');
+      const rows = await p.evaluate(() => { const art = k => { const t = document.createElement('div'); t.innerHTML = icon(k); return t.firstChild.innerHTML; };
+        return HELP_PAGES.flatMap(pg => pg.items.flatMap(([, , list]) => (list || []).map(([ic, name]) => ({ page: pg.id, name, known: !!ICONS[ic], art: art(ic) })))); });
+      ok(rows.length > 35, `${T}: ${rows.length} button rows in the help`);
+      for (const r of rows) ok(r.known && (seen[r.page] || []).some(b => b.art === r.art && b.names.some(n => n === r.name || n.startsWith(r.name))), `${T}: ${r.page} has a '${r.name}' button with the help's icon`);
+      const inline = await p.evaluate(() => HELP_PAGES.flatMap(pg => [pg.intro, ...pg.items.flatMap(([, text, list]) => [text, ...(list || []).map(x => x[2])])]).flatMap(t => [...t.matchAll(/\{(\w+)\}/g)].map(m => m[1])).concat(HELP_PAGES.flatMap(pg => pg.items.map(i => i[3]).filter(Boolean))).filter(k => !ICONS[k]));
+      ok(!inline.length, `${T}: every icon inside the help's sentences exists ${inline.join()}`); await ctx.close();
+    }
     // Before any tasks: help still opens.
     const ctx = await browser.newContext({ viewport: { width: 360, height: 640 } }); const p = await ctx.newPage(); await p.goto(`${base}/${page}`); await p.click('#help'); ok(await p.isVisible('.help-body'), `${T}: help opens on the welcome screen`); await ctx.close();
-  }
+  }));
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);
 })();

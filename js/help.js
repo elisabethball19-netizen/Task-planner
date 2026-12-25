@@ -1,70 +1,118 @@
-/* Help (S77, her go 2026-12-24), modeled on Meal Rotation's openHelpModal (rotation.js): the ? in the top bar opens short
-   help for the page she is on (Settings when Settings is open), a bold name and one or two plain sentences each. An icon after
-   a name is the button it is about. The other pages' help is listed at the bottom and opens in the same window.
-   When a feature changes, change its line here too. Each item: [name, text, icon key or none]. */
+/* Help (S77), modeled on Meal Rotation's openHelpModal (rotation.js): the ? in the top bar opens short help for the page she
+   is on (Settings when Settings is open). The other pages' help is listed at the bottom and opens in the same window.
+   S80 (her yes 2026-12-25), like Meal Rotation v976-v978: each button is drawn as it looks in the app, with its name and what it
+   does; an icon only where there is a real button, and the name the button itself has (tests/help_check.js compares them).
+   When a button or feature changes, change its line here too.
+   Each item: [heading, text, rows, heading's icon]; a row is [icon, name, text]; {name} inside a text draws that icon there. */
+const HELP_TASK_ROWS = {
+  timer: ['timer', 'Start timer', 'Time how long the task takes you.'],
+  move: ['move', 'Reschedule', 'Move it to another day this week.'],
+  skip: ['skip', 'Not this week', 'Leave it off this week. A one-time task comes back next week.'],
+  edit: ['edit', 'Edit task', 'Permanently change the task.']
+};
 const HELP_PAGES = [
-  { id: 'today', label: 'Today', intro: 'Today shows your daily tasks, the tasks picked for today, and anything on your calendar.', items: [
-    ['Tick off a task', 'Tap anywhere on its row. Tap it again if it isn’t done after all.'],
-    ['More for a task', 'Tap the arrow on a planned task to start a timer, mark it done on an earlier day, reschedule it, skip it this week or edit it.', 'chevronDown'],
-    ['Start timer', 'Tap the check mark when you finish. The task is marked done, and its minutes change to match how long it really takes you.', 'timer'],
-    ['I have a few minutes', 'Pick how much time you have to see a task that fits. The check mark adds it to today.', 'resume'],
-    ['Hide done tasks', 'Tap the eye to hide what you’ve ticked off. Tap it again to show it.', 'show'],
-    ['Tasks you didn’t get to', 'Tasks with a set day or date wait here until they’re done. Other tasks get picked again another day. If a few pile up, tap Spread these out.'],
-    ['Coming up', 'Tap a day to see what’s on it. A dot means tasks. A small calendar means a trip, company or a busy day.'],
-    ['Meal prep', 'If you use Meal Rotation on this phone, its to-dos show here. Ticking one here ticks it there too.'],
-    ['Add a task', 'Tap the + at the bottom of any page. Turn on Repeats if it should come around again.', 'plus']
+  { id: 'today', label: 'Today', intro: 'This page shows what to do today.', items: [
+    ['Tick off a task', 'Tap a task when it’s done. Tap it again if it isn’t.'],
+    ['More for a task', 'Tap the down arrow {chevronDown} beside a planned task to see these options:', [
+      HELP_TASK_ROWS.timer,
+      ['doneEarlier', 'Done earlier', 'Say which day you did it.'],
+      HELP_TASK_ROWS.move, HELP_TASK_ROWS.skip, HELP_TASK_ROWS.edit]],
+    ['While the timer runs', 'A bar at the bottom shows the time and these buttons:', [
+      ['pause', 'Pause', 'Stop the clock for a bit.'],
+      ['check', 'Done', 'Mark the task done. The app learns how long it takes you.'],
+      ['close', 'Cancel timer', 'Stop without marking it done.']]],
+    ['I have a few minutes', 'Tap it and say how long you have. The app suggests a task that fits, and the check mark {check} adds it to today.', null, 'resume'],
+    ['Hide done tasks', 'Tap the eye to hide what you’ve ticked off. Tap it again to show it.', null, 'show'],
+    ['Tasks you didn’t get to', 'A task with a set day or date stays on Today until it’s done. Other tasks get planned again later. If a few pile up, tap Spread these out.'],
+    ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or a busy day.'],
+    ['Meal prep', 'To-dos from Meal Rotation show here if you use it on this phone. Tick one here and it’s ticked there too.'],
+    ['Add a task', 'Tap the + in the bottom corner. Turn on Repeats if you’ll do the task again and again.', null, 'plus'],
+    ['The top bar', '', [
+      ['undo', 'Undo', 'Take back your last change.'],
+      ['redo', 'Redo', 'Put back what you undid.'],
+      ['suitcase', 'Packing', 'Open the packing list for your next trip.'],
+      ['settings', 'Settings and backups', 'Change how the app looks and works, and save or restore a backup.']]],
+    ['The bottom bar', '', [
+      ['today', 'Today', 'What to do today, and the next six days.'],
+      ['week', 'This Week', 'Your plan for the week.'],
+      ['tasks', 'Tasks', 'All your tasks.'],
+      ['restock', 'Restock', 'Household supplies to buy.']]]
   ] },
   { id: 'week', label: 'This Week', intro: 'The app plans your week for you. It picks the tasks that are most due and spreads them over the days.', items: [
-    ['Open a task', 'Tap it to mark it done, start a timer, reschedule it, skip it this week or edit it.'],
-    ['Busy or light days', 'Tap a date to plan less that day, more, or nothing. It can be for this week only or every week.'],
-    ['Busy week and Light week', 'Busy week plans fewer tasks. Light week plans more. Tap the button again to go back to normal.'],
-    ['Re-plan', 'Picks tasks again for the days left this week. What you’ve done stays.', 'shuffle'],
-    ['Plan ahead', 'A calendar for trips, company and busy days, and for tasks with a date. The app plans around them.', 'week'],
-    ['How much gets planned', 'It starts at about 2 hours a week, then follows how much you finished in the last 4 weeks.'],
-    ['Daily tasks', 'Your every day tasks are listed under the week. Tap one to edit it, or + to add one.']
+    ['At the top', '', [
+      ['shuffle', 'Re-plan', 'Plan the rest of the week again. Tasks you’ve done stay as they are.'],
+      ['week', 'Plan ahead', 'Open the calendar to add trips, company, busy days and tasks with a date.']]],
+    ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
+    ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose this week only or every week.'],
+    ['Tap a task', 'Tap a task to see these options:', [
+      ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.timer, HELP_TASK_ROWS.move, HELP_TASK_ROWS.skip, HELP_TASK_ROWS.edit]],
+    ['How much gets planned', 'The app starts with about 2 hours a week. Then it goes by how much you finished in the last 4 weeks.'],
+    ['Daily tasks', 'Tasks you do every day are listed under the week. Tap one to edit it, or tap {plus} to add one.']
   ] },
-  { id: 'tasks', label: 'Tasks', intro: 'All your tasks are kept here, planned this week or not.', items: [
-    ['How often', 'Tasks sorted by how often they come around. Tap a heading to open it, then a task to edit it, pause it or mark it done today.'],
-    ['Last done', 'Open a task and tap its date to correct it. The app uses it to decide when the task is due.'],
-    ['Pause', 'A paused task is kept but not planned. Find it under Paused and tap Resume to bring it back.', 'pause'],
-    ['Schedule', 'Roughly lets the app pick a good day. Set days always uses the weekdays you choose. Exact date starts on a date you pick and repeats from there.'],
-    ['More options', 'In Edit task, add notes, who does it, the months it’s needed, steps for a big task, tags, or a link to another task.'],
-    ['All tasks', 'One list of everything. Search it, sort it or filter it by tag, time or schedule.', 'filter'],
-    ['Change several at once', 'In All tasks, tick the tasks you want. Buttons for them appear at the bottom.', 'selectAll'],
-    ['To-do lists', 'Lists you can keep and use again, like one for a helper. Tick tasks in All tasks, then tap To-do list.']
+  { id: 'tasks', label: 'Tasks', intro: 'This page has all your tasks.', items: [
+    ['How often', 'Your tasks, sorted by how often you do them. Tap a heading to see its tasks. Then tap {plus} to add one.'],
+    ['Tap a task', 'Under How often, tap a task to see these options:', [
+      ['edit', 'Edit task', 'Permanently change the task.'],
+      ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
+      ['check', 'Done today', 'Mark it done today.'],
+      ['week', 'Schedule', 'Put a one-time task on a day this week.']]],
+    ['Last done', 'The last day you did the task. Tap it to change the date.'],
+    ['All tasks', 'One list of all your tasks, with these buttons at the top:', [
+      ['sort', 'Sort', 'Put the list in a different order.'],
+      ['filter', 'Filter tasks', 'Show only some tasks, like short ones or ones with a tag.'],
+      ['plus', 'Add task', 'Add a new task.']]],
+    ['Select several tasks', 'In All tasks, tick the boxes beside the tasks. These buttons show at the bottom:', [
+      ['edit', 'Edit', 'Change them all at once.'],
+      ['tasks', 'To-do list', 'Put them on a list.'],
+      ['check', 'Done', 'Mark them done today.'],
+      ['pause', 'Pause', 'Keep them, but stop planning them.'],
+      ['trash', 'Delete', 'Delete them all.']]],
+    ['To-do lists', 'Lists you can use again and again, like one for a helper.'],
+    ['When a task gets planned', 'When you edit a repeating task, choose one. Roughly: the app picks a good day. Set days: the same weekdays every week. Exact date: it starts on a date you pick and repeats from there.'],
+    ['More options', 'When you edit a task, open More options to add notes, who does it, steps, tags, the months you need it or a linked task.']
   ] },
-  { id: 'restock', label: 'Restock', intro: 'Keep track of household supplies and what you need to buy.', items: [
-    ['Running low', 'Turn on a supply’s switch to put it on To buy.'],
+  { id: 'restock', label: 'Restock', intro: 'This page keeps track of household supplies and what to buy.', items: [
+    ['Running low', 'Turn on the switch beside a supply to put it on To buy.'],
     ['Bought it', 'Tick it under To buy. It stays there, crossed out, until the new week starts.'],
-    ['Reset all', 'Clears To buy and turns every switch off.'],
-    ['Get a reminder', 'Tap a supply and link the task that uses it. Today then asks if you’re running low.'],
-    ['Add or change a supply', 'Tap + to add one. Tap a name to rename or delete it.', 'plus'],
-    ['Shopping in Meal Rotation', 'If you use Meal Rotation on this phone, To buy also shows on its Shopping List. A tick in either app counts in both.']
+    ['Reset all', 'Mark everything as bought and clear To buy.'],
+    ['Add a supply', 'Tap the + at the top of the page.', null, 'plus'],
+    ['Tap a supply', 'Tap its name to rename or delete it, or to link the task that uses it. Then Today asks you before it runs out.'],
+    ['Shopping in Meal Rotation', 'If you use Meal Rotation on this phone, To buy also shows on its Shopping List. Tick something in either app and it’s ticked in both.']
   ] },
-  { id: 'packing', label: 'Packing', intro: 'The suitcase opens your next trip. Add trips in Plan ahead, on This Week.', icon: 'suitcase', items: [
-    ['Start a list', 'In the trip’s window in Plan ahead, pick the kind of trip, the weather and who’s going. The app fills in the list.'],
-    ['Pack', 'Tap an item when it’s in the bag. If you need several, each tap counts one. Press and hold to pack them all.'],
-    ['Whose bag', 'With more than one person going, tap the filter to see one person’s bag at a time.', 'filter'],
-    ['Organize', 'Choose what goes on this trip with the switches. Tap a name for more, like changing how many or who it’s for.'],
-    ['Prep', 'Jobs to do before you leave. Turn one on and it shows on Today when it’s time.'],
-    ['Notes', 'Write down what to remember for next time.'],
-    ['Go back to your tasks', 'Tap the house at the top.', 'today']
+  { id: 'packing', label: 'Packing', intro: 'This page helps you pack for your next trip.', items: [
+    ['Start a list', 'On This Week, tap Plan ahead {week} and add your trip. Under Create packing list, pick the kind of trip, the weather and who’s going. The app fills in the list.'],
+    ['The bottom bar', '', [
+      ['suitcase', 'Pack', 'Tick things off as you pack.'],
+      ['listCheck', 'Organize', 'Choose what goes on this trip.'],
+      ['tickBox', 'Prep', 'Choose jobs to do before you leave.'],
+      ['note', 'Notes', 'Write down what to remember for your next trip of this kind.']]],
+    ['On Pack', 'Tap an item when it’s packed. If you need several, each tap counts one. Press and hold to pack them all.', [
+      ['filter', 'Whose bag', 'See one person’s bag at a time.']]],
+    ['On Organize', 'Turn an item’s switch on to bring it, or off to leave it. Tap its name to see more options.', [
+      ['filter', 'Filter items', 'Show only some items.'],
+      ['edit', 'Edit sections', 'Rename or delete a section.']]],
+    ['On Prep', 'Turn a job on and it shows on Today when it’s time.'],
+    ['Add something', 'Tap the + in the bottom corner to add an item. On Prep, it adds a job.', null, 'plus'],
+    ['Back to tasks', 'Tap the house at the top.', null, 'today']
   ] },
-  { id: 'settings', label: 'Settings and backups', intro: 'Tap the gear to open Settings. The check mark keeps your changes and the X undoes them.', icon: 'settings', items: [
-    ['Undo and Redo', 'Undo takes back your last change on any page. Redo puts it back.', 'undo'],
-    ['Backups', 'Your tasks are saved only on this phone. Save a backup now and then, and keep the file somewhere safe.'],
-    ['Restore a backup', 'This replaces everything in the app with what’s in the file. Undo takes it back.'],
-    ['People', 'Add your family to say who does a task and to pack for each person.'],
-    ['Master lists', 'Your full packing list, the jobs before trips and company, and your tags.'],
+  { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [
+    ['At the bottom', '', [
+      ['check', 'Save settings', 'Keep your changes.'],
+      ['close', 'Cancel settings', 'Undo the changes you just made.']]],
+    ['Today', 'Move done tasks to the bottom of the list.'],
+    ['This Week', 'Choose which day your week starts on.'],
+    ['People', 'Add your family, so you can choose who does a task and pack for each person.'],
+    ['Master lists', 'Change your full packing list, the jobs to do before trips and company, and your tags.'],
     ['Display', 'Change the text size and what shows on your tasks.'],
-    ['Week starts on', 'Under This Week, pick the first day of your week.']
+    ['Backups', 'Your tasks are saved only on this phone. Save a backup now and then, and keep the file somewhere safe. Restoring a backup replaces everything in the app.']
   ] }
 ];
 function helpPageId() { return settingsOpen() ? 'settings' : currentView === 'trip' ? 'packing' : currentView; }
 function helpHtml(page) {
-  const ic = name => name ? `<span class="help-icon">${icon(name)}</span>` : '';
-  return `<p class="help-intro">${escapeHtml(page.intro)}${ic(page.icon)}</p>
-    ${page.items.map(([name, text, i]) => `<div class="help-item"><strong>${escapeHtml(name)}${ic(i)}</strong><p>${escapeHtml(text)}</p></div>`).join('')}
+  const words = text => escapeHtml(text).replace(/\{(\w+)\}/g, (_, name) => icon(name));
+  const rows = list => (list || []).map(([ic, name, text]) => `<div class="help-icon-row" data-help-icon="${ic}">${icon(ic)}<p class="help-text"><b>${escapeHtml(name)}</b>${words(text)}</p></div>`).join('');
+  return `<p class="help-intro">${words(page.intro)}</p>
+    ${page.items.map(([name, text, list, ic]) => `<div class="help-item"><strong class="help-heading">${ic ? icon(ic) : ''}${escapeHtml(name)}</strong>${text ? `<p class="help-text">${words(text)}</p>` : ''}${rows(list)}</div>`).join('')}
     <div class="help-more"><p class="help-more-title">Help for other pages</p><div class="group-pick-list">${HELP_PAGES.filter(p => p !== page).map(p => `<button type="button" class="group-pick-row" data-help="${p.id}">${escapeHtml(p.label)}</button>`).join('')}</div></div>`;
 }
 function openHelp(id = helpPageId()) {

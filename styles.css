@@ -890,13 +890,16 @@ body.trip-selecting .quick-add-fab{display:none}
 /* Who does it: a small green name after the task (UI rule 20). */
 .who-note{font-size:calc(12px * var(--text-factor,1));color:var(--nav-current);white-space:nowrap}
 
-/* Help (js/help.js), sized like Meal Rotation's help window: bold 16px names, 14px grey text, 12px apart */
-.help-body{flex:1 1 auto}
-.help-intro{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.45}
-.help-item strong{font-size:calc(16px * var(--text-factor,1));line-height:1.35}
-.help-item p{margin:1px 0 0;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary)}
-.help-icon{white-space:nowrap}
-.help-icon::before{content:"\00a0"}
-.help-icon svg{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:#555;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* Help (js/help.js): headings, words and icon rows as in Meal Rotation's help window (styles.css v976) */
+.help-body{flex:1 1 auto;gap:16px}
+.help-intro{margin:0;font-size:calc(16px * var(--text-factor,1));line-height:1.35}
+.help-heading{display:flex;align-items:center;gap:8px;font-size:calc(16px * var(--text-factor,1));line-height:1.35}
+.help-text{margin:0;font-size:calc(14px * var(--text-factor,1));line-height:1.35;color:var(--text-secondary)}
+.help-heading svg,.help-text svg,.help-icon-row>svg{flex:none;width:22px;height:22px;fill:none;color:var(--text);stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.help-heading svg{width:20px;height:20px}
+.help-text svg{width:1.35em;height:1.35em;margin:0 1px;vertical-align:-.32em}
+.help-icon-row{display:flex;align-items:flex-start;gap:12px;padding:5px 0}
+.help-icon-row .help-text{padding-top:2px}
+.help-icon-row b{display:block;font-weight:600;color:var(--text)}
 .help-more{margin-top:6px}
 .help-more-title{margin:0;padding-bottom:4px;border-bottom:1px solid #eee;font-size:calc(16px * var(--text-factor,1));font-weight:700}
