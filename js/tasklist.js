@@ -267,7 +267,7 @@ function openBatchEdit() {
         return copy;
       });
       const ok = commitChange(picked.length === 1 ? 'Edit task' : `Edit ${picked.length} tasks`, d => {
-        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) { const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy); } }
+        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) { const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy); if (setDatesKey(copy) && setDatesKey(copy) !== setDatesKey(old)) placeSetDates(d, copy, todayString()); } }
       });
       if (ok) afterDialogClosed(() => showUndoToast(picked.length === 1 ? '1 task changed' : `${picked.length} tasks changed`));
       return ok;

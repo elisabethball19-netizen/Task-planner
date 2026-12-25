@@ -545,10 +545,10 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       const known = tagNames.map(n => appData.groups.find(g => tagKey(g.name) === tagKey(n))?.id);
       if (known.every(Boolean)) draft.tags = known;
       const withTags = d => { const t = touch(clone(draft)); t.tags = tagIdsFor(d, tagNames); return t; };
-      // A date shows in this week's plan at once: a one-time task's own date, or an Exact date task's next ones.
+      // A date shows in this week's plan at once: a one-time task's own date, or a Set days or Exact date task's next ones.
       const today = todayString(), due = dialog.panel.querySelector('[data-field=due]').dataset.value || null, dueMoved = !isRepeating(draft) && (due !== oneTimeDate(appData, task || draft) || (!!task && isRepeating(task)));
-      const dates = t => isRepeating(t) && t.kind === 'interval' ? [t.startDate, t.every, t.unit, t.until, !!t.evenAway, t.months.join()].join('|') : '', exactChanged = dates(draft) && dates(draft) !== (task ? dates(task) : '');
-      const place = (d, t) => { if (dueMoved) setOneTimeDate(d, t, due, today); else if (exactChanged) placeExactDates(d, t, today); };
+      const datesChanged = setDatesKey(draft) && setDatesKey(draft) !== (task ? setDatesKey(task) : '');
+      const place = (d, t) => { if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); };
       const before = task ? JSON.stringify(task) : null;
       if (task) {
         // Parts that are new or edited get a fresh change time; untouched ones keep theirs.

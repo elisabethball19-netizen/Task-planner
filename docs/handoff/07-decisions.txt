@@ -170,3 +170,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-23 9:17 PM her yes (v177, S75): prep tasks for a trip or visit show under Planned tasks, not Calendar. WHY: they are things to tick; Calendar is for what is happening that day.
 - 2026-12-24 8:14 AM her go (v180, S77): Task Planner gets short help pages like Meal Rotation's, and the Help button is back. Claude's choices: the X sits at the bottom like this app's other windows, and each page's help lists the others.
 - 2026-12-24 1:04 PM (v181, today v64, S78): messages move to the top with an X and swipe, like Meal Rotation v950, once she passed that look. WHY: both apps look and work the same.
+- 2026-12-25 (v183, D21, D22): a one-time task marked Not this week returns when the next week starts, and a new or changed Set days task shows this week right away. WHY: nothing should drop off the plan silently, and Set days should act like Exact date.

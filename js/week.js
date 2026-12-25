@@ -302,7 +302,7 @@ function everyDayNotDone(taskId) {
 function entrySkip(id) {
   const name = entryName(appData, findEntry(appData, id));
   // A task strictly linked to this one (mop with sweep, O9) is skipped with it; skipping the linked task leaves the main one.
-  if (commitChange('Not this week', d => { touch(Object.assign(findEntry(d, id), { skipped: true })); linkedEntries(d.week, id).forEach(e => touch(Object.assign(e, { skipped: true }))); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
+  if (commitChange('Not this week', d => { const e = findEntry(d, id); if (isRepeating(entryTask(d, e))) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); linkedEntries(d.week, id).forEach(e => touch(Object.assign(e, { skipped: true }))); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
 }
 // Days she can still move to or schedule on: today through the week's last day.
 function dayChoices() {

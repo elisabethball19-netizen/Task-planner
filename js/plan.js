@@ -343,6 +343,8 @@ function rollForward(data, week, today) {
 // a one-time task already planned anywhere this week isn't added twice).
 function carryIntoWeek(data, oldWeek, week, today) {
   const todayIdx = daysBetween(week.weekStart, today);
+  // One-time tasks marked Not this week before 2026-12-25 have no return date yet.
+  oldWeek.entries.forEach(e => { const t = entryTask(data, e); if (e.skipped && !e.moveTo && t && !isRepeating(t)) setAside(oldWeek, e, addDays(oldWeek.weekStart, 6)); });
   landMoved(data, oldWeek.entries, week, today);
   for (const e of oldWeek.entries) {
     if (e.done || e.skipped || !carriesOver(data, e)) continue;
@@ -392,6 +394,9 @@ function spreadToday(data, today) {
   }
   return moved;
 }
+/* 'Not this week' on a one-time task (agreed 2026-12-25): it comes back on the first day of the next week, by the same
+   setting aside. A repeating task just waits for its next turn. */
+function setAside(week, entry, today) { return touch(Object.assign(entry, { skipped: true, moveTo: addDays(week.weekStart, 7), movedOn: today })); }
 // Entries set aside for a date in this week (moveTo) go on it, unless the task was done, deleted or paused meanwhile, or is there already.
 function landMoved(data, entries, week, today) {
   for (const e of [...entries]) {
@@ -484,21 +489,39 @@ function setOneTimeDate(d, task, date, today) {
   const day = daysBetween(d.week.weekStart, date);
   if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));
 }
-// A new or changed Exact date task shows in this week right away (inside a commitChange draft); one waiting from an earlier date stays.
-function placeExactDates(d, task, today) {
-  ensureWeek(d, today);
-  const week = d.week, todayIdx = daysBetween(week.weekStart, today);
-  week.entries = week.entries.filter(e => !(e.taskId === task.id && !e.done && !e.skipped && !e.carried && e.day >= todayIdx));
-  if (task.paused) return;
-  for (const date of intervalDates(task, today, addDays(week.weekStart, 6))) {
-    const day = daysBetween(week.weekStart, date);
-    for (const piece of task.parts.length ? task.parts : [{ id: null, lastDone: task.lastDone }])
-      if (exactDateOpen(d, task, piece.id, piece.lastDone, date) && !week.entries.some(e => e.taskId === task.id && (e.partId || null) === piece.id && e.day === day)) week.entries.push(newEntry({ taskId: task.id, partId: piece.id, day }));
-  }
+// What decides a Set days or Exact date task's days ('' for any other task): when it changes, its days this week are placed anew.
+function setDatesKey(t) {
+  if (!isRepeating(t)) return '';
+  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, t.until, !!t.evenAway, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), t.months.join()].join('|') : '';
 }
-// A task that was paused comes back: a one-time task whose date came up meanwhile, or an Exact date task's next dates, go on this week.
+/* A new or changed Set days or Exact date task shows in this week right away (inside a commitChange draft; Set days since
+   2026-12-25); one waiting from an earlier date stays. A task strictly linked to it goes along to the new day. */
+function placeSetDates(d, task, today) {
+  ensureWeek(d, today);
+  const week = d.week, todayIdx = daysBetween(week.weekStart, today), end = addDays(week.weekStart, 6);
+  const old = week.entries.filter(e => e.taskId === task.id && !e.done && !e.skipped && !e.carried && e.day >= todayIdx);
+  week.entries = week.entries.filter(e => !old.includes(e));
+  const made = [];
+  if (!task.paused) for (const date of fixedDates(task, today, end)) {
+    const day = daysBetween(week.weekStart, date);
+    for (const piece of task.parts.length ? task.parts : [{ id: null, lastDone: task.lastDone }]) {
+      const open = task.kind === 'interval' ? exactDateOpen(d, task, piece.id, piece.lastDone, date)
+        : !isTripDay(d, date) && inSeason(task, date) && piece.lastDone !== date && !turnDoneAhead(d, task, piece.id, date);
+      if (open && !week.entries.some(e => e.taskId === task.id && (e.partId || null) === piece.id && e.day === day)) { const e = newEntry({ taskId: task.id, partId: piece.id, day }); made.push(e); week.entries.push(e); }
+    }
+  }
+  old.sort((x, y) => x.day - y.day).forEach((was, i) => {
+    const lead = made[i], after = linkedEntries(week, was.id).filter(e => !e.skipped);
+    for (const e of after) {
+      const day = lead ? lead.day + e.day - was.day : -1;
+      if (day < todayIdx || day > 6) { week.entries = week.entries.filter(x => x !== e); continue; }
+      touch(Object.assign(e, { day, ...(e.linkedTo === was.id ? { linkedTo: lead.id } : {}) }));
+    }
+  });
+}
+// A task that was paused comes back: a one-time task whose date came up meanwhile, or a Set days or Exact date task's next days, go on this week.
 function placeResumed(d, task, today) {
-  if (isRepeating(task)) { if (task.kind === 'interval') placeExactDates(d, task, today); return; }
+  if (isRepeating(task)) { if (FIXED_KINDS.includes(task.kind)) placeSetDates(d, task, today); return; }
   if (!task.dueDate || taskLastDone(task)) return;
   ensureWeek(d, today);
   const week = d.week; if (week.entries.some(e => e.taskId === task.id)) return;
