@@ -264,12 +264,15 @@ function eventDateText(date, today = todayString()) {
   const d = parseDate(date);
   return `${WEEKDAYS[weekdayOf(date)].slice(0, 3)}, ${MONTHS[d.getMonth()]} ${d.getDate()}${date.slice(0, 4) !== today.slice(0, 4) ? ', ' + date.slice(0, 4) : ''}`;
 }
+// 'Fri, Dec 25 – Mon, Dec 28', or just the one day.
+function datesText(from, to) { return to > from ? `${eventDateText(from)} – ${eventDateText(to)}` : eventDateText(from); }
 /* Month calendar, copied from Meal Rotation's plan date pop-up (openPlanDatePopup, .plan-ahead-cal-*):
    arrows and month name, M-S, round day buttons; today outlined, days with something underlined,
-   the picked day filled green. Days before today can't be picked. */
+   the picked day filled green. Days before today can't be picked (state.earliest lets a trip that already
+   started keep its first day). state.last = the last day of a picked range (openDatesPicker), days between pale green. */
 function drawMonth(el, state, minDate = null) {
-  const today = todayString(), first = parseDate(state.month), y = first.getFullYear(), m = first.getMonth(), floor = minDate && minDate > today ? minDate : today;
-  const min = parseDate(today.slice(0, 8) + '01');
+  const today = todayString(), first = parseDate(state.month), y = first.getFullYear(), m = first.getMonth(), low = state.earliest && state.earliest < today ? state.earliest : today, floor = minDate && minDate > low ? minDate : low;
+  const min = parseDate(monthOf(low));
   let html = `<div class="cal-head"><button type="button" class="iconbtn" data-cal="prev" aria-label="Previous month"${first <= min ? ' disabled' : ''}>${icon('chevronLeft')}</button>
     <strong>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong>
     <button type="button" class="iconbtn" data-cal="next" aria-label="Next month">${icon('chevronRight')}</button></div><div class="cal-grid">`;
@@ -277,7 +280,9 @@ function drawMonth(el, state, minDate = null) {
   html += '<span></span>'.repeat((first.getDay() + 6) % 7);
   for (let n = 1, days = new Date(y, m + 1, 0).getDate(); n <= days; n++) {
     const date = localDateString(new Date(y, m, n)), marked = state.marked?.(date);
-    html += `<button type="button" class="cal-day${date === today ? ' is-today' : ''}${marked ? ' has-event' : ''}" data-date="${date}" aria-pressed="${state.selected === date}"${date < floor ? ' disabled' : ''} aria-label="${escapeHtml(eventDateText(date))}${marked ? ', has plans' : ''}">${n}</button>`;
+    const ranged = state.last > state.selected && date >= state.selected && date <= state.last;
+    const range = ranged ? ` in-range${date === state.selected ? ' range-first' : ''}${date === state.last ? ' range-last' : ''}` : '';
+    html += `<button type="button" class="cal-day${date === today ? ' is-today' : ''}${marked ? ' has-event' : ''}${range}" data-date="${date}" aria-pressed="${state.selected === date || ranged}"${date < floor ? ' disabled' : ''} aria-label="${escapeHtml(eventDateText(date))}${marked ? ', has plans' : ''}">${n}</button>`;
   }
   el.innerHTML = html + '</div>';
 }
@@ -285,7 +290,7 @@ function wireMonth(el, state, redraw) {
   el.addEventListener('click', event => {
     const nav = event.target.closest('[data-cal]'), day = event.target.closest('[data-date]');
     if (nav && !nav.disabled) { const d = parseDate(state.month); d.setMonth(d.getMonth() + (nav.dataset.cal === 'next' ? 1 : -1)); state.month = localDateString(d); redraw(); }
-    else if (day && !day.disabled) { state.selected = day.dataset.date; redraw(); state.onSelect?.(day.dataset.date); }
+    else if (day && !day.disabled) { if (state.tap) state.tap(day.dataset.date); else state.selected = day.dataset.date; redraw(); state.onSelect?.(day.dataset.date); }
   });
 }
 function monthOf(date) { return date.slice(0, 8) + '01'; }
@@ -386,7 +391,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
   if (typeof tripPackDraft === 'function') { draft.pack = tripPackDraft(event, packStart); draft.packWas = JSON.stringify(draft.pack); }
   const lists = {};
   const listDraft = kind => lists[kind] || (lists[kind] = (l => ({ prep: l.prep.map(p => ({ ...p })), keep: new Set(l.keep), changed: false }))(prepListFor(appData, kind)));
-  const dateButton = (field, value, label) => `<button type="button" class="field-input field-picker" data-field="${field}" aria-label="${label}: ${escapeHtml(eventDateText(value))}"><span class="field-picker-text">${escapeHtml(eventDateText(value))}</span>${icon('week')}</button>`;
+  const dateButton = (field, value, label, text = eventDateText(value)) => `<button type="button" class="field-input field-picker" data-field="${field}" aria-label="${label}: ${escapeHtml(text)}"><span class="field-picker-text">${escapeHtml(text)}</span>${icon('week')}</button>`;
   let body;
   const busyBox = () => draft.busy === 'day' ? '' : String(draft.busyUnit === 'hours' ? +(draft.busy / 60).toFixed(2) : draft.busy);
   const readBusy = () => {
@@ -409,7 +414,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
           <div class="field">${sectionHead('Kind')}<div class="quick-choices kind-choices">${KIND_CHOICES.map(([k, t]) => `<button type="button" class="week-nudge" data-kind="${k}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
             <p class="field-hint" data-kind-tip>${KIND_HINTS[draft.kind]}</p></div>`;
         html += range
-          ? `<div class="cal-dates"><div class="field">${sectionHead('From')}${dateButton('date', draft.date, 'From')}</div><div class="field">${sectionHead('To')}${dateButton('endDate', draft.endDate, 'To')}</div></div>`
+          ? `<div class="field">${sectionHead('Dates')}${dateButton('dates', draft.date, 'Dates', datesText(draft.date, draft.endDate))}</div>`
           : `<div class="field">${sectionHead('Date')}${dateButton('date', draft.date, 'Date')}</div>`;
         const repeatHtml = `<div class="field">${sectionHead('Repeat')}<div class="quick-choices kind-choices">${REPEAT_CHOICES.map(([k, t]) => `<button type="button" class="week-nudge" data-repeat="${k}" aria-pressed="${draft.repeat === k}">${t}</button>`).join('')}</div>
           ${(() => { // Ends always shows, muted and off when it doesn't repeat, so nothing jumps (her note 2026-12-19)
@@ -449,7 +454,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         const t = e.target;
         if (draft.kind === 'trip' && draft.pack && typeof tripFilterClick === 'function' && t.closest('[data-pack-filter]')) { keepName(); tripFilterClick(t, draft, draw); return; }
         const kind = t.closest('[data-kind]'), rep = t.closest('[data-repeat]'), ends = t.closest('[data-ends]'), busy = t.closest('[data-busy]'), unit = t.closest('[data-busy-unit]');
-        const dateField = t.closest('[data-field=date],[data-field=endDate],[data-field=repeatUntil]'), prepLine = t.closest('[data-prep-index],[data-extra-index]'), action = t.closest('[data-action]')?.dataset.action;
+        const dateField = t.closest('[data-field=date],[data-field=dates],[data-field=repeatUntil]'), prepLine = t.closest('[data-prep-index],[data-extra-index]'), action = t.closest('[data-action]')?.dataset.action;
         if (!(kind || rep || ends || busy || unit || dateField || prepLine || action)) return;
         keepName();
         if (kind) { draft.kind = kind.dataset.kind; if (draft.endDate < draft.date) draft.endDate = draft.date; draw(); }
@@ -457,11 +462,17 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         else if (ends) { draft.ends = ends.dataset.ends; if (draft.ends === 'date' && !draft.repeatUntil) draft.repeatUntil = draft.repeat === 'week' ? addDays(draft.date, 7 * 12) : addDays(draft.date, 365); draw(); }
         else if (busy) { draft.busy = busy.dataset.busy === 'day' ? 'day' : Number(busy.dataset.busy); if (draft.busy !== 'day') draft.busyUnit = 'hours'; delete draft.busyRaw; draw(); }
         else if (unit) { draft.busyUnit = unit.dataset.busyUnit; if (draft.busy === 'day') draft.busy = draft.busyUnit === 'hours' ? 120 : 30; delete draft.busyRaw; draw(); }
-        else if (dateField) {
+        else if (dateField?.dataset.field === 'dates') {
+          openDatesPicker(draft.date, draft.endDate, (from, to) => {
+            draft.date = from; draft.endDate = to;
+            if (draft.repeatUntil && draft.repeatUntil < from) draft.repeatUntil = from;
+            draw();
+          }, { earliest: event?.date, marked: date => appData.events.some(x => x.id !== event?.id && occursOn(x, date)) });
+        } else if (dateField) {
           const field = dateField.dataset.field, length = spanDays(draft);
           openDatePicker(draft[field] || draft.date, picked => {
             draft[field] = picked;
-            // A trip keeps its length when the first day moves; the last day is never before the first.
+            // The hidden last day (seen again if the kind becomes Trip or Company) moves along.
             if (field === 'date') draft.endDate = addDays(picked, length);
             if (draft.endDate < draft.date) draft.endDate = draft.date;
             if (draft.repeatUntil && draft.repeatUntil < draft.date) draft.repeatUntil = draft.date;
@@ -679,6 +690,28 @@ function openDatePicker(value, onPick, min = null) {
     onSave: () => { onPick(state.selected); }
   });
   return dialog;
+}
+
+/* First and last day in one calendar, for trips and company (her ask 2026-12-25 10:15 PM; copied from Meal Rotation's
+   Plan ahead 'Choose dates', openPlanDatePopup with range, v991): tap the first day, then the last; one tap alone is
+   one day, a day before the first starts over. No limit on the length (Meal Rotation stops at 31 days). */
+function openDatesPicker(from, to, onPick, { earliest = null, marked = null } = {}) {
+  const START = 'For several days, tap the first day, then the last.';
+  let choosing = false, hint;
+  const state = { month: monthOf(from), selected: from, last: to, earliest, marked, tap: date => {
+    if (!choosing || date < state.selected) { state.selected = state.last = date; choosing = true; hint.textContent = 'Now tap the last day, or the check for just this one.'; return; }
+    state.last = date; choosing = date === state.selected; if (!choosing) hint.textContent = START;
+  } };
+  return openFormDialog({
+    title: 'Choose dates', saveLabel: 'Use these dates',
+    build: body => {
+      body.innerHTML = `<p class="field-hint cal-range-hint" role="status">${START}</p><div class="cal-month" data-month></div>`;
+      hint = body.querySelector('.cal-range-hint');
+      const el = body.querySelector('[data-month]'), redraw = () => drawMonth(el, state);
+      wireMonth(el, state, redraw); redraw();
+    },
+    onSave: () => { onPick(state.selected, state.last); }
+  });
 }
 
 // Ticking a prep task (key q:<eventId>|<prep id>|<start of that occurrence>).

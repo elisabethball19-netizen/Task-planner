@@ -423,7 +423,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     while (await p.locator('.form-dialog').count()) { await p.goBack(); await p.waitForTimeout(100); }
     // A one-time trip's list moves with its dates
     await p.evaluate(() => { const e = appData.events.find(x => x.id === 'tA'); openEventDialog(e, '2026-12-18'); }); await p.waitForTimeout(150);
-    await p.click('.form-dialog >> nth=-1 >> [data-field=date]'); await p.waitForTimeout(120); await p.click('.form-dialog >> nth=-1 >> .cal-day[data-date="2026-12-19"]'); await p.click('.form-dialog >> nth=-1 >> [aria-label="Use this date"]'); await p.waitForTimeout(100);
+    await p.click('.form-dialog >> nth=-1 >> [data-field=dates]'); await p.waitForTimeout(120); await p.click('.form-dialog >> nth=-1 >> .cal-day[data-date="2026-12-19"]'); await p.click('.form-dialog >> nth=-1 >> [aria-label="Use these dates"]'); await p.waitForTimeout(100);
     await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(250);
     ok(await p.evaluate(() => { const e = appData.events.find(x => x.id === 'tA'); return !!e.packing['2026-12-19']?.items.length && !e.packing['2026-12-18']; }), `${tag}: moving a one-time trip's dates moves its packing list too`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(100);

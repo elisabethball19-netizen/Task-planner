@@ -219,21 +219,61 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok((await top().locator('[data-field=date] .field-picker-text').textContent()) === 'Tue, Jan 5, 2027', `${T}: the picked date shows in the editor`);
     await p.goBack(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(() => appData.events.find(e => repeatOf(e) === 'year').date) === '2026-12-18', `${T}: Back cancels the editor`);
+    // A trip that already started: its last day can change, its first day stays pickable
+    await p.evaluate(() => { commitChange('Add plan', d => { d.events.push(touch({ id: 'now', kind: 'trip', name: 'Idaho', date: '2026-11-29', endDate: '2026-12-18', repeat: 'none', done: {}, extraPrep: [] })); }); openEventDialog(appData.events.find(e => e.id === 'now'), '2026-11-29'); }); await p.waitForTimeout(80);
+    await top().locator('[data-field=dates]').click();
+    ok(await top().locator('.cal-head strong').textContent() === 'November 2026' && await top().locator('[data-cal=prev]').isDisabled() && await top().locator('.cal-day[data-date="2026-11-28"]').isDisabled(), `${T}: a trip under way opens on its first day, nothing earlier`);
+    await top().locator('.cal-day[data-date="2026-11-29"]').click(); await top().locator('[data-cal=next]').click(); await top().locator('.cal-day[data-date="2026-12-20"]').click(); await top().locator('[aria-label="Use these dates"]').click(); await p.waitForTimeout(80);
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150);
+    const span = () => p.evaluate(() => { const e = appData.events.find(x => x.id === 'now'); return `${e.date} ${e.endDate}`; });
+    ok(await span() === '2026-11-29 2026-12-20', `${T}: a trip under way can end later (${await span()})`);
+    const shared = await p.evaluate(() => { const h = calendarHandoff(appData, todayString()); return [h.days['2026-12-20']?.trip?.name, h.days['2026-12-20']?.trip?.end].join(); });
+    ok(shared === 'Idaho,2026-12-20', `${T}: Meal Rotation gets the new last day (${shared})`);
+    await p.evaluate(() => undoChange()); ok(await span() === '2026-11-29 2026-12-18', `${T}: Undo puts the dates back`);
+    await p.evaluate(() => redoChange()); ok(await span() === '2026-11-29 2026-12-20', `${T}: Redo changes them again`);
+    await p.evaluate(() => { undoChange(); undoChange(); }); await p.waitForTimeout(80);
     // O12: a trip with its list and the cover question
     await p.click('[data-action=plan-ahead]');
     await top().locator('.cal-day[data-date="2026-12-25"]').click(); await top().locator('[data-action=add-event]').click();
     await top().locator('[data-kind=trip]').click();
     // v125 (her design 2026-12-21): a trip's window has Create packing list; its prep jobs live under the suitcase (Prep), so no prep lines here.
-    ok(await top().locator('[data-field=endDate]').count() === 1 && await top().locator('.prep-lines:not(.pack-rows) .prep-line').count() === 0 && (await top().locator('.trip-filters-title').textContent()) === 'Create packing list', `${T}: Trip has From and To and Create packing list, no prep lines`);
+    ok(await top().locator('[data-field=dates]').count() === 1 && await top().locator('[data-field=date]').count() === 0 && await top().locator('.prep-lines:not(.pack-rows) .prep-line').count() === 0 && (await top().locator('.trip-filters-title').textContent()) === 'Create packing list', `${T}: Trip has one Dates line and Create packing list, no prep lines`);
     ok(await top().locator('.cal-section-title', { hasText: 'Trip kind' }).evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight].join()) === '17px,600' && (await top().locator('.trip-filters .cal-section-title').allTextContents()).slice(0, 3).join() === 'Start from another trip,Trip kind (optional),Weather', `${T}: the choices are 17px semibold headings like the meal editor, Start from another trip first`);
     ok(await top().locator('.keep-list .switch-option').count() <= 5 && (await top().locator('.keep-list .switch-option').first().textContent()).includes('Every day') && (await top().locator('[data-action=all-keep]').textContent()).startsWith('See all tasks'), `${T}: Can't wait shows the likeliest few (Every day first) and See all tasks`);
     await top().locator('[data-kind=company]').click();
     ok(await top().locator('.prep-lines:not(.pack-rows) .prep-line').count() > 0 && await top().locator('.cal-section-title', { hasText: 'Before company comes' }).count() === 1 && await top().locator('.trip-filters').count() === 0, `${T}: Company still lists its prep tasks (and no packing choices)`);
     await top().locator('[data-kind=trip]').click();
     await top().locator('[data-field=name]').fill('Lake Tahoe with the whole family for the holidays');
-    await top().locator('[data-field=endDate]').click();
-    ok(await top().locator('.cal-day[data-date="2026-12-24"]').isDisabled() && !(await top().locator('.cal-day[data-date="2026-12-27"]').isDisabled()), `${T}: To can't be before From`);
-    await top().locator('.cal-day[data-date="2026-12-28"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
+    // First and last day in one calendar (her ask 2026-12-25, Meal Rotation's Choose dates)
+    {
+      const day = d => top().locator(`.cal-day[data-date="${d}"]`), hint = () => top().locator('.cal-range-hint').textContent();
+      const picked = () => top().locator('.cal-day[aria-pressed=true]').evaluateAll(els => els.map(e => e.dataset.date.slice(5)).join());
+      const use = async () => { await top().locator('[aria-label="Use these dates"]').click(); await p.waitForTimeout(80); };
+      const dates = () => top().locator('[data-field=dates] .field-picker-text').textContent();
+      const open = () => top().locator('[data-field=dates]').click();
+      await open();
+      ok(await top().getAttribute('aria-label') === 'Choose dates' && await picked() === '12-25' && (await hint()).startsWith('For several days') && await day('2026-12-15').isDisabled() && !(await day('2026-12-16').isDisabled()), `${T}: Dates opens one calendar on the trip's day, days gone by can't be picked`);
+      await day('2026-12-27').click();
+      ok(await picked() === '12-27' && (await hint()).startsWith('Now tap the last day'), `${T}: the first tap is the first day and asks for the last`);
+      await day('2026-12-25').click(); ok(await picked() === '12-25' && (await hint()).startsWith('Now tap the last day'), `${T}: a day before it starts over`);
+      await day('2026-12-28').click();
+      ok(await picked() === '12-25,12-26,12-27,12-28' && await day('2026-12-26').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(227, 240, 233)' && await day('2026-12-28').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(50, 116, 83)', `${T}: the second tap is the last day, days between are pale green`);
+      await p.screenshot({ path: `${shots}/${T}-trip-dates-360.png` });
+      await use(); ok(await dates() === 'Fri, Dec 25 – Mon, Dec 28', `${T}: both days show on one line (${await dates()})`);
+      await open(); await day('2026-12-30').click(); await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
+      ok(await dates() === 'Fri, Dec 25 – Mon, Dec 28', `${T}: the X keeps the old dates`);
+      await open(); await day('2026-12-30').click(); await p.goBack(); await p.waitForTimeout(80);
+      ok(await dates() === 'Fri, Dec 25 – Mon, Dec 28' && await top().locator('[data-field=name]').inputValue() === 'Lake Tahoe with the whole family for the holidays', `${T}: so does Back, and the name stays`);
+      await open(); await day('2026-12-30').click(); await use();
+      ok(await dates() === 'Wed, Dec 30', `${T}: one tap and the check is a one-day trip`);
+      await open(); await day('2026-12-30').click(); await top().locator('[data-cal=next]').click(); await day('2027-02-10').count(); await top().locator('[data-cal=next]').click(); await day('2027-02-10').click(); await use();
+      ok(await dates() === 'Wed, Dec 30 – Wed, Feb 10, 2027', `${T}: a trip can cross months and the year, longer than 31 days (${await dates()})`);
+      await p.screenshot({ path: `${shots}/${T}-trip-dates-line-360.png` });
+      await top().locator('[data-kind=busy]').click(); ok(await top().locator('[data-field=date]').count() === 1 && await top().locator('[data-field=dates]').count() === 0, `${T}: a busy day keeps its single date`);
+      await top().locator('[data-kind=company]').click(); ok(await top().locator('[data-field=dates]').count() === 1, `${T}: company picks its days the same way`);
+      await top().locator('[data-kind=trip]').click();
+      await open(); await top().locator('[data-cal=prev]').count(); await day('2026-12-25').click(); await day('2026-12-28').click(); await use();
+    }
     await top().locator('[data-action=all-keep]').click();
     ok(await top().getAttribute('aria-label') === 'Can’t wait while you’re away' && await top().locator('.switch-option').count() > 5, `${T}: See all tasks opens every task in a pop-up`);
     await top().locator('.switch-option', { hasText: 'Laundry load' }).locator('input').check();
