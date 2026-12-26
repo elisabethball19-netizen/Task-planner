@@ -88,3 +88,4 @@ RULES
 78. The + (Quick add) never moves: it stays in its bottom corner, and every page has room below its last row to scroll clear of it. A heading directly on a page is the size of the page title. [her answer 2026-12-23]
 79. Marks in a repeated row or grid each keep their own fixed spot, left empty when a mark isn't there; one alone never re-centres. [her ask 2026-12-23]
 80. Messages (Undo and plain) show at the top of the screen with an X, and a swipe up or sideways sends them away. Both apps. [her asks 2026-12-24, S78]
+81. The floating + wears the current tab's greens (pale green, dark green plus, green edge, soft shadow) in all three apps, so it stands out from the white cards. [her ask 2026-12-25 10:05 PM]
