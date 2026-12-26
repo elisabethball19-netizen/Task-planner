@@ -358,7 +358,7 @@ input.preference-switch:checked::after{left:17px}
 .cal-head .iconbtn{color:#444}
 .cal-head .iconbtn:disabled{color:#c3c9d0}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
-.cal-dow{font-size:calc(11px * var(--text-factor,1));color:#8a939e;padding:2px 0}
+.cal-dow{font-size:calc(11px * var(--text-factor,1));font-weight:600;color:#2f3a48;padding:3px 0;margin:0 3px 4px;border-radius:8px}
 .cal-day{min-height:36px;border:0;border-radius:999px;background:transparent;color:#242424;font-size:calc(14px * var(--text-factor,1));padding:0}
 .cal-day:disabled{color:#c3c9d0}
 .cal-day.is-today{box-shadow:inset 0 0 0 1px #9aa8b8}

@@ -276,7 +276,7 @@ function drawMonth(el, state, minDate = null) {
   let html = `<div class="cal-head"><button type="button" class="iconbtn" data-cal="prev" aria-label="Previous month"${first <= min ? ' disabled' : ''}>${icon('chevronLeft')}</button>
     <strong>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong>
     <button type="button" class="iconbtn" data-cal="next" aria-label="Next month">${icon('chevronRight')}</button></div><div class="cal-grid">`;
-  html += ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(n => `<span class="cal-dow">${n}</span>`).join('');
+  html += ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((n, i) => `<span class="cal-dow day-${i}" aria-label="${n}">${n[0]}</span>`).join('');
   html += '<span></span>'.repeat((first.getDay() + 6) % 7);
   for (let n = 1, days = new Date(y, m + 1, 0).getDate(); n <= days; n++) {
     const date = localDateString(new Date(y, m, n)), marked = state.marked?.(date);
