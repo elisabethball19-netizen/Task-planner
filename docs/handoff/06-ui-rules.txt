@@ -89,3 +89,4 @@ RULES
 79. Marks in a repeated row or grid each keep their own fixed spot, left empty when a mark isn't there; one alone never re-centres. [her ask 2026-12-23]
 80. Messages (Undo and plain) show at the top of the screen with an X, and a swipe up or sideways sends them away. Both apps. [her asks 2026-12-24, S78]
 81. The floating + is white with a dark plus and a clearly heavier shadow than the cards in all three apps (pale green was tried and turned down). [her asks 2026-12-25 10:05 and 10:46 PM]
+82. A day's color is a small pill behind dark text (calendar weekday letters, day names in a list), never the color of the letters and never a whole colored row beside checkboxes. Both apps. [her yes 2026-12-26 12:59 and 1:08 PM, v190]

@@ -178,3 +178,6 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-25 10:46 PM (her time): the floating + is white again, with a heavier shadow, in all three apps; this replaces the pale green of 10:05 PM (WHY: the green looked ugly).
 - 2026-12-26 10:45 PM her ask (v189): This Week's past days still show a trip (and a visit, coordinator's suggestion, same reason) on one short line, 'TRIP Idaho', counted from the trip's real first day.
 - 2026-12-26 12:59 PM (her time) v190, S83: the M T W T F S S row of every month calendar has a small pill in each day's own color, in both apps (her idea 12:47 PM, her yes to the picture 12:59 PM). WHY pills: the day colors are too pale for the letters themselves.
+- 2026-12-26 8:28 AM (her time) phone checks passed: S82 one calendar for a trip's dates, S81 copy link icon.
+- 2026-12-26 1:02 PM (her time) she couldn't find how to delete a trip or event; the missing delete was in Meal Rotation (fixed there, v1019). Here trips, company and busy days already have the trash at the bottom of their window in Plan ahead, checked on all three, so nothing changed.
+- 2026-12-26 2:29 PM (her time) phone checks are saved up and given to her later as one list; S83 (weekday letter colors) is on it.
