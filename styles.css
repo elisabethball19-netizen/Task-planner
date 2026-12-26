@@ -349,7 +349,7 @@ input.preference-switch:checked::after{left:17px}
 .settings-field{display:flex;flex-direction:column;gap:6px}
 /* O10 phone test: a closed day's list wraps to two lines; an open day's header shows only its weekday. */
 /* Version number, top right in line with the icons (her ask 2026-12-18) */
-.app-version{margin-left:auto;align-self:center;font-size:calc(12px * var(--text-factor,1));color:#777;user-select:none}
+.app-version{margin-left:auto;align-self:center;font-size:calc(12px * var(--text-factor,1));color:#777;user-select:none;padding:11px 0 11px 12px;margin-block:-11px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}/* padding: room for the taps in js/copylink.js */
 /* O11 Plan ahead: month calendar copied from Meal Rotation's plan date pop-up (.plan-ahead-cal-*, styles.css v847) */
 .cal-head{display:flex;align-items:center;justify-content:space-between}
 .cal-head strong{font-size:calc(15px * var(--text-factor,1))}
@@ -846,6 +846,8 @@ body.trip-selecting .quick-add-fab{display:none}
 #topQuickBar{position:fixed;top:0;left:50%;width:100%;max-width:760px;display:flex;gap:6px;padding:6px 14px;background:#fff;border-bottom:1px solid #dfe6e1;box-shadow:0 2px 6px rgba(0,0,0,.08);z-index:40;transform:translate(-50%,-110%);transition:transform .18s ease;pointer-events:none}
 #topQuickBar.show{transform:translate(-50%,0);pointer-events:auto}
 #topQuickBar .iconbtn{width:42px;height:42px;padding:6px;color:#444}
+#topQuickBar .iconbtn[hidden]{display:none}
+#copyLink svg,#topQuickBar [data-quick=copyLink] svg{width:23px;height:23px}/* the chain fills its box more than the ? beside it, so it is drawn a little smaller to look the same size */
 #topQuickBar svg{width:24px;height:24px}
 /* S61: the test version's banner, copied from Meal Rotation's #test-banner (meal-rotation-test.html v928) */
 #test-banner{position:sticky;top:0;z-index:10000;background:#fff1bc;border:2px solid #bd7b00;color:#332600;border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:18px;font-size:12px;box-shadow:0 2px 8px #0002}

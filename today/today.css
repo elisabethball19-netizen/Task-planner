@@ -3,7 +3,8 @@
    measured on her phone screenshot 2026-12-19: meal name 18px weight 400, sides 14px #34383c after a grey dash, 10px padding, today outlined). */
 body.today-app{padding-bottom:84px}   /* room for the + so it never covers the app links */
 body.today-app #view{padding-bottom:0}
-.today-version{display:flex;justify-content:flex-end;min-height:20px;margin:0 2px 6px}
+.today-version{display:flex;justify-content:flex-end;align-items:center;min-height:20px;margin:0 2px 6px}
+.today-version #copyLink{margin:-8px auto -4px -6px}
 
 .today-meal-card{min-height:72px;padding:10px 9px 10px 0;margin-bottom:10px}
 .today-meal-card .plan-date{justify-content:center;padding-top:1px}

@@ -1,11 +1,11 @@
 /* Copied from Meal Rotation's service-worker.js (2026-12-18); only names and the file list changed. */
 /* Bump this version when changing the offline app shell. */
-const SHELL_VERSION = 'v184';
+const SHELL_VERSION = 'v185';
 const CACHE_PREFIX = `task-planner-shell:${self.registration.scope}:`;
 const CACHE_NAME = CACHE_PREFIX + SHELL_VERSION;
 const SHELL_FILES = [
   './', './index.html', './test.html', './pwa.js', './styles.css',
-  './js/storage.js', './js/icons.js', './js/dialogs.js', './js/testbanner.js', './js/state.js', './js/backup.js', './js/tasks.js', './js/library.js', './js/plan.js', './js/week.js', './js/timer.js', './js/restock.js', './js/calendar.js', './js/people.js', './js/packing.js', './js/trips.js', './js/tasklist.js', './js/help.js', './js/app.js',
+  './js/storage.js', './js/icons.js', './js/dialogs.js', './js/testbanner.js', './js/copylink.js', './js/state.js', './js/backup.js', './js/tasks.js', './js/library.js', './js/plan.js', './js/week.js', './js/timer.js', './js/restock.js', './js/calendar.js', './js/people.js', './js/packing.js', './js/trips.js', './js/tasklist.js', './js/help.js', './js/app.js',
   './manifest.webmanifest', './manifest-test.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   './icons/test-icon-192.png', './icons/test-icon-512.png', './icons/test-apple-touch-icon.png',

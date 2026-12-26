@@ -49,6 +49,15 @@ function showUndoToast(message) {
   undoToastTimer = setTimeout(() => toast.remove(), 5000);
 }
 
+// The same dark note without Undo, for something that changed no data.
+function showNote(message) {
+  document.querySelector('.undo-toast')?.remove(); clearTimeout(undoToastTimer);
+  const toast = document.createElement('div'); toast.className = 'undo-toast'; toast.setAttribute('role', 'status');
+  const text = document.createElement('span'); text.textContent = message; toast.append(text);
+  dismissibleToast(toast, () => { toast.remove(); clearTimeout(undoToastTimer); }); document.body.append(toast);
+  undoToastTimer = setTimeout(() => toast.remove(), 3000);
+}
+
 /* Form dialog, copied from Meal Rotation's Edit group dialog (.recipe-timer-dialog):
    white rounded panel, bold title, fields, and an icon row at the bottom (check, trash, X).
    Opening is a history step, so Android Back cancels it. Returns { panel, close }. */

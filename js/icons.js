@@ -19,9 +19,11 @@
    skip                        - Meal Rotation serving.js 'skip-meal' (calendar with an X): Not this week
    sort                        - Meal Groups sort button (lines getting shorter, arrow down)
    selectAll, deselectAll      - Meal Rotation grocerySelectionIcon: select all (ticked box) / deselect all (box with a dash)
+   link                        - Edit recipe's "Import ingredients from link" (js/copylink.js)
    filter, filterOff           - Meal Groups' filter button (rotation.js appIconSvg filter, filter-off: struck while a filter is on)
    suitcase                    - new: a suitcase in the same stroke style (Pack prep task opens the trip's packing list) */
 const ICONS = {
+  link: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',
   redo: '<path d="M15 14 20 9l-5-5"/><path d="M20 9h-9a6 6 0 0 0 0 12h2"/>',
   settings: '<path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/>',

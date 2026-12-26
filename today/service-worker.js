@@ -2,7 +2,7 @@
    file list changed. Its scope is this folder, so it never controls Task Planner's own pages. It also keeps Task Planner's
    files that Today loads (../js), always fetched fresh when online, so Task Planner updates reach Today too. */
 /* Bump this version when changing Today's files (and TODAY_VERSION in today.js). */
-const SHELL_VERSION = 'v66';
+const SHELL_VERSION = 'v67';
 const CACHE_PREFIX = `today-shell:${self.registration.scope}:`;
 const CACHE_NAME = CACHE_PREFIX + SHELL_VERSION;
 const SHELL_FILES = [
@@ -11,7 +11,7 @@ const SHELL_FILES = [
   './icons/test-icon-192.png', './icons/test-icon-512.png', './icons/test-apple-touch-icon.png', './icons/test-icon-16.png', './icons/test-icon-32.png', './icons/test-favicon.ico',
   './icons/meal-icon-192.png',
   '../styles.css', '../pwa.js', '../icons/icon-192.png', '../icons/test-icon-192.png',
-  '../js/storage.js', '../js/icons.js', '../js/dialogs.js', '../js/testbanner.js', '../js/state.js', '../js/tasks.js', '../js/library.js', '../js/plan.js', '../js/week.js', '../js/restock.js', '../js/calendar.js'
+  '../js/storage.js', '../js/icons.js', '../js/dialogs.js', '../js/testbanner.js', '../js/copylink.js', '../js/state.js', '../js/tasks.js', '../js/library.js', '../js/plan.js', '../js/week.js', '../js/restock.js', '../js/calendar.js'
 ];
 const SHELL_URLS = new Set(SHELL_FILES.map(path => new URL(path, self.registration.scope).href));
 

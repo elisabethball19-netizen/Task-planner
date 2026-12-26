@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v66';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v67';   // keep equal to SHELL_VERSION in today/service-worker.js
 // index.html exactly: the installed meal app's scope is ./index.html, so /meal-rotation/ alone opened inside Today (S31).
 const MEAL_APP_URL = APP_IS_TEST ? 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/index.html';
 // Meal Rotation v861 opens a recipe from ?recipe=<id>&plan=<planId>&date=<YYYY-MM-DD> (as that day's meal or side).
@@ -102,6 +102,7 @@ function renderView() {
   const today = todayString();
   document.body.dataset.textSize = displaySetting('textSize');
   main.innerHTML = `<div class="today-version"><span class="app-version">${TODAY_VERSION}</span></div>${mealCard(today)}${todoCard(today)}${links()}`;
+  syncCopyLink();
 }
 
 // Always work from what is saved now: Task Planner or Meal Rotation may have changed it while this page was open.

@@ -67,7 +67,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await to(700); ok(await shown(), `${T}: scrolling back up shows it`);
     await p.waitForTimeout(250); await p.screenshot({ path: `${shots}/${T}-quickbar-360.png` });
     const box = await p.locator('#topQuickBar').boundingBox(); ok(box.y === await p.evaluate(() => testBannerHeight()) && box.width === 360, `${T}: the bar sits at the top (under the test banner on the test version), full width`);
-    ok(await p.locator('#topQuickBar button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')).join()) === 'Undo,Redo,Packing,Settings and backups,Help', `${T}: Undo, Redo, Packing, Settings, Help`);
+    ok(await p.locator('#topQuickBar button:visible').evaluateAll(b => b.map(x => x.getAttribute('aria-label')).join()) === 'Undo,Redo,Packing,Settings and backups,Help', `${T}: Undo, Redo, Packing, Settings, Help`);
     ok(await p.locator('#topQuickBar [data-quick=undo]').isEnabled() === await p.locator('#undo').isEnabled(), `${T}: Undo muted like the real one`);
     const c = await p.evaluate(() => undoStack.length); await p.click('#topQuickBar [data-quick=undo]'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => undoStack.length) === c - 1 && await p.locator('#topQuickBar [data-quick=redo]').isEnabled(), `${T}: Undo works from the bar and Redo wakes up`);
