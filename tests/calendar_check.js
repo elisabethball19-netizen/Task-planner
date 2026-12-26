@@ -319,6 +319,14 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().getAttribute('aria-label') === 'New task' && await top().locator('[data-sched-mode=days]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-set-day][aria-pressed=true]').count() === 7, `${T}: + on the card starts a new daily task (Schedule days, all seven)`);
     await top().locator('[aria-label=Cancel]').click();
     await p.locator('.daily-card').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-daily-card-360.png` });
+    // Her ask 2026-12-26 10:45 PM: past days of a trip (from its real first day, before this week) and of a visit say so on one short line
+    await p.evaluate(() => { commitChange('Add past', d => { d.events.push(touch({ id: 'pastTrip', kind: 'trip', name: 'Idaho with a long name that runs past the edge of the card', date: '2026-12-01', endDate: '2026-12-20', repeat: 'none', done: {}, extraPrep: [] }), touch({ id: 'pastCo', kind: 'company', name: 'Grandma', date: appData.week.weekStart, endDate: appData.week.weekStart, repeat: 'none', done: {}, guests: 2 })); }); });
+    await p.click('#bottomNav [data-view=today]'); await p.click('#bottomNav [data-view=week]'); await p.waitForTimeout(150);
+    { const past = await p.evaluate(() => [...document.querySelectorAll('.day-card.past-day')].map(c => ({ d: c.dataset.day, t: [...c.querySelectorAll('.past-event-line')].map(x => x.textContent.replace(/\s+/g, ' ').trim()), dash: !!c.querySelector('.day-empty'), h: Math.round(c.getBoundingClientRect().height) })));
+      ok(past.length > 0 && past.every(c => c.t.some(x => x.startsWith('Trip Idaho with a long name')) && !c.dash) && past[0].t.includes('Company Grandma'), `${T}: past trip and visit days show Trip / Company with the name, no dash ${JSON.stringify(past)}`);
+      ok(past.slice(1).every(c => c.h <= 60), `${T}: a past trip day stays short ${past.map(c => c.h)}`); }
+    await p.screenshot({ path: `${shots}/${T}-past-trip-360.png` });
+    await p.evaluate(() => { commitChange('Drop past', d => { d.events = d.events.filter(e => e.id !== 'pastTrip' && e.id !== 'pastCo'); }); });
     // Saved under the app's own key and in the backup's data
     ok(await p.evaluate(() => JSON.parse(appStorage.read ? localStorage.getItem(STORAGE_PREFIX + 'data') : '{}').events.length) === 2, `${T}: events are saved with the rest of the data`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: no sideways scroll`);

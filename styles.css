@@ -248,6 +248,8 @@ input.preference-switch:checked::after{left:17px}
 .past-day-line{display:flex;align-items:center;gap:6px;margin:0;min-width:0;font-size:calc(15px * var(--text-factor,1));color:#4a5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .past-day-line svg{flex:0 0 16px;width:16px;height:16px;stroke:var(--sage-active);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .past-day .day-empty{padding:0}
+.past-event-line{display:block}
+.past-event-kind{font-size:calc(10px * var(--text-factor,1));letter-spacing:.6px;text-transform:uppercase;color:#4a5563;margin-right:3px}   /* the TRIP label of the cards below, on the same line */
 .plan-task+.plan-task{border-top:1px solid #56626c24}
 .plan-task-line{display:flex;align-items:center;gap:4px;min-height:48px}
 .plan-task-name{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 0;border:0;background:transparent;color:inherit;text-align:left;font:inherit}

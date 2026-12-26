@@ -79,7 +79,11 @@ function dayCard(day, today) {
   const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new"`).replace(/<\/div>$/, '</button>');
   if (past) {
     const done = entries.filter(e => e.done).map(e => entryName(appData, e));
-    return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}<p class="past-day-line">${done.length ? `${icon('check')}${escapeHtml(done.join(', '))}` : '<span class="day-empty">—</span>'}</p></div></section>`;
+    /* Her ask 2026-12-26 10:45 PM: a past day still says it was a trip day (and a visit, the same way), on one short line. */
+    const away = calendarItemsFor(appData, date, today).filter(x => x.busy && (x.event.kind === 'trip' || x.event.kind === 'company'))
+      .map(x => `<p class="past-day-line past-event-line"><span class="past-event-kind">${escapeHtml(KIND_LABEL[x.event.kind])}</span> ${escapeHtml(x.event.name)}</p>`).join('');
+    const doneLine = done.length ? `<p class="past-day-line">${icon('check')}${escapeHtml(done.join(', '))}</p>` : away ? '' : '<p class="past-day-line"><span class="day-empty">—</span></p>';
+    return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
   }
   const lines = entries.map(entryLine).join(''), events = calendarItemsFor(appData, date, today).filter(x => x.date === date).map(eventLine).join('');
   return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines || (events || kindLine ? '' : '<p class="day-empty">Nothing planned</p>')}</div></section>`;
