@@ -922,9 +922,10 @@ body.trip-selecting .quick-add-fab{display:none}
 .task-row,.tl-row,.tdl-item,.daily-card-row,.plan-task,.days-task,.supply-item,.restock-item,.restock-ask,.tdl-head,.org-item,.org-card>.group-header,.pack-fold-head,.pack-hub-trip,.pack-sel-row,.pack-pick,.pack-prep,.trip-prep,.cal-event,.prep-line,.trip-note,.group-pick-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .hold-held{background:rgba(63,122,92,.13)!important;border-radius:8px;box-shadow:0 0 0 4px rgba(63,122,92,.13)}
 .cal-dialog .pack-weather,[data-new-more] .pack-weather{grid-template-columns:repeat(3,1fr)}
-/* S89: Set number under How many: the round - and + of Meal Rotation's mix stepper, beside the button */
-.many-step{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 6px}
+/* S89, S90: How many: a number with the round - and + of Meal Rotation's mix stepper, or One per day */
+.many-list .radio-option{min-height:44px}
+.many-step{display:inline-flex;align-items:center;gap:10px}
 .many-step button{flex:none;width:36px;height:36px;border:1.5px solid #327453;border-radius:18px;background:#f0f8f4;color:#327453;font-size:22px;font-weight:600;line-height:1;padding:0;cursor:pointer}
 .many-step button:active{background:#dcefe4}
 .many-step button:disabled{opacity:.35;border-color:#9aa7a0}
-.many-step output{font-size:calc(18px * var(--text-factor,1));font-weight:600;color:var(--text)}
+.many-step output{min-width:28px;text-align:center;font-size:calc(18px * var(--text-factor,1));font-weight:600;color:var(--text)}
