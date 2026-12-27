@@ -223,7 +223,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await p.evaluate(() => appData.packItems.length === 4 && appData.packSections.length === 6), `${T}: one Undo takes the whole paste back`);
     ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).first().textContent()) === 'Socks · One per day' && (await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket', `${T}: Socks is guessed as one per day, Rain jacket as just one`);
     await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).click();
-    ok(await top().locator('[data-many=day]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-who-person]').count() === 0 && (await top().locator('.cal-none', { hasText: 'Settings > People' }).count()) === 1 && await top().locator('[data-field=n]').count() === 0, `${T}: the item window has Just one / One per day (no number boxes); Who is it for points to Settings > People with no family yet`);
+    ok(await top().locator('[data-many=day]').isChecked() && await top().locator('[data-who-person]').count() === 0 && (await top().locator('.cal-none', { hasText: 'Settings > People' }).count()) === 1 && await top().locator('[data-field=n]').count() === 0, `${T}: the item window has Just one / One per day (no number boxes); Who is it for points to Settings > People with no family yet`);
     await p.screenshot({ path: `${shots}/${T}-o6-edit-item-360.png` });
     await top().locator('.form-dialog-actions [aria-label=Cancel]').click(); await p.waitForTimeout(80);
     await p.screenshot({ path: `${shots}/${T}-o6-master-360.png`, fullPage: true });

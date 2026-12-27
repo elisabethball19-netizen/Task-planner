@@ -1,4 +1,4 @@
-/* Checks for S89 (her ask 2026-12-27): Every trip switches every trip kind on, and Set number under How many ('what if I want
+/* Checks for S89 (her ask 2026-12-27): Every trip switches every trip kind on, and a number under How many ('what if I want
    to pack 2?'), in Quick add, Edit item, Edit for this trip, the bulk windows, the card, Pack and the printed list. Both app
    files, 360px, fixed clock. Run from the repo root: node tests/packqty_check.js */
 const { chromium } = require('playwright');
@@ -31,6 +31,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const save = async () => { await f('[data-dialog-act=save]').click(); await wait(200); }, undo = async () => { await p.evaluate(() => undoChange()); await wait(80); };
     const item = n => p.evaluate(n => { const i = appData.packItems.find(i => i.name === n); return i && { daily: i.daily, qty: i.qty ?? null, always: !!i.always, kinds: appData.tripTypes.filter(t => t.itemIds.includes(i.id)).map(t => t.name).join() }; }, n);
     const on = sel => f(sel).evaluateAll(x => x.map(i => +i.checked).join('')), snap = () => p.evaluate(() => JSON.stringify([appData.packItems, appData.tripTypes, appData.events]));
+    const mt = () => f('[data-many-field] :is(.cal-section-title,.field-label)').innerText();
     const row = n => p.evaluate(n => { const r = packRows(appData, appData.events[0], '2026-12-18').find(r => r.name === n); return r && `${r.got} of ${r.need}`; }, n);
     const ALL = 'Winter trip,Camping,Road trip,Snow trip';
 
@@ -43,15 +44,19 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await f('[data-new-always]').check(); await f('[data-new-kind=k1]').uncheck();
     ok(await on('[data-new-kind]') === '1011' && !await f('[data-new-always]').isChecked(), `${tag}: one kind off takes Every trip off and leaves the others on`);
     await f('[data-new-always]').check(); ok(await f('[data-more-set]').textContent() === 'Every trip', `${tag}: the closed line just says Every trip`);
-    // Set number
-    await f('[data-many=set]').click(); ok(await f('.many-step output').innerText() === '2' && await f('[data-many-step="-1"]').isDisabled(), `${tag}: Set number starts at 2`);
-    await f('[data-many-step="1"]').click(); await f('[data-many-step="1"]').click(); await f('[data-many-step="-1"]').click();
-    ok(await f('.many-step output').innerText() === '3' && (await f('[data-many-hint]').innerText()).startsWith('3 in all'), `${tag}: + and - change it, and the hint says 3 in all`);
-    await f('[data-who-person=p1]').check(); await f('[data-who-person=p2]').check(); ok((await f('[data-many-hint]').innerText()).startsWith('3 for each person'), `${tag}: for two people it says for each person`);
+    // How many: a number or One per day (S90)
+    ok(await f('[data-many=set] input').isChecked() && await f('.many-step output').innerText() === '1' && await f('[data-many-step="-1"]').isDisabled() && await f('.many-list .radio-option').count() === 2, `${tag}: How many is two choices, the first filled in with 1`);
+    await f('[data-many=day]').check(); await f('[data-many-step="1"]').click(); ok(await f('[data-many=set] input').isChecked() && await f('.many-step output').innerText() === '2', `${tag}: + picks the number`); await f('[data-many-step="-1"]').click();
+    for (const n of [1, 1, 1, -1]) await f(`[data-many-step="${n}"]`).click();
+    ok(await f('.many-step output').innerText() === '3' && await mt() === 'How many to share?', `${tag}: + and - change it, titled How many to share`);
+    await f('[data-who-person=p1]').scrollIntoViewIfNeeded(); const at = () => f('.form-dialog-body').evaluate(b => b.scrollTop), s0 = await at();
+    await f('[data-who-person=p1]').click(); ok(await mt() === 'How many for Elisabeth?', `${tag}: one person on, the title names them`);
+    await f('[data-who-person=p2]').click(); ok(await mt() === 'How many per person?', `${tag}: two people, per person`); ok(await at() === s0, `${tag}: and the page stays put`);
+    ok(await q().evaluate(d => { const w = d.querySelector('[data-who-person]'), m = d.querySelector('[data-many-field]'); return !!(w.compareDocumentPosition(m) & 4); }), `${tag}: Who is it for is above How many`);
     await f('.many-step').scrollIntoViewIfNeeded(); await wait(); await p.screenshot({ path: `${shots}/${tag}-s89-number.png` });
     ok(await f('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${tag}: fits 360px`);
     await f('[data-who-person=p1]').uncheck(); await f('[data-who-person=p2]').uncheck();
-    await f('[data-many=one]').click(); ok(await f('.many-step').count() === 0, `${tag}: Just one hides the number`); await f('[data-many=set]').click();
+    await f('.radio-option:has([data-many=day])').click(); ok(await f('[data-many=day]').isChecked(), `${tag}: a tap on the words picks One per day`); await f('.many-step output').click(); ok(await f('[data-many=set] input').isChecked() && await f('.many-step output').innerText() === '3', `${tag}: a tap on the number goes back to 3`); await f('[data-many-step="-1"]').click();
     const base0 = await snap(); await save(); let i = await item('Flashlight');
     ok(i.qty === 2 && !i.daily && i.always && i.kinds === ALL && await row('Flashlight') === '0 of 2', `${tag}: saved: 2, every trip, every kind, 0 of 2 on this trip (${JSON.stringify(i)})`);
     await undo(); ok(await snap() === base0, `${tag}: one Undo takes it back`); await p.evaluate(() => redoChange()); await wait();
@@ -69,7 +74,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
 
     // Edit item on the master list
     const edit = async n => { await p.evaluate(n => openPackItemDialog(appData.packItems.find(i => i.name === n), null, renderView), n); await wait(); };
-    await edit('Flashlight'); ok(await f('[data-many=set]').getAttribute('aria-pressed') === 'true' && await on('[data-kind]') === '1111', `${tag}: Edit item opens with its number and every kind on`);
+    await edit('Flashlight'); ok(await f('[data-many=set] input').isChecked() && await f('.many-step output').innerText() === '2' && await on('[data-kind]') === '1111', `${tag}: Edit item opens with its number and every kind on`);
     await p.screenshot({ path: `${shots}/${tag}-s89-edit.png` });
     await f('[data-many-step="1"]').click(); await f('[data-kind=k3]').uncheck(); ok(!await f('[data-field=always]').isChecked(), `${tag}: a kind off takes Every trip off there too`); await save(); i = await item('Flashlight');
     ok(i.qty === 3 && !i.always && i.kinds === 'Winter trip,Camping,Road trip' && await row('Flashlight') === '0 of 3', `${tag}: and saves (${JSON.stringify(i)})`);
@@ -82,17 +87,17 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
 
     // This trip only
     await p.evaluate(() => { const e = packList(appData.events[0], '2026-12-18').items.find(x => appData.packItems.find(i => i.id === x.itemId)?.name === 'Flashlight'); openPackItemDialog(appData.packItems.find(i => i.name === 'Flashlight'), null, renderView, { eventId: 't', start: '2026-12-18', entryId: e.id, over: e.over || null }); }); await wait();
-    ok(await f('[data-field=trip-count]').inputValue() === '2' && await f('[data-per=false]').isChecked(), `${tag}: Edit for this trip shows 2 per trip`);
+    ok(await mt() === 'How many to share?' && await f('[data-field=trip-count]').inputValue() === '2' && await f('[data-per=false]').isChecked(), `${tag}: Edit for this trip shows 2 per trip`);
     const en = () => p.evaluate(() => { const e = packList(appData.events[0], '2026-12-18').items.find(x => appData.packItems.find(i => i.id === x.itemId)?.name === 'Flashlight'); return JSON.stringify([e.count, e.over || null]); });
     await save(); ok(await en() === '[null,null]', `${tag}: saved unchanged, nothing is marked changed (${await en()})`);
     for (const n of ['1', '5']) { await p.evaluate(() => { const e = packList(appData.events[0], '2026-12-18').items.find(x => appData.packItems.find(i => i.id === x.itemId)?.name === 'Flashlight'); openPackItemDialog(appData.packItems.find(i => i.name === 'Flashlight'), null, renderView, { eventId: 't', start: '2026-12-18', entryId: e.id, over: e.over || null }); }); await wait();
       await f('[data-field=trip-count]').fill(n); await save(); ok(await row('Flashlight') === `0 of ${n}` && (await item('Flashlight')).qty === 2, `${tag}: ${n} on this trip only, the master list stays 2`); await undo(); }
 
     // Edit several
-    await p.evaluate(() => openPackBulkEdit(['a', 'b'], renderView)); await wait(); await f('[data-many=set]').click(); await f('[data-many-step="1"]').click(); await p.screenshot({ path: `${shots}/${tag}-s89-bulk.png` }); await save();
+    await p.evaluate(() => openPackBulkEdit(['a', 'b'], renderView)); await wait(); ok(await f('.many-list input:checked').count() === 0, `${tag}: Edit 2 items picks nothing to start`); await f('[data-bulk-field=who][data-v=everyone]').click(); ok((await q().innerText()).includes('How many per person?'), `${tag}: its title follows Who too`); await f('[data-bulk-field=who][data-v=everyone]').click(); await f('[data-many-step="1"]').click(); await f('[data-many-step="1"]').click(); await p.screenshot({ path: `${shots}/${tag}-s89-bulk.png` }); await save();
     ok((await item('Tent')).qty === 3 && (await item('Lantern')).qty === 3, `${tag}: Edit 2 items sets both to 3`);
-    await p.evaluate(() => openPackBulkEdit(['a', 'b'], renderView)); await wait(); await f('[data-many=one]').click(); await f('[data-many=one]').click(); ok(await f('[data-many][aria-pressed=true]').count() === 0, `${tag}: a second tap unpicks`); await f('[data-many=one]').click(); await save();
-    ok((await item('Tent')).qty === null, `${tag}: and Just one clears it`);
+    await p.evaluate(() => openPackBulkEdit(['a', 'b'], renderView)); await wait(); await f('[data-many=set] input').click(); await f('[data-many=set] input').click(); ok(await f('.many-list input:checked').count() === 0, `${tag}: a second tap unpicks`); await f('[data-many=set] input').click(); await save();
+    ok((await item('Tent')).qty === null, `${tag}: and 1 clears it`);
     ok(!errors.length, `${tag}: no page errors ${errors.join(' | ')}`); await ctx.close();
   }));
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);

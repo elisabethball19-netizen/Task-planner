@@ -295,7 +295,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       await f('[data-field=name]').fill('Wool socks'); ok((await set()).includes('One per day'), `${tag}: the guess follows the name (${await set()})`);
       await f('[data-field=name]').fill('Bear spray'); await p.screenshot({ path: `${shots}/${tag}-s87-closed.png` });
       await f('[data-more] summary').click(); await p.waitForTimeout(500);
-      ok(await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-many=one]').getAttribute('aria-pressed') === 'true', `${tag}: this trip's kind is on, others off, Just one`);
+      ok(await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-many=set] input').isChecked(), `${tag}: this trip's kind is on, others off, Just one`);
       await p.screenshot({ path: `${shots}/${tag}-s87-open.png` });
       await f('[data-new-kind=k1]').uncheck(); await f('[data-new-kind=k9]').check(); await f('[data-many=day]').click(); await f('[data-who-person=p2]').check(); await f('[data-new-weather=warm]').click();
       await p.waitForTimeout(100); await p.screenshot({ path: `${shots}/${tag}-s87-open2.png` });
