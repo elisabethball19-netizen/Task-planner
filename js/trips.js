@@ -276,6 +276,12 @@ function organizeRows(event, start) {
   const rest = type ? all.filter(r => !r.top && orgFilterFits(r.item, start)) : [];
   return { list, type, rows, rest, all, order };
 }
+// Edit item on Organize, from its menu or a hold (js/hold.js).
+function openOrganizeItem(t, r) {
+  if (r.entry && r.item) openPackItemDialog(r.item, null, renderView, { eventId: t.event.id, start: t.start, entryId: r.entry.id, over: r.entry.over || null });
+  else if (r.item) openPackItemDialog(r.item, null, renderView, null, null, { eventId: t.event.id, start: t.start });
+  else if (r.entry) openPackCountDialog(t.event.id, t.start, r.entry.id, renderView);
+}
 function orgRowHtml(r, ctx) {
   const { event, list, type } = ctx, { item, entry, name: nm } = r, eff = entry && item ? entryItem(appData, entry) : item;
   const tick = ctx.ticks || !r.top, pk = tripScreen.picked.has(r.id), open = tripScreen.orgMenu === r.id, safe = escapeHtml(nm);
@@ -567,7 +573,7 @@ function handleTripsClick(event) {
   const opa = el('[data-org-pickall]'); if (opa) { opa.dataset.orgPickall.split(' ').filter(Boolean).forEach(id => opa.dataset.on ? tripScreen.picked.add(id) : tripScreen.picked.delete(id)); renderView(); return true; }
   const oa = el('[data-org-act]');
   if (oa && t) { const id = oa.dataset.orgId, act = oa.dataset.orgAct, { list, rows, rest } = organizeRows(t.event, t.start), r = [...rows, ...rest].find(x => x.id === id); if (!r) return true;
-    if (act === 'org-edit') { tripScreen.orgMenu = ''; if (r.entry && r.item) openPackItemDialog(r.item, null, renderView, { eventId: t.event.id, start: t.start, entryId: r.entry.id, over: r.entry.over || null }); else if (r.item) openPackItemDialog(r.item, null, renderView, null, null, { eventId: t.event.id, start: t.start }); else if (r.entry) openPackCountDialog(t.event.id, t.start, r.entry.id, renderView); }
+    if (act === 'org-edit') { tripScreen.orgMenu = ''; openOrganizeItem(t, r); }
     else if (act === 'org-up') orgMove(t, [id], true);
     else if (act === 'org-down') { if (r.inKind || r.item?.always) orgMove(t, [id], false); else if (setOnTrip(t, [id], false)) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${r.name} moved to Not this trip`); } }
     else if (act === 'org-kinds') openPackBulkKinds([id], renderView);

@@ -48,6 +48,7 @@ const HELP_PAGES = [
     ['Tap a task', 'Tap a task to see these options:', [
       ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.timer, HELP_TASK_ROWS.move, HELP_TASK_ROWS.skip, HELP_TASK_ROWS.edit]],
     ['How much gets planned', 'The app starts with about 2 hours a week. Then it goes by how much you finished in the last 4 weeks.'],
+    ['Hold to edit', 'On any page, hold an item, then let go, to edit it.'],
     ['Daily tasks', 'Tasks you do every day are listed under the week. Tap one to edit it, or tap {plus} to add one.']
   ] },
   { id: 'tasks', label: 'Tasks', intro: 'This page has all your tasks.', items: [
@@ -57,6 +58,7 @@ const HELP_PAGES = [
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
       ['check', 'Done today', 'Mark it done today.'],
       ['week', 'Schedule', 'Put a one-time task on a day this week.']]],
+    ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
     ['All tasks', 'One list of all your tasks, with these buttons at the top:', [
       ['sort', 'Sort', 'Put the list in a different order.'],
