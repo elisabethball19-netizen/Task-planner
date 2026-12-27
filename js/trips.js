@@ -184,6 +184,14 @@ const tripTitle = (text, tools = '', sub = '', extra = '') => `<div class="page-
 /* Pack (doing): the trip's name, whose bag, then the list in folding sections. Her marked-up screenshot 2026-12-21
    3:15 PM: no dates line and no Switch to box (other trips open from their suitcase in Plan ahead). A tap anywhere on a
    row packs it (or one more of a counted item; a full row empties); Undo puts it back. After the trip: Add a note. */
+// The eye by the Master list link (S119, her marked picture 2026-12-27 2:40 PM): there once something is packed or done, and hides
+// those rows. Kept for this trip only, so another trip starts with everything showing. A search still finds everything.
+const DONE_HIDE_KEYS = { pack: 'ui:packHidePacked', prep: 'ui:prepHideDone' };
+const doneHidden = tab => appStorage.read(DONE_HIDE_KEYS[tab], '') === tripScreen.key;
+function tripSummaryHtml(text, tab, any, nav) {
+  const on = doneHidden(tab), label = `${on ? 'Show' : 'Hide'} ${tab === 'pack' ? 'packed items' : 'done jobs'}`;
+  return `<div class="trip-summary-row"><p class="trip-summary">${escapeHtml(text)}</p>${any ? `<button type="button" class="iconbtn trip-hide-done" data-trip-hide-done="${tab}" aria-pressed="${on}" title="${label}" aria-label="${label}">${icon(on ? 'hide' : 'show')}</button>` : ''}<button type="button" class="text-link" data-trip-nav="${nav}">Master list</button></div>`;
+}
 function renderTrip(main) {
   const t = viewTrip(); if (!t) { main.innerHTML = tripTitle('Trip') + '<p class="empty-note">This trip is gone.</p>'; return; }
   const { event, start } = t, today = todayString(), end = tripEndOf(event, start); tripScreenFor(event, start);
@@ -209,11 +217,11 @@ function renderTrip(main) {
     const who = tripScreen.bag === 'all' ? '' : tripScreen.bag === 'shared' ? 'Shared things: ' : `${personName(appData, tripScreen.bag)}’s bag: `;
     summary = packed >= all ? (who ? `${who}all packed` : 'All packed') : `${who}${packed} of ${all} packed`;
   }
-  html += `<div class="trip-summary-row"><p class="trip-summary">${escapeHtml(summary)}</p><button type="button" class="text-link" data-trip-nav="organize">Master list</button></div>`;
+  const isPacked = r => r.got >= r.need; html += tripSummaryHtml(summary, 'pack', rows.some(isPacked), 'organize');
   // Her ask 2026-12-21 12:19 PM: press and hold packs all of an item at once (Boots · 3 of 3); a closable tip says so.
   const pq = packNameKey(tripScreen.packSearch), all = [];
   for (const r of rows) { const g = all.at(-1); if (g && g.id === r.sectionId) g.items.push(r); else all.push({ id: r.sectionId, name: r.sectionId ? packSectionName(appData, r.sectionId) : 'Other', items: [r] }); }
-  const groups = searchSections(all, pq, r => packNameKey(r.name).includes(pq)).map(g => ({ ...g, rows: g.items }));
+  const groups = searchSections(all, pq, r => packNameKey(r.name).includes(pq)).map(g => ({ ...g, rows: g.items })), hiding = doneHidden('pack') && !pq;
   if (pq && rows.length && !groups.length) html += '<p class="cal-none">No items match.</p>';
   /* Her ask 2026-12-21 12:19 PM: opening one section closes the others (like Meal Groups). It starts on the first
      section with something left to pack. tripScreen.openSec: a section key, '' = all closed, null = not chosen yet. */
@@ -234,7 +242,7 @@ function renderTrip(main) {
     // Her asks 2026-12-22 10:14 / 11:38 PM: a reset icon at the end of a counted row that is part packed (a full row's tick box already empties it).
     const resetBtn = (r, name, key2) => r.counted && r.need > 1 && r.got > 0 && r.got < r.need ? `<button type="button" class="trip-units-btn trip-reset-btn" data-trip-reset="${escapeHtml(key2)}" aria-label="${escapeHtml(`Reset ${name} to 0`)}">${icon('reset')}</button>` : '';
     const lineHtml = (r, name, key2, sub = false) => { const rb = resetBtn(r, name, key2); return rb ? `<div class="trip-row-line">${rowHtml(r, name, key2, sub)}${rb}</div>` : rowHtml(r, name, key2, sub); };
-    if (open) html += `<div class="pack-list trip-rows">${g.rows.map(r => {
+    if (open) html += `<div class="pack-list trip-rows">${hiding && g.rows.every(isPacked) ? '<p class="cal-none org-all-on">Everything here is packed.</p>' : ''}${g.rows.filter(r => !hiding || !isPacked(r)).map(r => {
       const key2 = `${r.entry.id}|${r.pid || ''}|${r.group ? 'g' : ''}`;
       if (!r.group) return lineHtml(r, r.name, key2);
       const uo = tripScreen.unitsOpen.has(r.entry.id), lbl = `${uo ? 'Hide' : 'Show'} each person for ${r.name}`;
@@ -385,7 +393,6 @@ function pickHereButton(attr, name) { return `<button type="button" class="iconb
    off. By the title, the eye hides what is already on the trip, and the tick box starts picking several items (round circles in
    place of the switches; S114, like the Master grocery list's Select). Picks stay through a search, a filter and other sections. Holding a section's name renames it. The filter (kind, weather, who) narrows the
    list. Daily items is in the trip's window (S112). */
-const ORG_HIDE_KEY = 'ui:orgHideOn';   // the eye by Master list: hide what is already on this trip (screen state, not undoable)
 const orgView = { kind: 'all', weather: 'any', who: 'any' };   // the filter, kept while the app is open
 // 'Camping trip', but 'Road trip' not 'Road trip trip' (her screenshot 2026-12-21 7:12 PM).
 function kindTrip(name) { return /\btrip$/i.test(name) ? name : `${name} trip`; }
@@ -423,8 +430,10 @@ function pickAllHtml(ids, picked, name, attrs) {
   return ids.length ? `<button type="button" class="iconbtn pack-pick-here" ${attrs(ids.join(' '), all ? '' : '1')} role="checkbox" aria-checked="${all ? 'true' : n ? 'mixed' : 'false'}" title="${all ? 'Deselect all' : 'Select all'}" aria-label="${escapeHtml(text)}">${icon(all ? 'pickOn' : n ? 'pickSome' : 'pickNone')}</button>` : '';
 }
 const orgPickAttrs = (ids, on) => `data-org-pickall="${escapeHtml(ids)}" data-on="${on}"`;
-// The round button by the title: starts picking, green while it is on, a tap then ends it (Back does too).
-function pickToggleHtml(on, attrs) { const text = on ? 'Stop selecting' : 'Pick several to edit'; return `<button type="button" class="iconbtn pick-toggle" ${attrs} aria-pressed="${on}" title="${text}" aria-label="${text}">${icon(on ? 'pickOn' : 'pick')}</button>`; }
+// The word last in the title row (S120, her marked picture 2026-12-27 2:43 PM: a green circle read as select all): Select starts picking,
+// a green Done in the same spot ends it (Back does too). The same button as in Meal Rotation.
+const pickWordHtml = on => `<span>${on ? 'Done' : 'Select'}</span>`, pickWordLabel = on => on ? 'Done selecting' : 'Select items';
+function pickToggleHtml(on, attrs) { return `<button type="button" class="pick-toggle${on ? ' on' : ''}" ${attrs} aria-label="${pickWordLabel(on)}">${pickWordHtml(on)}</button>`; }
 function orgRowHtml(r, ctx) {
   const { event, list, type } = ctx, { item, entry, name: nm } = r, kept = entry || r.off, eff = kept && (item || kept.tripOnly) ? entryItem(appData, kept) : item;
   const tick = ctx.ticks(r.sec || 'other'), pk = tripScreen.picked.has(r.id), open = tripScreen.orgMenu === r.id, safe = escapeHtml(nm);
@@ -463,12 +472,10 @@ function renderTripOrganize(main, { event, start }) {
   const filt = orgFiltered();
   // Filter first, then the pencil, like Meal Groups (her note 2026-12-22 3:25 PM).
   // The eye is up here too, for every section (her marked picture 2026-12-27 11:38 AM); while picking, the tick box is an X that ends it.
-  const hideOn = appStorage.read(ORG_HIDE_KEY, false) && !picking, hiding = hideOn && !tripScreen.search.trim();   // a search and picking show everything
-  const eyeText = hideOn ? 'Show items on this trip' : 'Hide items on this trip';
-  const tools = `${filterButton(filt, 'data-trip-action="org-filter"', 'Filter items')}${picking ? '' : `<button type="button" class="iconbtn" data-trip-action="org-hide" aria-pressed="${hideOn}" title="${eyeText}" aria-label="${eyeText}">${icon(hideOn ? 'hide' : 'show')}</button>`}${pickToggleHtml(picking, 'data-trip-action="org-select"')}`;
+  const tools = `${filterButton(filt, 'data-trip-action="org-filter"', 'Filter items')}${pickToggleHtml(picking, 'data-trip-action="org-select"')}`;
   let html = tripTitle(picking ? `${tripScreen.picked.size} selected` : 'Master list', tools, [event.name, type?.name].filter(Boolean).join(' · '));
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
-  html += picking ? `<p class="field-hint org-pick-hint">${tripScreen.setOpen.size ? 'Pick items to edit.' : 'Open a section and pick items to edit.'} Tap the green circle at the top when you’re done. <button type="button" class="text-link" data-trip-action="org-sections">Edit sections</button></p>` : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
+  html += picking ? `<p class="field-hint org-pick-hint">${tripScreen.setOpen.size ? 'Pick items to edit.' : 'Open a section and pick items to edit.'} <button type="button" class="text-link" data-trip-action="org-sections">Edit sections</button></p>` : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
   const sq = packNameKey(tripScreen.search), hit = r => packNameKey(r.name).includes(sq);
   html += `
@@ -480,14 +487,12 @@ function renderTripOrganize(main, { event, start }) {
   for (const { sec, name, items, named } of shown) {
     const key = sec || 'other', open = sq ? searchFoldOpen(key, sq) : tripScreen.setOpen.has(key), mine = items.filter(r => !r.only), only = items.filter(r => r.only), on = items.filter(r => r.entry).length;
     const ticks = ctx.ticks(key), nPicked = items.filter(r => tripScreen.picked.has(r.id)).length;
-    const whole = (!sq || named) && !filt && !hiding && items.length > 1;   // the all switch is for the whole section, so only while all of it shows
+    const whole = (!sq || named) && !filt && items.length > 1;   // the all switch is for the whole section, so only while all of it shows
     let body = '';
     if (open) {
       body = '<div class="org-body">';
-      const seen = list => hiding ? list.filter(r => !r.entry) : list, my = seen(mine), its = seen(only);
-      if (my.length) body += listHtml(my);
-      if (its.length) body += `<div class="section-head org-sub"><div class="section-label"><span class="org-sub-name">Only this trip <span class="section-count">(${ticks ? only.length : `${only.filter(r => r.entry).length} of ${only.length}`})</span></span></div></div>` + listHtml(its);
-      if (!my.length && !its.length) body += '<p class="cal-none org-all-on">Everything here is on this trip.</p>';
+      if (mine.length) body += listHtml(mine);
+      if (only.length) body += `<div class="section-head org-sub"><div class="section-label"><span class="org-sub-name">Only this trip <span class="section-count">(${ticks ? only.length : `${only.filter(r => r.entry).length} of ${only.length}`})</span></span></div></div>` + listHtml(only);
       body += '</div>';
     }
     // The tick box and the all on / off switch sit in the heading while the section is open.
@@ -560,38 +565,37 @@ function tripJobs({ event, start }) {
 }
 function jobMinutes(x) { return x.prep.minutes && displaySetting('showMinutes') ? `<span class="plan-task-minutes">${x.prep.minutes} min</span>` : ''; }
 function renderTripPrep(main, t) {
-  const all = tripJobs(t), jobs = all.filter(x => x.on), n = jobs.filter(x => x.done).length, link = '<button type="button" class="text-link" data-trip-nav="jobs">Master list</button>';
+  const all = tripJobs(t), jobs = all.filter(x => x.on), n = jobs.filter(x => x.done).length, hiding = doneHidden('prep');
   let html = tripHead(t);
   if (jobs.length) html += '<p class="field-hint" data-prep-tip>Check off a job any time, even weeks early, and it won’t come up on Today. Hold its name to edit it.</p>';
   if (!jobs.length) html += `<p class="empty-note">No jobs for this trip yet.</p><button type="button" class="welcome-primary" data-trip-nav="jobs">Choose jobs from your master list</button>`;
-  else html += `<div class="trip-summary-row"><p class="trip-summary">${n === jobs.length ? 'All done' : `${n} of ${jobs.length} done`}</p>${link}</div>`;
+  else html += tripSummaryHtml(n === jobs.length ? 'All done' : `${n} of ${jobs.length} done`, 'prep', n > 0, 'jobs');
   if (!tripScreen.beforeSet && jobs.length) { tripScreen.beforeSet = true; const first = (PREP_GROUPS.find(([, , test]) => jobs.some(x => test(x) && !x.done)) || PREP_GROUPS.find(([, , test]) => jobs.some(test)))[0]; tripScreen.beforeFolded = new Set(PREP_GROUPS.map(g => g[0]).filter(k => k !== first)); }
   for (const [key, name, test] of PREP_GROUPS) {
     const items = jobs.filter(test); if (!items.length) continue;
     const left = items.filter(x => !x.done).length;
     html += masterFold({ key, name, count: left ? `${left} of ${items.length} to do` : 'All done', open: !tripScreen.beforeFolded.has(key), data: `data-prep-card="${key}"`, tap: `data-trip-beforefold="${key}"`,
-      body: `<div class="pack-list trip-rows">${items.map(x => `<label class="restock-item pack-item trip-row prep-tick-row${x.done ? ' done' : ''}"><input type="checkbox" class="done-check" data-prep-tick="${escapeHtml(x.id)}"${x.done ? ' checked' : ''} aria-label="${escapeHtml(`${x.done ? 'Done' : 'Mark done'}: ${x.name}`)}"><span class="restock-name">${escapeHtml(x.name)}<small>${escapeHtml([eventDateText(x.date), x.extra ? 'Only this trip' : x.changed ? 'Changed for this trip' : ''].filter(Boolean).join(' · '))}</small></span>${jobMinutes(x)}</label>`).join('')}</div>` });
+      body: `<div class="pack-list trip-rows">${hiding && !left ? '<p class="cal-none org-all-on">Everything here is done.</p>' : ''}${items.filter(x => !hiding || !x.done).map(x => `<label class="restock-item pack-item trip-row prep-tick-row${x.done ? ' done' : ''}"><input type="checkbox" class="done-check" data-prep-tick="${escapeHtml(x.id)}"${x.done ? ' checked' : ''} aria-label="${escapeHtml(`${x.done ? 'Done' : 'Mark done'}: ${x.name}`)}"><span class="restock-name">${escapeHtml(x.name)}<small>${escapeHtml([eventDateText(x.date), x.extra ? 'Only this trip' : x.changed ? 'Changed for this trip' : ''].filter(Boolean).join(' · '))}</small></span>${jobMinutes(x)}</label>`).join('')}</div>` });
   }
   main.innerHTML = html; main._tips = null;
   if (jobs.length) { dismissibleTip(main, main.querySelector('[data-prep-tip]'), 'trip-prep-ticks'); main.querySelector('.tip-restore')?.remove(); }
 }
 // Trip prep's Master list: a switch puts a job on this trip, with the same eye, search and picking as Pack's (no trip types: jobs aren't on them).
-const JOB_HIDE_KEY = 'ui:jobHideOn';
 function renderTripJobs(main, t) {
   const all = tripJobs(t), picking = tripScreen.orgSelect, picked = tripScreen.picked, ticks = key => picking && (!tripScreen.pickSecs || tripScreen.pickSecs.has(key));
   for (const id of [...picked]) if (!picking || !all.some(x => x.id === id)) picked.delete(id);
-  const sq = packNameKey(tripScreen.search), hideOn = appStorage.read(JOB_HIDE_KEY, false) && !picking, hiding = hideOn && !tripScreen.search.trim(), eyeText = hideOn ? 'Show jobs on this trip' : 'Hide jobs on this trip';
-  const tools = (picking ? '' : `<button type="button" class="iconbtn" data-trip-action="job-hide" aria-pressed="${hideOn}" title="${eyeText}" aria-label="${eyeText}">${icon(hideOn ? 'hide' : 'show')}</button>`) + pickToggleHtml(picking, 'data-trip-action="org-select"');
+  const sq = packNameKey(tripScreen.search);
+  const tools = pickToggleHtml(picking, 'data-trip-action="org-select"');
   let html = tripTitle(picking ? `${picked.size} selected` : 'Master list', tools, `${t.event.name} · Trip prep`);
-  html += picking ? `<p class="field-hint org-pick-hint">${tripScreen.setOpen.size ? 'Pick jobs to edit.' : 'Open a section and pick jobs to edit.'} Tap the green circle at the top when you’re done.</p>`
+  html += picking ? `<p class="field-hint org-pick-hint">${tripScreen.setOpen.size ? 'Pick jobs to edit.' : 'Open a section and pick jobs to edit.'}</p>`
     : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which jobs you want to do before ${t.event.name}.`)}</p>`;
   html += searchLine('trip-org-search', tripScreen.search, 'Search jobs');
   const shown = searchSections(PREP_GROUPS.map(([key, name, test]) => ({ key, name, items: all.filter(test) })).filter(s => s.items.length), sq, x => packNameKey(x.name).includes(sq));
   for (const { key, name, items, named } of shown) {
-    const open = sq ? searchFoldOpen(key, sq) : tripScreen.setOpen.has(key), on = items.filter(x => x.on).length, tick = ticks(key), rows = hiding ? items.filter(x => !x.on) : items;
-    const tools = tick ? pickAllHtml(items.map(x => x.id), tripScreen.picked, `in ${name}`, orgPickAttrs) : pickHereButton(`data-org-pickhere="${key}"`, name) + ((!sq || named) && !hiding && items.length > 1 ? triSwitchHtml(`prep:${key}`, on, items.length, name) : '');
+    const open = sq ? searchFoldOpen(key, sq) : tripScreen.setOpen.has(key), on = items.filter(x => x.on).length, tick = ticks(key);
+    const tools = tick ? pickAllHtml(items.map(x => x.id), tripScreen.picked, `in ${name}`, orgPickAttrs) : pickHereButton(`data-org-pickhere="${key}"`, name) + ((!sq || named) && items.length > 1 ? triSwitchHtml(`prep:${key}`, on, items.length, name) : '');
     html += masterFold({ key, name, count: tick ? `${items.filter(x => picked.has(x.id)).length} of ${items.length} selected` : `${on} of ${items.length} on`, open, tools,
-      body: `<div class="org-body">${rows.length ? `<div class="trip-set-items org-items">${rows.map(x => prepRowHtml(x, tick)).join('')}</div>` : '<p class="cal-none org-all-on">Everything here is on this trip.</p>'}</div>` });
+      body: `<div class="org-body"><div class="trip-set-items org-items">${items.map(x => prepRowHtml(x, tick)).join('')}</div></div>` });
   }
   if (!all.length) html += '<p class="cal-none">No jobs yet. Tap + to add one.</p>'; else if (sq && !shown.length) html += '<p class="cal-none">No jobs match.</p>';
   html += `<button type="button" class="text-link" data-master-list="trip">Before each trip, for all trips (${prepListFor(appData, t.event.kind).prep.length})</button>`;
@@ -792,6 +796,7 @@ function handleTripsClick(event) {
   if (mi && t) { const it = appData.packItems.find(i => i.id === mi.dataset.tripMasterItem); if (it) openPackItemDialog(it, null, renderView, null, null, { eventId: t.event.id, start: t.start }); return true; }
   // Organize: subgroups fold, row menus, tick boxes and their bar, moves (her design 2026-12-21 4:43 PM).
   const om = el('[data-org-menu]'); if (om) { tripScreen.orgMenu = tripScreen.orgMenu === om.dataset.orgMenu ? '' : om.dataset.orgMenu; renderView(); return true; }
+  const eye = el('[data-trip-hide-done]'); if (eye) { const k = eye.dataset.tripHideDone; appStorage.write(DONE_HIDE_KEYS[k], doneHidden(k) ? null : tripScreen.key); renderView(); return true; }
   const here = el('[data-org-pickhere]'); if (here) { const k = here.dataset.orgPickhere; if (tripScreen.orgSelect) { tripScreen.pickSecs?.add(k); tripScreen.orgMenu = ''; renderView(); } else setTripPicking(true, k); return true; }
   const opa = el('[data-org-pickall]'); if (opa) { opa.dataset.orgPickall.split(' ').filter(Boolean).forEach(id => opa.dataset.on ? tripScreen.picked.add(id) : tripScreen.picked.delete(id)); renderView(); return true; }
   const oa = el('[data-org-act]');
@@ -842,10 +847,8 @@ function handleTripsClick(event) {
     case 'bag-edit': if (t) openBagFilter(t); break;
     case 'org-sections': openPackSectionsList(renderView); break;
     case 'org-clear': Object.assign(orgView, ORG_FILTER_DEFAULTS); renderView(); break;
-    case 'org-hide': appStorage.write(ORG_HIDE_KEY, !appStorage.read(ORG_HIDE_KEY, false)); renderView(); break;
     case 'type-list': openMasterPackList(renderView, packList(t.event, t.start)?.typeId || null); break;
     case 'org-select': setTripPicking(!tripScreen.orgSelect); break;
-    case 'job-hide': appStorage.write(JOB_HIDE_KEY, !appStorage.read(JOB_HIDE_KEY, false)); renderView(); break;
     case 'job-bulk-edit': if (t) openPrepBulkEdit(t.event.id, [...tripScreen.picked], renderView); break;
     case 'job-bulk-delete': if (t) { const ids = [...tripScreen.picked], one = tripJobs(t).find(x => x.id === ids[0]);
       if (deletePrepJobs(t.event.id, ids)) { tripScreen.picked.clear(); renderView(); showUndoToast(ids.length === 1 ? `${one.name} removed from every trip` : `${ids.length} jobs removed from every trip`); } } break;

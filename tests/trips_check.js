@@ -187,8 +187,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       ok([a, b, d].join() === 'mixed,true,false' && await p.locator('.trip-sel-bar').count() === 0, `${tag}: a section's circle: some, then a tap picks all, another clears (${[a, b, d]})`); await p.check('[data-org-pick=iX]'); await p.check('[data-org-pick=iY]'); await p.waitForTimeout(80); }
     await p.screenshot({ path: `${shots}/${tag}-o19-4c-bulk.png` });
     ok(await p.locator('.trip-sel-bar').boundingBox().then(b => b.width <= 344) && !(await p.locator('.org-item').allInnerTexts()).join().includes('On this trip'), `${tag}: the bar fits, and no row says On this trip (S118)`);
-    ok(await p.locator('.trip-title-row .pick-toggle').getAttribute('aria-pressed') === 'true', `${tag}: the round button stays by the title, on`);
-    await p.goBack(); await p.waitForTimeout(150); ok(await p.locator('#tripPop').count() === 1 && await p.locator('[data-org-pick]').count() === 0 && await p.locator('.pick-toggle').getAttribute('aria-pressed') === 'false', `${tag}: Back ends picking first, the pop-up stays`);
+    ok(await p.locator('.trip-title-row .pick-toggle').innerText() === 'Done', `${tag}: Select became Done in the same spot (S120)`);
+    await p.goBack(); await p.waitForTimeout(150); ok(await p.locator('#tripPop').count() === 1 && await p.locator('[data-org-pick]').count() === 0 && await p.locator('.pick-toggle').innerText() === 'Select', `${tag}: Back ends picking first, the pop-up stays`);
     await p.click('.trip-title-row [data-trip-action=org-select]'); await p.waitForTimeout(120);
     await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
     ok(await p.locator('[data-trip-has]').count() > 0, `${tag}: tapping it again brings the switches back`);

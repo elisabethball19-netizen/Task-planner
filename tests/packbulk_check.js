@@ -28,11 +28,11 @@ const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
     await p.evaluate(() => openMasterPackList()); await p.waitForTimeout(150);
     const top = () => p.locator('.form-dialog').last();
     // S118: the round button turns green; Back ends picking before it closes the list
-    { const tg = () => top().locator('.group-pick-add').getAttribute('aria-pressed'); await top().locator('.group-pick-add').click(); await p.waitForTimeout(80); const a = await tg(); await p.goBack(); await p.waitForTimeout(120); const b = await p.locator('.form-dialog').count() && await tg(); await top().locator('.group-pick-add').click(); await p.waitForTimeout(80); await top().locator('.group-pick-add').click(); await p.waitForTimeout(120);
-      ok(a === 'true' && b === 'false' && await tg() === 'false' && await p.locator('.form-dialog').count() === 1, `${T}: the button toggles, and Back ends picking first (${a}, ${b})`);
+    { const tg = () => top().locator('.group-pick-add').innerText(); await top().locator('.group-pick-add').click(); await p.waitForTimeout(80); const a = await tg(); await p.goBack(); await p.waitForTimeout(120); const b = await p.locator('.form-dialog').count() && await tg(); await top().locator('.group-pick-add').click(); await p.waitForTimeout(80); await top().locator('.group-pick-add').click(); await p.waitForTimeout(120);
+      ok(a === 'Done' && b === 'Select' && await tg() === 'Select' && await p.locator('.form-dialog').count() === 1, `${T}: the button toggles, and Back ends picking first (${a}, ${b})`);
       await top().locator('.group-pick-add').click(); await p.waitForTimeout(80); await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(150); ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(() => !history.state?.taskPlannerDialog), `${T}: the X closes it while picking, leaving no extra Back step`); await p.evaluate(() => openMasterPackList()); await p.waitForTimeout(150); }
     ok(await top().locator('.pack-select-line').count() === 0 && await top().locator('[data-pick]').count() === 0, `${T}: no picking until the tick box by the title`);
-    await top().locator('[aria-label="Pick several to edit"]').click(); await p.waitForTimeout(80);
+    await top().locator('[aria-label="Select items"]').click(); await p.waitForTimeout(80);
     ok((await top().locator('.pack-select-line .tl-count').innerText()) === 'Pick items to change many at once' && await top().locator('.pack-sel-bar').count() === 0, `${T}: a select line, no bar until something is ticked`);
     await top().locator('.pack-fold-toggle', { hasText: 'Clothes' }).click(); await p.waitForTimeout(80);
     ok(await top().locator('.pack-sel-row').count() === 40, `${T}: open section rows have tick boxes`);

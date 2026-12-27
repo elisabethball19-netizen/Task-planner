@@ -986,8 +986,8 @@ function openMasterPackList(after = null, showKind = null) {
     if (onlyResults && body.querySelector('[data-master-results]')) body.querySelector('[data-master-results]').innerHTML = results;
     else body.innerHTML = top + (appData.packItems.length ? searchLine('master-search', find, 'Search items') : '') + `<div data-master-results>${results}</div>`;
     body.querySelector('.pack-sel-bar')?.remove();
-    if (!selBtn) { selBtn = document.createElement('button'); selBtn.type = 'button'; selBtn.className = 'iconbtn group-pick-add'; selBtn.onclick = () => setSelecting(!selecting); body.closest('.form-dialog-panel').append(selBtn); }
-    selBtn.hidden = !appData.packItems.length; selBtn.title = selecting ? 'Stop selecting' : 'Pick several to edit'; selBtn.setAttribute('aria-label', selBtn.title); selBtn.setAttribute('aria-pressed', String(selecting)); selBtn.innerHTML = icon(selecting ? 'pickOn' : 'pick');
+    if (!selBtn) { selBtn = document.createElement('button'); selBtn.type = 'button'; selBtn.onclick = () => setSelecting(!selecting); body.closest('.form-dialog-panel').append(selBtn); }
+    selBtn.hidden = !appData.packItems.length; selBtn.className = `group-pick-add pick-toggle${selecting ? ' on' : ''}`; selBtn.setAttribute('aria-label', pickWordLabel(selecting)); selBtn.innerHTML = pickWordHtml(selecting);
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
     if (picked.size) {
       const b = (action, ic, text) => `<button type="button" class="sel-action" data-sel="${action}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${text}</span></button>`;

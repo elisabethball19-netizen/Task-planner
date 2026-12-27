@@ -36,7 +36,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const list = (id = 't', s = '2026-12-18') => p.evaluate(([id, s]) => packList(appData.events.find(e => e.id === id), s), [id, s]), say = async () => await bar.count() ? (await bar.innerText()).replace(/\s+/g, ' ').trim() : '';
     const rest = await p.evaluate(() => JSON.stringify([appData.tripTypes, appData.events.slice(1)]));
 
-    // The list, the note and the eye
+    // The list and the note
     ok((await p.locator('.view-page-title').last().innerText()) === 'Master list' && (await p.locator('[data-organize-tip]').innerText()).includes('Select which items you want to see in your Idaho packing list.'), `${tag}: the note uses her words`);
     ok((await p.locator('.org-card .pack-fold-count').innerText()).trim() === '4 of 7 on', `${tag}: a closed section counts what is on the trip`);
     ok(await say() === '', `${tag}: old differences don't bring up the bar by themselves`);
@@ -45,11 +45,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('[data-organize-tip] .tip-x'); await wait(); ok(await p.locator('.trip-title-row .tip-restore').isVisible(), `${tag}: closing the note leaves the i by the title`);
     await p.click('.trip-title-row .tip-restore'); await wait(); ok(await p.locator('[data-organize-tip]').isVisible(), `${tag}: and the i brings it back`);
     const names = () => p.locator('.org-item .trip-set-name span').allInnerTexts().then(a => a.join()), order = await names();
-    await p.click('[data-trip-action=org-hide]'); await wait(); ok(await names() === 'Chairs,Kayak,Sun shade' && await p.locator('.org-card .trip-sec-all').count() === 0, `${tag}: the eye hides what is on the trip (${await names()})`);
-    await p.fill('[data-action-input=trip-org-search]', 'tent'); await wait(); ok(await names() === 'Big tent', `${tag}: a search still finds a hidden item`); await p.fill('[data-action-input=trip-org-search]', ''); await wait();
-    await p.reload(); await wait(300); await p.evaluate(() => { openTripPage('t', '2026-12-18', { tab: 'organize' }); }); await wait(); await p.click('[data-trip-setfold=pack-gear]'); await wait();
-    ok(await names() === 'Chairs,Kayak,Sun shade' && await p.locator('[data-trip-action=org-hide]').getAttribute('aria-pressed') === 'true', `${tag}: the eye is remembered after a reload`);
-    await p.click('[data-trip-action=org-hide]'); await wait(); ok(await names() === order, `${tag}: and shows them again`);
+    // S120: no eye here any more (her marked picture 2026-12-27); a phone that had it on sees every item again
+    await p.evaluate(() => appStorage.write('ui:orgHideOn', true)); await p.reload(); await wait(300); await p.evaluate(() => { openTripPage('t', '2026-12-18', { tab: 'organize' }); }); await wait(); await p.click('[data-trip-setfold=pack-gear]'); await wait();
+    ok(await names() === order && await p.locator('#tripPop .trip-title-row [aria-label^="Hide "]').count() === 0, `${tag}: no eye, and nothing stays hidden (${await names()})`);
 
     // S114: picking several. The tick box on the open section picks only there; picks stay through a search, a filter and other sections
     { const title = () => p.locator('#tripPop .view-page-title').innerText(), pick = id => p.locator(`[data-org-pick="${id}"]`), picks = () => p.evaluate(() => [...tripScreen.picked].sort().join());
@@ -66,7 +64,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       ok(await p.evaluate(() => document.querySelector('.trip-pop-body').lastElementChild.previousElementSibling.getBoundingClientRect().bottom <= document.querySelector('.trip-sel-bar').getBoundingClientRect().top), `${tag}: the bar never covers the end of the list`);
       await p.click('.trip-sel-bar [data-trip-action=org-bulk-kinds]'); await wait(200); ok((await q().innerText()).includes('3 items'), `${tag}: the bar changes all three, also from closed sections`); await p.goBack(); await wait();
       await p.click('[data-trip-action=org-sections]'); await wait(200); ok(await q().getAttribute('aria-label') === 'Edit sections', `${tag}: Edit sections is there while picking`); await p.goBack(); await wait();
-      await p.click('[data-trip-action=org-select]'); await wait(); ok(await picks() === '' && await p.locator('[data-org-pick]').count() === 0 && await title() === 'Master list', `${tag}: the X ends it`);
+      await p.click('[data-trip-action=org-select]'); await wait(); ok(await picks() === '' && await p.locator('[data-org-pick]').count() === 0 && await title() === 'Master list', `${tag}: Done ends it`);
       for (const w of [360, 320]) { await p.setViewportSize({ width: w, height: 760 }); await p.evaluate(() => commitChange('x', d => { d.settings.textSize = 'extra'; })); await wait();
         ok(await p.locator('.org-card.open .pack-fold-head').evaluate(h => { const t = h.querySelector('.pack-fold-name'), k = [...h.children].map(c => c.getBoundingClientRect()); return t.getBoundingClientRect().height < 32 && k.every(r => Math.abs(r.top + r.height / 2 - k[0].top - k[0].height / 2) < 2) && k.at(-1).right <= innerWidth - 10; }), `${tag}: name, tick box, switch and arrow on one line at ${w}px with extra large text`); await undo(); }
       await p.setViewportSize({ width: 360, height: 760 }); await undo(); }

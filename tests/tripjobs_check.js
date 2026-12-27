@@ -19,7 +19,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
     const wait = (n = 150) => p.waitForTimeout(n), go = async day => { await p.clock.setFixedTime(new Date(`${day}T10:00:00`)); await p.goto(`${base}/${tag}.html`); await wait(300); };
     await go('2026-12-05');
-    await p.evaluate(() => { commitChange('seed', d => {
+    await p.evaluate(() => { noteBackup({ asked: '2026-12-17' }); commitChange('seed', d => {
       d.tasks = [{ ...makeTask({ name: 'Dishes', kind: 'always', unit: 'day' }), id: 'dish' }]; d.settings.setupDone = true;
       const job = (id, name, daysBefore, minutes = 30, more = {}) => ({ id, name, daysBefore, minutes, ...more });
       d.prepLists = [touch({ id: 'pl', kind: 'trip', keep: [], prep: [job('trash', 'Get a person for the trash', 14), job('mail', 'Hold the mail', 7), job('late', 'Clean the fridge', 1), job('gone', 'Set the lights', 1, 5, { off: true }), job('car', 'Load the car', 0)] })];
@@ -40,6 +40,21 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await on('2026-12-17', '2026-12-06') === 'x1' && !/mail/.test(await on('2026-12-17', '2026-12-17') + await on('2026-12-18', '2026-12-18')), `${tag}: from the next day it's off that day everywhere, also when the day comes and after`);
     await undo(); ok(!(await tick('mail').isChecked()) && /mail,x1/.test(await on('2026-12-17', '2026-12-17')), `${tag}: Undo brings it back in both places`); await tick('mail').click(); await wait();
     ok(await p.evaluate(() => !appData.events[0].done['prep:mail@2027-12-24'] && !prepItems(appData, appData.events[0], '2027-12-24').some(x => x.done)), `${tag}: next year's trip starts unchecked`);
+
+    const main0 = () => p.locator('#view').innerText();
+    // S119: the eye by the Master list link, on both tabs, only once something is done; a new trip starts with everything showing
+    { const eye = () => p.locator('#view [data-trip-hide-done]'), h = () => p.locator('#view .trip-summary-row').evaluate(e => e.offsetHeight);
+      const h1 = await h(); await eye().click(); await wait(); ok(await eye().getAttribute('aria-label') === 'Show done jobs' && await tick('mail').count() === 0 && await tick('x1').count() === 1, `${tag}: the eye hides done jobs`);
+      await tick('x1').click(); await wait(); ok((await main0()).includes('Everything here is done.'), `${tag}: a section with nothing left says so`); await undo(); await eye().click(); await wait(); ok(await tick('mail').count() === 1, `${tag}: and brings them back`);
+      const d0 = await p.evaluate(() => { const x = appData.events[0].done, k = JSON.stringify(x); commitChange('x', d => { d.events[0].done = {}; }); return k; }); await wait(); ok(await eye().count() === 0 && Math.abs(await h() - h1) <= 1, `${tag}: nothing done, no eye, and the line keeps its height`); await undo();
+      await p.evaluate(() => commitChange('pk', d => { d.packItems = ['Boots', 'Belt', 'Bag'].map((name, i) => touch({ id: `z${i}`, name, sectionId: 'pack-clothes', who: [], daily: false })); d.events[0].packing = { '2026-12-24': { typeId: '', items: d.packItems.map((x, i) => ({ id: `e${i}`, itemId: x.id, name: x.name, count: i ? null : 3, got: 0, gotBy: {} })) } }; touch(d.events[0]); }));
+      await open('pack'); const rows = () => p.locator('#view .trip-row').count(); ok(await rows() === 3 && await eye().count() === 0, `${tag}: Pack: nothing packed, no eye`);
+      await p.locator('#view [data-trip-tick^="e0|"]').click(); await wait(); ok(await eye().count() === 0, `${tag}: 1 of 3 boots isn't packed yet`);
+      await p.locator('#view [data-trip-tick^="e1|"]').click(); await wait(); await eye().click(); await wait(); ok(await rows() === 2 && await p.locator('#view [data-trip-tick^="e1|"]').count() === 0, `${tag}: the eye hides packed items only`);
+      await p.locator('#view [data-trip-tick^="e2|"]').click(); await wait(); ok(await rows() === 1, `${tag}: the next packed item goes too`); await undo(); ok(await rows() === 2, `${tag}: Undo brings it back`);
+      await p.fill('#view [data-action-input=trip-pack-search]', 'belt'); await wait(); ok(await rows() === 1, `${tag}: a search still finds a packed item`); await p.fill('#view [data-action-input=trip-pack-search]', ''); await wait();
+      await p.screenshot({ path: `${shots}/${tag}-s119-pack.png` }); await p.reload(); await wait(300); await open('pack'); ok(await rows() === 2, `${tag}: still hidden after opening the app again`);
+      await p.evaluate(() => openTripPage('t', '2027-12-24', { tab: 'pack' })); await wait(); ok(await p.evaluate(() => !doneHidden('pack')), `${tag}: another trip starts with everything showing`); await open(); }
 
     // The day it is due: gone from Today and the Today app; ticking on Today checks it on Trip prep and back
     await go('2026-12-17'); await p.evaluate(() => showView('today')); await wait();
@@ -66,7 +81,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await title() === 'Master list' && await pop('[data-trip-prep-on]').count() === 0 && await pop('.pack-fold-count').allInnerTexts().then(x => x.join()) === '1 of 1 on,2 of 2 on,1 of 2 on,1 of 1 on', `${tag}: the pop-up lists every job, sections closed`);
     await p.click('#tripPop [data-trip-setfold=before]'); await wait(); await pop('[data-trip-prep-on=gone]').click(); await wait();
     ok(!(await here('gone')).hidden && (await master('gone')).off, `${tag}: a switch is for this trip only`);
-    await p.click('[data-trip-action=job-hide]'); await wait(); ok(await pop('.org-item').count() === 0 && (await pop('.org-body').innerText()).includes('Everything here'), `${tag}: the eye hides what's on the trip`); await p.click('[data-trip-action=job-hide]'); await wait();
+    ok(await p.locator('#tripPop .trip-title-row [aria-label^="Hide "]').count() === 0, `${tag}: no eye on the Master list (S120)`);
     await p.fill('#tripPop [data-action-input=trip-org-search]', 'mail'); await wait(); ok(await pop('.org-item').count() === 1 && (await pop('.org-item').innerText()).includes('Hold the mail'), `${tag}: search finds a job`); await p.fill('#tripPop [data-action-input=trip-org-search]', ''); await wait();
     await p.click('[data-org-pickhere=before]'); await wait(); await pop('[data-org-pick=late]').check(); await wait(); await p.click('#tripPop [data-trip-setfold=week]'); await wait(); ok(await pop('[data-trip-prep-on]').count() === 2, `${tag}: picking starts in one section only`);
     await p.click('[data-org-pickhere=week]'); await wait(); await pop('[data-org-pick=mail]').check(); await pop('[data-org-pick=x1]').check(); await wait(); ok(await title() === '3 selected', `${tag}: picks from two sections`);

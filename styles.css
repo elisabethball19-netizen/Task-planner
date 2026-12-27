@@ -265,7 +265,9 @@ input.preference-switch:checked::after{left:17px}
 .done-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12.5l4.2 4.2 8.8-9.4' fill='none' stroke='%23444' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .pick-check{-webkit-appearance:none;appearance:none;flex:0 0 20px;width:20px;height:20px;margin:1px;box-sizing:border-box;border:2px solid #444;border-radius:50%;background:#fff no-repeat center/20px 20px;cursor:pointer}   /* picking several: round; square boxes mean done (her yes 2026-12-27 1:40 PM, S115; the same in Meal Rotation) */
 .pick-check:checked{border-color:#3f7a5c;background-color:#3f7a5c;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.7 3.7 7.3-7.9' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-.pick-toggle[aria-pressed=true]{background:none}
+.pick-toggle{order:1;flex:none;display:flex;align-items:center;justify-content:flex-end;min-width:64px;height:44px;margin-right:-2px;padding:0;border:0;background:none;font:inherit}
+.pick-toggle span{padding:6px 0 6px 12px;font-size:calc(16px * var(--text-factor,1));font-weight:650;color:#2f6a4c;white-space:nowrap}
+.pick-toggle.on span{padding:6px 12px;border-radius:999px;background:#3f7a5c;color:#fff}
 .pick-check:focus-visible{outline:2px solid var(--sage-active);outline-offset:2px}
 .done-check:focus-visible{outline:2px solid var(--sage-active);outline-offset:2px}
 .plan-task-line>.done-check{margin-right:6px}
@@ -737,6 +739,7 @@ body.trip-pop-open .quick-add-fab,body.trip-pop-open.has-timer .quick-add-fab{z-
 body.trip-pop-open .type-bar,body.trip-pop-open.has-timer .type-bar{z-index:12910;left:max(20px,calc((100vw - 600px)/2 + 10px));bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:calc(min(100vw,620px) - 98px)}
 body.trip-pop-open .trip-sel-bar{bottom:calc(80px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 32px)}
 body.has-type-bar .trip-pop-body{padding-bottom:132px}
+.trip-hide-done{flex:none;margin:-10px -12px -10px auto}   /* its 44px tap area doesn't make the line taller, so nothing jumps when it appears */
 .trip-summary{margin:4px 0 2px;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
 .trip-rows{padding:0 0 4px 8px}
 .trip-row{cursor:pointer;gap:12px}   /* room between the box and the name, so a hold lands on one of them (S105) */
@@ -785,6 +788,8 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
    (styles.css), without the radio circles (her ask 2026-12-21); headings and rows as Meal Rotation v905 .bulk-group-section-head / .group-edit-pick. */
 .group-pick-add{position:absolute;top:12px;right:12px;width:44px;height:44px;color:#333}
 .form-dialog-panel:has(.group-pick-add)>.form-dialog-title{padding-right:44px}
+.group-pick-add.pick-toggle{right:20px;width:auto;margin:0}
+.form-dialog-panel:has(.pick-toggle)>.form-dialog-title{padding-right:calc(72px * var(--text-factor,1))}
 .form-dialog-panel:has(.group-pick-add)>.form-dialog-body{flex:1 1 auto}
 .group-pick-kind{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:6px 2px;margin:0;border:0;border-bottom:1px solid #e5e8eb;background:transparent;font:inherit;font-size:calc(13px * var(--text-factor,1));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:inherit;text-align:left;cursor:pointer}
 .group-pick-kind svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
