@@ -39,7 +39,7 @@ function openPrintWeek() {
     build: body => {
       body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="Week">${radio('printWeek', 0, '<span>This week</span>', true)}${radio('printWeek', 1, '<span>Next week</span>', false)}</div>
         <p class="field-label print-label">Layout</p><div class="choice-list" role="radiogroup" aria-label="Layout">${PRINT_LAYOUTS.map(([id, name, text]) => radio('printLayout', id, `<span>${name}<small>${text}</small></span><svg class="print-layout-icon" viewBox="0 0 24 24" aria-hidden="true">${PRINT_ICONS[id]}</svg>`, id === layout)).join('')}</div>
-        <div class="print-switches">${sw('daily', 'Daily tasks')}${hasMeals ? sw('meals', 'Meals from Meal Rotation') : ''}</div>`;
+        <div class="print-switches">${sw('daily', 'Daily tasks')}${hasMeals ? sw('meals', 'Meals from Smorgas Board') : ''}</div>`;
     },
     onSave: () => {
       const pick = name => dialog.panel.querySelector(`input[name=${name}]:checked`).value, on = key => dialog.panel.querySelector(`[data-print=${key}]`)?.checked;

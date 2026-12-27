@@ -27,7 +27,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     let s = await st();
     ok(s.trip === 'Beef jerky,Trail mix' && s.kind === 'Beef jerky,Trail mix' && s.sec === 's-food', `${T}: on open, new and existing food go on the Idaho trip and into Road trip (${JSON.stringify(s)})`);
     ok(s.master === 'Beef jerky,Granola bars,Trail mix', `${T}: one master item per name; null trip = master list only; past and unknown trips skipped (${s.master})`);
-    ok(s.taken === 'a1,a2,a3,a4,a5' && (await p.locator('.undo-toast').innerText()).includes('from Meal Rotation'), `${T}: each id is taken once, with a toast`);
+    ok(s.taken === 'a1,a2,a3,a4,a5' && (await p.locator('.undo-toast').innerText()).includes('from Smorgas Board'), `${T}: each id is taken once, with a toast`);
     await p.evaluate(() => commitChange('off', d => { const e = d.events.find(x => x.id === 'tI'); e.packing['2026-12-21'].items = e.packing['2026-12-21'].items.filter(x => appData.packItems.find(i => i.id === x.itemId)?.name !== 'Trail mix'); touch(e); }));
     await p.reload(); await p.waitForTimeout(250);
     ok((await st()).trip === 'Beef jerky', `${T}: something she takes off doesn't come back`);

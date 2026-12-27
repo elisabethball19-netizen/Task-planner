@@ -114,10 +114,10 @@ const dismiss = async p => { const b = p.locator('.app-message button'); if (awa
     const now = await stored(p);
     await p.click('#settings'); await p.click('summary:has-text("Backups")');
     for (const [label, text, msg] of [
-      ['Meal Rotation backup', JSON.stringify({ version: 2, cats: ['Pasta'], meals: [] }), 'This is a Meal Rotation backup. Restore it in Meal Rotation.'],
-      ['not JSON', 'hello', 'This file is not a Task Planner backup.'],
-      ['other JSON', JSON.stringify({ hello: 1 }), 'This file is not a Task Planner backup.'],
-      ['newer version', JSON.stringify({ app: 'task-planner', version: 99, data: { version: 99, groups: [], tasks: [], supplies: [], settings: {} } }), 'This backup comes from a newer version of Task Planner. Update the app first.'],
+      ['Meal Rotation backup', JSON.stringify({ version: 2, cats: ['Pasta'], meals: [] }), 'This is a Smorgas Board backup. Restore it in Smorgas Board.'],
+      ['not JSON', 'hello', 'This file is not a Smorgas Chored backup.'],
+      ['other JSON', JSON.stringify({ hello: 1 }), 'This file is not a Smorgas Chored backup.'],
+      ['newer version', JSON.stringify({ app: 'task-planner', version: 99, data: { version: 99, groups: [], tasks: [], supplies: [], settings: {} } }), 'This backup comes from a newer version of Smorgas Chored. Update the app first.'],
       ['broken records', JSON.stringify({ app: 'task-planner', version: 1, data: { version: 1, groups: [{ name: 'x' }], tasks: [], supplies: [], settings: {} } }), 'A record in groups has no id.']]) {
       await restore(text);
       const shown = (await p.locator('.app-message-text').textContent().catch(() => '')) || '';

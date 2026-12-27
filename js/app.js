@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v203';
+const APP_VERSION = 'v204';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -42,7 +42,7 @@ function displaySettingsHtml() {
   return sub('general', 'General', `<fieldset class="text-size-options"><legend class="text-size-label">Text Size</legend>${[['normal', 'Normal'], ['large', 'Large'], ['extra', 'Extra Large']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="textSize" value="${v}">${t}</label>`).join('')}</fieldset>
       <fieldset class="text-size-options hold-time-options"><legend class="text-size-label">Hold time</legend>${[['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="holdTime" value="${v}">${t}</label>`).join('')}<button type="button" class="hold-try">Hold here to try it</button></fieldset>`)
     + sub('cards', 'Task cards', sw('showMinutes', 'Show minutes') + sw('showLastDone', 'Show last done dates') + sw('showActionLabels', 'Show labels on task actions') + '<p class="field-hint setting-hint">Turn off to show only the icons.</p>')
-    + sub('meal', 'Meal to-dos', sw('showMealTodos', 'Show meal to-dos from Meal Rotation') + '<p class="field-hint setting-hint">Make-ahead reminders from your meal plan, under Meal prep on Today.</p>');
+    + sub('meal', 'Meal to-dos', sw('showMealTodos', 'Show meal to-dos from Smorgas Board') + '<p class="field-hint setting-hint">Make-ahead reminders from your meal plan, under Meal prep on Today.</p>');
 }
 function applyDisplaySettings() {
   document.body.dataset.textSize = displaySetting('textSize');

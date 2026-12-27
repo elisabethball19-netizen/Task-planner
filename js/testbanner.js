@@ -18,7 +18,7 @@ function confirmTestReset() {
     build: body => {
       const p = document.createElement('p'); p.className = 'muted';
       p.textContent = document.body.classList.contains('today-app')
-        ? 'Today shows Task Planner’s test tasks, so this resets both test apps: all test tasks, trips, lists and settings will be deleted. Your real apps are not affected.'
+        ? 'Today shows Smorgas Chored’s test tasks, so this resets both test apps: all test tasks, trips, lists and settings will be deleted. Your real apps are not affected.'
         : 'All test tasks, trips, lists and settings will be deleted. Your real app is not affected.';
       body.append(p);
     },

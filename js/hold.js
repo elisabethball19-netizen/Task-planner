@@ -34,7 +34,7 @@ function holdLine(row) {
   if (kind === 'p') return holdTask(id.split(':')[0]);
   if (kind === 'b') return holdEvent(id);
   if (kind === 'q') { const [eventId, prepId, start] = id.split('|'); return appData.events.find(x => x.id === eventId)?.kind === 'trip' ? () => openTripPrepDialog(eventId, prepId) : holdEvent(eventId, start); }
-  if (kind === 'm') return () => showNote('This one comes from Meal Rotation. Edit it there.');
+  if (kind === 'm') return () => showNote('This one comes from Smorgas Board. Edit it there.');
   return null;
 }
 function holdOrganize(row) {

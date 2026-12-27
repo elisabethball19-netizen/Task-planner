@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v73';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v74';   // keep equal to SHELL_VERSION in today/service-worker.js
 // index.html exactly: the installed meal app's scope is ./index.html, so /meal-rotation/ alone opened inside Today (S31).
 const MEAL_APP_URL = APP_IS_TEST ? 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/index.html';
 // Meal Rotation v861 opens a recipe from ?recipe=<id>&plan=<planId>&date=<YYYY-MM-DD> (as that day's meal or side).
@@ -49,7 +49,7 @@ function mealCard(today) {
   const label = m => `Today’s ${m.plan ? m.plan.toLowerCase() : 'meal'}`;
   const body = meals && meals.length
     ? meals.map((m, i) => `<div class="today-meal">${i === 0 || m.plan !== meals[i - 1].plan ? `<span class="plan-task-group">${escapeHtml(label(m))}</span>` : ''}${link(m.name, 'today-meal-name', m, m.id)}${m.sides.map(s => `<span class="today-side">– ${link(s.name, 'today-side-name', m, s.id)}</span>`).join('')}</div>`).join('')
-    : `<p class="day-empty">${meals ? 'No meal planned' : link('Open Meal Rotation to see today’s meal', 'today-meal-open')}</p>`;
+    : `<p class="day-empty">${meals ? 'No meal planned' : link('Open Smorgas Board to see today’s meal', 'today-meal-open')}</p>`;
   return `<section class="day-card today-card today-meal-card day-${weekday}" aria-label="Today’s meal">${head}<div class="today-meals">${body}</div></section>`;
 }
 
@@ -66,8 +66,8 @@ function todoCard(today) {
 
 function links() {
   return `<nav class="today-links" aria-label="Apps">
-    <a class="today-link" href="${TASK_APP_URL}"><img src="../icons/${APP_IS_TEST ? 'test-' : ''}icon-192.png" alt="" width="28" height="28"><span>Task Planner</span></a>
-    <a class="today-link" href="${MEAL_APP_URL}"><img src="./icons/meal-icon-192.png" alt="" width="28" height="28"><span>Meal Rotation</span></a></nav>`;
+    <a class="today-link" href="${TASK_APP_URL}" aria-label="Smorgas Chored"><img src="../icons/${APP_IS_TEST ? 'test-' : ''}icon-192.png" alt="" width="28" height="28"><span>Chored</span></a>
+    <a class="today-link" href="${MEAL_APP_URL}" aria-label="Smorgas Board"><img src="./icons/meal-icon-192.png" alt="" width="28" height="28"><span>Board</span></a></nav>`;
 }
 
 /* The + (her ask 2026-12-21: 'a simple, one-time, just today task'): Task Planner's Quick add cut down to a name and

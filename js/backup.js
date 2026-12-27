@@ -55,10 +55,10 @@ function maybeRemindBackup() {
 // Returns the data document from a backup file's text, or throws an Error with a plain message.
 function readBackupText(text) {
   let parsed;
-  try { parsed = JSON.parse(text); } catch (_) { throw Error('This file is not a Task Planner backup.'); }
-  if (parsed && typeof parsed === 'object' && (Array.isArray(parsed.meals) || Array.isArray(parsed.cats))) throw Error('This is a Meal Rotation backup. Restore it in Meal Rotation.');
-  if (!parsed || parsed.app !== BACKUP_APP || !parsed.data) throw Error('This file is not a Task Planner backup.');
-  if (!Number.isInteger(parsed.version) || parsed.version > DATA_VERSION) throw Error('This backup comes from a newer version of Task Planner. Update the app first.');
+  try { parsed = JSON.parse(text); } catch (_) { throw Error('This file is not a Smorgas Chored backup.'); }
+  if (parsed && typeof parsed === 'object' && (Array.isArray(parsed.meals) || Array.isArray(parsed.cats))) throw Error('This is a Smorgas Board backup. Restore it in Smorgas Board.');
+  if (!parsed || parsed.app !== BACKUP_APP || !parsed.data) throw Error('This file is not a Smorgas Chored backup.');
+  if (!Number.isInteger(parsed.version) || parsed.version > DATA_VERSION) throw Error('This backup comes from a newer version of Smorgas Chored. Update the app first.');
   const data = normalizeData(parsed.data);
   validateData(data);
   return data;

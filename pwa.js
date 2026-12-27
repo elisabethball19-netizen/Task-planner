@@ -4,7 +4,7 @@
   if (!['http:', 'https:'].includes(location.protocol)) return;
   const register = () => {
     navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
-      .catch(error => console.warn('Task Planner offline setup could not finish:', error));
+      .catch(error => console.warn('Smorgas Chored offline setup could not finish:', error));
   };
   if (document.readyState === 'complete') register();
   else window.addEventListener('load', register, { once: true });

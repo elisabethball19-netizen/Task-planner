@@ -167,7 +167,7 @@ function renderRestock(main) {
   // "Reset all" is a button beside the To buy heading, like Busy week / Light week (her v21 look, 2026-12-18).
   const allBought = low.length ? '<button type="button" class="week-nudge restock-all" data-action="all-bought">Reset all</button>' : '';
   // The second sentence only when Meal Rotation is in use on this phone (it writes its own hand-off).
-  const tip = `<p class="field-hint" data-restock-tip>Tap a supply to link the task that uses it, and Today asks before it runs out.${readMealHandoff() ? ' What’s on To buy also shows on Meal Rotation’s Shopping List; ticking it in either app ticks it in both.' : ''}</p>`;
+  const tip = `<p class="field-hint" data-restock-tip>Tap a supply to link the task that uses it, and Today asks before it runs out.${readMealHandoff() ? ' What’s on To buy also shows on Smorgas Board’s Shopping List; ticking it in either app ticks it in both.' : ''}</p>`;
   main._tips = null;
   main.innerHTML = head + tip + `<div class="restock-head"><p class="days-group-label restock-label">To buy</p>${allBought}</div><div class="restock-list">${toBuy}</div>
     <p class="days-group-label restock-label">All supplies</p><div class="supply-list">${all}</div>`;

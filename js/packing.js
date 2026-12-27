@@ -340,7 +340,7 @@ function takeMealTripFood() {
     return ev && at > 0 && occursOn(ev, start) && addDays(start, spanDays(ev)) >= today ? { ...a, eventId, start, ev } : null; }).filter(Boolean);
   if (!live.length) return 0;
   let n = 0; const trips = new Set();
-  const ok = commitChange('Trip food from Meal Rotation', d => {
+  const ok = commitChange('Trip food from Smorgas Board', d => {
     ensurePackSetup(d);
     let sec = (d.packSections || []).find(x => /food|snack/i.test(x.name || ''))?.id;
     if (!sec) { const made = touch({ id: newId(), name: 'Food & snacks' }); d.packSections.push(made); sec = made.id; }
@@ -352,7 +352,7 @@ function takeMealTripFood() {
       tagTripKind(d, list, [id]); packAfter(d, event, a.start, list); touch(event);
     }
   });
-  if (ok && n) showUndoToast(`${n === 1 ? '1 item' : `${n} items`} from Meal Rotation added to ${[...trips].join(' and ')}`);
+  if (ok && n) showUndoToast(`${n === 1 ? '1 item' : `${n} items`} from Smorgas Board added to ${[...trips].join(' and ')}`);
   return n;
 }
 // A deleted master item comes off every trip that isn't over (past trips keep their list as it was).

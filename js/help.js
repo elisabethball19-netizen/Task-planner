@@ -25,7 +25,7 @@ const HELP_PAGES = [
     ['Hide done tasks', 'Tap the eye to hide what you’ve ticked off. Tap it again to show it.', null, 'show'],
     ['Tasks you didn’t get to', 'A task with a set day or date stays on Today until it’s done. Other tasks get planned again later. If a few pile up, tap Spread these out.'],
     ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or a busy day.'],
-    ['Meal prep', 'To-dos from Meal Rotation show here if you use it on this phone. Tick one here and it’s ticked there too.'],
+    ['Meal prep', 'To-dos from Smorgas Board show here if you use it on this phone. Tick one here and it’s ticked there too.'],
     ['Add a task', 'Tap the + in the bottom corner. Turn on Repeats if you’ll do the task again and again.', null, 'plus'],
     ['The top bar', '', [
       ['undo', 'Undo', 'Take back your last change.'],
@@ -41,7 +41,7 @@ const HELP_PAGES = [
   { id: 'week', label: 'This Week', intro: 'The app plans your week for you. It picks the tasks that are most due and spreads them over the days.', items: [
     ['At the top', '', [
       ['shuffle', 'Re-plan', 'Plan the rest of the week again. Tasks you’ve done stay as they are.'],
-      ['print', 'Print', 'Print this week or next week for a paper planner, or save it as a PDF. Pick a list, a grid or a half page. With Meal Rotation, your meals can be on it too.'],
+      ['print', 'Print', 'Print this week or next week for a paper planner, or save it as a PDF. Pick a list, a grid or a half page. With Smorgas Board, your meals can be on it too.'],
       ['week', 'Plan ahead', 'Open the calendar to add trips, company, busy days and tasks with a date.']]],
     ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose this week only or every week.'],
@@ -80,7 +80,7 @@ const HELP_PAGES = [
     ['Reset all', 'Mark everything as bought and clear To buy.'],
     ['Add a supply', 'Tap the + at the top of the page.', null, 'plus'],
     ['Tap a supply', 'Tap its name to rename or delete it, or to link the task that uses it. Then Today asks you before it runs out.'],
-    ['Shopping in Meal Rotation', 'If you use Meal Rotation on this phone, To buy also shows on its Shopping List. Tick something in either app and it’s ticked in both.']
+    ['Shopping in Smorgas Board', 'If you use Smorgas Board on this phone, To buy also shows on its Shopping List. Tick something in either app and it’s ticked in both.']
   ] },
   { id: 'packing', label: 'Packing', intro: 'This page helps you pack for your next trip.', items: [
     ['Start a list', 'On This Week, tap Plan ahead {week} and add your trip. Under Create packing list, pick the kind of trip, the weather and who’s going. The app fills in the list.'],

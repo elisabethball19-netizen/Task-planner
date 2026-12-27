@@ -24,7 +24,7 @@ const RECORD_LISTS = ['groups', 'tasks', 'supplies', 'events', 'prepLists', 'tod
 function validateData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('The data is not in the expected format.');
   if (!Number.isInteger(data.version) || data.version < 1) throw Error('The data has no version.');
-  if (data.version > DATA_VERSION) throw Error('This data comes from a newer version of Task Planner. Update the app first.');
+  if (data.version > DATA_VERSION) throw Error('This data comes from a newer version of Smorgas Chored. Update the app first.');
   const ids = new Set();
   for (const list of RECORD_LISTS) {
     if (!Array.isArray(data[list])) throw Error(`The data has no ${list} list.`);
@@ -53,7 +53,7 @@ function pinnedToDates(t) {
 // Fills in anything an older document is missing, without changing what is there.
 function normalizeData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('The data is not in the expected format.');
-  if (Number.isInteger(data.version) && data.version > DATA_VERSION) throw Error('This data comes from a newer version of Task Planner. Update the app first.');
+  if (Number.isInteger(data.version) && data.version > DATA_VERSION) throw Error('This data comes from a newer version of Smorgas Chored. Update the app first.');
   const base = emptyData();
   const out = { ...base, ...data };
   for (const list of RECORD_LISTS) if (!Array.isArray(out[list])) out[list] = [];

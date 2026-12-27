@@ -1,51 +1,45 @@
-# Usage: python3 scripts/make_icons.py <meal-rotation clone>/icons icons   (reads Meal Rotation, never writes there)
-#        python3 scripts/make_icons.py <meal-rotation clone>/icons today/icons sun   (Today's icons: a sun instead of the check)
-# Task Planner icons made from Meal Rotation's own icons: keep the ring, frame and cream badge,
-# remove the fork and spoon, draw a check in the same green.
-import sys
-from collections import deque
-from PIL import Image,ImageDraw
-src,out=sys.argv[1],sys.argv[2];glyph=sys.argv[3] if len(sys.argv)>3 else 'check'
-GREEN=(2,68,44,255)
-def cream(p): return p[3]>200 and p[0]>225 and p[1]>215 and p[2]>200 and p[0]-p[2]<40
-def make(name):
-    im=Image.open(f'{src}/{name}').convert('RGBA');W,H=im.size;px=im.load()
-    # cream component connected to a cream pixel near the centre
-    seed=next((x,H//2-40) for x in range(W//2,W) if cream(px[x,H//2-40]))
-    seen={seed};q=deque([seed])
-    while q:
-        x,y=q.popleft()
-        for nx,ny in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
-            if 0<=nx<W and 0<=ny<H and (nx,ny) not in seen and cream(px[nx,ny]):seen.add((nx,ny));q.append((nx,ny))
-    rows={}
-    for x,y in seen: lo,hi=rows.get(y,(x,x));rows[y]=(min(lo,x),max(hi,x))
-    cols={}
-    for x,y in seen: lo,hi=cols.get(x,(y,y));cols[x]=(min(lo,y),max(hi,y))
-    fill=(250,240,230,255)
-    ys=sorted(rows);cy=(ys[0]+ys[-1])/2;xs=sorted(cols);cx=(xs[0]+xs[-1])/2;r=min(ys[-1]-ys[0],xs[-1]-xs[0])/2
-    for y,(lo,hi) in rows.items():
-        for x in range(lo,hi+1):
-            if cols.get(x) and cols[x][0]<=y<=cols[x][1]: px[x,y]=fill
-    # check mark, drawn at 4x and scaled down for smooth edges
-    k=4;layer=Image.new('RGBA',(W*k,H*k),(0,0,0,0));d=ImageDraw.Draw(layer)
-    s=r/120*k;X,Y=cx*k,cy*k
-    if glyph=='sun':
-        # sun: a ring and eight rounded rays, same green and stroke weight as the check
-        import math
-        w=int(22*s);R=30*s;d.ellipse([X-R-w/2,Y-R-w/2,X+R+w/2,Y+R+w/2],outline=GREEN,width=w)
-        for i in range(8):
-            a=math.pi/4*i;p1=(X+math.cos(a)*58*s,Y+math.sin(a)*58*s);p2=(X+math.cos(a)*80*s,Y+math.sin(a)*80*s)
-            d.line([p1,p2],fill=GREEN,width=w)
-            for p in (p1,p2): d.ellipse([p[0]-w/2,p[1]-w/2,p[0]+w/2,p[1]+w/2],fill=GREEN)
-    else:
-        pts=[(X-60*s,Y+4*s),(X-17*s,Y+47*s),(X+62*s,Y-42*s)];w=int(36*s)
-        d.line(pts,fill=GREEN,width=w,joint='curve')
-        for p in (pts[0],pts[2]): d.ellipse([p[0]-w/2,p[1]-w/2,p[0]+w/2,p[1]+w/2],fill=GREEN)
-    im.alpha_composite(layer.resize((W,H),Image.LANCZOS));return im
-for pre in ('','test-'):
-    big=make(pre+'icon-512.png')
-    for sz,name in [(512,'icon-512.png'),(192,'icon-192.png'),(48,'icon-48.png'),(32,'icon-32.png'),(16,'icon-16.png')]:
-        big.resize((sz,sz),Image.LANCZOS).save(f'{out}/{pre}{name}')
-    m=Image.open(f'{src}/{pre}apple-touch-icon.png').convert('RGBA');sz=m.size[0]
-    bg=Image.new('RGBA',(sz,sz),m.getpixel((2,2)));bg.alpha_composite(big.resize((sz,sz),Image.LANCZOS));bg.save(f'{out}/{pre}apple-touch-icon.png')
-    big.resize((48,48),Image.LANCZOS).save(f'{out}/{pre}favicon.ico',sizes=[(16,16),(32,32),(48,48)])
+# Usage: python3 scripts/make_icons.py <out folder> meals|tasks|today
+# The Smorgas icons (her pick 2026-12-27): a goose in a scarf of the seven day colors, with a badge that says which app it is.
+# Writes every size, plus the test- versions with the gold frame. Meal Rotation's icons are made here too:
+#   python3 scripts/make_icons.py <meal-rotation clone>/icons meals
+#   python3 scripts/make_icons.py icons tasks ; python3 scripts/make_icons.py today/icons today
+# Needs playwright and Pillow (only to make the icons, never in the app). Another Chromium: add its path at the end.
+import io,sys
+from PIL import Image
+from playwright.sync_api import sync_playwright
+out,app=sys.argv[1],sys.argv[2]
+GREEN,CREAM,ORANGE,GOLD='#02442c','#faf0e6','#f4a04c','#d09a35'
+DAYS=['#d3e7b4','#fbd583','#dfb9ec','#fcbb98','#aeeeda','#fbaabb','#b9cbf8']
+SYMBOL={
+'meals':f'<g fill="none" stroke="{GREEN}" stroke-linecap="round" stroke-width="8"><path d="M-46-52v34M-33-52v34M-20-52v34"/><path d="M-46-22q0 17 13 17t13-17" fill="{GREEN}"/><path d="M-33 0v50M30 0v50" stroke-width="16"/></g><ellipse cx="30" cy="-27" rx="20" ry="30" fill="{GREEN}"/>',
+'tasks':f'<path d="M-44 2l28 30L44-32" fill="none" stroke="{GREEN}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>',
+'today':f'<g stroke="{GREEN}" stroke-width="13" stroke-linecap="round" fill="none"><circle r="18"/>'+''.join(f'<path d="M0-40v-13" transform="rotate({i*45})"/>' for i in range(8))+'</g>'}
+BODY='M70 238C112 278 180 262 226 262C280 262 294 226 291 170C288 104 300 56 347 56C383 56 400 80 398 106C396 130 372 142 364 162C356 192 374 240 382 284C398 366 332 414 242 414C144 414 74 338 70 238Z'
+stripes=''.join(f'<rect x="250" y="{168+i*9}" width="150" height="10" fill="{c}" transform="rotate(-6 330 200)"/>' for i,c in enumerate(DAYS))
+ART=f'''<rect width="512" height="512" rx="112" fill="{GREEN}"/>
+<g transform="translate(-22 -6) scale(.98)">
+<path d="M212 404v44h26M278 404v44h26" stroke="{ORANGE}" stroke-width="13" stroke-linecap="round" fill="none"/>
+<path d="M394 84Q434 92 450 112Q426 128 388 128Z" fill="{ORANGE}" stroke="{ORANGE}" stroke-width="6" stroke-linejoin="round"/>
+<path d="{BODY}" fill="{CREAM}"/><circle cx="354" cy="94" r="10" fill="{GREEN}"/>
+<clipPath id="neck"><path d="{BODY}"/></clipPath><g clip-path="url(#neck)">{stripes}</g>
+<path d="M294 212q-36 2-58 28l22 16q14-20 40-24z" fill="{DAYS[5]}"/><path d="M292 218q-18 22-14 52l26-2q-4-22 8-40z" fill="{DAYS[1]}"/>
+<path d="M128 300C160 352 232 362 276 312" fill="none" stroke="#dccdbb" stroke-width="11" stroke-linecap="round"/></g>
+<circle cx="388" cy="388" r="92" fill="{GREEN}"/><circle cx="388" cy="388" r="79" fill="{CREAM}"/><g transform="translate(388 389) scale(.95)">{SYMBOL[app]}</g>'''
+def svg(test,size,square):
+    # same outer size as the first icons (a thin clear edge); test: a gold frame around it
+    inner=f'<rect width="512" height="512" rx="128" fill="{GOLD}"/><svg x="46" y="46" width="420" height="420" viewBox="0 0 512 512">{ART}</svg>' if test else ART
+    back=f'<rect width="512" height="512" fill="{GOLD if test else GREEN}"/>' if square else ''
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 512 512">{back}<svg x="18" y="18" width="476" height="476" viewBox="0 0 512 512">{inner}</svg></svg>'
+with sync_playwright() as p:
+    browser=p.chromium.launch(**({"executable_path":sys.argv[3]} if len(sys.argv)>3 else {}));page=browser.new_page()
+    def draw(test,size,square=False):
+        k=max(1,-(-512//size));page.set_viewport_size({'width':size*k,'height':size*k})
+        page.set_content('<style>body{margin:0}svg{display:block}</style>'+svg(test,size*k,square))
+        im=Image.open(io.BytesIO(page.screenshot(omit_background=True))).convert('RGBA')
+        return im.resize((size,size),Image.LANCZOS)
+    for test in (False,True):
+        pre='test-' if test else ''
+        for size in (512,192,48,32,16):draw(test,size).save(f'{out}/{pre}icon-{size}.png')
+        draw(test,180,True).save(f'{out}/{pre}apple-touch-icon.png')
+        draw(test,48).save(f'{out}/{pre}favicon.ico',sizes=[(16,16),(32,32),(48,48)])
+    browser.close()
