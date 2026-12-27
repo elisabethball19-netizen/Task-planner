@@ -455,15 +455,16 @@ body[data-text-size=extra] .library-tab,body[data-text-size=large] .library-tab{
 /* Selection bar above the bottom nav, after Meal Rotation's #recipeBulkToolbar (white, blue-grey top line, soft shadow) */
 /* Selection bar, copied from Meal Rotation's #recipeBulkToolbar (v419-v600): a pale green pill floating above the
    bottom edge, labels under the icons, Close last. The bottom nav steps aside while tasks are ticked, as on Meal Groups. */
-#selectionBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9000;width:calc(100% - 28px);max-width:520px;box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:9px 14px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
+#selectionBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:6px 10px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
 body.has-selection #bottomNav{display:none}
 body.has-selection #view{padding-bottom:96px}
 body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
-/* Picking bars (All tasks, both Master lists, Master packing list): nearly the full width, evenly spread (her picture 2026-12-27 3:00 PM, S122) */
-.sel-action{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:max-content;min-height:52px;padding:4px 2px;border:0;border-radius:14px;background:transparent;color:#2f3b48;font-size:calc(12.5px * var(--text-factor,1));line-height:1.2}
+/* Picking bars (All tasks, both Master lists, Master packing list): the size of Meal Rotation's #recipeBulkToolbar, at the very bottom (her pictures 2026-12-27 4:33 PM, S140) */
+.sel-action{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:min(54px,15vw);min-height:44px;padding:4px clamp(3px,calc(10.4vw / var(--text-factor,1) - 25px),12px);border:0;border-radius:14px;background:transparent;color:#444;font-size:calc(12.5px * var(--text-factor,1));line-height:1.2}
 .sel-action:active{background:#e3efe7}
-.sel-action svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sel-action svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .sel-action span{white-space:nowrap}
+#selectionBar .sel-action{min-width:0;padding:4px min(9px,calc(2.3vw / var(--text-factor,1)))}   /* five of them */
 .tdl-card{margin:0 0 10px;padding:2px 12px 6px;border:1px solid #e2e2e2;border-radius:12px;background:#fff}
 .tdl-head{display:flex;align-items:center;gap:2px;min-height:44px}
 .tdl-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
@@ -748,8 +749,12 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 body.trip-pop-open{overflow:hidden}
 body.trip-pop-open .quick-add-fab,body.trip-pop-open.has-timer .quick-add-fab{z-index:12910;right:max(24px,calc((100vw - 600px)/2 + 14px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 body.trip-pop-open .type-bar,body.trip-pop-open.has-timer .type-bar{z-index:12910;left:max(20px,calc((100vw - 600px)/2 + 10px));bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:calc(min(100vw,620px) - 98px)}
-body.trip-pop-open .trip-sel-bar{bottom:calc(90px + env(safe-area-inset-bottom,0px));width:calc(100% - 48px)}
-body.trip-selecting .trip-pop-body{padding-bottom:calc(92px + 24px * var(--text-factor,1))}   /* the last rows scroll clear of the bar */
+/* While picking, the X row steps aside and the bar sits there; Done, or Back, ends picking (S140) */
+:is(.trip-pop,.form-dialog-panel):has(.pick-toggle.on) .form-dialog-actions{display:none}
+.form-dialog-panel:has(>.pick-toggle.on){padding-bottom:8px}
+body.trip-pop-open .trip-sel-bar{bottom:calc(22px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 44px)}
+body.trip-pop-open:has(.pick-toggle.on) .quick-add-fab{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+body.trip-selecting .trip-pop-body{padding-bottom:calc(76px + 16px * var(--text-factor,1))}   /* the last rows scroll clear of the bar */
 body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .trip-hide-done{flex:none;margin:-10px -12px -10px auto}   /* its 44px tap area doesn't make the line taller, so nothing jumps when it appears */
 .trip-summary{margin:4px 0 2px;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
@@ -825,7 +830,7 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .pack-sel-row>.tl-check{margin-top:5px;flex:none}
 .pack-sel-row .prep-line{padding-left:4px}
 .pack-select-line{margin-top:4px}
-.pack-sel-bar{position:sticky;bottom:12px;z-index:3;width:100%;max-width:520px;margin:18px auto 12px;box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:9px 14px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
+.pack-sel-bar{position:sticky;bottom:2px;z-index:3;width:max-content;max-width:100%;margin:18px auto 2px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:min(6px,1.4vw);padding:6px 12px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
 .pack-bulk-some{color:#777;font-size:calc(13px * var(--text-factor,1))}
 
 /* Organize like Meal Groups (her design 2026-12-21 4:43 PM): category cards, two folding parts, row menus */
@@ -843,7 +848,7 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .org-row>.tl-check{margin:0 12px;align-self:center;flex:none}   /* same width as a switch, so names line up (her note 2026-12-21 6:50 PM) */
 .org-menu{position:absolute;right:-4px;top:2px;width:40px;height:40px;color:#444}
 .org-actions{margin:0;padding:2px 0 0}
-.trip-sel-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9000;margin:0;width:calc(100% - 28px)}
+.trip-sel-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;margin:0;max-width:calc(100% - 24px)}
 body:has(.form-dialog) .trip-sel-bar{visibility:hidden;pointer-events:none}
 .org-sub-name{min-width:0;flex:1;line-height:1.3}
 .org-sub .section-count{flex:none}
