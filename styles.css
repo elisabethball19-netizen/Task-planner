@@ -742,7 +742,8 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .task-day-pill{display:inline-block;padding:0 .4em;border-radius:.6em;color:#2b3340;font-size:calc(12px * var(--text-factor,1));line-height:1.45;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);white-space:nowrap}
 /* Her ask 2026-12-21: a trip item's How many (number + Per day / Per trip side by side), Who is it for in two columns */
 .pack-howmany{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.pack-howmany .field-number{width:72px;flex:0 0 72px}
+.pack-howmany .field-number,.pack-count .field-number{width:48px;flex:0 0 48px;padding:8px 4px;text-align:center;appearance:textfield;-moz-appearance:textfield}   /* two digits (her picture 2026-12-27 11:49 AM) */
+.pack-howmany .field-number::-webkit-inner-spin-button,.pack-count .field-number::-webkit-inner-spin-button{display:none}
 .pack-howmany .radio-option{min-height:44px}
 .pack-who-cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:start}
 .pack-who-col{display:flex;flex-direction:column;min-width:0}
