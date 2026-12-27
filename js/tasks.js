@@ -25,7 +25,8 @@
    tags (her ask 2026-12-22: groups became tags, for filtering and search only, never shown on rows): [ids in data.groups],
    repeats (false = a one-time task: no rhythm, days or months; was the group's weekly switch),
    groupId (the group it was in before tags: kept, unused, so older versions and backups still read it).
-   Tag shape (stored in data.groups, the old group list): { id, name, weekly (old group switch, unused since tags), changedAt }
+   Tag shape (stored in data.groups, the old group list): { id, name, weekly (old group switch, unused since tags),
+     together (true = its tasks are planned on the same day where possible; missing = off), changedAt }
    A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
    part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */
 const UNITS = ['day', 'week', 'month', 'year'];
@@ -78,6 +79,9 @@ function taskTags(data, task) { return (task.tags || []).map(id => data.groups.f
 function showsWho(data) { return data.settings?.showWho !== false; }
 function taskHelper(data, task) { const p = showsWho(data) && task?.who && (data.people || []).find(x => x.id === task.who); return p && !p.me ? p : null; }
 function helperName(data, task) { return taskHelper(data, task)?.name || ''; }
+// Which bunch a task is planned with (its first tag with Plan together on), kept apart per person: someone else doing a
+// task upstairs saves her no trip. null = planned by itself.
+function togetherKey(data, task) { const tag = taskTags(data, task).find(g => g.together); return tag ? `${tag.id}:${taskHelper(data, task)?.id || ''}` : null; }
 function tagKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
 // Tag names to ids, making a tag for each new name (inside a commitChange draft).
 function tagIdsFor(draft, names) {

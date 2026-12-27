@@ -93,7 +93,8 @@ const randomWeek = ({ seed, steps }) => {
     if (k === 'interval') { const [e, u] = P([[2, 'day'], [3, 'day'], [1, 'week'], [2, 'week'], [1, 'month']]); o.every = e; o.unit = u; o.startDate = addDays(T(), I(20) - 12); if (C(.4)) o.noTrips = true; if (C(.2)) o.until = addDays(o.startDate, I(40)); }
     return makeTask(o); };
   let n = 0; appData.people = [touch({ id: 'px', name: 'Robin' })]; appData.settings.setupDone = true;
-  for (let i = 0; i < 6 + I(14); i++) { const t = mkTask(n++); if (t.kind === 'turn' && isRepeating(t) && C(.35) && appData.tasks.length) t.link = { taskId: P(appData.tasks).id, roughly: C(.4), days: I(3), before: C(.4) }; appData.tasks.push(t); }
+  appData.groups = [touch({ id: 'up', name: 'Upstairs', weekly: true, together: true })];   // S132: some are planned together
+  for (let i = 0; i < 6 + I(14); i++) { const t = mkTask(n++); if (t.kind === 'turn' && isRepeating(t) && C(.35) && appData.tasks.length) t.link = { taskId: P(appData.tasks).id, roughly: C(.4), days: I(3), before: C(.4) }; if (C(.35)) t.tags = ['up']; appData.tasks.push(t); }
   if (C(.4)) appData.settings.weekStartDay = I(7);
   const ev = (kind) => { const date = addDays(T(), I(9) - 1); return touch({ id: newId(), kind, name: kind, date, endDate: kind === 'busy' ? null : addDays(date, I(4)), repeat: 'none', repeatUntil: null, busy: kind === 'busy' ? P([60, 180, 'day']) : null, guests: null, extraPrep: [], done: {} }); };
   const key = e => e.taskId + ':' + (e.partId || ''), show = () => (appData.week?.entries || []).map(e => key(e) + '@' + e.day + (e.done ? 'x' : '') + (e.skipped ? 's' : '') + (e.late ? 'L' : '')).join(' ');
