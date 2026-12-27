@@ -431,7 +431,7 @@ function showPocket(minutes) {
         const option = options[index];
         body.innerHTML = `<div class="pocket-option">${option.map(item => {
           // No tag line since tags (2026-12-22): tags are for filtering only.
-          return `<div class="pocket-item"><span class="pocket-name">${escapeHtml(pocketItemName(appData, item))}</span><span class="plan-task-minutes">${item.minutes} min</span></div>`;
+          return `<div class="pocket-item" data-task-id="${item.taskId}"><span class="pocket-name">${escapeHtml(pocketItemName(appData, item))}</span><span class="plan-task-minutes">${item.minutes} min</span></div>`;
         }).join('')}</div>${options.length > 1 ? '<button type="button" class="pocket-next" data-pocket="next">Show me a different task</button>' : ''}`;
       };
       body.addEventListener('click', event => { if (event.target.closest('[data-pocket=next]')) { index = (index + 1) % options.length; draw(); } });

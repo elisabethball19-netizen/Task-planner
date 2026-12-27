@@ -919,8 +919,9 @@ body.trip-selecting .quick-add-fab{display:none}
 /* S87: More options when adding a packing item: headings like Edit item's, the three Weather buttons on one line */
 .cal-dialog [data-new-more] .field-label,.cal-dialog [data-new-row] .field-label{font-size:calc(17px * var(--text-factor,1));color:#242424}
 /* Hold to edit (js/hold.js, S88): no text selection on items, and a light green while held (Meal Rotation's hold look; see-through, for the day colours) */
-.task-row,.tl-row,.tdl-item,.daily-card-row,.plan-task,.days-task,.supply-item,.restock-item,.restock-ask,.tdl-head,.org-item,.org-card>.group-header,.pack-fold-head,.pack-hub-trip,.pack-sel-row,.pack-pick,.pack-prep,.trip-prep,.cal-event,.prep-line,.trip-note,.group-pick-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.task-row,.tl-row,.tdl-item,.daily-card-row,.plan-task,.days-task,.supply-item,.restock-item,.restock-ask,.tdl-head,.tdl-edit-name,.pocket-item,.timer-bar,.trip-title-row,.org-item,.org-card>.group-header,.pack-fold-head,.pack-hub-trip,.pack-sel-row,.pack-pick,.pack-prep,.trip-prep,.cal-event,.prep-line,.trip-note,.group-pick-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .hold-held{background:rgba(63,122,92,.13)!important;border-radius:8px;box-shadow:0 0 0 4px rgba(63,122,92,.13)}
+.timer-bar.hold-held{background:#e4ede8!important}   /* it floats over the page: no see-through */
 .cal-dialog .pack-weather,[data-new-more] .pack-weather{grid-template-columns:repeat(3,1fr)}
 /* S89, S90: How many: a number with the round - and + of Meal Rotation's mix stepper, or One per day */
 .many-list .radio-option{min-height:44px}

@@ -297,7 +297,7 @@ function openListNameDialog(list, taskIds = []) {
       const draw = () => {
         const name = body.querySelector('[data-field=name]')?.value ?? list?.name ?? '';
         body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="List name" placeholder="List name, like Saturday helper" value="${escapeHtml(name)}">
-          ${list ? `<div class="field"><span class="field-label">Tasks</span><div class="parts-list">${draft.map((id, i) => { const t = findTask(id); return t ? `<div class="part-row" data-index="${i}"><span class="tdl-edit-name">${escapeHtml(t.name)}</span><button type="button" class="iconbtn" data-action="tdl-remove" title="Take off the list" aria-label="Take ${escapeHtml(t.name)} off the list">${icon('close')}</button></div>` : ''; }).join('')}</div>
+          ${list ? `<div class="field"><span class="field-label">Tasks</span><div class="parts-list">${draft.map((id, i) => { const t = findTask(id); return t ? `<div class="part-row" data-index="${i}"><span class="tdl-edit-name" data-task-id="${id}">${escapeHtml(t.name)}</span><button type="button" class="iconbtn" data-action="tdl-remove" title="Take off the list" aria-label="Take ${escapeHtml(t.name)} off the list">${icon('close')}</button></div>` : ''; }).join('')}</div>
             <p class="field-hint">Add tasks from All tasks: tick them, then To-do list.</p></div>` : `<p class="field-hint">${draft.length === 1 ? '1 task' : `${draft.length} tasks`} will go on it. You can keep the list and use it again.</p>`}`;
       };
       body.addEventListener('click', e => { const b = e.target.closest('[data-action=tdl-remove]'); if (b) { draft.splice(Number(b.closest('.part-row').dataset.index), 1); draw(); } });

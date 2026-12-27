@@ -3,9 +3,28 @@
    buzz, a light green look; its holdToEdit in ui.js is a separate copy). Moving the finger cancels it, so lists still scroll, and
    the tap that ends the hold is swallowed. Taps, pencils and menus stay as they were. The one exception is a trip's Pack page:
    holding an item there packs all of it (js/trips.js). */
-const HOLD_MS = 550, HOLD_MOVE = 8;
+// A finger resting on glass drifts: 8px cancelled real holds that never scrolled anything (S93). The browser takes over (pointercancel) once
+// a swipe really scrolls, so this only has to catch sideways and slow moves; after the light green look the finger gets the same room again.
+const HOLD_MS = 550, HOLD_MOVE = 16;
 const holdTask = id => { const t = findTask(id); return t ? () => openTaskDialog(t) : null; };
 const holdEvent = (id, start) => { const e = appData.events.find(x => x.id === id); return e ? () => openEventDialog(e, e.kind === 'trip' ? start || null : null) : null; };
+// A name in a window's list of switches (S93): its editor opens over that window, and the name there follows a rename.
+function holdSwitch(row) {
+  const box = row.querySelector('input'), span = row.querySelector('span'), d = box.dataset;
+  const [find, open] = d.keep ? [() => findTask(d.keep), openTaskDialog]
+    : d.whoPerson || d.going ? [() => appData.people.find(p => p.id === (d.whoPerson || d.going)), p => openPersonDialog(p)]
+    : d.kind || d.newKind ? [() => appData.tripTypes.find(t => t.id === (d.kind || d.newKind)), t => openTripTypeDialog(t)] : [];
+  if (!find?.()) return null;
+  return () => {
+    open(find()); const depth = document.querySelectorAll('.form-dialog').length;
+    const watch = new MutationObserver(() => {
+      if (document.querySelectorAll('.form-dialog').length >= depth) return; watch.disconnect();
+      const now = find(); if (row.isConnected && now && span.firstChild?.nodeType === 3) span.firstChild.textContent = now.name;
+    });
+    watch.observe(document.body, { childList: true });
+  };
+}
+const holdTrip = () => { const t = viewTrip(); return t ? holdEvent(t.event.id, t.start) : null; };
 const holdSection = id => { const s = packSections(appData).find(x => x.id === id); return s ? () => openPackSectionDialog(s, renderView) : null; };
 // A line of Today or This Week, by its key (see todayRow and entryLine in js/week.js).
 function holdLine(row) {
@@ -30,22 +49,28 @@ const HOLD_ITEMS = [
   ['.plan-task[data-line],.days-task[data-line]', holdLine],
   ['.plan-event', row => { const b = row.querySelector('[data-event-id]'); return b ? holdEvent(b.dataset.eventId, b.dataset.start) : null; }],
   ['.supply-item,.restock-item[data-supply-id],.restock-ask', row => { const s = findSupply(row.dataset.supplyId); return s ? () => openSupplyDialog(s) : null; }],
-  ['.tdl-head', row => { const l = appData.todoLists.find(x => x.id === row.closest('[data-list-id]')?.dataset.listId); return l ? () => openListNameDialog(l) : null; }],
+  ['.tdl-head,.tdl-sub', row => { const l = appData.todoLists.find(x => x.id === row.closest('[data-list-id]')?.dataset.listId); return l ? () => openListNameDialog(l) : null; }],
+  ['.tdl-edit-name', row => holdTask(row.dataset.taskId)],
+  ['.pocket-item[data-task-id]', row => holdTask(row.dataset.taskId)],
+  ['.timer-bar', () => appData.timer ? holdTask(appData.timer.taskId) : null],
+  ['.form-dialog .switch-option', holdSwitch],
+  ['.trip-title-row,.trip-dates', holdTrip],
   ['.org-item', holdOrganize],
+  ['.org-sub[data-kind-id]', row => { const t = appData.tripTypes.find(x => x.id === row.dataset.kindId); return t ? () => openTripTypeDialog(t, renderView) : null; }],
   ['.org-card[data-org-card]>.group-header', row => holdSection(row.parentElement.dataset.orgCard)],
   ['.pack-fold-head', row => holdSection(row.querySelector('[data-fold],[data-trip-fold]')?.dataset.fold || row.querySelector('[data-trip-fold]')?.dataset.tripFold)],
   ['.pack-hub-trip', row => holdEvent(row.dataset.eventId, row.dataset.start)],
   ['.pack-sel-row,.pack-pick', row => { const b = row.querySelector('[data-item-id],[data-edit-pick]'); return b ? () => b.click() : null; }],
   ['.pack-prep', row => { const b = row.querySelector('[data-prep-edit]'); return b ? () => b.click() : null; }]
 ];
-const HOLD_TAPS = '.cal-event,.prep-line:not([data-action=people]),.trip-note,.group-pick-row[data-group-row],.group-pick-row[data-section-row]';
+const HOLD_TAPS = '.cal-event,button.plan-date,.trip-set-row,.prep-line,.trip-note,.group-pick-row[data-group-row],.group-pick-row[data-section-row]';
 const HOLD_ANY = HOLD_ITEMS.map(x => x[0]).join() + ',' + HOLD_TAPS;
 function holdFind(target) {
   if (!target?.closest || target.closest('#view .trip-row,.trip-units,.task-actions,input:not([type=checkbox]),textarea,select,a[href],.preference-switch')) return null;
   const row = target.closest(HOLD_ANY); if (!row) return null;
-  // Icons and small buttons inside a row keep their own job; a button that is the item's name is part of the item.
+  // Icons and small buttons inside a row keep their own job; a button that is the item's name, its arrow or its last done line is part of the item (S93).
   const button = target.closest('button');
-  if (button && button !== row && button.matches('.iconbtn,.week-nudge,.pack-fold-chevbtn,.trip-units-btn,.task-last-done')) return null;
+  if (button && button !== row && button.matches('.iconbtn:not([aria-expanded]),.week-nudge,.trip-units-btn')) return null;
   const open = row.matches(HOLD_TAPS) ? () => row.click() : HOLD_ITEMS.find(([sel]) => row.matches(sel))[1](row);
   return open ? { row, open } : null;
 }
@@ -55,14 +80,17 @@ function holdFind(target) {
   document.addEventListener('pointerdown', e => {
     swallow = false; stop(); if (!e.isPrimary || e.button !== 0) return;
     const found = holdFind(e.target); if (!found) return;
-    const mine = press = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, scroll: scrollY, held: false };
+    const mine = press = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, nowX: e.clientX, nowY: e.clientY, scroll: scrollY, held: false };
     mine.timer = setTimeout(() => {
       if (press !== mine) return; if (Math.abs(scrollY - mine.scroll) > 3 || !mine.row.isConnected) { stop(); return; }
-      mine.held = true; mine.row.classList.add('hold-held'); navigator.vibrate?.(15);
+      mine.held = true; mine.x = mine.nowX; mine.y = mine.nowY; mine.row.classList.add('hold-held'); navigator.vibrate?.(15);
     }, HOLD_MS);
   }, true);
   document.addEventListener('touchstart', e => { if (e.touches.length > 1) stop(); }, { capture: true, passive: true });
-  document.addEventListener('pointermove', e => { if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > HOLD_MOVE) stop(); }, true);
+  document.addEventListener('pointermove', e => {
+    if (!press || e.pointerId !== press.id) return; press.nowX = e.clientX; press.nowY = e.clientY;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > HOLD_MOVE) stop();
+  }, true);
   document.addEventListener('pointercancel', stop, true); window.addEventListener('blur', stop);
   document.addEventListener('pointerup', e => {
     if (!press || e.pointerId !== press.id) return; const was = stop(); if (!was.held) return;
