@@ -109,7 +109,7 @@ const HELP_PAGES = [
     ['Today', 'Move done tasks to the bottom of the list.'],
     ['This Week', 'Choose which day your week starts on.'],
     ['People', 'Add your family, so you can choose who does a task and pack for each person.'],
-    ['Master lists', 'Change your full packing list, the jobs to do before trips and company, and your tags.'],
+    ['Master lists', 'Change your full packing list, the jobs to do before trips and company, and your tags. A tag like Upstairs can also plan its tasks on the same day: tap the tag and turn on Plan these tasks together.'],
     ['Display', 'Change the text size, what shows on your tasks and when Pack shows in the bottom bar.'],
     ['Backups', 'Your tasks are saved only on this phone. Save a backup now and then, and keep the file somewhere safe. Restoring a backup replaces everything in the app.']
   ] }

@@ -16,6 +16,7 @@ function timerClock(ms) {
 }
 // Adds one timed run to a task or step and sets its minutes to the average of the last 3 (plain function).
 function recordTimedRun(task, part, minutes) {
+  if (!taskMinutes(task)) return;   // she set it to 0: timing it once doesn't give it minutes
   const target = part || task;
   target.timedRuns = [...(target.timedRuns || []), minutes].slice(-TIMER_RUNS);
   const avg = Math.max(1, Math.round(target.timedRuns.reduce((a, b) => a + b, 0) / target.timedRuns.length));

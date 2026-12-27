@@ -807,7 +807,8 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .group-pick-kind svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .group-pick-kind[aria-expanded=true] svg{transform:rotate(180deg)}
 .group-pick-list:last-child .group-pick-row:last-child{border-bottom:0}
-.group-pick-row{display:flex;align-items:center;width:100%;min-height:44px;padding:9px 4px;margin:0;border:0;border-bottom:1px solid #eee;background:none;color:inherit;font-size:calc(14px * var(--text-factor,1));text-align:left;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere}
+.group-pick-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:9px 4px;margin:0;border:0;border-bottom:1px solid #eee;background:none;color:inherit;font-size:calc(14px * var(--text-factor,1));text-align:left;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere}
+.group-pick-note{flex:none;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
 /* Trip kind as a dropdown with Edit <kind> under it (her ask 2026-12-21 11:50 AM) */
 /* Plan ahead: a trip row's suitcase opens its packing pages (her design 2026-12-21 3:15 PM) */
 .cal-event-wrap{display:flex;align-items:center;gap:4px;border-bottom:1px solid #eef1f4}

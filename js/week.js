@@ -36,7 +36,7 @@ function entryLine(entry) {
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     <div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-      ${displaySetting('showMinutes') ? `<span class="plan-task-group">${entryMinutes(appData, entry)} min${who ? ` · ${escapeHtml(who)}` : ''}</span>` : who ? `<span class="plan-task-group">${escapeHtml(who)}</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
+      ${displaySetting('showMinutes') && entryMinutes(appData, entry) ? `<span class="plan-task-group">${entryMinutes(appData, entry)} min${who ? ` · ${escapeHtml(who)}` : ''}</span>` : who ? `<span class="plan-task-group">${escapeHtml(who)}</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
   if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
@@ -44,7 +44,7 @@ function entryLine(entry) {
 }
 // S129: a task on Next week. It is only a preview, so there is nothing to mark done; its menu has Reschedule (S138) and Edit task.
 function previewLine(entry, date) {
-  const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? `${entryMinutes(appData, entry)} min` : '', who].filter(Boolean).join(' · ');
+  const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who].filter(Boolean).join(' · ');
   const key = `p:${entry.taskId}:${entry.partId || ''}:${date}`, isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
     ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${safe}</span>
@@ -112,13 +112,13 @@ function renderWeek(main) {
   if (!appData.week) { main.innerHTML = head + (needsWelcome() ? welcomeCard() : '<p class="empty-note">Nothing planned yet. Add tasks in Tasks.</p>'); return; }
   const nudge = appData.week.nudge, weeks = needsWelcome() ? '' : weekSelector();
   if (preview) {
-    main.innerHTML = head + weeks + `<div class="week-bar"><span class="week-planned">Preview: ${lowerFirst(plannedText(plannedMinutes({ ...appData, week: preview })))}</span></div>`
+    main.innerHTML = head + weeks + `<div class="week-bar"><span class="week-planned">Preview: ${lowerFirst(weekPlannedText({ ...appData, week: preview }))}</span></div>`
       + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so tasks can still change. A day you pick stays.</p>'
       + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>` + dailyTasksCard(today);
     dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove();
     return;
   }
-  const bar = `<div class="week-bar"><span class="week-planned">${plannedText(plannedMinutes(appData))}</span>
+  const bar = `<div class="week-bar"><span class="week-planned">${weekPlannedText(appData)}</span>
     <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
@@ -139,7 +139,7 @@ function showWeek(offset) {
    A tap on a row opens the task; + adds a new Every day task. */
 function dailyTasksCard(today) {
   const tasks = everyDayTasks(appData, today);
-  const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}</span>${displaySetting('showMinutes') ? `<span class="plan-task-minutes">${taskMinutes(t)} min</span>` : ''}</button>`).join('');
+  const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="plan-task-minutes">${taskMinutes(t)} min</span>` : ''}</button>`).join('');
   return `<section class="daily-card" aria-label="Daily tasks"><div class="daily-card-head"><strong>Daily tasks</strong>
     <button type="button" class="iconbtn" data-action="add-daily" title="Add a daily task" aria-label="Add a daily task">${icon('plus')}</button></div>
     ${rows || '<p class="daily-card-empty">No daily tasks yet.</p>'}</section>`;
@@ -160,12 +160,12 @@ function todayRow(item, day) {
   // The whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
   // planned tasks keep a small chevron on the right for Done earlier / Reschedule / Not this week.
   let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="days-task-hit">${doneBox(key, done, name)}`;
-  html += `<span class="days-task-name">${safe}${item.who ? ` <span class="who-note">${escapeHtml(item.who)}</span>` : ''}</span>${minutes == null || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
+  html += `<span class="days-task-name">${safe}${item.who ? ` <span class="who-note">${escapeHtml(item.who)}</span>` : ''}</span>${!minutes || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
   // O6: the trip's Pack task opens its packing list (the Today app has no packing list, so it keeps the space).
   const packBtn = item.pack && typeof openPackingList === 'function' ? `<button type="button" class="iconbtn days-task-more" data-action="open-packing" data-event-id="${item.pack.eventId}" data-start="${item.pack.start}" title="Packing list" aria-label="Packing list for ${safe}">${icon('suitcase')}</button>` : '';
   // A row with no button keeps the button's space only when it shows minutes, so those line up with the rows above;
   // otherwise its name runs the full width (her note 2026-12-22: meal prep rows wrapped too soon).
-  const showsMin = minutes != null && displaySetting('showMinutes');
+  const showsMin = !!minutes && displaySetting('showMinutes');
   html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
   // An Every day task has a menu only for its note (note rows: just the note and Edit task).

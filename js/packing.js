@@ -837,13 +837,13 @@ function openPrepBulkEdit(eventId, ids, after = null) {
       body.classList.add('cal-dialog');
       body.innerHTML = `<p class="field-hint">Leave a box empty and each job keeps its own.</p>
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" placeholder="–"><span class="field-word">days before</span></div>
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" placeholder="–"><span class="field-word">minutes</span></div>
+        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes" placeholder="–"><span class="field-word">minutes</span></div>
         <label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master" checked><span>Update master list</span></label>`;
     },
     onSave: () => {
       const q = k => dialog.panel.querySelector(`[data-prep=${k}]`), days = q('days').value.trim(), min = q('minutes').value.trim(), toMaster = q('to-master').checked, next = {};
       if (days !== '') { next.daysBefore = Number(days); if (!Number.isInteger(next.daysBefore) || next.daysBefore < 0 || next.daysBefore > 90) throw Error('Days before is a whole number from 0 to 90.'); }
-      if (min !== '') { next.minutes = Number(min); if (!Number.isInteger(next.minutes) || next.minutes < 1 || next.minutes > 600) throw Error('Minutes go from 1 to 600.'); }
+      if (min !== '') { next.minutes = Number(min); if (!Number.isInteger(next.minutes) || next.minutes < 0 || next.minutes > 600) throw Error('Minutes go from 0 to 600.'); }
       if (!Object.keys(next).length) return true;
       const ok = commitChange(`Edit ${ids.length} jobs`, d => {
         const ev = d.events.find(x => x.id === eventId); if (!ev) return;
