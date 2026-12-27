@@ -93,3 +93,4 @@ RULES
 83. Check boxes line up with the first line of their text everywhere, printed pages included. Both apps. [her note 2026-12-26 9:07 PM, S84, v193]
 84. Holding an item (550 ms, then letting go) opens its edit window, on every page of both apps, with the same light green look and buzz; a new kind of row goes in HOLD_ITEMS (js/hold.js). Only a trip's Pack page differs: there a hold packs all of it. [her ask 2026-12-27 8:28 AM, S88, v197]
 85. When a number's meaning depends on another choice, that choice comes first and the number's title says what it counts ('How many per person?'), not a note underneath. [her idea 2026-12-27, S91]
+86. Add and edit windows: 6px under a heading, 16px between sections, rows at least 40px tall; short switch names go two to a line. [her note 2026-12-27 'very spaced out', S93, v201]
