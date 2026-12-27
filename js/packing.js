@@ -938,18 +938,17 @@ function openMasterPackList(after = null, showKind = null) {
      select many, then edit together). Tick boxes like All tasks' rows; a select line with Select all / Deselect all
      (what Show shows) and the same per open section; a pale green bar (like #selectionBar) with Trip types, Edit, Delete. */
   const picked = new Set();
-  let selecting = false, pickSecs = null, selBtn = null;   // S114: the tick box by the title starts picking everywhere, the one on an open section just there (pickSecs)
+  let selecting = false, selBtn = null;   // Select in the title's corner starts picking (S114, S120)
   // A step inside the window, so Back ends picking before it closes the list.
-  const endPicking = () => { selecting = false; pickSecs = null; picked.clear(); draw(); };
-  const setSelecting = (on, sec = null) => { if (!on) { dialog.endStep(); return; } if (selecting) pickSecs?.add(sec); else { picked.clear(); selecting = true; pickSecs = sec ? new Set([sec]) : null; dialog.step(endPicking); } draw(); };
+  const endPicking = () => { selecting = false; picked.clear(); draw(); };
+  const setSelecting = on => { if (!on) { dialog.endStep(); return; } picked.clear(); selecting = true; dialog.step(endPicking); draw(); };
   const draw = (onlyResults = false) => {
     for (const id of [...picked]) if (!appData.packItems.some(i => i.id === id)) picked.delete(id);
     const sections = packSections(appData), order = new Map(sections.map((s, i) => [s.id, i]));
     if (kindFilter && !appData.tripTypes.some(t => t.id === kindFilter)) kindFilter = null;
     const kf = kindFilter && new Set([...appData.tripTypes.find(t => t.id === kindFilter).itemIds, ...appData.packItems.filter(i => i.always).map(i => i.id)]);
     const bySection = id => appData.packItems.filter(i => (order.has(i.sectionId) ? i.sectionId : null) === id && (!kf || kf.has(i.id))).sort((a, b) => a.name.localeCompare(b.name));
-    const ticks = key => selecting && (!pickSecs || pickSecs.has(key));
-    const line = i => { const on = picked.has(i.id); return `<div class="pack-sel-row${on ? ' selected' : ''}">${ticks(order.has(i.sectionId) ? i.sectionId : 'other') ? `<input type="checkbox" class="pick-check tl-check" data-pick="${i.id}"${on ? ' checked' : ''} aria-label="${escapeHtml(`Select ${i.name}`)}">` : ''}<button type="button" class="prep-line" data-item-id="${i.id}">${escapeHtml([i.name, itemNote(appData, i)].filter(Boolean).join(' · '))}</button></div>`; };
+    const line = i => { const on = picked.has(i.id); return `<div class="pack-sel-row${on ? ' selected' : ''}">${selecting ? `<input type="checkbox" class="pick-check tl-check" data-pick="${i.id}"${on ? ' checked' : ''} aria-label="${escapeHtml(`Select ${i.name}`)}">` : ''}<button type="button" class="prep-line" data-item-id="${i.id}">${escapeHtml([i.name, itemNote(appData, i)].filter(Boolean).join(' · '))}</button></div>`; };
     const allTick = (ids, name) => pickAllHtml(ids, picked, name, (list, on) => `data-pick-all="${list}" data-pick-on="${on}"`);
     /* S40 (her note 2026-12-20 2:28 PM): sections fold like Meal Rotation's Master grocery list categories (grocery.js
        catHeader: a right arrow that turns down, the name over a count, a divider; all start closed). + adds to the
@@ -963,7 +962,7 @@ function openMasterPackList(after = null, showKind = null) {
         <button type="button" class="pack-fold-chevbtn" data-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
         <button type="button" class="pack-fold-toggle" data-fold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${n === 1 ? '1 item' : n ? `${n} items` : 'No items yet'}</span></button>
         ${open && id ? `<button type="button" class="iconbtn pack-section-edit" data-section-id="${id}" title="Rename ${escapeHtml(name)}" aria-label="Rename ${escapeHtml(name)}">${icon('edit')}</button>` : ''}
-        ${!open || !n ? '' : ticks(key) ? allTick(items.map(i => i.id), `in ${name}`) : pickHereButton(`data-pick-here="${key}"`, name)}
+        ${open && n && selecting ? allTick(items.map(i => i.id), `in ${name}`) : ''}
         <button type="button" class="iconbtn cal-head-add" data-action="add-item" data-section="${id || ''}" title="Add to ${escapeHtml(name)}" aria-label="Add to ${escapeHtml(name)}">${icon('plus')}</button></div>
         ${open ? `<div class="prep-lines pack-fold-items">${items.map(line).join('')}</div>` : ''}</div>`;
     };
@@ -1005,7 +1004,6 @@ function openMasterPackList(after = null, showKind = null) {
         // A dropdown like Trip kind (her ask 2026-12-21 11:50 AM: kinds will pile up).
         if (e.target.closest('[data-field=kind-filter]')) { openChoiceDialog({ title: 'Show', value: kindFilter || '', search: appData.tripTypes.length > 8, choices: [{ value: '', label: 'All items' }, ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(t => ({ value: t.id, label: t.name }))], onPick: v => { kindFilter = v || null; draw(); } }); return; }
         const pa = e.target.closest('[data-pick-all]'), sel = e.target.closest('[data-sel]');
-        const ph = e.target.closest('[data-pick-here]'); if (ph) { setSelecting(true, ph.dataset.pickHere); return; }
         if (pa) { pa.dataset.pickAll.split(' ').filter(Boolean).forEach(id => pa.dataset.pickOn ? picked.add(id) : picked.delete(id)); draw(); return; }
         if (e.target.closest('[data-pick-none]')) { picked.clear(); draw(); return; }
         if (sel) { const ids = [...picked], done = () => { picked.clear(); redraw(); };

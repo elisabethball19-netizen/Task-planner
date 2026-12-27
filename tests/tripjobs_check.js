@@ -83,8 +83,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(!(await here('gone')).hidden && (await master('gone')).off, `${tag}: a switch is for this trip only`);
     ok(await p.locator('#tripPop .trip-title-row [aria-label^="Hide "]').count() === 0, `${tag}: no eye on the Master list (S120)`);
     await p.fill('#tripPop [data-action-input=trip-org-search]', 'mail'); await wait(); ok(await pop('.org-item').count() === 1 && (await pop('.org-item').innerText()).includes('Hold the mail'), `${tag}: search finds a job`); await p.fill('#tripPop [data-action-input=trip-org-search]', ''); await wait();
-    await p.click('[data-org-pickhere=before]'); await wait(); await pop('[data-org-pick=late]').check(); await wait(); await p.click('#tripPop [data-trip-setfold=week]'); await wait(); ok(await pop('[data-trip-prep-on]').count() === 2, `${tag}: picking starts in one section only`);
-    await p.click('[data-org-pickhere=week]'); await wait(); await pop('[data-org-pick=mail]').check(); await pop('[data-org-pick=x1]').check(); await wait(); ok(await title() === '3 selected', `${tag}: picks from two sections`);
+    await p.click('[data-trip-action=org-select]'); await wait(); await pop('[data-org-pick=late]').check(); await wait(); await p.click('#tripPop [data-trip-setfold=week]'); await wait(); 
+    await pop('[data-org-pick=mail]').check(); await pop('[data-org-pick=x1]').check(); await wait(); ok(await title() === '3 selected', `${tag}: picks from two sections`);
     await p.screenshot({ path: `${shots}/${tag}-s117-pick.png` });
     const n1 = await steps(); await p.click('[data-trip-action=job-bulk-edit]'); await wait(200); await q().locator('[data-prep=days]').fill('3'); await q().locator('[data-dialog-act=save]').click(); await wait(250);
     ok((await master('mail')).daysBefore === 3 && (await master('late')).daysBefore === 3 && (await master('mail')).minutes === 30 && (await here('x1')).prep.daysBefore === 3 && (await here('mail')).prep.daysBefore === 3 && await steps() === n1 + 1, `${tag}: Edit changes all three, only what was filled in, in one step`); await undo();

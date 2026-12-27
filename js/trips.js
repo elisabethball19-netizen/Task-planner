@@ -10,7 +10,7 @@
 const TRIP_TABS = [['pack', 'Pack'], ['prep', 'Trip prep'], ['notes', 'Notes']];
 const TRIP_POPS = { organize: 'pack', jobs: 'prep' };   // the Master list pop-ups, and the tab each opens over
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: false, pickSecs: null, picked: new Set(), unitsOpen: new Set() };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
 
 /* S85 (her ask 2026-12-27): the one section open on Pack or Organize, so an item added from there starts in it. A section
    id, null for Other, undefined when none is open (or a search shows several). */
@@ -154,7 +154,7 @@ function renderTripPage(main) {
   tripScreenFor(t.event, t.start);
   const tab = tripTab();
   if ((TRIP_POPS[tab] || tab) === 'prep') renderTripPrep(main, t); else if (tab === 'notes') renderTripNotes(main, t); else renderTrip(main);
-  tripScreen.orgSelect = !!TRIP_POPS[tab] && !!viewParams?.picking; if (!tripScreen.orgSelect) { tripScreen.pickSecs = null; tripScreen.picked.clear(); }
+  tripScreen.orgSelect = !!TRIP_POPS[tab] && !!viewParams?.picking; if (!tripScreen.orgSelect) tripScreen.picked.clear();
   if (TRIP_POPS[tab]) { const pop = openTripPop(); if (tab === 'jobs') renderTripJobs(pop, t); else renderTripOrganize(pop, t); pop.style.setProperty('--pop-head', `${pop.querySelector('.trip-title-row').offsetHeight}px`); } else closeTripPop();
   // The trip's length decides the daily items: asked once for this length.
   const k = `${packKey(t.event, t.start)}:${tripDays(t.event)}`;
@@ -178,7 +178,7 @@ function openTripPop() {
 function closeTripPop() { const pop = tripPop(); if (!pop) return; pop.remove(); document.body.classList.remove('trip-pop-open', 'trip-selecting'); syncTypeBar(null); }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: !!viewParams?.picking, pickSecs: null, picked: new Set(), unitsOpen: new Set() }); }
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: !!viewParams?.picking, picked: new Set(), unitsOpen: new Set() }); }
 const tripTitle = (text, tools = '', sub = '', extra = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}${extra}</p>` : ''}`;
 
 /* Pack (doing): the trip's name, whose bag, then the list in folding sections. Her marked-up screenshot 2026-12-21
@@ -294,7 +294,8 @@ function tickTripRow(key) {
   if (!tickPack(t.event.id, t.start, entryId, 'tap', pid || null, g === 'g')) return;
   const after = packRows(appData, tripOf(t.event.id), t.start, g ? 'all' : pid || 'shared').find(r => r.entry.id === entryId);
   const nm = after && pid && !g && tripScreen.bag !== pid ? `${after.name} for ${personName(appData, pid)}` : after?.name;   // a person's row under the chevron
-  if (after) showUndoToast(after.counted ? `${nm} · ${after.got} of ${after.need}` : after.got >= after.need ? `${nm} packed` : `${nm} unpacked`);
+  // No message for one check on or off (her ask 2026-12-27 2:58 PM, S121); the Undo arrow takes it back. Emptying a full count loses more, so it says so.
+  if (after?.counted && before.got > 1 && !after.got) showUndoToast(`${nm} · 0 of ${after.need}`); else document.querySelector('.undo-toast')?.remove();   // an older message's Undo would undo this check instead
 }
 
 let dailyAsked = '';
@@ -384,7 +385,6 @@ function masterFold({ key, name, count, open, tools = '', body = '', cls = 'org-
     <span class="pack-fold-chevron">${icon('chevronRight')}</span><span class="pack-fold-text"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${escapeHtml(count)}</span></span></button>${open ? tools : ''}</div>${open ? body : ''}</section>`;
 }
 // The tick box icon on an open section starts picking in just that section; the one by the title picks everywhere (S114).
-function pickHereButton(attr, name) { return `<button type="button" class="iconbtn pack-pick-here" ${attr} title="Pick several to edit" aria-label="${escapeHtml(`Pick several in ${name}`)}">${icon('pick')}</button>`; }
 
 /* Master list (called Organize until S103): the whole master list in flat sections (Clothes, Electronics...), one list per section (S98, her ask
    2026-12-27; before, the kind's items had switches and 'Not this trip' held the rest). A switch = in this trip's
@@ -436,7 +436,7 @@ const pickWordHtml = on => `<span>${on ? 'Done' : 'Select'}</span>`, pickWordLab
 function pickToggleHtml(on, attrs) { return `<button type="button" class="pick-toggle${on ? ' on' : ''}" ${attrs} aria-label="${pickWordLabel(on)}">${pickWordHtml(on)}</button>`; }
 function orgRowHtml(r, ctx) {
   const { event, list, type } = ctx, { item, entry, name: nm } = r, kept = entry || r.off, eff = kept && (item || kept.tripOnly) ? entryItem(appData, kept) : item;
-  const tick = ctx.ticks(r.sec || 'other'), pk = tripScreen.picked.has(r.id), open = tripScreen.orgMenu === r.id, safe = escapeHtml(nm);
+  const tick = ctx.ticks, pk = tripScreen.picked.has(r.id), open = tripScreen.orgMenu === r.id, safe = escapeHtml(nm);
   // Under the name only what is special about this trip; the rest is in the fold-down card (her ask 2026-12-21 4:51 PM, like a meal card).
   const note = [kept?.over ? 'Changed for this trip' : ''].filter(Boolean).join(' · ');
   const ctl = tick ? `<input type="checkbox" class="pick-check tl-check" data-org-pick="${escapeHtml(r.id)}"${pk ? ' checked' : ''} aria-label="${escapeHtml(`Select ${nm}`)}">`
@@ -466,7 +466,7 @@ function orgRowHtml(r, ctx) {
 }
 function renderTripOrganize(main, { event, start }) {
   const { list, type, rows, all } = organizeRows(event, start), picking = tripScreen.orgSelect;
-  const ctx = { event, start, list, type, ticks: key => picking && (!tripScreen.pickSecs || tripScreen.pickSecs.has(key)) };
+  const ctx = { event, start, list, type, ticks: picking };
   // Picks stay while a search or filter hides them; the title counts them all (S114).
   for (const id of [...tripScreen.picked]) if (!picking || !all.some(r => r.id === id)) tripScreen.picked.delete(id);
   const filt = orgFiltered();
@@ -486,7 +486,7 @@ function renderTripOrganize(main, { event, start }) {
   const shown = searchSections(secs.map(sec => ({ sec, name: sec ? packSectionName(appData, sec) : 'Other', items: by(rows, sec) })).filter(s => s.items.length), sq, hit);
   for (const { sec, name, items, named } of shown) {
     const key = sec || 'other', open = sq ? searchFoldOpen(key, sq) : tripScreen.setOpen.has(key), mine = items.filter(r => !r.only), only = items.filter(r => r.only), on = items.filter(r => r.entry).length;
-    const ticks = ctx.ticks(key), nPicked = items.filter(r => tripScreen.picked.has(r.id)).length;
+    const ticks = ctx.ticks, nPicked = items.filter(r => tripScreen.picked.has(r.id)).length;
     const whole = (!sq || named) && !filt && items.length > 1;   // the all switch is for the whole section, so only while all of it shows
     let body = '';
     if (open) {
@@ -496,7 +496,7 @@ function renderTripOrganize(main, { event, start }) {
       body += '</div>';
     }
     // The tick box and the all on / off switch sit in the heading while the section is open.
-    const tools = ticks ? pickAllHtml(items.map(x => x.id), tripScreen.picked, `in ${name}`, orgPickAttrs) : pickHereButton(`data-org-pickhere="${key}"`, name) + (whole ? triSwitchHtml(key, on, items.length, name) : '');
+    const tools = ticks ? pickAllHtml(items.map(x => x.id), tripScreen.picked, `in ${name}`, orgPickAttrs) : whole ? triSwitchHtml(key, on, items.length, name) : '';
     html += masterFold({ key, name, count: ticks ? `${nPicked} of ${items.length} selected` : `${on} of ${items.length} on`, open, tools, body });
   }
   if (sq && !shown.length && rows.length) html += '<p class="cal-none">No items match.</p>';
@@ -582,7 +582,7 @@ function renderTripPrep(main, t) {
 }
 // Trip prep's Master list: a switch puts a job on this trip, with the same eye, search and picking as Pack's (no trip types: jobs aren't on them).
 function renderTripJobs(main, t) {
-  const all = tripJobs(t), picking = tripScreen.orgSelect, picked = tripScreen.picked, ticks = key => picking && (!tripScreen.pickSecs || tripScreen.pickSecs.has(key));
+  const all = tripJobs(t), picking = tripScreen.orgSelect, picked = tripScreen.picked;
   for (const id of [...picked]) if (!picking || !all.some(x => x.id === id)) picked.delete(id);
   const sq = packNameKey(tripScreen.search);
   const tools = pickToggleHtml(picking, 'data-trip-action="org-select"');
@@ -592,8 +592,8 @@ function renderTripJobs(main, t) {
   html += searchLine('trip-org-search', tripScreen.search, 'Search jobs');
   const shown = searchSections(PREP_GROUPS.map(([key, name, test]) => ({ key, name, items: all.filter(test) })).filter(s => s.items.length), sq, x => packNameKey(x.name).includes(sq));
   for (const { key, name, items, named } of shown) {
-    const open = sq ? searchFoldOpen(key, sq) : tripScreen.setOpen.has(key), on = items.filter(x => x.on).length, tick = ticks(key);
-    const tools = tick ? pickAllHtml(items.map(x => x.id), tripScreen.picked, `in ${name}`, orgPickAttrs) : pickHereButton(`data-org-pickhere="${key}"`, name) + ((!sq || named) && items.length > 1 ? triSwitchHtml(`prep:${key}`, on, items.length, name) : '');
+    const open = sq ? searchFoldOpen(key, sq) : tripScreen.setOpen.has(key), on = items.filter(x => x.on).length, tick = picking;
+    const tools = tick ? pickAllHtml(items.map(x => x.id), tripScreen.picked, `in ${name}`, orgPickAttrs) : (!sq || named) && items.length > 1 ? triSwitchHtml(`prep:${key}`, on, items.length, name) : '';
     html += masterFold({ key, name, count: tick ? `${items.filter(x => picked.has(x.id)).length} of ${items.length} selected` : `${on} of ${items.length} on`, open, tools,
       body: `<div class="org-body"><div class="trip-set-items org-items">${items.map(x => prepRowHtml(x, tick)).join('')}</div></div>` });
   }
@@ -797,7 +797,6 @@ function handleTripsClick(event) {
   // Organize: subgroups fold, row menus, tick boxes and their bar, moves (her design 2026-12-21 4:43 PM).
   const om = el('[data-org-menu]'); if (om) { tripScreen.orgMenu = tripScreen.orgMenu === om.dataset.orgMenu ? '' : om.dataset.orgMenu; renderView(); return true; }
   const eye = el('[data-trip-hide-done]'); if (eye) { const k = eye.dataset.tripHideDone; appStorage.write(DONE_HIDE_KEYS[k], doneHidden(k) ? null : tripScreen.key); renderView(); return true; }
-  const here = el('[data-org-pickhere]'); if (here) { const k = here.dataset.orgPickhere; if (tripScreen.orgSelect) { tripScreen.pickSecs?.add(k); tripScreen.orgMenu = ''; renderView(); } else setTripPicking(true, k); return true; }
   const opa = el('[data-org-pickall]'); if (opa) { opa.dataset.orgPickall.split(' ').filter(Boolean).forEach(id => opa.dataset.on ? tripScreen.picked.add(id) : tripScreen.picked.delete(id)); renderView(); return true; }
   const oa = el('[data-org-act]');
   if (oa && t) { const id = oa.dataset.orgId, act = oa.dataset.orgAct, r = organizeRows(t.event, t.start).all.find(x => x.id === id); if (!r) return true;
@@ -881,9 +880,9 @@ function keepTopInView(card) {
 // The tabs at the top replace each other in history (like Tasks'), so Back leaves packing. Master list is a step of its own
 // (via: opened from Pack), so its X steps back like the phone's Back.
 // Picking several is a step of its own (viewParams.picking), so Back ends it before closing the pop-up (S118).
-function setTripPicking(on, sec = null) {
+function setTripPicking(on) {
   if (on === !!viewParams?.picking) return;
-  tripScreen.pickSecs = on && sec ? new Set([sec]) : null; tripScreen.picked.clear(); tripScreen.orgMenu = '';
+  tripScreen.picked.clear(); tripScreen.orgMenu = '';
   if (on) showView('trip', { params: { ...viewParams, picking: true } }); else history.back();
 }
 function openTripTab(tab) {
@@ -898,7 +897,7 @@ function handleTripsChange(event) {
   const tick = event.target.closest('[data-trip-tick]'); if (tick) { tickTripRow(tick.dataset.tripTick); return true; }
   const pick = event.target.closest('[data-org-pick]'); if (pick) { pick.checked ? tripScreen.picked.add(pick.dataset.orgPick) : tripScreen.picked.delete(pick.dataset.orgPick); renderView(); return true; }
   const has = event.target.closest('[data-trip-has]'); if (has) { const t = viewTrip(); tripScreen.packNote = ''; if (t) setOnTrip(t, [has.dataset.tripHas], has.checked); return true; }
-  const job = event.target.closest('[data-prep-tick]'); if (job) { const t = viewTrip(); if (t) setPrepDone(`${t.event.id}|${job.dataset.prepTick}|${t.start}`, job.checked); return true; }
+  const job = event.target.closest('[data-prep-tick]'); if (job) { const t = viewTrip(); if (t) { setPrepDone(`${t.event.id}|${job.dataset.prepTick}|${t.start}`, job.checked); document.querySelector('.undo-toast')?.remove(); } return true; }
   const on = event.target.closest('[data-trip-prep-on]'); if (on) { const t = viewTrip(); if (t) { tripScreen.flipped.add(on.dataset.tripPrepOn); tripScreen.masterNote = ''; setTripPrepOn(t.event.id, on.dataset.tripPrepOn, on.checked); } return true; }
   return false;
 }

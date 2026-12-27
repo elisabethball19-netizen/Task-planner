@@ -52,12 +52,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // S114: picking several. The tick box on the open section picks only there; picks stay through a search, a filter and other sections
     { const title = () => p.locator('#tripPop .view-page-title').innerText(), pick = id => p.locator(`[data-org-pick="${id}"]`), picks = () => p.evaluate(() => [...tripScreen.picked].sort().join());
       await p.evaluate(() => commitChange('two', d => { d.packItems.push(touch({ id: 'z', name: 'Socks', sectionId: 'pack-clothes', daily: false, who: [] })); })); await wait();
-      ok(await p.locator('.org-card:not(.open) [data-org-pickhere]').count() === 0, `${tag}: only the open section has its own tick box`);
-      await p.click('[data-org-pickhere=pack-gear]'); await wait(); ok(await pick('a').count() === 1 && await title() === '0 selected', `${tag}: it starts picking there`);
+      ok(await p.locator('.org-card .pack-pick-here').count() === 0, `${tag}: no circle on the sections until Select is tapped (S123)`);
+      await p.click('[data-trip-action=org-select]'); await wait(); ok(await pick('a').count() === 1 && await title() === '0 selected', `${tag}: Select starts picking`);
       ok(await pick('a').evaluate(e => getComputedStyle(e).borderRadius) === '50%', `${tag}: picking circles are round`);
       await pick('a').check(); await wait(); await p.click('[data-trip-setfold=pack-clothes]'); await wait();
-      ok(await p.locator('[data-trip-has=z]').count() === 1 && await p.locator('[data-org-pick]').count() === 0 && await title() === '1 selected', `${tag}: another section keeps its switches; the pick stays`);
-      await p.click('[data-org-pickhere=pack-clothes]'); await wait(); await pick('z').check(); await wait(); ok(await picks() === 'a,z', `${tag}: its own tick box adds it to the picking`);
+      await pick('z').check(); await wait(); ok(await picks() === 'a,z', `${tag}: picks from two sections`);
       await p.fill('[data-action-input=trip-org-search]', 'stove'); await wait(); await pick('c').check(); await wait(); ok(await picks() === 'a,c,z' && await title() === '3 selected', `${tag}: a search keeps what's picked`);
       await p.fill('[data-action-input=trip-org-search]', ''); await wait(); await p.evaluate(() => { orgView.weather = 'warm'; renderView(); }); await wait(); await p.evaluate(() => { Object.assign(orgView, ORG_FILTER_DEFAULTS); renderView(); }); await wait(); ok(await picks() === 'a,c,z', `${tag}: and so does a filter`);
       await p.click('[data-trip-setfold=pack-gear]'); await wait(); await p.locator('.org-item').last().scrollIntoViewIfNeeded(); await p.evaluate(() => { const b = document.querySelector('.trip-pop-body'); b.scrollTop = b.scrollHeight; }); await wait();

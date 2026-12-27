@@ -1,6 +1,6 @@
 /* Copied from Meal Rotation's service-worker.js (2026-12-18); only names and the file list changed. */
 /* Bump this version when changing the offline app shell. */
-const SHELL_VERSION = 'v222';
+const SHELL_VERSION = 'v223';
 const CACHE_PREFIX = `task-planner-shell:${self.registration.scope}:`;
 const CACHE_NAME = CACHE_PREFIX + SHELL_VERSION;
 const SHELL_FILES = [
@@ -45,6 +45,10 @@ async function liveVersion() {
 
 // What the page being opened gets: {version, files: Map(address -> file)}; no files = this worker's saved ones.
 let opened = null;
+/* S124 (copied from Meal Rotation, its S363, v1110): a page file can be asked for while this worker does not know the page (the browser put it to sleep, or it
+   took over from an older one). Those files come as one checked set too, never one by one: that could give new styles with old code. */
+const CODE_URLS = new Set(Object.values(PAGE_FILES).flat().map(fileUrl));
+const pageFor = request => (opened ||= openPage(request.referrer.includes('/test.html') ? 'test.html' : 'index.html'));
 async function openPage(page) {
   const { version, made } = await liveVersion();
   if (version) {
@@ -106,7 +110,7 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME), page = opened && await opened, file = page?.files?.get(canonical);
+    const cache = await caches.open(CACHE_NAME), page = CODE_URLS.has(canonical) ? await pageFor(event.request) : opened && await opened, file = page?.files?.get(canonical);
     if (file) return asResponse(file);
     if (page && !page.files) { const saved = await cache.match(canonical); if (saved) return saved; }
     // Icons and manifests, or a file asked for after the browser put this worker to sleep.

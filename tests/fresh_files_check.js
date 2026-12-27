@@ -15,6 +15,7 @@ const server = http.createServer((req, res) => {
   const n = live - (stale.has(rel) ? 1 : 0); let body = fs.readFileSync(rel === 'service-worker.js' && process.env.OLD_WORKER || file);
   if (rel.endsWith('service-worker.js')) body = String(body).replace(/SHELL_VERSION = 'v\d+'/, `SHELL_VERSION = 'v${n}'`);
   if (rel === 'js/dialogs.js') body = body + `\n;window.codeVersion=${n};`;
+  if (rel === 'styles.css') body = body + `\n/* codeVersion=${n}; */`;
   if (rel.endsWith('.html')) body = String(body).replace('<body', `<body data-page-version="${n}"`);
   const send = () => { res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'max-age=600', 'Last-Modified': new Date(1798380000000 + (n - 9000) * 45000).toUTCString() }); res.end(body); };
   slow.has(rel) ? setTimeout(send, 5000) : send();
@@ -32,6 +33,17 @@ const server = http.createServer((req, res) => {
     }
     live = 9003; [p, seen] = await open(); ok(seen === '9003,9003', `${T}: the update opens the first time once it is all there (${seen})`); await settle(p, 9003);
     [p, seen] = await open(url.replace('index', 'test')); ok(seen === '9003,9003', `${T}: the test version too`); await p.close();
+    // S124: the browser put the worker to sleep, or a new one took over, while a page was open: it no longer knows the page
+    const woken = async (want, ...old) => {
+      [p] = await open(); const cdp = await c.newCDPSession(p); await cdp.send('ServiceWorker.enable'); live = 9004; old.forEach(x => stale.add(x)); await cdp.send('ServiceWorker.stopAllWorkers'); await p.waitForTimeout(500);
+      const got = await p.evaluate(async up => { const v = async f => ((await (await fetch(up + f, { cache: 'no-store' })).text()).match(/codeVersion=(\d+)/) || [])[1]; return [await v('js/dialogs.js'), await v('styles.css')].join(); }, dir ? '../' : './');
+      ok(got === `${want},${want}`, `${T}: a woken worker${old.length ? ` with an old ${old}` : ''} gives one version's files (${got})`); await p.close(); stale.clear(); live = 9003; };
+    await woken(9003, 'js/dialogs.js'); await woken(9003, 'styles.css'); await woken(9004);
+    // S124: opened without the worker: it opens again, once, with it
+    { const flag = () => p.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith('task-planner-reopened')).length);
+      [p] = await open(); const cdp = await c.newCDPSession(p); await cdp.send('Network.enable'); await cdp.send('Network.setBypassServiceWorker', { bypass: true }); await p.reload(); await p.waitForTimeout(1500);
+      const a = await p.evaluate(() => !!navigator.serviceWorker.controller), f1 = await flag(); await cdp.send('Network.setBypassServiceWorker', { bypass: false }); await p.reload(); await p.waitForTimeout(1000);
+      ok(!a && f1 === 1 && await p.evaluate(() => !!navigator.serviceWorker.controller) && await flag() === 0, `${T}: opened without its worker, it tries again once (${a}, ${f1})`); await p.close(); }
     await c.setOffline(true); fail.add('service-worker.js'); [p, seen] = await open(); ok(seen === '9003,9003', `${T}: opens offline (${seen})`); fail.clear();
     ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`); await c.close();
   };

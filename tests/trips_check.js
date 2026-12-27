@@ -73,8 +73,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok((await socks.innerText()).includes('0 of 9'), `${tag}: Everyone's socks: 3 days x 3 people`);
     await socks.click(); await p.waitForTimeout(100);
     ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('1 of 9'), `${tag}: a tap counts one`);
-    ok((await p.locator('.undo-toast').innerText()).includes('Socks · 1 of 9'), `${tag}: the toast says what changed`);
-    await p.click('.undo-toast .toast-undo'); await p.waitForTimeout(100);
+    ok(await p.locator('.undo-toast').count() === 0, `${tag}: one check shows no message (S121)`);
+    await p.click('#undo'); await p.waitForTimeout(100);
     ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 9'), `${tag}: Undo takes it back on the page`);
     // One section open at a time (her ask 12:19 PM): Clothes starts open; opening Tent's section closes it
     const openFor = async item => { if (await p.locator('.trip-row', { hasText: item }).count()) return; const sec = await p.evaluate(n => { const it = appData.packItems.find(i => i.name === n); return it && packSections(appData).find(s => s.id === it.sectionId)?.name || 'Other'; }, item); await p.locator('.pack-fold-toggle', { hasText: sec }).first().click(); await p.waitForTimeout(100); };
@@ -392,7 +392,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.evaluate(() => viewParams.tab) === 'organize' && (await text()).includes('packing list.') && await p.locator('.org-card').count() > 0, `${tag}: Organize on a trip with nothing shows the note and the master list`);
     ok(await p.locator('.org-card').count() >= 4 && await p.locator('.org-item').count() === 0, `${tag}: a trip with no type shows the whole master list in cards`);
     await p.locator('.org-card:has(.pack-fold-name:text-is("Clothes")) [data-trip-setfold]').click(); await p.waitForTimeout(100);
-    ok(await p.locator('.org-card.open [data-trip-has]').count() >= 3 && await p.locator('.org-card.open [data-trip-has]:checked').count() === 0 && await p.locator('.trip-title-row [data-trip-action=org-select]').count() === 1 && await p.locator('.org-card.open [data-org-pickhere]').count() === 1, `${tag}: its items have switches (all off) and the select icon`);
+    ok(await p.locator('.org-card.open [data-trip-has]').count() >= 3 && await p.locator('.org-card.open [data-trip-has]:checked').count() === 0 && await p.locator('.trip-title-row [data-trip-action=org-select]').count() === 1 && await p.locator('.org-card.open .pack-pick-here').count() === 0, `${tag}: its items have switches (all off), and Select is at the top`);
     await p.screenshot({ path: `${shots}/${tag}-o19-8-nokind.png` });
     await p.click('#tripPop [data-dialog-act=cancel]'); await p.waitForTimeout(200); await p.click('#view .library-tab[data-trip-nav=notes]'); await p.waitForTimeout(150);
     ok((await text()).includes('Pick a trip type to keep notes') && await p.locator('[data-trip-action=edit-trip]').count() === 1, `${tag}: Notes on a trip with no kind says to pick one`);

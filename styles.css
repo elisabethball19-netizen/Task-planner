@@ -265,9 +265,10 @@ input.preference-switch:checked::after{left:17px}
 .done-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12.5l4.2 4.2 8.8-9.4' fill='none' stroke='%23444' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .pick-check{-webkit-appearance:none;appearance:none;flex:0 0 20px;width:20px;height:20px;margin:1px;box-sizing:border-box;border:2px solid #444;border-radius:50%;background:#fff no-repeat center/20px 20px;cursor:pointer}   /* picking several: round; square boxes mean done (her yes 2026-12-27 1:40 PM, S115; the same in Meal Rotation) */
 .pick-check:checked{border-color:#3f7a5c;background-color:#3f7a5c;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.7 3.7 7.3-7.9' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-.pick-toggle{order:1;flex:none;display:flex;align-items:center;justify-content:flex-end;min-width:64px;height:44px;margin-right:-2px;padding:0;border:0;background:none;font:inherit}
-.pick-toggle span{padding:6px 0 6px 12px;font-size:calc(16px * var(--text-factor,1));font-weight:650;color:#2f6a4c;white-space:nowrap}
-.pick-toggle.on span{padding:6px 12px;border-radius:999px;background:#3f7a5c;color:#fff}
+/* One box for both words, so they share a middle and nothing jumps; it ends where the section switches end (her picture 2026-12-27 3:00 PM, S122) */
+.pick-toggle{order:1;flex:none;display:flex;align-items:center;width:calc(68px * var(--text-factor,1));height:44px;margin-right:3px;padding:0;border:0;background:none;font:inherit}
+.pick-toggle span{flex:1;padding:6px 0;border-radius:999px;text-align:center;font-size:calc(16px * var(--text-factor,1));font-weight:650;color:#2f6a4c;white-space:nowrap}
+.pick-toggle.on span{background:#3f7a5c;color:#fff}
 .pick-check:focus-visible{outline:2px solid var(--sage-active);outline-offset:2px}
 .done-check:focus-visible{outline:2px solid var(--sage-active);outline-offset:2px}
 .plan-task-line>.done-check{margin-right:6px}
@@ -447,13 +448,14 @@ body[data-text-size=extra] .library-tab,body[data-text-size=large] .library-tab{
 /* Selection bar above the bottom nav, after Meal Rotation's #recipeBulkToolbar (white, blue-grey top line, soft shadow) */
 /* Selection bar, copied from Meal Rotation's #recipeBulkToolbar (v419-v600): a pale green pill floating above the
    bottom edge, labels under the icons, Close last. The bottom nav steps aside while tasks are ticked, as on Meal Groups. */
-#selectionBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;width:auto;max-width:calc(100% - 24px);box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:6px 8px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
+#selectionBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9000;width:calc(100% - 28px);max-width:520px;box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:9px 14px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
 body.has-selection #bottomNav{display:none}
 body.has-selection #view{padding-bottom:96px}
 body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
-.sel-action{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;min-height:46px;padding:4px 10px;border:0;border-radius:14px;background:transparent;color:#2f3b48;font-size:calc(12.5px * var(--text-factor,1));line-height:1.2}
+/* Picking bars (All tasks, both Master lists, Master packing list): nearly the full width, evenly spread (her picture 2026-12-27 3:00 PM, S122) */
+.sel-action{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:max-content;min-height:52px;padding:4px 2px;border:0;border-radius:14px;background:transparent;color:#2f3b48;font-size:calc(12.5px * var(--text-factor,1));line-height:1.2}
 .sel-action:active{background:#e3efe7}
-.sel-action svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sel-action svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .sel-action span{white-space:nowrap}
 .tdl-card{margin:0 0 10px;padding:2px 12px 6px;border:1px solid #e2e2e2;border-radius:12px;background:#fff}
 .tdl-head{display:flex;align-items:center;gap:2px;min-height:44px}
@@ -737,7 +739,8 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 body.trip-pop-open{overflow:hidden}
 body.trip-pop-open .quick-add-fab,body.trip-pop-open.has-timer .quick-add-fab{z-index:12910;right:max(24px,calc((100vw - 600px)/2 + 14px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 body.trip-pop-open .type-bar,body.trip-pop-open.has-timer .type-bar{z-index:12910;left:max(20px,calc((100vw - 600px)/2 + 10px));bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:calc(min(100vw,620px) - 98px)}
-body.trip-pop-open .trip-sel-bar{bottom:calc(80px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 32px)}
+body.trip-pop-open .trip-sel-bar{bottom:calc(90px + env(safe-area-inset-bottom,0px));width:calc(100% - 48px)}
+body.trip-selecting .trip-pop-body{padding-bottom:calc(92px + 24px * var(--text-factor,1))}   /* the last rows scroll clear of the bar */
 body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .trip-hide-done{flex:none;margin:-10px -12px -10px auto}   /* its 44px tap area doesn't make the line taller, so nothing jumps when it appears */
 .trip-summary{margin:4px 0 2px;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
@@ -788,8 +791,8 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
    (styles.css), without the radio circles (her ask 2026-12-21); headings and rows as Meal Rotation v905 .bulk-group-section-head / .group-edit-pick. */
 .group-pick-add{position:absolute;top:12px;right:12px;width:44px;height:44px;color:#333}
 .form-dialog-panel:has(.group-pick-add)>.form-dialog-title{padding-right:44px}
-.group-pick-add.pick-toggle{right:20px;width:auto;margin:0}
-.form-dialog-panel:has(.pick-toggle)>.form-dialog-title{padding-right:calc(72px * var(--text-factor,1))}
+.group-pick-add.pick-toggle{right:25px;width:calc(68px * var(--text-factor,1));margin:0}
+.form-dialog-panel:has(.pick-toggle)>.form-dialog-title{padding-right:calc(84px * var(--text-factor,1))}
 .form-dialog-panel:has(.group-pick-add)>.form-dialog-body{flex:1 1 auto}
 .group-pick-kind{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:6px 2px;margin:0;border:0;border-bottom:1px solid #e5e8eb;background:transparent;font:inherit;font-size:calc(13px * var(--text-factor,1));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:inherit;text-align:left;cursor:pointer}
 .group-pick-kind svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
@@ -812,7 +815,7 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .pack-sel-row>.tl-check{margin-top:5px;flex:none}
 .pack-sel-row .prep-line{padding-left:4px}
 .pack-select-line{margin-top:4px}
-.pack-sel-bar{position:sticky;bottom:6px;z-index:3;width:max-content;max-width:100%;margin:14px auto 0;box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:6px 8px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
+.pack-sel-bar{position:sticky;bottom:12px;z-index:3;width:100%;max-width:520px;margin:18px auto 12px;box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:9px 14px;border:1px solid #74a28b;border-radius:999px;background:#f0f7f3;box-shadow:0 3px 14px rgba(49,91,168,.28)}
 .pack-bulk-some{color:#777;font-size:calc(13px * var(--text-factor,1))}
 
 /* Organize like Meal Groups (her design 2026-12-21 4:43 PM): category cards, two folding parts, row menus */
@@ -820,7 +823,7 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .org-sub .section-label{box-sizing:border-box;padding-left:11px}
 .org-pick-hint{margin-bottom:10px}
 .org-items>.org-item:last-child{border-bottom:0}
-.trip-title-row .tip-restore{position:static;flex:none;width:40px;height:40px}
+.trip-title-row .tip-restore{position:static;flex:none;width:40px;height:40px;margin-right:-14px}   /* its circle ends 10px before Select, as in Meal Rotation */
 .org-plain-tools{position:static;justify-content:flex-end;margin-top:6px}
 .org-row{position:relative;padding-right:40px}
 .org-item{border-bottom:1px solid #eee}
@@ -830,9 +833,7 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .org-row>.tl-check{margin:0 12px;align-self:center;flex:none}   /* same width as a switch, so names line up (her note 2026-12-21 6:50 PM) */
 .org-menu{position:absolute;right:-4px;top:2px;width:40px;height:40px;color:#444}
 .org-actions{margin:0;padding:2px 0 0}
-.trip-sel-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;margin:0;max-width:calc(100% - 16px);flex-wrap:nowrap}
-.trip-sel-bar{gap:4px;padding:6px 10px}
-.trip-sel-bar .sel-action{padding:4px 8px}   /* her note 2026-12-21 7:23 PM: the bar was cramped ('Not this kind' is now 'Remove') */
+.trip-sel-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9000;margin:0;width:calc(100% - 28px)}
 body:has(.form-dialog) .trip-sel-bar{visibility:hidden;pointer-events:none}
 .org-sub-name{min-width:0;flex:1;line-height:1.3}
 .org-sub .section-count{flex:none}

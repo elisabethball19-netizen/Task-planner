@@ -93,8 +93,8 @@ const HELP_PAGES = [
       ['print', 'Print', 'Print the list, or save it as a PDF. Print one list for everyone, a page for each person, or just one bag.'],
       ['filter', 'Whose bag', 'See one person’s bag at a time.']]],
     ['Master list', 'On Pack, tap Master list to choose what goes on this trip. Turn an item’s switch on to bring it, or off to leave it. This changes only this trip. Tap its name to see more options. Tap the X to go back to Pack.', [
-      ['filter', 'Filter items', 'Show only some items.'],
-      ['pick', 'Pick several to edit', 'Tap Select at the top, or this button on an open section to pick from that section only. Tap the circles, then change those items together. Tap Done when you’re finished.']]],
+      ['filter', 'Filter items', 'Show only some items.']]],
+    ['Change several at once', 'On Master list, tap Select at the top. Tap the circles, or a section’s circle for everything in it, then change those items together. Tap Done when you’re finished.'],
     ['Change a section', 'Hold a section’s name to rename or delete it.'],
     ['Hide what’s packed', 'Once you’ve packed something, an eye shows next to Master list. Tap it to hide what’s packed, and tap it again to bring it back. On Trip prep, it hides the jobs that are done.', null, 'show'],
     ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you add items to a trip, a bar offers to add them to its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. Taking an item off a trip never changes the type. To do that, use the links at the bottom of Master list.'],
