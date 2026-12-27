@@ -71,7 +71,7 @@ const TASK_LIST_VIEW_KEY = 'ui:taskListView', LIBRARY_TAB_KEY = 'ui:libraryTab';
 const taskSelection = new Set();
 let taskSearch = '';   // the search box on All tasks (screen state, cleared when the app restarts)
 function currentListView() { return { ...taskListView(), q: taskSearch }; }
-function taskListView() { const v = appStorage.read(TASK_LIST_VIEW_KEY, {}); return { ...TASK_LIST_DEFAULTS, ...(v && typeof v === 'object' ? v : {}) }; }
+function taskListView() { const v = appStorage.read(TASK_LIST_VIEW_KEY, {}); return { ...TASK_LIST_DEFAULTS, ...(v && typeof v === 'object' ? v : {}), ...(showsWho(appData) ? {} : { who: 'all' }) }; }
 function libraryTab() { const t = appStorage.read(LIBRARY_TAB_KEY, 'groups'); return ['groups', 'all', 'lists'].includes(t) ? t : 'groups'; }
 function libraryTabs(tab) {
   return `<div class="library-tabs" role="tablist">${[['groups', 'How often'], ['all', 'All tasks'], ['lists', 'To-do lists']].map(([k, t]) =>
@@ -212,7 +212,7 @@ function openTaskListFilter() {
     title: 'Filter tasks', view: { ...taskListView(), ...(findGroup(taskListView().group) ? {} : { group: 'all' }) }, defaults: TASK_FILTER_DEFAULTS,
     sections: [{ key: 'group', label: 'Tag', options: tags }, { key: 'time', label: 'Time', options: real(TASK_LIST_TIMES, 'any') },
       { key: 'kind', label: 'Schedule', options: real(TASK_LIST_KINDS, 'all') }, { key: 'status', label: 'Show', options: real(TASK_LIST_STATUS, 'active') },
-      { key: 'who', label: 'Who does it', options: doerChoices().length > 1 ? doerChoices().map(c => [c.value || 'me', c.label]) : [] }],
+      { key: 'who', label: 'Who does it', options: showsWho(appData) && doerChoices().length > 1 ? doerChoices().map(c => [c.value || 'me', c.label]) : [] }],
     count: draft => { const n = taskListRows(appData, todayString(), { ...currentListView(), ...draft }).length; return n === 1 ? '1 task matches.' : `${n} tasks match.`; },
     onApply: draft => setTaskListView(draft)
   });
@@ -232,7 +232,7 @@ function openBatchEdit() {
           <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" placeholder="–" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
           <div class="field"><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" placeholder="–" aria-label="How many" value="${draft.every}">
             ${pickerButton('unit', draft.unit ?? '', draft.unit ? draft.unit + 's' : 'Keep', 'Days, weeks, months or years')}</div></div>
-          <div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', draft.who === null ? 'keep' : draft.who, draft.who === null ? 'Keep as is' : doerText(draft.who), 'Who does it?')}</div>
+          ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', draft.who === null ? 'keep' : draft.who, draft.who === null ? 'Keep as is' : doerText(draft.who), 'Who does it?')}</div>` : ''}
           <div class="field"><span class="field-label">Schedule</span><div class="quick-choices">${kinds.map(([k, t]) => `<button type="button" class="week-nudge" data-kind="${k ?? ''}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
             ${draft.kind === 'pinned' ? pickerButton('day', draft.pinnedDay, WEEKDAYS[draft.pinnedDay], 'Day') : ''}</div>`;
       };
@@ -430,9 +430,9 @@ function openQuickAdd(preset = {}) {
     title: 'Quick add', saveLabel: 'Add task',
     build: body => {
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
-      const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = body.querySelector('[data-field=who]').dataset.value; draft.more = body.querySelector('[data-more]').open; } };
-      const showMore = () => { readMore(); body.querySelector('[data-more-set]').textContent = [draft.who && doerText(draft.who), draft.notes.trim() && 'Notes', stepsText(draft.parts), tagNames.join(', ')].filter(Boolean).join(' · ');
-        body.querySelector('[data-minutes-optional]').hidden = showStepMinutes(body, draft.parts); };
+      const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = pickedWho(body, draft); draft.more = body.querySelector('[data-more]').open; } };
+      const showMore = () => { readMore(); body.querySelector('[data-more-set]').textContent = [helperName(appData, draft), draft.notes.trim() && 'Notes', stepsText(draft.parts), tagNames.join(', ')].filter(Boolean).join(' · ');
+        showStepMinutes(body, draft.parts); };
       const renderStepsTags = wireStepsTags(body, draft, tagNames, showMore);
       const draw = () => {
         readMore();
@@ -502,13 +502,12 @@ function openQuickAdd(preset = {}) {
         return ok;
       }
       // How long is optional (her ask 2026-12-22 11:35 PM): left empty, the task counts as 15 min for planning.
-      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), typed = dialog.panel.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : DEFAULT_MINUTES;
-      if (!name) throw Error('Give the task a name.');
-      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error('How long must be from 1 to 600 minutes.');
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = typedMinutes(dialog.panel.querySelector('[data-field=minutes]').value, draft.parts);
+      validateTask(makeTask({ repeats: false, name, minutes, parts: draft.parts }), appData.groups);
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
       let label = '';
       const ok = commitChange('Quick add', d => {
-        addOneTimeTask(d, today, { name, minutes, dueDate, notes: dialog.panel.querySelector('[data-field=notes]').value.trim(), who: dialog.panel.querySelector('[data-field=who]').dataset.value, parts: draft.parts, tags: tagIdsFor(d, tagNames) });   // js/plan.js, shared with the Today app
+        addOneTimeTask(d, today, { name, minutes, dueDate, notes: dialog.panel.querySelector('[data-field=notes]').value.trim(), who: pickedWho(dialog.panel, draft), parts: draft.parts, tags: tagIdsFor(d, tagNames) });   // js/plan.js, shared with the Today app
         label = !dueDate ? 'added to One-time tasks' : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
       });
       if (ok) afterDialogClosed(() => showUndoToast(`${name}: ${label}`));

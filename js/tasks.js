@@ -31,6 +31,13 @@ const KINDS = ['turn', 'always', 'pinned', 'interval'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DEFAULT_MINUTES = 15;
+// What was typed in How long, which is optional for every task (her asks 2026-12-22 and 2026-12-27, S128): empty counts
+// as 15 min, or more when steps with their own minutes need more than that.
+function typedMinutes(typed, parts = []) {
+  if (String(typed).trim()) return Number(typed);
+  const timed = parts.reduce((sum, p) => sum + (p.minutes ?? 0), 0), untimed = parts.filter(p => p.minutes === null).length;
+  return Math.max(DEFAULT_MINUTES, untimed ? timed + 5 * untimed : 0);
+}
 
 function localDateString(date = new Date()) {
   const pad = v => String(v).padStart(2, '0');
@@ -59,7 +66,10 @@ function isRepeating(task) { return !!task && task.repeats !== false; }
 function taskTags(data, task) { return (task.tags || []).map(id => data.groups.find(g => g.id === id)).filter(Boolean); }
 // Who does a task when it isn't her (her go 2026-12-23): the person's record, or null for her own tasks. The person
 // marked 'This is me' counts as her, and so does someone deleted from People.
-function taskHelper(data, task) { const p = task?.who && (data.people || []).find(x => x.id === task.who); return p && !p.me ? p : null; }
+// With 'Who does it?' turned off in Settings > Display (S127) every task counts as hers: no name shows, so its minutes
+// can't quietly go missing from her week. The names stay on the tasks for when it's turned on again.
+function showsWho(data) { return data.settings?.showWho !== false; }
+function taskHelper(data, task) { const p = showsWho(data) && task?.who && (data.people || []).find(x => x.id === task.who); return p && !p.me ? p : null; }
 function helperName(data, task) { return taskHelper(data, task)?.name || ''; }
 function tagKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
 // Tag names to ids, making a tag for each new name (inside a commitChange draft).

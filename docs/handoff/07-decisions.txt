@@ -218,3 +218,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-27 2:58 PM (her ask) S121: checking an item on or off on Pack shows no Undo message. WHY: with hundreds of items it covered the top icons on every tap, and the Undo arrow is right there.
 - 2026-12-27 3:00-3:01 PM (her pictures) S122-S123: Select sits in from the edge, the picking bar gets room, and section headings lose the circle that started picking. WHY: they looked crammed, and two ways to start picking was one too many.
 - 2026-12-27 2:39 PM (her ask) S125: a task that repeats every month can go on the same date or on the same weekday, like the first Friday. WHY: bills go by the date, other things by the weekday, and the app only said 'every month'.
+- 2026-12-27 2:51 PM (her ask) S127: 'Who does it?' can be turned off in Settings. While it's off every task counts as hers (Claude's choice). WHY: she does the tasks herself; with no name on screen, minutes quietly left out of the week would be confusing.
+- 2026-12-27 2:59 PM (her note) S128: minutes are optional on repeating tasks as well. WHY: Edit task refused an empty box that Quick add accepted.

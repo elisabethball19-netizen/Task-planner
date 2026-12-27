@@ -336,8 +336,10 @@ function pickDoer(picker, after) {
 const MORE_OPTIONS_HEAD = `<details class="more-options" data-more><summary><span class="field-label">More options</span><span class="more-options-set" data-more-set></span>${icon('chevronDown').replace('<svg', '<svg class="more-options-chev"')}</summary>`;
 function moreNotesWho(draft) {
   return `<label class="field"><span class="field-label">Notes</span><textarea class="field-input field-notes" data-field="notes" rows="2" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(draft.notes || '')}</textarea></label>
-        <div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', doerValue(draft.who), doerText(draft.who), 'Who does it?')}<p class="field-hint" data-who-hint>Someone else’s tasks don’t use up your weekly time.</p></div>`;
+        ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', doerValue(draft.who), doerText(draft.who), 'Who does it?')}<p class="field-hint" data-who-hint>Someone else’s tasks don’t use up your weekly time.</p></div>` : ''}`;
 }
+// Who is picked in the window; with the field turned off (S127) the task keeps who it had.
+function pickedWho(body, draft) { const f = body.querySelector('[data-field=who]'); return f ? f.dataset.value : draft.who || ''; }
 // Steps and Tags, the last two in More options, the same in both windows (Quick add since 2026-12-27, S126).
 const MORE_STEPS_TAGS = () => `<div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>
         <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find tasks with search and the filter on All tasks.</p><div class="recipe-tag-chips" data-tags></div></div>`;
@@ -371,9 +373,8 @@ function wireStepsTags(body, draft, tagNames, after) {
 function showStepMinutes(body, parts, note = '') {
   const box = body.querySelector('[data-field=minutes]'), allTimed = parts.length > 0 && parts.every(p => p.minutes !== null);
   if (allTimed) box.value = parts.reduce((sum, p) => sum + p.minutes, 0) || '';
-  box.readOnly = allTimed;
+  box.readOnly = allTimed; body.querySelector('[data-minutes-optional]').hidden = allTimed;
   body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : note || (parts.length ? '(whole task)' : '');
-  return allTimed;
 }
 const stepsText = parts => parts.length ? (parts.length === 1 ? '1 step' : `${parts.length} steps`) : '';
 function wireMoreOptions(body) {
@@ -399,7 +400,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
-        <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
+        <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${task || preset.minutes ? draft.minutes : ''}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
         ${repeatSwitch(quick ? true : isRepeating(draft))}
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
           <div class="quick-choices sched-choices" role="group" aria-label="Schedule">${SCHEDULE_CHOICES.map(([k, text]) => `<button type="button" class="week-nudge" data-sched-mode="${k}" aria-pressed="${scheduleMode(draft) === k}">${text}</button>`).join('')}</div>
@@ -492,8 +493,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // What is set inside More options, said on its closed row so nothing hides there (her go 2026-12-23).
       const moreSummary = weekly => {
         const m = months(), leader = weekly && mode() === 'turn' && linkDraft && findTask(linkDraft.taskId);
-        const who = body.querySelector('[data-field=who]').dataset.value;
-        return [who && doerText(who), body.querySelector('[data-field=notes]').value.trim() && 'Notes', weekly && mode() === 'interval' && body.querySelector('[data-field=until]').dataset.value && `Ends ${friendlyDate(body.querySelector('[data-field=until]').dataset.value)}`,
+        return [helperName(appData, { who: pickedWho(body, draft) }), body.querySelector('[data-field=notes]').value.trim() && 'Notes', weekly && mode() === 'interval' && body.querySelector('[data-field=until]').dataset.value && `Ends ${friendlyDate(body.querySelector('[data-field=until]').dataset.value)}`,
           weekly && m.length < 12 && (monthsText(m) || 'No months'), leader && capitalize(linkText(linkDraft, leader.name)),
           stepsText(draft.parts), tagNames.join(', ')].filter(Boolean).join(' · ');
       };
@@ -505,7 +505,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
         if (!sw && !tab) return;
         const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
-        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, notes: body.querySelector('[data-field=notes]').value.trim(), who: body.querySelector('[data-field=who]').dataset.value, parts: draft.parts, tagNames }), { keepHeight: !!tab });
+        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, notes: body.querySelector('[data-field=notes]').value.trim(), who: pickedWho(body, draft), parts: draft.parts, tagNames }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {
         const sched = event.target.closest('[data-sched-mode]');
@@ -552,14 +552,14 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         draft.name = body.querySelector('[data-field=name]').value.trim();
         draft.every = Number(body.querySelector('[data-field=every]').value);
         draft.unit = body.querySelector('[data-field=unit]').dataset.value;
-        draft.minutes = Number(body.querySelector('[data-field=minutes]').value);
+        draft.minutes = typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts);
         if (draft.timedRuns && draft.minutes !== task?.minutes) delete draft.timedRuns; // her own number starts the average over
         draft.repeats = body.querySelector('[data-field=repeat]').checked;
         const weeklyGroup = draft.repeats, m0 = mode();
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
         const m = months(); draft.months = m.length === 12 ? [] : m;
         const notes = body.querySelector('[data-field=notes]').value.trim(); if (notes) draft.notes = notes; else delete draft.notes;
-        const who = body.querySelector('[data-field=who]').dataset.value; if (who) draft.who = who; else delete draft.who;
+        const who = pickedWho(body, draft); if (who) draft.who = who; else delete draft.who;
         delete draft.link;
         if (weeklyGroup && m0 === 'turn') {
           if (linkDraft && findTask(linkDraft.taskId)) draft.link = { ...linkDraft };
