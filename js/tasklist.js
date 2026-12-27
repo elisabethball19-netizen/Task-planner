@@ -115,7 +115,7 @@ function taskListRow(task, today) {
   const weekly = isRepeating(task), last = taskLastDone(task);
   // Minutes in brackets after the name (her ask 2026-12-19, S18), not on the line under it.
   const bits = [helperName(appData, task), weekly ? scheduleText(task) : 'One-time',
-    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', task.paused ? 'Paused' : ''].filter(Boolean);
+    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', mustDo(task) ? 'Must get done' : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="pick-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
     <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title"><span class="tl-title-text">${safe}${displaySetting('showMinutes') && taskMinutes(task) ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span>${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
@@ -267,7 +267,7 @@ function openBatchEdit() {
         const copy = { ...clone(t), ...changes };
         if (draft.groupId && !(copy.tags || []).includes(draft.groupId)) copy.tags = [...(copy.tags || []), draft.groupId];   // batch edit adds a tag (since tags, 2026-12-22)
         if (changes.minutes !== undefined && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
-        if (copy.kind !== 'turn') delete copy.link;   // links are for Roughly tasks, as in Edit task
+        if (copy.kind !== 'turn') { delete copy.link; delete copy.mustDo; }   // links are for Roughly tasks, as in Edit task
         if (!['month', 'year'].includes(copy.unit)) delete copy.onWeekday;
         // 'Every 2 weeks' for a task on one set day gives it dates; one on several days keeps its days every week.
         if (copy.kind === 'pinned' && (changes.every || changes.unit)) {
@@ -277,7 +277,7 @@ function openBatchEdit() {
         return copy;
       });
       const ok = commitChange(picked.length === 1 ? 'Edit task' : `Edit ${picked.length} tasks`, d => {
-        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) { const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy); if (setDatesKey(copy) && setDatesKey(copy) !== setDatesKey(old)) placeSetDates(d, copy, todayString()); } }
+        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) { const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy); if (setDatesKey(copy) && setDatesKey(copy) !== setDatesKey(old)) placeSetDates(d, copy, todayString()); if (mustDoKey(copy) !== mustDoKey(old)) placeMustDo(d, copy, todayString()); } }
       });
       if (ok) afterDialogClosed(() => showUndoToast(picked.length === 1 ? '1 task changed' : `${picked.length} tasks changed`));
       return ok;

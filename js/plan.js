@@ -87,10 +87,42 @@ function dayKindOn(data, date) {
 }
 function dayWeight(data, date) { return DAY_WEIGHT[dayKindOn(data, date)] ?? 1; }
 
+/* Trips and company (S137, her rules 2026-12-27; before, nothing at all was planned on a trip day): Set days, Exact date,
+   one-time and 'Must get done' tasks treat a trip day like any other day, for planning and for carrying over. Any other
+   Roughly task is never planned on one. Each task has its own switches in More options, off at first: 'Don’t schedule
+   during trips' (task.noTrips) and '… company' (task.noCompany): a turn on such a day is left out, not saved for later
+   (a 'Must get done' one goes on another day that week if there is one). Every day tasks: everyDayFilter. */
+function keptOff(data, task, date) {
+  if (isTripDay(data, date) && (task.noTrips || (isRepeating(task) && !FIXED_KINDS.includes(task.kind) && !mustDo(task)))) return true;
+  return !!task.noCompany && !!rangeOn(data, date, 'company');
+}
+// A day the app may pick for a Roughly task: not a day off or a trip day, one of its weekdays, in its months.
+function dayFits(data, task, date) { return dayWeight(data, date) > 0 && !keptOff(data, task, date) && allowedOn(task, weekdayOf(date)) && inSeason(task, date); }
+
+/* 'Must get done' (S135, her yes 2026-12-27): a Roughly task that always gets a spot when it's due, even past the budget,
+   on the lightest of its picked days (a day off only when no other is left). Other tasks make room.
+   A missed one moves to today until it's done, also onto a day that isn't picked (her answer the same day). Turned on or
+   changed, it shows in this week right away; Not this week still leaves it out. */
+// What decides where a 'Must get done' task goes ('' for any other): when it changes, the task gets its spot this week.
+function mustDoKey(t) { return mustDo(t) ? JSON.stringify([t.every, t.unit, t.days || [], t.months, t.link || null, !!t.noTrips, !!t.noCompany, t.parts.map(p => p.id)]) : ''; }
+function placeMustDo(d, task, today) { if (mustDo(task)) addTurns(d, task, today); }
+// Adds the turns a task is missing on the days left of this week; lines already there stay as they are.
+function addTurns(d, task, today) {
+  if (task.paused) return;
+  ensureWeek(d, today);
+  const week = d.week, on = new Set(week.entries.map(e => e.taskId));
+  const near = { ...d, tasks: d.tasks.filter(t => t.id === task.id || on.has(t.id) || (t.id === task.link?.taskId && FIXED_KINDS.includes(t.kind))) };
+  for (const e of fillWeek(near, week.weekStart, daysBetween(week.weekStart, today), week.budget, week.entries)) {
+    if (e.taskId !== task.id) continue;
+    if (e.linkedTo && !week.entries.some(x => x.id === e.linkedTo)) delete e.linkedTo;
+    week.entries.push(e);
+  }
+}
+
 /* Whether an Exact date task goes on one of its dates: not on a trip day (unless it's set to), and not when it was already
    done early for that date (within half its rhythm before it). One done late, for the date before, still comes back on time. */
 function exactDateOpen(data, task, partId, lastDone, date) {
-  if ((isTripDay(data, date) && !task.evenAway) || !inSeason(task, date) || turnDoneAhead(data, task, partId, date)) return false;
+  if (keptOff(data, task, date) || !inSeason(task, date) || turnDoneAhead(data, task, partId, date)) return false;
   if (!lastDone || lastDone > date || daysBetween(lastDone, date) >= rhythmDays(task) / 2) return true;
   return data.doneLog.some(l => l.taskId === task.id && (l.partId || null) === (partId || null) && l.date === lastDone && l.late);
 }
@@ -125,23 +157,29 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   const load = Array(7).fill(0);
   keep.forEach(e => { if (!e.skipped) load[e.day] += minutesOf(e); });
   // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
-  for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d)); load[d] += b === Infinity ? 1e9 : b; }
-  // A day the app may pick for a task: not a day off or a trip day, one of its weekdays, in its months.
-  const fits = (task, day) => !offDay(day) && !isTripDay(data, dateAt(day)) && allowedOn(task, weekdayOf(dateAt(day))) && inSeason(task, dateAt(day));
+  for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d), false); load[d] += b === Infinity ? 1e9 : b; }
+  const fits = (task, day) => dayFits(data, task, dateAt(day));
+  // The days from `from` on for a task; a 'Must get done' one takes a day off when nothing else is left.
+  const daysFor = (task, from) => {
+    const ahead = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), open = ahead.filter(d => fits(task, d));
+    return open.length || !mustDo(task) ? open : ahead.filter(d => !keptOff(data, task, dateAt(d)) && allowedOn(task, weekdayOf(dateAt(d))) && inSeason(task, dateAt(d)));
+  };
   const chosen = [], linked = [];
   const candidates = planCandidates(data, weekStart, startDay).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
     .map((c, i) => { const helper = !!taskHelper(data, c.task); return { ...c, i, helper, own: c.minutes, minutes: helper ? 0 : c.minutes }; })
-    // Most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
-    .sort((a, b) => b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
+    // 'Must get done' tasks first, so the others make room. Then most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
+    .sort((a, b) => mustDo(b.task) - mustDo(a.task) || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
   for (const c of candidates) {
+    const must = mustDo(c.task);
+    if (must && rhythmDays(c.task) >= 7 && c.lastDone && c.lastDone >= weekStart) continue;   // this week's is done
     // O9: linked tasks are placed once their main task's days are known (below).
     if (linkLeader(data, c.task)) { linked.push(c); continue; }
     if (c.task.kind === 'pinned') {
-      // Schedule days (D14): on each picked day still ahead, every week, even past the budget; nothing on a trip day (O12).
+      // Schedule days (D14): on each picked day still ahead, every week, even past the budget (trips: keptOff).
       const turns = pinnedDays(c.task).map(wd => dateAt(offsetOfWeekday(weekStart, wd)));
       for (const date of turns) {
         const day = daysBetween(weekStart, date);
-        if (day < startDay || isTripDay(data, date) || !inSeason(c.task, date) || turnTaken(c, date, turns) || turnDoneAhead(data, c.task, c.partId, date)) continue;
+        if (day < startDay || keptOff(data, c.task, date) || !inSeason(c.task, date) || turnTaken(c, date, turns) || turnDoneAhead(data, c.task, c.partId, date)) continue;
         chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes;
       }
       continue;
@@ -165,10 +203,10 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const from = past.length ? Math.max(startDay, Math.round(Math.max(...past) + r)) : startDay;
     const times = past.length ? Math.floor((7 - from) / r) : r < 7 ? Math.max(1, Math.floor((7 - from) / r)) : 1;
     if (times < 1) continue;
-    if (c.minutes && c.minutes * times > left) continue;   // no minutes (0, or someone else's): always fits
+    if (!must && c.minutes && c.minutes * times > left) continue;   // no minutes (0, or someone else's): always fits
     // O12: a turn that falls on a trip day is left out.
     // Her ask 2026-12-19: only on the weekdays the task allows (each turn moves to the nearest allowed day, never twice on one day).
-    const open = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from && fits(c.task, d));
+    const open = daysFor(c.task, from);
     if (!open.length) continue;
     const skippedDays = keptOf(c).filter(e => e.skipped).map(e => e.day);
     const days = times > 1 || past.length || skippedDays.length
@@ -178,18 +216,17 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     left -= c.minutes * days.length;
   }
   // Spread the rest so the lighter days fill first: biggest first, each on the lightest day (earliest on a tie).
-  const floating = chosen.filter(x => x.day === null).sort((a, b) => b.c.minutes - a.c.minutes), helperLoad = Array(7).fill(0), freeOn = Array(7).fill(0);
+  const floating = chosen.filter(x => x.day === null).sort((a, b) => mustDo(b.c.task) - mustDo(a.c.task) || b.c.minutes - a.c.minutes), helperLoad = Array(7).fill(0), freeOn = Array(7).fill(0);
   chosen.filter(x => x.day !== null && !FIXED_KINDS.includes(x.c.task.kind)).forEach(x => { load[x.day] += x.c.minutes; });
   for (const x of floating) {
     let best = -1; // 0-minute tasks never fill a day, so they take turns on the days instead of all landing on the lightest one.
     const full = d => x.c.helper ? helperLoad[d] : x.c.minutes ? score(d) : (load[d] >= 1e9 ? 1e9 : 0) + freeOn[d];
-    for (let d = startDay; d < 7; d++) if (!offDay(d) && allowedOn(x.c.task, weekdayOf(dateAt(d))) && inSeason(x.c.task, dateAt(d)) && (best < 0 || full(d) < full(best))) best = d;
+    if (mustDo(x.c.task)) best = daysFor(x.c.task, startDay).reduce((a, d) => a < 0 || full(d) < full(a) ? d : a, -1);
+    else
+    for (let d = startDay; d < 7; d++) if (fits(x.c.task, d) && (best < 0 || full(d) < full(best))) best = d;
     if (best < 0) { x.day = -1; continue; }
     x.day = best; load[best] += x.c.minutes; if (x.c.helper) helperLoad[best] += x.c.own; else if (!x.c.minutes) freeOn[best]++;
   }
-  // O12: when every day left is a trip day, nothing floats onto them.
-  const tripDay = new Set([0, 1, 2, 3, 4, 5, 6].filter(d => isTripDay(data, addDays(weekStart, d))));
-  for (const x of floating) if (tripDay.has(x.day)) x.day = -1;
   // O9 linked tasks, placed once the main tasks' days are known. A strict link (Roughly off: mop the same day as
   // sweep, fold 1 day after wash, feed starter 1 day before bread) only goes on the plan with its main task and
   // waits otherwise; a day that falls outside this week comes from a set-day or exact-date main task in the week
@@ -197,7 +234,15 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   // with laundry) keeps its own rhythm and goes on the linked day when both are this week, a couple of days early.
   const leaderDays = id => [...new Set([...chosen.filter(x => x.c.task.id === id && x.day >= 0).map(x => x.day),
     ...keep.filter(e => e.taskId === id && !e.skipped && e.day >= 0).map(e => e.day)])].sort((a, b) => a - b);
-  const placeable = (day, task) => day >= startDay && day <= 6 && !isTripDay(data, dateAt(day)) && inSeason(task, dateAt(day));
+  const placeable = (day, task) => day >= startDay && day <= 6 && !keptOff(data, task, dateAt(day)) && inSeason(task, dateAt(day));
+  // S136: when the linked day isn't one of the task's picked days, the nearest picked one on the same side of its main task
+  // (later on a tie; after it for a same-day link); the linked day itself when this week has none.
+  const pickedDay = (t, shift, task) => {
+    if (allowedOn(task, weekdayOf(dateAt(t.day)))) return t;
+    const side = d => t.lead === null || (shift < 0 ? d < t.lead : d > t.lead);
+    const near = [0, 1, 2, 3, 4, 5, 6].filter(d => placeable(d, task) && fits(task, d) && side(d)).sort((a, b) => Math.abs(a - t.day) - Math.abs(b - t.day) || b - a);
+    return near.length ? { ...t, day: near[0] } : t;
+  };
   // A main task that is itself linked goes first, so a chain (wash, fold, put away) keeps its days.
   const waiting = [...linked], order = [];
   while (waiting.length) { const at = waiting.findIndex(c => !waiting.some(o => o.task.id === linkLeader(data, c.task).id)); order.push(...waiting.splice(Math.max(0, at), 1)); }
@@ -211,9 +256,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
       targets = dates.map(date => ({ day: daysBetween(weekStart, addDays(date, shift)), lead: null })).filter(t => placeable(t.day, c.task));
     }
     if (!link.roughly) {
-      if (c.rank < RANK_FLOOR || !targets.length) continue;
-      const t = targets[0]; chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead } }); left -= c.minutes; load[t.day] += c.minutes;
-      continue;
+      if (c.rank < RANK_FLOOR || (!targets.length && !mustDo(c.task))) continue;
+      // A 'Must get done' one whose main task isn't on this week gets a day of its own (below).
+      if (targets.length) { const t = pickedDay(targets[0], shift, c.task); chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead } }); left -= c.minutes; load[t.day] += c.minutes; continue; }
     }
     // Roughly (her wording 2026-12-19): within a day or two of the linked day, on the lightest of those days, never on
     // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it).
@@ -228,9 +273,8 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
         chosen.push({ c, day: best.d, after: best.lead === null ? null : { taskId: link.taskId, day: best.lead, soft: true } }); left -= c.minutes; load[best.d] += c.minutes; continue;
       }
     }
-    if (c.rank < RANK_FLOOR || (c.minutes && c.minutes > left)) continue;
-    let best = -1;
-    for (let d = startDay; d < 7; d++) if (fits(c.task, d) && (best < 0 || score(d) < score(best))) best = d;
+    if (c.rank < RANK_FLOOR || (!mustDo(c.task) && c.minutes && c.minutes > left)) continue;
+    const best = daysFor(c.task, startDay).reduce((a, d) => a < 0 || score(d) < score(a) ? d : a, -1);
     if (best < 0) continue;
     chosen.push({ c, day: best }); left -= c.minutes; load[best] += c.minutes;
   }
@@ -277,6 +321,18 @@ function linkedEntries(week, entryId) {
   const out = [], ids = [entryId];
   for (const id of ids) for (const e of week?.entries || []) if (e.linkedTo === id && !e.done && !ids.includes(e.id)) { out.push(e); ids.push(e.id); }
   return out;
+}
+
+// Leaves out a line's strictly linked tasks with it (Not this week, a trip). A 'Must get done' one stays, on its own from then on.
+// Returns how many were left out.
+function skipLinked(data, id, fields = {}) {
+  const out = new Set([id]);
+  for (const e of linkedEntries(data.week, id)) {
+    if (e.skipped || !out.has(e.linkedTo)) continue;
+    if (mustDo(entryTask(data, e))) { delete e.linkedTo; touch(e); continue; }
+    Object.assign(touch(e), { skipped: true, ...fields }); out.add(e.id);
+  }
+  return out.size - 1;
 }
 
 // Puts a line on another day of this week; tasks strictly linked to it (O9) go along, keeping their gap, never into the past.
@@ -364,13 +420,14 @@ function replanWeek(data, week, today, nudge = week.nudge) {
   return { ...week, budget: base, nudge, entries: [...keep, ...fresh], changedAt: Date.now() };
 }
 
-/* D20 (her rule 2026-12-21): an undone task that isn't scheduled Roughly (Set days, Exact date, one-time) stays on her
+/* D20 (her rule 2026-12-21): an undone task that isn't scheduled Roughly (Set days, Exact date, one-time), or is marked
+   'Must get done' (S135), stays on her
    list: from a past day it moves to today, also across into a new week, until done. A missed Roughly task stays on its
    past day and goes back into the pool: Re-plan and the next week pick it again by how overdue it is. Every day tasks
    aren't week entries, so they never carry. When the moved entry's task is already on today's list, the two merge. */
 function carriesOver(data, entry) {
   const task = entryTask(data, entry); if (!task || task.paused) return false;
-  return !!entry.oneTime || !isRepeating(task) || FIXED_KINDS.includes(task.kind);
+  return !!entry.oneTime || !isRepeating(task) || FIXED_KINDS.includes(task.kind) || mustDo(task);
 }
 function waitingEntry(data, e, todayIdx) { return !e.done && !e.skipped && e.day < todayIdx && carriesOver(data, e); }
 function rollForward(data, week, today) {
@@ -379,7 +436,10 @@ function rollForward(data, week, today) {
   for (const e of [...week.entries]) {
     if (!waitingEntry(data, e, todayIdx)) continue;
     const twin = week.entries.find(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.day === todayIdx && !x.skipped);
-    if (twin) week.entries.splice(week.entries.indexOf(e), 1); else { keepTurn(week, e); e.day = todayIdx; e.carried = true; e.late = true; e.changedAt = Date.now(); }
+    if (twin) { week.entries.splice(week.entries.indexOf(e), 1); if (mustDo(entryTask(data, e))) twin.late = true; } else {
+      if (mustDo(entryTask(data, e))) delete e.linkedTo;   // it waits on today by itself now
+      keepTurn(week, e); e.day = todayIdx; e.carried = true; e.late = true; e.changedAt = Date.now();
+    }
     moved = true;
   }
   return moved;
@@ -396,13 +456,19 @@ function carryIntoWeek(data, oldWeek, week, today) {
   for (const e of oldWeek.entries) {
     if (e.done || e.skipped || !carriesOver(data, e)) continue;
     const same = x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped;
+    // A missed 'Must get done' task is this week's one too: its spot moves to today (on a day the task stays off, it keeps the spot it has).
+    const spot = mustDo(entryTask(data, e)) && week.entries.filter(x => same(x) && !x.done).sort((a, b) => a.day - b.day)[0];
+    if (spot) {
+      if (spot.day !== todayIdx && keptOff(data, entryTask(data, e), today)) continue;
+      moveEntry(data, spot.id, todayIdx, today); Object.assign(spot, { carried: true, late: true }); delete spot.linkedTo; continue;
+    }
     if (week.entries.some(x => same(x) && (x.day === todayIdx || e.oneTime || x.oneTime))) continue;
     week.entries.push({ ...e, id: newId(), forDate: e.forDate || addDays(oldWeek.weekStart, e.day), day: todayIdx, carried: true, late: true, changedAt: Date.now() });
   }
 }
 
 /* 'Spread these out' on Today (her go 2026-12-23): missed tasks that moved to today (entry.carried) go across today and
-   the next three days, biggest first, each on the emptiest day for its kind; never onto a trip day, a day off, or a day
+   the next three days, biggest first, each on the emptiest day for its kind; never onto a day off, a trip or company day the task stays off, or a day
    that already has the same task. Today's own tasks and other people's stay. A day in next week can't hold an entry yet,
    so that one is set aside this week (skipped, with moveTo = its date and movedOn = today) and lands when that week is
    made (landMoved); until then Today's Coming up shows it through the preview. */
@@ -416,13 +482,15 @@ function spreadPlan(data, today) {
   const preview = todayIdx + SPREAD_AHEAD > 6 ? previewNextWeek(data, today) : null, days = [];
   for (let k = 0; k <= SPREAD_AHEAD; k++) {
     const date = addDays(today, k), day = todayIdx + k, w = dayWeight(data, date);
-    if (k && (isTripDay(data, date) || !w)) continue;
+    if (k && !w) continue;
     const there = (day <= 6 ? week.entries.filter(e => e.day === day && !e.skipped && !pile.includes(e)) : preview.entries.filter(e => e.day === day - 7)).filter(e => entryTask(data, e));
-    days.push({ k, date, w: w || 0.5, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date) + there.filter(own).reduce((n, e) => n + entryMinutes(data, e), 0) });
+    days.push({ k, day, date, w: w || 0.5, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date, false) + there.filter(own).reduce((n, e) => n + entryMinutes(data, e), 0) });
   }
   return pile.map(e => ({ e, m: entryMinutes(data, e) })).sort((a, b) => b.m - a.m).map(({ e, m }) => {
     const key = `${e.taskId}:${e.partId || ''}`;
-    const best = days.filter(d => !d.has.has(key)).reduce((a, b) => !a || (b.load + m) / b.w < (a.load + m) / a.w ? b : a, null) || days[0];
+    // A 'Must get done' task stays in this week, on its picked days.
+    const task = entryTask(data, e), may = d => !d.k || (!keptOff(data, task, d.date) && (!mustDo(task) || (d.day <= 6 && allowedOn(task, weekdayOf(d.date)))));
+    const best = days.filter(d => !d.has.has(key) && may(d)).reduce((a, b) => !a || (b.load + m) / b.w < (a.load + m) / a.w ? b : a, null) || days[0];
     best.load += m; return { id: e.id, date: best.date, k: best.k };
   });
 }
@@ -457,6 +525,14 @@ function landMoved(data, entries, week, today) {
   }
 }
 
+/* After a Roughly task's trip or company switch changed: its turns on days it now stays off find another day or go. (A Set
+   days or Exact date task: setDatesKey.) Turns left out before come back by themselves (comeBack in js/calendar.js). */
+function clearKeptOff(d, task, today) {
+  const week = d.week; if (!week || task.kind !== 'turn' || !isRepeating(task)) return;
+  const off = e => e.taskId === task.id && !e.done && !e.skipped && !e.late && !e.picked && keptOff(d, task, addDays(week.weekStart, e.day)), n = week.entries.length;
+  week.entries = week.entries.filter(e => !off(e)); if (week.entries.length < n) addTurns(d, task, today);
+}
+
 /* 'How often' suggestions (her go 2026-12-23): a Roughly task she keeps doing much later or sooner than it is set to.
    Looks at the last few times it was done (at least 4, since rhythmSince), takes the middle gap, so one long gap (a trip)
    changes nothing, and only speaks up when nearly all gaps lean the same way. Tasks with steps, active months or a strict
@@ -477,6 +553,7 @@ function rhythmSuggestion(data, today) {
     if (dates.length < RHYTHM_TIMES) continue;
     const gaps = dates.slice(1).map((d, i) => daysBetween(dates[i], d)), mid = [...gaps].sort((a, b) => a - b), n = mid.length;
     const usual = n % 2 ? mid[(n - 1) / 2] : (mid[n / 2 - 1] + mid[n / 2]) / 2, set = rhythmDays(task), late = usual > set;
+    if (late && mustDo(task)) continue;   // she said how often it must happen
     if (late ? usual < set * 1.4 : usual > set * 0.65) continue;
     if (gaps.filter(g => late ? g > set * 1.2 : g < set * 0.8).length < n - 1) continue;
     if (daysBetween(dates[dates.length - 1], today) > usual * 2) continue;   // an old habit, not a current one
@@ -491,7 +568,10 @@ function rhythmSuggestion(data, today) {
 // Brings data.week up to date for today. Returns true when anything changed.
 function ensureWeek(data, today) {
   const weekStart = weekStartOf(today, firstWeekday(data));
-  if (data.week && data.week.weekStart === weekStart) return rollForward(data, data.week, today);
+  if (data.week && data.week.weekStart === weekStart) {
+    const back = comeBack(data, data.week, today).length > 0; if (back) bringBackFromTrips(data, today);
+    return rollForward(data, data.week, today) || back;
+  }
   const old = data.week;
   if (old) {
     const live = old.entries.filter(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e)));
@@ -500,12 +580,13 @@ function ensureWeek(data, today) {
   }
   data.week = makeWeekPlan(data, today);
   if (old) carryIntoWeek(data, old, data.week, today);
-  addMissed(data, old ? addDays(old.weekStart, 7) : addDays(today, -REMINDER_WAIT_DAYS), today);
+  addMissed(data, old ? addDays(old.weekStart, 7) : addDays(today, -REMINDER_WAIT_DAYS), today, !!old);
   return true;
 }
 /* Dates that passed while the app wasn't opened (from `from` to yesterday) never got a place in a week plan. A one-time
-   task or Exact date task (once a week or rarer) that fell on one waits on today, so nothing on a date gets lost. */
-function addMissed(data, from, today) {
+   task or Exact date task that fell on one waits on today, and so does a Set days task (S137), once however many it missed, so
+   nothing on a date gets lost. known: false before there was any plan, when only tasks on a date count. */
+function addMissed(data, from, today, known) {
   const week = data.week, todayIdx = daysBetween(week.weekStart, today), yesterday = addDays(today, -1); if (from > yesterday) return;
   const on = (task, partId, day) => week.entries.some(e => e.taskId === task.id && (e.partId || null) === partId && (day === undefined || e.day === day));
   for (const task of data.tasks) {
@@ -514,10 +595,11 @@ function addMissed(data, from, today) {
       if (task.dueDate && task.dueDate >= from && task.dueDate <= yesterday && !taskLastDone(task) && !on(task, null)) week.entries.push(newEntry({ taskId: task.id, day: todayIdx, oneTime: true, carried: true, late: true }));
       continue;
     }
-    if (task.kind !== 'interval' || rhythmDays(task) < 7) continue;
-    const date = intervalDates(task, from, yesterday).pop(); if (!date || !taskActiveIn(task, [parseDate(date).getMonth() + 1])) continue;
+    if (!FIXED_KINDS.includes(task.kind) || (!known && (task.kind !== 'interval' || rhythmDays(task) < 7))) continue;
+    const open = d => taskActiveIn(task, [parseDate(d).getMonth() + 1]) && !keptOff(data, task, d);
+    const date = fixedDates(task, from, yesterday).filter(open).pop(); if (!date) continue;
     for (const piece of task.parts.length ? task.parts : [{ id: null, lastDone: task.lastDone }])
-      if (!(piece.lastDone && piece.lastDone >= date) && exactDateOpen(data, task, piece.id, piece.lastDone, date) && !on(task, piece.id, todayIdx)) week.entries.push(newEntry({ taskId: task.id, partId: piece.id, day: todayIdx, carried: true, late: true }));
+      if (!(piece.lastDone && piece.lastDone >= date) && (task.kind === 'pinned' ? !turnDoneAhead(data, task, piece.id, date) : exactDateOpen(data, task, piece.id, piece.lastDone, date)) && !on(task, piece.id, todayIdx)) week.entries.push(newEntry({ taskId: task.id, partId: piece.id, day: todayIdx, forDate: date, carried: true, late: true }));
   }
 }
 
@@ -539,7 +621,7 @@ function setOneTimeDate(d, task, date, today) {
 // What decides a Set days or Exact date task's days ('' for any other task): when it changes, its days this week are placed anew.
 function setDatesKey(t) {
   if (!isRepeating(t)) return '';
-  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, onWeekdayOf(t), t.until, !!t.evenAway, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), t.months.join()].join('|') : '';
+  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, onWeekdayOf(t), t.until, !!t.noTrips, !!t.noCompany, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), !!t.noTrips, !!t.noCompany, t.months.join()].join('|') : '';
 }
 /* A new or changed Set days or Exact date task shows in this week right away (inside a commitChange draft; Set days since
    2026-12-25); one waiting from an earlier date stays. A task strictly linked to it goes along to the new day. */
@@ -553,7 +635,7 @@ function placeSetDates(d, task, today) {
     const day = daysBetween(week.weekStart, date);
     for (const piece of task.parts.length ? task.parts : [{ id: null, lastDone: task.lastDone }]) {
       const open = task.kind === 'interval' ? exactDateOpen(d, task, piece.id, piece.lastDone, date)
-        : !isTripDay(d, date) && inSeason(task, date) && piece.lastDone !== date && !turnDoneAhead(d, task, piece.id, date);
+        : !keptOff(d, task, date) && inSeason(task, date) && piece.lastDone !== date && !turnDoneAhead(d, task, piece.id, date);
       if (open && !week.entries.some(e => e.taskId === task.id && (e.partId || null) === piece.id && e.day === day)) { const e = newEntry({ taskId: task.id, partId: piece.id, day }); made.push(e); week.entries.push(e); }
     }
   }
@@ -561,14 +643,16 @@ function placeSetDates(d, task, today) {
     const lead = made[i], after = linkedEntries(week, was.id).filter(e => !e.skipped);
     for (const e of after) {
       const day = lead ? lead.day + e.day - was.day : -1;
-      if (day < todayIdx || day > 6) { week.entries = week.entries.filter(x => x !== e); continue; }
+      if (day < todayIdx || day > 6) {
+        if (mustDo(entryTask(d, e))) { delete e.linkedTo; touch(e); continue; }   // stays on its day
+        week.entries = week.entries.filter(x => x !== e); continue; }
       touch(Object.assign(e, { day, ...(e.linkedTo === was.id ? { linkedTo: lead.id } : {}) }));
     }
   });
 }
 // A task that was paused comes back: a one-time task whose date came up meanwhile, or a Set days or Exact date task's next days, go on this week.
 function placeResumed(d, task, today) {
-  if (isRepeating(task)) { if (FIXED_KINDS.includes(task.kind)) placeSetDates(d, task, today); return; }
+  if (isRepeating(task)) { if (FIXED_KINDS.includes(task.kind)) placeSetDates(d, task, today); placeMustDo(d, task, today); return; }
   if (!task.dueDate || taskLastDone(task)) return;
   ensureWeek(d, today);
   const week = d.week; if (week.entries.some(e => e.taskId === task.id)) return;
@@ -585,7 +669,7 @@ function taskDatesBetween(data, task, from, to) {
   const open = (week?.entries || []).filter(e => e.taskId === task.id && !e.done && (!e.skipped || (e.moveTo && !moveSettled(data, e))));
   const out = open.map(e => e.moveTo || addDays(week.weekStart, e.day)), next = week ? addDays(week.weekStart, 7) : from;
   if (once) { if (task.dueDate && !open.length && !taskLastDone(task) && task.dueDate >= next) out.push(task.dueDate); }
-  else out.push(...intervalDates(task, from > next ? from : next, to).filter(x => (task.evenAway || !isTripDay(data, x)) && taskActiveIn(task, [parseDate(x).getMonth() + 1])));
+  else out.push(...intervalDates(task, from > next ? from : next, to).filter(x => !keptOff(data, task, x) && taskActiveIn(task, [parseDate(x).getMonth() + 1])));
   return [...new Set(out)].filter(x => x >= from && x <= to).sort();
 }
 
@@ -638,7 +722,7 @@ function changeWeekStart(data, today) {
     const date = addDays(old.weekStart, e.day);
     if (date >= weekStart && date <= end) entries.push({ ...e, day: daysBetween(weekStart, date), changedAt: Date.now() });
     // A one-time task, or a moved turn, that now falls after this week waits for its day in the next one.
-    else if (date > end && !e.done && !e.skipped && carriesOver(data, e) && (e.oneTime || e.forDate)) entries.push({ ...e, forDate: e.forDate || date, day: 0, skipped: true, moveTo: date, movedOn: today, changedAt: Date.now() });
+    else if (date > end && !e.done && !e.skipped && carriesOver(data, e) && !mustDo(entryTask(data, e)) && (e.oneTime || e.forDate)) entries.push({ ...e, forDate: e.forDate || date, day: 0, skipped: true, moveTo: date, movedOn: today, changedAt: Date.now() });
   }
   const startDay = Math.max(0, Math.min(dayIndex(today, firstWeekday(data)), daysBetween(weekStart, addDays(old.weekStart, old.startDay))));
   const week = { ...old, id: newId(), weekStart, startDay, entries, changedAt: Date.now() };

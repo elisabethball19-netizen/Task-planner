@@ -12,7 +12,9 @@
      who (a person's id from Settings > People when someone else does it: planned, but never on her weekly time; missing = her),
      rhythmSince ('YYYY-MM-DD': 'How often' suggestions only look at times done from this day on; set when she answers one or changes the rhythm),
      notes (her own note, like the filter size; missing = none),
-     until ('interval': last day it may fall on; missing = never ends), evenAway ('interval': true = also planned on trip days),
+     until ('interval': last day it may fall on; missing = never ends), evenAway (old, unread since S137),
+     noTrips, noCompany (true = 'Don’t schedule during trips / company', S137; missing = off),
+     mustDo ('turn' only, S135: true = always gets a spot when it's due, even in a full week, and a missed one moves to today until done),
      onWeekday ('interval' in months or years, her ask 2026-12-27: 'nth' = on startDate's weekday of the month, like the
        first Friday; 'last' = on the last one; missing = on the same date),
      dueDate (one-time tasks: 'YYYY-MM-DD' to plan it on, or null = no date), paused (true = in Paused),
@@ -66,6 +68,8 @@ function makeGroup(name, weekly = true) { return touch({ id: newId(), name, week
 function isWeeklyGroup(group) { return !!group && group.weekly !== false; }
 // A repeating task has a rhythm; repeats false = one-time (like packing for a trip).
 function isRepeating(task) { return !!task && task.repeats !== false; }
+// A Roughly task with 'Must get done' on (S135).
+function mustDo(task) { return !!task?.mustDo && task.kind === 'turn' && isRepeating(task); }
 function taskTags(data, task) { return (task.tags || []).map(id => data.groups.find(g => g.id === id)).filter(Boolean); }
 // Who does a task when it isn't her (her go 2026-12-23): the person's record, or null for her own tasks. The person
 // marked 'This is me' counts as her, and so does someone deleted from People.
@@ -248,6 +252,7 @@ function taskSummary(task, weekly = true) {
   if (task.kind === 'turn' && daysText(task)) bits.push(daysText(task));
   const months = monthsText(task.months);
   if (months) bits.push(months);
+  if (mustDo(task)) bits.push('Must get done');
   return bits.join(' · ');
 }
 

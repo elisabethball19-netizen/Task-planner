@@ -411,6 +411,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           ${pickerButton('unit', draft.kind === 'pinned' ? 'week' : draft.unit, (draft.kind === 'pinned' ? 'week' : draft.unit) + 's', 'Days, weeks, months or years')}</div></div>
         <div class="field" data-weekly-only data-sched="turn"><span class="field-label">When <span class="field-note" data-turn-note></span></span>
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
+        <div class="field" data-weekly-only data-sched="turn"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="must-do"${draft.mustDo ? ' checked' : ''}><span>Must get done</span></label></div>
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">When <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
         <div class="field" data-weekly-only data-sched="interval" data-date-field><span class="field-label">Date</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="Date"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
         <div class="field" data-weekly-only data-sched="interval" data-month-day-field><span class="field-label">Which day?</span><div class="quick-choices month-day-choices" role="group" aria-label="Which day?" data-month-days></div></div>
@@ -421,13 +422,17 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <div class="more-options-body">
         ${moreNotesWho(draft)}
         <div class="field" data-weekly-only data-sched="interval"><span class="field-label">Ends</span><div class="quick-choices">${[['never', 'Never'], ['date', 'On a date']].map(([k, t]) => `<button type="button" class="week-nudge" data-task-ends="${k}" aria-pressed="${(k === 'date') === !!draft.until}">${t}</button>`).join('')}</div>
-          <button type="button" class="field-input field-picker" data-field="until" data-value="${draft.until || ''}"><span class="field-picker-text"></span>${icon('week')}</button>
-          <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="even-away"${draft.evenAway ? ' checked' : ''}><span>Also on days you’re away</span></label></div>
+          <button type="button" class="field-input field-picker" data-field="until" data-value="${draft.until || ''}"><span class="field-picker-text"></span>${icon('week')}</button></div>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
         ${MORE_STEPS_TAGS()}
+        <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>
         </div></details>`;
+      // Which of the two switches the picked schedule has (S137): a Roughly task without Must get done is never planned on a
+      // trip anyway, and an Every day one has its own rules (the Company list's Keep doing).
+      const keepOffShown = k => body.querySelector('[data-field=repeat]').checked && !(mode() === 'days' && circles('set-day').length >= 6) && (k === 'noCompany' || mode() !== 'turn' || body.querySelector('[data-field=must-do]').checked);
+      const keepOffOn = k => keepOffShown(k) && body.querySelector(`[data-field=${k}]`).checked;
       const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
       const mode = () => body.querySelector('[data-sched-mode][aria-pressed=true]')?.dataset.schedMode || 'turn';
@@ -450,7 +455,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, onWeekdayOf({ onWeekday, unit, startDate: start })) : ''}, starting ${friendlyDate(start)}`;
         }
         const d = circles('turn-day');
-        return `Roughly ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. The app picks a light day near when it's due.`;
+        return `Roughly ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${body.querySelector('[data-field=must-do]').checked ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due.'}`;
       };
       const refresh = () => {
         const m = months(); body.querySelector('[data-months-note]').textContent = m.length === 12 ? '(all year)' : '';
@@ -489,6 +494,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           body.querySelector('[data-links]').innerHTML = leader ? `<button type="button" class="prep-line" data-action="edit-link">${escapeHtml(capitalize(linkText(linkDraft, leader.name)))}</button>` : '';
           body.querySelector('[data-action=add-link]').hidden = !!leader;
         }
+        body.querySelectorAll('[data-keep-off-row]').forEach(el => { el.hidden = !keepOffShown(el.dataset.keepOffRow); });
+        body.querySelector('[data-keep-off]').hidden = !keepOffShown('noCompany');
         body.querySelector('[data-more-set]').textContent = moreSummary(weekly);
       };
       // What is set inside More options, said on its closed row so nothing hides there (her go 2026-12-23).
@@ -496,7 +503,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const m = months(), leader = weekly && mode() === 'turn' && linkDraft && findTask(linkDraft.taskId);
         return [helperName(appData, { who: pickedWho(body, draft) }), body.querySelector('[data-field=notes]').value.trim() && 'Notes', weekly && mode() === 'interval' && body.querySelector('[data-field=until]').dataset.value && `Ends ${friendlyDate(body.querySelector('[data-field=until]').dataset.value)}`,
           weekly && m.length < 12 && (monthsText(m) || 'No months'), leader && capitalize(linkText(linkDraft, leader.name)),
-          stepsText(draft.parts), tagNames.join(', ')].filter(Boolean).join(' · ');
+          stepsText(draft.parts), tagNames.join(', '), keepOffOn('noTrips') && 'Not on trips', keepOffOn('noCompany') && 'Not with company'].filter(Boolean).join(' · ');
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
@@ -561,6 +568,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const m = months(); draft.months = m.length === 12 ? [] : m;
         const notes = body.querySelector('[data-field=notes]').value.trim(); if (notes) draft.notes = notes; else delete draft.notes;
         const who = pickedWho(body, draft); if (who) draft.who = who; else delete draft.who;
+        if (weeklyGroup && m0 === 'turn' && body.querySelector('[data-field=must-do]').checked) draft.mustDo = true; else delete draft.mustDo;
+        for (const k of ['noTrips', 'noCompany']) if (keepOffOn(k)) draft[k] = true; else delete draft[k];
         delete draft.link;
         if (weeklyGroup && m0 === 'turn') {
           if (linkDraft && findTask(linkDraft.taskId)) draft.link = { ...linkDraft };
@@ -577,7 +586,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             else { draft.kind = 'pinned'; draft.days = w; draft.pinnedDay = w[0]; draft.every = 1; draft.unit = 'week'; }
           } else { draft.kind = 'interval'; draft.startDate = body.querySelector('[data-field=start]').dataset.value;
             const until = body.querySelector('[data-field=until]').dataset.value; if (until) draft.until = until;
-            if (body.querySelector('[data-field=even-away]').checked) draft.evenAway = true;
             const on = onWeekdayOf({ ...draft, onWeekday }); if (on) draft.onWeekday = on; }
         }
         if (!m.length && weeklyGroup) { body.querySelector('[data-more]').open = true; throw Error('Pick at least one month.'); }
@@ -595,7 +603,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // A date shows in this week's plan at once: a one-time task's own date, or a Set days or Exact date task's next ones.
       const today = todayString(), due = dialog.panel.querySelector('[data-field=due]').dataset.value || null, dueMoved = !isRepeating(draft) && (due !== oneTimeDate(appData, task || draft) || (!!task && isRepeating(task)));
       const datesChanged = setDatesKey(draft) && setDatesKey(draft) !== (task ? setDatesKey(task) : '');
-      const place = (d, t) => { if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); };
+      const place = (d, t) => { if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); if (mustDoKey(t) !== mustDoKey(task)) placeMustDo(d, t, today); if (task && (!!t.noTrips !== !!task.noTrips || !!t.noCompany !== !!task.noCompany || mustDo(t) !== mustDo(task))) clearKeptOff(d, t, today); };
       const before = task ? JSON.stringify(task) : null;
       if (task) {
         // Parts that are new or edited get a fresh change time; untouched ones keep theirs.
