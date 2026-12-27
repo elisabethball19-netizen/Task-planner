@@ -42,7 +42,7 @@ function entryLine(entry) {
   if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
-// S129: a task on Next week. It is only a preview, so there is nothing to mark done; its menu has Reschedule (S138) and Edit task.
+// S129: a task on Next week. It is only a preview, so there is nothing to mark done; its menu has Reschedule (S140) and Edit task.
 function previewLine(entry, date) {
   const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who].filter(Boolean).join(' · ');
   const key = `p:${entry.taskId}:${entry.partId || ''}:${date}`, isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
@@ -277,7 +277,7 @@ function renderToday(main) {
 
 /* ---------- changes ---------- */
 // Marks a task or step done today; returns the done-log id. Used inside commitChange.
-// turn: the date of the turn it was done for; kept only for one of next week's, so next week doesn't plan it again (S138).
+// turn: the date of the turn it was done for; kept only for one of next week's, so next week doesn't plan it again (S140).
 function markDone(d, taskId, partId, everyDay, today, late = false, turn = null) {
   const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
   // A task with steps done as a whole (a one-time task's line, an Every day task) marks every step.

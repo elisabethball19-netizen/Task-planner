@@ -67,6 +67,22 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       return out;
     });
     ok(!bad.length, `Reschedule from Next week: 7 kinds of task to 4 dates, through re-plans and new weeks, links, steps, calendar${bad.map(x => '\n   ' + x).join('')}`);
+    // S141: weekday pills on Tasks, seven days from today, the days in next week from the preview.
+    await p.clock.setFixedTime(new Date('2026-12-17T10:00:00'));   // Thursday
+    const pills = await p.evaluate(() => {
+      const out = {}, text = id => { const d = document.createElement('div'); d.innerHTML = dayPills(findTask(id)); return [...d.querySelectorAll('.task-day-pill')].map(x => x.textContent).join(); };
+      const pin = (id, ...days) => makeTask({ id, name: id, kind: 'pinned', days, pinnedDay: days[0] });
+      appData = { ...emptyData(), settings: { setupDone: true }, tasks: [pin('sun', 6), pin('wed', 2), pin('thu', 3), pin('all', 0, 1, 2, 3, 4, 5, 6), makeTask({ id: 'daily', name: 'daily', kind: 'always' }), makeTask({ id: 'far', name: 'far', repeats: false, dueDate: '2026-12-24' }), makeTask({ id: 'near', name: 'near', repeats: false, dueDate: '2026-12-23' })] };
+      appData.week = makeWeekPlan(appData, '2026-12-17'); const was = JSON.stringify(appData);
+      for (const t of appData.tasks) out[t.id] = text(t.id);
+      out.saved = was === JSON.stringify(appData); return out;
+    });
+    ok(pills.sun === 'Sun' && pills.wed === 'Wed' && pills.thu === 'Today' && pills.all === 'Today,Fri,Sat,Sun,Mon,Tue,Wed' && pills.daily === '' && pills.near === 'Wed' && pills.far === 'Dec 24' && pills.saved, `pills cover today and six days, next week's from the preview, a later date as a date (${JSON.stringify(pills)})`);
+    const moved = await p.evaluate(async () => { const text = id => { const d = document.createElement('div'); d.innerHTML = dayPills(findTask(id)); return d.textContent.trim(); };
+      const e = appData.week.entries.find(x => x.taskId === 'thu'); e.done = true; findTask('thu').lastDone = '2026-12-17'; await null; await null; const done = text('thu'); reschedulePreview(appData, 'wed', null, '2026-12-23', '2026-12-21', '2026-12-17'); await null; return [done, text('wed')]; });
+    ok(moved[0] === '' && moved[1] === 'Mon', `a done one loses its pill, a moved one shows its new day (${moved})`);
+    await p.clock.setFixedTime(new Date('2026-12-18T10:00:00'));
+    ok(await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = dayPills(findTask('thu')); return d.textContent.trim(); }) === 'Thu', "once Thursday is over its pill is next Thursday's");
     await p.context().close();
   }
   for (const page of ['index.html', 'test.html']) {

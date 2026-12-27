@@ -137,7 +137,7 @@ function keepTurn(week, entry) { if (!entry.forDate) entry.forDate = addDays(wee
 function fillWeek(data, weekStart, startDay, budget, keep = []) {
   const kept = new Map(); for (const e of keep) {
     // Moved here from an earlier week and still waiting for a later one: a task with set turns keeps its other turns meanwhile.
-    if (e.moveTo && e.forDate > addDays(weekStart, 6)) continue;   // a turn of the week after, moved from Next week: this week's own stays (S138)
+    if (e.moveTo && e.forDate > addDays(weekStart, 6)) continue;   // a turn of the week after, moved from Next week: this week's own stays (S140)
     if (e.moveTo && (!e.forDate || e.forDate < weekStart) && manyTurns(data.tasks.find(t => t.id === e.taskId) || {})) continue;
     const k = `${e.taskId}:${e.partId}`; kept.set(k, [...(kept.get(k) || []), e]); }
   const keptOf = c => kept.get(`${c.task.id}:${c.partId}`) || [];
@@ -165,7 +165,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const ahead = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), open = ahead.filter(d => fits(task, d));
     return open.length || !mustDo(task) ? open : ahead.filter(d => !keptOff(data, task, dateAt(d)) && allowedOn(task, weekdayOf(dateAt(d))) && inSeason(task, dateAt(d)));
   };
-  // A Roughly task whose turn of this week was already done in the week before (moved there from Next week, S138).
+  // A Roughly task whose turn of this week was already done in the week before (moved there from Next week, S140).
   const doneAhead = c => !(FIXED_KINDS.includes(c.task.kind) || rhythmDays(c.task) < 7) && data.doneLog.some(l => l.forDate >= weekStart && l.forDate <= dateAt(6) && l.taskId === c.task.id && (l.partId || null) === (c.partId || null));
   const chosen = [], linked = [];
   const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
@@ -286,11 +286,13 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
       if (targets.length) { const t = pickedDay(targets[0], shift, c.task); chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead } }); left -= c.minutes; load[t.day] += c.minutes; continue; }
     }
     // Roughly (her wording 2026-12-19): within a day or two of the linked day, on the lightest of those days, never on
-    // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it).
+    // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it; with 0 days the main
+    // task's own day counts too, S138, her note 2026-12-27).
+    const rightSide = (d, lead) => link.before ? (shift ? d < lead : d <= lead) : (shift ? d > lead : d >= lead);
     if (c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) {
       const near = [];
       for (const t of targetsAll(leaderDays(link.taskId), shift, leader, weekStart)) for (let d = t.day - 2; d <= t.day + 2; d++) {
-        if (!placeable(d, c.task) || !fits(c.task, d) || (t.lead !== null && (shift < 0 ? d >= t.lead : shift > 0 ? d <= t.lead : false))) continue;
+        if (!placeable(d, c.task) || !fits(c.task, d) || !rightSide(d, t.lead === null ? t.day - shift : t.lead)) continue;
         near.push({ d, gap: Math.abs(d - t.day), lead: t.lead });
       }
       if (near.length) {
@@ -325,6 +327,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   for (const { x, e } of made.filter(isLinked)) {
     const lead = x.after && [...out, ...keep].find(o => o.taskId === x.after.taskId && o.day === x.after.day && !o.skipped);
     if (lead && !x.after.soft) e.linkedTo = lead.id;
+    // A Roughly 'before' task goes above its main task, so on the same day it still comes first (S138).
+    const first = lead && x.after.soft && x.c.task.link.before ? out.findIndex(o => o.taskId === lead.taskId && o.day === lead.day) : -1;
+    if (first >= 0) { out.splice(first, 0, e); continue; }
     const at = lead ? out.lastIndexOf(out.filter(o => o.taskId === lead.taskId && o.day === lead.day).pop()) : -1;
     if (at >= 0) { let i = at + 1; while (out[i]?.linkedTo === lead.id || (out[i] && out[i].day === lead.day && linkLeaderId(data, out[i]) === lead.taskId)) i++; out.splice(i, 0, e); } else out.push(e);
   }
@@ -400,7 +405,7 @@ function movedSince(data, entry, today) {
   const mine = week.entries.some(e => e !== entry && e.taskId === entry.taskId && (!e.partId || e.partId === entry.partId) && (e.done || (!e.skipped && !e.moveTo)));
   return mine || last >= week.weekStart || task.kind === 'pinned' || rhythmDays(task) < 7 ? next : today;
 }
-/* Reschedule from the Next week view (S138). Its lines come from the preview, so nothing is saved for them yet: a one-time
+/* Reschedule from the Next week view (S140). Its lines come from the preview, so nothing is saved for them yet: a one-time
    task gets the date, a line already waiting for that day moves on, and any other turn first gets a waiting line of its own
    (forDate = its day, so it isn't planned there again), with the tasks strictly linked to it. shown: the line's date. */
 function reschedulePreview(data, taskId, partId, shown, date, today) {
