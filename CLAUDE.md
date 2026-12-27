@@ -22,6 +22,7 @@ Read only what the task names. Open a handoff file only for the rule you need.
 - [Open work](docs/handoff/04-remaining-work.txt): numbered backlog, one line per item.
 - [UI rules](docs/handoff/06-ui-rules.txt): read before ANY UI change. Includes the borrowed look (icons, colors).
 - [Decisions](docs/handoff/07-decisions.txt): dated decisions with reasons.
+- Release plan for all three apps (app stores, web address, what happens to saved data): in the meal-rotation repo, https://github.com/elisabethball19-netizen/meal-rotation/blob/main/docs/handoff/10-release-plan.txt; only when a release comes up.
 
 The latest explicit instruction from her wins. Discussion and opinion questions get discussion only; build only on an explicit go. When she has several things, collect them all before building.
 
