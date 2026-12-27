@@ -1405,7 +1405,7 @@ function openPackDailyDialog(eventId, start, after = null) {
 
 // 'Edit sections' (her ask 2026-12-21 7:12 PM, like Edit groups / Meal Groups' pencil): every section as a line with
 // its count, a tap opens Edit section (rename, delete), + at the top right adds one. Opened by the pencil on Organize.
-function openPackSectionsList(after = null, pick = null) {   // pick: starts picking several items on Organize (S99)
+function openPackSectionsList(after = null, pick = null) {   // pick: starts picking several items on Organize (S100)
   let host = null;
   const draw = () => { if (!host) return; const order = new Set(packSections(appData).map(x => x.id));
     host.innerHTML = (pick ? `<div class="prep-lines org-pick-line"><button type="button" class="prep-line" data-pick-several>${icon('selectAll')}<span>Pick several items to edit</span></button></div>` : '') + '<p class="field-hint">Tap on a section to rename or delete it.</p><div class="group-pick-list">' + packSections(appData).map(sec => `<button type="button" class="group-pick-row" data-section-row="${sec.id}">${escapeHtml(`${sec.name} (${appData.packItems.filter(i => i.sectionId === sec.id).length})`)}</button>`).join('') + '</div>'; };

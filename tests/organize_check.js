@@ -1,5 +1,5 @@
 /* Checks for S98 (her asks 2026-12-27 10:36-10:50 AM): Organize shows one list per section with switches (on = on this trip),
-   the eye, and the bar (or its small pill) that asks to update or save the trip type. S99 (her marked picture 11:38 AM): no Master list row, and the bar only offers to add. Both app files, 360px, fixed clock.
+   the eye, and the bar (or its small pill) that asks to update or save the trip type. S100 (her marked picture 11:38 AM): no Master list row, and the bar only offers to add. Both app files, 360px, fixed clock.
    Run from the repo root: node tests/organize_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
