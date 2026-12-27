@@ -37,7 +37,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const rest = await p.evaluate(() => JSON.stringify([appData.tripTypes, appData.events.slice(1)]));
 
     // The list, the note and the eye
-    ok((await p.locator('.view-page-title').innerText()) === 'Organize' && (await p.locator('[data-organize-tip]').innerText()).includes('Select which items you want to see in your Idaho packing list.'), `${tag}: the note uses her words`);
+    ok((await p.locator('.view-page-title').innerText()) === 'Master list' && (await p.locator('[data-organize-tip]').innerText()).includes('Select which items you want to see in your Idaho packing list.'), `${tag}: the note uses her words`);
     ok((await p.locator('.org-card .group-count').innerText()).trim() === '(4 of 7)', `${tag}: a closed section counts what is on the trip`);
     ok(await say() === '', `${tag}: old differences don't bring up the bar by themselves`);
     await p.click('[data-trip-setfold=pack-gear]'); await wait();
@@ -68,7 +68,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await clear(), `${tag}: it is clear of the + and the bottom bar`); await p.screenshot({ path: `${shots}/${tag}-s98-bar.png` });
     const u = await steps(); await p.click('[data-type-bar=small]'); await wait(300); ok(await say() === '2 items added' && await clear() && await steps() === u, `${tag}: X makes it a small pill, no Undo step`); await p.screenshot({ path: `${shots}/${tag}-s98-pill.png` });
     await p.reload(); await wait(300); await p.evaluate(() => openTripPage('t', '2026-12-18', { tab: 'organize' })); await wait(); await p.click('[data-trip-setfold=pack-gear]'); await wait(); ok(await say() === '2 items added', `${tag}: still a pill after a reload`);
-    await p.click('[data-trip-nav=pack]'); await wait(); ok(await bar.count() === 0, `${tag}: only on Organize, not on Pack`); await p.click('[data-trip-nav=prep]'); await wait(); ok(await bar.count() === 0, `${tag}: nor on Trip prep`); await p.click('[data-trip-nav=organize]'); await wait();
+    await p.click('[data-trip-nav=pack]'); await wait(); ok(await bar.count() === 0, `${tag}: only on Organize, not on Pack`); await p.click('[data-trip-nav=prep]'); await wait(); ok(await bar.count() === 0, `${tag}: nor on Trip prep`); await p.click('#bottomNav [data-trip-nav=pack]'); await wait(); await p.click('[data-trip-nav=organize]'); await wait();
     await p.evaluate(() => { document.querySelector('.org-card.open') || document.querySelector('[data-trip-setfold=pack-gear]').click(); }); await wait();
     await p.click('[data-type-bar=big]'); await wait(300); ok(await say() === 'Update Road trip? 2 items added', `${tag}: tapping the pill opens the bar again`);
     await p.click('[data-trip-action=org-sections]'); await wait(); await p.click('[data-pick-several]'); await wait(300); await p.click('[data-org-pick=a]'); await wait(); ok(await bar.count() === 0, `${tag}: it makes room for the bar for picked items`); await p.click('[data-org-pick=a]'); await p.click('[data-trip-action=org-select]'); await wait();
@@ -93,6 +93,23 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('[data-trip-action=type-list]'); await wait(); ok(await q().getAttribute('aria-label') === 'Master packing list' && (await f('[data-field=kind-filter]').innerText()).includes('Road trip'), `${tag}: What goes on Road trips opens the master list showing Road trip`); await p.goBack(); await wait();
 
     // No type: save the trip as one
+    // S103: the link on Pack's packed line; the arrow, the Pack button and the phone's Back all return to the same spot
+    {
+      await p.evaluate(() => { openTripPage('t', '2026-12-18'); tripScreen.openSec = 'pack-gear'; renderView(); }); await wait();
+      const link = p.locator('.trip-summary-row [data-trip-nav=organize]'), spot = () => p.evaluate(() => scrollY), tab = () => p.evaluate(() => viewParams.tab);
+      ok(await link.innerText() === 'Master list' && !(await p.locator('#bottomNav').innerText()).includes('Organize'), `${tag}: Pack has the Master list link and the bar has no Organize`);
+      await p.setViewportSize({ width: 360, height: 420 }); await p.evaluate(() => scrollTo(0, 30)); await wait(); const y = await spot(), depth = await p.evaluate(() => history.length);
+      for (const [how, go] of [['the arrow', () => p.click('.trip-back')], ['the Pack button', () => p.click('#bottomNav [data-trip-nav=pack]')], ['the phone Back', () => p.goBack()]]) {
+        await p.evaluate(() => document.querySelector('.trip-summary-row [data-trip-nav=organize]').click()); await wait(); ok(await tab() === 'organize' && await spot() === 0, `${tag}: the link opens Master list at the top`);
+        await go(); await wait(250); ok(y > 0 && await tab() === 'pack' && await spot() === y, `${tag}: ${how} returns to the same spot on Pack (${y}, ${await spot()})`);
+      }
+      ok(await p.evaluate(() => history.length) <= depth + 1, `${tag}: going back and forth leaves no extra steps`);
+      await p.setViewportSize({ width: 360, height: 780 });
+      await p.evaluate(() => { tripScreen.packSearch = 'zzz'; renderView(); }); ok(await link.count() === 1, `${tag}: the link stays with a search on`);
+      await p.evaluate(() => { tripScreen.packSearch = ''; tripScreen.bag = 'shared'; renderView(); }); ok(await link.count() === 1, `${tag}: and with one bag shown`);
+      const was = await p.evaluate(() => { tripScreen.bag = 'all'; const k = JSON.stringify(appData); packRows(appData, tripOf('t'), '2026-12-18').forEach(r => { r.entry.got = r.need; r.entry.gotBy = Object.fromEntries((r.units || []).map(u => [u, r.per])); }); renderView(); return k; });
+      ok(await link.count() === 1, `${tag}: and with things packed (${await p.locator('.trip-summary').innerText()})`); await p.evaluate(k => { appData = JSON.parse(k); renderView(); }, was);
+    }
     await p.evaluate(() => openTripPage('t3', '2027-02-18', { tab: 'organize' })); await wait(); await p.click('[data-trip-setfold=pack-gear]'); await wait(); ok(await say() === '' && await p.locator('[data-trip-action=type-list]').count() === 0, `${tag}: a trip without a type asks nothing at first`);
     await tap('a'); await tap('x'); ok(await say() === 'Save as a trip type? 2 items added', `${tag}: without a type it offers to save one`);
     await open(); await f('[data-dialog-act=save]').click(); await wait(); ok(await p.locator('.form-dialog').count() === 1, `${tag}: it needs a name`); await f('[data-field=type-name]').fill('road TRIP'); await f('[data-dialog-act=save]').click(); await wait(); ok(await p.locator('.form-dialog').count() === 1 && await p.evaluate(() => appData.tripTypes.length) === 2, `${tag}: and not one that is taken`);

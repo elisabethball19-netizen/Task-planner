@@ -1,5 +1,5 @@
 /* Checks for the packing pages (js/trips.js, v125 redesign 2026-12-21): the suitcase opens Pack for the next trip, the
-   packing bottom bar (Pack / Organize / Trip prep / Notes) and the house, Pack (bags, folding sections, a tap packs or counts
+   packing bottom bar (Pack / Trip prep / Notes) and the house, Pack (bags, folding sections, a tap packs or counts
    one, press and hold, Undo), Organize (switches, section switch, master list button to the kind, Add an item, Daily
    items), Prep (switches, master list button), Notes, the trip's window in Plan ahead with Create packing list (Start
    from another trip, kind, weather, who's going), the suitcase on Plan ahead rows, the master list's kind filter, the
@@ -54,11 +54,11 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
 
     const text = () => p.locator('#view').innerText();
 
-    // The suitcase opens Pack for the next trip; the bottom bar becomes Pack / Organize / Trip prep / Notes; the suitcase a house
+    // The suitcase opens Pack for the next trip; the bottom bar becomes Pack / Trip prep / Notes; the suitcase a house
     ok(await p.getAttribute('#packing', 'aria-label') === 'Packing', `${tag}: the top-bar suitcase reads Packing`);
     await p.click('#packing'); await p.waitForTimeout(150);
     ok((await view())[0] === 'trip' && await p.evaluate(() => viewParams.eventId + ':' + viewParams.start + ':' + viewParams.tab) === 'tA:2026-12-18:pack' && (await p.locator('.view-page-title').innerText()) === 'Idaho', `${tag}: the suitcase opens Pack for the next trip (Idaho)`);
-    ok((await p.locator('#bottomNav .nav-btn').allInnerTexts()).map(x => x.trim()).join() === 'Pack,Organize,Trip prep,Notes' && await p.locator('#bottomNav [data-trip-nav=pack].current-view').count() === 1 && await p.locator('#bottomNav').isVisible(), `${tag}: the bottom bar is Pack / Organize / Trip prep / Notes, Pack picked`);
+    ok((await p.locator('#bottomNav .nav-btn').allInnerTexts()).map(x => x.trim()).join() === 'Pack,Trip prep,Notes' && await p.locator('#bottomNav [data-trip-nav=pack].current-view').count() === 1 && await p.locator('#bottomNav').isVisible(), `${tag}: the bottom bar is Pack / Trip prep / Notes, Pack picked`);
     ok(await p.getAttribute('#packing', 'aria-label') === 'Back to tasks' && await p.locator('.trip-back').count() === 0, `${tag}: the suitcase is a goose (Back to tasks); no back chevron on the page`);
     ok(await p.evaluate(() => [...document.querySelectorAll('#bottomNav .nav-btn')].every(b => b.getBoundingClientRect().right <= 360)), `${tag}: the four tabs fit at 360px`);
     // Pack
@@ -117,8 +117,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.locator('.trip-row', { hasText: 'Snow boots' }).count() === 1, `${tag}: the item shows on the trip page at once`);
     await p.click('#undo'); await p.waitForTimeout(100);
     // Organize (like Edit groceries): the kind's items and this trip's, switches, one section open, a master list button to the kind
-    await p.click('#bottomNav [data-trip-nav=organize]'); await p.waitForTimeout(150);
-    ok(await p.evaluate(() => viewParams.tab) === 'organize' && (await p.locator('.view-page-title').innerText()) === 'Organize' && (await text()).includes('Idaho · Camping'), `${tag}: Organize opens from the bottom bar, titled with the trip and kind`);
+    await p.click('#view [data-trip-nav=organize]'); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => viewParams.tab) === 'organize' && (await p.locator('.view-page-title').innerText()) === 'Master list' && (await text()).includes('Idaho · Camping'), `${tag}: Master list opens from the link on Pack, titled with the trip and kind`);
     ok((await text()).includes('Daily items') && (await text()).includes('3 of each'), `${tag}: Daily items is at the top of Organize`);
     // v130 (her design 2026-12-21 4:43-4:51 PM): Meal-Groups-style cards; '<Kind> packing list' (switches) and 'Not this trip' (tick boxes)
     ok(await p.locator('[data-organize-tip] .tip-x').count() === 1 && (await text()).includes('Select which items you want to see in your Idaho packing list.'), `${tag}: a closable tip says what the switches do`);
@@ -276,7 +276,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       await p.click('#bottomNav [data-trip-nav=pack]'); await p.waitForTimeout(150);
       const packKeys = await p.locator('.pack-fold-toggle[data-trip-fold]').evaluateAll(b => b.map(x => [x.dataset.tripFold, x.querySelector('.pack-fold-name').textContent]));
       for (const [key, name] of packKeys) { const b = p.locator(`.pack-fold-toggle[data-trip-fold="${key}"]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); await p.waitForTimeout(80); ok(await quick() === name, `${tag}: Quick add on Pack starts in the open section (${name})`); }
-      await p.click('#bottomNav [data-trip-nav=organize]'); await p.waitForTimeout(150);
+      await p.click('#view [data-trip-nav=organize]'); await p.waitForTimeout(150);
       if (was && !await p.locator(`.org-card.open[data-org-card="${was}"]`).count()) await card(was); }
     // S87: More options when adding: trip kinds (this trip's on), how many, who, weather; closed to start, guesses until she picks
     { const q = p.locator('.form-dialog').last(), f = s => q.locator(s), set = () => f('[data-more-set]').textContent(), item = n => p.evaluate(n => { const i = appData.packItems.find(i => i.name === n); return i && { daily: i.daily, who: i.who, weather: i.weather || '', always: !!i.always, kinds: appData.tripTypes.filter(t => t.itemIds.includes(i.id)).map(t => t.name).join() }; }, n);
@@ -285,12 +285,12 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       const base = await p.evaluate(() => JSON.stringify([appData.packItems, appData.tripTypes, appData.events]));
       await p.click('#quickAdd'); await p.waitForTimeout(150);
       ok(!await f('[data-more]').evaluate(d => d.open) && await set() === '', `${tag}: More options starts closed with no trip type picked (S98)`);
-      await f('[data-field=name]').fill('Wool socks'); ok((await set()).includes('One per day'), `${tag}: the guess follows the name (${await set()})`);
+      await f('[data-field=name]').fill('Wool socks'); ok((await set()).includes('1 per day'), `${tag}: the guess follows the name (${await set()})`);
       await f('[data-field=name]').fill('Bear spray'); await p.screenshot({ path: `${shots}/${tag}-s87-closed.png` });
       await f('[data-more] summary').click(); await p.waitForTimeout(500);
-      ok(!await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-many=set] input').isChecked(), `${tag}: no trip type is on, Just one`);
+      ok(!await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-per=false]').isChecked(), `${tag}: no trip type is on, Per trip`);
       await p.screenshot({ path: `${shots}/${tag}-s87-open.png` });
-      await f('[data-new-kind=k9]').check(); await f('[data-many=day]').click(); await f('[data-who-person=p2]').check(); await f('[data-new-weather=warm]').click();
+      await f('[data-new-kind=k9]').check(); await f('[data-per=true]').click(); await f('[data-who-person=p2]').check(); await f('[data-new-weather=warm]').click();
       await p.waitForTimeout(100); await p.screenshot({ path: `${shots}/${tag}-s87-open2.png` });
       ok(await q.locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${tag}: nothing pokes out sideways with a long kind name`);
       await f('.library-tab[data-mode=task]').click(); await f('.library-tab[data-mode=pack]').click(); await p.waitForTimeout(80);
@@ -388,7 +388,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
 
     // A trip with nothing on it; a trip with no kind
     await p.evaluate(() => openTripPage('tB')); await p.waitForTimeout(150);
-    ok((await text()).includes('Nothing to pack yet') && await p.locator('#view [data-trip-nav=organize]').count() === 1, `${tag}: an empty list offers Choose what to pack`);
+    ok((await text()).includes('Nothing to pack yet') && await p.locator('#view [data-trip-nav=organize]').count() === 1, `${tag}: an empty list offers Choose items from your master list`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= 360), `${tag}: a long trip name wraps (no sideways scroll)`);
     await p.screenshot({ path: `${shots}/${tag}-o19-7-long.png`, fullPage: true });
     await p.click('#view [data-trip-nav=organize]'); await p.waitForTimeout(150);

@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v210';
+const APP_VERSION = 'v212';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -153,7 +153,7 @@ function leaveTripPages() {
 }
 function renderNav() {
   const onPage = !!VIEWS.find(v => v.id === currentView)?.page;
-  // Her design 2026-12-21 2:49 PM: while packing, the bottom bar is Pack / Organize / Prep / Notes (js/trips.js).
+  // Her design 2026-12-21 2:49 PM: while packing, the bottom bar is Pack / Trip prep / Notes (js/trips.js).
   document.body.classList.toggle('packing-view', onPage);
   const pk = document.getElementById('packing');
   if (pk && pk.dataset.home !== String(onPage)) {
@@ -184,7 +184,7 @@ function renderView() {
       <p class="empty-note">${escapeHtml(view.empty)}</p>`;
   }
   main.dataset.view = view.id;
-  // Items ticked on Organize stay ticked there, but only that page swaps the bottom menu for their bar.
+  // Items ticked on Master list stay ticked there, but only that page swaps the bottom menu for their bar.
   if (!main.querySelector('.trip-sel-bar')) document.body.classList.remove('trip-selecting');
   if (!main.querySelector('[data-trip-addq]') && typeof syncTypeBar === 'function') syncTypeBar(null);
   renderSelectionBar();   // the All tasks selection bar shows only on that tab
@@ -285,6 +285,7 @@ window.addEventListener('popstate', event => {
   setSettingsShown(!!event.state?.settings);
   pageDepth = event.state?.pageDepth || 0; returnView = event.state?.returnView || 'today';
   showView(event.state?.taskPlannerView || 'today', { push: false, params: event.state?.params ?? null });
+  if (typeof restorePackSpot === 'function') restorePackSpot();
 });
 onDataChange(() => { updateTopActions(); renderView(); });
 // Coming back to the app on a later day moves undone tasks to today (or plans the new week).

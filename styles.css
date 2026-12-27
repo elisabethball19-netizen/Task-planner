@@ -700,6 +700,10 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .trip-dates{margin:-6px 0 12px;font-size:calc(14px * var(--text-factor,1));color:#56626c;overflow-wrap:anywhere}
 .trip-set-name small{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;line-height:1.35}
 .trip-bags{margin:0 0 4px}
+.trip-summary-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.trip-summary-row .trip-summary{min-width:0;overflow-wrap:anywhere}
+.trip-summary-row .text-link{flex:none;align-self:center;padding:4px 0 4px 12px}
+.page-title-row .iconbtn.trip-back{width:36px;margin-left:-10px}
 .trip-summary{margin:4px 0 2px;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
 .trip-rows{padding:0 0 4px 8px}
 .trip-row{cursor:pointer}
@@ -741,11 +745,7 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .tl-title-text{flex:1;min-width:0}
 .tl-title>.task-day-pills{margin-top:1px}
 .task-day-pill{display:inline-block;padding:0 .4em;border-radius:.6em;color:#2b3340;font-size:calc(12px * var(--text-factor,1));line-height:1.45;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);white-space:nowrap}
-/* Her ask 2026-12-21: a trip item's How many (number + Per day / Per trip side by side), Who is it for in two columns */
-.pack-howmany{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.pack-howmany .field-number,.pack-count .field-number{width:48px;flex:0 0 48px;padding:8px 4px;text-align:center;appearance:textfield;-moz-appearance:textfield}   /* two digits (her picture 2026-12-27 11:49 AM) */
-.pack-howmany .field-number::-webkit-inner-spin-button,.pack-count .field-number::-webkit-inner-spin-button{display:none}
-.pack-howmany .radio-option{min-height:44px}
+/* Her ask 2026-12-21: Who is it for in two columns */
 .pack-who-cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:start}
 .pack-who-col{display:flex;flex-direction:column;min-width:0}
 .pack-who-colhead{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;margin:2px 0 2px}
@@ -947,13 +947,12 @@ body.trip-selecting .quick-add-fab{display:none}
 .hold-held{background:rgba(63,122,92,.13)!important;border-radius:8px;box-shadow:0 0 0 4px rgba(63,122,92,.13)}
 .timer-bar.hold-held{background:#e4ede8!important}   /* it floats over the page: no see-through */
 .cal-dialog .pack-weather,[data-new-more] .pack-weather{grid-template-columns:repeat(3,1fr)}
-/* S89, S90: How many: a number with the round - and + of Meal Rotation's mix stepper, or One per day */
-.many-list .radio-option{min-height:44px}
-.many-step{display:inline-flex;align-items:center;gap:10px}
-.many-step button{flex:none;width:36px;height:36px;border:1.5px solid #327453;border-radius:18px;background:#f0f8f4;color:#327453;font-size:22px;font-weight:600;line-height:1;padding:0;cursor:pointer}
-.many-step button:active{background:#dcefe4}
-.many-step button:disabled{opacity:.35;border-color:#9aa7a0}
-.many-step output{min-width:28px;text-align:center;font-size:calc(18px * var(--text-factor,1));font-weight:600;color:var(--text)}
+/* S104: How many everywhere: Per trip over Per day, the two-digit box after the picked one. Rows keep their height as it moves. */
+.many-row{display:flex;align-items:center;gap:14px;height:calc(44px * var(--text-factor,1))}
+.many-row .radio-option{min-height:44px}
+.many-list .field-number{width:48px;flex:0 0 48px;height:calc(38px * var(--text-factor,1));min-height:0;padding:4px;text-align:center;appearance:textfield;-moz-appearance:textfield}   /* two digits (her picture 2026-12-27 11:49 AM) */
+.many-list .field-number::-webkit-inner-spin-button{display:none}
+.many-list [hidden]{display:none}
 /* S92: Add to master list, under Section when adding from a trip */
 .pack-to-master,.pack-to-master.switch-option{margin:0;padding:0;border-top:0}
 /* S94: the same spacing in the packing and Plan ahead windows, whose headings are 36px rows elsewhere */

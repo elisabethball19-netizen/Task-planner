@@ -1,14 +1,14 @@
 /* Packing pages (O19, redesigned 2026-12-21 2:44-3:31 PM, her design in thread 'Plan shared calendar and trips home':
    work like Meal Rotation's shopping). The suitcase opens Pack for the next trip; while packing, the bottom bar is
-   Pack / Organize / Trip prep / Notes and the suitcase becomes a house back to tasks. Pack = ticking (like the Shopping
-   list); Organize = what's on this trip (like Edit groceries: a switch means on this trip, the master list button keeps
+   Pack / Trip prep / Notes and the suitcase becomes a house back to tasks. Pack = ticking (like the Shopping
+   list); Master list (tab 'organize', opened by the link on Pack's packed line, S103) = what's on this trip (like Edit groceries: a switch means on this trip, the master list button keeps
    a change for the trip's kind); Prep = the trip's jobs (switches, ticked on Today); Notes = the kind's notes.
    Trip details (dates, kind, weather, who's going, Start from another trip) live in the trip's window in Plan ahead
    (tripFiltersHtml below, inside openEventDialog in js/calendar.js). One view 'trip' (js/app.js) with viewParams
    { eventId, start, tab }; each tab is a history step. The data and windows are the packing ones (js/packing.js). */
-const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['organize', 'Organize', 'listCheck'], ['prep', 'Trip prep', 'tickBox'], ['notes', 'Notes', 'note']];
+const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['prep', 'Trip prep', 'tickBox'], ['notes', 'Notes', 'note']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set(), packSpot: null };
 
 /* S85 (her ask 2026-12-27): the one section open on Pack or Organize, so an item added from there starts in it. A section
    id, null for Other, undefined when none is open (or a search shows several). */
@@ -49,12 +49,14 @@ function tripProgressText(data, event, start) {
 function openTripPage(eventId, start = null, { replace = false, tab = 'pack' } = {}) {
   const e = eventId && tripOf(eventId);
   if (e) start = start || tripStartFor(e, todayString());
+  tripScreen.packSpot = null;
   showView('trip', { params: e ? { eventId, start, tab } : { tab }, replace });
 }
 // The suitcase: Pack for the trip under way or coming next (none: a note to add one in Plan ahead).
 function openPacking() { seedPackStartersIfEmpty(); const next = packHubTrips(appData)[0]; openTripPage(next?.event.id || null, next?.start || null); }
-function tripTab() { const t = viewParams?.tab; return TRIP_TABS.some(x => x[0] === t) ? t : 'pack'; }
-function tripTabNav() { return TRIP_TABS.map(([k, label, ic]) => `<button type="button" class="nav-btn${k === tripTab() ? ' current-view' : ''}" data-trip-nav="${k}" aria-label="${label}"${k === tripTab() ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></button>`).join(''); }
+function tripTab() { const t = viewParams?.tab; return t === 'organize' || TRIP_TABS.some(x => x[0] === t) ? t : 'pack'; }
+// The Master list page belongs to Pack, so Pack stays picked there and a tap on it goes back.
+function tripTabNav() { const tab = tripTab(), on = tab === 'organize' ? 'pack' : tab; return TRIP_TABS.map(([k, label, ic]) => `<button type="button" class="nav-btn${k === on ? ' current-view' : ''}" data-trip-nav="${k}" aria-label="${label}"${k === tab ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></button>`).join(''); }
 function renderTripPage(main) {
   const t = viewTrip();
   if (!t) { main.innerHTML = tripTitle('Packing') + `<p class="empty-note">${viewParams?.eventId ? 'This trip is gone.' : 'No trips coming up.'}</p><p class="field-hint">Add a trip in Plan ahead, on This Week.</p><button type="button" class="add-part" data-trip-action="plan-ahead">${icon('week')}<span>Plan ahead</span></button>`; return; }
@@ -67,9 +69,9 @@ function renderTripPage(main) {
 }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() }); }
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set(), packSpot: null }); }
 // Her mockups 2026-12-21: no back chevron while packing (the bottom bar and the house replace it).
-const tripTitle = (text, tools = '', sub = '', extra = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}${extra}</p>` : ''}`;
+const tripTitle = (text, tools = '', sub = '', extra = '', back = '') => `<div class="page-title-row trip-title-row">${back}<h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}${extra}</p>` : ''}`;
 
 /* Pack (doing): the trip's name, whose bag, then the list in folding sections. Her marked-up screenshot 2026-12-21
    3:15 PM: no dates line and no Switch to box (other trips open from their suitcase in Plan ahead). A tap anywhere on a
@@ -89,14 +91,17 @@ function renderTrip(main) {
   if (list?.items.length) html += searchLine('trip-pack-search', tripScreen.packSearch, 'Search items');
   if (today > end) html += `<button type="button" class="welcome-primary trip-note-btn" data-trip-action="note">Add a note for next time</button><p class="field-hint trip-note-hint">${escapeHtml(tripKindName(appData, event, start) ? `Like “we needed more covers”. Your next ${tripKindName(appData, event, start)} trip shows it while you set up.` : 'Like “we needed more covers”. Pick a trip type in the trip’s window in Plan ahead to keep notes for next time.')}</p>`;
   if (!list?.items.length) {
-    html += `<p class="empty-note">Nothing to pack yet.</p><button type="button" class="add-part" data-trip-nav="organize">${icon('plus')}<span>Choose what to pack</span></button>`;
+    html += `<p class="empty-note">Nothing to pack yet.</p><button type="button" class="welcome-primary" data-trip-nav="organize">Choose items from your master list</button>`;
     main.innerHTML = html; return;
   }
+  // The Master list link sits at the right of this line, whatever it says (her yes 2026-12-27 12:09 PM).
+  let summary = 'Nothing in this bag.';
   if (rows.length) {
     const packed = rows.reduce((n, r) => n + Math.min(r.got, r.need), 0), all = rows.reduce((n, r) => n + r.need, 0);
     const who = tripScreen.bag === 'all' ? '' : tripScreen.bag === 'shared' ? 'Shared things: ' : `${personName(appData, tripScreen.bag)}’s bag: `;
-    html += `<p class="trip-summary">${escapeHtml(packed >= all ? (who ? `${who}all packed` : 'All packed') : `${who}${packed} of ${all} packed`)}</p>`;
-  } else html += '<p class="empty-note">Nothing in this bag.</p>';
+    summary = packed >= all ? (who ? `${who}all packed` : 'All packed') : `${who}${packed} of ${all} packed`;
+  }
+  html += `<div class="trip-summary-row"><p class="trip-summary">${escapeHtml(summary)}</p><button type="button" class="text-link" data-trip-nav="organize">Master list</button></div>`;
   // Her ask 2026-12-21 12:19 PM: press and hold packs all of an item at once (Boots · 3 of 3); a closable tip says so.
   const pq = packNameKey(tripScreen.packSearch), shownRows = pq ? rows.filter(r => packNameKey(r.name).includes(pq)) : rows;
   if (pq && rows.length && !shownRows.length) html += '<p class="cal-none">No items match.</p>';
@@ -246,7 +251,7 @@ function tripFilterClick(target, draft, redraw) {
   return true;
 }
 
-/* Organize: the whole master list in section cards (Clothes, Electronics...), one list per section (S98, her ask
+/* Master list (called Organize until S103): the whole master list in section cards (Clothes, Electronics...), one list per section (S98, her ask
    2026-12-27; before, the kind's items had switches and 'Not this trip' held the rest). A switch = in this trip's
    packing list (not a check box: that reads as packed, her note 10:47 AM); an item stays in its place, and a switch never
    changes the trip type. The bar at the bottom asks about that (syncTypeBar), or 'Keep for <Type> trips' in the row's menu. Items only this trip has are listed under 'Only this trip'. The switch in a section's heading turns all of it on or
@@ -298,7 +303,7 @@ function orgRowHtml(r, ctx) {
     const kinds = item ? appData.tripTypes.filter(k => k.itemIds.includes(item.id)).map(k => k.name).sort((a, b) => a.localeCompare(b)) : [];
     const need = entry ? packNeed(appData, event, entry, list) : null;
     const lines = [
-      eff ? `How many: ${howManyText(eff)}${need != null && need !== itemQty(eff) ? ` (${need} on this trip)` : ''}` : (need != null ? `How many: ${need}` : ''),
+      eff ? `How many: ${howManyText(eff)}${need != null && (itemDaily(eff) || need !== itemQty(eff)) ? ` (${need} on this trip)` : ''}` : (need != null ? `How many: ${need}` : ''),
       eff && peopleList(appData).length ? `Who: ${whoText(appData, eff)}` : '',
       eff && item ? `Weather: ${eff.weather === 'cold' ? 'Cold' : eff.weather === 'warm' ? 'Warm' : 'Any'}` : '',
       item ? `Trip types: ${item.always ? 'Every trip' : kinds.join(', ') || 'None'}` : ''].filter(Boolean);
@@ -329,7 +334,8 @@ function renderTripOrganize(main, { event, start }) {
     : `<button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit" aria-label="Edit sections or several items">${icon('edit')}</button>`}`;
   // Daily items sits on the line under the title (her marked picture 2026-12-27 11:59 AM), the amount underlined (her note 2026-12-23).
   const dailyLink = daily.length ? ` · <button type="button" class="trip-daily" data-trip-action="daily">Daily items: <span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button>` : '';
-  let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '), dailyLink);
+  let html = tripTitle('Master list', tools, [event.name, type?.name].filter(Boolean).join(' · '), dailyLink,
+    `<button type="button" class="iconbtn trip-back" data-trip-nav="pack" title="Back to Pack" aria-label="Back to Pack">${icon('chevronLeft')}</button>`);
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
   html += ctx.ticks ? `<p class="field-hint org-pick-hint" role="status">${tripScreen.setOpen.size ? 'Pick items to edit. Tap the X at the top when you’re done.' : 'Open a section and pick items to edit. Tap the X at the top when you’re done.'}</p>` : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
@@ -367,7 +373,7 @@ function renderTripOrganize(main, { event, start }) {
   html += `<div class="trip-add-line"><input type="text" class="field-input" data-trip-addq placeholder="Add an item" aria-label="Add an item" autocomplete="off" value="${escapeHtml(tripScreen.addq)}"><button type="button" class="week-nudge trip-add-btn" data-trip-action="add-typed">Add</button></div>
     ${hits.length ? `<div class="trip-add-hits">${hits.map(i => `<button type="button" class="trip-add-hit" data-trip-suggest="${escapeHtml(i.id)}">${icon('plus')}<span>${escapeHtml(i.name)}</span><small>${escapeHtml(packSectionName(appData, order.has(i.sectionId) ? i.sectionId : null))}</small></button>`).join('')}</div>` : ''}
     ${type ? `<button type="button" class="text-link org-type-link" data-trip-action="type-list">${escapeHtml(`What goes on ${kindTrip(type.name)}s`)} (${kindItemsFor(appData, type, 'both').filter(id => appData.packItems.some(i => i.id === id)).length})</button>` : ''}
-    <button type="button" class="text-link" data-master-list="packing">Master packing list (${appData.packItems.length})</button>`;
+    <button type="button" class="text-link" data-master-list="packing">Master packing list for all trips (${appData.packItems.length})</button>`;
   // The bar while items are ticked, like All tasks' (#selectionBar): moves, Trip kinds, Edit, Delete, Deselect.
   const picked = [...tripScreen.picked], anyOn = picked.some(id => rows.some(r => r.id === id && r.entry)), anyOff = picked.some(id => rows.some(r => r.id === id && !r.entry)), anyMaster = picked.some(id => !id.startsWith('entry:'));
   if (picked.length) {
@@ -716,7 +722,19 @@ function keepTopInView(card) {
   if (top < bar || top > window.innerHeight * 0.5) window.scrollBy(0, top - bar - 8);
 }
 // A bottom-bar tab: a history step, so Back goes to the tab before (and then out of packing).
-function openTripTab(tab) { if (tab === tripTab()) return; showView('trip', { params: { ...(viewParams || {}), tab } }); }
+// The Master list page remembers it was opened from Pack (via), so its back arrow and the Pack button step back in history
+// like the phone's Back; Pack then shows the spot it was left at (restorePackSpot, called by popstate in js/app.js).
+function openTripTab(tab) {
+  const from = tripTab(); if (tab === from) return;
+  const { via, ...rest } = viewParams || {};
+  if (tab === 'pack' && via === 'pack') { history.back(); return; }
+  tripScreen.packSpot = from === 'pack' && tab === 'organize' ? window.scrollY : null;
+  showView('trip', { params: { ...rest, tab, ...(from === 'pack' && tab === 'organize' ? { via: 'pack' } : {}) } });
+}
+function restorePackSpot() {
+  if (currentView !== 'trip' || tripTab() !== 'pack' || tripScreen.packSpot == null) return;
+  const y = tripScreen.packSpot; tripScreen.packSpot = null; requestAnimationFrame(() => window.scrollTo(0, y));
+}
 function handleTripsChange(event) {
   const tick = event.target.closest('[data-trip-tick]'); if (tick) { tickTripRow(tick.dataset.tripTick); return true; }
   const pick = event.target.closest('[data-org-pick]'); if (pick) { pick.checked ? tripScreen.picked.add(pick.dataset.orgPick) : tripScreen.picked.delete(pick.dataset.orgPick); const y = window.scrollY; renderView(); window.scrollTo(0, y); return true; }
