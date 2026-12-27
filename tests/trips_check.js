@@ -295,9 +295,9 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       await f('[data-field=name]').fill('Wool socks'); ok((await set()).includes('One per day'), `${tag}: the guess follows the name (${await set()})`);
       await f('[data-field=name]').fill('Bear spray'); await p.screenshot({ path: `${shots}/${tag}-s87-closed.png` });
       await f('[data-more] summary').click(); await p.waitForTimeout(500);
-      ok(await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-new-daily=false]').getAttribute('aria-pressed') === 'true', `${tag}: this trip's kind is on, others off, Just one`);
+      ok(await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-many=one]').getAttribute('aria-pressed') === 'true', `${tag}: this trip's kind is on, others off, Just one`);
       await p.screenshot({ path: `${shots}/${tag}-s87-open.png` });
-      await f('[data-new-kind=k1]').uncheck(); await f('[data-new-kind=k9]').check(); await f('[data-new-daily=true]').click(); await f('[data-who-person=p2]').check(); await f('[data-new-weather=warm]').click();
+      await f('[data-new-kind=k1]').uncheck(); await f('[data-new-kind=k9]').check(); await f('[data-many=day]').click(); await f('[data-who-person=p2]').check(); await f('[data-new-weather=warm]').click();
       await p.waitForTimeout(100); await p.screenshot({ path: `${shots}/${tag}-s87-open2.png` });
       ok(await q.locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${tag}: nothing pokes out sideways with a long kind name`);
       await f('.library-tab[data-mode=task]').click(); await f('.library-tab[data-mode=pack]').click(); await p.waitForTimeout(80);
@@ -316,7 +316,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       await p.click('[data-trip-addq]'); await p.keyboard.type('Bear spray'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
       await p.screenshot({ path: `${shots}/${tag}-s87-add-window.png` });
       await f('[data-more] summary').click(); await f('[data-new-always]').check(); await f('[data-new-weather=cold]').click(); await save();
-      const c = await item('Bear spray'); ok(c?.always && c.weather === 'cold' && c.kinds === 'Camping', `${tag}: Add an item has them too (${JSON.stringify(c)})`); await undo();
+      const c = await item('Bear spray'); ok(c?.always && c.weather === 'cold' && c.kinds === `Camping,${LONG_TRIP}`, `${tag}: Add an item has them too (${JSON.stringify(c)})`); await undo();
       await p.fill('[data-trip-addq]', ''); await p.waitForTimeout(80);
       // The master list's Add items: for each new line; its Weather buttons did nothing before
       await p.evaluate(() => openPackItemDialog(null, null, renderView, null, 'k1')); await p.waitForTimeout(150);

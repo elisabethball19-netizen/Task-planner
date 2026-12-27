@@ -223,7 +223,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await p.evaluate(() => appData.packItems.length === 4 && appData.packSections.length === 6), `${T}: one Undo takes the whole paste back`);
     ok((await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).first().textContent()) === 'Socks · One per day' && (await top().locator('.prep-line[data-item-id]', { hasText: 'Rain jacket' }).textContent()) === 'Rain jacket', `${T}: Socks is guessed as one per day, Rain jacket as just one`);
     await top().locator('.prep-line[data-item-id]', { hasText: 'Socks' }).click();
-    ok(await top().locator('[data-daily=true]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-who-person]').count() === 0 && (await top().locator('.cal-none', { hasText: 'Settings > People' }).count()) === 1 && await top().locator('[data-field=n]').count() === 0, `${T}: the item window has Just one / One per day (no number boxes); Who is it for points to Settings > People with no family yet`);
+    ok(await top().locator('[data-many=day]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-who-person]').count() === 0 && (await top().locator('.cal-none', { hasText: 'Settings > People' }).count()) === 1 && await top().locator('[data-field=n]').count() === 0, `${T}: the item window has Just one / One per day (no number boxes); Who is it for points to Settings > People with no family yet`);
     await p.screenshot({ path: `${shots}/${T}-o6-edit-item-360.png` });
     await top().locator('.form-dialog-actions [aria-label=Cancel]').click(); await p.waitForTimeout(80);
     await p.screenshot({ path: `${shots}/${T}-o6-master-360.png`, fullPage: true });
@@ -261,7 +261,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await top().getAttribute('aria-label') === 'Edit for this trip' && await top().locator('[data-field=to-master]').count() === 0 && await top().locator('[aria-label="Delete item"]').count() === 0, `${T}: Edit opens the item for this trip, no Update master list box (v110: the master list button on the Packing tab), no Delete`);
     // Her ask 2026-12-21: one How many, number prefilled with the guess and Per day / Per trip picked from it
     ok(await top().locator('[data-field=trip-count]').inputValue() === '1' && await top().locator('[data-per=true]').isChecked() && (await top().locator('[data-count-hint]').textContent()).startsWith('3 on this trip (3 days)'), `${T}: How many shows 1, Per day picked, 3 on this trip`);
-    ok(await top().locator('.cal-section-title', { hasText: 'How many for this trip' }).count() === 0 && await top().locator('[data-daily]').count() === 0, `${T}: no separate How many for this trip or Just one / One per day`);
+    ok(await top().locator('.cal-section-title', { hasText: 'How many for this trip' }).count() === 0 && await top().locator('[data-many]').count() === 0, `${T}: no separate How many for this trip or Just one / One per day`);
     await top().locator('[data-field=trip-count]').fill('2');
     ok((await top().locator('[data-count-hint]').textContent()).startsWith('6 on this trip'), `${T}: typing 2 per day says 6 on this trip`);
     await p.screenshot({ path: `${shots}/${T}-o6-howmany-360.png` });

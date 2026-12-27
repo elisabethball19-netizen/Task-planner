@@ -918,7 +918,13 @@ body.trip-selecting .quick-add-fab{display:none}
 .print-help-text{margin:0 0 8px;font-size:calc(15px * var(--text-factor,1));line-height:1.45}ul.print-help-text{padding-left:20px}ul.print-help-text li{margin:6px 0}
 /* S87: More options when adding a packing item: headings like Edit item's, the three Weather buttons on one line */
 .cal-dialog [data-new-more] .field-label,.cal-dialog [data-new-row] .field-label{font-size:calc(17px * var(--text-factor,1));color:#242424}
-[data-new-more] .pack-weather{grid-template-columns:repeat(3,1fr)}
 /* Hold to edit (js/hold.js, S88): no text selection on items, and a light green while held (Meal Rotation's hold look; see-through, for the day colours) */
 .task-row,.tl-row,.tdl-item,.daily-card-row,.plan-task,.days-task,.supply-item,.restock-item,.restock-ask,.tdl-head,.org-item,.org-card>.group-header,.pack-fold-head,.pack-hub-trip,.pack-sel-row,.pack-pick,.pack-prep,.trip-prep,.cal-event,.prep-line,.trip-note,.group-pick-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .hold-held{background:rgba(63,122,92,.13)!important;border-radius:8px;box-shadow:0 0 0 4px rgba(63,122,92,.13)}
+.cal-dialog .pack-weather,[data-new-more] .pack-weather{grid-template-columns:repeat(3,1fr)}
+/* S89: Set number under How many: the round - and + of Meal Rotation's mix stepper, beside the button */
+.many-step{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 6px}
+.many-step button{flex:none;width:36px;height:36px;border:1.5px solid #327453;border-radius:18px;background:#f0f8f4;color:#327453;font-size:22px;font-weight:600;line-height:1;padding:0;cursor:pointer}
+.many-step button:active{background:#dcefe4}
+.many-step button:disabled{opacity:.35;border-color:#9aa7a0}
+.many-step output{font-size:calc(18px * var(--text-factor,1));font-weight:600;color:var(--text)}

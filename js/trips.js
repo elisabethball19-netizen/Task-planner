@@ -258,7 +258,7 @@ function orgFiltered() { return orgView.kind !== 'all' || orgView.weather !== 'a
 function orgFilterFits(item, date) {
   if (!item) return true;
   if (orgView.kind === 'every' && !item.always) return false;
-  if (orgView.kind !== 'all' && orgView.kind !== 'every' && !appData.tripTypes.find(t => t.id === orgView.kind)?.itemIds.includes(item.id)) return false;
+  if (orgView.kind !== 'all' && orgView.kind !== 'every' && !item.always && !appData.tripTypes.find(t => t.id === orgView.kind)?.itemIds.includes(item.id)) return false;
   if (orgView.weather !== 'any' && item.weather && item.weather !== orgView.weather) return false;
   if (orgView.who === 'shared') return itemShared(appData, item);
   if (orgView.who !== 'any') { const raw = itemWhoRaw(appData, item); return raw.includes(orgView.who) || itemWho(appData, item, date).includes(orgView.who); }
@@ -295,10 +295,10 @@ function orgRowHtml(r, ctx) {
     const kinds = item ? appData.tripTypes.filter(k => k.itemIds.includes(item.id)).map(k => k.name).sort((a, b) => a.localeCompare(b)) : [];
     const need = entry ? packNeed(appData, event, entry, list) : null;
     const lines = [
-      eff ? `How many: ${itemDaily(eff) ? 'One per day' : 'Just one'}${need != null && need > 1 ? ` (${need} on this trip)` : ''}` : (need != null ? `How many: ${need}` : ''),
+      eff ? `How many: ${howManyText(eff)}${need != null && need !== itemQty(eff) ? ` (${need} on this trip)` : ''}` : (need != null ? `How many: ${need}` : ''),
       eff && peopleList(appData).length ? `Who: ${whoText(appData, eff)}` : '',
       eff ? `Weather: ${eff.weather === 'cold' ? 'Cold' : eff.weather === 'warm' ? 'Warm' : 'Any'}` : '',
-      item ? `Trip kinds: ${[item.always ? 'Every trip' : '', ...kinds].filter(Boolean).join(', ') || 'None'}` : 'Only on this trip'].filter(Boolean);
+      item ? `Trip kinds: ${item.always ? 'Every trip' : kinds.join(', ') || 'None'}` : 'Only on this trip'].filter(Boolean);
     const acts = [['org-edit', 'edit', 'Edit item']];
     if (type && item) {
       if (!r.top) acts.push(['org-up', 'plus', 'Add to trip']);
@@ -428,7 +428,9 @@ function orgMove(t, ids, up) {
     const k = d.tripTypes.find(x => x.id === type.id);
     // Up: on the kind; on this trip only if it fits the trip's weather (her note 2026-12-21 7:08 PM: summer things stay off a winter trip).
     if (up) { touch(Object.assign(k, { itemIds: [...k.itemIds, ...master.filter(id => !k.itemIds.includes(id))] })); const w = tripWeather(ev, t.start); addToTripList(d, list, master.filter(id => weatherFits(d.packItems.find(i => i.id === id), w))); }
-    else { touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); d.packItems.forEach(i => { if (set.has(i.id) && i.always) { delete i.always; touch(i); } }); list.items = list.items.filter(x => !set.has(x.itemId) && !only.includes(x.id)); }
+    // Off this kind an Every trip item stays on all the other kinds (her ask 2026-12-27: Every trip means every kind).
+    else { const every = d.packItems.filter(i => set.has(i.id) && i.always).map(i => i.id); if (every.length) d.tripTypes.forEach(x => { const add = x === k ? [] : every.filter(id => !x.itemIds.includes(id)); if (add.length) touch(Object.assign(x, { itemIds: [...x.itemIds, ...add] })); });
+      touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); d.packItems.forEach(i => { if (set.has(i.id) && i.always) { delete i.always; touch(i); } }); list.items = list.items.filter(x => !set.has(x.itemId) && !only.includes(x.id)); }
   });
   const left = up ? master.filter(id => !weatherFits(appData.packItems.find(i => i.id === id), tripWeather(tripOf(t.event.id), t.start))).length : 0;
   const n = master.length + only.length, gone = !master.length ? 'taken off this trip' : 'moved to Not this trip';
@@ -577,7 +579,7 @@ function handleTripsClick(event) {
     else if (act === 'org-up') orgMove(t, [id], true);
     else if (act === 'org-down') { if (r.inKind || r.item?.always) orgMove(t, [id], false); else if (setOnTrip(t, [id], false)) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${r.name} moved to Not this trip`); } }
     else if (act === 'org-kinds') openPackBulkKinds([id], renderView);
-    else if (act === 'org-every') { if (commitChange('Every trip', d => { const it = d.packItems.find(i => i.id === id); if (it) { it.always = true; touch(it); } const ev = d.events.find(e => e.id === t.event.id), l = packList(ev, t.start); if (l && weatherFits(r.item, tripWeather(ev, t.start))) { addToTripList(d, l, [id]); packAfter(d, ev, t.start, l); touch(ev); } })) { renderView(); showUndoToast(`${r.name} is on every trip now`); } }
+    else if (act === 'org-every') { if (commitChange('Every trip', d => { const it = d.packItems.find(i => i.id === id); if (it) { it.always = true; touch(it); d.tripTypes.forEach(k => { if (!k.itemIds.includes(id)) touch(Object.assign(k, { itemIds: [...k.itemIds, id] })); }); } const ev = d.events.find(e => e.id === t.event.id), l = packList(ev, t.start); if (l && weatherFits(r.item, tripWeather(ev, t.start))) { addToTripList(d, l, [id]); packAfter(d, ev, t.start, l); touch(ev); } })) { renderView(); showUndoToast(`${r.name} is on every trip now`); } }
     else if (act === 'org-delete') { tripScreen.orgMenu = ''; packBulkDelete([id], renderView); }
     else if (act === 'org-off') { if (setOnTrip(t, [id], false)) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${r.name} taken off this trip`); } }
     else if (act === 'org-saveover' && r.entry?.over && r.item) {
