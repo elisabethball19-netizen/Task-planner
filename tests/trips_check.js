@@ -1,5 +1,5 @@
 /* Checks for the packing pages (js/trips.js, v125 redesign 2026-12-21): the suitcase opens Pack for the next trip, the
-   packing bottom bar (Pack / Organize / Prep / Notes) and the house, Pack (bags, folding sections, a tap packs or counts
+   packing bottom bar (Pack / Organize / Trip prep / Notes) and the house, Pack (bags, folding sections, a tap packs or counts
    one, press and hold, Undo), Organize (switches, section switch, master list button to the kind, Add an item, Daily
    items), Prep (switches, master list button), Notes, the trip's window in Plan ahead with Create packing list (Start
    from another trip, kind, weather, who's going), the suitcase on Plan ahead rows, the master list's kind filter, the
@@ -54,11 +54,11 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
 
     const text = () => p.locator('#view').innerText();
 
-    // The suitcase opens Pack for the next trip; the bottom bar becomes Pack / Organize / Prep / Notes; the suitcase a house
+    // The suitcase opens Pack for the next trip; the bottom bar becomes Pack / Organize / Trip prep / Notes; the suitcase a house
     ok(await p.getAttribute('#packing', 'aria-label') === 'Packing', `${tag}: the top-bar suitcase reads Packing`);
     await p.click('#packing'); await p.waitForTimeout(150);
     ok((await view())[0] === 'trip' && await p.evaluate(() => viewParams.eventId + ':' + viewParams.start + ':' + viewParams.tab) === 'tA:2026-12-18:pack' && (await p.locator('.view-page-title').innerText()) === 'Idaho', `${tag}: the suitcase opens Pack for the next trip (Idaho)`);
-    ok((await p.locator('#bottomNav .nav-btn').allInnerTexts()).map(x => x.trim()).join() === 'Pack,Organize,Prep,Notes' && await p.locator('#bottomNav [data-trip-nav=pack].current-view').count() === 1 && await p.locator('#bottomNav').isVisible(), `${tag}: the bottom bar is Pack / Organize / Prep / Notes, Pack picked`);
+    ok((await p.locator('#bottomNav .nav-btn').allInnerTexts()).map(x => x.trim()).join() === 'Pack,Organize,Trip prep,Notes' && await p.locator('#bottomNav [data-trip-nav=pack].current-view').count() === 1 && await p.locator('#bottomNav').isVisible(), `${tag}: the bottom bar is Pack / Organize / Trip prep / Notes, Pack picked`);
     ok(await p.getAttribute('#packing', 'aria-label') === 'Back to tasks' && await p.locator('.trip-back').count() === 0, `${tag}: the suitcase is a goose (Back to tasks); no back chevron on the page`);
     ok(await p.evaluate(() => [...document.querySelectorAll('#bottomNav .nav-btn')].every(b => b.getBoundingClientRect().right <= 360)), `${tag}: the four tabs fit at 360px`);
     // Pack
