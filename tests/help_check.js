@@ -78,6 +78,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       await p.click('#packing'); await closeAll();
       await p.evaluate(() => { const t = viewTrip(); commitChange('t', d => { const e = d.events.find(x => x.id === t.event.id); e.packing = { [t.start]: touch({ people: ['pa', 'pb'], daily: 1, items: d.packItems.slice(0, 3).map(i => ({ id: 'e' + i.id, itemId: i.id, name: i.name })) }) }; }); });
       await closeAll(); await look('packing'); await p.click('[data-trip-nav=organize]'); await closeAll(); await look('packing');
+      await p.evaluate(() => { const t = viewTrip(), i = appData.packItems[0]; setOnTrip(t, [i.id], true); tripScreen.setOpen = new Set([i.sectionId || 'other']); renderView(); }); await look('packing');
       await p.click('#packing'); await p.click('#settings'); await look('settings');
       const rows = await p.evaluate(() => { const art = k => { const t = document.createElement('div'); t.innerHTML = icon(k); return t.firstChild.innerHTML; };
         return HELP_PAGES.flatMap(pg => pg.items.flatMap(([, , list]) => (list || []).map(([ic, name]) => ({ page: pg.id, name, known: !!ICONS[ic], art: art(ic) })))); });

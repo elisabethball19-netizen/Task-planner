@@ -257,7 +257,7 @@ function addToTripList(d, list, itemIds) {
     if (item && !list.items.some(x => x.itemId === id)) list.items.push({ id: newId(), itemId: id, name: item.name, count: null, got: 0, gotBy: {} });
   }
 }
-// Master items made during one change (by draft), so packAfter can give them the trip's kind.
+// Master items made during one change (by draft), so the options she picked go only to new ones.
 const packMadeIn = new WeakMap();
 // New master items from names (one per line); a name already there is reused. Returns their ids.
 function addPackItems(d, names, sectionId) {
@@ -306,15 +306,28 @@ function addTypedToTrip(d, list, name, sectionId, o) {
     if (!only) list.items.push({ id: newId(), itemId: null, name, tripOnly: true, own, count: null, got: 0, gotBy: {} });
     return only?.name || name;
   }
-  const ids = addPackItems(d, [name], sectionId); applyPackNewOptions(d, ids, o, list.typeId);
+  const ids = addPackItems(d, [name], sectionId); applyPackNewOptions(d, ids, o);
   if (only) linkTripOnly(d, list, only, ids[0]); else addToTripList(d, list, ids);
   return d.packItems.find(i => i.id === ids[0])?.name || name;
 }
-/* Her rule 2026-12-22 8:09 AM ('I'd rather they get this trip's kind automatically'): an item made while adding to a
-   trip, or moved in from the trip, joins that trip's kind. Items switched on from the master list keep their kinds. */
-function tagTripKind(d, list, ids) {
-  const k = d.tripTypes.find(t => t.id === list.typeId); if (!k || !ids.length) return;
-  const add = ids.filter(id => !k.itemIds.includes(id)); if (add.length) touch(Object.assign(k, { itemIds: [...k.itemIds, ...add] }));
+/* Changes to a trip that its trip type could learn (S98, her pick 2026-12-27 10:47 AM: a bar asks). This replaces her rule
+   of 2026-12-22 8:09 AM that a new item joined the trip's type by itself. list.typeAsk = { was: { itemId: was it on the
+   trip before }, small }, noted for what she puts on or takes off herself, never for what the weather, the type or
+   Start from another trip brings. */
+function noteTypeAsk(list, before) {
+  const now = new Set(list.items.filter(x => x.itemId && !x.tripOnly).map(x => x.itemId)), was = { ...(list.typeAsk?.was || {}) }; let hit = false;
+  for (const id of new Set([...before, ...now])) if (before.has(id) !== now.has(id) && !(id in was)) { was[id] = before.has(id); hit = true; }
+  if (hit) list.typeAsk = { ...(list.typeAsk || {}), was };
+}
+const tripItemIds = list => new Set((list?.items || []).filter(x => x.itemId && !x.tripOnly).map(x => x.itemId));
+// { type (or null), added, gone, small }, items still different from the type, or null. Every trip items belong to every
+// type and never count; something the weather leaves off isn't gone.
+function typeAskChanges(data, event, start) {
+  const list = event && packList(event, start), was = list?.typeAsk?.was; if (!was) return null;
+  const type = data.tripTypes.find(t => t.id === list.typeId) || null, on = tripItemIds(list), theirs = new Set(type?.itemIds || []), w = tripWeather(event, start);
+  const items = Object.keys(was).map(id => data.packItems.find(i => i.id === id)).filter(i => i && !i.always && was[i.id] !== on.has(i.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const added = items.filter(i => on.has(i.id) && !theirs.has(i.id)), gone = items.filter(i => !on.has(i.id) && (type ? theirs.has(i.id) && weatherFits(i, w) : true));
+  return added.length || type && gone.length || !type && gone.length && on.size ? { type, added, gone, small: !!list.typeAsk.small } : null;
 }
 // Trips not over yet (today or later): the lists that orphans are adopted on and that a deleted item comes off.
 function livePackLists(d, today = todayString()) {
@@ -324,11 +337,10 @@ function livePackLists(d, today = todayString()) {
 }
 function adoptPackOrphansAll() {
   const any = livePackLists(appData).some(({ list }) => list.items.some(x => !x.tripOnly && (!x.itemId || !appData.packItems.some(i => i.id === x.itemId))));
-  if (any) saveQuietly(d => { for (const { ev, start } of livePackLists(d)) { ev.packing = { ...ev.packing, [start]: { ...ev.packing[start], items: ev.packing[start].items.map(x => ({ ...x, ...(x.over ? { over: { ...x.over } } : {}) })) } }; const ids = adoptPackOrphans(d, ev.packing[start]); if (ids.length) { tagTripKind(d, ev.packing[start], ids); touch(ev); } } });
+  if (any) saveQuietly(d => { for (const { ev, start } of livePackLists(d)) { ev.packing = { ...ev.packing, [start]: { ...ev.packing[start], items: ev.packing[start].items.map(x => ({ ...x, ...(x.over ? { over: { ...x.over } } : {}) })) } }; const ids = adoptPackOrphans(d, ev.packing[start]); if (ids.length) touch(ev); } });
 }
 /* Trip food added in Meal Rotation (her ask 2026-12-22 2:18 PM, 'so I remember to pack them after buying them'): each
-   new add goes into the master list's food section (or reuses the item of that name), onto that trip and into its
-   kind. Ids are remembered first (no Undo step), so Undo of the adding, or deleting the item later, never brings it
+   new add goes into the master list's food section (or reuses the item of that name) and onto that trip. Ids are remembered first (no Undo step), so Undo of the adding, or deleting the item later, never brings it
    back. Trips that are over or gone are skipped. */
 function takeMealTripFood() {
   if (typeof readTripFoodAdds !== 'function') return 0;
@@ -348,8 +360,9 @@ function takeMealTripFood() {
       const had = d.packItems.length, [id] = addPackItems(d, [String(a.name).trim()], sec); if (!id) continue;
       if (!a.eventId) { if (d.packItems.length > had) { n++; trips.add('your master list'); } continue; }
       const { event, list } = packListDraft(d, a.eventId, a.start); if (!event) continue;
-      if (!list.items.some(x => x.itemId === id)) { addToTripList(d, list, [id]); n++; trips.add(event.name); }
-      tagTripKind(d, list, [id]); packAfter(d, event, a.start, list); touch(event);
+      const before = tripItemIds(list);
+      if (!before.has(id)) { addToTripList(d, list, [id]); noteTypeAsk(list, before); n++; trips.add(event.name); }
+      packAfter(d, event, a.start, list); touch(event);
     }
   });
   if (ok && n) showUndoToast(`${n === 1 ? '1 item' : `${n} items`} from Smorgas Board added to ${[...trips].join(' and ')}`);
@@ -362,10 +375,7 @@ function dropFromLivePackLists(d, set) {
 // After every change to a trip's list: the first trip of a kind keeps setting its items, and the Pack prep task
 // ticks itself when everything is packed (and unticks if something comes off before the day is over).
 function packAfter(d, event, start, list) {
-  if (addDays(start, spanDays(event)) >= todayString()) {   // past trips keep their list as it was
-    const made = packMadeIn.get(d) || new Set();
-    tagTripKind(d, list, [...adoptPackOrphans(d, list), ...list.items.map(x => x.itemId).filter(id => made.has(id))]);
-  }
+  if (addDays(start, spanDays(event)) >= todayString()) adoptPackOrphans(d, list);   // past trips keep their list as it was
   const key = packKey(event, start), type = d.tripTypes.find(t => t.id === list.typeId);
   // A kind no longer learns from its first trip (her design 2026-12-21 4:43 PM: switches never change the kind).
   if (type?.learnedFrom) type.learnedFrom = null;
@@ -396,7 +406,9 @@ function packChange(label, eventId, start, fn) {
   return commitChange(label, d => {
     ensurePackSetup(d);
     const { event, list } = packListDraft(d, eventId, start); if (!event) return;
+    const before = tripItemIds(list), typeId = list.typeId, weather = list.weather;
     fn(d, event, list);
+    if (list.typeId === typeId && list.weather === weather) noteTypeAsk(list, before);
     packAfter(d, event, start, list);
     touch(event);
   });
@@ -571,14 +583,14 @@ function openPackingList(eventId, start = null, after = null) {
         || '<p class="cal-none">No prep tasks yet. Tap + to add one.</p>'}</div>` : ''}</div>
       ${people.length ? `<button type="button" class="prep-line pack-going" data-action="who-going">${escapeHtml(`Who’s going: ${goingText}`)}</button>`
         : '<p class="field-hint" data-people-tip>Add your family to pack one person’s bag at a time. <button type="button" class="text-link pack-inline-link" data-action="people">Add your family</button></p>'}
-      <div class="field">${sectionHead('Trip kind')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-action="new-kind">${icon('plus')}<span>New type</span></button></div>
+      <div class="field">${sectionHead('Trip type')}<div class="quick-choices pack-kinds">${kinds}<button type="button" class="week-nudge pack-new-kind" data-action="new-kind">${icon('plus')}<span>New type</span></button></div>
       ${type && type.learnedFrom === packKey(event, start) ? `<p class="field-hint" data-learn-tip>This list becomes your ${escapeHtml(type.name)} list for next time.</p>` : ''}
       ${!appData.tripTypes.length ? '<p class="field-hint" data-kind-tip>Name this type of packing list, like Camping. Your next trip of that type starts from this list.</p>' : ''}</div>`;
     // Notes for this kind of trip (her ask 2026-12-19 20:28)
     const notes = packNotes(type);
     const notesHtml = `<div class="field">${sectionHead('Notes', type ? { action: 'add-note', label: 'Add a note' } : null)}<div class="prep-lines">${type
       ? notes.map(n => `<button type="button" class="prep-line" data-note-id="${n.id}">${escapeHtml([n.date ? eventDateText(n.date) : '', n.text].filter(Boolean).join(' · '))}${n.used ? ` <span class="pack-used">${n.used === 'pack' ? 'On the packing list' : 'Prep task added'}</span>` : ''}</button>`).join('') || `<p class="cal-none">No notes for ${escapeHtml(type.name)} yet.</p>`
-      : '<p class="cal-none">Pick a trip kind to keep notes for next time.</p>'}</div></div>`;
+      : '<p class="cal-none">Pick a trip type to keep notes for next time.</p>'}</div></div>`;
     // Notes from earlier trips come first, to read while building the list; with none yet they wait at the bottom.
     if (notes.length) html += notesHtml;
     const update = packTypeDiffers(appData, event, start) ? `<button type="button" class="week-nudge restock-all" data-action="update-kind">Update ${escapeHtml(type.name)} list</button>` : '';
@@ -634,17 +646,17 @@ function openPackingList(eventId, start = null, after = null) {
         if (pv) { view = pv.dataset.packView; openRow = null; draw(); return; }
         if (kind) {
           const id = kind.dataset.packType, cur = packList(appData.events.find(x => x.id === eventId), start)?.typeId;
-          change(id === cur ? 'No trip kind' : 'Trip kind', (d, event, list) => { if (id === cur) list.typeId = null; else setTripType(d, event, start, list, id); });
+          change(id === cur ? 'No trip type' : 'Trip type', (d, event, list) => { if (id === cur) list.typeId = null; else setTripType(d, event, start, list, id); });
           return;
         }
         if (note) { const list = packList(appData.events.find(x => x.id === eventId), start); openPackNoteDialog(list?.typeId, note.dataset.noteId, eventId, start, draw); return; }
         if (!btn) return;
         switch (btn.dataset.action) {
-          case 'new-kind': openTripTypeDialog(null, typeId => change('Trip kind', (d, event, list) => setTripType(d, event, start, list, typeId))); break;
+          case 'new-kind': openTripTypeDialog(null, typeId => change('Trip type', (d, event, list) => setTripType(d, event, start, list, typeId))); break;
           case 'add-note': openPackNoteDialog(packList(appData.events.find(x => x.id === eventId), start)?.typeId, null, eventId, start, draw); break;
           case 'update-kind': {
             let name = '';
-            change('Update trip kind', (d, event, list) => { const t = d.tripTypes.find(x => x.id === list.typeId); if (!t) return; name = t.name; touch(Object.assign(t, { itemIds: list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)) })); });
+            change('Update trip type', (d, event, list) => { const t = d.tripTypes.find(x => x.id === list.typeId); if (!t) return; name = t.name; touch(Object.assign(t, { itemIds: list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id)) })); });
             if (name) showUndoToast(`${name} list updated`);
             break;
           }
@@ -678,7 +690,7 @@ function openPackingList(eventId, start = null, after = null) {
 function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded = null, section = undefined) {   // section: the one open on the trip's page (S85)
   const picked = new Set(), pending = new Map(), sections = packSections(appData);   // pending: item id -> this trip's changes
   let sectionId = section !== undefined ? section : sections[0]?.id || null, body, redrawNew = null;
-  const opts = packNewOptions(), tripEv = appData.events.find(e => e.id === eventId), typeId = packList(tripEv, start)?.typeId || null;
+  const opts = packNewOptions();
   const onTrip = () => new Set((packList(appData.events.find(e => e.id === eventId), start)?.items || []).map(x => x.itemId));
   const drawList = () => {
     const q = packNameKey(body.querySelector('[data-field=name]').value), have = onTrip();
@@ -704,7 +716,7 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
       b.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Find or add an item" placeholder="Find or add an item" value="${escapeHtml(prefill)}">
         <div class="field" data-new-row><span class="field-label">Section for the new item</span>${pickerButton('section', sectionId, packSectionName(appData, sectionId), 'Section')}</div>
         <div data-new-more></div><div class="keep-list" data-picks></div>`;
-      redrawNew = wirePackNewOptions(b.querySelector('[data-new-more]'), opts, () => ({ names: [b.querySelector('[data-field=name]').value.trim()], typeId, date: start }), true);
+      redrawNew = wirePackNewOptions(b.querySelector('[data-new-more]'), opts, () => ({ names: [b.querySelector('[data-field=name]').value.trim()], date: start }), true);
       b.addEventListener('input', e => { if (e.target.matches('[data-field=name]')) drawList(); });
       b.addEventListener('change', e => { const k = e.target.closest('[data-pick]'); if (k) k.checked ? picked.add(k.dataset.pick) : picked.delete(k.dataset.pick); });
       b.addEventListener('click', e => {
@@ -807,14 +819,14 @@ function openPackCountDialog(eventId, start, entryId, after) {
 
 /* The master list: sections (tap a heading to rename it, + adds items there), items as plain lines
    ('Socks · 1 per day + 1') that open the item window, then the kinds of trip. */
-function openMasterPackList(after = null) {
+function openMasterPackList(after = null, showKind = null) {
   seedPackStartersIfEmpty();
   let body;
   const openSecs = new Set();   // S40: which sections are open while the window is
-  let kindFilter = null;        // her ask 2026-12-21 9:29 AM: show only the items of one trip kind
+  let kindFilter = showKind;        // her ask 2026-12-21 9:29 AM: show only the items of one trip kind
   /* Bulk edit (her ask 2026-12-21 4:31 PM, 310 items: 'opening every one to add a new type is staggering'; her pick:
      select many, then edit together). Tick boxes like All tasks' rows; a select line with Select all / Deselect all
-     (what Show shows) and the same per open section; a pale green bar (like #selectionBar) with Trip kinds, Edit, Delete. */
+     (what Show shows) and the same per open section; a pale green bar (like #selectionBar) with Trip types, Edit, Delete. */
   const picked = new Set();
   const draw = () => {
     for (const id of [...picked]) if (!appData.packItems.some(i => i.id === id)) picked.delete(id);
@@ -850,14 +862,14 @@ function openMasterPackList(after = null) {
           <button type="button" class="iconbtn tick-all" data-pick-all="${shown.join(' ')}" data-pick-on="1" title="Select all" aria-label="Select all items"${np === shown.length ? ' disabled' : ''}>${icon('selectAll')}</button>
           <button type="button" class="iconbtn tick-all" data-pick-none="1" title="Deselect all" aria-label="Deselect all"${picked.size ? '' : ' disabled'}>${icon('deselectAll')}</button></div>` : ''; })()}
       ${sections.map(s => block(s.id, s.name)).join('')}${other.length ? block(null, 'Other') : ''}
-      ${kf && !appData.packItems.some(i => kf.has(i.id)) ? '<p class="cal-none">No items on this kind yet.</p>' : ''}
+      ${kf && !appData.packItems.some(i => kf.has(i.id)) ? '<p class="cal-none">No items on this trip type yet.</p>' : ''}
       ${kf ? `<button type="button" class="add-part" data-action="add-item" data-section="">${icon('plus')}<span>${escapeHtml(`Add or paste items for ${appData.tripTypes.find(t => t.id === kindFilter).name}`)}</span></button>` : ''}
       <button type="button" class="add-part" data-action="add-section">${icon('plus')}<span>Add a section</span></button>
-      <div class="field">${sectionHead('Trip kinds', { action: 'add-kind', label: 'Add a trip kind' })}<div class="prep-lines">${appData.tripTypes.map(t => `<button type="button" class="prep-line" data-kind-id="${t.id}">${escapeHtml(`${t.name} · ${t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length} items`)}</button>`).join('') || '<p class="cal-none">None yet. Pick or add one on a trip’s packing list.</p>'}</div></div>`;
+      <div class="field">${sectionHead('Trip types', { action: 'add-kind', label: 'Add a trip type' })}<div class="prep-lines">${appData.tripTypes.map(t => `<button type="button" class="prep-line" data-kind-id="${t.id}">${escapeHtml(`${t.name} · ${t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length} items`)}</button>`).join('') || '<p class="cal-none">None yet. Pick or add one on a trip’s packing list.</p>'}</div></div>`;
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
     if (picked.size) {
       const b = (action, ic, text) => `<button type="button" class="sel-action" data-sel="${action}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${text}</span></button>`;
-      body.insertAdjacentHTML('beforeend', `<section class="pack-sel-bar" aria-label="Selected items">${b('kinds', 'tag', 'Kind')}${peopleList(appData).length ? b('people', 'people', 'People') : ''}${b('edit', 'edit', 'Edit')}${b('delete', 'trash', 'Delete')}</section>`);
+      body.insertAdjacentHTML('beforeend', `<section class="pack-sel-bar" aria-label="Selected items">${b('kinds', 'tag', 'Type')}${peopleList(appData).length ? b('people', 'people', 'People') : ''}${b('edit', 'edit', 'Edit')}${b('delete', 'trash', 'Delete')}</section>`);
     }
   };
   const redraw = () => { draw(); after?.(); };
@@ -941,14 +953,14 @@ function openPackBulkSwitches(ids, { title, rows, has, apply, label, hint, add =
 }
 function openPackBulkKinds(ids, after = null) {
   return openPackBulkSwitches(ids, {
-    title: 'Kind', label: 'every kind', hint: 'Switch a kind on to put them all on it, off to take them all off.',
+    title: 'Trip type', label: 'every trip type', hint: 'Switch a type on to put them all on it, off to take them all off.',
     // Every trip stays first (her call 2026-12-21 5:48 PM): on also switches every kind on; any kind off switches it off.
     rows: () => [['always', 'Every trip'], ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(t => [t.id, t.name])],
     has: (i, k) => k === 'always' ? !!i.always : !!i.always || !!appData.tripTypes.find(t => t.id === k)?.itemIds.includes(i.id),
     link: (state, k, on, keys) => { if (k === 'always' && on) keys.forEach(x => { state[x] = 'on'; }); else if (k !== 'always' && !on) state.always = 'off'; },
     // Every trip counts as every kind, so taking it off first writes the kinds down; the kinds switched off come after (S89).
     apply: (d, set, k, on) => { if (k === 'always') { if (!on) { const every = d.packItems.filter(i => set.has(i.id) && i.always).map(i => i.id); d.tripTypes.forEach(t => { const add = every.filter(id => !t.itemIds.includes(id)); if (add.length) touch(Object.assign(t, { itemIds: [...t.itemIds, ...add] })); }); } d.packItems.forEach(i => { if (set.has(i.id) && !!i.always !== on) { if (on) i.always = true; else delete i.always; touch(i); } }); return; } const t = d.tripTypes.find(x => x.id === k); if (!t) return; const next = on ? [...t.itemIds, ...[...set].filter(id => !t.itemIds.includes(id))] : t.itemIds.filter(id => !set.has(id)); if (next.length !== t.itemIds.length) touch(Object.assign(t, { itemIds: next })); },
-    add: { label: 'New trip kind', run: done => openTripTypeDialog(null, done) }
+    add: { label: 'New trip type', run: done => openTripTypeDialog(null, done) }
   }, after);
 }
 // People (her ask 2026-12-21 5:43 PM): who the ticked items are for. Changing a person writes names (an age group
@@ -1069,7 +1081,7 @@ function updateMasterBox(on) { return `<label class="pack-update-master"><input 
 /* S87 (her ask 2026-12-27 'there should be other options when adding a packing item, like trip types'): More options in
    every window that makes a new item (Quick add, Add to packing list, the master list's Add items), closed to start.
    o = packNewOptions(): what she changed; anything untouched keeps the app's own guess (daily and weather from the
-   name, shared, the kind of the trip or list it is added from). ctx() = { names: [..], typeId, date }. */
+   name, shared, the type the master list shows; from a trip no type, the bar on Organize asks). ctx() = { names: [..], typeId, date }. */
 function packNewOptions() { return { daily: null, qty: null, weather: null, who: new Set(), kinds: new Map(), always: false, open: false, toMaster: true }; }
 // The item names in a typed or pasted list, without its headings and [who] tags.
 function packPlainNames(text) { return text.split('\n').map(s => s.trim()).filter(s => s && !/^#/.test(s) && !/^[^:\[]{1,40}:$/.test(s)).map(s => s.replace(/^[-*•]\s+/, '').replace(/\s*\[[^\]]*\]$/, '')); }
@@ -1095,7 +1107,7 @@ function wirePackNewOptions(host, o, ctx, tripSwitch = false) {
   const draw = () => {
     const v = values(), sw = (attr, on, text) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" ${attr}${on ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`;
     const pick = (attr, list, now) => `<div class="quick-choices kind-choices${attr === 'weather' ? ' pack-weather' : ''}">${list.map(([x, t]) => `<button type="button" class="week-nudge" data-new-${attr}="${x}" aria-pressed="${now === x}">${t}</button>`).join('')}</div>`;
-    inner.innerHTML = `${!o.toMaster ? '' : `<div class="field"><span class="field-label">Trip kinds</span><div class="keep-list pack-kind-cols">${sw('data-new-always', o.always, 'Every trip')}${appData.tripTypes.map(t => sw(`data-new-kind="${t.id}"`, packNewKindOn(o, t.id, v.typeId), t.name)).join('')}</div></div>`}
+    inner.innerHTML = `${!o.toMaster ? '' : `<div class="field"><span class="field-label">Trip types</span><div class="keep-list pack-kind-cols">${sw('data-new-always', o.always, 'Every trip')}${appData.tripTypes.map(t => sw(`data-new-kind="${t.id}"`, packNewKindOn(o, t.id, v.typeId), t.name)).join('')}</div></div>`}
       <div class="field"><span class="field-label">Who is it for?</span><p class="field-hint" data-who-tip>If everyone shares it, like the tent, leave everyone off.</p>${peopleList(appData).length ? whoSwitchesHtml(o.who, ctx().date) : '<div class="keep-list"><p class="cal-none">Add your family in Settings > People to pack for each person.</p></div>'}</div>
       <div class="field" data-many-field><span class="field-label">${escapeHtml(howManyTitle(o.who))}</span>${howManyHtml(v.daily, o.qty)}${v.daily == null ? '<p class="field-hint">Guessed from each name.</p>' : v.daily ? DAILY_HINT : ''}</div>
       ${!o.toMaster ? '' : `<div class="field"><span class="field-label">Weather</span>${pick('weather', PACK_WEATHER, v.weather)}<p class="field-hint">${v.weather == null ? 'Guessed from each name.' : v.weather ? `Left off trips in ${v.weather === 'cold' ? 'warm' : 'cold'} weather.` : 'On trips in any weather.'}</p></div>`}`;
@@ -1121,7 +1133,7 @@ function wirePackNewOptions(host, o, ctx, tripSwitch = false) {
   return draw;
 }
 // On a draft, right after addPackItems: gives the items just made what she picked. Items already on the master list stay as they are.
-function applyPackNewOptions(d, ids, o, typeId, skipKind = null) {   // skipKind: a kind the caller adds itself
+function applyPackNewOptions(d, ids, o, typeId = null, skipKind = null) {   // skipKind: a kind the caller adds itself
   const made = packMadeIn.get(d); if (!made) return;
   for (const id of ids.filter(x => made.has(x))) {
     const it = d.packItems.find(i => i.id === id);
@@ -1130,13 +1142,13 @@ function applyPackNewOptions(d, ids, o, typeId, skipKind = null) {   // skipKind
     if (o.who.size) it.who = peopleList(d).map(p => p.id).filter(p => o.who.has(p));
     if (o.always) it.always = true;
     d.tripTypes.forEach(t => { if (t.id !== skipKind && packNewKindOn(o, t.id, typeId) && !t.itemIds.includes(id)) touch(Object.assign(t, { itemIds: [...t.itemIds, id] })); });
-    made.delete(id);   // its kinds are settled here, so packAfter doesn't add the trip's kind back
+    made.delete(id);
   }
 }
 /* trip: { eventId, start, entryId (an item on the trip) or onTrip(over) (the Add window), over } opens the item as this
    trip sees it; saving changes this trip only, unless 'Also save to the master list' is on (her ask 2026-12-20 13:51). */
 /* fromTrip { eventId, start } (her yes 2026-12-21 12:17 PM): a master item opened from a trip's Packing tab while it is
-   off there says 'Not on <trip>' and has an 'On this trip' switch; switching it on also switches on the trip's kind. */
+   off there says 'Not on <trip>' and has an 'On this trip' switch. */
 function openPackItemDialog(item, sectionId, after = null, trip = null, addKind = null, fromTrip = null) {
   const sections = packSections(appData), people = peopleList(appData), master = item;
   if (trip && item) item = { ...item, ...(trip.over || {}) };
@@ -1178,7 +1190,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       html += `<div class="field" data-many-field>${sectionHead(howManyTitle(draft.who))}${howManyHtml(draft.daily, draft.qty)}${draft.daily ? DAILY_HINT : ''}</div>`;
       if (trip) { /* How many for this trip is in How many above */ }
       // Every trip first (her yes 2026-12-21 3:07 PM): on every trip, whatever its kind (still left off in the other weather).
-      else html += `<div class="field">${sectionHead('Trip kinds')}<div class="keep-list pack-kind-cols"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="always"${draft.always ? ' checked' : ''}><span>Every trip</span></label>${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.always || draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
+      else html += `<div class="field">${sectionHead('Trip types')}<div class="keep-list pack-kind-cols"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="always"${draft.always ? ' checked' : ''}><span>Every trip</span></label>${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.always || draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
     }
     body.innerHTML = html + (item ? '' : '<div data-new-more></div>');
     if (item) dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-who-tip]'), 'pack-who');
@@ -1202,7 +1214,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
         if (e.target.matches('[data-field=always]')) draft.always = e.target.checked;
         if (k || e.target.matches('[data-field=always]')) syncKindSwitches(b, draft.always, id => draft.always || draft.kinds.has(id));
         if (e.target.matches('[data-field=to-master]')) { read(); draft.toMaster = e.target.checked; draw(); }
-        if (e.target.matches('[data-field=on-this-trip]')) { read(); draft.onTrip = e.target.checked; const k = packList(appData.events.find(x => x.id === fromTrip.eventId), fromTrip.start)?.typeId; if (k && draft.onTrip) draft.kinds.add(k); draw(); }
+        if (e.target.matches('[data-field=on-this-trip]')) { read(); draft.onTrip = e.target.checked; draw(); }
         const w = e.target.closest('[data-who-person]');
         if (w) { w.checked ? draft.who.add(w.dataset.whoPerson) : draft.who.delete(w.dataset.whoPerson); draft.whoTouched = true; syncHowManyTitle(b, draft.who); }
       });
@@ -1265,7 +1277,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
           // list (a pasted camping list names many), and the coming trips of that kind get them too, so a trip that is
           // still setting the kind's items doesn't drop them again (her camping sheet, 2026-12-21).
           const k = addKind && d.tripTypes.find(t => t.id === addKind);
-          if (noteAdd.length && !k) throw Error('Pick a trip kind under Show first, so the notes have a kind to go with.');
+          if (noteAdd.length && !k) throw Error('Pick a trip type under Show first, so the notes have a type to go with.');
           if (k && (kindIds.size || noteAdd.length)) {
             const gained = [...kindIds].filter(id => !k.itemIds.includes(id));
             Object.assign(k, { itemIds: [...k.itemIds, ...gained] }); joined = gained.filter(id => !fresh.has(id)).length; kindName = k.name;
@@ -1323,7 +1335,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
           else if (!draft.always && !draft.kinds.has(t.id) && has) touch(Object.assign(t, { itemIds: t.itemIds.filter(id => id !== it.id) }));
         }
         // On this trip (from a trip's Packing tab): put it on that trip in the same Undo step.
-        if (fromTrip && draft.onTrip) { const { event: ev, list } = packListDraft(d, fromTrip.eventId, fromTrip.start); if (ev) { addToTripList(d, list, [it.id]); packAfter(d, ev, fromTrip.start, list); touch(ev); } }
+        if (fromTrip && draft.onTrip) { const { event: ev, list } = packListDraft(d, fromTrip.eventId, fromTrip.start); if (ev) { const before = tripItemIds(list); addToTripList(d, list, [it.id]); noteTypeAsk(list, before); packAfter(d, ev, fromTrip.start, list); touch(ev); } }
       });
       if (ok && trip?.onTrip) trip.onTrip(null);
       after?.(); return ok;
@@ -1440,14 +1452,14 @@ function openPackSectionDialog(section, after = null) {
 // New kind of trip (then picked on the trip that asked for it) or rename / delete one.
 function openTripTypeDialog(type, after = null) {
   const dialog = openFormDialog({
-    title: type ? 'Edit trip kind' : 'New trip kind', deleteLabel: 'Delete trip kind',
-    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Trip kind" placeholder="Like Camping" value="${escapeHtml(type?.name || '')}">`; },
+    title: type ? 'Edit trip type' : 'New trip type', deleteLabel: 'Delete trip type',
+    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Trip type" placeholder="Like Camping" value="${escapeHtml(type?.name || '')}">`; },
     onSave: () => {
       const name = dialog.panel.querySelector('[data-field=name]').value.trim();
       if (!name) throw Error('Give it a name, like Camping.');
-      if (appData.tripTypes.some(t => t.id !== type?.id && packNameKey(t.name) === packNameKey(name))) throw Error(`${name} is already a trip kind.`);
+      if (appData.tripTypes.some(t => t.id !== type?.id && packNameKey(t.name) === packNameKey(name))) throw Error(`${name} is already a trip type.`);
       let id = type?.id;
-      const ok = commitChange(type ? 'Rename trip kind' : 'Add trip kind', d => {
+      const ok = commitChange(type ? 'Rename trip type' : 'Add trip type', d => {
         if (type) { const t = d.tripTypes.find(x => x.id === type.id); if (t) touch(Object.assign(t, { name })); }
         else { const t = touch({ id: newId(), name, itemIds: [], learnedFrom: null, notes: [] }); d.tripTypes.push(t); id = t.id; }
       });
@@ -1456,7 +1468,7 @@ function openTripTypeDialog(type, after = null) {
     },
     // Trips of this kind keep their lists; they just have no kind any more. Its notes go with it.
     onDelete: type ? () => {
-      if (!commitChange('Delete trip kind', d => {
+      if (!commitChange('Delete trip type', d => {
         d.tripTypes = d.tripTypes.filter(t => t.id !== type.id);
         d.events.forEach(e => { if (!e.packing) return; let hit = false; const p = { ...e.packing }; for (const k of Object.keys(p)) if (p[k].typeId === type.id) { p[k] = { ...p[k], typeId: null }; hit = true; } if (hit) touch(Object.assign(e, { packing: p })); });
       })) return false;

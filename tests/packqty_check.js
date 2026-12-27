@@ -37,10 +37,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
 
     // Quick add: Every trip and the kinds
     await p.click('#quickAdd'); await wait(); await f('[data-field=name]').fill('Flashlight'); await f('[data-more] summary').click(); await wait(400);
-    ok(await on('[data-new-kind]') === '0010', `${tag}: this trip's kind is on to start`);
+    ok(await on('[data-new-kind]') === '0000', `${tag}: no trip type is on to start (S98)`);
     await f('[data-new-always]').check(); ok(await on('[data-new-kind]') === '1111', `${tag}: Every trip switches every kind on`);
     await p.screenshot({ path: `${shots}/${tag}-s89-kinds.png` });
-    await f('[data-new-always]').uncheck(); ok(await on('[data-new-kind]') === '0010', `${tag}: switched off again, her own picks come back`);
+    await f('[data-new-always]').uncheck(); ok(await on('[data-new-kind]') === '0000', `${tag}: switched off again, her own picks come back`);
     await f('[data-new-always]').check(); await f('[data-new-kind=k1]').uncheck();
     ok(await on('[data-new-kind]') === '1011' && !await f('[data-new-always]').isChecked(), `${tag}: one kind off takes Every trip off and leaves the others on`);
     await f('[data-new-always]').check(); ok(await f('[data-more-set]').textContent() === 'Every trip', `${tag}: the closed line just says Every trip`);
@@ -63,8 +63,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await p.evaluate(() => { const d = normalizeData(JSON.parse(JSON.stringify(appData))); validateData(d); return d.packItems.find(i => i.name === 'Flashlight').qty; }) === 2, `${tag}: a backup keeps the number`);
 
     // The card, Pack and print
-    await p.evaluate(() => { tripScreen.setOpen = new Set(['pack-clothes']); tripScreen.subOpen.add('pack-clothes:top'); tripScreen.orgMenu = appData.packItems.find(i => i.name === 'Flashlight').id; renderView(); }); await wait();
-    const card = await p.locator('.org-card-body').innerText(); ok(card.includes('How many: 2') && !card.includes('2 on this trip') && /Trip kinds: Every trip(\n|$)/.test(card), `${tag}: its card says 2 and Every trip (${card.split('\n').slice(0, 4).join(' / ')})`);
+    await p.evaluate(() => { tripScreen.setOpen = new Set(['pack-clothes']); tripScreen.orgMenu = appData.packItems.find(i => i.name === 'Flashlight').id; renderView(); }); await wait();
+    const card = await p.locator('.org-card-body').innerText(); ok(card.includes('How many: 2') && !card.includes('2 on this trip') && /Trip types: Every trip(\n|$)/.test(card), `${tag}: its card says 2 and Every trip (${card.split('\n').slice(0, 4).join(' / ')})`);
     await p.screenshot({ path: `${shots}/${tag}-s89-card.png` });
     ok(await p.evaluate(() => JSON.stringify(printPackData(appData.events[0], '2026-12-18')).includes('Flashlight × 2')), `${tag}: the printed list says Flashlight × 2`);
     await p.evaluate(() => { tripScreen.openSec = 'pack-clothes'; openTripTab('pack'); }); await wait();
@@ -83,7 +83,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await edit('Lantern'); ok(await on('[data-kind]') === '1111', `${tag}: an older Every trip item shows every kind on`); await f('[data-kind=k0]').uncheck(); await save(); i = await item('Lantern'); ok(i.kinds === 'Camping,Road trip,Snow trip' && !i.always, `${tag}: one off keeps it on the rest (${i.kinds})`); await undo();
     await p.evaluate(() => openPackBulkKinds([appData.packItems.find(i => i.name === 'Lantern').id], renderView)); await wait(); ok(await on('[data-bulk-key]') === '11111', `${tag}: the Kind window agrees`);
     await f('[data-bulk-key=k0]').uncheck(); await save(); i = await item('Lantern'); ok(i.kinds === 'Camping,Road trip,Snow trip' && !i.always, `${tag}: and saves the same (${i.kinds})`); await undo();
-    await p.evaluate(() => orgMove(viewTrip(), ['b'], false)); await wait(); i = await item('Lantern'); ok(i.kinds === 'Winter trip,Camping,Snow trip' && !i.always, `${tag}: Not on every trip on this Road trip leaves it on the other kinds (${i.kinds})`); await undo();
+    await p.evaluate(() => setOnTrip(viewTrip(), ['b'], false)); await wait(); i = await item('Lantern'); ok(i.always && await p.locator('#typeBar').count() === 0, `${tag}: off this trip, it stays an Every trip item and the bar doesn't ask`); await undo();
 
     // This trip only
     await p.evaluate(() => { const e = packList(appData.events[0], '2026-12-18').items.find(x => appData.packItems.find(i => i.id === x.itemId)?.name === 'Flashlight'); openPackItemDialog(appData.packItems.find(i => i.name === 'Flashlight'), null, renderView, { eventId: 't', start: '2026-12-18', entryId: e.id, over: e.over || null }); }); await wait();

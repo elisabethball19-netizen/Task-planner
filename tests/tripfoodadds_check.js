@@ -25,7 +25,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const st = () => p.evaluate(() => { const l = packList(appData.events.find(e => e.id === 'tI'), '2026-12-21'); const nm = id => appData.packItems.find(i => i.id === id)?.name;
       return { trip: l.items.map(x => nm(x.itemId)).sort().join(','), master: appData.packItems.map(i => i.name).sort().join(','), kind: appData.tripTypes.find(t => t.id === 'k-road').itemIds.map(nm).sort().join(','), sec: appData.packItems.find(i => i.name === 'Trail mix')?.sectionId, taken: (appData.settings.mealFoodTaken || []).join(',') }; });
     let s = await st();
-    ok(s.trip === 'Beef jerky,Trail mix' && s.kind === 'Beef jerky,Trail mix' && s.sec === 's-food', `${T}: on open, new and existing food go on the Idaho trip and into Road trip (${JSON.stringify(s)})`);
+    ok(s.trip === 'Beef jerky,Trail mix' && s.kind === '' && s.sec === 's-food', `${T}: on open, new and existing food go on the Idaho trip, not on Road trip by themselves (S98) (${JSON.stringify(s)})`);
     ok(s.master === 'Beef jerky,Granola bars,Trail mix', `${T}: one master item per name; null trip = master list only; past and unknown trips skipped (${s.master})`);
     ok(s.taken === 'a1,a2,a3,a4,a5' && (await p.locator('.undo-toast').innerText()).includes('from Smorgas Board'), `${T}: each id is taken once, with a toast`);
     await p.evaluate(() => commitChange('off', d => { const e = d.events.find(x => x.id === 'tI'); e.packing['2026-12-21'].items = e.packing['2026-12-21'].items.filter(x => appData.packItems.find(i => i.id === x.itemId)?.name !== 'Trail mix'); touch(e); }));

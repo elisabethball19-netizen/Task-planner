@@ -614,6 +614,21 @@ button.plan-date:active{background:#0000000a}
 body.has-timer #view{padding-bottom:130px}
 body.has-timer .quick-add-fab{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
 body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
+/* S98: the bar that asks about the trip type on Organize, beside the + and above the bottom menu; small = the pill it closes to */
+.type-bar{position:fixed;left:max(10px,calc((100vw - 760px)/2 + 10px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;max-width:calc(min(100vw,760px) - 78px);box-sizing:border-box;display:flex;align-items:center;gap:2px;padding:2px 2px 2px 4px;border:1px solid #74a28b;border-radius:12px;background:#f0f7f3;box-shadow:0 4px 14px #0004;animation:type-bar-in .22s ease-out}
+.type-bar-open{flex:1;min-width:0;min-height:40px;display:flex;align-items:center;gap:8px;padding:4px 8px;border:0;background:none;color:#242424;font:inherit;font-weight:600;font-size:calc(15px * var(--text-factor,1));line-height:1.25;text-align:left;cursor:pointer}
+.type-bar-open span{min-width:0;overflow-wrap:anywhere}
+.type-bar-open small{font-weight:400;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary);white-space:nowrap}
+.type-bar-open svg{flex:none;width:20px;height:20px;fill:none;stroke:#3f7a5c;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.type-bar .iconbtn{flex:none;width:40px;height:40px}
+.type-bar.small{padding:0 4px;border-radius:999px}
+.type-bar.small .type-bar-open{font-size:calc(14px * var(--text-factor,1))}
+body.has-type-bar #view{padding-bottom:140px}
+body.has-timer.has-type-bar #view{padding-bottom:200px}
+body.has-timer .type-bar{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
+body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-bar{display:none}
+@keyframes type-bar-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.type-bar{animation:none}}
 /* v66 family packing: Who's going line, whose-bag buttons, daily items link */
 .pack-going{padding-left:0}
 .pack-people .week-nudge{min-height:36px;font-size:calc(14px * var(--text-factor,1))}
@@ -775,7 +790,11 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 /* Organize like Meal Groups (her design 2026-12-21 4:43 PM): category cards, two folding parts, row menus */
 .org-card .group-body{padding:0 10px 10px}
 .org-sub{position:relative}
-.org-sub .section-label{padding-right:88px}
+.org-sub .section-label{padding-right:88px;box-sizing:border-box;padding-left:11px}
+.org-sub .section-label.has-all{padding:0 88px 0 0;gap:9px}
+.org-sub .trip-sec-all{margin-left:9px}   /* its switch over the rows' switches */
+.org-items>.org-item:last-child{border-bottom:0}
+.trip-title-row .tip-restore{position:static;flex:none;width:40px;height:40px}
 .org-sub-tools{position:absolute;right:2px;top:2px;display:flex;align-items:center;gap:0}
 .org-sub-tools .iconbtn.tick-all{width:40px;height:40px}
 .org-plain-tools{position:static;justify-content:flex-end;margin-top:6px}

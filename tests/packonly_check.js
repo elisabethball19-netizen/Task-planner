@@ -36,10 +36,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
 
     const LIST = '2026-12-18', entry = n => p.evaluate(n => packList(appData.events[0], '2026-12-18').items.find(x => x.name === n) || null, n), base0 = await snap();
     const onM = '[data-new-master]', name = async n => { await p.click('#quickAdd'); await wait(); await f('[data-field=name]').fill(n); };
-    await p.evaluate(() => { tripScreen.setOpen = new Set(['pack-gear']); tripScreen.subOpen.add('pack-gear:top'); renderView(); }); await wait();
+    await p.evaluate(() => { tripScreen.setOpen = new Set(['pack-gear']); renderView(); }); await wait();
     await name('Rental car papers'); ok(await f(onM).isChecked() && await f(onM).isVisible() && !await f('[data-more]').evaluate(d => d.open), `${tag}: Add to master list shows without opening anything, on`);
     await p.screenshot({ path: `${shots}/${tag}-s92-on.png` }); await save();
-    let i = await item('Rental car papers'); ok(i?.kinds === 'Road trip' && !(await entry('Rental car papers')).tripOnly, `${tag}: on, it goes on the master list as before`); await undo();
+    let i = await item('Rental car papers'); ok(i?.kinds === '' && !(await entry('Rental car papers')).tripOnly, `${tag}: on, it goes on the master list as before`); await undo();
     // Off
     await name('Rental car papers'); await f('[data-more] summary').click(); await wait(400); await f(onM).uncheck();
     ok(await f('[data-new-kind],[data-new-always],[data-new-weather]').count() === 0 && await f('[data-who-person]').count() === 2 && await f('[data-many-field]').count() === 1, `${tag}: off hides Trip kinds and Weather, keeps Who and How many`);
@@ -53,8 +53,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await name('Flashlight'); ok(await f(onM).isChecked(), `${tag}: the next time it is on again`); await p.goBack(); await wait();
     await name('tent'); ok(await f(onM).isHidden(), `${tag}: no switch for an item already on the master list`); await p.goBack(); await wait();
     // Its card, editing, Pack, print
-    const open = async n => { await p.evaluate(n => { const x = packList(appData.events[0], '2026-12-18').items.find(x => x.name === n); tripScreen.orgMenu = `entry:${x.id}`; tripScreen.setOpen = new Set(['pack-gear']); tripScreen.subOpen.add('pack-gear:top'); renderView(); }, n); await wait(); };
-    await open('Rental car papers'); const card = await p.locator('.org-item.open').innerText(); ok(card.includes('Only this trip') && card.includes('How many: 2') && card.includes('Elisabeth') && card.includes('Save to master list'), `${tag}: its card sits in Gear and says Only this trip`);
+    const open = async n => { await p.evaluate(n => { const x = packList(appData.events[0], '2026-12-18').items.find(x => x.name === n); tripScreen.orgMenu = `entry:${x.id}`; tripScreen.setOpen = new Set(['pack-gear']); renderView(); }, n); await wait(); };
+    await open('Rental car papers'); const card = await p.locator('.org-item.open').innerText(); ok(await p.locator('.org-sub', { hasText: 'Only this trip' }).count() === 1 && card.includes('How many: 2') && card.includes('Elisabeth') && card.includes('Save to master list'), `${tag}: its card sits in Gear and says Only this trip`);
     await p.screenshot({ path: `${shots}/${tag}-s92-card.png` });
     await p.click('.org-item.open [data-org-act=org-edit]'); await wait(); ok(await q().getAttribute('aria-label') === 'Edit for this trip' && await f('[data-field=item-name]').inputValue() === 'Rental car papers' && await f('[data-weather]').count() === 0 && await mt() === 'How many for Elisabeth?' && await f('[data-field=trip-count]').inputValue() === '2', `${tag}: Edit opens all of it`);
     await f('[data-field=item-name]').fill('Car rental papers'); await f('[data-field=trip-count]').fill('3'); await f('[data-who-person=p1]').click(); await save(); e = await entry('Car rental papers');
@@ -65,7 +65,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const n0 = await p.evaluate(() => packList(appData.events[0], '2026-12-18').items.length); await name('car rental papers'); await save();
     ok(await p.evaluate(() => packList(appData.events[0], '2026-12-18').items.length) === n0 && !(await p.evaluate(() => packList(appData.events[0], '2026-12-18').items.some(x => x.tripOnly))) && await row('car rental papers') === '1 of 3', `${tag}: added again with the switch on, it becomes a master item, not a second line`); await undo();
     await open('Car rental papers'); await p.click('.org-item.open [data-org-act=org-tomaster]'); await wait(); i = await item('Car rental papers'); e = await entry('Car rental papers');
-    ok(i?.kinds === 'Road trip' && e.itemId && !e.tripOnly && !e.own, `${tag}: Save to master list moves it there, with this trip's kind`); await undo();
+    ok(i?.kinds === '' && e.itemId && !e.tripOnly && !e.own, `${tag}: Save to master list moves it there`); await undo();
     await p.evaluate(() => { const x = packList(appData.events[0], '2026-12-18').items.find(x => x.tripOnly); packChange('y', 't', '2026-12-18', (d, ev, l) => addTypedToTrip(d, l, 'Parking pass', 'pack-gear', { ...packNewOptions(), toMaster: false })); commitChange('copy', d => { d.events.push(touch({ id: 't2', kind: 'trip', name: 'Again', date: '2027-02-05', endDate: '2027-02-06', repeat: 'none', done: {}, extraPrep: [], packing: {} })); const { event, list } = packListDraft(d, 't2', '2027-02-05'); applyTripFilters(d, event, '2027-02-05', list, { from: { eventId: 't', start: '2026-12-18' } }); }); });
     ok(await p.evaluate(() => packList(appData.events.find(e => e.id === 't2'), '2027-02-05').items.filter(x => x.tripOnly).length) === 2, `${tag}: Start from another trip brings every trip-only item`); await undo(); await undo();
     // Add an item on Organize

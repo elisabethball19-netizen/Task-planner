@@ -40,7 +40,7 @@ function holdLine(row) {
 function holdOrganize(row) {
   const prep = row.querySelector('[data-trip-prep]'); if (prep) return () => prep.click();   // the Prep page's rows
   const t = viewTrip(); if (!t) return null;
-  const { rows, rest } = organizeRows(t.event, t.start), r = [...rows, ...rest].find(x => x.id === row.querySelector('[data-org-row]')?.dataset.orgRow);
+  const r = organizeRows(t.event, t.start).all.find(x => x.id === row.querySelector('[data-org-row]')?.dataset.orgRow);
   return r ? () => openOrganizeItem(t, r) : null;
 }
 // [the item, what a hold on it opens]. The first match around the finger wins. TAP rows already open their window with a tap.
@@ -56,7 +56,6 @@ const HOLD_ITEMS = [
   ['.form-dialog .switch-option', holdSwitch],
   ['.trip-title-row,.trip-dates', holdTrip],
   ['.org-item', holdOrganize],
-  ['.org-sub[data-kind-id]', row => { const t = appData.tripTypes.find(x => x.id === row.dataset.kindId); return t ? () => openTripTypeDialog(t, renderView) : null; }],
   ['.org-card[data-org-card]>.group-header', row => holdSection(row.parentElement.dataset.orgCard)],
   ['.pack-fold-head', row => holdSection(row.querySelector('[data-fold],[data-trip-fold]')?.dataset.fold || row.querySelector('[data-trip-fold]')?.dataset.tripFold)],
   ['.pack-hub-trip', row => holdEvent(row.dataset.eventId, row.dataset.start)],

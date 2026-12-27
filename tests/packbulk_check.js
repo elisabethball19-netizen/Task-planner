@@ -42,7 +42,7 @@ const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
     // Kind (renamed from Trip kinds, her ask 5:43 PM): each kind, no Every trip row (5:45 PM); Camping is 'some'
     await top().locator('[data-sel=kinds]').click(); await p.waitForTimeout(120);
     const kd = top();
-    ok((await kd.locator('.switch-option').allInnerTexts()).map(t => t.trim()).join('|') === 'Every trip|Beach|Camping (some)' && await kd.locator('[data-bulk-key=k1]').evaluate(e => e.indeterminate) && (await kd.locator('.form-dialog-title').innerText()) === 'Kind' && (await kd.locator('[data-bulk-all]').getAttribute('data-state')) === 'mixed', `${T}: Kind lists Every trip and the kinds; Camping shows (some); the title switch shows some`);
+    ok((await kd.locator('.switch-option').allInnerTexts()).map(t => t.trim()).join('|') === 'Every trip|Beach|Camping (some)' && await kd.locator('[data-bulk-key=k1]').evaluate(e => e.indeterminate) && (await kd.locator('.form-dialog-title').innerText()) === 'Trip type' && (await kd.locator('[data-bulk-all]').getAttribute('data-state')) === 'mixed', `${T}: Kind lists Every trip and the kinds; Camping shows (some); the title switch shows some`);
     // The title switch: some -> all on -> all off -> back to how they were
     await kd.locator('[data-bulk-all]').click(); await p.waitForTimeout(60);
     ok(await kd.locator('[data-bulk-key]:checked').count() === 3 && (await kd.locator('[data-bulk-all]').getAttribute('data-state')) === 'on', `${T}: the title switch turns every kind on`);
@@ -66,7 +66,7 @@ const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
     ok((await p.locator('.undo-toast').innerText().catch(() => '')).includes('40 items changed') && await top().locator('.pack-sel-bar').count() === 1, `${T}: a toast says 40 items changed; the ticks stay for more changes`);
     // People (her ask 5:43 PM): who the ticked items are for
     await top().locator('.pack-fold-toggle', { hasText: 'Gear' }).click(); await p.waitForTimeout(80); await top().locator('[data-pick=g1]').check(); await p.waitForTimeout(60);
-    ok((await top().locator('.pack-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Kind|People|Edit|Delete', `${T}: the bar is Kind, People, Edit, Delete`);
+    ok((await top().locator('.pack-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Type|People|Edit|Delete', `${T}: the bar is Kind, People, Edit, Delete`);
     await top().locator('[data-sel=people]').click(); await p.waitForTimeout(120);
     ok((await top().locator('.switch-option').allInnerTexts()).map(t => t.trim()).join('|') === 'Elisabeth|Robin' && await top().locator('[data-bulk-key]:checked').count() === 0, `${T}: People lists the family, all off (shared)`);
     await p.screenshot({ path: `/tmp/task-planner-shots/${T}-pack-bulk-people-360.png` });
