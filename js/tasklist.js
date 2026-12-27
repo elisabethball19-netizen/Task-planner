@@ -406,14 +406,15 @@ function handleTaskListInput(event) {
 
 /* Quick add (her ask 2026-12-19): a one-time task from any page, by the + at the bottom right (like Meal Rotation's
    corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It is a one-time task
-   (repeats: false; no Group field since tags, 2026-12-22, tags can be added later in Edit task). A date in this week puts it on that
+   (repeats: false). Notes, who, steps and tags are in More options (S73, S126). A date in this week puts it on that
    day's card; a later date is planned when that week comes (task.dueDate). */
 function openQuickAdd(preset = {}) {
   const today = todayString();
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
   // date: opened from a day in Plan ahead; Repeats then starts as an Exact date task from that day.
   const onDay = isDateString(preset.date) && preset.date >= today ? preset.date : null;
-  const draft = { when: onDay ? (onDay === today ? 'today' : onDay === addDays(today, 1) ? 'tomorrow' : 'date') : ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: onDay || today, mode: preset.mode === 'pack' ? 'pack' : 'task', notes: preset.notes || '', who: preset.who || '' };
+  const draft = { when: onDay ? (onDay === today ? 'today' : onDay === addDays(today, 1) ? 'tomorrow' : 'date') : ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: onDay || today, mode: preset.mode === 'pack' ? 'pack' : 'task', notes: preset.notes || '', who: preset.who || '', parts: clone(preset.parts || []) };
+  const tagNames = [...(preset.tagNames || [])];   // by name, like Edit task: new ones become tags on save
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   let trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
@@ -430,7 +431,9 @@ function openQuickAdd(preset = {}) {
     build: body => {
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
       const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = body.querySelector('[data-field=who]').dataset.value; draft.more = body.querySelector('[data-more]').open; } };
-      const showMore = () => { readMore(); body.querySelector('[data-more-set]').textContent = [draft.who && doerText(draft.who), draft.notes.trim() && 'Notes'].filter(Boolean).join(' · '); };
+      const showMore = () => { readMore(); body.querySelector('[data-more-set]').textContent = [draft.who && doerText(draft.who), draft.notes.trim() && 'Notes', stepsText(draft.parts), tagNames.join(', ')].filter(Boolean).join(' · ');
+        body.querySelector('[data-minutes-optional]').hidden = showStepMinutes(body, draft.parts); };
+      const renderStepsTags = wireStepsTags(body, draft, tagNames, showMore);
       const draw = () => {
         readMore();
         const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? (Number.isInteger(preset.minutes) && preset.minutes > 0 ? String(preset.minutes) : '');   // optional (her ask 2026-12-22): empty counts as 15 min
@@ -445,14 +448,14 @@ function openQuickAdd(preset = {}) {
           return;
         }
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
-          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note">(optional)</span></span></span></label>
+          <label class="field"><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
             ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
-          ${MORE_OPTIONS_HEAD}<div class="more-options-body">${moreNotesWho(draft)}</div></details>`;
+          ${MORE_OPTIONS_HEAD}<div class="more-options-body">${moreNotesWho(draft)}${MORE_STEPS_TAGS()}</div></details>`;
         if (draft.more) Object.assign(body.querySelector('[data-more]'), { open: true, stay: true });   // stay: open again after a redraw, without scrolling to it
-        wireMoreOptions(body); showMore();
+        wireMoreOptions(body); renderStepsTags();
       };
       body.addEventListener('input', e => {
         if (e.target.matches('[data-field=notes]')) showMore();
@@ -465,10 +468,10 @@ function openQuickAdd(preset = {}) {
         const toRepeat = () => {
           readMore();
           const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
-          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}), ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}), ...(draft.who ? { who: draft.who } : {}) };
+          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}), ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}), ...(draft.who ? { who: draft.who } : {}), parts: draft.parts };
           const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, none: onDay }[draft.when];
           if (day) Object.assign(preset, { kind: 'interval', every: 1, unit: 'month', startDate: day });
-          swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day }));
+          swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day, tagNames }));
         };
         if (rp) { toRepeat(); return; }
         const who = e.target.closest('[data-field=who]'); if (who) { pickDoer(who, showMore); return; }
@@ -505,7 +508,7 @@ function openQuickAdd(preset = {}) {
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
       let label = '';
       const ok = commitChange('Quick add', d => {
-        addOneTimeTask(d, today, { name, minutes, dueDate, notes: dialog.panel.querySelector('[data-field=notes]').value.trim(), who: dialog.panel.querySelector('[data-field=who]').dataset.value });   // js/plan.js, shared with the Today app
+        addOneTimeTask(d, today, { name, minutes, dueDate, notes: dialog.panel.querySelector('[data-field=notes]').value.trim(), who: dialog.panel.querySelector('[data-field=who]').dataset.value, parts: draft.parts, tags: tagIdsFor(d, tagNames) });   // js/plan.js, shared with the Today app
         label = !dueDate ? 'added to One-time tasks' : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
       });
       if (ok) afterDialogClosed(() => showUndoToast(`${name}: ${label}`));

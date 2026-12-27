@@ -110,6 +110,30 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(JSON.stringify(await last()) === JSON.stringify({ name: 'Take out the recycling', notes: 'Blue bin', who: 'kid', kind: 'turn', repeats: false }), `${T}: they save with the task`);
     await p.evaluate(() => openQuickAdd()); ok(!(await more.evaluate(d => d.open)) && await f('[data-field=notes]').inputValue() === '', `${T}: closed and empty the next time`); await f('[data-field=name]').fill('Plain one'); await saveQ();
     const plain = await last(); ok(plain.name === 'Plain one' && !('notes' in plain && plain.notes) && !plain.who, `${T}: a plain task saves without them`); }
+    // S126: Steps and Tags too, kept through a new date, the Packing list tab and Repeats on and off
+    { const f = x => p.locator('.form-dialog').last().locator(x), w = () => p.waitForTimeout(150), sum = () => f('[data-more-set]').textContent(), tap = async x => { await f(x).click(); await w(); };
+    const step = async (n, m) => { await tap('[data-action=add-part]'); await f('[data-step=name]').fill(n); if (m) await f('[data-step=minutes]').fill(m); await tap('[data-dialog-act=save]'); };
+    const kept = async s => (await sum()) === s && (await f('[data-parts] .prep-line').count()) === 2 && (await f('[data-tags] .recipe-tag-chip').count()) === 2;
+    const count = () => p.evaluate(() => appData.tasks.length), tags0 = await p.evaluate(() => appData.groups.length), n0 = await count();
+    await p.evaluate(() => openQuickAdd()); await w(); await f('[data-field=name]').fill('Paint outside doors'); await tap('[data-more] summary'); await w();
+    await step('Sand the doors', '30'); ok(await f('[data-field=minutes]').inputValue() === '30' && await f('[data-field=minutes]').evaluate(e => e.readOnly) && !(await f('[data-minutes-optional]').isVisible()), `${T}: Quick add, timed steps fill in the minutes`);
+    await step(LONG); ok(!(await f('[data-field=minutes]').evaluate(e => e.readOnly)) && await f('[data-minutes-optional]').isVisible(), `${T}: Quick add, a step without minutes frees the box again`);
+    await tap('[data-action=add-tag]'); await tap('[data-suggest] [data-put="Floors"]'); await f('[data-field=tag]').fill('Outside jobs'); await tap('[data-dialog-act=save]');
+    const line = '2 steps · Floors, Outside jobs'; ok(await kept(line), `${T}: Quick add's More options takes steps and tags (${await sum()})`);
+    ok((await count()) === n0 && (await p.evaluate(() => appData.groups.length)) === tags0, `${T}: nothing is saved before the check`);
+    await f('[data-tags-field]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-quickadd-steps-360.png` });
+    await tap('[data-when-clear]'); ok(await kept(line), `${T}: a new date keeps them`);
+    await tap('[data-mode=pack]'); await tap('[data-mode=task]'); ok(await kept(line), `${T}: the Packing list tab and back keeps them`);
+    await tap('[data-field=repeat]'); ok(await kept(line), `${T}: Repeats on keeps them`); await tap('[data-field=repeat]'); ok(await kept(line), `${T}: Repeats off keeps them`);
+    if (!(await f('[data-more]').evaluate(d => d.open))) await tap('[data-more] summary');
+    await tap('[data-action=edit-part][data-index="1"]'); await f('[data-step=minutes]').fill('45'); await tap('[data-dialog-act=save]'); ok(await f('[data-field=minutes]').inputValue() === '75', `${T}: an edited step updates the total`);
+    await tap('[data-action=edit-part][data-index="0"]'); await tap('[data-dialog-act=cancel]'); ok(await kept(line), `${T}: X on a step leaves it`);
+    await tap('[data-dialog-act=save]');
+    const got = () => p.evaluate(() => { const t = appData.tasks.find(t => t.name === 'Paint outside doors'); return t && { m: t.minutes, r: t.repeats, parts: t.parts.map(p => [p.minutes, p.lastDone, !!p.id]), tags: taskTags(appData, t).map(g => g.name) }; });
+    ok(JSON.stringify(await got()) === JSON.stringify({ m: 75, r: false, parts: [[30, null, true], [45, null, true]], tags: ['Floors', 'Outside jobs'] }), `${T}: they save with the task (${JSON.stringify(await got())})`);
+    await p.evaluate(() => undoChange()); await w(); ok(!(await got()) && (await p.evaluate(() => appData.groups.length)) === tags0, `${T}: one Undo takes back the task and its new tag`); await p.evaluate(() => redoChange()); await w(); ok((await got())?.tags.length === 2, `${T}: Redo brings both back`);
+    await edit('Paint outside doors'); await w(); ok(await sum() === line, `${T}: Edit task shows the same`); await tap('[data-dialog-act=cancel]');
+    await p.evaluate(() => openQuickAdd()); await w(); ok(await sum() === '', `${T}: the next Quick add starts empty`); await tap('[data-more] summary'); await tap('[data-action=add-part]'); await p.goBack(); await w(); ok(await f('[data-more]').count() === 1, `${T}: Back closes only the step window`); await p.goBack(); await w(); ok(!(await p.locator('.form-dialog').count()), `${T}: and again closes Quick add`); }
     /* v177: Notes with the keyboard up stops above the check / X bar, heading in view (her note 2026-12-23), short or long, both windows */
     for (const [where, open] of [['Quick add', () => openQuickAdd()], ['Edit task', () => openTaskDialog(appData.tasks.find(t => t.name === 'Plain one'))]]) for (const [size, text] of [['empty', ''], ['long', 'Filter size 16 by 25. '.repeat(9).trim()]]) {
       await p.evaluate(open); await p.waitForTimeout(80);

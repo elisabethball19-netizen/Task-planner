@@ -338,12 +338,52 @@ function moreNotesWho(draft) {
   return `<label class="field"><span class="field-label">Notes</span><textarea class="field-input field-notes" data-field="notes" rows="2" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(draft.notes || '')}</textarea></label>
         <div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', doerValue(draft.who), doerText(draft.who), 'Who does it?')}<p class="field-hint" data-who-hint>Someone else’s tasks don’t use up your weekly time.</p></div>`;
 }
+// Steps and Tags, the last two in More options, the same in both windows (Quick add since 2026-12-27, S126).
+const MORE_STEPS_TAGS = () => `<div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>
+        <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find tasks with search and the filter on All tasks.</p><div class="recipe-tag-chips" data-tags></div></div>`;
+/* Their lists and taps. draft.parts and tagNames (an array changed in place) hold what's picked; after() runs on every change.
+   The taps are wired once; render() fills the lists, again after a redraw. */
+function wireStepsTags(body, draft, tagNames, after) {
+  const render = () => {
+    body.querySelector('[data-parts]').innerHTML = draft.parts.map((p, i) =>
+      `<button type="button" class="prep-line" data-action="edit-part" data-index="${i}">${escapeHtml(p.name + (p.minutes !== null ? ` · ${p.minutes} min` : ''))}</button>`).join('');
+    body.querySelector('[data-steps-hint]').hidden = draft.parts.length > 0;
+    // Chips with an x, like Meal Rotation's recipe tags; the + on the heading opens Add tags.
+    body.querySelector('[data-tags]').innerHTML = tagNames.map((n, i) => `<span class="recipe-tag-chip">${escapeHtml(n)}<button type="button" class="recipe-tag-remove" data-action="remove-tag" data-index="${i}" aria-label="Remove tag ${escapeHtml(n)}">×</button></span>`).join('');
+    body.querySelector('[data-tags]').hidden = !tagNames.length;
+    body.querySelector('[data-tags-hint]').hidden = tagNames.length > 0;
+    after();
+  };
+  body.addEventListener('click', event => {
+    const button = event.target.closest('[data-action]'); if (!button) return;
+    const act = button.dataset.action, i = Number(button.dataset.index);
+    if (act === 'add-tag') openTagPicker(tagNames, names => { tagNames.splice(0, tagNames.length, ...names); render(); });
+    else if (act === 'remove-tag') { tagNames.splice(i, 1); render(); }
+    else if (act === 'add-part') openStepDialog(null, step => { draft.parts.push({ id: newId(), ...step, lastDone: null, changedAt: Date.now() }); render(); });
+    else if (act === 'edit-part') {
+      const part = draft.parts[i];
+      openStepDialog(part, step => { Object.assign(part, step, { changedAt: Date.now() }); render(); }, () => { draft.parts.splice(i, 1); render(); });
+    }
+  });
+  return render;
+}
+// With steps, the minutes box is the whole task; when every step has minutes it shows their total and can't be typed in.
+function showStepMinutes(body, parts, note = '') {
+  const box = body.querySelector('[data-field=minutes]'), allTimed = parts.length > 0 && parts.every(p => p.minutes !== null);
+  if (allTimed) box.value = parts.reduce((sum, p) => sum + p.minutes, 0) || '';
+  box.readOnly = allTimed;
+  body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : note || (parts.length ? '(whole task)' : '');
+  return allTimed;
+}
+const stepsText = parts => parts.length ? (parts.length === 1 ? '1 step' : `${parts.length} steps`) : '';
 function wireMoreOptions(body) {
   // Folding never makes the window smaller than it was (UI rule 64); opening it brings its first field into view.
   const more = body.querySelector('[data-more]'), panelEl = body.closest('.form-dialog-panel');
   more.querySelector('summary').addEventListener('click', () => { const h = panelEl.offsetHeight; panelEl.style.minHeight = `min(${h}px, 100%)`; body.style.flex = '1 1 auto'; });
   more.addEventListener('toggle', () => { if (more.stay) more.stay = false; else if (more.open) more.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   dismissibleTip(panelEl, body.querySelector('[data-who-hint]'), 'task-who');
+  dismissibleTip(panelEl, body.querySelector('[data-tags-hint]'), 'task-tags');
+  dismissibleTip(panelEl, body.querySelector('[data-steps-hint]'), 'task-steps');
 }
 // quick: opened from Quick add's Repeats switch (her notes 2026-12-20): same title, tabs and switch on top, so it feels like one
 // window; the switch back off, or the Packing list tab, returns to Quick add with the name and minutes carried over.
@@ -352,7 +392,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
   let linkDraft = draft.link && findTask(draft.link.taskId) ? { ...draft.link } : null; // edited in its own window (openLinkDialog)
   let readForm = null;
   // Tags by name while the window is open (her ask 2026-12-22, like Meal Rotation's recipe Tags); new names become tags on save.
-  let tagNames = taskTags(appData, draft).map(g => g.name);
+  const tagNames = quick?.tagNames ? [...quick.tagNames] : taskTags(appData, draft).map(g => g.name);
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
@@ -384,8 +424,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
           <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
-        <div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>
-        <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find tasks with search and the filter on All tasks.</p><div class="recipe-tag-chips" data-tags></div></div>
+        ${MORE_STEPS_TAGS()}
         </div></details>`;
       const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
@@ -416,14 +455,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         body.querySelector('[data-turn-note]').textContent = circles('turn-day').length === 7 ? '(any day)' : '';
         const set = circles('set-day').length;
         body.querySelector('[data-days-note]').textContent = set >= 6 ? '(a daily task)' : '';
-        // With steps, the minutes box is the whole task; when every step has minutes it shows their total.
-        const minutesBox = body.querySelector('[data-field=minutes]'), allTimed = draft.parts.length && draft.parts.every(p => p.minutes !== null);
-        if (allTimed) minutesBox.value = draft.parts.reduce((sum, p) => sum + p.minutes, 0) || '';
-        minutesBox.readOnly = !!allTimed;
-        const typed = Number(minutesBox.value), timed = draft.timedRuns?.length && typed === task?.minutes;
         // O7: minutes kept up by the timer say so until she types her own number.
-        body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : timed ? '(from your timer)' : draft.parts.length ? '(whole task)' : '';
-        body.querySelector('[data-steps-hint]').hidden = draft.parts.length > 0;
+        const timed = draft.timedRuns?.length && Number(body.querySelector('[data-field=minutes]').value) === task?.minutes;
+        showStepMinutes(body, draft.parts, timed ? '(from your timer)' : '');
         // A one-time task (Repeats off) has no rhythm, day or months.
         const weekly = body.querySelector('[data-field=repeat]').checked;
         body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
@@ -457,23 +491,11 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       };
       // What is set inside More options, said on its closed row so nothing hides there (her go 2026-12-23).
       const moreSummary = weekly => {
-        const m = months(), leader = weekly && mode() === 'turn' && linkDraft && findTask(linkDraft.taskId), n = draft.parts.length;
+        const m = months(), leader = weekly && mode() === 'turn' && linkDraft && findTask(linkDraft.taskId);
         const who = body.querySelector('[data-field=who]').dataset.value;
         return [who && doerText(who), body.querySelector('[data-field=notes]').value.trim() && 'Notes', weekly && mode() === 'interval' && body.querySelector('[data-field=until]').dataset.value && `Ends ${friendlyDate(body.querySelector('[data-field=until]').dataset.value)}`,
           weekly && m.length < 12 && (monthsText(m) || 'No months'), leader && capitalize(linkText(linkDraft, leader.name)),
-          n && (n === 1 ? '1 step' : `${n} steps`), tagNames.join(', ')].filter(Boolean).join(' · ');
-      };
-      const renderParts = () => {
-        body.querySelector('[data-parts]').innerHTML = draft.parts.map((p, i) =>
-          `<button type="button" class="prep-line" data-action="edit-part" data-index="${i}">${escapeHtml(p.name + (p.minutes !== null ? ` · ${p.minutes} min` : ''))}</button>`).join('');
-        refresh();
-      };
-      // Chips with an x, like Meal Rotation's recipe tags; the + on the heading opens Add tags.
-      const renderTags = () => {
-        body.querySelector('[data-tags]').innerHTML = tagNames.map((n, i) => `<span class="recipe-tag-chip">${escapeHtml(n)}<button type="button" class="recipe-tag-remove" data-action="remove-tag" data-index="${i}" aria-label="Remove tag ${escapeHtml(n)}">×</button></span>`).join('');
-        body.querySelector('[data-tags]').hidden = !tagNames.length;
-        body.querySelector('[data-tags-hint]').hidden = tagNames.length > 0;
-        refresh();
+          stepsText(draft.parts), tagNames.join(', ')].filter(Boolean).join(' · ');
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
@@ -483,7 +505,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
         if (!sw && !tab) return;
         const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
-        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, notes: body.querySelector('[data-field=notes]').value.trim(), who: body.querySelector('[data-field=who]').dataset.value }), { keepHeight: !!tab });
+        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, notes: body.querySelector('[data-field=notes]').value.trim(), who: body.querySelector('[data-field=who]').dataset.value, parts: draft.parts, tagNames }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {
         const sched = event.target.closest('[data-sched-mode]');
@@ -517,22 +539,14 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         }
         const button = event.target.closest('[data-action]'); if (!button) return;
         const act = button.dataset.action;
-        if (act === 'add-tag') openTagPicker(tagNames, names => { tagNames = names; renderTags(); });
-        else if (act === 'remove-tag') { tagNames.splice(Number(button.dataset.index), 1); renderTags(); }
-        else if (act === 'add-part') openStepDialog(null, step => { draft.parts.push({ id: newId(), ...step, lastDone: null, changedAt: Date.now() }); renderParts(); });
-        else if (act === 'edit-part') {
-          const i = Number(button.dataset.index), part = draft.parts[i];
-          openStepDialog(part, step => { Object.assign(part, step, { changedAt: Date.now() }); renderParts(); }, () => { draft.parts.splice(i, 1); renderParts(); });
-        } else if (act === 'add-link' || act === 'edit-link') {
+        if (act === 'add-link' || act === 'edit-link') {
           openLinkDialog(act === 'edit-link' ? linkDraft : null, draft.id, link => { linkDraft = link; refresh(); }, () => { linkDraft = null; refresh(); });
         }
       });
       body.addEventListener('change', refresh);
       body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes],[data-field=notes]')) refresh(); });
-      renderParts(); renderTags();
+      wireStepsTags(body, draft, tagNames, refresh)();
       wireMoreOptions(body);
-      dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-tags-hint]'), 'task-tags');
-      dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-steps-hint]'), 'task-steps');
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
       readForm = () => {
         draft.name = body.querySelector('[data-field=name]').value.trim();
