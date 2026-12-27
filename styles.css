@@ -227,6 +227,11 @@ input.preference-switch:checked::after{left:17px}
 .tip-has-restore>.form-dialog-title{padding-right:38px}
 /* This Week and Today day cards, copied from Meal Rotation's .plan-meal-card (day column 46px, 8px radius,
    one pastel per weekday, today outlined, past days slim) and its week selector buttons. */
+.week-selector{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}   /* Meal Rotation's This week / Next week (S129) */
+.week-selector>label{display:flex;align-items:center;gap:5px;min-height:44px;font-size:calc(12px * var(--text-factor,1));color:#555;cursor:pointer}
+.week-selector>label:has(input:checked){color:var(--text)}
+.week-selector input[type=radio]{width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:#3f7a5c}
+.week-selector>label:has(input:focus-visible){outline:2px solid #3f7a5c;outline-offset:2px;border-radius:4px}
 .week-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
 .week-planned{flex:1 1 100%;min-width:0;margin-top:-4px;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}
 .week-nudges{display:flex;gap:6px}

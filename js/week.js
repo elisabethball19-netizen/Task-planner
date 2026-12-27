@@ -1,6 +1,8 @@
 /* Today and This Week screens: pastel day cards copied from Meal Rotation's This Week's Dinners
    (.plan-meal-card: day column, one colour per weekday, today outlined, past days slim).
    The plan itself comes from js/plan.js; this file only draws it and handles taps. */
+// S129: the week This Week shows, 0 = this week, 1 = next week's preview (Meal Rotation's rotationWeekOffset). Leaving the page goes back to this week.
+let weekOffset = 0;
 let openEntry = null;   // the task line showing its actions ('e:<entryId>'); 'd:<taskId>' marks an Every day task's tick box
 
 function todayString() { return localDateString(); }
@@ -40,6 +42,13 @@ function entryLine(entry) {
   if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
+// S129: a task on Next week. It is only a preview (nothing is saved yet), so there is nothing to mark done or move: a tap opens the task, like a Daily tasks row.
+function previewLine(entry, date) {
+  const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? `${entryMinutes(appData, entry)} min` : '', who].filter(Boolean).join(' · ');
+  return `<div class="plan-task" data-line="${escapeHtml(`p:${entry.taskId}:${entry.partId || ''}:${date}`)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="edit-daily" data-task-id="${entry.taskId}">
+    ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${escapeHtml(entryName(appData, entry))}</span>
+    ${entryMeta(entry, task)}</button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
+}
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
   const e = item.event, title = item.prep ? `${item.prep.name} (${e.name})` : e.name;
@@ -68,9 +77,10 @@ function entryActions() { return actionButtons(ENTRY_ACTIONS); }
 const TIMER_ACTION = ['timer', 'timer', 'Start timer'];   // O7 js/timer.js
 const TODAY_ACTIONS = [TIMER_ACTION, ['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS];
 
-function dayCard(day, today) {
+// day 7 to 13 is next week, whose tasks come from the preview (S129).
+function dayCard(day, today, preview = null) {
   const date = addDays(appData.week.weekStart, day), todayIdx = todayIndex(today);
-  const entries = dayEntries(appData, day), past = day < todayIdx;
+  const entries = day > 6 ? dayEntries({ ...appData, week: preview }, day - 7) : dayEntries(appData, day), past = day < todayIdx;
   const cls = ['day-card', `day-${weekdayAt(day)}`, day === todayIdx ? 'today-card' : '', past ? 'past-day' : ''].filter(Boolean).join(' ');
   const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span></div>`;
   // O17: a tap on the date picks Busy day / Light day / Don't schedule anything; the kind shows as a quiet first line.
@@ -85,23 +95,41 @@ function dayCard(day, today) {
     const doneLine = done.length ? `<p class="past-day-line">${icon('check')}${escapeHtml(done.join(', '))}</p>` : away ? '' : '<p class="past-day-line"><span class="day-empty">—</span></p>';
     return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
   }
-  const lines = entries.map(entryLine).join(''), events = calendarItemsFor(appData, date, today).filter(x => x.date === date).map(eventLine).join('');
+  const lines = entries.map(e => day > 6 ? previewLine(e, date) : entryLine(e)).join(''), events = calendarItemsFor(appData, date, today).filter(x => x.date === date).map(eventLine).join('');
   return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines || (events || kindLine ? '' : '<p class="day-empty">Nothing planned</p>')}</div></section>`;
 }
 
 function renderWeek(main) {
   refreshWeek();
-  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">This Week’s Tasks</h2>
-    ${appData.week ? `<button type="button" class="iconbtn" data-action="replan" title="Re-plan the days left" aria-label="Re-plan the days left">${icon('shuffle')}</button><button type="button" class="iconbtn" data-action="print-week" title="Print" aria-label="Print">${icon('print')}</button>` : ''}
+  if (main.dataset.view !== 'week') weekOffset = 0;   // coming from another page
+  const today = todayString(), preview = weekOffset && !needsWelcome() ? previewNextWeek(appData, today) : null;
+  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">${preview ? 'Next' : 'This'} Week’s Tasks</h2>
+    ${appData.week ? `${preview ? '' : `<button type="button" class="iconbtn" data-action="replan" title="Re-plan the days left" aria-label="Re-plan the days left">${icon('shuffle')}</button>`}<button type="button" class="iconbtn" data-action="print-week" title="Print" aria-label="Print">${icon('print')}</button>` : ''}
     <button type="button" class="iconbtn" data-action="plan-ahead" title="Plan ahead" aria-label="Plan ahead">${icon('week')}</button></div>`;
   if (!appData.week) { main.innerHTML = head + (needsWelcome() ? welcomeCard() : '<p class="empty-note">Nothing planned yet. Add tasks in Tasks.</p>'); return; }
-  const today = todayString(), nudge = appData.week.nudge;
+  const nudge = appData.week.nudge, weeks = needsWelcome() ? '' : weekSelector();
+  if (preview) {
+    main.innerHTML = head + weeks + `<div class="week-bar"><span class="week-planned">Preview: ${lowerFirst(plannedText(plannedMinutes({ ...appData, week: preview })))}</span></div>`
+      + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so these tasks can still change.</p>'
+      + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>` + dailyTasksCard(today);
+    dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove();
+    return;
+  }
   const bar = `<div class="week-bar"><span class="week-planned">${plannedText(plannedMinutes(appData))}</span>
     <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + bar + rhythmAskHtml() + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  main.innerHTML = head + weeks + bar + rhythmAskHtml() + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
   dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove();
+}
+const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
+// This week / Next week, Meal Rotation's weekSelector (ui.js; .week-selector in styles.css): two radios on one line under the title.
+function weekSelector() {
+  return `<div class="week-selector" role="radiogroup" aria-label="Displayed week">${['This week', 'Next week'].map((text, i) => `<label><input type="radio" name="shown-week" value="${i}"${weekOffset === i ? ' checked' : ''}>${text}</label>`).join('')}</div>`;
+}
+function showWeek(offset) {
+  weekOffset = offset; openEntry = null; renderView();
+  document.querySelector(`.week-selector input[value="${offset}"]`)?.focus({ preventScroll: true });
 }
 /* Her ask 2026-12-19: the Every day tasks listed under the week, like the Other meals card at the bottom of
    Meal Rotation's week page (.extra-meals-card: soft green card, bold title with +, rows split by thin lines).
@@ -354,7 +382,7 @@ function openDayKind(day) {
       const current = dayKindOn(appData, date);
       body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
         `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
-        <div class="quick-choices" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', 'This week only']].map(([k, t]) =>
+        <div class="quick-choices" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
           `<button type="button" class="week-nudge" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;
       body.addEventListener('click', e => { const b = e.target.closest('[data-day-repeat]'); if (!b) return; repeat = b.dataset.dayRepeat; body.querySelectorAll('[data-day-repeat]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     },
@@ -367,7 +395,8 @@ function openDayKind(day) {
         for (const old of Object.keys(k.dates)) if (old < d.week.weekStart) delete k.dates[old];
         if (repeat === 'weekly') { delete k.dates[date]; if (kind === 'normal') delete k.weekly[wd]; else k.weekly[wd] = kind; }
         else k.dates[date] = kind;
-        d.week = replanWeek(d, d.week, today);
+        // One day of next week leaves this week's plan alone; next week's preview follows by itself (S129).
+        if (day <= 6 || repeat === 'weekly') d.week = replanWeek(d, d.week, today);
       });
       openEntry = null;
     }
@@ -462,6 +491,7 @@ function doneFromLibrary(taskId) {
 
 /* ---------- taps ---------- */
 function handleWeekChange(event) {
+  if (event.target.name === 'shown-week') { showWeek(Number(event.target.value)); return true; }
   const box = event.target.closest('[data-check]'); if (!box) return false;
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
   if (kind === 'p') { if (box.checked) previewDone(...id.split(':')); return true; }
