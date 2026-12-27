@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v193';
+const APP_VERSION = 'v194';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -218,7 +218,7 @@ document.getElementById('view').addEventListener('input', e => handleTripsInput(
 {
   const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
   fab.title = 'Quick add a task'; fab.setAttribute('aria-label', 'Quick add a task'); fab.innerHTML = icon('plus');
-  fab.addEventListener('click', () => { const t = currentView === 'trip' && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; if (t && viewParams?.tab === 'prep') { const tr = viewTrip(); if (tr) { tripAddPrep(tr); return; } }  /* her ask 2026-12-22 2:55 PM: + on Prep adds a job */ openQuickAdd(t ? { mode: 'pack', trip: t } : currentView === 'trip' ? { mode: 'pack' } : {}); }); document.body.append(fab);
+  fab.addEventListener('click', () => { const t = currentView === 'trip' && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; if (t && viewParams?.tab === 'prep') { const tr = viewTrip(); if (tr) { tripAddPrep(tr); return; } }  /* her ask 2026-12-22 2:55 PM: + on Prep adds a job */ openQuickAdd(t ? { mode: 'pack', trip: t, section: tripOpenSection() } : currentView === 'trip' ? { mode: 'pack' } : {}); }); document.body.append(fab);
 }
 document.getElementById('view').addEventListener('change', event => { handleTripsChange(event) || handleTaskListChange(event) || handleWeekChange(event) || handleRestockChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {

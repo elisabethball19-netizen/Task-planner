@@ -263,6 +263,28 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('[data-trip-addq]'); await p.keyboard.type('Bear spray'); await p.waitForTimeout(80); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
     ok(await p.locator('.form-dialog').count() === 1 && (await p.locator('.form-dialog [data-field=name]').inputValue()) === 'Bear spray', `${tag}: Enter (or Add) on a new name opens the add window with it`);
     await p.goBack(); await p.waitForTimeout(150);
+    // S85: what is added starts in the section open on the page (Organize and Pack); none open, or a search over several, keeps the first
+    { const picked = () => p.locator('.form-dialog [data-field=section]').innerText().then(s => s.trim());
+      const first = await p.evaluate(() => packSections(appData)[0].name);
+      const quick = async () => { await p.click('#quickAdd'); await p.waitForTimeout(150); const s = await picked(); await p.goBack(); await p.waitForTimeout(150); return s; };
+      const was = await p.locator('.org-card.open').getAttribute('data-org-card');
+      const card = async key => { await p.click(`[data-trip-setfold="${key}"]`); await p.waitForTimeout(100); };
+      const keys = await p.locator('.org-card').evaluateAll(c => c.map(x => [x.dataset.orgCard, x.querySelector('.group-name').textContent]));
+      for (const [key, name] of keys) { if (!await p.locator(`.org-card.open[data-org-card="${key}"]`).count()) await card(key); ok(await quick() === name, `${tag}: Quick add on Organize starts in the open section (${name})`); }
+      const [lastKey, lastName] = keys.at(-1);
+      await p.click('[data-trip-addq]'); await p.keyboard.type('Bear spray'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+      ok(await picked() === lastName, `${tag}: Add an item starts in the open section too`); await p.goBack(); await p.waitForTimeout(150);
+      await p.fill('[data-trip-addq]', ''); await p.waitForTimeout(80);
+      await p.click('#quickAdd'); await p.waitForTimeout(150); await p.fill('.form-dialog [data-field=name]', 'Bear spray'); await p.screenshot({ path: `${shots}/${tag}-s85-quick-add.png` });
+      await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(200);
+      ok(await p.evaluate(k => (appData.packItems.find(i => i.name === 'Bear spray').sectionId || 'other') === k, lastKey) && await p.locator('.org-card.open .org-item', { hasText: 'Bear spray' }).count() === 1, `${tag}: it saves there and shows in the open card`);
+      await p.click('#undo'); await p.waitForTimeout(100);
+      await card(lastKey); ok(await p.locator('.org-card.open').count() === 0 && await quick() === first, `${tag}: with every section closed, Quick add starts on ${first} as before`);
+      await p.click('#bottomNav [data-trip-nav=pack]'); await p.waitForTimeout(150);
+      const packKeys = await p.locator('.pack-fold-toggle[data-trip-fold]').evaluateAll(b => b.map(x => [x.dataset.tripFold, x.querySelector('.pack-fold-name').textContent]));
+      for (const [key, name] of packKeys) { const b = p.locator(`.pack-fold-toggle[data-trip-fold="${key}"]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); await p.waitForTimeout(80); ok(await quick() === name, `${tag}: Quick add on Pack starts in the open section (${name})`); }
+      await p.click('#bottomNav [data-trip-nav=organize]'); await p.waitForTimeout(150);
+      if (was && !await p.locator(`.org-card.open[data-org-card="${was}"]`).count()) await card(was); }
     // Edit item from the card; a change for this trip offers Save to master list
     await p.locator('.org-item', { hasText: 'Socks' }).locator('.trip-set-name').click(); await p.waitForTimeout(100);
     await p.click('[data-org-act=org-edit]'); await p.waitForTimeout(150);

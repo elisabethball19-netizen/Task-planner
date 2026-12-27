@@ -10,6 +10,14 @@ const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['organize', 'Organize', 'listC
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
 const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, shown: new Set(), addq: '', subOpen: new Set(), orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
 
+/* S85 (her ask 2026-12-27): the one section open on Pack or Organize, so an item added from there starts in it. A section
+   id, null for Other, undefined when none is open (or a search shows several). */
+function tripOpenSection() {
+  const open = [...document.querySelectorAll('#view[data-view=trip] .org-card.open[data-org-card], #view[data-view=trip] .pack-fold-toggle[data-trip-fold][aria-expanded=true]')];
+  const key = open.length === 1 ? open[0].dataset.orgCard || open[0].dataset.tripFold : '';
+  return key === 'other' ? null : packSections(appData).some(s => s.id === key) ? key : undefined;
+}
+
 function tripOf(id) { return appData.events.find(e => e.id === id && e.kind === 'trip') || null; }
 function tripEndOf(event, start) { return addDays(start, spanDays(event)); }
 // Trips already over: every saved packing list from a day gone by, and one-time trips that have ended. Newest first.
@@ -623,7 +631,7 @@ function handleTripsClick(event) {
     case 'add-typed': if (t) { const box = document.querySelector('[data-trip-addq]'), name = (box?.value || '').trim(); if (!name) { box?.focus(); break; }
       const it = findPackItemByName(appData, name); tripScreen.addq = '';
       if (it) { if (setOnTrip(t, [it.id], true)) { renderView(); showUndoToast(`${it.name} added`); } }
-      else openPackAddDialog(t.event.id, t.start, name, renderView); } break;
+      else openPackAddDialog(t.event.id, t.start, name, renderView, null, tripOpenSection()); } break;
     case 'add-prep': if (t) tripAddPrep(t); break;
     case 'add-note': if (t) openPackNoteDialog(packList(t.event, t.start)?.typeId, null, t.event.id, t.start, renderView); break;
     default: return false;

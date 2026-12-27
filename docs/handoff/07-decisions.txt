@@ -183,3 +183,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-26 2:29 PM (her time) phone checks are saved up and given to her later as one list; S83 (weekday letter colors) is on it.
 - 2026-12-26 evening (her time) O22: 'Print this week' in both apps. Her picks: the button beside the page title, several layouts (List, Grid, Half page), meals and tasks together on one page; Grid follows the paper planner page she photographed, without its decoration. WHY: people she knows are moving to paper planners to cut screen time. Claude's choices: Meals and Daily tasks are switches, a week too full for a grid prints as a list. Built v192.
 - 2026-12-26 9:07 PM (her time) S84: on printed pages too, check boxes line up with the first line of the text. Built v193.
+- 2026-12-27 8:14 AM (her time) S85: adding a packing item from a trip page starts in the section that is open there, not always the first one. Built v194.

@@ -409,7 +409,7 @@ function openQuickAdd(preset = {}) {
   // O19 (her ask 2026-12-21 7:55 AM): from a trip's page or its settings, Quick add opens on Packing list for that trip.
   const here = preset.trip && appData.events.find(e => e.id === preset.trip.eventId);
   if (here) { const pick = trips.find(x => x.event.id === here.id && x.start === preset.trip.start); trips = pick ? [pick, ...trips.filter(x => x !== pick)] : [{ event: here, start: preset.trip.start }, ...trips].slice(0, 4); }
-  draft.trip = trips[0] || null; draft.sectionId = trips.length ? packSections(appData)[0]?.id || null : null;
+  draft.trip = trips[0] || null; draft.sectionId = preset.section !== undefined ? preset.section : trips.length ? packSections(appData)[0]?.id || null : null;   // section: the one open on the trip's page (S85)
   // One date box (her yes 2026-12-22, replacing the Today / Tomorrow / Pick a date / No date radios): starts on Today,
   // a tap opens the calendar, the x beside it means No date. Today and Tomorrow are said in words.
   const whenText = () => ({ today: 'Today', tomorrow: 'Tomorrow', date: eventDateText(draft.date), none: 'No date' })[draft.when];

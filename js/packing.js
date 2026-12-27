@@ -622,9 +622,9 @@ function openPackingList(eventId, start = null, after = null) {
 
 /* Add to a trip: one box that finds master items as she types, and adds what she typed as a new item when
    nothing matches; master items not on the trip are switches by section, like Keep doing. */
-function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded = null) {
+function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded = null, section = undefined) {   // section: the one open on the trip's page (S85)
   const picked = new Set(), pending = new Map(), sections = packSections(appData);   // pending: item id -> this trip's changes
-  let sectionId = sections[0]?.id || null, body;
+  let sectionId = section !== undefined ? section : sections[0]?.id || null, body;
   const onTrip = () => new Set((packList(appData.events.find(e => e.id === eventId), start)?.items || []).map(x => x.itemId));
   const drawList = () => {
     const q = packNameKey(body.querySelector('[data-field=name]').value), have = onTrip();
