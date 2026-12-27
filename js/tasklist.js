@@ -410,6 +410,7 @@ function openQuickAdd(preset = {}) {
   const here = preset.trip && appData.events.find(e => e.id === preset.trip.eventId);
   if (here) { const pick = trips.find(x => x.event.id === here.id && x.start === preset.trip.start); trips = pick ? [pick, ...trips.filter(x => x !== pick)] : [{ event: here, start: preset.trip.start }, ...trips].slice(0, 4); }
   draft.trip = trips[0] || null; draft.sectionId = preset.section !== undefined ? preset.section : trips.length ? packSections(appData)[0]?.id || null : null;   // section: the one open on the trip's page (S85)
+  const packOpts = trips.length ? packNewOptions() : null; let redrawPack = null;   // S87: More options for a new packing item
   // One date box (her yes 2026-12-22, replacing the Today / Tomorrow / Pick a date / No date radios): starts on Today,
   // a tap opens the calendar, the x beside it means No date. Today and Tomorrow are said in words.
   const whenText = () => ({ today: 'Today', tomorrow: 'Tomorrow', date: eventDateText(draft.date), none: 'No date' })[draft.when];
@@ -428,7 +429,8 @@ function openQuickAdd(preset = {}) {
           const known = findPackItemByName(appData, name);
           body.innerHTML = modes + `<label class="field"><span class="field-label">Item</span><input type="text" class="field-input" data-field="name" aria-label="What to pack" placeholder="What to pack, like Bug spray" value="${escapeHtml(name)}"></label>
             ${trips.length === 1 ? `<p class="field-hint">${escapeHtml(`For ${trips[0].event.name}, ${eventDateText(trips[0].start)}`)}</p>` : `<div class="field"><span class="field-label">Which trip?</span><div class="quick-choices">${trips.map(x => `<button type="button" class="week-nudge" data-trip="${x.event.id}|${x.start}" aria-pressed="${draft.trip.event.id === x.event.id && draft.trip.start === x.start}">${escapeHtml(`${x.event.name} · ${eventDateText(x.start)}`)}</button>`).join('')}</div></div>`}
-            <div class="field" data-pack-section${known ? ' hidden' : ''}><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
+            <div class="field" data-pack-section${known ? ' hidden' : ''}><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div><div data-new-more${known ? ' hidden' : ''}></div>`;
+          redrawPack = wirePackNewOptions(body.querySelector('[data-new-more]'), packOpts, () => ({ names: [body.querySelector('[data-field=name]').value.trim()], typeId: packList(draft.trip.event, draft.trip.start)?.typeId || null, date: draft.trip.start }));
           return;
         }
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
@@ -444,7 +446,7 @@ function openQuickAdd(preset = {}) {
       body.addEventListener('input', e => {
         if (e.target.matches('[data-field=notes]')) showMore();
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
-        if (row) row.hidden = !!findPackItemByName(appData, e.target.value);
+        if (row) { row.hidden = body.querySelector('[data-new-more]').hidden = !!findPackItemByName(appData, e.target.value); redrawPack(); }
       });
       body.addEventListener('click', e => {
         const rp = e.target.closest('[data-field=repeat]');
@@ -481,7 +483,7 @@ function openQuickAdd(preset = {}) {
         const name = dialog.panel.querySelector('[data-field=name]').value.trim(), trip = draft.trip;
         if (!name) throw Error('Type what to pack.');
         let item = '';
-        const ok = packChange('Add to packing list', trip.event.id, trip.start, (d, event, list) => { const ids = addPackItems(d, [name], draft.sectionId); addToTripList(d, list, ids); item = d.packItems.find(i => i.id === ids[0])?.name || name; });
+        const ok = packChange('Add to packing list', trip.event.id, trip.start, (d, event, list) => { const ids = addPackItems(d, [name], draft.sectionId); applyPackNewOptions(d, ids, packOpts, list.typeId); addToTripList(d, list, ids); item = d.packItems.find(i => i.id === ids[0])?.name || name; });
         if (ok) afterDialogClosed(() => showUndoToast(`${item}: on the ${trip.event.name} list`));
         return ok;
       }

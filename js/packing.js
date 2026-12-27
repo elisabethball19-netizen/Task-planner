@@ -624,7 +624,8 @@ function openPackingList(eventId, start = null, after = null) {
    nothing matches; master items not on the trip are switches by section, like Keep doing. */
 function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded = null, section = undefined) {   // section: the one open on the trip's page (S85)
   const picked = new Set(), pending = new Map(), sections = packSections(appData);   // pending: item id -> this trip's changes
-  let sectionId = section !== undefined ? section : sections[0]?.id || null, body;
+  let sectionId = section !== undefined ? section : sections[0]?.id || null, body, redrawNew = null;
+  const opts = packNewOptions(), tripEv = appData.events.find(e => e.id === eventId), typeId = packList(tripEv, start)?.typeId || null;
   const onTrip = () => new Set((packList(appData.events.find(e => e.id === eventId), start)?.items || []).map(x => x.itemId));
   const drawList = () => {
     const q = packNameKey(body.querySelector('[data-field=name]').value), have = onTrip();
@@ -641,7 +642,7 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
     }
     const exact = q && findPackItemByName(appData, q);
     body.querySelector('[data-picks]').innerHTML = html || `<p class="cal-none">${appData.packItems.length ? (q ? '' : 'Everything on your master list is on this trip.') : 'Your master list is empty. Type an item above to start it.'}</p>`;
-    body.querySelector('[data-new-row]').hidden = !q || !!exact;
+    body.querySelector('[data-new-row]').hidden = body.querySelector('[data-new-more]').hidden = !q || !!exact; redrawNew?.();
   };
   const dialog = openFormDialog({
     title: 'Add to packing list', saveLabel: 'Add',
@@ -649,7 +650,8 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
       body = b; b.classList.add('cal-dialog');
       b.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Find or add an item" placeholder="Find or add an item" value="${escapeHtml(prefill)}">
         <div class="field" data-new-row><span class="field-label">Section for the new item</span>${pickerButton('section', sectionId, packSectionName(appData, sectionId), 'Section')}</div>
-        <div class="keep-list" data-picks></div>`;
+        <div data-new-more></div><div class="keep-list" data-picks></div>`;
+      redrawNew = wirePackNewOptions(b.querySelector('[data-new-more]'), opts, () => ({ names: [b.querySelector('[data-field=name]').value.trim()], typeId, date: start }));
       b.addEventListener('input', e => { if (e.target.matches('[data-field=name]')) drawList(); });
       b.addEventListener('change', e => { const k = e.target.closest('[data-pick]'); if (k) k.checked ? picked.add(k.dataset.pick) : picked.delete(k.dataset.pick); });
       b.addEventListener('click', e => {
@@ -666,7 +668,7 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
       if (!typed && !picked.size) throw Error('Pick an item, or type a new one.');
       let names = [];
       const ok = packChange('Add to packing list', eventId, start, (d, event, list) => {
-        const ids = [...picked, ...(typed ? addPackItems(d, [typed], sectionId) : [])];
+        const ids = [...picked, ...(typed ? addPackItems(d, [typed], sectionId) : [])]; applyPackNewOptions(d, ids, opts, typeId);
         addToTripList(d, list, ids);
         for (const x of list.items) if (pending.get(x.itemId) && ids.includes(x.itemId)) { x.over = pending.get(x.itemId); if (x.over.name) x.name = x.over.name; }
         names = ids.map(id => pending.get(id)?.name || d.packItems.find(i => i.id === id)?.name).filter(Boolean);
@@ -1007,6 +1009,61 @@ function whoSwitchesHtml(who, date = todayString()) {
 }
 // 'Update master list' (her ask 2026-12-20 21:26): a tick box right under the name box, in the trip's item and prep windows.
 function updateMasterBox(on) { return `<label class="pack-update-master"><input type="checkbox" class="done-check" data-field="to-master"${on ? ' checked' : ''}><span>Update master list</span></label>`; }
+/* S87 (her ask 2026-12-27 'there should be other options when adding a packing item, like trip types'): More options in
+   every window that makes a new item (Quick add, Add to packing list, the master list's Add items), closed to start.
+   o = packNewOptions(): what she changed; anything untouched keeps the app's own guess (daily and weather from the
+   name, shared, the kind of the trip or list it is added from). ctx() = { names: [..], typeId, date }. */
+function packNewOptions() { return { daily: null, weather: null, who: new Set(), kinds: new Map(), always: false, open: false }; }
+// The item names in a typed or pasted list, without its headings and [who] tags.
+function packPlainNames(text) { return text.split('\n').map(s => s.trim()).filter(s => s && !/^#/.test(s) && !/^[^:\[]{1,40}:$/.test(s)).map(s => s.replace(/^[-*•]\s+/, '').replace(/\s*\[[^\]]*\]$/, '')); }
+function packNewKindOn(o, id, typeId) { return o.kinds.get(id) ?? id === typeId; }
+// The one value all the names would get, or null when they differ.
+function packNewGuess(names, guess) { const all = new Set((names.length ? names : ['']).map(guess)); return all.size === 1 ? [...all][0] : null; }
+function wirePackNewOptions(host, o, ctx) {
+  host.innerHTML = `${MORE_OPTIONS_HEAD}<div class="more-options-body"></div></details>`;
+  const more = host.querySelector('[data-more]'), inner = host.querySelector('.more-options-body');
+  const values = () => { const { names, typeId } = ctx(); return { typeId, daily: o.daily ?? packNewGuess(names, guessDaily), weather: o.weather ?? packNewGuess(names, n => weatherFromName(n) || '') }; };
+  const summary = () => {
+    const v = values(), who = peopleList(appData).filter(p => o.who.has(p.id)).map(p => p.name);
+    host.querySelector('[data-more-set]').textContent = [o.always && 'Every trip', ...appData.tripTypes.filter(t => packNewKindOn(o, t.id, v.typeId)).map(t => t.name), v.daily && 'One per day', who.join(', '), v.weather && `${PACK_WEATHER.find(w => w[0] === v.weather)[1]} weather`].filter(Boolean).join(' · ');
+  };
+  const draw = () => {
+    const v = values(), sw = (attr, on, text) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" ${attr}${on ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`;
+    const pick = (attr, list, now) => `<div class="quick-choices kind-choices${attr === 'weather' ? ' pack-weather' : ''}">${list.map(([x, t]) => `<button type="button" class="week-nudge" data-new-${attr}="${x}" aria-pressed="${now === x}">${t}</button>`).join('')}</div>`;
+    inner.innerHTML = `<div class="field"><span class="field-label">Trip kinds</span><div class="keep-list">${sw('data-new-always', o.always, 'Every trip')}${appData.tripTypes.map(t => sw(`data-new-kind="${t.id}"`, packNewKindOn(o, t.id, v.typeId), t.name)).join('')}</div></div>
+      <div class="field"><span class="field-label">How many?</span>${pick('daily', [[false, 'Just one'], [true, 'One per day']], v.daily)}<p class="field-hint">${v.daily == null ? 'Guessed from each name.' : v.daily ? 'As many as the trip has days.' : 'One, ticked off in one tap.'}</p></div>
+      <div class="field"><span class="field-label">Who is it for?</span><p class="field-hint" data-who-tip>If everyone shares it, like the tent, leave everyone off.</p>${peopleList(appData).length ? whoSwitchesHtml(o.who, ctx().date) : '<div class="keep-list"><p class="cal-none">Add your family in Settings > People to pack for each person.</p></div>'}</div>
+      <div class="field"><span class="field-label">Weather</span>${pick('weather', PACK_WEATHER, v.weather)}<p class="field-hint">${v.weather == null ? 'Guessed from each name.' : v.weather ? `Left off trips in ${v.weather === 'cold' ? 'warm' : 'cold'} weather.` : 'On trips in any weather.'}</p></div>`;
+    dismissibleTip(host.closest('.form-dialog-panel'), inner.querySelector('[data-who-tip]'), 'pack-who'); summary();
+  };
+  if (o.open) Object.assign(more, { open: true, stay: true });
+  more.addEventListener('toggle', () => { o.open = more.open; });
+  inner.addEventListener('click', e => {
+    const dy = e.target.closest('[data-new-daily]'), w = e.target.closest('[data-new-weather]');
+    if (dy) o.daily = dy.dataset.newDaily === 'true'; else if (w) o.weather = w.dataset.newWeather; else return;
+    draw();
+  });
+  inner.addEventListener('change', e => {
+    const t = e.target, k = t.closest('[data-new-kind]'), w = t.closest('[data-who-person]');
+    if (k) o.kinds.set(k.dataset.newKind, k.checked); else if (w) w.checked ? o.who.add(w.dataset.whoPerson) : o.who.delete(w.dataset.whoPerson); else if (t.matches('[data-new-always]')) o.always = t.checked;
+    summary();
+  });
+  draw(); wireMoreOptions(host.closest('.form-dialog-body'));
+  return draw;
+}
+// On a draft, right after addPackItems: gives the items just made what she picked. Items already on the master list stay as they are.
+function applyPackNewOptions(d, ids, o, typeId, skipKind = null) {   // skipKind: a kind the caller adds itself
+  const made = packMadeIn.get(d); if (!made) return;
+  for (const id of ids.filter(x => made.has(x))) {
+    const it = d.packItems.find(i => i.id === id);
+    if (o.daily != null) it.daily = o.daily;
+    if (o.weather != null) it.weather = o.weather || null;
+    if (o.who.size) it.who = peopleList(d).map(p => p.id).filter(p => o.who.has(p));
+    if (o.always) it.always = true;
+    d.tripTypes.forEach(t => { if (t.id !== skipKind && packNewKindOn(o, t.id, typeId) && !t.itemIds.includes(id)) touch(Object.assign(t, { itemIds: [...t.itemIds, id] })); });
+    made.delete(id);   // its kinds are settled here, so packAfter doesn't add the trip's kind back
+  }
+}
 /* trip: { eventId, start, entryId (an item on the trip) or onTrip(over) (the Add window), over } opens the item as this
    trip sees it; saving changes this trip only, unless 'Also save to the master list' is on (her ask 2026-12-20 13:51). */
 /* fromTrip { eventId, start } (her yes 2026-12-21 12:17 PM): a master item opened from a trip's Packing tab while it is
@@ -1016,7 +1073,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
   if (trip && item) item = { ...item, ...(trip.over || {}) };
   const draft = { sectionId: item ? item.sectionId : sectionId, weather: item?.weather || '', daily: itemDaily(item), who: new Set(item ? itemWho(appData, item) : []), toMaster: false,
     kinds: new Set(appData.tripTypes.filter(t => item && t.itemIds.includes(item.id)).map(t => t.id)), always: !!item?.always };
-  let body;
+  let body, redrawNew = null; const opts = packNewOptions();
   /* Her ask 2026-12-21 8:48 AM: in a trip's item window, How many? and How many for this trip are one 'How many': a
      number filled with the app's guess and Per day / Per trip side by side (picked from the guess). Per day N = N for
      each of the trip's daily count (list.daily, the trip's days unless she changed it); saved as entry.count. */
@@ -1036,7 +1093,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
     html += item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}"></div>`
       : `<textarea class="field-input pack-names" data-field="names" rows="4" aria-label="Items, one per line" placeholder="One item per line, like&#10;Socks&#10;Rain jacket">${escapeHtml(draft.names || '')}</textarea>`;
     html += `<div class="field">${sectionHead('Section')}${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
-    html += `<div class="field">${sectionHead('Weather')}<div class="quick-choices kind-choices pack-weather">${PACK_WEATHER.map(([v, t]) => `<button type="button" class="week-nudge" data-weather="${v}" aria-pressed="${draft.weather === v}">${t}</button>`).join('')}</div>
+    if (item) html += `<div class="field">${sectionHead('Weather')}<div class="quick-choices kind-choices pack-weather">${PACK_WEATHER.map(([v, t]) => `<button type="button" class="week-nudge" data-weather="${v}" aria-pressed="${draft.weather === v}">${t}</button>`).join('')}</div>
       <p class="field-hint">${draft.weather ? `Left off trips in ${draft.weather === 'cold' ? 'warm' : 'cold'} weather.` : 'On trips in any weather.'}</p></div>`;
     if (item) {
       if (ten) {
@@ -1055,8 +1112,9 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       // Every trip first (her yes 2026-12-21 3:07 PM): on every trip, whatever its kind (still left off in the other weather).
       else html += `<div class="field">${sectionHead('Trip kinds')}<div class="keep-list"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="always"${draft.always ? ' checked' : ''}><span>Every trip</span></label>${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
     }
-    body.innerHTML = html;
-    dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-who-tip]'), 'pack-who');
+    body.innerHTML = html + (item ? '' : '<div data-new-more></div>');
+    if (item) dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-who-tip]'), 'pack-who');
+    else redrawNew = wirePackNewOptions(body.querySelector('[data-new-more]'), opts, () => ({ names: packPlainNames(body.querySelector('[data-field=names]').value), typeId: addKind }));
   };
   const dialog = openFormDialog({
     title: trip ? 'Edit for this trip' : item ? 'Edit item' : 'Add items', deleteLabel: 'Delete item',
@@ -1078,7 +1136,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
         const w = e.target.closest('[data-who-person]');
         if (w) { w.checked ? draft.who.add(w.dataset.whoPerson) : draft.who.delete(w.dataset.whoPerson); draft.whoTouched = true; }
       });
-      b.addEventListener('input', e => { if (e.target.matches('[data-field=trip-count]')) { read(); const h = b.querySelector('[data-count-hint]'), n = Number(draft.countRaw), each = packUnits(appData, tlist, { ...item, daily: draft.daily }, trip.start).length > 1; if (h) h.textContent = Number.isInteger(n) && n > 0 ? `${draft.daily ? n * perBase : n} on this trip${draft.daily ? ` (${perBase} ${perBase === 1 ? 'day' : 'days'})` : ''}${each ? ', for each person' : ''}.` : ''; } });
+      b.addEventListener('input', e => { if (e.target.matches('[data-field=names]')) redrawNew?.(); if (e.target.matches('[data-field=trip-count]')) { read(); const h = b.querySelector('[data-count-hint]'), n = Number(draft.countRaw), each = packUnits(appData, tlist, { ...item, daily: draft.daily }, trip.start).length > 1; if (h) h.textContent = Number.isInteger(n) && n > 0 ? `${draft.daily ? n * perBase : n} on this trip${draft.daily ? ` (${perBase} ${perBase === 1 ? 'day' : 'days'})` : ''}${each ? ', for each person' : ''}.` : ''; } });
       draw();
     },
     onSave: () => {
@@ -1108,7 +1166,9 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
             else if (notes) noteAdd.push(...batch.map(b => b.line));
             else {
               const had = new Set(d.packItems.map(i => i.id));
-              addPackItems(d, batch.map(b => b.name), sec).forEach(id => { kindIds.add(id); if (!had.has(id)) fresh.add(id); });
+              const got = addPackItems(d, batch.map(b => b.name), sec), kindOn = packNewKindOn(opts, addKind, addKind);
+              got.forEach(id => { if (kindOn) kindIds.add(id); if (!had.has(id)) fresh.add(id); });
+              applyPackNewOptions(d, got, opts, null, addKind);   // More options; the kind the list shows is added below, with its trips
               for (const b of batch) {
                 const it = b.who && findPackItemByName(d, b.name), who = it && packTagWho(d, b.who);
                 if (who && JSON.stringify(who) !== JSON.stringify(it.who)) { touch(Object.assign(it, { who })); if (!fresh.has(it.id)) updated++; }
