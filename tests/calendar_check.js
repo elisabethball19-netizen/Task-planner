@@ -55,7 +55,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       const d5 = { ...emptyData(), groups: [g], tasks: [...Array.from({ length: 10 }, (_, i) => T('F' + i)), T('Fri job', { kind: 'pinned', pinnedDay: 4 }), T('Every 2 days', { every: 2, unit: 'day', minutes: 5 }), T('Daily', { kind: 'always', every: 1, unit: 'day' })] };
       d5.events = [{ id: 'trip', kind: 'trip', name: 'Lake Tahoe', date: '2026-12-17', endDate: '2026-12-19', done: {}, changedAt: 1 }];
       const w5 = makeWeekPlan(d5, '2026-12-14'), nm = e => d5.tasks.find(t => t.id === e.taskId).name;
-      out.trip = { onTrip: w5.entries.filter(e => e.day >= 3 && e.day <= 5).length, fri: w5.entries.some(e => nm(e) === 'Fri job'), often: w5.entries.filter(e => nm(e) === 'Every 2 days').map(e => e.day).join() };
+      out.trip = { onTrip: w5.entries.filter(e => e.day >= 3 && e.day <= 5).length, fri: !w5.entries.some(e => nm(e) === 'Fri job' && e.day === 4), often: w5.entries.filter(e => nm(e) === 'Every 2 days').map(e => e.day).join() };
       out.tripEvery = [everyDayFilter(d5, '2026-12-18')(d5.tasks[12]), everyDayFilter(d5, '2026-12-16')(d5.tasks[12])].join();
       out.prep = prepItems(d5, d5.events[0]).map(x => x.date).join();
       out.prepWait = calendarItemsFor(d5, '2026-12-16', '2026-12-16').filter(x => x.prep).map(x => x.prep.id).join();
@@ -84,6 +84,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       const d7 = { ...emptyData(), groups: [g], tasks: [T('Float'), T('Pin', { kind: 'pinned', pinnedDay: 4 })] };
       d7.week = { id: 'w7', weekStart: '2026-12-14', startDay: 0, budget: 300, nudge: null, changedAt: 1, entries: [newEntry({ taskId: d7.tasks[0].id, day: 4 }), newEntry({ taskId: d7.tasks[1].id, day: 4 })] };
       d7.events = [{ id: 't7', kind: 'trip', name: 'Away', date: '2026-12-18', endDate: '2026-12-18', done: {}, changedAt: 1 }];
+      d7.tasks[1].noTrips = true;   // S137: the old rule is now a switch on the task; the new one is in mustdo_check.js
       out.tripEase = [easeBusyDays(d7, '2026-12-16'), d7.week.entries[0].day, d7.week.entries[1].skipped].join();
       // O15 repeats
       const wk = { id: 'wk', kind: 'busy', name: 'Piano', date: '2026-12-17', busy: 60, repeat: 'week', repeatUntil: '2027-01-07', done: {}, changedAt: 1 };
@@ -117,7 +118,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.spread.plain > 0 && r.spread.allDay === 0 && r.spread.twoHours < r.spread.plain && r.spread.total === r.spread.plainTotal, `spreading skips an all-day busy day and puts less on a 2-hour one (${JSON.stringify(r.spread)})`);
     ok(r.eased === 2 && r.stay === 'Done one,Often,Once,Pinned' && r.movedTo && r.pastUntouched, `a busy day moves only tasks that can move, to days from today on (${r.eased}: ${r.stay})`);
     ok(r.old, 'older saved data gets an empty calendar');
-    ok(r.trip.onTrip === 0 && !r.trip.fri && !r.trip.often.split(',').some(d => d >= 3 && d <= 5), `nothing is planned on trip days: no spread tasks, no set-day task, no frequent turns (${JSON.stringify(r.trip)})`);
+    ok(r.trip.onTrip === 1 && !r.trip.fri && !r.trip.often.split(',').some(d => d >= 3 && d <= 5), `on trip days only the set-day task is planned (S137): no spread tasks, no frequent turns (${JSON.stringify(r.trip)})`);
     ok(r.tripEvery === 'false,true', 'Every day tasks are off on trip days');
     ok(r.prep === '2026-12-03,2026-12-10,2026-12-14,2026-12-16', `starter trip prep lands 14, 7, 3 and 1 days before (${r.prep})`);
     ok(r.prepWait === 'trip-car,trip-mail,trip-laundry,trip-pack' && r.prepWaitAfter === 0, `prep not ticked waits on Today until the trip starts (${r.prepWait})`);

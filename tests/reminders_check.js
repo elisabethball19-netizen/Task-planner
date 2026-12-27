@@ -49,7 +49,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       ensureWeek(g, '2027-01-06'); out.away = g.week.entries.filter(e => e.late).map(e => `${entryName(g, e)}:${e.day}`).sort().join(); const n = g.week.entries.length; ensureWeek(g, '2027-01-06'); out.once = g.week.entries.length === n;
       // trips: away days
       const trip = { id: 'tr', kind: 'trip', name: 'Lake', date: '2026-12-16', endDate: '2026-12-20', repeat: 'none', changedAt: 1 };
-      const h = doc([trip]); h.tasks = [mk({ name: 'home', kind: 'interval', startDate: '2026-12-18' }), mk({ name: 'anywhere', kind: 'interval', startDate: '2026-12-18', evenAway: true })];
+      const h = doc([trip]); h.tasks = [mk({ name: 'home', noTrips: true, kind: 'interval', startDate: '2026-12-18' }), mk({ name: 'anywhere', kind: 'interval', startDate: '2026-12-18' })];
       h.week = makeWeekPlan(h, '2026-12-16'); out.trip = h.week.entries.map(e => entryName(h, e)).join(); easeBusyDays(h, '2026-12-16'); out.eased = h.week.entries.some(e => e.skipped);
       out.pocket = pocketOptions(h, '2026-12-14', 60).flat().map(x => pocketItemName(h, x)).join();
       return out;
@@ -62,7 +62,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(r.noWeek.includes('waiting:2') && r.noWeek.includes('lastweek:2') && r.noWeek.includes('today:2') && r.noWeek.includes('soon:4') && r.oldWeek.includes('waiting:2') && r.oldWeek.includes('lastweek:2') && r.oldWeek.includes('today:2'), `also with no plan yet or last week's plan (${r.noWeek}; ${r.oldWeek})`);
     ok(r.badWeek === 'ok' && !r.none, 'odd data reads, and data without reminders is left alone');
     ok(r.away === 'monthly:2,once:2' && r.once, `weeks without opening the app: dated tasks wait on today, once (${r.away})`);
-    ok(r.trip === 'anywhere' && !r.eased, `on trip days only tasks set to it (${r.trip})`); ok(r.pocket === 'anywhere' || r.pocket === '', `I have a few minutes doesn't offer dated tasks early (${r.pocket})`);
+    ok(r.trip === 'anywhere' && !r.eased, `on trip days all but tasks set to stay off (${r.trip})`); ok(r.pocket === 'anywhere' || r.pocket === '', `I have a few minutes doesn't offer dated tasks early (${r.pocket})`);
     await p.close();
   }
   await Promise.all(['index.html', 'test.html'].map(async page => {

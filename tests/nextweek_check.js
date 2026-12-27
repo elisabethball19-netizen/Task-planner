@@ -25,6 +25,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const kinds = {
         pinned: { kind: 'pinned', days: [2], pinnedDay: 2 }, monday: { kind: 'pinned', days: [0, 3], pinnedDay: 0 },
         weekly: { kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-10' }, monthly: { kind: 'turn', every: 1, unit: 'month', lastDone: '2026-11-30' },
+        must: { kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-10', mustDo: true },
         dated: { kind: 'interval', every: 2, unit: 'week', startDate: '2026-12-23' }, once: { repeats: false, dueDate: '2026-12-23' }
       };
       const fresh = (name, link) => { const d = { ...emptyData(), settings: { setupDone: true } }; d.tasks = [makeTask({ id: 'x', name, minutes: 10, ...kinds[name] })]; if (link) d.tasks.push(makeTask({ id: 'y', name: 'after', minutes: 5, every: 1, unit: 'week', link: { taskId: 'x', roughly: false, days: 1, before: false } })); d.week = makeWeekPlan(d, T0); return d; };
@@ -65,7 +66,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       reschedulePreview(d, 'x', 'a', '2026-12-23', '2026-12-26', T0); w = previewNextWeek(d, T0); const at = id => w.entries.filter(e => e.partId === id && !e.skipped).map(e => e.day).join(); if (at('a') !== '5' || at('b') !== '2') out.push(`steps ${at('a')} ${at('b')}`);
       return out;
     });
-    ok(!bad.length, `Reschedule from Next week: 6 kinds of task to 4 dates, through re-plans and new weeks, links, steps, calendar${bad.map(x => '\n   ' + x).join('')}`);
+    ok(!bad.length, `Reschedule from Next week: 7 kinds of task to 4 dates, through re-plans and new weeks, links, steps, calendar${bad.map(x => '\n   ' + x).join('')}`);
     await p.context().close();
   }
   for (const page of ['index.html', 'test.html']) {

@@ -23,7 +23,7 @@ const HELP_PAGES = [
       ['close', 'Cancel timer', 'Stop without marking it done.']]],
     ['I have a few minutes', 'Tap it and say how long you have. The app suggests a task that fits, and the check mark {check} adds it to today.', null, 'resume'],
     ['Hide done tasks', 'Tap the eye to hide what you’ve ticked off. Tap it again to show it.', null, 'show'],
-    ['Tasks you didn’t get to', 'A task with a set day or date stays on Today until it’s done. Other tasks get planned again later. If a few pile up, tap Spread these out.'],
+    ['Tasks you didn’t get to', 'A task with a set day or date stays on Today until it’s done, and so does one marked Must get done. Other tasks get planned again later. If a few pile up, tap Spread these out.'],
     ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or a busy day.'],
     ['Meal prep', 'To-dos from Smorgas Board show here if you use it on this phone. Tick one here and it’s ticked there too.'],
     ['Add a task', 'Tap the + in the bottom corner. Turn on Repeats if you’ll do the task again and again.', null, 'plus'],
@@ -74,8 +74,8 @@ const HELP_PAGES = [
       ['pause', 'Pause', 'Keep them, but stop planning them.'],
       ['trash', 'Delete', 'Delete them all.']]],
     ['To-do lists', 'Lists you can use again and again, like one for a helper.'],
-    ['When a task gets planned', 'When you edit a repeating task, choose one. Roughly: the app picks a good day. Set days: the same weekdays every week. Exact date: it starts on a date you pick and repeats from there. Every month can mean the same date, like the 1st, or the same weekday, like the first Friday.'],
-    ['More options', 'When you add or edit a task, open More options to add notes, who does it, steps, tags, the months you need it or a linked task.']
+    ['When a task gets planned', 'When you edit a repeating task, choose one. Roughly: the app picks a good day. In a full week it can wait, unless you turn on Must get done. Set days: the same weekdays every week. Exact date: it starts on a date you pick and repeats from there. Every month can mean the same date, like the 1st, or the same weekday, like the first Friday.'],
+    ['More options', 'When you add or edit a task, open More options to add notes, who does it, steps, tags, the months you need it or a linked task. You can also keep a repeating task off your trips, or off days with company. Roughly tasks stay off trips unless you turn on Must get done.']
   ] },
   { id: 'restock', label: 'Restock', intro: 'This page keeps track of household supplies and what to buy.', items: [
     ['Running low', 'Turn on the switch beside a supply to put it on To buy.'],

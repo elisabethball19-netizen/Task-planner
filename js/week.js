@@ -12,7 +12,7 @@ function refreshWeek() {
   if (needsWelcome() || !appData.tasks.length) return;
   const today = todayString(), week = appData.week;
   const stale = !week || week.weekStart !== weekStartOf(today, firstWeekday(appData)) || !week.entries.length
-    || week.entries.some(e => waitingEntry(appData, e, todayIndex(today)));
+    || week.entries.some(e => waitingEntry(appData, e, todayIndex(today))) || comeBack(appData, week, today).length > 0;
   if (!stale) return;
   saveQuietly(d => {
     if (d.week && d.week.weekStart === weekStartOf(today, firstWeekday(d)) && !d.week.entries.length) d.week = makeWeekPlan(d, today, d.week.nudge);
@@ -269,7 +269,7 @@ function renderToday(main) {
   const shown = days.find(x => x.date === comingDay);
   if (shown) {
     const { date } = shown, day = daysBetween(appData.week.weekStart, date);
-    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}"><div class="days-head"><div class="days-name">${escapeHtml(date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${nextWeek(date) ? '<span class="days-name-note">Next week (not planned yet)</span>' : ''}</div></div>${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
+    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}"><div class="days-head day-chip-${weekdayOf(date)}"><div class="days-name">${escapeHtml(date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${nextWeek(date) ? '<span class="days-name-note">Next week (not planned yet)</span>' : ''}</div></div>${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
   }
   html += '</div>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
@@ -323,7 +323,7 @@ function entryNotDone(id) {
     // Ticked from Coming up: it goes back to its own day there. An Every day task has no line on the week's plan,
     // and a re-plan may already have put the same task on that day.
     const twin = d.week.entries.some(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.day === e.day && !x.done && !x.skipped);
-    if (e.ahead || twin || (task && isRepeating(task) && isEveryDayTask(task))) { d.week.entries = d.week.entries.filter(x => x !== e); if (task && !isRepeating(task)) placeResumed(d, task, todayString()); return; }
+    if (e.ahead || twin || (task && isRepeating(task) && isEveryDayTask(task))) { d.week.entries = d.week.entries.filter(x => x !== e); if (task && (!isRepeating(task) || (mustDo(task) && !d.week.entries.some(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null))))) placeResumed(d, task, todayString()); return; }
     Object.assign(e, { done: false, doneDate: null, doneLogId: null }); touch(e); });
 }
 function everyDayDone(taskId) {
@@ -338,7 +338,7 @@ function everyDayNotDone(taskId) {
 function entrySkip(id) {
   const name = entryName(appData, findEntry(appData, id));
   // A task strictly linked to this one (mop with sweep, O9) is skipped with it; skipping the linked task leaves the main one.
-  if (commitChange('Not this week', d => { const e = findEntry(d, id); if (isRepeating(entryTask(d, e))) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); linkedEntries(d.week, id).forEach(e => touch(Object.assign(e, { skipped: true }))); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
+  if (commitChange('Not this week', d => { const e = findEntry(d, id); if (isRepeating(entryTask(d, e))) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); skipLinked(d, id); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
 }
 /* The day list of Schedule and Reschedule: today and the next six days, then Pick a date for any later day (her ask
    2026-12-27; it used to stop at the end of the week). A date further off that is already set shows as its own row. */

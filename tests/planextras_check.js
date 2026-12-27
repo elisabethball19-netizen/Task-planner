@@ -49,7 +49,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       out.days = d1.week.entries.map(e => e.day).sort().join(''); out.own = d1.week.entries.find(e => entryName(d1, e) === 'Today own').day; out.again = canSpread(d1, '2026-12-16');
       out.two = canSpread(pile(2, '2026-12-16'), '2026-12-16'); out.oneMissed = canSpread(pile(1, '2026-12-16', [T('q'), T('r'), T('s')]), '2026-12-16');
       const trip = { id: 'tr', kind: 'trip', name: 'Lake', date: '2026-12-17', endDate: '2026-12-18', repeat: 'none', changedAt: 1 };
-      const d2 = pile(5, '2026-12-16', [], { events: [trip] }); spreadToday(d2, '2026-12-16'); out.trip = [...new Set(d2.week.entries.map(e => e.day))].sort().join('');
+      const d2 = pile(5, '2026-12-16', [], { events: [trip] }); d2.tasks.forEach(t => { t.noTrips = true; }); spreadToday(d2, '2026-12-16'); out.trip = [...new Set(d2.week.entries.map(e => e.day))].sort().join('');
       const d3 = pile(4, '2026-12-16', [], { settings: { dayKinds: { dates: { '2026-12-17': 'off' } } } }); spreadToday(d3, '2026-12-16'); out.off = d3.week.entries.some(e => e.day === 3);
       // Sunday: the other days are in next week
       const d4 = pile(5, '2026-12-20'); out.sunMoved = spreadToday(d4, '2026-12-20'); const away = d4.week.entries.filter(e => e.moveTo); out.sunSet = away.length > 0 && away.every(e => e.skipped && e.moveTo > '2026-12-20' && e.moveTo <= '2026-12-23');
@@ -70,7 +70,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(r.over === 1, 'a full week of hers still plans theirs'); ok(r.pocket, 'I have a few minutes never offers theirs'); ok(r.budget === 120 && r.logWho === 'sam', `their finished minutes don't teach the app her time (${r.budget})`);
     ok(r.meIsHer, "her own card, a deleted person and nobody all count as her");
     ok(r.can && r.moved >= 3 && /^2+3+4+5+$/.test(r.days) && r.own === 2 && !r.again, `Spread moves missed tasks over today and three days, once (${r.days}, ${r.moved} moved)`);
-    ok(!r.two && !r.oneMissed, 'not offered for a short list or one missed task'); ok(r.trip === '25' && !r.off, `never onto a trip day or a day off (${r.trip})`);
+    ok(!r.two && !r.oneMissed, 'not offered for a short list or one missed task'); ok(r.trip === '25' && !r.off, `never onto a trip day the tasks stay off or a day off (${r.trip})`);
     ok(r.sunMoved > 0 && r.sunSet && r.preview && r.landed && r.noTwins, `at the week's end they land on their days next week, not twice, not when done meanwhile (${[r.sunMoved, r.sunSet, r.preview, r.landed, r.noTwins]})`);
     ok(r.late, 'opened days late, they wait on today'); ok(r.weekStart === 'true:0:5', `changing the week start keeps them (${r.weekStart})`); ok(r.link, 'a strictly linked task moves with its main task');
     await p.close();
@@ -100,6 +100,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       const spots = s => new Set([...all].map(b => at(s, b)).filter(x => x !== null)); return spots('.coming-dot').size === 1 && spots('.coming-marks svg').size === 1; }), `${T}: the dot and the calendar keep their own spots, alone or together`);
     await p.screenshot({ path: `${shots}/${T}-coming-grid-360.png` });
     await p.evaluate(() => scrollTo(0, 1e6)); const top0 = await at(); await sq.nth(2).evaluate(b => b.click()); await p.waitForTimeout(60); ok(await at() === top0, `${T}: the squares don't move when a shorter day opens (${top0}, ${await at()})`);
+    // S131: the open day's heading bar has its square's colour, on every day
+    const bars = await p.evaluate(() => [...document.querySelectorAll('.coming-square')].map(b => b.dataset.date).map(date => { if (comingDay !== date) openComingDay(date); const c = s => getComputedStyle(document.querySelector(s)).backgroundColor; return [c(`.coming-square[data-date="${date}"]`), c('.coming-day .days-head')]; }));
+    ok(bars.length === 6 && bars.every(([a, b]) => a === b) && new Set(bars.map(x => x[1])).size === 6, `${T}: the open day's bar has its square's colour (${bars.map(x => x[1]).join(' ')})`);
+    await sq.nth(5).click(); await sq.nth(2).click();
     await sq.nth(2).click(); ok(await shownDay() === '' && await p.locator('.coming-square[aria-expanded=true]').count() === 0, `${T}: tapping the open one closes it`);
     await p.click('#undo'); await sq.nth(0).click(); ok(await shownDay() === 'Tomorrow', `${T}: and opens again`);
     // The heading matches the page's title; the + stays in its corner, and scrolling down always gets the squares clear of it
