@@ -118,9 +118,10 @@ function busyMinutes(event) { return event.busy === 'day' ? Infinity : Number(ev
 // Minutes a day is already taken: busy events (All day = Infinity), a trip (Infinity), company, and prep tasks due that day.
 // Her answer 2026-12-21: every day of a visit counts as COMPANY_LOAD (2 hours) taken, and company prep tasks due that day
 // count toward those 2 hours instead of on top (more prep than that counts as the prep). Other prep adds on top.
-function busyMinutesOn(data, date) {
+// trips: false = a trip day isn't counted as full (who may go on one: keptOff in js/plan.js).
+function busyMinutesOn(data, date, trips = true) {
   let n = 0, company = false, companyPrep = 0;
-  for (const e of eventsOn(data, date)) { if (e.kind === 'company') company = true; n += e.kind === 'busy' ? busyMinutes(e) : e.kind === 'trip' ? Infinity : 0; }
+  for (const e of eventsOn(data, date)) { if (e.kind === 'company') company = true; n += e.kind === 'busy' ? busyMinutes(e) : e.kind === 'trip' && trips ? Infinity : 0; }
   for (const e of data.events || []) if (isRange(e)) for (const x of prepAround(data, e, date)) if (x.date === date && !x.done) {
     const m = Number(x.prep.minutes) || 0;
     if (e.kind === 'company') companyPrep += m; else n += m;
@@ -224,9 +225,14 @@ function everyDayFilter(data, date) {
 }
 
 // Tasks left out for a trip (away) come back when the trip is deleted or no longer covers their day.
+function comeBack(data, week, today) {
+  return week.entries.filter(e => { const date = addDays(week.weekStart, e.day), task = e.away && e.skipped && date >= today && entryTask(data, e); return task && !keptOff(data, task, date) && !week.entries.some(x => x !== e && !x.skipped && x.taskId === e.taskId && x.partId === e.partId && x.day === e.day); });
+}
 function bringBackFromTrips(data, today) {
   const week = data.week; if (!week) return;
-  for (const e of week.entries) { const date = addDays(week.weekStart, e.day); if (e.away && e.skipped && date >= today && !isTripDay(data, date) && !week.entries.some(x => x !== e && !x.skipped && x.taskId === e.taskId && x.partId === e.partId && x.day === e.day)) { e.skipped = false; delete e.away; touch(e); } }
+  for (const e of comeBack(data, week, today)) { e.skipped = false; delete e.away; touch(e); }
+  // A 'Must get done' task the trip left no day for gets its spot now.
+  for (const t of data.tasks) if (mustDo(t) && !week.entries.some(e => e.taskId === t.id && !e.skipped)) placeMustDo(data, t, today);
 }
 /* After a busy day is added in the current week, planned tasks on it move to lighter days, biggest first,
    while that evens things out. Set-day tasks, scheduled one-time tasks, done ones and tasks that come up more
@@ -241,20 +247,24 @@ function easeBusyDays(data, today) {
   days.forEach(d => { const b = busyMinutesOn(data, dateOf(d)); load[d] = b === Infinity ? 1e9 : b; });
   const own = e => !taskHelper(data, entryTask(data, e));   // someone else's tasks take none of her time and stay put
   live.filter(own).forEach(e => { load[e.day] += entryMinutes(data, e); });
+  // S135: the only turn this week of a 'Must get done' task isn't left out for a trip; it looks for another day instead.
+  const onlyTurn = e => mustDo(entryTask(data, e)) && !week.entries.some(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && !keptOff(data, entryTask(data, e), dateOf(x.day)));
   let moved = 0;
   const companyKeep = new Set(prepListFor(data, 'company').keep);
   for (const d of days) {
     if (!busyMinutesOn(data, dateOf(d))) continue;
-    // Away: tasks that can't move to another day this week are left for next time (Not this week, undoable).
-    if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime || entryTask(data, e).evenAway) return; for (const x of [e, ...linkedEntries(week, e.id)]) if (!x.skipped) { Object.assign(touch(x), { skipped: true, away: true }); moved++; } });
+    // Days a task stays off (keptOff: trips, company): ones that can't move are left for next time (Not this week, undoable).
+    live.filter(e => e.day === d && keptOff(data, entryTask(data, e), dateOf(d)) && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || (rhythmDays(entryTask(data, e)) < 7 && !onlyTurn(e)))).forEach(e => { if (e.oneTime) return; if (!e.skipped) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); } });
     const company = !!rangeOn(data, dateOf(d), 'company');
-    const movable = live.filter(e => own(e) && e.day === d && !e.skipped && !e.oneTime && !e.picked && !live.some(x => x.id === e.linkedTo && !x.skipped) && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
+    const movable = live.filter(e => own(e) && e.day === d && (!isTripDay(data, dateOf(d)) || keptOff(data, entryTask(data, e), dateOf(d))) && !e.skipped && !e.oneTime && !e.picked && !live.some(x => x.id === e.linkedTo && !x.skipped) && !FIXED_KINDS.includes(entryTask(data, e).kind) && (rhythmDays(entryTask(data, e)) >= 7 || onlyTurn(e)) && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     for (const e of movable) {
-      const m = entryMinutes(data, e);
+      const m = entryMinutes(data, e), leave = keptOff(data, entryTask(data, e), dateOf(d));
       let best = null;
-      for (const t of days) if (t !== d && dayWeight(data, dateOf(t)) && !isTripDay(data, dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && (best === null || load[t] < load[best])) best = t;
-      if (best === null || load[best] + m >= load[d]) continue;
+      const free = mustDo(entryTask(data, e)) && !days.some(t => t !== d && dayFits(data, entryTask(data, e), dateOf(t)));   // only days off are left
+      for (const t of days) if (t !== d && (free || dayWeight(data, dateOf(t))) && !keptOff(data, entryTask(data, e), dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && (best === null || load[t] < load[best])) best = t;
+      if (best === null && leave && !e.late) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); continue; }
+      if (best === null || (!leave && load[best] + m >= load[d])) continue;
       load[d] -= m; load[best] += m; moveEntry(data, e.id, best, today); moved++;
     }
   }
@@ -350,7 +360,7 @@ const KIND_CHOICES = [['busy', 'Busy day'], ['trip', 'Trip'], ['company', 'Compa
 // Her wording 2026-12-19 10:20-10:22; each one is a closable tip.
 const KIND_HINTS = {
   busy: 'Fewer tasks will be planned on your busy day.',
-  trip: 'Nothing gets planned while you’re away. Your packing list and prep jobs are under the suitcase.',
+  trip: 'Roughly and Every day tasks stay off your plan while you’re away. Your packing list and prep jobs are under the suitcase.',
   company: 'While company’s here, the only scheduled tasks will be the ones you pick. Schedule your company prep tasks below.'
 };
 const KIND_PLACEHOLDER = { busy: 'What’s on, like Piano lessons', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };
