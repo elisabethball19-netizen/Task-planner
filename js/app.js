@@ -158,7 +158,7 @@ function renderNav() {
   const pk = document.getElementById('packing');
   if (pk && pk.dataset.home !== String(onPage)) {
     pk.dataset.home = String(onPage); const label = onPage ? 'Back to tasks' : 'Packing';
-    pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'today' : 'suitcase'); syncQuickBar();
+    pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'house' : 'suitcase'); syncQuickBar();
   }
   document.getElementById('bottomNav').setAttribute('aria-label', onPage ? 'Packing' : 'Main navigation');
   document.getElementById('bottomNav').innerHTML = onPage ? tripTabNav() : VIEWS.filter(v => !v.page).map(v =>

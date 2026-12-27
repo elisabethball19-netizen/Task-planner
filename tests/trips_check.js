@@ -59,8 +59,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('#packing'); await p.waitForTimeout(150);
     ok((await view())[0] === 'trip' && await p.evaluate(() => viewParams.eventId + ':' + viewParams.start + ':' + viewParams.tab) === 'tA:2026-12-18:pack' && (await p.locator('.view-page-title').innerText()) === 'Idaho', `${tag}: the suitcase opens Pack for the next trip (Idaho)`);
     ok((await p.locator('#bottomNav .nav-btn').allInnerTexts()).map(x => x.trim()).join() === 'Pack,Trip prep,Notes' && await p.locator('#bottomNav [data-trip-nav=pack].current-view').count() === 1 && await p.locator('#bottomNav').isVisible(), `${tag}: the bottom bar is Pack / Trip prep / Notes, Pack picked`);
-    ok(await p.getAttribute('#packing', 'aria-label') === 'Back to tasks' && await p.locator('.trip-back').count() === 0, `${tag}: the suitcase is a goose (Back to tasks); no back chevron on the page`);
-    ok(await p.evaluate(() => [...document.querySelectorAll('#bottomNav .nav-btn')].every(b => b.getBoundingClientRect().right <= 360)), `${tag}: the four tabs fit at 360px`);
+    ok(await p.getAttribute('#packing', 'aria-label') === 'Back to tasks' && await p.locator('.trip-back').count() === 0, `${tag}: the suitcase is a house (Back to tasks); no back chevron on the page`);
+    ok(await p.evaluate(() => [...document.querySelectorAll('#bottomNav .nav-btn')].every(b => b.getBoundingClientRect().right <= 360)), `${tag}: the tabs fit at 360px`);
     // Pack
     const t1 = await text();
     ok(!t1.includes('Before you leave') && !t1.includes('Trip type') && !t1.includes('Fri, Dec 18') && !t1.includes('Switch to') && await p.locator('[data-trip-action=settings]').count() === 0, `${tag}: no setup, dates line, Switch to box or gear on Pack`);
