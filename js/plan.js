@@ -137,7 +137,7 @@ function keepTurn(week, entry) { if (!entry.forDate) entry.forDate = addDays(wee
 function fillWeek(data, weekStart, startDay, budget, keep = []) {
   const kept = new Map(); for (const e of keep) {
     // Moved here from an earlier week and still waiting for a later one: a task with set turns keeps its other turns meanwhile.
-    if (e.moveTo && e.forDate > addDays(weekStart, 6)) continue;   // a turn of the week after, moved from Next week: this week's own stays (S140)
+    if (e.moveTo && e.forDate > addDays(weekStart, 6)) continue;   // a turn of the week after, moved from Next week: this week's own stays (S142)
     if (e.moveTo && (!e.forDate || e.forDate < weekStart) && manyTurns(data.tasks.find(t => t.id === e.taskId) || {})) continue;
     const k = `${e.taskId}:${e.partId}`; kept.set(k, [...(kept.get(k) || []), e]); }
   const keptOf = c => kept.get(`${c.task.id}:${c.partId}`) || [];
@@ -165,7 +165,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const ahead = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), open = ahead.filter(d => fits(task, d));
     return open.length || !mustDo(task) ? open : ahead.filter(d => !keptOff(data, task, dateAt(d)) && allowedOn(task, weekdayOf(dateAt(d))) && inSeason(task, dateAt(d)));
   };
-  // A Roughly task whose turn of this week was already done in the week before (moved there from Next week, S140).
+  // A Roughly task whose turn of this week was already done in the week before (moved there from Next week, S142).
   const doneAhead = c => !(FIXED_KINDS.includes(c.task.kind) || rhythmDays(c.task) < 7) && data.doneLog.some(l => l.forDate >= weekStart && l.forDate <= dateAt(6) && l.taskId === c.task.id && (l.partId || null) === (c.partId || null));
   const chosen = [], linked = [];
   const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
@@ -405,7 +405,7 @@ function movedSince(data, entry, today) {
   const mine = week.entries.some(e => e !== entry && e.taskId === entry.taskId && (!e.partId || e.partId === entry.partId) && (e.done || (!e.skipped && !e.moveTo)));
   return mine || last >= week.weekStart || task.kind === 'pinned' || rhythmDays(task) < 7 ? next : today;
 }
-/* Reschedule from the Next week view (S140). Its lines come from the preview, so nothing is saved for them yet: a one-time
+/* Reschedule from the Next week view (S142). Its lines come from the preview, so nothing is saved for them yet: a one-time
    task gets the date, a line already waiting for that day moves on, and any other turn first gets a waiting line of its own
    (forDate = its day, so it isn't planned there again), with the tasks strictly linked to it. shown: the line's date. */
 function reschedulePreview(data, taskId, partId, shown, date, today) {

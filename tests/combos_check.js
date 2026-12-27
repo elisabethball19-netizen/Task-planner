@@ -129,7 +129,7 @@ const randomWeek = ({ seed, steps }) => {
       daily: () => { const t = P(everyDayTasks(appData, T())); if (t) { const was = clone(t); if (taskLastDone(t) === T()) return; everyDayDone(t.id); if (taskLastDone(findTask(t.id)) !== T()) fail('daily not done'); everyDayNotDone(t.id); if (strip(was) !== strip(findTask(t.id))) fail('daily untick'); } },
       move: () => { const e = P(open()); if (e) { const ti = todayIndex(T()), day = ti + I(7 - ti); commitChange('Move task', d => { hand.add(e.taskId); linkedEntries(d.week, e.id).forEach(x => hand.add(x.taskId)); moveEntry(d, e.id, day, T()); }); } },
       skip: () => { const e = P(open()); if (e) entrySkip(e.id); },
-      // S140: Reschedule from Next week, to any of the next 24 days.
+      // S142: Reschedule from Next week, to any of the next 24 days.
       nextmove: () => { const nx = previewNextWeek(appData, T()), e = nx && P(nx.entries.filter(e => !e.skipped && entryTask(appData, e))); if (!e) return; const t = entryTask(appData, e), shown = addDays(nx.weekStart, e.day), to = addDays(T(), I(24)); if (to === shown) return;
         hand.add(e.taskId); linkedEntries(nx, e.id).forEach(x => hand.add(x.taskId)); const more = appData.week.entries.filter(x => key(x) === key(e) && x.moveTo).length;
         commitChange('Move task', d => reschedulePreview(d, e.taskId, e.partId, shown, to, T())); if (t.link || more || (isRepeating(t) && !FIXED_KINDS.includes(t.kind) && rhythmDays(t) < 7)) return;
