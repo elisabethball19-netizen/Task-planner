@@ -282,7 +282,7 @@ function openLinkDialog(link, selfId, onSave, onDelete = null) {
       if (!l.taskId || !findTask(l.taskId)) throw Error('Pick the task to link to.');
       const n = Number(dialog.panel.querySelector('[data-field=link-days]').value);
       if (!Number.isInteger(n) || n < 0 || n > 60) throw Error('Days must be a whole number from 0 to 60.');
-      onSave({ ...l, before: n > 0 && l.before });
+      onSave({ ...l, before: (n > 0 || l.roughly) && l.before });
     },
     onDelete: link && onDelete ? () => { onDelete(); return true; } : null
   });
@@ -402,7 +402,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
-      if (task) body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard here (S138, js/dialogs.js)
+      if (task) body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard here (S139, js/dialogs.js)
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>

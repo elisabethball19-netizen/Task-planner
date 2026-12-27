@@ -273,7 +273,7 @@ function dismissibleTip(host, el, id) {
     b.onclick = () => {
       const real = bar._overlay?.querySelector(`.form-dialog-actions [data-dialog-act=${act}]`); if (!real) return;
       if (bar._overlay.contains(document.activeElement)) document.activeElement.blur();
-      // S138 (her ask 2026-12-27): in Edit task this check only puts the keyboard away; the window's own check saves.
+      // S139 (her ask 2026-12-27): in Edit task this check only puts the keyboard away; the window's own check saves.
       if (act === 'save' && checkOnlyCloses(bar._overlay)) return;
       real.click();
     };

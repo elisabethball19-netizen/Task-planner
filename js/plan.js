@@ -283,11 +283,13 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
       if (targets.length) { const t = pickedDay(targets[0], shift, c.task); chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead } }); left -= c.minutes; load[t.day] += c.minutes; continue; }
     }
     // Roughly (her wording 2026-12-19): within a day or two of the linked day, on the lightest of those days, never on
-    // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it).
+    // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it; with 0 days the main
+    // task's own day counts too, S138, her note 2026-12-27).
+    const rightSide = (d, lead) => link.before ? (shift ? d < lead : d <= lead) : (shift ? d > lead : d >= lead);
     if (c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) {
       const near = [];
       for (const t of targetsAll(leaderDays(link.taskId), shift, leader, weekStart)) for (let d = t.day - 2; d <= t.day + 2; d++) {
-        if (!placeable(d, c.task) || !fits(c.task, d) || (t.lead !== null && (shift < 0 ? d >= t.lead : shift > 0 ? d <= t.lead : false))) continue;
+        if (!placeable(d, c.task) || !fits(c.task, d) || !rightSide(d, t.lead === null ? t.day - shift : t.lead)) continue;
         near.push({ d, gap: Math.abs(d - t.day), lead: t.lead });
       }
       if (near.length) {
@@ -322,6 +324,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   for (const { x, e } of made.filter(isLinked)) {
     const lead = x.after && [...out, ...keep].find(o => o.taskId === x.after.taskId && o.day === x.after.day && !o.skipped);
     if (lead && !x.after.soft) e.linkedTo = lead.id;
+    // A Roughly 'before' task goes above its main task, so on the same day it still comes first (S138).
+    const first = lead && x.after.soft && x.c.task.link.before ? out.findIndex(o => o.taskId === lead.taskId && o.day === lead.day) : -1;
+    if (first >= 0) { out.splice(first, 0, e); continue; }
     const at = lead ? out.lastIndexOf(out.filter(o => o.taskId === lead.taskId && o.day === lead.day).pop()) : -1;
     if (at >= 0) { let i = at + 1; while (out[i]?.linkedTo === lead.id || (out[i] && out[i].day === lead.day && linkLeaderId(data, out[i]) === lead.taskId)) i++; out.splice(i, 0, e); } else out.push(e);
   }

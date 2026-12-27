@@ -80,7 +80,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => undoChange()); ok((await task()).onWeekday === 'nth', `${T}: Undo`); await p.evaluate(() => redoChange()); ok(!(await task()).onWeekday, `${T}: Redo`); await p.evaluate(() => undoChange());
     await edit(); await unit('Years'); ok(await days() === 'Jan 1|First Friday' && await said() === 'Every year on the first Friday of January, starting Jan 1, 2027', `${T}: years (${await said()})`); await shot('4-year');
     await unit('Weeks'); ok(await box('[data-month-day-field]').isHidden() && await said() === 'Every week, starting Jan 1, 2027', `${T}: weeks don't ask`); await box('[data-dialog-act=save]').click(); await wait(); ok(!('onWeekday' in await task()), `${T}: a weekly task doesn't keep it`); await p.evaluate(() => undoChange());
-    // S138: with the keyboard up, Edit task's bar check only closes the keyboard; X still cancels; other windows still save
+    // S139: with the keyboard up, Edit task's bar check only closes the keyboard; X still cancels; other windows still save
     const kb = async up => { await p.evaluate(up => { Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => up ? 420 : innerHeight }); visualViewport.dispatchEvent(new Event('resize')); }, up); await wait(); };
     const barBtn = a => p.locator(`.keyboard-bar [data-bar-act=${a}]`), focused = () => p.evaluate(() => !!document.activeElement.closest('.form-dialog'));
     await edit(); await box('[data-field=every]').fill('2'); await kb(true); ok(await barBtn('save').getAttribute('aria-label') === 'Close keyboard', `${T}: the bar's check says what it does`);
