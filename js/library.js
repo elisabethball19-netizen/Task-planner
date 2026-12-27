@@ -111,7 +111,7 @@ function openGroupsList() {
     if (!host) return;
     const list = [...appData.groups].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
     host.innerHTML = '<p class="field-hint">Tap on a tag to edit it.</p>' + (list.length
-      ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(`${g.name} (${groupTasks(appData, g.id).length})`)}</button>`).join('')}</div>`
+      ? `<div class="group-pick-list">${list.map(g => `<button type="button" class="group-pick-row" data-group-row="${g.id}">${escapeHtml(`${g.name} (${groupTasks(appData, g.id).length})`)}${g.together ? '<small class="group-pick-note">Planned together</small>' : ''}</button>`).join('')}</div>`
       : '<p class="section-empty">No tags yet. Tap + to add one.</p>');
   };
   const dialog = openFormDialog({
@@ -289,21 +289,25 @@ function openLinkDialog(link, selfId, onSave, onDelete = null) {
   return dialog;
 }
 
-// One tag: its name (tags have no weekly switch; one-time vs repeating is on each task since 2026-12-22).
+// One tag: its name and Plan together, which puts its tasks on the same day where possible (S132, `togetherKey` in js/tasks.js) (tags have no weekly switch; one-time vs repeating is on each task since 2026-12-22).
 function openGroupDialog(group = null, after = null) { // after(tagId) runs once a change is saved
   const dialog = openFormDialog({
     title: group ? 'Edit tag' : 'New tag', deleteLabel: 'Delete tag',
-    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Tag name" placeholder="Tag name" value="${escapeHtml(group?.name || '')}">`; },
+    build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Tag name" placeholder="Tag name" value="${escapeHtml(group?.name || '')}">
+      <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="together"${group?.together ? ' checked' : ''}><span>Plan these tasks together</span></label>
+      <p class="field-hint" data-together-hint>Tasks with this tag go on the same day when they can, like everything upstairs. Set days, exact dates and linked tasks still come first. It starts with your next plan, or tap Re-plan on This Week.</p>`;
+      dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-together-hint]'), 'tag-together'); },
     onSave: () => {
       const name = dialog.panel.querySelector('[data-field=name]').value.trim().replace(/\s+/g, ' ');
       if (!name) throw Error('Give the tag a name.');
       if (appData.groups.some(g => g.id !== group?.id && tagKey(g.name) === tagKey(name))) throw Error('You already have a tag with that name.');
+      const together = dialog.panel.querySelector('[data-field=together]').checked;
       if (group) {
-        if (name === group.name) return true;
-        const ok = commitChange('Edit tag', d => { touch(Object.assign(d.groups.find(g => g.id === group.id), { name })); });
+        if (name === group.name && together === !!group.together) return true;
+        const ok = commitChange('Edit tag', d => { touch(Object.assign(d.groups.find(g => g.id === group.id), { name, together })); });
         if (ok) after?.(group.id); return ok;
       }
-      const created = makeGroup(name);
+      const created = Object.assign(makeGroup(name), together ? { together } : {});
       if (!commitChange('Add tag', d => { d.groups.push(created); d.settings.setupDone = true; })) return false;
       renderView(); after?.(created.id);
     },
