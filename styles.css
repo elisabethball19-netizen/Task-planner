@@ -719,7 +719,8 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .trip-pop{position:fixed;inset:0;z-index:12900;display:flex;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 10px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.533)}
 .trip-pop .form-dialog-panel{max-width:600px;max-height:none;height:100%;gap:0;padding:0 14px 8px;box-sizing:border-box;overflow:hidden}
 .trip-pop-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -10px;padding:0 10px 76px}
-.trip-pop .trip-title-row{position:sticky;top:0;z-index:4;margin:0 0 2px;padding-top:8px;background:#fff}
+.trip-pop .trip-title-row{position:sticky;top:0;z-index:4;margin:0;padding-top:8px;background:#fff}
+.trip-pop .trip-dates{margin-top:0}   /* never up under the title, which stays put over what scrolls (her picture 2026-12-27 1:36 PM) */
 .trip-pop .form-dialog-actions{margin:0 -14px}
 body.trip-pop-open{overflow:hidden}
 body.trip-pop-open .quick-add-fab,body.trip-pop-open.has-timer .quick-add-fab{z-index:12910;right:max(24px,calc((100vw - 600px)/2 + 14px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}
