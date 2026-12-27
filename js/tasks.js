@@ -21,7 +21,8 @@
      link (O9, her design 2026-12-19; missing = none): { taskId, roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
        1 day after wash, feed starter 1 day before bread); it waits for it. roughly true = keeps its own rhythm, but goes
-       on the linked day when both are in the week, a couple of days early if need be (towels with laundry). changedAt }
+       near the linked day when both are in the week, never on the wrong side of the main task: 0 days before = the same
+       day or up to 2 days before (towels, then laundry), 0 days after = the reverse (S138). changedAt }
    tags (her ask 2026-12-22: groups became tags, for filtering and search only, never shown on rows): [ids in data.groups],
    repeats (false = a one-time task: no rhythm, days or months; was the group's weekly switch),
    groupId (the group it was in before tags: kept, unused, so older versions and backups still read it).
@@ -104,10 +105,10 @@ function linksBackTo(data, task, id) {
   return false;
 }
 // Her wording (2026-12-19): 'the same day as Sweep floors', 'the day after Wash laundry', '3 days before Make bread';
-// Roughly: 'within a day or two of Wash laundry', 'a few days before Make bread' (O9).
+// Roughly (clearer since S138): 'the same day as Wash laundry or up to 2 days before', 'about 3 days before Make bread'.
 function linkText(link, leaderName) {
   const n = Math.max(0, link.days || 0), side = link.before ? 'before' : 'after';
-  if (link.roughly) return n ? `a few days ${side} ${leaderName}` : `within a day or two of ${leaderName}`;
+  if (link.roughly) return n ? `about ${n === 1 ? '1 day' : `${n} days`} ${side} ${leaderName}` : `the same day as ${leaderName} or up to 2 days ${side}`;
   return !n ? `the same day as ${leaderName}` : n === 1 ? `the day ${side} ${leaderName}` : `${n} days ${side} ${leaderName}`;
 }
 // Throws a plain-language Error when a task cannot be saved.

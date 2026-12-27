@@ -282,7 +282,7 @@ function openLinkDialog(link, selfId, onSave, onDelete = null) {
       if (!l.taskId || !findTask(l.taskId)) throw Error('Pick the task to link to.');
       const n = Number(dialog.panel.querySelector('[data-field=link-days]').value);
       if (!Number.isInteger(n) || n < 0 || n > 60) throw Error('Days must be a whole number from 0 to 60.');
-      onSave({ ...l, before: n > 0 && l.before });
+      onSave({ ...l, before: (n > 0 || l.roughly) && l.before });
     },
     onDelete: link && onDelete ? () => { onDelete(); return true; } : null
   });
