@@ -132,7 +132,9 @@ function packTagWho(data, tag) {
 }
 /* Weather (her ask 2026-12-21 9:55 AM, her go 9:57): an item can be for cold or warm weather (item.weather 'cold' / 'warm',
    none = any). A trip guesses its weather from its first day's month (Nov-Mar cold, May-Sep warm, April and October
-   both); list.weather is her pick on the Trip tab. Filling a list from its kind leaves off items for the other weather. */
+   both); list.weather is her pick on the Trip tab. Filling a list from its kind leaves off items for the other weather.
+   S111 (her ask 2026-12-27 1:19 PM, months like a task's): item.months = hand-picked months (1-12) in place of item.weather.
+   Cold and Warm follow the trip's weather; hand-picked months go by the trip's dates (any month it touches). */
 const PACK_WEATHER = [['', 'Any'], ['cold', 'Cold'], ['warm', 'Warm']];   // short, so the three fit on one line
 function weatherGuess(start) { const m = Number(String(start).slice(5, 7)); return m >= 11 || m <= 3 ? 'cold' : m >= 5 && m <= 9 ? 'warm' : 'both'; }
 /* Weather from the name (her ask 2026-12-21 7:35 PM: 'automatically tag obviously weather related items, like swimsuits').
@@ -151,27 +153,69 @@ function weatherFromName(name) {
 // Once per list: items with no weather get the guess from their name, in one Undo step with a toast saying how many.
 function guessPackWeatherOnce() {
   if (appData.settings?.packWeatherGuessedV2) return;
-  const hits = (appData.packItems || []).filter(i => !i.weather && weatherFromName(i.name)).length;
+  const hits = (appData.packItems || []).filter(i => !i.weather && !itemMonths(i).length && weatherFromName(i.name)).length;
   saveQuietly(d => { d.settings.packWeatherGuessedV1 = true; d.settings.packWeatherGuessedV2 = true; });   // V2: her v139 ask, more cold names, run again over her list   // before the change, so Undo leaves it done
-  if (hits && commitChange('Weather tags from names', d => { for (const i of d.packItems) { const w = !i.weather && weatherFromName(i.name); if (w) touch(Object.assign(i, { weather: w })); } }))
+  if (hits && commitChange('Weather tags from names', d => { for (const i of d.packItems) { const w = !i.weather && !itemMonths(i).length && weatherFromName(i.name); if (w) touch(Object.assign(i, { weather: w })); } }))
     showUndoToast(`${hits === 1 ? '1 item' : `${hits} items`} tagged Cold or Warm weather from their names`);
 }
 function tripWeather(event, start) { return packList(event, start)?.weather || weatherGuess(start); }
-function weatherFits(item, w) { return !item?.weather || w === 'both' || item.weather === w; }
+// The months cold and warm weather cover, by the same rule as weatherGuess.
+const WEATHER_MONTHS = { '': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], cold: [1, 2, 3, 4, 10, 11, 12], warm: [4, 5, 6, 7, 8, 9, 10] };
+function itemMonths(item) { return Array.isArray(item?.months) ? item.months.filter(m => Number.isInteger(m) && m >= 1 && m <= 12) : []; }
+// What an item is checked against: the trip's weather and the months it touches.
+function tripSeason(event, start, w = tripWeather(event, start)) {
+  const months = new Set(), end = addDays(start, spanDays(event));
+  for (let d = start; d <= end && months.size < 12; d = addDays(d, 1)) months.add(Number(d.slice(5, 7)));
+  return { w, months };
+}
+function weatherFits(item, { w, months }) { const mine = itemMonths(item); return mine.length ? mine.some(m => months.has(m)) : !item?.weather || w === 'both' || item.weather === w; }
+/* The Weather field (S111): Any / Cold / Warm fill in their months, a tap on a month changes them (a task's Active months).
+   season = { weather, months }; weather null = nothing picked yet (Edit several items, or names that differ). */
+function seasonOfMonths(list) {
+  const m = [...new Set(list)].sort((a, b) => a - b), same = Object.keys(WEATHER_MONTHS).find(k => WEATHER_MONTHS[k].join() === m.join());
+  return !m.length ? { weather: '', months: [] } : same != null ? { weather: same, months: [] } : { weather: '', months: m };
+}
+function seasonText(season) { return itemMonths(season).length ? monthsText(season.months) : season?.weather === 'cold' ? 'Cold weather' : season?.weather === 'warm' ? 'Warm weather' : ''; }
+function seasonHint(season, unset) {
+  return season.weather == null ? unset : itemMonths(season).length ? `Only on trips in ${monthsText(season.months)}, whatever the weather.`
+    : season.weather ? `On trips in ${season.weather} weather, usually these months.` : 'On trips any time of year.';
+}
+function seasonHtml(season, heading, unset = '') {
+  const picked = itemMonths(season), lit = season.weather == null ? [] : picked.length ? picked : WEATHER_MONTHS[season.weather];
+  return `<div class="field" data-season>${heading}<div class="quick-choices kind-choices pack-weather">${PACK_WEATHER.map(([v, t]) => `<button type="button" class="week-nudge" data-weather="${v}" aria-pressed="${!picked.length && season.weather === v}">${t}</button>`).join('')}</div>
+    <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-pack-month="${i + 1}" aria-pressed="${lit.includes(i + 1)}">${m}</button>`).join('')}</div><p class="field-hint">${escapeHtml(seasonHint(season, unset))}</p></div>`;
+}
+// A tap in the field: the new season, shown in place, or null when the tap was somewhere else. clear: a second tap on the picked weather (or the last month off) goes back to nothing picked.
+function seasonTap(event, season, { clear = false, unset = '' } = {}) {
+  const box = event.target.closest('[data-season]'), w = event.target.closest('[data-weather]'), m = event.target.closest('[data-pack-month]'); if (!box || !(w || m)) return null;
+  const none = { weather: null, months: [] }; let next;
+  if (w) next = clear && w.getAttribute('aria-pressed') === 'true' ? none : { weather: w.dataset.weather, months: [] };
+  else {
+    const lit = new Set([...box.querySelectorAll('[data-pack-month][aria-pressed=true]')].map(b => Number(b.dataset.packMonth))), n = Number(m.dataset.packMonth);
+    if (!lit.delete(n)) lit.add(n);
+    next = clear && !lit.size ? none : seasonOfMonths([...lit]);
+  }
+  const fresh = document.createElement('div'); fresh.innerHTML = seasonHtml(next, '', unset);
+  const now = fresh.querySelectorAll('[aria-pressed]'); box.querySelectorAll('[aria-pressed]').forEach((b, i) => b.setAttribute('aria-pressed', now[i].getAttribute('aria-pressed')));
+  box.querySelector('.field-hint').textContent = seasonHint(next, unset);
+  return next;
+}
+function setItemSeason(item, { weather, months }) { if (weather) item.weather = weather; else delete item.weather; if (months?.length) item.months = [...months]; else delete item.months; }
 // A kind's items for a trip's weather, with the Every trip items (item.always, her yes 2026-12-21 3:07 PM). type may be null.
-function kindItemsFor(d, type, w) { return [...new Set([...(type?.itemIds || []), ...d.packItems.filter(i => i.always).map(i => i.id)])].filter(id => weatherFits(d.packItems.find(i => i.id === id), w)); }
+// season: tripSeason() of the trip; without it, everything the type has.
+function kindItemsFor(d, type, season = null) { return [...new Set([...(type?.itemIds || []), ...d.packItems.filter(i => i.always).map(i => i.id)])].filter(id => !season || weatherFits(d.packItems.find(i => i.id === id), season)); }
 // Her pick of weather for a trip: kind items for the other weather come off (if nothing is packed or changed), and kind items that fit now go on.
 function setTripWeather(d, event, start, list, w) {
   const before = list.weather || weatherGuess(start); list.weather = w === weatherGuess(start) ? null : w; if (!list.weather) delete list.weather;
   const type = list.typeId && d.tripTypes.find(t => t.id === list.typeId); let added = 0, removed = 0; if (!type) return { added, removed };
-  const item = id => d.packItems.find(i => i.id === id);
-  const off = list.items.filter(x => type.itemIds.includes(x.itemId) && !weatherFits(item(x.itemId), w) && !(x.got || Object.values(x.gotBy || {}).some(Boolean)) && !x.over && x.count == null).map(x => x.id);
+  const item = id => d.packItems.find(i => i.id === id), was = tripSeason(event, start, before), now = tripSeason(event, start, w);
+  const off = list.items.filter(x => type.itemIds.includes(x.itemId) && !weatherFits(item(x.itemId), now) && !(x.got || Object.values(x.gotBy || {}).some(Boolean)) && !x.over && x.count == null).map(x => x.id);
   list.items = list.items.filter(x => !off.includes(x.id)); removed = off.length;
-  const back = type.itemIds.filter(id => !weatherFits(item(id), before) && weatherFits(item(id), w) && !list.items.some(x => x.itemId === id));
+  const back = type.itemIds.filter(id => !weatherFits(item(id), was) && weatherFits(item(id), now) && !list.items.some(x => x.itemId === id));
   addToTripList(d, list, back); added = back.length;
   return { added, removed };
 }
-function itemNote(data, item) { return [item?.always ? 'Every trip' : '', item?.weather === 'cold' ? 'Cold weather' : item?.weather === 'warm' ? 'Warm weather' : '', itemDaily(item) || itemQty(item) > 1 ? howManyText(item) : '', peopleList(data).length ? whoText(data, item) : ''].filter(Boolean).join(' · '); }
+function itemNote(data, item) { return [item?.always ? 'Every trip' : '', seasonText(item), itemDaily(item) || itemQty(item) > 1 ? howManyText(item) : '', peopleList(data).length ? whoText(data, item) : ''].filter(Boolean).join(' · '); }
 // The time of a trip a list is for: the one under way, else the next, else the last one.
 function tripStartFor(event, today) {
   const now = occurrenceOn(event, today) || startsBetween(event, today, addDays(today, 800))[0];
@@ -194,7 +238,7 @@ function going1(data, list) { return packGoing(data, list).length; }
 /* A trip's own changes to an item (her ask 2026-12-20 13:51: edits in a trip apply to that trip only, unless she also
    saves them to the master list): entry.over = { name, sectionId, daily, who } with only the fields that differ.
    The item as this trip sees it is the master item with those laid over it. */
-const PACK_OVER_FIELDS = ['name', 'sectionId', 'daily', 'qty', 'perDay', 'who', 'weather'];
+const PACK_OVER_FIELDS = ['name', 'sectionId', 'daily', 'qty', 'perDay', 'who', 'weather', 'months'];
 /* S92 (her ask 2026-12-27, 'the option to update the master list here'): an item added with Add to master list off is on this
    trip only: entry.tripOnly, with what a master item would hold in entry.own { sectionId, daily, qty, perDay, who }. */
 function entryItem(data, entry) {
@@ -205,8 +249,8 @@ function entryItem(data, entry) {
 function packOverOf(item, fields) {
   const over = {};
   for (const k of PACK_OVER_FIELDS) {
-    const a = k === 'daily' ? itemDaily(item) : k === 'who' ? JSON.stringify(itemWhoRaw(appData, item)) : (item[k] ?? null);
-    const b = k === 'who' ? JSON.stringify(itemWhoRaw(appData, { ...item, who: fields.who })) : (fields[k] ?? null);
+    const a = k === 'daily' ? itemDaily(item) : k === 'who' ? JSON.stringify(itemWhoRaw(appData, item)) : k === 'months' ? itemMonths(item).join() : (item[k] ?? null);
+    const b = k === 'who' ? JSON.stringify(itemWhoRaw(appData, { ...item, who: fields.who })) : k === 'months' ? itemMonths(fields).join() : (fields[k] ?? null);
     if (a !== b) over[k] = fields[k];
   }
   return Object.keys(over).length ? over : null;
@@ -252,7 +296,7 @@ function packTypeDiffers(data, event, start) {
   const list = packList(event, start), type = list && data.tripTypes.find(t => t.id === list.typeId);
   if (!type || type.learnedFrom === packKey(event, start)) return false;
   const mine = new Set(list.items.map(x => x.itemId).filter(id => data.packItems.some(i => i.id === id)));
-  const theirs = new Set(kindItemsFor(data, type, tripWeather(event, start)).filter(id => data.packItems.some(i => i.id === id)));
+  const theirs = new Set(kindItemsFor(data, type, tripSeason(event, start)).filter(id => data.packItems.some(i => i.id === id)));
   return mine.size !== theirs.size || [...mine].some(id => !theirs.has(id));
 }
 // Notes for a kind of trip, newest trip first.
@@ -435,7 +479,7 @@ function setTripType(d, event, start, list, typeId) {
   // A new, empty kind starts with what is already on this trip (once); after that only moves change it.
   if (!type.itemIds.length) type.itemIds = list.items.map(x => x.itemId).filter(id => d.packItems.some(i => i.id === id));
   if (type.learnedFrom) type.learnedFrom = null;
-  addToTripList(d, list, kindItemsFor(d, type, tripWeather(event, start)));
+  addToTripList(d, list, kindItemsFor(d, type, tripSeason(event, start)));
   touch(type);
 }
 /* Starter kinds and items (her picks 2026-12-21 3:04-3:08 PM, option A; the items are my guess at what a family packs,
@@ -526,7 +570,7 @@ function applyTripFilters(d, event, start, list, pack) {
     const old = list.typeId && d.tripTypes.find(t => t.id === list.typeId), next = typeId && d.tripTypes.find(t => t.id === typeId);
     if (old) { const keep = new Set(next ? next.itemIds : []); list.items = list.items.filter(x => !(old.itemIds.includes(x.itemId) && !keep.has(x.itemId) && packUntouched(x))); }
     if (next) setTripType(d, event, start, list, next.id); else list.typeId = null;
-  } else if (fresh && !typeId) addToTripList(d, list, kindItemsFor(d, null, tripWeather(event, start)));   // a one-off trip still gets the Every trip items
+  } else if (fresh && !typeId) addToTripList(d, list, kindItemsFor(d, null, tripSeason(event, start)));   // a one-off trip still gets the Every trip items
   const all = peopleList(d).map(p => p.id), people = pack.people && !all.every(id => pack.people.includes(id)) ? all.filter(id => pack.people.includes(id)) : null;
   if (people) list.people = people; else delete list.people;
   const now = new Set(list.items.map(x => x.id));
@@ -996,29 +1040,31 @@ function openPackBulkPeople(ids, after = null) {
     apply: (d, set, k, on) => { const order = peopleList(d).map(p => p.id); d.packItems.forEach(i => { if (!set.has(i.id)) return; const w = new Set(itemWho(d, i)); const was = w.has(k); on ? w.add(k) : w.delete(k); if (was !== on) { i.who = order.filter(id => w.has(id)); touch(i); } }); }
   }, after);
 }
-/* Edit: section, weather, how many and who for all the ticked items. Nothing is picked at first, and only what she
+/* Edit: section, how many, who and weather for all the ticked items. Nothing is picked at first, and only what she
    picks changes (a hint says so). Who: one tap for Everyone, Shared or an age group. */
 // trip ({eventId, start}, from Organize): a weather change also takes the items off that trip when they no longer fit
 // and nothing of them is packed yet (her note 2026-12-21 7:08 PM).
 function openPackBulkEdit(ids, after = null, trip = null) {
   const items = () => ids.map(id => appData.packItems.find(i => i.id === id)).filter(Boolean);
-  const draft = { sectionId: undefined, weather: undefined, daily: undefined, qty: undefined, who: undefined };
+  const unset = 'Nothing picked, so each item keeps its own.';
+  const draft = { sectionId: undefined, season: undefined, daily: undefined, qty: undefined, who: undefined };
   const people = peopleList(appData);
   const WHO = [['everyone', 'Everyone'], ['shared', 'Shared'], ...PEOPLE_GROUPS.map(g => ['@' + g.id, g.name])];
   let body;
-  const btns = (field, list) => `<div class="quick-choices kind-choices${field === 'weather' ? ' pack-weather' : ''}">${list.map(([v, t]) => `<button type="button" class="week-nudge" data-bulk-field="${field}" data-v="${escapeHtml(String(v))}" aria-pressed="${String(draft[field]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div>`;
+  const btns = (field, list) => `<div class="quick-choices kind-choices">${list.map(([v, t]) => `<button type="button" class="week-nudge" data-bulk-field="${field}" data-v="${escapeHtml(String(v))}" aria-pressed="${String(draft[field]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div>`;
   const draw = () => {
     const n = items().length;
     body.innerHTML = `<p class="field-hint">${escapeHtml(`${n === 1 ? '1 item' : `${n} items`}. Only what you pick changes; the rest stays as each item has it.`)}</p>
       <div class="field">${sectionHead('Section')}${pickerButton('bulk-section', draft.sectionId ?? '', draft.sectionId === undefined ? 'Leave as it is' : packSectionName(appData, draft.sectionId), 'Section')}</div>
-      <div class="field">${sectionHead('Weather')}${btns('weather', PACK_WEATHER)}</div>
       ${people.length ? `<div class="field">${sectionHead('Who is it for?')}${btns('who', WHO)}</div>` : ''}
-      <div class="field">${sectionHead(draft.who === undefined ? 'How many?' : draft.who === 'shared' ? 'How many to share?' : 'How many per person?')}${howManyHtml(draft.daily, draft.qty)}</div>`;
+      <div class="field">${sectionHead(draft.who === undefined ? 'How many?' : draft.who === 'shared' ? 'How many to share?' : 'How many per person?')}${howManyHtml(draft.daily, draft.qty)}</div>
+      ${seasonHtml(draft.season || { weather: null, months: [] }, sectionHead('Weather'), unset)}`;
   };
   const dialog = openFormDialog({
     title: `Edit ${items().length === 1 ? '1 item' : `${items().length} items`}`,
     build: b => { body = b; b.classList.add('cal-dialog'); draw();
       b.addEventListener('click', e => {
+        const sn = seasonTap(e, draft.season, { clear: true, unset }); if (sn) { draft.season = sn.weather == null ? undefined : sn; return; }
         const f = e.target.closest('[data-bulk-field]');
         const per = e.target.closest('[data-per]');   // a second tap on the picked choice unpicks it (a first tap comes here before its change)
         if (per && draft.daily === (per.dataset.per === 'true')) { Object.assign(draft, { daily: undefined, qty: undefined }); setTimeout(draw, 0); return; }
@@ -1034,12 +1080,12 @@ function openPackBulkEdit(ids, after = null, trip = null) {
       const ok = commitChange(`Edit ${set.size} items`, d => d.packItems.forEach(i => {
         if (!set.has(i.id)) return;
         if ('sectionId' in ch) i.sectionId = ch.sectionId;
-        if ('weather' in ch) { if (ch.weather) i.weather = ch.weather; else delete i.weather; }
+        if ('season' in ch) setItemSeason(i, ch.season);
         if ('daily' in ch) { i.daily = ch.daily; delete i.qty; delete i.perDay; if (ch.qty > 1) i[ch.daily ? 'perDay' : 'qty'] = ch.qty; }
         if ('who' in ch) i.who = ch.who === 'everyone' ? [...all] : ch.who === 'shared' ? [] : [ch.who];
         touch(i);
-      }) || (() => { if (!trip || !('weather' in ch) || !ch.weather) return; const ev = d.events.find(e => e.id === trip.eventId), l = packList(ev, trip.start); if (!l) return;
-        const w = tripWeather(ev, trip.start), n0 = l.items.length; l.items = l.items.filter(x => !(set.has(x.itemId) && packUntouched(x) && !weatherFits(d.packItems.find(i => i.id === x.itemId), w)));
+      }) || (() => { if (!trip || !('season' in ch)) return; const ev = d.events.find(e => e.id === trip.eventId), l = packList(ev, trip.start); if (!l) return;
+        const w = tripSeason(ev, trip.start), n0 = l.items.length; l.items = l.items.filter(x => !(set.has(x.itemId) && packUntouched(x) && !weatherFits(d.packItems.find(i => i.id === x.itemId), w)));
         if (l.items.length !== n0) { packAfter(d, ev, trip.start, l); touch(ev); } })());
       if (ok) { after?.(); afterDialogClosed(() => showUndoToast(`${set.size === 1 ? '1 item' : `${set.size} items`} changed`)); }
       return ok;
@@ -1107,7 +1153,7 @@ function updateMasterBox(on) { return `<label class="pack-update-master"><input 
    every window that makes a new item (Quick add, Add to packing list, the master list's Add items), closed to start.
    o = packNewOptions(): what she changed; anything untouched keeps the app's own guess (daily and weather from the
    name, shared, the type the master list shows; from a trip no type, the bar on its Master list page asks). ctx() = { names: [..], typeId, date, trip { eventId, start } }. */
-function packNewOptions() { return { daily: null, qty: null, weather: null, who: new Set(), kinds: new Map(), always: false, open: false, toMaster: true }; }
+function packNewOptions() { return { daily: null, qty: null, season: null, who: new Set(), kinds: new Map(), always: false, open: false, toMaster: true }; }
 // The item names in a typed or pasted list, without its headings and [who] tags.
 function packPlainNames(text) { return text.split('\n').map(s => s.trim()).filter(s => s && !/^#/.test(s) && !/^[^:\[]{1,40}:$/.test(s)).map(s => s.replace(/^[-*•]\s+/, '').replace(/\s*\[[^\]]*\]$/, '')); }
 // Every trip means every kind (her ask 2026-12-27); her own picks are kept under it, so switching it off brings them back.
@@ -1124,27 +1170,25 @@ function syncKindSwitches(root, always, on) {
 function wirePackNewOptions(host, o, ctx, tripSwitch = false) {
   host.innerHTML = `${tripSwitch ? `<label class="switch-option pack-to-master"><input type="checkbox" class="preference-switch" role="switch" data-new-master${o.toMaster ? ' checked' : ''}><span>Add to master list</span></label>` : ''}${MORE_OPTIONS_HEAD}<div class="more-options-body"></div></details>`;
   const more = host.querySelector('[data-more]'), inner = host.querySelector('.more-options-body');
-  const values = () => { const { names, typeId } = ctx(); return { typeId, daily: o.daily ?? packNewGuess(names, guessDaily), weather: o.weather ?? packNewGuess(names, n => weatherFromName(n) || '') }; };
+  const values = () => { const { names, typeId } = ctx(); return { typeId, daily: o.daily ?? packNewGuess(names, guessDaily), season: o.season ?? { weather: packNewGuess(names, n => weatherFromName(n) || ''), months: [] } }; };
   const summary = () => {
     const v = values(), who = peopleList(appData).filter(p => o.who.has(p.id)).map(p => p.name);
-    host.querySelector('[data-more-set]').textContent = [...(!o.toMaster ? [] : o.always ? ['Every trip'] : appData.tripTypes.filter(t => packNewKindOn(o, t.id, v.typeId)).map(t => t.name)), v.daily ? `${o.qty || 1} per day` : o.qty > 1 && `${o.qty} per trip`, who.join(', '), o.toMaster && v.weather && `${PACK_WEATHER.find(w => w[0] === v.weather)[1]} weather`].filter(Boolean).join(' · ');
+    host.querySelector('[data-more-set]').textContent = [...(!o.toMaster ? [] : o.always ? ['Every trip'] : appData.tripTypes.filter(t => packNewKindOn(o, t.id, v.typeId)).map(t => t.name)), v.daily ? `${o.qty || 1} per day` : o.qty > 1 && `${o.qty} per trip`, who.join(', '), o.toMaster && seasonText(v.season)].filter(Boolean).join(' · ');
   };
   const draw = () => {
     const v = values(), sw = (attr, on, text) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" ${attr}${on ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`;
-    const pick = (attr, list, now) => `<div class="quick-choices kind-choices${attr === 'weather' ? ' pack-weather' : ''}">${list.map(([x, t]) => `<button type="button" class="week-nudge" data-new-${attr}="${x}" aria-pressed="${now === x}">${t}</button>`).join('')}</div>`;
     inner.innerHTML = `${!o.toMaster ? '' : `<div class="field"><span class="field-label">Trip types</span><div class="keep-list pack-kind-cols">${sw('data-new-always', o.always, 'Every trip')}${appData.tripTypes.map(t => sw(`data-new-kind="${t.id}"`, packNewKindOn(o, t.id, v.typeId), t.name)).join('')}</div></div>`}
       <div class="field"><span class="field-label">Who is it for?</span><p class="field-hint" data-who-tip>If everyone shares it, like the tent, leave everyone off.</p>${peopleList(appData).length ? whoSwitchesHtml(o.who, ctx().date) : '<div class="keep-list"><p class="cal-none">Add your family in Settings > People to pack for each person.</p></div>'}</div>
       <div class="field" data-many-field><span class="field-label">${escapeHtml(howManyTitle(o.who))}</span>${howManyHtml(v.daily, o.qty)}<p class="field-hint" data-many-hint>${escapeHtml(manyHint(v.daily, o.qty, ctx().trip))}</p></div>
-      ${!o.toMaster ? '' : `<div class="field"><span class="field-label">Weather</span>${pick('weather', PACK_WEATHER, v.weather)}<p class="field-hint">${v.weather == null ? 'Guessed from each name.' : v.weather ? `Left off trips in ${v.weather === 'cold' ? 'warm' : 'cold'} weather.` : 'On trips in any weather.'}</p></div>`}`;
+      ${!o.toMaster ? '' : seasonHtml(v.season, '<span class="field-label">Weather</span>', 'Guessed from each name.')}`;
     dismissibleTip(host.closest('.form-dialog-panel'), inner.querySelector('[data-who-tip]'), 'pack-who'); summary();
   };
   host.querySelector('[data-new-master]')?.addEventListener('change', e => { o.toMaster = e.target.checked; draw(); });
   if (o.open) Object.assign(more, { open: true, stay: true });
   more.addEventListener('toggle', () => { o.open = more.open; });
   inner.addEventListener('click', e => {
-    const w = e.target.closest('[data-new-weather]');
-    if (w) o.weather = w.dataset.newWeather; else return;
-    draw();
+    const sn = seasonTap(e, values().season, { unset: 'Guessed from each name.' }); if (!sn) return;
+    o.season = sn; summary();
   });
   const many = e => { const r = howManyEvent(e, true); if (!r) return; Object.assign(o, { daily: r.daily, qty: r.qty }); inner.querySelector('[data-many-hint]').textContent = manyHint(o.daily, o.qty, ctx().trip); summary(); };
   inner.addEventListener('input', many);
@@ -1166,7 +1210,7 @@ function applyPackNewOptions(d, ids, o, typeId = null, skipKind = null) {   // s
   for (const id of ids.filter(x => made.has(x))) {
     const it = d.packItems.find(i => i.id === id);
     if (o.daily != null) { it.daily = o.daily; if (o.qty > 1) it[o.daily ? 'perDay' : 'qty'] = o.qty; }
-    if (o.weather != null) it.weather = o.weather || null;
+    if (o.season) setItemSeason(it, o.season);
     if (o.who.size) it.who = peopleList(d).map(p => p.id).filter(p => o.who.has(p));
     if (o.always) it.always = true;
     d.tripTypes.forEach(t => { if (t.id !== skipKind && packNewKindOn(o, t.id, typeId) && !t.itemIds.includes(id)) touch(Object.assign(t, { itemIds: [...t.itemIds, id] })); });
@@ -1182,7 +1226,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
   if (trip && item) item = { ...item, ...(trip.over || {}) };
   // S105 (her ask 2026-12-27 12:18 PM): from a trip, Update master list is on each time; off keeps the change on this trip.
   const canMaster = !!trip?.entryId && !!master && !master.tripOnly;
-  const draft = { sectionId: item ? item.sectionId : sectionId, weather: item?.weather || '', daily: itemDaily(item), qty: item ? (itemDaily(item) ? itemPerDay(item) : itemQty(item)) : null, who: new Set(item ? itemWho(appData, item) : []), toMaster: canMaster,
+  const draft = { sectionId: item ? item.sectionId : sectionId, season: { weather: item?.weather || '', months: itemMonths(item) }, daily: itemDaily(item), qty: item ? (itemDaily(item) ? itemPerDay(item) : itemQty(item)) : null, who: new Set(item ? itemWho(appData, item) : []), toMaster: canMaster,
     kinds: new Set(appData.tripTypes.filter(t => item && t.itemIds.includes(item.id)).map(t => t.id)), always: !!item?.always };
   let body, redrawNew = null; const opts = packNewOptions();
   /* Her ask 2026-12-21 8:48 AM: in a trip's item window, How many? and How many for this trip are one 'How many': a
@@ -1200,10 +1244,10 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
      this trip already had of its own and she left alone stays on this trip, so an old change never slips onto every trip. */
   const saveToMaster = (name, fields, setCount) => {
     const n = Number(String(draft.countRaw ?? draft.count).trim()), manyChanged = `${draft.daily}|${n}` !== draft.was, mine = {};
-    const same = (k, a, b) => k === 'who' ? JSON.stringify(itemWhoRaw(appData, a)) === JSON.stringify(itemWhoRaw(appData, b)) : k === 'daily' ? itemDaily(a) === itemDaily(b) : (a[k] ?? null) === (b[k] ?? null);
+    const same = (k, a, b) => k === 'who' ? JSON.stringify(itemWhoRaw(appData, a)) === JSON.stringify(itemWhoRaw(appData, b)) : k === 'daily' ? itemDaily(a) === itemDaily(b) : k === 'months' ? itemMonths(a).join() === itemMonths(b).join() : (a[k] ?? null) === (b[k] ?? null);
     if (!manyChanged) fields.daily = itemDaily(item);
     else Object.assign(fields, { daily: draft.daily, qty: !draft.daily && n > 1 ? n : null, perDay: draft.daily && n > 1 ? n : null });
-    for (const k of ['name', 'sectionId', 'weather', 'who']) if (!same(k, item, { ...item, ...fields })) mine[k] = fields[k];
+    for (const k of ['name', 'sectionId', 'weather', 'months', 'who']) if (!same(k, item, { ...item, ...fields })) mine[k] = fields[k];
     if (manyChanged) for (const k of ['daily', 'qty', 'perDay']) mine[k] = fields[k];
     if (!Object.keys(mine).length) return true;
     const clash = 'name' in mine && findPackItemByName(appData, name); if (clash && clash.id !== master.id) throw Error(`${clash.name} is already on your master list.`);
@@ -1230,8 +1274,6 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
     html += `<div class="field">${sectionHead('Section')}${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
     if (canMaster) html += `<label class="switch-option pack-to-master"><input type="checkbox" class="preference-switch" role="switch" data-field="to-master"${draft.toMaster ? ' checked' : ''}><span>Update master list</span></label>`;
     else if (trip && master?.tripOnly) html += '<p class="field-hint">This item is only on this trip.</p>';
-    if (item && !item.tripOnly) html += `<div class="field">${sectionHead('Weather')}<div class="quick-choices kind-choices pack-weather">${PACK_WEATHER.map(([v, t]) => `<button type="button" class="week-nudge" data-weather="${v}" aria-pressed="${draft.weather === v}">${t}</button>`).join('')}</div>
-      <p class="field-hint">${draft.weather ? `Left off trips in ${draft.weather === 'cold' ? 'warm' : 'cold'} weather.` : 'On trips in any weather.'}</p></div>`;
     if (item) {
       // Her ask 2026-12-19 22:22: a checklist of names, none ticked to start; a shared item has nobody ticked.
       html += `<div class="field">${sectionHead('Who is it for?')}<p class="field-hint" data-who-tip>If everyone shares it, like the tent, leave everyone off.</p>
@@ -1246,6 +1288,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       if (trip) { /* How many for this trip is in How many above */ }
       // Every trip first (her yes 2026-12-21 3:07 PM): on every trip, whatever its kind (still left off in the other weather).
       else html += `<div class="field">${sectionHead('Trip types')}<div class="keep-list pack-kind-cols"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="always"${draft.always ? ' checked' : ''}><span>Every trip</span></label>${appData.tripTypes.map(t => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-kind="${t.id}"${draft.always || draft.kinds.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}</span></label>`).join('')}</div></div>`;
+      if (!item.tripOnly) html += seasonHtml(draft.season, sectionHead('Weather'));   // last (her marked picture 2026-12-27 1:19 PM)
     }
     body.innerHTML = html + (item ? '' : '<div data-new-more></div>');
     if (item) dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-who-tip]'), 'pack-who');
@@ -1265,7 +1308,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
     build: b => {
       body = b; b.classList.add('cal-dialog');
       b.addEventListener('click', e => {
-        const wb = e.target.closest('[data-weather]'); if (wb) { read(); draft.weather = wb.dataset.weather; draw(); return; }
+        const sn = item && seasonTap(e, draft.season); if (sn) { draft.season = sn; return; }
         const sec = e.target.closest('[data-field=section]');
         if (sec) { read(); openChoiceDialog({ title: 'Section', choices: [...sections.map(s => ({ value: s.id, label: s.name })), { value: '', label: 'Other' }], value: draft.sectionId || '', onPick: v => { draft.sectionId = v || null; draw(); } }); }
       });
@@ -1353,7 +1396,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
               const keys = Object.keys(e.packing).filter(s => e.packing[s]?.typeId === k.id && addDays(s, Math.max(1, tripDays(e)) - 1) >= today);
               if (!keys.length) continue;
               e.packing = { ...e.packing };
-              for (const s of keys) { const l = { ...e.packing[s], items: [...e.packing[s].items] }; addToTripList(d, l, gained.filter(id => weatherFits(d.packItems.find(i => i.id === id), l.weather || weatherGuess(s)))); e.packing[s] = l; packAfter(d, e, s, l); }
+              for (const s of keys) { const l = { ...e.packing[s], items: [...e.packing[s].items] }; addToTripList(d, l, gained.filter(id => weatherFits(d.packItems.find(i => i.id === id), tripSeason(e, s, l.weather || weatherGuess(s))))); e.packing[s] = l; packAfter(d, e, s, l); }
               touch(e);
             }
           }
@@ -1365,7 +1408,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       }
       const name = (draft.name ?? item.name).trim();
       if (!name) throw Error('Give the item a name.');
-      const fields = { name, sectionId: draft.sectionId || null, weather: draft.weather || null, daily: ten && !draft.perTouched ? itemDaily(item) : draft.daily, qty: ten ? item.qty ?? null : !draft.daily && draft.qty > 1 ? draft.qty : null, perDay: ten ? item.perDay ?? null : draft.daily && draft.qty > 1 ? draft.qty : null, who: draft.whoTouched ? people.map(p => p.id).filter(id => draft.who.has(id)) : (item.who ?? itemWhoRaw(appData, item)) };
+      const fields = { name, sectionId: draft.sectionId || null, weather: draft.season.weather || null, months: draft.season.months.length ? [...draft.season.months] : null, daily: ten && !draft.perTouched ? itemDaily(item) : draft.daily, qty: ten ? item.qty ?? null : !draft.daily && draft.qty > 1 ? draft.qty : null, perDay: ten ? item.perDay ?? null : draft.daily && draft.qty > 1 ? draft.qty : null, who: draft.whoTouched ? people.map(p => p.id).filter(id => draft.who.has(id)) : (item.who ?? itemWhoRaw(appData, item)) };
       // Names untouched: the item keeps its age-group rule, so baby things still drop off as children grow (my note to her 21:19).
       if (trip && master.tripOnly) {
         const ok = packChange('Edit for this trip', trip.eventId, trip.start, (d, ev, list) => {

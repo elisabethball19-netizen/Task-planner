@@ -227,7 +227,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // Edit from the bar on a trip: Weather Warm takes a not-yet-packed item off this cold trip
     const n7 = await onTrip();
     await p.evaluate(() => openPackBulkEdit(['i1'], renderView, { eventId: 'tA', start: '2026-12-18' })); await p.waitForTimeout(120);
-    await p.click('.form-dialog [data-bulk-field=weather][data-v=warm]'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
+    await p.click('.form-dialog [data-weather=warm]'); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
     ok(await onTrip() === n7 - 1 && !(await p.isChecked(`[aria-label="On this trip: Pajamas"]`)), `${tag}: Edit > Weather Warm switches Pajamas off this December trip`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(100);
     ok(await onTrip() === n7, `${tag}: one Undo puts it back`);
@@ -280,7 +280,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       await f('[data-more] summary').click(); await p.waitForTimeout(500);
       ok(!await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-per=false]').isChecked(), `${tag}: no trip type is on, Per trip`);
       await p.screenshot({ path: `${shots}/${tag}-s87-open.png` });
-      await f('[data-new-kind=k9]').check(); await f('[data-per=true]').click(); await f('[data-who-person=p2]').check(); await f('[data-new-weather=warm]').click();
+      await f('[data-new-kind=k9]').check(); await f('[data-per=true]').click(); await f('[data-who-person=p2]').check(); await f('[data-weather=warm]').click();
       await p.waitForTimeout(100); await p.screenshot({ path: `${shots}/${tag}-s87-open2.png` });
       ok(await q.locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${tag}: nothing pokes out sideways with a long kind name`);
       await f('.library-tab[data-mode=task]').click(); await f('.library-tab[data-mode=pack]').click(); await p.waitForTimeout(80);
@@ -296,12 +296,12 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       const u = await item('Bear spray'); ok(u.kinds === '' && !u.daily && !u.who.length && !u.weather && !u.always, `${tag}: untouched, an item is added just as before (${JSON.stringify(u)})`); await undo();
       await p.click('#quickAdd'); await p.waitForTimeout(150); await f('[data-field=name]').fill('socks'); ok(await f('[data-new-more]').isHidden(), `${tag}: an item already on the master list has no More options`); await p.goBack(); await p.waitForTimeout(150);
       await p.click('#quickAdd'); await p.waitForTimeout(150); await p.fill('.form-dialog [data-field=name]', 'Bear spray');
-      await f('[data-more] summary').click(); await f('[data-new-always]').check(); await f('[data-new-weather=cold]').click(); await save();
+      await f('[data-more] summary').click(); await f('[data-new-always]').check(); await f('[data-weather=cold]').click(); await save();
       { const c = await item('Bear spray'); ok(c?.always && c.weather === 'cold' && c.kinds === `Camping,${LONG_TRIP}`, `${tag}: Every trip and Cold save too (${JSON.stringify(c)})`); await undo(); }
       // The master list's Add items: for each new line; its Weather buttons did nothing before
       await p.evaluate(() => openPackItemDialog(null, null, renderView, null, 'k1')); await p.waitForTimeout(150);
       await f('[data-field=names]').fill('Flip flops\nLantern\nSocks'); await f('[data-more] summary').click(); await p.waitForTimeout(400); await p.screenshot({ path: `${shots}/${tag}-s87-master.png` });
-      await f('[data-new-weather=warm]').click(); await f('[data-new-kind=k9]').check(); const socks = await item('Socks'); await save();
+      await f('[data-weather=warm]').click(); await f('[data-new-kind=k9]').check(); const socks = await item('Socks'); await save();
       const l = await item('Lantern'), fl = await item('Flip flops');
       ok(l.weather === 'warm' && fl.weather === 'warm' && l.kinds.includes('Camping') && l.kinds.includes(LONG_TRIP) && JSON.stringify(await item('Socks')) === JSON.stringify(socks), `${tag}: Add items gives every new line the picks and leaves Socks alone`); await undo();
       ok(await p.evaluate(() => JSON.stringify([appData.packItems, appData.tripTypes, appData.events])) === base, `${tag}: and undoes in one step`); await undo(); }

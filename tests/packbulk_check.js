@@ -84,7 +84,7 @@ const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
     await top().locator('[data-sel=edit]').click(); await p.waitForTimeout(120);
     ok(await top().locator('.form-dialog-title').innerText() === 'Edit 41 items' && await top().locator('[aria-pressed=true]').count() === 0, `${T}: Edit 41 items opens with nothing picked`);
     await p.screenshot({ path: `/tmp/task-planner-shots/${T}-pack-bulk-edit-360.png` });
-    await top().locator('[data-bulk-field=weather][data-v=cold]').click(); await top().locator('[data-bulk-field=who][data-v=everyone]').click(); await p.waitForTimeout(60);
+    await top().locator('[data-weather=cold]').click(); await top().locator('[data-bulk-field=who][data-v=everyone]').click(); await p.waitForTimeout(60);
     await top().locator('[data-field=bulk-section]').click(); await p.waitForTimeout(100); await p.locator('.choice-option', { hasText: 'Toiletries' }).click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(100);
     await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
     r = await p.evaluate(() => { const c = appData.packItems.filter(i => i.id.startsWith('c')); return [c.every(i => i.weather === 'cold' && i.sectionId === 'pack-toiletries' && i.who.join() === 'p1,p2' && i.daily === false), appData.packItems.find(i => i.id === 'g2').weather || '', appData.packItems.find(i => i.id === 'g1').sectionId]; });

@@ -42,7 +42,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     let i = await item('Rental car papers'); ok(i?.kinds === '' && !(await entry('Rental car papers')).tripOnly, `${tag}: on, it goes on the master list as before`); await undo();
     // Off
     await name('Rental car papers'); await f('[data-more] summary').click(); await wait(400); await f(onM).uncheck();
-    ok(await f('[data-new-kind],[data-new-always],[data-new-weather]').count() === 0 && await f('[data-who-person]').count() === 2 && await f('[data-many-field]').count() === 1, `${tag}: off hides Trip kinds and Weather, keeps Who and How many`);
+    ok(await f('[data-new-kind],[data-new-always],[data-weather]').count() === 0 && await f('[data-who-person]').count() === 2 && await f('[data-many-field]').count() === 1, `${tag}: off hides Trip kinds and Weather, keeps Who and How many`);
     await f('.library-tab[data-mode=task]').click(); await f('.library-tab[data-mode=pack]').click(); ok(!await f(onM).isChecked(), `${tag}: switching tabs keeps it off`);
     await f('[data-who-person=p1]').click(); await f('[data-field=many]').fill('2'); await f(onM).scrollIntoViewIfNeeded(); await wait(); await p.screenshot({ path: `${shots}/${tag}-s92-off.png` }); await save();
     let e = await entry('Rental car papers'); ok(!await item('Rental car papers') && e.tripOnly && e.own.sectionId === 'pack-gear' && e.own.who.join() === 'p1' && e.own.qty === 2 && await row('Rental car papers') === '0 of 2', `${tag}: off, only this trip has it, with its section, person and number (${JSON.stringify(e.own)})`);
