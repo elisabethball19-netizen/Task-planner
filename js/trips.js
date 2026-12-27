@@ -82,7 +82,7 @@ function renderTrip(main) {
   const rows = packRows(appData, event, start, tripScreen.bag), sections = packSections(appData);
   // Her note 2026-12-22 3:24 PM: the bag buttons (Everyone, each person, Shared) sit behind a filter icon by the name.
   const bags = people.length && list?.items.length && going.length > 1, bagOn = tripScreen.bag !== 'all';
-  let html = tripTitle(event.name, bags ? filterButton(bagOn, 'data-trip-action="bag-filter"', 'Whose bag', 'Show every bag') : '');
+  let html = tripTitle(event.name, (list?.items.length ? `<button type="button" class="iconbtn" data-trip-action="print" title="Print" aria-label="Print">${icon('print')}</button>` : '') + (bags ? filterButton(bagOn, 'data-trip-action="bag-filter"', 'Whose bag', 'Show every bag') : ''));
   if (bags && bagOn) html += `<p class="field-hint org-filter-line">${filterLineHtml(`Showing ${tripScreen.bag === 'shared' ? 'shared things' : `${personName(appData, tripScreen.bag)}’s bag`}.`, 'data-trip-action="bag-edit"', 'data-trip-bag="all"')}</p>`;
   // A search bar at the top, like Organize's and Meal Groups' (her ask 2026-12-23 8:49 AM).
   if (rows.some(r => r.need > 1)) html += '<p class="field-hint" data-longpress-tip>Press and hold an item to pack all of it at once.</p>';   // above the search box (her note 2026-12-23 9:44 AM)
@@ -609,6 +609,7 @@ function handleTripsClick(event) {
     case 'daily': if (t) openPackDailyDialog(t.event.id, t.start, renderView); break;
     case 'org-filter': if (orgFiltered()) { Object.assign(orgView, ORG_FILTER_DEFAULTS); renderView(); } else if (t) openOrgFilter(t); break;
     case 'org-filter-edit': if (t) openOrgFilter(t); break;
+    case 'print': if (t) openPrintPack(t); break;
     case 'bag-filter': if (tripScreen.bag !== 'all') { tripScreen.bag = 'all'; renderView(); } else if (t) openBagFilter(t); break;
     case 'bag-edit': if (t) openBagFilter(t); break;
     case 'org-sections': openPackSectionsList(renderView); break;

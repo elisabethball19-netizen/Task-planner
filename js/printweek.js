@@ -51,6 +51,48 @@ function openPrintWeek() {
   });
   const save = dialog.panel.closest('.form-dialog-panel').querySelector('[data-dialog-act=save]'); save.innerHTML = icon('print');
 }
+/* Print a packing list (S86, her ask 2026-12-27): the printer by the trip's name on Pack. Three columns of check boxes under the
+   list's own sections, for everyone, one page per person, or one bag; only what's left to pack unless that is switched off. */
+function printPackData(event, start, { bag = 'all', left = true } = {}) {
+  const list = packList(event, start), going = packGoing(appData, list), short = date => parseDate(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), end = tripEndOf(event, start);
+  const names = ids => ids.length === going.length ? 'everyone' : ids.map(id => personName(appData, id) || 'Someone').join(', ');
+  const item = r => {
+    const done = r.got >= r.need;
+    if (!r.group) { const n = left ? r.need - r.got : r.need; return { text: r.name + (n > 1 ? ` × ${n}` : ''), note: r.who, done }; }
+    // One row for several people: how many each, and for whom ('Socks × 3 each' 'everyone'). Part packed: what each still needs.
+    const each = r.units.map(id => [id, left ? r.per - Math.min(unitGot(r.entry, id), r.per) : r.per]).filter(x => x[1] > 0), same = each.every(x => x[1] === each[0]?.[1]);
+    return { text: r.name + (same && each[0]?.[1] > 1 ? ` × ${each[0][1]} each` : ''), note: same ? names(each.map(x => x[0])) : each.map(([id, n]) => `${personName(appData, id) || 'Someone'} ${n}`).join(', '), done };
+  };
+  const one = view => {
+    const sections = [];
+    for (const r of packRows(appData, event, start, view)) {
+      if (left && r.got >= r.need) continue;
+      const name = r.sectionId ? packSectionName(appData, r.sectionId) : 'Other';
+      if (sections.at(-1)?.name !== name) sections.push({ name, items: [] });
+      sections.at(-1).items.push(item(r));
+    }
+    return { title: view === 'all' ? `${event.name} packing list` : view === 'shared' ? `${event.name}: shared things` : `${event.name}: ${personName(appData, view)}’s bag`, sections, cols: 3, also: 'Also pack' };
+  };
+  const lists = (bag === 'each' ? [...going, 'shared'] : [bag]).map(one).filter(l => l.sections.length);
+  return { layout: 'list', title: bag === 'each' || bag === 'all' ? `${event.name} packing list` : lists[0]?.title || event.name, range: end === start ? short(start) : `${short(start)} – ${short(end)}`, shop: lists };
+}
+function openPrintPack(t) {
+  const { event, start } = t, going = packGoing(appData, packList(event, start)), rows = packRows(appData, event, start), some = rows.some(r => r.got > 0);
+  const bags = going.length > 1 ? [['all', 'Everyone', 'One list'], ['each', 'A page for each person', 'Shared things on their own page'], ...going.map(id => [id, personName(appData, id), '']), ['shared', 'Shared', '']] : [];
+  const dialog = openFormDialog({
+    title: 'Print', saveLabel: 'Print',
+    build: body => {
+      body.innerHTML = `${bags.length ? `<p class="field-label print-label">Whose bag</p><div class="choice-list" role="radiogroup" aria-label="Whose bag">${bags.map(([v, name, text]) => `<label class="choice-option"><input type="radio" name="printBag" value="${escapeHtml(v)}"${v === tripScreen.bag ? ' checked' : ''}><span>${escapeHtml(name)}${text ? `<small>${text}</small>` : ''}</span></label>`).join('')}</div>` : ''}
+        ${some ? '<div class="print-switches"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-print="left" checked><span>Only what’s left to pack</span></label></div>' : ''}${bags.length || some ? '' : '<p class="print-help-text">Print this packing list?</p>'}`;
+    },
+    onSave: () => {
+      const bag = dialog.panel.querySelector('input[name=printBag]:checked')?.value || 'all', left = !!dialog.panel.querySelector('[data-print=left]')?.checked, data = printPackData(event, start, { bag, left });
+      if (!data.shop.length) throw new Error(left && some ? 'Everything here is packed.' : 'Nothing in this bag.');
+      setTimeout(() => printWeek(data, printHelp), 120);
+    }
+  });
+  dialog.panel.closest('.form-dialog-panel').querySelector('[data-dialog-act=save]').innerHTML = icon('print');
+}
 function printHelp() {
   const d = openFormDialog({ title: 'Print another way', noSave: true, cancelLabel: 'Close', onSave: () => {}, build: body => { body.innerHTML = `<p class="print-help-text">${PRINT_HELP}</p><ul class="print-help-text">${PRINT_HELP_STEPS.map(t => `<li>${t}</li>`).join('')}</ul>`; } });
   d.panel.closest('.form-dialog').dataset.printHelp = '';
@@ -59,7 +101,8 @@ function printHelp() {
 /* ---------- the printed pages (the same code in Meal Rotation's and Task Planner's print file; change both) ----------
    printWeek({ layout: 'list' | 'grid' | 'half', title, range, days, also, daily, shop, withMeals })
    days: 7 × { name: 'Monday', date: 'Dec 28', meals: [{ label, name, sides: [] }], events: ['Trip'], tasks: [{ text, note, done }] }
-   shop: [{ title, sections: [{ name, items: [] }] }]; daily: [{ name, days: [true × 7] }]; also: ['Other meals this week']
+   shop: [{ title, sections: [{ name, items: ['text' or a task] }], cols: 2, also: 'Also buy' }]; daily: [{ name, days: [true × 7] }]; also: ['Other meals this week']
+   Without days only the lists are printed (packing lists).
    The pages are put in #printWeek, hidden on screen, and the phone's own print screen prints them. They have no fixed paper size:
    each fills the page it gets (Letter or A4), and the text grows with the paper's width (--w is 1% of it), so lines break where they
    were measured. The text shrinks until a page fits; what still doesn't fit goes on another page.
@@ -90,7 +133,7 @@ const PRINT_CSS = `
 .pw-daily{flex:none;margin-top:.9em;display:grid;grid-template-columns:1fr repeat(7,2.5em);align-items:start;row-gap:.45em}
 .pw-daily>span{justify-self:center;align-self:center;font-size:.78em;color:#444}.pw-daily>.pw-box{align-self:start;font-size:1em;margin:.2em 0 0}.pw-daily .pw-head{margin:0}
 .pw-foot{flex:none;margin-top:.8em}
-.pw-shop{flex:none;display:flex;gap:2.6em;margin-top:1em}.pw-side .pw-shop{gap:1.5em}
+.pw-shop{flex:none;display:flex;gap:2.6em;margin-top:1em}.pw-shop.is-narrow{gap:1.6em;font-size:.88em}.pw-side .pw-shop{gap:1.5em}
 .pw-shop>div{flex:1 1 0;min-width:0}.pw-shop section{margin-bottom:1em}.pw-shop section .pw-head{border-bottom:1px solid #999;padding-bottom:.25em}
 .pw-notes{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-top:1em}
 .pw-grid{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(min-content,1fr));gap:1.3em 1.2em;margin-top:.9em;font-size:.78em}
@@ -152,14 +195,30 @@ function printPages(data, root) {
     <div class="pw-dinner">${d.meals.map(meal).join('')}</div><div class="pw-events">${d.events.map(esc).join('<br>')}</div></div>`;
 
   /* The shopping list: whole sections in two columns, evened out by height; a long section goes on in the next column. */
-  const chunks = list => list.sections.flatMap(s => s.items.map((item, i) => ({ head: s.name, first: !i, item })));
-  const shopHtml = (title, list, blank) => {
-    const block = part => { let out = '', now = null; for (const x of part) { if (x.head !== now) { out += (now === null ? '' : '</section>') + `<section><p class="pw-head">${esc(x.head)}${x.first ? '' : ' (continued)'}</p>`; now = x.head; } out += task({ text: x.item }); } return out + (out ? '</section>' : ''); };
-    // A heading weighs about two lines; the break goes where the columns are closest, at a new section when one is near.
-    const weight = list.map(x => 1 + (x.first ? 2 : 0) + (x.item.length > 34 ? 1 : 0)), total = weight.reduce((a, b) => a + b, 0);
-    let sum = 0, at = list.length, best = Infinity;
-    for (let i = 0; i <= list.length; i++) { const off = Math.abs(total / 2 - sum) + (i < list.length && !list[i].first ? 5 : 0); if (off < best) { best = off; at = i; } sum += weight[i] || 0; }
-    return top(title) + `<div class="pw-shop"><div>${block(list.slice(0, at))}</div><div>${block(list.slice(at))}</div></div>` + (blank ? `<div class="pw-notes"><p class="pw-head">Also buy</p>${lines}</div>` : '');
+  const chunks = list => list.sections.flatMap(s => s.items.map((item, i) => ({ head: s.name, first: !i, item: typeof item === 'string' ? { text: item } : item })));
+  const shopHtml = (title, list, blank, cols = 2) => {
+    const block = part => { let out = '', now = null; for (const x of part) { if (x.head !== now) { out += (now === null ? '' : '</section>') + `<section><p class="pw-head">${esc(x.head)}${x.first ? '' : ' (continued)'}</p>`; now = x.head; } out += task(x.item); } return out + (out ? '</section>' : ''); };
+    return top(title) + `<div class="pw-shop${cols > 2 ? ' is-narrow' : ''}">${share(list, cols, cols).map(part => `<div>${block(part)}</div>`).join('')}</div>` + (blank ? `<div class="pw-notes"><p class="pw-head">${esc(blank)}</p>${lines}</div>` : '');
+  };
+  /* Shares a list out over n columns or pages of about the same height. A heading weighs about two lines; a break goes where the
+     parts are closest to even, at a new section when one is near. */
+  const share = (list, n, cols) => {
+    const wide = cols > 2 ? 24 : 34, weight = list.map(x => 1 + (x.first ? 2 : 0) + Math.floor((x.item.text.length + (x.item.note || '').length) / wide)), total = weight.reduce((a, b) => a + b, 0), cuts = [0];
+    for (let c = 1; c < n; c++) {
+      let sum = 0, at = list.length, best = Infinity;
+      for (let i = 0; i <= list.length; i++) { const off = Math.abs(total * c / n - sum) + (i < list.length && !list[i].first ? 5 : 0); if (i >= cuts[c - 1] && off < best) { best = off; at = i; } sum += weight[i] || 0; }
+      cuts.push(at);
+    }
+    return cuts.map((from, i) => list.slice(from, cuts[i + 1] ?? list.length));
+  };
+  /* A list on as few whole pages as it needs, about evenly full, with room to write on the last one. */
+  const addList = list => {
+    const all = chunks(list), cols = list.cols || 2;
+    for (let n = 1; n <= all.length; n++) {
+      const parts = share(all, n, cols).filter(part => part.length), made = parts.map((part, i) => add(shopHtml(list.title, part, i === parts.length - 1 && (list.also || 'Also buy'), cols), false, .8));
+      if (made.every(x => x.fits) || n === all.length) return;
+      made.forEach(x => x.page.remove());
+    }
   };
   const shops = data.shop || [];
 
@@ -171,7 +230,7 @@ function printPages(data, root) {
       const mid = Math.ceil(parts.length / 2); tryHalf(parts.slice(0, mid), build, smallest); tryHalf(parts.slice(mid), build, smallest);
     };
     tryHalf(days, part => top(data.title) + rows(part, true) + (part.includes(days[6]) ? also : ''), .72);
-    for (const list of shops) tryHalf(chunks(list), part => shopHtml(list.title, part, true), .76);
+    for (const list of shops) tryHalf(chunks(list), part => shopHtml(list.title, part, 'Also buy'), .76);
     if (daily) halves.push(top('Daily tasks') + daily.replace('>Daily tasks<', '><') + notes);
     if (halves.length % 2) halves.push(top('Notes') + `<div class="pw-notes" style="margin-top:0">${lines}</div>`);
     for (let i = 0; i < halves.length; i += 2) add(`<div class="pw-half">${halves[i]}</div><div class="pw-half">${halves[i + 1]}</div>`, true, .6);
@@ -180,8 +239,8 @@ function printPages(data, root) {
       const made = add(top(data.title) + `<div class="pw-grid">${days.slice(0, 4).map(cell).join('')}<div class="pw-cell"><div class="pw-name">Notes</div>${also}</div>${days.slice(4).map(cell).join('')}</div>`, false, .68);
       if (!made.fits) { made.page.remove(); data = { ...data, layout: 'list' }; }
     }
-    if (data.layout !== 'grid') spread(days, part => top(data.title) + rows(part) + (part.includes(days[6]) ? also + daily : ''), false, .66);
-    for (const list of shops) spread(chunks(list), part => shopHtml(list.title, part, true), false, .8);
+    if (data.layout !== 'grid' && days) spread(days, part => top(data.title) + rows(part) + (part.includes(days[6]) ? also + daily : ''), false, .66);
+    for (const list of shops) addList(list);
   }
   /* Blank lines to write on fill the room that is left. */
   for (const e of root.querySelectorAll('.pw-lines')) { const n = Math.floor(e.clientHeight / 24); e.innerHTML = '<i></i>'.repeat(Math.max(0, n)); }
