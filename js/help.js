@@ -87,19 +87,18 @@ const HELP_PAGES = [
     ['The bottom bar', '', [
       ['suitcase', 'Pack', 'Tick things off as you pack.'],
       ['listCheck', 'Organize', 'Choose what goes on this trip.'],
-      ['tickBox', 'Prep', 'Choose jobs to do before you leave.'],
+      ['tickBox', 'Trip prep', 'Choose jobs to do before you leave.'],
       ['note', 'Notes', 'Write down what to remember for your next trip of this type.']]],
     ['On Pack', 'Tap an item when it’s packed. If you need several, each tap counts one. Press and hold to pack them all.', [
       ['print', 'Print', 'Print the list, or save it as a PDF. Print one list for everyone, a page for each person, or just one bag.'],
       ['filter', 'Whose bag', 'See one person’s bag at a time.']]],
     ['On Organize', 'Your master list, section by section. Turn an item’s switch on to bring it, or off to leave it. This changes only this trip. Tap its name to see more options.', [
       ['filter', 'Filter items', 'Show only some items.'],
-      ['edit', 'Edit sections', 'Rename or delete a section.'],
-      ['show', 'Hide items on this trip', 'See only what you haven’t added yet.'],
-      ['edit', 'Edit several', 'Pick several items and change them together.']]],
-    ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you change what’s on a trip, a bar offers to update its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. You can also change types in the Master packing list, at the bottom of Organize.'],
-    ['On Prep', 'Turn a job on and it shows on Today when it’s time.'],
-    ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. More options has the trip types, who it’s for, how many and the weather. On Prep, the + adds a job.', null, 'plus'],
+      ['edit', 'Edit', 'Rename or delete a section, or pick several items and change them together.'],
+      ['show', 'Hide items on this trip', 'See only what you haven’t added yet.']]],
+    ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you add items to a trip, a bar offers to add them to its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. Taking an item off a trip never changes the type. To do that, use the links at the bottom of Organize.'],
+    ['On Trip prep', 'Turn a job on and it shows on Today when it’s time.'],
+    ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. More options has the trip types, who it’s for, how many and the weather. On Trip prep, the + adds a job.', null, 'plus'],
     ['Back to tasks', 'Tap the house at the top.', null, 'house']
   ] },
   { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [

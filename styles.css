@@ -712,6 +712,7 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .trip-set-rows{margin:0 0 6px}
 .trip-set-row{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;width:100%;min-height:48px;padding:8px 0;border:0;border-bottom:1px solid #eee;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));color:#242424;cursor:pointer}
 .trip-set-row.trip-set-inline{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:8px}
+.trip-daily{display:inline-block;margin:-10px 0;padding:10px 0;border:0;background:none;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}   /* tall enough to tap without spreading the line */
 .trip-set-link{color:#3a424b;text-decoration:underline;text-underline-offset:3px}
 .trip-set-value{font-size:calc(13px * var(--text-factor,1));color:#5f6a72;overflow-wrap:anywhere}
 .trip-set-items{padding:2px 0 6px 8px;border-bottom:1px solid #e3e6e8}
@@ -742,7 +743,8 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .task-day-pill{display:inline-block;padding:0 .4em;border-radius:.6em;color:#2b3340;font-size:calc(12px * var(--text-factor,1));line-height:1.45;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);white-space:nowrap}
 /* Her ask 2026-12-21: a trip item's How many (number + Per day / Per trip side by side), Who is it for in two columns */
 .pack-howmany{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-.pack-howmany .field-number{width:72px;flex:0 0 72px}
+.pack-howmany .field-number,.pack-count .field-number{width:48px;flex:0 0 48px;padding:8px 4px;text-align:center;appearance:textfield;-moz-appearance:textfield}   /* two digits (her picture 2026-12-27 11:49 AM) */
+.pack-howmany .field-number::-webkit-inner-spin-button,.pack-count .field-number::-webkit-inner-spin-button{display:none}
 .pack-howmany .radio-option{min-height:44px}
 .pack-who-cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:start}
 .pack-who-col{display:flex;flex-direction:column;min-width:0}
@@ -790,13 +792,15 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 /* Organize like Meal Groups (her design 2026-12-21 4:43 PM): category cards, two folding parts, row menus */
 .org-card .group-body{padding:0 10px 10px}
 .org-sub{position:relative}
-.org-sub .section-label{padding-right:88px;box-sizing:border-box;padding-left:11px}
-.org-sub .section-label.has-all{padding:0 88px 0 0;gap:9px}
-.org-sub .trip-sec-all{margin-left:9px}   /* its switch over the rows' switches */
+.org-sub .section-label{box-sizing:border-box;padding-left:11px}
+.org-head-picks{display:flex;flex:none}
+.org-pick-hint{margin-bottom:10px}
+.org-pick-line{padding-left:0;margin-left:-6px}
+.org-head-picks .iconbtn{width:40px;height:40px}
+.org-pick-line .prep-line{display:flex;align-items:center;gap:10px}
+.org-pick-line svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .org-items>.org-item:last-child{border-bottom:0}
 .trip-title-row .tip-restore{position:static;flex:none;width:40px;height:40px}
-.org-sub-tools{position:absolute;right:2px;top:2px;display:flex;align-items:center;gap:0}
-.org-sub-tools .iconbtn.tick-all{width:40px;height:40px}
 .org-plain-tools{position:static;justify-content:flex-end;margin-top:6px}
 .org-row{position:relative;padding-right:40px}
 .org-item.selected{background:#f0f7f3}

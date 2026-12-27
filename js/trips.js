@@ -1,12 +1,12 @@
 /* Packing pages (O19, redesigned 2026-12-21 2:44-3:31 PM, her design in thread 'Plan shared calendar and trips home':
    work like Meal Rotation's shopping). The suitcase opens Pack for the next trip; while packing, the bottom bar is
-   Pack / Organize / Prep / Notes and the suitcase becomes a house back to tasks. Pack = ticking (like the Shopping
+   Pack / Organize / Trip prep / Notes and the suitcase becomes a house back to tasks. Pack = ticking (like the Shopping
    list); Organize = what's on this trip (like Edit groceries: a switch means on this trip, the master list button keeps
    a change for the trip's kind); Prep = the trip's jobs (switches, ticked on Today); Notes = the kind's notes.
    Trip details (dates, kind, weather, who's going, Start from another trip) live in the trip's window in Plan ahead
    (tripFiltersHtml below, inside openEventDialog in js/calendar.js). One view 'trip' (js/app.js) with viewParams
    { eventId, start, tab }; each tab is a history step. The data and windows are the packing ones (js/packing.js). */
-const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['organize', 'Organize', 'listCheck'], ['prep', 'Prep', 'tickBox'], ['notes', 'Notes', 'note']];
+const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['organize', 'Organize', 'listCheck'], ['prep', 'Trip prep', 'tickBox'], ['notes', 'Notes', 'note']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
 const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
 
@@ -69,7 +69,7 @@ function renderTripPage(main) {
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
 function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() }); }
 // Her mockups 2026-12-21: no back chevron while packing (the bottom bar and the house replace it).
-const tripTitle = (text, tools = '', sub = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}</p>` : ''}`;
+const tripTitle = (text, tools = '', sub = '', extra = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}${extra}</p>` : ''}`;
 
 /* Pack (doing): the trip's name, whose bag, then the list in folding sections. Her marked-up screenshot 2026-12-21
    3:15 PM: no dates line and no Switch to box (other trips open from their suitcase in Plan ahead). A tap anywhere on a
@@ -249,8 +249,9 @@ function tripFilterClick(target, draft, redraw) {
 /* Organize: the whole master list in section cards (Clothes, Electronics...), one list per section (S98, her ask
    2026-12-27; before, the kind's items had switches and 'Not this trip' held the rest). A switch = in this trip's
    packing list (not a check box: that reads as packed, her note 10:47 AM); an item stays in its place, and a switch never
-   changes the trip type. The bar at the bottom asks about that (syncTypeBar), or 'Keep for <Type> trips' in the row's menu. Items only this trip has are listed under 'Only this trip'. The switch in the heading turns the whole section on or
-   off, the eye hides what is already on the trip, and the pencil swaps the switches for boxes to pick several items to edit. The filter (kind, weather, who) narrows the
+   changes the trip type. The bar at the bottom asks about that (syncTypeBar), or 'Keep for <Type> trips' in the row's menu. Items only this trip has are listed under 'Only this trip'. The switch in a section's heading turns all of it on or
+   off. By the title, the eye hides what is already on the trip, and the pencil opens Edit: pick several items (the switches
+   become boxes) or edit the sections. The filter (kind, weather, who) narrows the
    list. Daily items at the top; Add an item at the bottom. */
 const ORG_HIDE_KEY = 'ui:orgHideOn';   // the eye by Master list: hide what is already on this trip (screen state, not undoable)
 const orgView = { kind: 'all', weather: 'any', who: 'any' };   // the filter, kept while the app is open
@@ -321,22 +322,23 @@ function renderTripOrganize(main, { event, start }) {
   for (const id of [...tripScreen.picked]) if (!ctx.ticks || !rows.some(r => r.id === id)) tripScreen.picked.delete(id);
   const filt = orgFiltered();
   // Filter first, then the pencil, like Meal Groups (her note 2026-12-22 3:25 PM).
-  const tools = `${filterButton(filt, 'data-trip-action="org-filter"', 'Filter items')}<button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit sections" aria-label="Edit sections">${icon('edit')}</button>`;
-  let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '));
+  // The eye is up here too, for every section (her marked picture 2026-12-27 11:38 AM); while picking, the pencil is an X that ends it.
+  const hideOn = appStorage.read(ORG_HIDE_KEY, false) && !ctx.ticks, hiding = hideOn && !tripScreen.search.trim();   // a search and picking show everything
+  const eyeText = hideOn ? 'Show items on this trip' : 'Hide items on this trip';
+  const tools = `${filterButton(filt, 'data-trip-action="org-filter"', 'Filter items')}${ctx.ticks ? '' : `<button type="button" class="iconbtn" data-trip-action="org-hide" aria-pressed="${hideOn}" title="${eyeText}" aria-label="${eyeText}">${icon(hideOn ? 'hide' : 'show')}</button>`}${ctx.ticks ? `<button type="button" class="iconbtn" data-trip-action="org-select" title="Done editing" aria-label="Done editing">${icon('close')}</button>`
+    : `<button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit" aria-label="Edit sections or several items">${icon('edit')}</button>`}`;
+  // Daily items sits on the line under the title (her marked picture 2026-12-27 11:59 AM), the amount underlined (her note 2026-12-23).
+  const dailyLink = daily.length ? ` · <button type="button" class="trip-daily" data-trip-action="daily">Daily items: <span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button>` : '';
+  let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '), dailyLink);
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
-  html += `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
+  html += ctx.ticks ? `<p class="field-hint org-pick-hint" role="status">${tripScreen.setOpen.size ? 'Pick items to edit. Tap the X at the top when you’re done.' : 'Open a section and pick items to edit. Tap the X at the top when you’re done.'}</p>` : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
   const sq = packNameKey(tripScreen.search), hit = r => !sq || packNameKey(r.name).includes(sq), fRows = rows.filter(hit);
-  // One line, the amount underlined (her note 2026-12-23 8:49 AM).
-  if (daily.length) html += `<div class="trip-set-rows"><button type="button" class="trip-set-row trip-set-inline" data-trip-action="daily"><span>Daily items</span><span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button></div>`;
   html += `
     ${filt ? `<p class="field-hint org-filter-line">${(n => filterLineHtml(`Showing ${n === 1 ? '1 item' : `${n} items`}: ${orgFilterText()}.`, 'data-trip-action="org-filter-edit"', 'data-trip-action="org-clear"'))(orgFilterCount(event, start))}</p>` : ''}
     ${tripScreen.packNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.packNote)}</p>` : ''}`;
   const secs = [...packSections(appData).map(x => x.id), null], by = (list, sec) => list.filter(r => r.sec === sec).sort((a, b) => a.name.localeCompare(b.name));
-  const hideOn = appStorage.read(ORG_HIDE_KEY, false) && !ctx.ticks, hiding = hideOn && !sq;   // a search and picking show everything
-  const eye = `<button type="button" class="iconbtn tick-all" data-trip-action="org-hide" aria-pressed="${hideOn}" title="${hideOn ? 'Show items on this trip' : 'Hide items on this trip'}" aria-label="${hideOn ? 'Show items on this trip' : 'Hide items on this trip'}">${icon(hideOn ? 'hide' : 'show')}</button>`;
   const listHtml = items => `<div class="trip-set-items org-items">${items.map(r => orgRowHtml(r, ctx)).join('')}</div>`;
-  const selBtn = (where) => `<button type="button" class="iconbtn tick-all" data-trip-action="org-select" title="${ctx.ticks ? 'Done editing' : 'Edit several'}" aria-label="${ctx.ticks ? 'Done editing' : `Edit several items in ${where}`}" aria-pressed="${ctx.ticks}">${icon(ctx.ticks ? 'close' : 'edit')}</button>`;
   // Select all and Deselect all side by side by the part's title (her ask 2026-12-21 5:43 PM: Deselect off the bar, up by the select icon).
   const pickAll = (items, name) => { const ids = items.map(r => r.id), all = ids.length && ids.every(id => tripScreen.picked.has(id)), any = ids.some(id => tripScreen.picked.has(id)), j = escapeHtml(ids.join(' '));
     return ids.length ? `${all ? '' : `<button type="button" class="iconbtn tick-all" data-org-pickall="${j}" data-on="1" title="Select all" aria-label="${escapeHtml(`Select all ${name}`)}">${icon('selectAll')}</button>`}${any ? `<button type="button" class="iconbtn tick-all" data-org-pickall="${j}" data-on="" title="Deselect all" aria-label="${escapeHtml(`Deselect all ${name}`)}">${icon('deselectAll')}</button>` : ''}` : ''; };
@@ -344,16 +346,15 @@ function renderTripOrganize(main, { event, start }) {
     const items = by(fRows, sec), key = sec || 'other', name = sec ? packSectionName(appData, sec) : 'Other';
     if (!items.length) continue;
     const open = !!sq || tripScreen.setOpen.has(key), mine = items.filter(r => !r.only), only = items.filter(r => r.only), on = items.filter(r => r.entry).length;
+    const whole = !sq && !filt && !hiding && items.length > 1;   // the all switch is for the whole section, so only while all of it shows
     html += `<section class="group-card org-card${open ? ' open' : ''}" data-org-card="${key}"><div class="group-header"><button type="button" class="group-title" data-trip-setfold="${key}" aria-expanded="${open}">
-      <strong><span class="group-name">${escapeHtml(name)}</span><span class="group-count"> (${on} of ${items.length})</span></strong>${icon(open ? 'chevronUp' : 'chevronDown')}</button>
-</div>`;   // the pencil moved up beside the filter (her ask 2026-12-21 7:12 PM)
+      <strong><span class="group-name">${escapeHtml(name)}</span><span class="group-count"> (${on} of ${items.length})</span></strong>${icon(open ? 'chevronUp' : 'chevronDown')}</button>${!open ? '' : ctx.ticks ? `<span class="org-head-picks">${pickAll(items, `in ${name}`)}</span>` : whole ? triSwitchHtml(key, on, items.length, name) : ''}</div>`;   // the all on / off switch sits in the heading, like Prep; the pencil is by the title
     if (open) {
       html += '<div class="group-body">';
-      const whole = !sq && !filt && !hiding && !ctx.ticks && mine.length > 1;   // the switch in the heading is for the whole list, so only while all of it shows
-      const head = (title, some, tools2, all) => `<div class="section-head org-sub"><div class="section-label${all ? ' has-all' : ''}">${all || ''}<span class="org-sub-name">${escapeHtml(title)} <span class="section-count">(${ctx.ticks ? some.length : `${some.filter(r => r.entry).length} of ${some.length}`})</span></span></div>${tools2 ? `<span class="org-sub-tools">${tools2}</span>` : ''}</div>`;
-      const tools2 = `${ctx.ticks ? pickAll(items, `in ${name}`) : mine.some(r => r.entry) || hideOn ? eye : ''}${selBtn(name)}`, seen = hiding ? mine.filter(r => !r.entry) : mine;
-      if (mine.length) html += head(ctx.ticks ? 'Pick items to edit' : 'Master list', mine, tools2, whole ? triSwitchHtml(key, mine.filter(r => r.entry).length, mine.length, name) : '') + (seen.length ? listHtml(seen) : '<p class="cal-none org-all-on">Everything here is on this trip.</p>');
-      if (only.length) html += head('Only this trip', only, mine.length ? '' : tools2) + listHtml(only);
+      const seen = list => hiding ? list.filter(r => !r.entry) : list, my = seen(mine), its = seen(only);
+      if (my.length) html += listHtml(my);
+      if (its.length) html += `<div class="section-head org-sub"><div class="section-label"><span class="org-sub-name">Only this trip <span class="section-count">(${ctx.ticks ? only.length : `${only.filter(r => r.entry).length} of ${only.length}`})</span></span></div></div>` + listHtml(its);
+      if (!my.length && !its.length) html += '<p class="cal-none org-all-on">Everything here is on this trip.</p>';
       html += '</div>';
     }
     html += '</section>';
@@ -375,7 +376,7 @@ function renderTripOrganize(main, { event, start }) {
   }
   document.body.classList.toggle('trip-selecting', picked.length > 0); syncTypeBar({ event, start }, picked.length > 0);
   main.innerHTML = html; main._tips = null;
-  dismissibleTip(main, main.querySelector('[data-organize-tip]'), 'trip-organize-master'); { const i = main.querySelector('.tip-restore'); if (i) main.querySelector('.trip-title-row').append(i); }   // the (i) sits in the title row, so the note can come back
+  if (!ctx.ticks) dismissibleTip(main, main.querySelector('[data-organize-tip]'), 'trip-organize-master'); { const i = main.querySelector('.tip-restore'); if (i) main.querySelector('.trip-title-row').append(i); }   // the (i) sits in the title row, so the note can come back
 }
 // The same words as the filter sheet's choices.
 function orgFilterText() {
@@ -425,7 +426,7 @@ function orgKeep(t, id) {
 function renderTripPrep(main, { event, start }) {
   const preps = eventPrepAll(appData, event).map(x => ({ ...x, days: Math.max(0, Number(x.prep.daysBefore) || 0) })).map(x => ({ ...x, date: addDays(start, -x.days), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.prep.name.localeCompare(b.prep.name));
-  let html = tripTitle(`Prep for ${event.name}`);   // her note 2026-12-22 3:29 PM: one heading, no line under it
+  let html = tripTitle(`Trip prep for ${event.name}`);   // her note 2026-12-22 3:29 PM: one heading, no line under it
   html += `<p class="field-hint" data-prep-tip>A switch puts a job on your to-do list before this trip or takes it off. You tick it off there.</p>
     ${tripScreen.masterNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.masterNote)}</p>` : ''}`;
   if (!preps.length) html += '<p class="cal-none">No jobs yet. Tap + to add one.</p>';
@@ -519,7 +520,7 @@ function deleteTripOnly(t, ids) {
   return packChange('Delete packing item', t.event.id, t.start, (d, ev, list) => { list.items = list.items.filter(x => !ids.includes(x.id)); if (list.off) list.off = list.off.filter(x => !ids.includes(x.id)); });
 }
 /* The bar that asks about the trip type (S98, her ask 2026-12-27 10:47 AM), on Organize while something switched on or
-   off (or added) on this trip differs from its type (typeAskChanges in js/packing.js). X makes it a small pill that opens
+   added on this trip isn't on its type; what she switches off is for this trip only (her marked picture 11:38 AM) (typeAskChanges in js/packing.js). X makes it a small pill that opens
    it again (her note 10:50 AM). 'Skip these changes' in the window it opens, or saving there, puts both away until
    something else changes on the trip. */
 function syncTypeBar(t, busy = false) {
@@ -527,7 +528,7 @@ function syncTypeBar(t, busy = false) {
   const ask = t && !busy ? typeAskChanges(appData, t.event, t.start) : null;
   document.body.classList.toggle('has-type-bar', !!ask);
   if (!ask) { bar?.remove(); return; }
-  const n = ask.added.length + ask.gone.length, text = ask.type ? `Update ${ask.type.name}?` : 'Save as a trip type?', count = n === 1 ? '1 change' : `${n} changes`, key = packKey(t.event, t.start);
+  const n = ask.added.length, text = ask.type ? `Update ${ask.type.name}?` : 'Save as a trip type?', count = n === 1 ? '1 item added' : `${n} items added`, key = packKey(t.event, t.start);
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'typeBar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Trip type');
     bar.addEventListener('click', e => {
@@ -545,10 +546,10 @@ function setTypeAskSmall(t, small) {
   saveQuietly(d => { const ev = d.events.find(e => e.id === t.event.id), l = packList(ev, t.start); if (!l?.typeAsk) return; l.typeAsk = { ...l.typeAsk }; if (small) l.typeAsk.small = true; else delete l.typeAsk.small; touch(ev); });
   syncTypeBar(viewTrip());
 }
-// What was added and taken off, all switched on; what she switches off stays a change for this trip only.
+// What was added, all switched on; what she switches off stays a change for this trip only.
 function openTypeAskDialog(eventId, start) {
   const ask = typeAskChanges(appData, tripOf(eventId), start); if (!ask) return null;
-  const { type, added, gone } = ask, onTrip = new Set(packList(tripOf(eventId), start).items.map(x => x.itemId).filter(id => appData.packItems.some(i => i.id === id)));
+  const { type, added } = ask, onTrip = new Set(packList(tripOf(eventId), start).items.map(x => x.itemId).filter(id => appData.packItems.some(i => i.id === id)));
   const rows = list => `<div class="keep-list">${list.map(i => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-ask-item="${escapeHtml(i.id)}" checked><span>${escapeHtml(i.name)}</span></label>`).join('')}</div>`;
   const done = d => { const ev = d.events.find(e => e.id === eventId), l = packList(ev, start); if (l) { delete l.typeAsk; touch(ev); } return l; };
   const dialog = openFormDialog({
@@ -557,11 +558,10 @@ function openTypeAskDialog(eventId, start) {
       body.classList.add('cal-dialog');
       body.innerHTML = `${type ? '' : `<div class="field">${sectionHead('Name')}<input type="text" class="field-input" data-field="type-name" aria-label="Trip type" placeholder="Like Camping"></div>`}
         <p class="field-hint" data-ask-hint></p>
-        ${added.length ? `<div class="field">${sectionHead(type ? `Add to ${type.name}` : 'Added on this trip')}${rows(added)}</div>` : ''}
-        ${type && gone.length ? `<div class="field">${sectionHead(`Take off ${type.name}`)}${rows(gone)}</div>` : ''}
+        <div class="field">${sectionHead(type ? `Add to ${type.name}` : 'Added on this trip')}${rows(added)}</div>
         <button type="button" class="text-link type-ask-skip" data-ask-skip>${type ? 'Skip these changes' : 'Don’t save a trip type'}</button>`;
       const hint = () => { const left = [...body.querySelectorAll('[data-ask-item]:not(:checked)')].filter(x => onTrip.has(x.dataset.askItem)).length, n = onTrip.size - left;
-        body.querySelector('[data-ask-hint]').textContent = type ? 'Switch off anything that’s only for this trip.' : `Your next trip of this type starts with the ${n === 1 ? '1 item' : `${n} items`} on this trip.${added.length ? ' Switch off anything that’s only for this trip.' : ''}`; };
+        body.querySelector('[data-ask-hint]').textContent = type ? 'Switch off anything that’s only for this trip.' : `Your next trip of this type starts with the ${n === 1 ? '1 item' : `${n} items`} on this trip. Switch off anything that’s only for this trip.`; };
       body.addEventListener('change', hint); hint();
       body.addEventListener('click', e => { if (!e.target.closest('[data-ask-skip]')) return; saveQuietly(d => { done(d); }); dialog.close(); renderView(); });
     },
@@ -571,8 +571,8 @@ function openTypeAskDialog(eventId, start) {
         if (!on.size) { saveQuietly(d => { done(d); }); renderView(); return true; }
         const ok = commitChange(`Update ${type.name}`, d => {
           const k = d.tripTypes.find(x => x.id === type.id); if (!k) return;
-          const out = new Set(gone.filter(i => on.has(i.id)).map(i => i.id)), more = added.filter(i => on.has(i.id)).map(i => i.id);
-          touch(Object.assign(k, { itemIds: [...k.itemIds.filter(id => !out.has(id)), ...more.filter(id => !k.itemIds.includes(id))] })); done(d);
+          const more = added.filter(i => on.has(i.id)).map(i => i.id);
+          touch(Object.assign(k, { itemIds: [...k.itemIds, ...more.filter(id => !k.itemIds.includes(id))] })); done(d);
         });
         if (ok) { renderView(); afterDialogClosed(() => showUndoToast(`${type.name} updated`)); }
         return ok;
@@ -612,7 +612,7 @@ function handleTripsClick(event) {
     if (it && setOnTrip(t, [id], true)) { const k = (packSections(appData).some(x => x.id === it.sectionId) ? it.sectionId : null) || 'other'; tripScreen.setOpen = new Set([k]); renderView(); showUndoToast(`${it.name} added`); } return true; }
   const secAll = el('[data-trip-secall]');
   if (secAll && t && secAll.dataset.tripSecall.startsWith('prep:')) { prepGroupAll(t, secAll.dataset.tripSecall.slice(5)); return true; }
-  if (secAll && t) { const key = secAll.dataset.tripSecall, mine = organizeRows(t.event, t.start).rows.filter(r => !r.only && (r.sec || 'other') === key), ids = mine.map(r => r.id), isOn = id => !!mine.find(r => r.id === id).entry;
+  if (secAll && t) { const key = secAll.dataset.tripSecall, mine = organizeRows(t.event, t.start).rows.filter(r => (r.sec || 'other') === key), ids = mine.map(r => r.id), isOn = id => !!mine.find(r => r.id === id).entry;
     const st = ids.map(isOn), n = st.filter(Boolean).length, pos = st.length && n === st.length ? 'on' : n === 0 ? 'off' : 'mixed';
     const store = tripScreen.tri[key] || (tripScreen.tri[key] = { v: null, ids: '', after: '' });
     if (store.v && (store.after !== JSON.stringify(st) || store.ids !== JSON.stringify(ids))) store.v = null;
@@ -621,7 +621,7 @@ function handleTripsClick(event) {
     else if (pos === 'on') { if (!store.v) store.v = st.slice(); next = st.map(() => false); }
     else { next = store.v && store.v.some(Boolean) && store.v.some(v => !v) ? store.v.slice() : st.map(() => true); store.v = null; }
     const add = ids.filter((id, i) => next[i] && !st[i]), off = ids.filter((id, i) => !next[i] && st[i]);
-    if (packChange(off.length && !add.length ? 'Remove from packing list' : 'Add to packing list', t.event.id, t.start, (d, ev, l) => { tripTakeOff(l, x => off.includes(x.itemId)); tripPutOn(d, l, add); })) {
+    if (packChange(off.length && !add.length ? 'Remove from packing list' : 'Add to packing list', t.event.id, t.start, (d, ev, l) => { tripTakeOff(l, x => off.includes(x.itemId) || off.includes(`entry:${x.id}`)); tripPutOn(d, l, add); })) {
       store.ids = JSON.stringify(ids); store.after = JSON.stringify(next); renderView(); }
     return true; }
   const sn = el('[data-trip-secname]'); if (sn) { const sec = packSections(appData).find(x => x.id === sn.dataset.tripSecname); if (sec) openPackSectionDialog(sec, renderView); return true; }
@@ -679,7 +679,7 @@ function handleTripsClick(event) {
     case 'print': if (t) openPrintPack(t); break;
     case 'bag-filter': if (tripScreen.bag !== 'all') { tripScreen.bag = 'all'; renderView(); } else if (t) openBagFilter(t); break;
     case 'bag-edit': if (t) openBagFilter(t); break;
-    case 'org-sections': openPackSectionsList(renderView); break;
+    case 'org-sections': openPackSectionsList(renderView, () => { tripScreen.orgSelect = true; tripScreen.picked.clear(); tripScreen.orgMenu = ''; renderView(); }); break;
     case 'org-clear': Object.assign(orgView, ORG_FILTER_DEFAULTS); renderView(); break;
     case 'org-hide': appStorage.write(ORG_HIDE_KEY, !appStorage.read(ORG_HIDE_KEY, false)); renderView(); break;
     case 'type-list': openMasterPackList(renderView, packList(t.event, t.start)?.typeId || null); break;

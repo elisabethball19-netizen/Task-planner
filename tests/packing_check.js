@@ -246,11 +246,20 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(!(await top().locator('.pack-pick', { hasText: 'Rain jacket' }).textContent()).includes('this trip'), `${T}: changing it back clears the trip-only change`);
     for (const x of await top().locator('[data-pick]').all()) await x.check();
     await top().locator('[aria-label=Add]').click(); await p.waitForTimeout(200);
-    ok(await top().getAttribute('aria-label') === 'Daily items' && (await top().locator('.cover-text').textContent()) === 'This trip is 3 days. Pack 3 of each daily item?' && (await top().locator('.field-hint').textContent()).includes('Socks'), `${T}: adding a daily item asks once: This trip is 3 days. Pack 3 of each daily item?`);
+    ok(await top().getAttribute('aria-label') === 'Daily items' && (await top().locator('.cover-text').textContent()) === 'This trip is 3 days. How many of each daily item?' && (await top().locator('.field-hint').first().textContent()).includes('Socks'), `${T}: adding a daily item asks once: This trip is 3 days. How many of each daily item?`);
     await p.screenshot({ path: `${shots}/${T}-o6-daily-question-360.png` });
-    await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(80);
+    { const hint = () => top().locator('[data-daily-hint]').textContent(), box = top().locator('[data-field=daily]');
+      ok(await box.inputValue() === '1' && await top().locator('[data-per=true]').isChecked() && await hint() === '3 of each on this trip (3 days).' && Math.round((await box.boundingBox()).width) === 48, `${T}: it starts at 1 Per day, 3 of each`);
+      await box.fill('2'); ok(await hint() === '6 of each on this trip (3 days).', `${T}: 2 a day is 6`); await box.fill('40'); await top().locator('[data-dialog-act=save]').click(); ok(await top().getAttribute('aria-label') === 'Daily items', `${T}: more than 99 in all is refused`);
+      await box.fill('1'); await top().locator('[data-per=false]').check(); ok(await hint() === '1 of each on this trip.', `${T}: 1 Per trip is just one each`); await top().locator('[data-per=true]').check(); }
+    await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(80);
     const socks = top().locator('.pack-item', { hasText: 'Socks' });
     ok(await top().getAttribute('aria-label') === 'Packing list' && await top().locator('.pack-item').count() === 4 && (await socks.locator('.pack-count').textContent()) === '0 of 3' && (await top().locator('[data-action=daily]').textContent()) === 'Daily items: 3 each', `${T}: Yes gives Socks 0 of 3, and the list says Daily items: 3 each`);
+    // Numbers set before keep their meaning (S101)
+    for (const [daily, dailyDays, want] of [[3, 3, '1:true'], [6, 3, '2:true'], [4, 3, '4:false'], [1, 3, '1:false'], [5, 5, '1:true'], [null, null, '1:true']]) {
+      await p.evaluate(([a, b]) => { const e = appData.events.find(x => x.packing && Object.values(x.packing)[0]?.items.length), s = Object.keys(e.packing)[0]; window._keep = JSON.stringify(e.packing); if (a) Object.assign(e.packing[s], { daily: a, dailyDays: b }); else { delete e.packing[s].daily; delete e.packing[s].dailyDays; } openPackDailyDialog(e.id, s); }, [daily, dailyDays]); await p.waitForTimeout(80);
+      const got = await top().locator('[data-field=daily]').inputValue() + ':' + await top().locator('[data-per=true]').isChecked(); ok(got === want, `${T}: ${daily} of each set for ${dailyDays} days shows as ${got}`);
+      await p.goBack(); await p.waitForTimeout(80); await p.evaluate(() => { appData.events.find(x => x.packing && Object.values(x.packing)[0]?.items.length).packing = JSON.parse(window._keep); }); }
     await socks.locator('.done-check').click(); await socks.locator('.done-check').click();
     ok((await top().locator('.pack-item', { hasText: 'Socks' }).locator('.pack-count').textContent()) === '2 of 3' && !(await top().locator('.pack-item', { hasText: 'Socks' }).locator('.done-check').isChecked()), `${T}: each tap ticks one sock (2 of 3, box not full yet)`);
     await top().locator('.pack-item', { hasText: 'Socks' }).locator('[data-action=pack-row]').click();
@@ -317,7 +326,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await p.evaluate(() => currentView + ':' + viewParams.eventId) === 'trip:trip1' && await p.locator('.form-dialog').count() === 0, `${T}: Plan ahead's suitcase closes the calendar and opens Pack (O19)`);
     await p.goBack(); await p.waitForTimeout(80);
     await p.evaluate(() => openPackingList('trip1', null, renderView)); await p.waitForTimeout(100);
-    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
+    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(60); }
     ok(await top().getAttribute('aria-label') === 'Packing list' && (await top().locator('.form-dialog-title').textContent()).startsWith('Family reunion') && (await top().locator('.pack-trip-dates').textContent()).includes('3 days') && (await top().locator('[data-action=edit-trip]').textContent()) === 'Edit trip: name, dates, repeat', `${T}: a trip in Plan ahead opens the one trip window, titled with the trip's name`);
     ok(await top().locator('[data-prep-on]').count() === 0 && /^\d+ of \d+ on$/.test(await top().locator('.pack-prep-count').textContent()) && (await top().locator('.cal-section-title', { hasText: 'Trip type' }).count()) === 1, `${T}: Before you leave starts folded, showing how many are on`);
     await top().locator('.pack-prep-toggle').click(); await p.waitForTimeout(60);
@@ -403,7 +412,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await p.goBack(); await p.waitForTimeout(60);
     await p.evaluate(() => commitChange('t', d => { touch(Object.assign(d.packItems.find(i => i.name === 'Socks'), { who: 'each' })); })); 
     await p.evaluate(() => openPackingList('trip1')); await p.waitForTimeout(150);
-    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
+    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(60); }
     ok((await top().locator('.pack-going').textContent()) === 'Who’s going: Everyone' && await top().locator('[data-pack-view]').count() === 5, `${T}: the list shows Who's going and Everyone / 3 names / Shared`);
     const sock = () => top().locator('.pack-item', { hasText: 'Socks' });
     ok((await sock().locator('.pack-count').textContent()) === '0 of 18', `${T}: Everyone counts Socks for 3 people together (0 of 18)`);
@@ -460,7 +469,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(/packed|Nothing on it yet/.test(await top().locator('.pack-hub-trip').first().textContent()), `${T}: each trip row says how much is packed`);
     await p.screenshot({ path: `${shots}/${T}-o6-packing-hub-360.png` });
     await top().locator('.pack-hub-trip').first().click(); await p.waitForTimeout(100);
-    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-daily-pick=days]').click(); await p.waitForTimeout(60); }
+    if (await top().getAttribute('aria-label') === 'Daily items') { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(60); }
     ok(await top().getAttribute('aria-label') === 'Packing list', `${T}: a trip row opens that trip's packing list`);
     await p.goBack(); await p.waitForTimeout(80);
     await top().locator('[data-action=hub-master]').click(); await p.waitForTimeout(80);

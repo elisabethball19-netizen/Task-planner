@@ -320,14 +320,13 @@ function noteTypeAsk(list, before) {
   if (hit) list.typeAsk = { ...(list.typeAsk || {}), was };
 }
 const tripItemIds = list => new Set((list?.items || []).filter(x => x.itemId && !x.tripOnly).map(x => x.itemId));
-// { type (or null), added, gone, small }, items still different from the type, or null. Every trip items belong to every
-// type and never count; something the weather leaves off isn't gone.
+// { type (or null), added, small }: items she put on the trip that its type doesn't have, or null. Every trip items belong
+// to every type and never count; what she takes off is for this trip only (her marked picture 2026-12-27 11:38 AM).
 function typeAskChanges(data, event, start) {
   const list = event && packList(event, start), was = list?.typeAsk?.was; if (!was) return null;
-  const type = data.tripTypes.find(t => t.id === list.typeId) || null, on = tripItemIds(list), theirs = new Set(type?.itemIds || []), w = tripWeather(event, start);
-  const items = Object.keys(was).map(id => data.packItems.find(i => i.id === id)).filter(i => i && !i.always && was[i.id] !== on.has(i.id)).sort((a, b) => a.name.localeCompare(b.name));
-  const added = items.filter(i => on.has(i.id) && !theirs.has(i.id)), gone = items.filter(i => !on.has(i.id) && (type ? theirs.has(i.id) && weatherFits(i, w) : true));
-  return added.length || type && gone.length || !type && gone.length && on.size ? { type, added, gone, small: !!list.typeAsk.small } : null;
+  const type = data.tripTypes.find(t => t.id === list.typeId) || null, on = tripItemIds(list), theirs = new Set(type?.itemIds || []);
+  const added = Object.keys(was).map(id => data.packItems.find(i => i.id === id)).filter(i => i && !i.always && !was[i.id] && on.has(i.id) && !theirs.has(i.id)).sort((a, b) => a.name.localeCompare(b.name));
+  return added.length ? { type, added, small: !!list.typeAsk.small } : null;
 }
 // Trips not over yet (today or later): the lists that orphans are adopted on and that a deleted item comes off.
 function livePackLists(d, today = todayString()) {
@@ -802,7 +801,7 @@ function openPackCountDialog(eventId, start, entryId, after) {
     build: body => {
       body.classList.add('cal-dialog');
       body.innerHTML = `<p class="pack-trip"><strong>${escapeHtml(item?.name || entry.name)}</strong></p>
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-field="count" inputmode="numeric" min="1" max="${PACK_MAX}" aria-label="How many for this trip" value="${packNeed(appData, event, entry, list)}"><span class="field-word">${packUnits(appData, list, item, start).length > 1 ? 'for each person' : 'for this trip'}</span></div>
+        <div class="prep-numbers pack-count"><input type="number" class="field-input field-number" data-field="count" inputmode="numeric" min="1" max="${PACK_MAX}" aria-label="How many for this trip" value="${packNeed(appData, event, entry, list)}"><span class="field-word">${packUnits(appData, list, item, start).length > 1 ? 'for each person' : 'for this trip'}</span></div>
         <p class="field-hint">${escapeHtml(itemDaily(item) ? `A daily item: ${master} on this trip.` : master > 1 ? `Usually ${master}.` : 'Usually just one.')}</p>
         ${item ? '<button type="button" class="text-link" data-action="edit-master">Change it on the master list</button>' : ''}`;
       body.addEventListener('click', e => { if (e.target.closest('[data-action=edit-master]')) openPackItemDialog(masterItem, null, () => { dialog.close(); after?.(); }); });
@@ -1157,9 +1156,9 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
   let body, redrawNew = null; const opts = packNewOptions();
   /* Her ask 2026-12-21 8:48 AM: in a trip's item window, How many? and How many for this trip are one 'How many': a
      number filled with the app's guess and Per day / Per trip side by side (picked from the guess). Per day N = N for
-     each of the trip's daily count (list.daily, the trip's days unless she changed it); saved as entry.count. */
+     each day of the trip; saved as entry.count, unless it is what the item gets anyway (list.daily for a daily item). */
   const tev = trip?.entryId && appData.events.find(e => e.id === trip.eventId), tlist = tev && packList(tev, trip.start), ten = tlist?.items.find(x => x.id === trip.entryId);
-  const perBase = tlist ? Math.max(1, tlist.daily ?? tripDays(tev)) : 1;
+  const perBase = tlist ? Math.max(1, tripDays(tev)) : 1;
   if (ten) {
     const need = packNeed(appData, tev, ten, tlist);
     // A daily item whose number fits the days shows as N per day; anything else as a number per trip.
@@ -1183,8 +1182,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       if (ten) {
         const raw = draft.countRaw ?? String(draft.count), n = Number(raw);
         const total = Number.isInteger(n) && n > 0 ? (draft.daily ? n * perBase : n) : null;
-        html += `<div class="field" data-many-field>${sectionHead(howManyTitle(draft.who))}<div class="pack-howmany"><input type="number" class="field-input field-number" data-field="trip-count" inputmode="numeric" min="1" max="${PACK_MAX}" aria-label="How many" value="${escapeHtml(raw)}">
-          ${[[true, 'Per day'], [false, 'Per trip']].map(([v, t]) => `<label class="radio-option"><input type="radio" name="pack-per" data-per="${v}"${draft.daily === v ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
+        html += `<div class="field" data-many-field>${sectionHead(howManyTitle(draft.who))}${perRowHtml('trip-count', raw, draft.daily, 'How many')}
           <p class="field-hint" data-count-hint>${total ? escapeHtml(`${total} on this trip${draft.daily ? ` (${perBase} ${perBase === 1 ? 'day' : 'days'})` : ''}.`) : ''}</p></div>`;
       } else
       html += `<div class="field" data-many-field>${sectionHead(howManyTitle(draft.who))}${howManyHtml(draft.daily, draft.qty)}${draft.daily ? DAILY_HINT : ''}</div>`;
@@ -1224,13 +1222,14 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
     onSave: () => {
       read();
       let tripCount; const tripBase = itemQty({ ...item, daily: false });   // what one trip takes when it isn't per day
+      const usual = draft.perTouched ? (draft.daily ? tlist?.daily ?? perBase : tripBase) : itemDaily(item) ? tlist?.daily ?? 1 : tripBase;   // what it gets without a number of its own
       if (ten) {
         const n = Number(String(draft.countRaw ?? draft.count).trim());
         const total = draft.daily ? n * perBase : n;
         if (!Number.isInteger(n) || n < 1 || total > PACK_MAX) throw Error(`How many goes from 1 to ${draft.daily ? Math.floor(PACK_MAX / perBase) : PACK_MAX}${draft.daily ? ' a day' : ''}.`);
-        tripCount = total === (draft.daily ? perBase : tripBase) ? null : total;
+        tripCount = total === usual ? null : total;
       }
-      const setCount = en => { if (!ten || !en) return; en.count = tripCount; const max = tripCount ?? (draft.daily ? perBase : tripBase); en.got = Math.min(en.got || 0, max); for (const k of Object.keys(en.gotBy || {})) en.gotBy[k] = Math.min(en.gotBy[k], max); };
+      const setCount = en => { if (!ten || !en) return; en.count = tripCount; const max = tripCount ?? usual; en.got = Math.min(en.got || 0, max); for (const k of Object.keys(en.gotBy || {})) en.gotBy[k] = Math.min(en.gotBy[k], max); };
       if (!item) {
         const names = (draft.names || '').split('\n').map(s => s.trim()).filter(Boolean);
         if (!names.length) throw Error('Type at least one item.');
@@ -1368,36 +1367,36 @@ function openWhoGoingDialog(eventId, start, after = null) {
   return dialog;
 }
 
-// "This trip is 5 days. Pack 5 of each daily item?" One tap answers; Another number shows a box and the check saves.
+// The number box with Per day and Per trip beside it, in Edit for this trip and Daily items (S101, her pictures 2026-12-27 11:49 AM).
+function perRowHtml(field, value, perDay, label) {
+  return `<div class="pack-howmany"><input type="number" class="field-input field-number" data-field="${field}" inputmode="numeric" min="1" max="${PACK_MAX}" aria-label="${label}" value="${escapeHtml(value)}">
+    ${[[true, 'Per day'], [false, 'Per trip']].map(([v, t]) => `<label class="radio-option"><input type="radio" name="per-${field}" data-per="${v}"${perDay === v ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+}
+// "This trip is 5 days. How many of each daily item?" starts at 1 Per day.
 function openPackDailyDialog(eventId, start, after = null) {
   const event = appData.events.find(e => e.id === eventId); if (!event) return null;
   const days = tripDays(event), names = packDailyNames(appData, event, start), list = packList(event, start);
   const save = n => { const ok = packChange('Daily items', eventId, start, (d, ev, l) => { l.daily = n; l.dailyDays = tripDays(ev); }); after?.(); return ok; };
-  let other = list?.daily && list.daily !== days && list.daily !== 1;
+  // A number she set before keeps its meaning: a whole number for each day of the trip it was set for is Per day, any other Per trip.
+  const was = list?.daily, wasDays = list?.dailyDays || days, mult = Math.min(PACK_MAX, days);
+  let perDay = !was || was % wasDays === 0, raw = String(!was ? 1 : perDay ? was / wasDays : was);
   const shown = names.slice(0, 4).join(', ') + (names.length > 4 ? `, and ${names.length - 4} more` : '');
+  const hint = () => { const n = Number(raw.trim()); return Number.isInteger(n) && n > 0 ? `${perDay ? n * mult : n} of each on this trip${perDay ? ` (${days === 1 ? '1 day' : `${days} days`})` : ''}.` : ''; };
   const dialog = openFormDialog({
     title: 'Daily items', saveLabel: 'Use this number',
     build: body => {
       body.classList.add('cal-dialog');
-      const draw = () => {
-        body.innerHTML = `<p class="cover-text">This trip is ${days === 1 ? '1 day' : `${days} days`}. Pack ${days} of each daily item?</p>
-          <p class="field-hint">${escapeHtml(shown)}</p>
-          <div class="quick-choices pack-note-actions"><button type="button" class="week-nudge" data-daily-pick="days">Yes, ${days} each</button><button type="button" class="week-nudge" data-daily-pick="other" aria-pressed="${!!other}">Another number</button><button type="button" class="week-nudge" data-daily-pick="one">Just one each</button></div>
-          ${other ? `<div class="prep-numbers"><input type="number" class="field-input field-number" data-field="daily" inputmode="numeric" min="1" max="${PACK_MAX}" aria-label="How many of each daily item" value="${list?.daily && list.daily !== days ? list.daily : days}"><span class="field-word">of each</span></div>` : ''}`;
-      };
-      body.addEventListener('click', e => {
-        const b = e.target.closest('[data-daily-pick]'); if (!b) return;
-        if (b.dataset.dailyPick === 'other') { other = true; draw(); return; }
-        if (save(b.dataset.dailyPick === 'days' ? days : 1)) dialog.close();
-      });
-      draw();
+      body.innerHTML = `<p class="cover-text">This trip is ${days === 1 ? '1 day' : `${days} days`}. How many of each daily item?</p>
+        <p class="field-hint">${escapeHtml(shown)}</p>${perRowHtml('daily', raw, perDay, 'How many of each daily item')}
+        <p class="field-hint" data-daily-hint>${hint()}</p>`;
+      const box = body.querySelector('[data-field=daily]'), sync = () => { raw = box.value; body.querySelector('[data-daily-hint]').textContent = hint(); };
+      box.addEventListener('input', sync);
+      body.addEventListener('change', e => { const per = e.target.closest('[data-per]'); if (per) { perDay = per.dataset.per === 'true'; sync(); } });
     },
     onSave: () => {
-      const box = dialog.panel.querySelector('[data-field=daily]');
-      if (!box) return save(days);
-      const n = Number(box.value.trim());
-      if (!Number.isInteger(n) || n < 1 || n > PACK_MAX) throw Error(`Pick a number from 1 to ${PACK_MAX}.`);
-      return save(n);
+      const n = Number(raw.trim()), total = perDay ? n * mult : n;
+      if (!Number.isInteger(n) || n < 1 || total > PACK_MAX) throw Error(`Pick a number from 1 to ${perDay ? Math.floor(PACK_MAX / mult) : PACK_MAX}${perDay ? ' a day' : ''}.`);
+      return save(total);
     }
   });
   return dialog;
@@ -1406,10 +1405,10 @@ function openPackDailyDialog(eventId, start, after = null) {
 
 // 'Edit sections' (her ask 2026-12-21 7:12 PM, like Edit groups / Meal Groups' pencil): every section as a line with
 // its count, a tap opens Edit section (rename, delete), + at the top right adds one. Opened by the pencil on Organize.
-function openPackSectionsList(after = null) {
+function openPackSectionsList(after = null, pick = null) {   // pick: starts picking several items on Organize (S100)
   let host = null;
   const draw = () => { if (!host) return; const order = new Set(packSections(appData).map(x => x.id));
-    host.innerHTML = '<p class="field-hint">Tap on a section to rename or delete it.</p><div class="group-pick-list">' + packSections(appData).map(sec => `<button type="button" class="group-pick-row" data-section-row="${sec.id}">${escapeHtml(`${sec.name} (${appData.packItems.filter(i => i.sectionId === sec.id).length})`)}</button>`).join('') + '</div>'; };
+    host.innerHTML = (pick ? `<div class="prep-lines org-pick-line"><button type="button" class="prep-line" data-pick-several>${icon('selectAll')}<span>Pick several items to edit</span></button></div>` : '') + '<p class="field-hint">Tap on a section to rename or delete it.</p><div class="group-pick-list">' + packSections(appData).map(sec => `<button type="button" class="group-pick-row" data-section-row="${sec.id}">${escapeHtml(`${sec.name} (${appData.packItems.filter(i => i.sectionId === sec.id).length})`)}</button>`).join('') + '</div>'; };
   const redraw = () => { draw(); after?.(); };
   const dialog = openFormDialog({
     title: 'Edit sections', noSave: true, refresh: draw,
@@ -1418,7 +1417,8 @@ function openPackSectionsList(after = null) {
       body.closest('.form-dialog-panel').append(add);
       body.closest('.form-dialog-panel').addEventListener('click', e => {
         const row = e.target.closest('[data-section-row]');
-        if (row) openPackSectionDialog(packSections(appData).find(x => x.id === row.dataset.sectionRow), redraw);
+        if (e.target.closest('[data-pick-several]')) { dialog.close(); pick(); }
+        else if (row) openPackSectionDialog(packSections(appData).find(x => x.id === row.dataset.sectionRow), redraw);
         else if (e.target.closest('.group-pick-add')) openPackSectionDialog(null, redraw);
       });
     }
