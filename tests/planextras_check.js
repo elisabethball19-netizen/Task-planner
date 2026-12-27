@@ -100,6 +100,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       const spots = s => new Set([...all].map(b => at(s, b)).filter(x => x !== null)); return spots('.coming-dot').size === 1 && spots('.coming-marks svg').size === 1; }), `${T}: the dot and the calendar keep their own spots, alone or together`);
     await p.screenshot({ path: `${shots}/${T}-coming-grid-360.png` });
     await p.evaluate(() => scrollTo(0, 1e6)); const top0 = await at(); await sq.nth(2).evaluate(b => b.click()); await p.waitForTimeout(60); ok(await at() === top0, `${T}: the squares don't move when a shorter day opens (${top0}, ${await at()})`);
+    // S131: the open day's heading bar has its square's colour, on every day
+    const bars = await p.evaluate(() => [...document.querySelectorAll('.coming-square')].map(b => b.dataset.date).map(date => { if (comingDay !== date) openComingDay(date); const c = s => getComputedStyle(document.querySelector(s)).backgroundColor; return [c(`.coming-square[data-date="${date}"]`), c('.coming-day .days-head')]; }));
+    ok(bars.length === 6 && bars.every(([a, b]) => a === b) && new Set(bars.map(x => x[1])).size === 6, `${T}: the open day's bar has its square's colour (${bars.map(x => x[1]).join(' ')})`);
+    await sq.nth(5).click(); await sq.nth(2).click();
     await sq.nth(2).click(); ok(await shownDay() === '' && await p.locator('.coming-square[aria-expanded=true]').count() === 0, `${T}: tapping the open one closes it`);
     await p.click('#undo'); await sq.nth(0).click(); ok(await shownDay() === 'Tomorrow', `${T}: and opens again`);
     // The heading matches the page's title; the + stays in its corner, and scrolling down always gets the squares clear of it

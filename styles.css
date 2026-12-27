@@ -942,7 +942,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .coming-spot-plan{width:15px}
 .coming-marks svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .coming-dot{width:6px;height:6px;border-radius:50%;background:#2f3a48}
-.days-name-note{display:block;margin-top:2px;font-size:calc(12px * var(--text-factor,1));font-weight:400;color:#777}
+.days-name-note{display:block;margin-top:2px;font-size:calc(12px * var(--text-factor,1));font-weight:400;color:#4a5563}   /* on the day's colour (S131) */
 /* 'Spread these out' sits by the Planned tasks heading; the How often suggestion uses the running-low question's look. */
 .days-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
 .days-group-head .days-group-label{padding-top:0}

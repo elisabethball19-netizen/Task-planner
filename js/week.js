@@ -266,7 +266,7 @@ function renderToday(main) {
   const shown = days.find(x => x.date === comingDay);
   if (shown) {
     const { date } = shown, day = daysBetween(appData.week.weekStart, date);
-    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}"><div class="days-head"><div class="days-name">${escapeHtml(date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${nextWeek(date) ? '<span class="days-name-note">Next week (not planned yet)</span>' : ''}</div></div>${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
+    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}"><div class="days-head day-chip-${weekdayOf(date)}"><div class="days-name">${escapeHtml(date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${nextWeek(date) ? '<span class="days-name-note">Next week (not planned yet)</span>' : ''}</div></div>${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
   }
   html += '</div>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
