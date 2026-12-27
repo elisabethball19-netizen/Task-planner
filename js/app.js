@@ -186,7 +186,7 @@ function renderView() {
   main.dataset.view = view.id;
   // Items ticked on Organize stay ticked there, but only that page swaps the bottom menu for their bar.
   if (!main.querySelector('.trip-sel-bar')) document.body.classList.remove('trip-selecting');
-  if (!main.querySelector('.org-card,[data-trip-addq]') && typeof syncTypeBar === 'function') syncTypeBar(null);
+  if (!main.querySelector('[data-trip-addq]') && typeof syncTypeBar === 'function') syncTypeBar(null);
   renderSelectionBar();   // the All tasks selection bar shows only on that tab
   if (typeof renderTimerBar === 'function') renderTimerBar();   // O7: the running timer's bar, on every page
 }

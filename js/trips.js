@@ -1,12 +1,12 @@
 /* Packing pages (O19, redesigned 2026-12-21 2:44-3:31 PM, her design in thread 'Plan shared calendar and trips home':
    work like Meal Rotation's shopping). The suitcase opens Pack for the next trip; while packing, the bottom bar is
-   Pack / Organize / Prep / Notes and the suitcase becomes a house back to tasks. Pack = ticking (like the Shopping
+   Pack / Organize / Trip prep / Notes and the suitcase becomes a house back to tasks. Pack = ticking (like the Shopping
    list); Organize = what's on this trip (like Edit groceries: a switch means on this trip, the master list button keeps
    a change for the trip's kind); Prep = the trip's jobs (switches, ticked on Today); Notes = the kind's notes.
    Trip details (dates, kind, weather, who's going, Start from another trip) live in the trip's window in Plan ahead
    (tripFiltersHtml below, inside openEventDialog in js/calendar.js). One view 'trip' (js/app.js) with viewParams
    { eventId, start, tab }; each tab is a history step. The data and windows are the packing ones (js/packing.js). */
-const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['organize', 'Organize', 'listCheck'], ['prep', 'Prep', 'tickBox'], ['notes', 'Notes', 'note']];
+const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['organize', 'Organize', 'listCheck'], ['prep', 'Trip prep', 'tickBox'], ['notes', 'Notes', 'note']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
 const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
 
@@ -69,7 +69,7 @@ function renderTripPage(main) {
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
 function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() }); }
 // Her mockups 2026-12-21: no back chevron while packing (the bottom bar and the house replace it).
-const tripTitle = (text, tools = '', sub = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}</p>` : ''}`;
+const tripTitle = (text, tools = '', sub = '', extra = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}${extra}</p>` : ''}`;
 
 /* Pack (doing): the trip's name, whose bag, then the list in folding sections. Her marked-up screenshot 2026-12-21
    3:15 PM: no dates line and no Switch to box (other trips open from their suitcase in Plan ahead). A tap anywhere on a
@@ -327,13 +327,13 @@ function renderTripOrganize(main, { event, start }) {
   const eyeText = hideOn ? 'Show items on this trip' : 'Hide items on this trip';
   const tools = `${filterButton(filt, 'data-trip-action="org-filter"', 'Filter items')}${ctx.ticks ? '' : `<button type="button" class="iconbtn" data-trip-action="org-hide" aria-pressed="${hideOn}" title="${eyeText}" aria-label="${eyeText}">${icon(hideOn ? 'hide' : 'show')}</button>`}${ctx.ticks ? `<button type="button" class="iconbtn" data-trip-action="org-select" title="Done editing" aria-label="Done editing">${icon('close')}</button>`
     : `<button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit" aria-label="Edit sections or several items">${icon('edit')}</button>`}`;
-  let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '));
+  // Daily items sits on the line under the title (her marked picture 2026-12-27 11:59 AM), the amount underlined (her note 2026-12-23).
+  const dailyLink = daily.length ? ` · <button type="button" class="trip-daily" data-trip-action="daily">Daily items: <span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button>` : '';
+  let html = tripTitle('Organize', tools, [event.name, type?.name].filter(Boolean).join(' · '), dailyLink);
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
   html += ctx.ticks ? `<p class="field-hint org-pick-hint" role="status">${tripScreen.setOpen.size ? 'Pick items to edit. Tap the X at the top when you’re done.' : 'Open a section and pick items to edit. Tap the X at the top when you’re done.'}</p>` : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
   const sq = packNameKey(tripScreen.search), hit = r => !sq || packNameKey(r.name).includes(sq), fRows = rows.filter(hit);
-  // One line, the amount underlined (her note 2026-12-23 8:49 AM).
-  if (daily.length) html += `<div class="trip-set-rows"><button type="button" class="trip-set-row trip-set-inline" data-trip-action="daily"><span>Daily items</span><span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button></div>`;
   html += `
     ${filt ? `<p class="field-hint org-filter-line">${(n => filterLineHtml(`Showing ${n === 1 ? '1 item' : `${n} items`}: ${orgFilterText()}.`, 'data-trip-action="org-filter-edit"', 'data-trip-action="org-clear"'))(orgFilterCount(event, start))}</p>` : ''}
     ${tripScreen.packNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.packNote)}</p>` : ''}`;
@@ -426,7 +426,7 @@ function orgKeep(t, id) {
 function renderTripPrep(main, { event, start }) {
   const preps = eventPrepAll(appData, event).map(x => ({ ...x, days: Math.max(0, Number(x.prep.daysBefore) || 0) })).map(x => ({ ...x, date: addDays(start, -x.days), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.prep.name.localeCompare(b.prep.name));
-  let html = tripTitle(`Prep for ${event.name}`);   // her note 2026-12-22 3:29 PM: one heading, no line under it
+  let html = tripTitle(`Trip prep for ${event.name}`);   // her note 2026-12-22 3:29 PM: one heading, no line under it
   html += `<p class="field-hint" data-prep-tip>A switch puts a job on your to-do list before this trip or takes it off. You tick it off there.</p>
     ${tripScreen.masterNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.masterNote)}</p>` : ''}`;
   if (!preps.length) html += '<p class="cal-none">No jobs yet. Tap + to add one.</p>';

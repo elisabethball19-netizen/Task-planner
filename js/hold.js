@@ -54,6 +54,7 @@ const HOLD_ITEMS = [
   ['.pocket-item[data-task-id]', row => holdTask(row.dataset.taskId)],
   ['.timer-bar', () => appData.timer ? holdTask(appData.timer.taskId) : null],
   ['.form-dialog .switch-option', holdSwitch],
+  ['.trip-daily', row => () => row.click()],
   ['.trip-title-row,.trip-dates', holdTrip],
   ['.org-item', holdOrganize],
   ['.org-card[data-org-card]>.group-header', row => holdSection(row.parentElement.dataset.orgCard)],

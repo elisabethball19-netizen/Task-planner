@@ -337,7 +337,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
 
     // Prep: switches; a flipped one gets the master list button
     await p.click('#bottomNav [data-trip-nav=prep]'); await p.waitForTimeout(150);
-    ok((await p.locator('.view-page-title').innerText()) .startsWith('Prep for ') && await p.locator('[data-trip-prep-on]').count() > 0 && await p.locator('.done-check').count() === 0, `${tag}: Prep has switches, no tick boxes`);
+    ok((await p.locator('.view-page-title').innerText()) .startsWith('Trip prep for ') && await p.locator('[data-trip-prep-on]').count() > 0 && await p.locator('.done-check').count() === 0, `${tag}: Prep has switches, no tick boxes`);
     const first = p.locator('[data-trip-prep-on] >> nth=0'), id = await first.getAttribute('data-trip-prep-on');
     await first.click(); await p.waitForTimeout(100);
     ok(await p.locator('.org-card[data-prep-card]').count() >= 1 && await p.locator('.org-card.open[data-prep-card]').count() === 1 && await p.locator('.org-card.open .trip-sec-all').count() === ((await p.locator('.org-card.open [data-trip-prep-on]').count()) > 1 ? 1 : 0), `${tag}: Prep looks like Organize: a card per when, one open, an all on / off switch only over two or more jobs`);
