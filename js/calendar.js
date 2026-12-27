@@ -247,6 +247,9 @@ function easeBusyDays(data, today) {
   days.forEach(d => { const b = busyMinutesOn(data, dateOf(d)); load[d] = b === Infinity ? 1e9 : b; });
   const own = e => !taskHelper(data, entryTask(data, e));   // someone else's tasks take none of her time and stay put
   live.filter(own).forEach(e => { load[e.day] += entryMinutes(data, e); });
+  // O24: with her own day times, a day only takes what it has time for (tasks that must leave go to the one with the most left).
+  const times = !!ownTimes(data), limit = days.reduce((a, d) => { a[d] = times ? dayLimit(data, dateOf(d), week.nudge) : 0; return a; }, Array(7).fill(0));
+  const full = d => load[d] - limit[d];
   // S135: the only turn this week of a 'Must get done' task isn't left out for a trip; it looks for another day instead.
   const onlyTurn = e => mustDo(entryTask(data, e)) && !week.entries.some(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && !keptOff(data, entryTask(data, e), dateOf(x.day)));
   let moved = 0;
@@ -263,11 +266,11 @@ function easeBusyDays(data, today) {
       const m = entryMinutes(data, e), leave = keptOff(data, entryTask(data, e), dateOf(d)), bunch = togetherKey(data, entryTask(data, e));
       let best = null;
       const free = mustDo(entryTask(data, e)) && !days.some(t => t !== d && dayFits(data, entryTask(data, e), dateOf(t)));   // only days off are left
-      for (const t of days) if (t !== d && (free || dayWeight(data, dateOf(t))) && !keptOff(data, entryTask(data, e), dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && (best === null || load[t] < load[best])) best = t;
+      for (const t of days) if (t !== d && (free || dayWeight(data, dateOf(t))) && !keptOff(data, entryTask(data, e), dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && (best === null || full(t) < full(best))) best = t;
       if (best === null && leave && !e.late) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); continue; }
       const mate = went.get(bunch);
-      if (mate !== undefined && dayFits(data, entryTask(data, e), dateOf(mate)) && (leave || load[mate] + m < load[d]) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === mate)) best = mate;
-      if (best === null || (!leave && load[best] + m >= load[d])) continue;
+      if (mate !== undefined && dayFits(data, entryTask(data, e), dateOf(mate)) && (leave || (full(mate) + m < full(d) && !(times && full(mate) + m > 0))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === mate)) best = mate;
+      if (best === null || (!leave && (full(best) + m >= full(d) || (times && full(best) + m > 0)))) continue;
       if (bunch && mate === undefined) went.set(bunch, best);
       load[d] -= m; load[best] += m; moveEntry(data, e.id, best, today); moved++;
     }
