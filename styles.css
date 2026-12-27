@@ -51,7 +51,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
 /* Bottom navigation (Meal Rotation #mealBottomNav) */
 #bottomNav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:760px;display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #ddd;z-index:1000}
-#bottomNav .nav-btn{flex:1;min-width:0;height:58px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;font-size:calc(12px * var(--text-factor,1));line-height:1.2;border:0;background:transparent;padding:3px;color:var(--nav-text)}
+#bottomNav .nav-btn{flex:1;min-width:0;height:58px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;font-size:calc(12px * var(--text-factor,1));line-height:1.2;border:0;background:transparent;padding:3px 0;color:var(--nav-text)}
 #bottomNav .nav-btn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #bottomNav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-sizing:content-box;padding:4px 18px;border-radius:999px;transition:background .15s}
 #bottomNav .nav-btn.current-view{color:var(--nav-current);font-weight:700}
@@ -152,10 +152,10 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .form-dialog-error{margin:0;color:#a33;font-size:calc(13px * var(--text-factor,1))}
 .form-dialog-error:empty{display:none}
 .form-dialog-actions{flex-shrink:0;display:flex;align-items:center;justify-content:space-evenly;gap:16px;padding-top:8px;border-top:1px solid #e3e5e8}
-.form-dialog.keyboard-bar-on .form-dialog-actions{display:none}
+:is(.form-dialog,.trip-pop).keyboard-bar-on .form-dialog-actions{display:none}
 /* The window meets the bar like Meal Rotation's Edit recipe page: square bottom, no white strip, the fields scroll right up to the bar */
-.form-dialog.keyboard-bar-on .form-dialog-panel{border-radius:16px 16px 0 0;padding-bottom:0}
-.form-dialog.keyboard-bar-on .form-dialog-error:empty{display:none}
+:is(.form-dialog,.trip-pop).keyboard-bar-on .form-dialog-panel{border-radius:16px 16px 0 0;padding-bottom:0}
+:is(.form-dialog,.trip-pop).keyboard-bar-on .form-dialog-error:empty{display:none}
 /* Keyboard bar: copied from Meal Rotation v882 (.meal-editor-keyboard-bar, D17), her ask 2026-12-20 */
 .keyboard-bar{position:fixed;left:0;right:0;height:40px;box-sizing:border-box;z-index:13010;display:flex;align-items:center;justify-content:center;gap:56px;background:#f7f7f7;border-top:1px solid #ddd}
 .keyboard-bar[hidden],.keyboard-bar button[hidden]{display:none!important}
@@ -402,8 +402,8 @@ input.preference-switch:checked::after{left:17px}
 .daily-card-head+.daily-card-row{border-top:0}
 /* Text size (her ask 2026-12-19: Meal Rotation's Settings > Display > General > Text Size, factors copied from its
    styles.css: Large 1.13, Extra Large 1.27). Screens, dialogs and settings grow; the top bar and bottom nav stay as they are. */
-body[data-text-size=large] :is(#view,.form-dialog,.settings-panel,.undo-toast,.app-message-overlay){--text-factor:1.13}
-body[data-text-size=extra] :is(#view,.form-dialog,.settings-panel,.undo-toast,.app-message-overlay){--text-factor:1.27}
+body[data-text-size=large] :is(#view,.form-dialog,.trip-pop,.settings-panel,.undo-toast,.app-message-overlay){--text-factor:1.13}
+body[data-text-size=extra] :is(#view,.form-dialog,.trip-pop,.settings-panel,.undo-toast,.app-message-overlay){--text-factor:1.27}
 /* Show labels on task actions off: icons only, in one row (like Meal Rotation's icons-only actions) */
 body.icons-only .task-action>span{display:none}
 body.icons-only .task-actions{grid-template-columns:repeat(auto-fill,44px);gap:0 12px}
@@ -623,8 +623,6 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 .type-bar .iconbtn{flex:none;width:40px;height:40px}
 .type-bar.small{padding:0 4px;border-radius:999px}
 .type-bar.small .type-bar-open{font-size:calc(14px * var(--text-factor,1))}
-body.has-type-bar #view{padding-bottom:140px}
-body.has-timer.has-type-bar #view{padding-bottom:200px}
 body.has-timer .type-bar{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
 body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-bar{display:none}
 @keyframes type-bar-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -674,12 +672,12 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .pack-fold-head .pack-section-edit svg{width:20px;height:20px}   /* the rename pencil, a little smaller than the +, as in Meal Rotation */
 /* A window over another with the keyboard up (her S38 phone check 2026-12-20): it sits on the keyboard bar, not in the
    middle with the window below showing through, and its last field keeps a little room above the bar */
-.form-dialog.keyboard-bar-on{align-items:flex-end}
-.form-dialog.keyboard-under .form-dialog-actions{visibility:hidden}
-.form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:14px}  /* v85: small windows now show whole above the keyboard (no bar); a tall one scrolls to here */
-.form-dialog.keyboard-bar-on{align-items:flex-end}
-.form-dialog.keyboard-bar-on .form-dialog-body{padding-bottom:56px}  /* v83-v84: room above the bar, her notes 2026-12-20 2:50 and 4:01 PM */
-.form-dialog.keyboard-bar-on :is(input,textarea){scroll-margin-bottom:80px}  /* v177, v179: the tapped box stops well above the bar, not against it (her notes on Notes 2026-12-23 and 24) */
+:is(.form-dialog,.trip-pop).keyboard-bar-on{align-items:flex-end}
+:is(.form-dialog,.trip-pop).keyboard-under .form-dialog-actions{visibility:hidden}
+:is(.form-dialog,.trip-pop).keyboard-bar-on .form-dialog-body{padding-bottom:14px}  /* v85: small windows now show whole above the keyboard (no bar); a tall one scrolls to here */
+:is(.form-dialog,.trip-pop).keyboard-bar-on{align-items:flex-end}
+:is(.form-dialog,.trip-pop).keyboard-bar-on .form-dialog-body{padding-bottom:56px}  /* v83-v84: room above the bar, her notes 2026-12-20 2:50 and 4:01 PM */
+:is(.form-dialog,.trip-pop).keyboard-bar-on :is(input,textarea){scroll-margin-bottom:80px}  /* v177, v179: the tapped box stops well above the bar, not against it (her notes on Notes 2026-12-23 and 24) */
 /* One trip window (v87): the dates, then Edit trip as a worded button (v91); Before you leave tasks tick like packing rows. */
 .pack-trip-dates{margin:0;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}
 .pack-edit-trip{margin-top:2px}
@@ -703,7 +701,31 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .trip-summary-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .trip-summary-row .trip-summary{min-width:0;overflow-wrap:anywhere}
 .trip-summary-row .text-link{flex:none;align-self:center;padding:4px 0 4px 12px}
-.page-title-row .iconbtn.trip-back{width:36px;margin-left:-10px}
+/* The trip's name opens the list of trips (S108) */
+.trip-pick{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:40px;margin:0;padding:0 6px 0 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.trip-pick span{min-width:0;overflow-wrap:anywhere}
+.trip-pick svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.trip-title-row+.trip-dates{margin-bottom:4px}
+.trip-notes-for{margin:0 0 10px;font-size:calc(14px * var(--text-factor,1));color:#56626c;overflow-wrap:anywhere}
+.trip-list{border-top:1px solid #e8ebee}
+.trip-list-row{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:52px;padding:9px 2px;border:0;border-bottom:1px solid #e8ebee;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.trip-list-row>span:last-child{min-width:0;overflow-wrap:anywhere}
+.trip-list-row strong{display:block;font-weight:500;font-size:calc(16px * var(--text-factor,1));line-height:1.3}
+.trip-list-row small{display:block;margin-top:1px;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary);line-height:1.35}
+.trip-list-dot{flex:none;width:18px;height:18px;margin-top:2px;border:1.5px solid #767676;border-radius:50%;box-sizing:border-box}
+.trip-list-row[aria-current] .trip-list-dot{border-color:#327453;background:radial-gradient(#327453 0 5px,transparent 5.6px)}
+#view .trip-list-dot{display:none}
+/* Master list as a tall pop-up over Pack (S109): the app's window, as tall as the screen allows; the + and the type bar sit in it, above its X row */
+.trip-pop{position:fixed;inset:0;z-index:12900;display:flex;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 10px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.533)}
+.trip-pop .form-dialog-panel{max-width:600px;max-height:none;height:100%;gap:0;padding:0 14px 8px;box-sizing:border-box;overflow:hidden}
+.trip-pop-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -10px;padding:0 10px 76px}
+.trip-pop .trip-title-row{position:sticky;top:0;z-index:4;margin:0 0 2px;padding-top:8px;background:#fff}
+.trip-pop .form-dialog-actions{margin:0 -14px}
+body.trip-pop-open{overflow:hidden}
+body.trip-pop-open .quick-add-fab,body.trip-pop-open.has-timer .quick-add-fab{z-index:12910;right:max(24px,calc((100vw - 600px)/2 + 14px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body.trip-pop-open .type-bar,body.trip-pop-open.has-timer .type-bar{z-index:12910;left:max(20px,calc((100vw - 600px)/2 + 10px));bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:calc(min(100vw,620px) - 98px)}
+body.trip-pop-open .trip-sel-bar{bottom:calc(80px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 32px)}
+body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .trip-summary{margin:4px 0 2px;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
 .trip-rows{padding:0 0 4px 8px}
 .trip-row{cursor:pointer;gap:12px}   /* room between the box and the name, so a hold lands on one of them (S105) */
@@ -805,8 +827,6 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .trip-sel-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;margin:0;max-width:calc(100% - 16px);flex-wrap:nowrap}
 .trip-sel-bar{gap:4px;padding:6px 10px}
 .trip-sel-bar .sel-action{padding:4px 8px}   /* her note 2026-12-21 7:23 PM: the bar was cramped ('Not this kind' is now 'Remove') */
-body.trip-selecting #bottomNav{display:none}
-body.trip-selecting #view{padding-bottom:96px}
 body:has(.form-dialog) .trip-sel-bar{visibility:hidden;pointer-events:none}
 .org-sub-name{min-width:0;flex:1;line-height:1.3}
 .org-sub .section-count{flex:none}
@@ -854,8 +874,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .when-clear svg{width:20px;height:20px}   /* matches Meal Rotation v925 remove-side x (.inline-side-trash: 20px) in the calendar icon's dark grey #555 (her asks 2026-12-23) */   /* Quick add date box: x = No date (her yes 2026-12-22), sized like .part-row x */
 
 /* A closable tip on a page sits in Meal Rotation's soft green tip box (.onboarding-hint); inside a window it stays plain in both apps. */
-#view>.tip-line{margin:4px 0 10px;padding:11px 44px 11px 12px;border:1px solid #e4ece8;border-radius:11px;background:#f6faf8;color:#5c6875;line-height:1.45}
-#view>.tip-line>.tip-x{top:0;right:3px;width:40px;height:40px;color:#687687}
+:is(#view,.trip-pop-body)>.tip-line{margin:4px 0 10px;padding:11px 44px 11px 12px;border:1px solid #e4ece8;border-radius:11px;background:#f6faf8;color:#5c6875;line-height:1.45}
+:is(#view,.trip-pop-body)>.tip-line>.tip-x{top:0;right:3px;width:40px;height:40px;color:#687687}
 
 /* Press highlight, copied from Meal Rotation (v869-v870, D15): the phone's own tap highlight is off, so whatever is tapped gets a
    rounded green press shade; anything tappable without its own radius gets 8px (:where = any set radius or shadow wins). */

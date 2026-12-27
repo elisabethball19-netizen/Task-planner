@@ -85,7 +85,7 @@ const handoff = { app: 'meal-rotation', version: 1, writtenAt: '2026-12-16T15:00
       d.events.push(touch({ id: 'tPrint', kind: 'trip', name: 'Lakeside', date: start, endDate: addDays(start, 2), repeat: 'none', done: {}, extraPrep: [], packing: { [start]: { typeId: null, items: list, autoPack: false } } })); });
       openTripPage('tPrint'); document.querySelector('.undo-toast')?.remove(); });
     await p.waitForTimeout(200); const packBefore = await p.evaluate(() => JSON.stringify(appData)), printer = p.locator('[data-trip-action=print]');
-    const spots = await p.evaluate(() => [...document.querySelectorAll('.trip-title-row button svg')].map(x => { const b = x.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, b.width]; }));
+    const spots = await p.evaluate(() => [...document.querySelectorAll('.trip-title-row .iconbtn svg')].map(x => { const b = x.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, b.width]; }));
     ok(spots.length === 2 && spots[0][1] === spots[1][1] && spots[1][0] - spots[0][0] === 46 && spots[1][0] < width, `${tag} the packing printer sits level with the filter`);
     const askPack = async (bag, left = true) => { await printer.tap(); await p.locator(`input[name=printBag][value="${bag}"]`).check(); await p.locator('[data-print=left]').setChecked(left); await go.tap(); await p.waitForTimeout(400); return text(); };
     await printer.tap(); await p.screenshot({ path: `${shots}/${file}-${width}-pack-window.png` }); await p.goBack(); await p.waitForTimeout(150); ok(await panel.count() === 0 && await p.locator('#printWeek').count() === 0 && await p.evaluate(() => currentView) === 'trip', `${tag} Back closes the packing window and prints nothing`);

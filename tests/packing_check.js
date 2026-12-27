@@ -461,7 +461,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await p.screenshot({ path: `${shots}/${T}-o6-everyone-360.png` });
     // The suitcase in the top bar opens Packing: the master list, then the trips coming up (v77)
     while (await p.locator('.form-dialog').count()) { await p.goBack(); await p.waitForTimeout(60); }
-    await p.click('#packing'); await p.waitForTimeout(100);
+    await p.evaluate(() => openPacking()); await p.waitForTimeout(100);
     ok(await p.evaluate(() => currentView + ':' + (viewParams.tab || '')) === 'trip:pack', `${T}: the top-bar suitcase opens Pack for the next trip (O19)`);
     await p.goBack(); await p.waitForTimeout(80);
     await p.evaluate(() => openPackingHub()); await p.waitForTimeout(100);

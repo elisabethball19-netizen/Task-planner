@@ -1,19 +1,20 @@
 /* Packing pages (O19, redesigned 2026-12-21 2:44-3:31 PM, her design in thread 'Plan shared calendar and trips home':
-   work like Meal Rotation's shopping). The suitcase opens Pack for the next trip; while packing, the bottom bar is
-   Pack / Trip prep / Notes and the suitcase becomes a house back to tasks. Pack = ticking (like the Shopping
-   list); Master list (tab 'organize', opened by the link on Pack's packed line, S103) = what's on this trip (like Edit groceries: a switch means on this trip, the master list button keeps
+   work like Meal Rotation's shopping). Since S108 (her ask 2026-12-27 12:38 PM) packing is a fifth button in the bottom
+   bar, Pack, while a trip is near (packTabTrip below; Settings > Display > Packing says how near), and the suitcase at the top
+   shows or hides it. Pack / Trip prep / Notes are tabs at the top of the page; the trip's name opens the list of trips. Pack = ticking (like the Shopping
+   list); Master list (tab 'organize', a tall pop-up over Pack, opened by the link on Pack's packed line, S109) = what's on this trip (like Edit groceries: a switch means on this trip, the master list button keeps
    a change for the trip's kind); Prep = the trip's jobs (switches, ticked on Today); Notes = the kind's notes.
    Trip details (dates, kind, weather, who's going, Start from another trip) live in the trip's window in Plan ahead
    (tripFiltersHtml below, inside openEventDialog in js/calendar.js). One view 'trip' (js/app.js) with viewParams
-   { eventId, start, tab }; each tab is a history step. The data and windows are the packing ones (js/packing.js). */
-const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['prep', 'Trip prep', 'tickBox'], ['notes', 'Notes', 'note']];
+   { eventId, start, tab }; the tabs share one history step and the pop-up is a step of its own, so Back closes it first. The data and windows are the packing ones (js/packing.js). */
+const TRIP_TABS = [['pack', 'Pack'], ['prep', 'Trip prep'], ['notes', 'Notes']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set(), packSpot: null };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() };
 
 /* S85 (her ask 2026-12-27): the one section open on Pack or Organize, so an item added from there starts in it. A section
    id, null for Other, undefined when none is open (or a search shows several). */
 function tripOpenSection() {
-  const open = [...document.querySelectorAll('#view[data-view=trip] .org-card.open[data-org-card], #view[data-view=trip] .pack-fold-toggle[data-trip-fold][aria-expanded=true]')];
+  const open = [...document.querySelectorAll(tripPop() ? '#tripPop .org-card.open[data-org-card]' : '#view[data-view=trip] .pack-fold-toggle[data-trip-fold][aria-expanded=true]')];
   const key = open.length === 1 ? open[0].dataset.orgCard || open[0].dataset.tripFold : '';
   return key === 'other' ? null : packSections(appData).some(s => s.id === key) ? key : undefined;
 }
@@ -45,33 +46,138 @@ function tripProgressText(data, event, start) {
   return [all ? (packed >= all ? 'All packed' : packed ? `Packed ${packed} of ${all}` : 'Not packed yet') : 'Nothing to pack yet', jobs.length ? `${done} of ${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'} done` : ''].filter(Boolean).join(' · ');
 }
 
-// Opening the pages: each is a history step (Back returns), with the trip in the history state.
+/* The Pack button in the bottom bar (S108, her ask and answers 2026-12-27 12:38 and 12:59 PM). It shows from the time picked
+   in Settings until PACK_TAB_AFTER days after a trip, so there is time to write notes. The suitcase at the top shows and hides
+   it (S110, her ask 2:18 PM): tapped without the button it brings it in early and opens Pack; tapped with it (a slash through
+   the icon) it puts it away for the trips it shows for now, until the suitcase is tapped again. PACK_TAB_KEY keeps both:
+   { brought, hidden: [] }, each { eventId, start } (screen state: no Undo step, not in a backup). */
+const PACK_TAB_KEY = 'ui:packTabTrip', PACK_TAB_AFTER = 3;
+const PACK_TAB_LEADS = [['added', 'As soon as I add a trip'], ['2m', '2 months before a trip'], ['1m', '1 month before'], ['2w', '2 weeks before'], ['1w', '1 week before']];
+function packTabFrom(start, lead) {
+  return lead === 'added' ? '' : lead.endsWith('w') ? addDays(start, -7 * parseInt(lead, 10)) : addMonthsClamped(start, -parseInt(lead, 10));
+}
+function packTabState() { const v = appStorage.read(PACK_TAB_KEY, null); return { brought: v?.brought || null, hidden: Array.isArray(v?.hidden) ? v.hidden : [] }; }
+// Every trip that puts the Pack button there: under way or coming up (soonest first), then just over.
+function packTabTrips(data, today = todayString(), lead = displaySetting('packTabLead'), state = packTabState()) {
+  return [...packHubTrips(data, today).filter(x => packTabFrom(x.start, lead) <= today || packTabIs(x, state.brought)),
+    ...pastTrips(data, today).filter(x => addDays(tripEndOf(x.event, x.start), PACK_TAB_AFTER) >= today)].filter(x => !state.hidden.some(h => packTabIs(x, h)));
+}
+// The trip the Pack button opens, or null while there is no button.
+function packTabTrip(data, today = todayString()) { return packTabTrips(data, today)[0] || null; }
+// A one-time trip stays the same one when its dates change; a trip that repeats is a new one each time.
+function packTabIs(x, kept) { return !!kept && x.event.id === kept.eventId && (repeatOf(x.event) === 'none' || x.start === kept.start); }
+// The suitcase in the top bar.
+function packSuitcase() {
+  if (packTabTrip(appData)) return { icon: 'suitcaseOff', label: 'Hide the Pack tab' };
+  return { icon: 'suitcase', label: packHubTrips(appData).length || packTabTrips(appData, todayString(), undefined, { brought: null, hidden: [] }).length ? 'Show the Pack tab' : 'Packing' };
+}
+function tapSuitcase() {
+  const shown = packTabTrips(appData), state = packTabState();
+  if (!shown.length) {
+    appStorage.write(PACK_TAB_KEY, { ...state, hidden: [] });
+    const t = currentView === 'trip' && viewTrip();   // already on a trip that isn't over: it stays open, the button comes in
+    if (t && tripEndOf(t.event, t.start) >= todayString()) openTripPage(t.event.id, t.start, { replace: true, tab: tripTab() }); else openPacking();
+    renderNav(); return;
+  }
+  const gone = shown.map(x => ({ eventId: x.event.id, start: x.start }));
+  appStorage.write(PACK_TAB_KEY, { brought: null, hidden: [...state.hidden.filter(h => tripOf(h.eventId) && !gone.some(g => g.eventId === h.eventId && g.start === h.start)), ...gone] });
+  renderNav(); if (currentView === 'trip') leaveTripPages();
+}
+// Back to the page before packing (history.state.from, set by showView), or Today.
+function leaveTripPages() {
+  const extra = history.state?.settings ? 1 : 0;
+  if (history.state?.from) history.go(-1 - extra); else { if (extra) setSettingsShown(false); showView('today', { replace: true }); }
+}
+
+// Opening the pages is a history step (Back returns), with the trip in the history state. A trip that isn't over brings the Pack button in, unless it was put away.
 function openTripPage(eventId, start = null, { replace = false, tab = 'pack' } = {}) {
   const e = eventId && tripOf(eventId);
   if (e) start = start || tripStartFor(e, todayString());
-  tripScreen.packSpot = null;
-  showView('trip', { params: e ? { eventId, start, tab } : { tab }, replace });
+  const state = packTabState();
+  if (e && tripEndOf(e, start) >= todayString() && !packTabTrip(appData) && !state.hidden.some(h => packTabIs({ event: e, start }, h))) appStorage.write(PACK_TAB_KEY, { ...state, brought: { eventId, start } });
+  showView('trip', { params: e ? { eventId, start, tab } : { tab }, replace: replace || currentView === 'trip' });   // one step for all the packing pages
 }
-// The suitcase: Pack for the trip under way or coming next (none: a note to add one in Plan ahead).
-function openPacking() { seedPackStartersIfEmpty(); const next = packHubTrips(appData)[0]; openTripPage(next?.event.id || null, next?.start || null); }
+// The Pack button, the suitcase and the home screen shortcut: the trip picked last from the trip's name while the app is open, else the button's trip, else the next one (none: add a trip, or open a past one).
+let pickedTrip = null;
+function openPacking() {
+  seedPackStartersIfEmpty();
+  const trips = packHubTrips(appData), to = trips.find(x => pickedTrip === packKey(x.event, x.start)) || packTabTrip(appData) || trips[0];
+  openTripPage(to?.event.id || null, to?.start || null);
+}
 function tripTab() { const t = viewParams?.tab; return t === 'organize' || TRIP_TABS.some(x => x[0] === t) ? t : 'pack'; }
-// The Master list page belongs to Pack, so Pack stays picked there and a tap on it goes back.
-function tripTabNav() { const tab = tripTab(), on = tab === 'organize' ? 'pack' : tab; return TRIP_TABS.map(([k, label, ic]) => `<button type="button" class="nav-btn${k === on ? ' current-view' : ''}" data-trip-nav="${k}" aria-label="${label}"${k === tab ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></button>`).join(''); }
+// The top of every packing page: the trip's name (a tap opens the list of trips), the dates of a trip that is over, then the tabs, like Tasks'.
+function tripHead({ event, start }, tools = '') {
+  const tab = tripTab() === 'organize' ? 'pack' : tripTab(), past = tripEndOf(event, start) < todayString();
+  return `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1"><button type="button" class="trip-pick" data-trip-action="trips" aria-haspopup="dialog" aria-label="${escapeHtml(`${event.name}. Other trips`)}"><span>${escapeHtml(event.name)}</span>${icon('chevronDown')}</button></h2>${tools}</div>${past ? `<p class="trip-dates">${escapeHtml(`Past trip · ${tripDatesShort(event, start)}`)}</p>` : ''}
+    <div class="library-tabs trip-tabs" role="tablist">${TRIP_TABS.map(([k, label]) => `<button type="button" class="library-tab" role="tab" data-trip-nav="${k}" aria-selected="${k === tab}">${label}</button>`).join('')}</div>`;
+}
+// Trips to open: the ones coming up, then the ones over (their lists and notes stay).
+function tripListHtml(now = '') {
+  const row = (x, sub) => { const k = packKey(x.event, x.start); return `<button type="button" class="trip-list-row" data-trip-open="${escapeHtml(`${x.event.id}|${x.start}`)}"${k === now ? ' aria-current="true"' : ''}><span class="trip-list-dot" aria-hidden="true"></span><span><strong>${escapeHtml(x.event.name)}</strong><small>${escapeHtml(sub)}</small></span></button>`; };
+  const part = (title, list, sub) => list.length ? `<div class="field">${sectionHead(title)}<div class="trip-list">${list.map(x => row(x, sub(x))).join('')}</div></div>` : '';
+  return part('Coming up', packHubTrips(appData), x => `${tripDatesShort(x.event, x.start)} · ${packedText(appData, x.event, x.start)}`)
+    + part('Past trips', pastTrips(appData), x => [tripDatesShort(x.event, x.start), tripKindName(appData, x.event, x.start)].filter(Boolean).join(' · '));
+}
+function openTripFrom(key) {
+  const [eventId, start] = key.split('|'), e = tripOf(eventId); if (!e) return;
+  pickedTrip = packKey(e, start); openTripPage(eventId, start, { replace: true, tab: tripTab() === 'organize' ? 'pack' : tripTab() });
+}
+function openTripList() {
+  const t = viewTrip();
+  const dlg = openFormDialog({
+    title: 'Trips', sheet: true, noSave: true, refresh: () => draw(),
+    build: body => {
+      body.addEventListener('click', e => {
+        const b = e.target.closest('[data-trip-open]'); if (b) { const key = b.dataset.tripOpen; leaveDialogsThen(() => openTripFrom(key)); return; }
+        if (e.target.closest('[data-trip-add]')) leaveDialogsThen(addTripHere);
+      });
+    }
+  });
+  const draw = () => { dlg.panel.innerHTML = `${tripListHtml(t && packKey(t.event, t.start))}<button type="button" class="add-part" data-trip-add>${icon('plus')}<span>Add a trip</span></button>`; };
+  draw(); return dlg;
+}
+// A new trip added from here opens on its Pack page.
+function addTripHere() {
+  const had = new Set(appData.events.map(e => e.id));
+  openEventDialog(null, todayString(), () => {
+    const made = appData.events.find(e => e.kind === 'trip' && !had.has(e.id)); if (!made) return;
+    had.add(made.id); afterDialogClosed(() => { if (tripOf(made.id)) openTripFrom(`${made.id}|${tripStartFor(made, todayString())}`); });
+  }, 'trip');
+}
 function renderTripPage(main) {
   const t = viewTrip();
-  if (!t) { main.innerHTML = tripTitle('Packing') + `<p class="empty-note">${viewParams?.eventId ? 'This trip is gone.' : 'No trips coming up.'}</p><p class="field-hint">Add a trip in Plan ahead, on This Week.</p><button type="button" class="add-part" data-trip-action="plan-ahead">${icon('week')}<span>Plan ahead</span></button>`; return; }
+  if (!t) {
+    closeTripPop();
+    main.innerHTML = tripTitle('Packing') + `<p class="empty-note">${viewParams?.eventId ? 'This trip is gone.' : 'No trips coming up.'}</p><button type="button" class="add-part" data-trip-action="add-trip">${icon('plus')}<span>Add a trip</span></button>${tripListHtml()}`; return;
+  }
   tripScreenFor(t.event, t.start);
   const tab = tripTab();
-  if (tab === 'organize') renderTripOrganize(main, t); else if (tab === 'prep') renderTripPrep(main, t); else if (tab === 'notes') renderTripNotes(main, t); else renderTrip(main);
+  if (tab === 'prep') renderTripPrep(main, t); else if (tab === 'notes') renderTripNotes(main, t); else renderTrip(main);
+  if (tab === 'organize') renderTripOrganize(openTripPop(), t); else closeTripPop();
   // The trip's length decides the daily items: asked once for this length.
   const k = `${packKey(t.event, t.start)}:${tripDays(t.event)}`;
-  if ((tab === 'pack' || tab === 'organize') && dailyAsked !== k && packAskDaily(appData, t.event, t.start)) { dailyAsked = k; setTimeout(() => openPackDailyDialog(t.event.id, t.start, renderView), 0); }
+  if ((tab === 'pack' || tab === 'organize') && tripEndOf(t.event, t.start) >= todayString() && dailyAsked !== k && packAskDaily(appData, t.event, t.start)) { dailyAsked = k; setTimeout(() => openPackDailyDialog(t.event.id, t.start, renderView), 0); }
 }
+/* Master list opens over Pack as a tall pop-up (S109, her idea 2026-12-27 12:38 PM), so she keeps her place there. It looks like
+   the app's windows (.form-dialog), but it is a page state (tab 'organize'), so Undo and every change redraw it; the edit
+   windows open on top of it. Its X, a tap beside it and the phone's Back close it. The + and the trip type bar move up over it. */
+function tripPop() { return document.getElementById('tripPop'); }
+function openTripPop() {
+  let pop = tripPop();
+  if (!pop) {
+    pop = document.createElement('div'); pop.id = 'tripPop'; pop.className = 'trip-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-label', 'Master list');
+    pop.innerHTML = `<div class="form-dialog-panel"><div class="trip-pop-body" data-view="trip"></div><div class="form-dialog-actions"><button type="button" class="iconbtn" data-dialog-act="cancel" title="Close" aria-label="Close Master list">${icon('close')}</button></div></div>`;
+    pop.addEventListener('click', e => { if (e.target === pop || e.target.closest('[data-dialog-act=cancel]')) openTripTab('pack'); else handleTripsClick(e); });
+    pop.addEventListener('input', handleTripsInput); pop.addEventListener('change', handleTripsChange);
+    document.querySelector('.undo-toast')?.remove(); document.body.append(pop); document.body.classList.add('trip-pop-open');
+  }
+  return pop.querySelector('.trip-pop-body');
+}
+function closeTripPop() { const pop = tripPop(); if (!pop) return; pop.remove(); document.body.classList.remove('trip-pop-open', 'trip-selecting'); syncTypeBar(null); }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set(), packSpot: null }); }
-// Her mockups 2026-12-21: no back chevron while packing (the bottom bar and the house replace it).
-const tripTitle = (text, tools = '', sub = '', extra = '', back = '') => `<div class="page-title-row trip-title-row">${back}<h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}${extra}</p>` : ''}`;
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set() }); }
+const tripTitle = (text, tools = '', sub = '', extra = '') => `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}${extra}</p>` : ''}`;
 
 /* Pack (doing): the trip's name, whose bag, then the list in folding sections. Her marked-up screenshot 2026-12-21
    3:15 PM: no dates line and no Switch to box (other trips open from their suitcase in Plan ahead). A tap anywhere on a
@@ -84,7 +190,7 @@ function renderTrip(main) {
   const rows = packRows(appData, event, start, tripScreen.bag), sections = packSections(appData);
   // Her note 2026-12-22 3:24 PM: the bag buttons (Everyone, each person, Shared) sit behind a filter icon by the name.
   const bags = people.length && list?.items.length && going.length > 1, bagOn = tripScreen.bag !== 'all';
-  let html = tripTitle(event.name, (list?.items.length ? `<button type="button" class="iconbtn" data-trip-action="print" title="Print" aria-label="Print">${icon('print')}</button>` : '') + (bags ? filterButton(bagOn, 'data-trip-action="bag-filter"', 'Whose bag', 'Show every bag') : ''));
+  let html = tripHead(t, (list?.items.length ? `<button type="button" class="iconbtn" data-trip-action="print" title="Print" aria-label="Print">${icon('print')}</button>` : '') + (bags ? filterButton(bagOn, 'data-trip-action="bag-filter"', 'Whose bag', 'Show every bag') : ''));
   if (bags && bagOn) html += `<p class="field-hint org-filter-line">${filterLineHtml(`Showing ${tripScreen.bag === 'shared' ? 'shared things' : `${personName(appData, tripScreen.bag)}’s bag`}.`, 'data-trip-action="bag-edit"', 'data-trip-bag="all"')}</p>`;
   // A search bar at the top, like Organize's and Meal Groups' (her ask 2026-12-23 8:49 AM).
   if (rows.length) html += '<p class="field-hint" data-longpress-tip>Hold an item’s name to edit it. Hold its box to pack all of it at once.</p>';   // above the search box (her note 2026-12-23 9:44 AM)
@@ -334,8 +440,7 @@ function renderTripOrganize(main, { event, start }) {
     : `<button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit" aria-label="Edit sections or several items">${icon('edit')}</button>`}`;
   // Daily items sits on the line under the title (her marked picture 2026-12-27 11:59 AM), the amount underlined (her note 2026-12-23).
   const dailyLink = daily.length ? ` · <button type="button" class="trip-daily" data-trip-action="daily">Daily items: <span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button>` : '';
-  let html = tripTitle('Master list', tools, [event.name, type?.name].filter(Boolean).join(' · '), dailyLink,
-    `<button type="button" class="iconbtn trip-back" data-trip-nav="pack" title="Back to Pack" aria-label="Back to Pack">${icon('chevronLeft')}</button>`);
+  let html = tripTitle('Master list', tools, [event.name, type?.name].filter(Boolean).join(' · '), dailyLink);
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
   html += ctx.ticks ? `<p class="field-hint org-pick-hint" role="status">${tripScreen.setOpen.size ? 'Pick items to edit. Tap the X at the top when you’re done.' : 'Open a section and pick items to edit. Tap the X at the top when you’re done.'}</p>` : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
@@ -427,7 +532,7 @@ function orgKeep(t, id) {
 function renderTripPrep(main, { event, start }) {
   const preps = eventPrepAll(appData, event).map(x => ({ ...x, days: Math.max(0, Number(x.prep.daysBefore) || 0) })).map(x => ({ ...x, date: addDays(start, -x.days), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.prep.name.localeCompare(b.prep.name));
-  let html = tripTitle(`Trip prep for ${event.name}`);   // her note 2026-12-22 3:29 PM: one heading, no line under it
+  let html = tripHead({ event, start });
   html += `<p class="field-hint" data-prep-tip>A switch puts a job on your to-do list before this trip or takes it off. You tick it off there.</p>
     ${tripScreen.masterNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.masterNote)}</p>` : ''}`;
   if (!preps.length) html += '<p class="cal-none">No jobs yet. Tap + to add one.</p>';
@@ -464,7 +569,7 @@ function prepRowHtml(x) {
 }
 function renderTripNotes(main, { event, start }) {
   const type = appData.tripTypes.find(x => x.id === packList(event, start)?.typeId);
-  main.innerHTML = tripTitle('Notes', '', type ? `For every ${type.name} trip` : event.name) + tripNotesTab(event, start);
+  main.innerHTML = tripHead({ event, start }) + (type ? `<p class="trip-notes-for">${escapeHtml(`For every ${kindTrip(type.name)}`)}</p>` : '') + tripNotesTab(event, start);
 }
 /* Section headings (her ask 2026-12-21 9:58 AM, like Meal Rotation's Master grocery list, grocery.js catHeader): while a
    section is open, a pencil (rename) and an all on / off switch (state.js createTriToggle: on, off, or a middle dot when
@@ -599,15 +704,16 @@ function tripNotesTab(event, start) {
 }
 
 function handleTripsClick(event) {
-  const main = document.getElementById('view'); if (main.dataset.view !== 'trip') return false;
+  if (document.getElementById('view').dataset.view !== 'trip') return false;
   const el = s => event.target.closest(s), t = viewTrip();
+  const go = el('[data-trip-open]'); if (go) { openTripFrom(go.dataset.tripOpen); return true; }
   const nav = el('[data-trip-nav]'); if (nav) { openTripTab(nav.dataset.tripNav); return true; }
   const master = el('[data-master-list]'); if (master) { openMasterList(master.dataset.masterList); return true; }
   const bag = el('[data-trip-bag]'); if (bag) { tripScreen.bag = bag.dataset.tripBag; renderView(); return true; }
   const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; if (packNameKey(tripScreen.packSearch)) { toggleSearchFold(k); renderView(); return true; } tripScreen.openSec = tripScreen.openSec === k ? '' : k; renderView(); keepTopInView(document.querySelector(`#view [data-trip-fold="${CSS.escape(k)}"]`)?.closest('.pack-fold')); return true; }
   const rs = el('[data-trip-reset]'); if (rs) { resetTripRow(rs.dataset.tripReset); return true; }
   const un = el('[data-trip-units]'); if (un) { const id = un.dataset.tripUnits; if (!tripScreen.unitsOpen.delete(id)) tripScreen.unitsOpen.add(id); renderView(); return true; }
-  const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold; if (tripTab() === 'organize' && packNameKey(tripScreen.search)) { toggleSearchFold(k); renderView(); return true; } const was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); tripScreen.orgMenu = ''; if (!was) { tripScreen.setOpen.add(k); } renderView(); keepTopInView(document.querySelector(`#view [data-org-card="${CSS.escape(k)}"]`)); return true; }
+  const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold; if (tripTab() === 'organize' && packNameKey(tripScreen.search)) { toggleSearchFold(k); renderView(); return true; } const was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); tripScreen.orgMenu = ''; if (!was) { tripScreen.setOpen.add(k); } renderView(); keepTopInView(document.querySelector(`#tripPop [data-org-card="${CSS.escape(k)}"]`)); return true; }
   const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold, wasOpen = !tripScreen.beforeFolded.has(k); tripScreen.beforeFolded = new Set(PREP_GROUPS.map(x => x[0])); if (!wasOpen) tripScreen.beforeFolded.delete(k); renderView(); return true; }
   const secAll = el('[data-trip-secall]');
   if (secAll && t && secAll.dataset.tripSecall.startsWith('prep:')) { prepGroupAll(t, secAll.dataset.tripSecall.slice(5)); return true; }
@@ -669,7 +775,8 @@ function handleTripsClick(event) {
   const note = el('[data-trip-note]'); if (note && t) { openPackNoteDialog(packList(t.event, t.start)?.typeId, note.dataset.tripNote, t.event.id, t.start, renderView); return true; }
   const btn = el('[data-trip-action]'); if (!btn) return false;
   switch (btn.dataset.tripAction) {
-    case 'plan-ahead': leaveTripPages(); setTimeout(() => openPlanAhead(), 0); break;
+    case 'trips': openTripList(); break;
+    case 'add-trip': addTripHere(); break;
     case 'note': if (t) { const typeId = packList(t.event, t.start)?.typeId; if (typeId) openPackNoteDialog(typeId, null, t.event.id, t.start, renderView); else openEventDialog(t.event, t.start, renderView); } break;
     case 'edit-trip': if (t) openEventDialog(t.event, t.start, renderView); break;
     case 'daily': if (t) openPackDailyDialog(t.event.id, t.start, renderView); break;
@@ -707,26 +814,23 @@ function handleTripsClick(event) {
 // screen (her note 2026-12-21 7:10 PM). Scroll its heading to just under the top bar when it isn't in view.
 function keepTopInView(card) {
   if (!card) return;
+  const box = card.closest('.trip-pop-body');
+  if (box) { const head = box.querySelector('.trip-title-row').getBoundingClientRect().bottom, top = card.getBoundingClientRect().top, r = box.getBoundingClientRect(); if (top < head || top > r.top + r.height / 2) box.scrollBy(0, top - head - 8); return; }
   const bar = Math.max(testBannerHeight(), document.getElementById('topActions')?.getBoundingClientRect().bottom || 0), top = card.getBoundingClientRect().top;
   if (top < bar || top > window.innerHeight * 0.5) window.scrollBy(0, top - bar - 8);
 }
-// A bottom-bar tab: a history step, so Back goes to the tab before (and then out of packing).
-// The Master list page remembers it was opened from Pack (via), so its back arrow and the Pack button step back in history
-// like the phone's Back; Pack then shows the spot it was left at (restorePackSpot, called by popstate in js/app.js).
+// The tabs at the top replace each other in history (like Tasks'), so Back leaves packing. Master list is a step of its own
+// (via: opened from Pack), so its X steps back like the phone's Back.
 function openTripTab(tab) {
   const from = tripTab(); if (tab === from) return;
   const { via, ...rest } = viewParams || {};
-  if (tab === 'pack' && via === 'pack') { history.back(); return; }
-  tripScreen.packSpot = from === 'pack' && tab === 'organize' ? window.scrollY : null;
-  showView('trip', { params: { ...rest, tab, ...(from === 'pack' && tab === 'organize' ? { via: 'pack' } : {}) } });
-}
-function restorePackSpot() {
-  if (currentView !== 'trip' || tripTab() !== 'pack' || tripScreen.packSpot == null) return;
-  const y = tripScreen.packSpot; tripScreen.packSpot = null; requestAnimationFrame(() => window.scrollTo(0, y));
+  if (from === 'organize' && via === 'pack') { history.back(); return; }
+  if (tab === 'organize') showView('trip', { params: { ...rest, tab, via: 'pack' } });
+  else showView('trip', { params: { ...rest, tab }, replace: true });
 }
 function handleTripsChange(event) {
   const tick = event.target.closest('[data-trip-tick]'); if (tick) { tickTripRow(tick.dataset.tripTick); return true; }
-  const pick = event.target.closest('[data-org-pick]'); if (pick) { pick.checked ? tripScreen.picked.add(pick.dataset.orgPick) : tripScreen.picked.delete(pick.dataset.orgPick); const y = window.scrollY; renderView(); window.scrollTo(0, y); return true; }
+  const pick = event.target.closest('[data-org-pick]'); if (pick) { pick.checked ? tripScreen.picked.add(pick.dataset.orgPick) : tripScreen.picked.delete(pick.dataset.orgPick); renderView(); return true; }
   const has = event.target.closest('[data-trip-has]'); if (has) { const t = viewTrip(); tripScreen.packNote = ''; if (t) setOnTrip(t, [has.dataset.tripHas], has.checked); return true; }
   const on = event.target.closest('[data-trip-prep-on]'); if (on) { const t = viewTrip(); if (t) { tripScreen.flipped.add(on.dataset.tripPrepOn); tripScreen.masterNote = ''; setTripPrepOn(t.event.id, on.dataset.tripPrepOn, on.checked); } return true; }
   return false;

@@ -28,7 +28,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const nav0 = await p.locator('#bottomNav .nav-btn').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     await p.click('#settings');
     await p.locator('[data-settings-group=display] > summary').click();
-    ok(await p.locator('.settings-subgroup').count() === 3, `${T}: Display has General, Task cards and Meal to-dos`);
+    ok(await p.locator('.settings-subgroup').count() === 4, `${T}: Display has General, Task cards, Meal to-dos and Packing`);
     await p.locator('[data-display-section=general] > summary').click();
     ok(await p.locator('input[name=textSize][value=normal]').isChecked(), `${T}: text size starts at Normal`);
     await p.locator('[data-display-section=cards] > summary').click(); await p.waitForTimeout(100);

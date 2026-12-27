@@ -32,7 +32,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       if (width === 360) await p.screenshot({ path: `${shots}/${T}-help-topbar-360.png` });
       const saved = () => p.evaluate(() => JSON.stringify([appData.changedAt, undoStack.length]));
       for (const [id, want, go] of [['today', 'Today help', () => p.click('[data-view=today]')], ['week', 'This Week help', () => p.click('[data-view=week]')], ['tasks', 'Tasks help', () => p.click('[data-view=tasks]')],
-        ['restock', 'Restock help', () => p.click('[data-view=restock]')], ['packing', 'Packing help', () => p.click('#packing')], ['settings', 'Settings and backups help', () => p.click('#settings')]]) {
+        ['restock', 'Restock help', () => p.click('[data-view=restock]')], ['packing', 'Packing help', () => p.evaluate(() => openPacking())], ['settings', 'Settings and backups help', () => p.click('#settings')]]) {
         await go(); await p.waitForTimeout(80); const was = await saved();
         await p.click('#help'); await p.waitForTimeout(60);
         ok(await title() === want, `${tag}: ? on ${id} opens ${want}`);
@@ -43,7 +43,6 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         ok(await open() === 0 && await saved() === was, `${tag}: Back closes it, nothing saved`);
         if (id === 'settings') { ok(await p.isVisible('#settingsPanel'), `${tag}: Settings is still open behind it`); await p.click('#settingsDone'); await p.waitForTimeout(60); }
       }
-      await p.click('#packing'); await p.waitForTimeout(60);
       await p.click('[data-view=today]'); await p.click('#help'); await p.waitForTimeout(60);
       const h = () => p.locator('.form-dialog-panel').evaluate(e => e.offsetHeight), h0 = await h();
       for (const [id, want] of [['restock', 'Restock help'], ['week', 'This Week help'], ['today', 'Today help']]) {
@@ -69,17 +68,17 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         d.tasks.push(touch(makeTask({ name: 'One off', minutes: 5, repeats: false })));
         const start = addDays(todayString(), 3); d.events.push(touch({ id: 'trip1', kind: 'trip', name: 'Lake', date: start, endDate: addDays(start, 2) }));
       }));
-      await p.click('[data-view=today]'); await look('today'); await p.locator('.days-planned [data-action=toggle-line]').first().click(); await look('today');
+      await p.click('[data-view=today]'); await look('today'); await p.click('#packing'); await look('today'); await p.evaluate(() => { tapSuitcase(); showView('today'); }); await p.waitForTimeout(100); await closeAll(); await p.locator('.days-planned [data-action=toggle-line]').first().click(); await look('today');
       await p.click('[data-action=timer]'); await look('today'); await p.click('[data-timer=cancel]');
       await p.click('[data-view=week]'); await look('week'); await p.locator('.plan-task-toggle').first().click(); await look('week');
       await p.click('[data-view=tasks]'); await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'One off'); await p.locator('.task-toggle').first().click(); await look('tasks');
       await p.click('[data-tab=all]'); await p.locator('.tl-check').first().check(); await look('tasks'); await p.click('[data-action=tl-deselect-all]');
       await p.click('[data-view=restock]'); await p.click('[data-action=starter-supplies]'); await look('restock');
-      await p.click('#packing'); await closeAll();
+      await p.evaluate(() => openPacking()); await closeAll();
       await p.evaluate(() => { const t = viewTrip(); commitChange('t', d => { const e = d.events.find(x => x.id === t.event.id); e.packing = { [t.start]: touch({ people: ['pa', 'pb'], daily: 1, items: d.packItems.slice(0, 3).map(i => ({ id: 'e' + i.id, itemId: i.id, name: i.name })) }) }; }); });
       await closeAll(); await look('packing'); await p.evaluate(() => openTripTab('organize')); await p.waitForTimeout(80); await closeAll(); await look('packing');
       await p.evaluate(() => { const t = viewTrip(), i = appData.packItems[0]; setOnTrip(t, [i.id], true); tripScreen.setOpen = new Set([i.sectionId || 'other']); renderView(); }); await look('packing');
-      await p.click('#packing'); await p.click('#settings'); await look('settings');
+      await p.evaluate(() => openTripTab('pack')); await p.waitForTimeout(120); await p.click('#settings'); await look('settings');
       const rows = await p.evaluate(() => { const art = k => { const t = document.createElement('div'); t.innerHTML = icon(k); return t.firstChild.innerHTML; };
         return HELP_PAGES.flatMap(pg => pg.items.flatMap(([, , list]) => (list || []).map(([ic, name]) => ({ page: pg.id, name, known: !!ICONS[ic], art: art(ic) })))); });
       ok(rows.length > 35, `${T}: ${rows.length} button rows in the help`);

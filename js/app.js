@@ -5,20 +5,17 @@ const VIEWS = [
   { id: 'week', nav: 'This Week', icon: 'week', title: 'This Week’s Tasks', empty: 'Nothing planned yet.' },
   { id: 'tasks', nav: 'Tasks', icon: 'tasks', title: 'Task Groups', empty: 'No tasks yet.' },
   { id: 'restock', nav: 'Restock', icon: 'restock', title: 'Restock List', empty: 'Nothing to restock.' },
-  // O19: the packing pages, out of the bottom nav (js/trips.js); their trip and tab are in viewParams (kept in the history state).
-  { id: 'trip', page: true }
+  // O19: the packing pages (js/trips.js); their trip and tab are in viewParams (kept in the history state). In the bottom bar only while a trip is near (S108).
+  { id: 'trip', nav: 'Pack', icon: 'suitcase', shows: () => !!packTabTrip(appData) }
 ];
 const TOP_ACTIONS = [
   { id: 'undo', label: 'Undo' },
   { id: 'redo', label: 'Redo' },
-  { id: 'packing', label: 'Packing', icon: 'suitcase' },
+  { id: 'packing', label: 'Packing', icon: 'suitcase' },   // shows and hides the Pack button (packSuitcase in js/trips.js)
   { id: 'settings', label: 'Settings and backups' },
   { id: 'help', label: 'Help' }   // js/help.js
 ];
 let currentView = 'today', viewParams = null;
-// Her ask 2026-12-21: on the Trips pages the suitcase turns into a house that goes back to the screen she left.
-// pageDepth = how many history steps deep in the full pages she is; returnView = the screen before them.
-let pageDepth = 0, returnView = 'today';
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -30,11 +27,11 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v215';
+const APP_VERSION = 'v216';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
-const DISPLAY_DEFAULTS = { textSize: 'normal', showMinutes: true, showLastDone: false, showActionLabels: true, showMealTodos: true };
+const DISPLAY_DEFAULTS = { textSize: 'normal', showMinutes: true, showLastDone: false, showActionLabels: true, showMealTodos: true, packTabLead: '2m' };
 function displaySetting(key) { const v = appData.settings[key]; return v === undefined ? DISPLAY_DEFAULTS[key] : v; }
 function displaySettingsHtml() {
   const sub = (key, title, inner) => `<details class="settings-subgroup" data-display-section="${key}"><summary><svg class="settings-subarrow" viewBox="0 0 24 24" aria-hidden="true">${ICONS.chevronRight}</svg><span>${title}</span></summary><div class="settings-subgroup-content">${inner}</div></details>`;
@@ -42,7 +39,8 @@ function displaySettingsHtml() {
   return sub('general', 'General', `<fieldset class="text-size-options"><legend class="text-size-label">Text Size</legend>${[['normal', 'Normal'], ['large', 'Large'], ['extra', 'Extra Large']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="textSize" value="${v}">${t}</label>`).join('')}</fieldset>
       <fieldset class="text-size-options hold-time-options"><legend class="text-size-label">Hold time</legend>${[['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="holdTime" value="${v}">${t}</label>`).join('')}<button type="button" class="hold-try">Hold here to try it</button></fieldset>`)
     + sub('cards', 'Task cards', sw('showMinutes', 'Show minutes') + sw('showLastDone', 'Show last done dates') + sw('showActionLabels', 'Show labels on task actions') + '<p class="field-hint setting-hint">Turn off to show only the icons.</p>')
-    + sub('meal', 'Meal to-dos', sw('showMealTodos', 'Show meal to-dos from Smorgas Board') + '<p class="field-hint setting-hint">Make-ahead reminders from your meal plan, under Meal prep on Today.</p>');
+    + sub('meal', 'Meal to-dos', sw('showMealTodos', 'Show meal to-dos from Smorgas Board') + '<p class="field-hint setting-hint">Make-ahead reminders from your meal plan, under Meal prep on Today.</p>')
+    + sub('packing', 'Packing', `<fieldset class="text-size-options"><legend class="text-size-label">Show Pack in the bottom bar</legend>${PACK_TAB_LEADS.map(([v, t]) => `<label class="radio-row"><input type="radio" name="packTabLead" value="${v}">${t}</label>`).join('')}</fieldset><p class="field-hint setting-hint pack-tab-hint">Tap the suitcase at the top to show or hide it any time. It goes away 3 days after a trip.</p>`);
 }
 function applyDisplaySettings() {
   document.body.dataset.textSize = displaySetting('textSize');
@@ -78,6 +76,7 @@ function updateTopActions() {
   document.querySelectorAll('#settingsPanel [data-setting]').forEach(el => { el.checked = !!displaySetting(el.dataset.setting); });
   document.querySelectorAll('#settingsPanel input[name=textSize]').forEach(el => { el.checked = el.value === displaySetting('textSize'); });
   document.querySelectorAll('#settingsPanel input[name=holdTime]').forEach(el => { el.checked = el.value === holdTime(); });
+  document.querySelectorAll('#settingsPanel input[name=packTabLead]').forEach(el => { el.checked = el.value === displaySetting('packTabLead'); });
   applyDisplaySettings();
   // Like Meal Rotation: one Display section open at a time.
   document.querySelectorAll('#settingsPanel .settings-subgroup').forEach(d => { if (!d.dataset.wired) { d.dataset.wired = '1'; d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('#settingsPanel .settings-subgroup[open]').forEach(o => { if (o !== d) o.open = false; }); }); } });
@@ -116,7 +115,7 @@ function openMasterList(list) {
 // Opening settings is a history step, so Android Back closes it (like a dialog).
 function openSettings() {
   if (settingsOpen()) return;
-  history.pushState({ taskPlannerView: currentView, params: viewParams, pageDepth, returnView, settings: true }, '');
+  history.pushState({ taskPlannerView: currentView, params: viewParams, settings: true }, '');
   setSettingsShown(true); updateTopActions(); markSettingsStart();   // the hold time may have changed in Meal Rotation
   window.scrollTo(0, 0);   // the panel sits at the top; the quick bar can open it from further down
 }
@@ -126,10 +125,10 @@ function openSettings() {
 const SETTINGS_STEPS = ['Display setting', 'Text size', 'Today setting', 'Week start day'];
 let settingsStart = null;
 function panelSettings() { return { ...Object.fromEntries([...Object.keys(DISPLAY_DEFAULTS), 'doneToBottom', 'weekStartDay'].map(k => [k, appData.settings[k]])) }; }
-function markSettingsStart() { settingsStart = { depth: undoStack.length, top: undoStack[undoStack.length - 1], settings: panelSettings(), holdTime: holdTime() }; }
+function markSettingsStart() { settingsStart = { depth: undoStack.length, top: undoStack[undoStack.length - 1], settings: panelSettings(), holdTime: holdTime(), packTab: appStorage.read(PACK_TAB_KEY, null) }; }
 function cancelSettings() {
   const start = settingsStart, now = panelSettings();
-  if (start) { setHoldTime(start.holdTime); updateTopActions(); }
+  if (start) { setHoldTime(start.holdTime); if (now.packTabLead !== start.settings.packTabLead) appStorage.write(PACK_TAB_KEY, start.packTab); updateTopActions(); }
   if (start && Object.keys(now).some(k => now[k] !== start.settings[k])) {
     const steps = undoStack.slice(start.depth);
     if (steps.length && undoStack[start.depth - 1] === start.top && steps.every(s => SETTINGS_STEPS.includes(s.label))) {
@@ -146,24 +145,13 @@ function closeSettings() {
   if (history.state?.settings) history.back(); else setSettingsShown(false);
 }
 
-function leaveTripPages() {
-  const extra = history.state?.settings ? 1 : 0; if (extra) setSettingsShown(false);
-  if (pageDepth > 0 && history.state?.pageDepth === pageDepth) history.go(-(pageDepth + extra));
-  else showView(returnView || 'today', { replace: true });
-}
 function renderNav() {
-  const onPage = !!VIEWS.find(v => v.id === currentView)?.page;
-  // Her design 2026-12-21 2:49 PM: while packing, the bottom bar is Pack / Trip prep / Notes (js/trips.js).
-  document.body.classList.toggle('packing-view', onPage);
-  const pk = document.getElementById('packing');
-  if (pk && pk.dataset.home !== String(onPage)) {
-    pk.dataset.home = String(onPage); const label = onPage ? 'Back to tasks' : 'Packing';
-    pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'house' : 'suitcase'); syncQuickBar();
-  }
-  document.getElementById('bottomNav').setAttribute('aria-label', onPage ? 'Packing' : 'Main navigation');
-  document.getElementById('bottomNav').innerHTML = onPage ? tripTabNav() : VIEWS.filter(v => !v.page).map(v =>
+  const nav = document.getElementById('bottomNav'), html = VIEWS.filter(v => !v.shows || v.shows()).map(v =>
     `<button type="button" class="nav-btn${v.id === currentView ? ' current-view' : ''}" data-view="${v.id}" aria-label="${v.nav}"${v.id === currentView ? ' aria-current="page"' : ''}>${icon(v.icon)}<span>${v.nav}</span></button>`
   ).join('');
+  if (nav._html !== html) { nav._html = html; nav.innerHTML = html; }
+  const bag = document.getElementById('packing'), look = packSuitcase();
+  if (bag.dataset.look !== look.label) { bag.dataset.look = look.label; bag.title = look.label; bag.setAttribute('aria-label', look.label); bag.innerHTML = icon(look.icon); syncQuickBar(); }
 }
 
 function renderView() {
@@ -184,37 +172,33 @@ function renderView() {
       <p class="empty-note">${escapeHtml(view.empty)}</p>`;
   }
   main.dataset.view = view.id;
+  renderNav();   // the Pack button comes and goes with the trips and the day
   // Items ticked on Master list stay ticked there, but only that page swaps the bottom menu for their bar.
-  if (!main.querySelector('.trip-sel-bar')) document.body.classList.remove('trip-selecting');
-  if (!main.querySelector('[data-master-list]') && typeof syncTypeBar === 'function') syncTypeBar(null);
+  if (view.id !== 'trip') closeTripPop();
+  if (!document.querySelector('.trip-sel-bar')) document.body.classList.remove('trip-selecting');
+  if (!tripPop()) syncTypeBar(null);
   renderSelectionBar();   // the All tasks selection bar shows only on that tab
   if (typeof renderTimerBar === 'function') renderTimerBar();   // O7: the running timer's bar, on every page
 }
 
 function showView(id, { push = true, params, replace = false } = {}) {
   if (!VIEWS.some(v => v.id === id)) id = 'today';
-  if (push && settingsOpen()) { setSettingsShown(false); history.replaceState({ taskPlannerView: currentView, params: viewParams, pageDepth, returnView }, ''); }
-  const prevView = currentView;
+  if (push && settingsOpen()) { setSettingsShown(false); history.replaceState({ taskPlannerView: currentView, params: viewParams }, ''); }
+  const from = currentView === 'trip' ? history.state?.from : currentView;   // the page before packing
+  const wasPop = currentView === 'trip' && viewParams?.tab === 'organize';
   const changed = id !== currentView || (params !== undefined && JSON.stringify(params) !== JSON.stringify(viewParams));
   currentView = id;
-  if (params !== undefined) viewParams = params; else if (!VIEWS.find(v => v.id === id)?.page) viewParams = null;
+  if (params !== undefined) viewParams = params; else if (id !== 'trip') viewParams = null;
   // Each screen change is a history step, so Android Back returns to the previous screen.
-  const isPage = !!VIEWS.find(v => v.id === id)?.page;
-  if (push && changed) {
-    if (!isPage) pageDepth = 0;
-    else if (!replace) { if (!pageDepth) returnView = prevView; pageDepth++; }
-    history[replace ? 'replaceState' : 'pushState']({ taskPlannerView: id, params: viewParams, pageDepth, returnView }, '');
-  }
-  renderNav();
+  if (push && changed) history[replace ? 'replaceState' : 'pushState']({ taskPlannerView: id, params: viewParams, ...(id === 'trip' ? { from } : {}) }, '');
   renderView();
-  if (changed) window.scrollTo(0, 0);
+  // Master list opens and closes over Pack, which stays where it was.
+  if (changed && !wasPop && !(id === 'trip' && viewParams?.tab === 'organize')) window.scrollTo(0, 0);
 }
 
 document.getElementById('bottomNav').addEventListener('click', event => {
   const button = event.target.closest('button[data-view]');
-  if (button) showView(button.dataset.view);
-  const tab = event.target.closest('button[data-trip-nav]');
-  if (tab) openTripTab(tab.dataset.tripNav);
+  if (button?.dataset.view === 'trip') openPacking(); else if (button) showView(button.dataset.view);
 });
 document.getElementById('view').addEventListener('click', event => { handleTripsClick(event) || handleTaskListClick(event) || handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
 document.getElementById('view').addEventListener('input', e => handleTripsInput(e) || handleTaskListInput(e) || handleGroupSearchInput(e));
@@ -229,7 +213,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (button.id === 'undo') undoChange();
   else if (button.id === 'redo') redoChange();
-  else if (button.id === 'packing') { if (VIEWS.find(v => v.id === currentView)?.page) leaveTripPages(); else openPacking(); }
+  else if (button.id === 'packing') tapSuitcase();
   else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
   else if (button.id === 'help') openHelp();
   else if (button.id === 'settingsDone') closeSettings();
@@ -278,14 +262,13 @@ document.getElementById('topActions').addEventListener('change', event => {
   const key = event.target.dataset?.setting;
   if (key) { const on = event.target.checked; commitChange('Display setting', d => { d.settings[key] = on; }); return; }
   if (event.target.name === 'holdTime' && event.target.checked) { setHoldTime(event.target.value); return; }   // shared with Meal Rotation, not in the data (S95)
+  if (event.target.name === 'packTabLead' && event.target.checked) { const v = event.target.value; appStorage.write(PACK_TAB_KEY, null); commitChange('Display setting', d => { d.settings.packTabLead = v; }); return; }   // a new pick starts over: a trip brought in early, or put away, goes back to it
   if (event.target.name === 'textSize' && event.target.checked) { const v = event.target.value; commitChange('Text size', d => { d.settings.textSize = v; }); return; }
   if (event.target.id === 'doneToBottom') { const on = event.target.checked; commitChange('Today setting', d => { d.settings.doneToBottom = on; }); }
 });
 window.addEventListener('popstate', event => {
   setSettingsShown(!!event.state?.settings);
-  pageDepth = event.state?.pageDepth || 0; returnView = event.state?.returnView || 'today';
   showView(event.state?.taskPlannerView || 'today', { push: false, params: event.state?.params ?? null });
-  if (typeof restorePackSpot === 'function') restorePackSpot();
 });
 onDataChange(() => { updateTopActions(); renderView(); });
 // Coming back to the app on a later day moves undone tasks to today (or plans the new week).

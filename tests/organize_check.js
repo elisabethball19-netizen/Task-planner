@@ -37,7 +37,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const rest = await p.evaluate(() => JSON.stringify([appData.tripTypes, appData.events.slice(1)]));
 
     // The list, the note and the eye
-    ok((await p.locator('.view-page-title').innerText()) === 'Master list' && (await p.locator('[data-organize-tip]').innerText()).includes('Select which items you want to see in your Idaho packing list.'), `${tag}: the note uses her words`);
+    ok((await p.locator('.view-page-title').last().innerText()) === 'Master list' && (await p.locator('[data-organize-tip]').innerText()).includes('Select which items you want to see in your Idaho packing list.'), `${tag}: the note uses her words`);
     ok((await p.locator('.org-card .group-count').innerText()).trim() === '(4 of 7)', `${tag}: a closed section counts what is on the trip`);
     ok(await say() === '', `${tag}: old differences don't bring up the bar by themselves`);
     await p.click('[data-trip-setfold=pack-gear]'); await wait();
@@ -64,11 +64,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const add = async (n, pick) => { await p.click('#quickAdd'); await wait(); await f('[data-field=name]').fill(n); if (pick) { await f('[data-more] summary').click(); await wait(400); await f(`[data-new-kind=${pick}]`).check(); } await save(); };
     // The bar and its pill
     await tap('c'); await tap('x'); ok(await say() === 'Update Road trip? 1 item added', `${tag}: only what was added counts`); await add('Hammock');
-    const box = async s => p.locator(s).boundingBox(), clear = async () => { const b = await box('#typeBar'), plus = await box('#quickAdd'), nav = await box('#bottomNav'); return b.x + b.width <= plus.x && b.y + b.height <= nav.y && b.x >= 0; };
+    const box = async s => p.locator(s).boundingBox(), clear = async () => { const b = await box('#typeBar'), plus = await box('#quickAdd'), nav = await box('#tripPop .form-dialog-actions'); return b.x + b.width <= plus.x && b.y + b.height <= nav.y && b.x >= 0; };
     ok(await clear(), `${tag}: it is clear of the + and the bottom bar`); await p.screenshot({ path: `${shots}/${tag}-s98-bar.png` });
     const u = await steps(); await p.click('[data-type-bar=small]'); await wait(300); ok(await say() === '2 items added' && await clear() && await steps() === u, `${tag}: X makes it a small pill, no Undo step`); await p.screenshot({ path: `${shots}/${tag}-s98-pill.png` });
     await p.reload(); await wait(300); await p.evaluate(() => openTripPage('t', '2026-12-18', { tab: 'organize' })); await wait(); await p.click('[data-trip-setfold=pack-gear]'); await wait(); ok(await say() === '2 items added', `${tag}: still a pill after a reload`);
-    await p.click('[data-trip-nav=pack]'); await wait(); ok(await bar.count() === 0, `${tag}: only on Organize, not on Pack`); await p.click('[data-trip-nav=prep]'); await wait(); ok(await bar.count() === 0, `${tag}: nor on Trip prep`); await p.click('#bottomNav [data-trip-nav=pack]'); await wait(); await p.click('[data-trip-nav=organize]'); await wait();
+    await p.evaluate(() => openTripTab('pack')); await wait(); ok(await bar.count() === 0, `${tag}: only on Organize, not on Pack`); await p.click('[data-trip-nav=prep]'); await wait(); ok(await bar.count() === 0, `${tag}: nor on Trip prep`); await p.click('#view .library-tab[data-trip-nav=pack]'); await wait(); await p.click('[data-trip-nav=organize]'); await wait();
     await p.evaluate(() => { document.querySelector('.org-card.open') || document.querySelector('[data-trip-setfold=pack-gear]').click(); }); await wait();
     await p.click('[data-type-bar=big]'); await wait(300); ok(await say() === 'Update Road trip? 2 items added', `${tag}: tapping the pill opens the bar again`);
     await p.click('[data-trip-action=org-sections]'); await wait(); await p.click('[data-pick-several]'); await wait(300); await p.click('[data-org-pick=a]'); await wait(); ok(await bar.count() === 0, `${tag}: it makes room for the bar for picked items`); await p.click('[data-org-pick=a]'); await p.click('[data-trip-action=org-select]'); await wait();
@@ -93,14 +93,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('[data-trip-action=type-list]'); await wait(); ok(await q().getAttribute('aria-label') === 'Master packing list' && (await f('[data-field=kind-filter]').innerText()).includes('Road trip'), `${tag}: What goes on Road trips opens the master list showing Road trip`); await p.goBack(); await wait();
 
     // No type: save the trip as one
-    // S103: the link on Pack's packed line; the arrow, the Pack button and the phone's Back all return to the same spot
+    // S103: the link on Pack's packed line; it opens as a pop-up over Pack (S109); its X, a tap beside it and the phone's Back leave Pack where it was
     {
       await p.evaluate(() => { openTripPage('t', '2026-12-18'); tripScreen.openSec = 'pack-gear'; renderView(); }); await wait();
       const link = p.locator('.trip-summary-row [data-trip-nav=organize]'), spot = () => p.evaluate(() => scrollY), tab = () => p.evaluate(() => viewParams.tab);
       ok(await link.innerText() === 'Master list' && !(await p.locator('#bottomNav').innerText()).includes('Organize'), `${tag}: Pack has the Master list link and the bar has no Organize`);
       await p.setViewportSize({ width: 360, height: 420 }); await p.evaluate(() => scrollTo(0, 30)); await wait(); const y = await spot(), depth = await p.evaluate(() => history.length);
-      for (const [how, go] of [['the arrow', () => p.click('.trip-back')], ['the Pack button', () => p.click('#bottomNav [data-trip-nav=pack]')], ['the phone Back', () => p.goBack()]]) {
-        await p.evaluate(() => document.querySelector('.trip-summary-row [data-trip-nav=organize]').click()); await wait(); ok(await tab() === 'organize' && await spot() === 0, `${tag}: the link opens Master list at the top`);
+      for (const [how, go] of [['the X', () => p.click('#tripPop [data-dialog-act=cancel]')], ['a tap beside it', () => p.mouse.click(4, 200)], ['the phone Back', () => p.goBack()]]) {
+        await p.evaluate(() => document.querySelector('.trip-summary-row [data-trip-nav=organize]').click()); await wait(); ok(await tab() === 'organize' && await spot() === y && await p.locator('#tripPop').count() === 1, `${tag}: the link opens Master list over Pack`);
         await go(); await wait(250); ok(y > 0 && await tab() === 'pack' && await spot() === y, `${tag}: ${how} returns to the same spot on Pack (${y}, ${await spot()})`);
       }
       ok(await p.evaluate(() => history.length) <= depth + 1, `${tag}: going back and forth leaves no extra steps`);
@@ -124,7 +124,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { packChange('t', 't2', '2027-01-18', (d, e, l) => { setTripType(d, e, '2027-01-18', l, 'k2'); }); packChange('w', 't2', '2027-01-18', (d, e, l) => setTripWeather(d, e, '2027-01-18', l, 'warm')); }); ok(!(await list('t2', '2027-01-18')).typeAsk, `${tag}: picking a type or the weather doesn't bring up the bar`);
     ok(await p.evaluate(() => { const d = normalizeData(JSON.parse(JSON.stringify(appData))); validateData(d); return !!typeAskChanges(d, d.events.find(e => e.id === 't3'), '2027-02-18'); }), `${tag}: a backup keeps it`);
     await p.evaluate(() => packBulkDelete(['x'])); await wait(); ok(await say() === 'Save as a trip type? 1 item added', `${tag}: a deleted item leaves the list`);
-    await p.click('[data-view=today], #packing'); await wait(300); ok(await bar.count() === 0, `${tag}: leaving the page takes the bar away`);
+    await p.evaluate(() => showView('today')); await wait(300); ok(await bar.count() === 0, `${tag}: leaving the page takes the bar away`);
     ok(!errors.length, `${tag}: no errors ${errors.join(' | ')}`); await ctx.close();
   }));
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'All passed'); process.exit(failures ? 1 : 0);

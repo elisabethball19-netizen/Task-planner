@@ -274,11 +274,13 @@ function dismissibleTip(host, el, id) {
   }
   const fit = () => {
     const keyboard = innerHeight - vv.height > 120;
-    const overlays = [...document.querySelectorAll('.form-dialog')];
+    const overlays = [...document.querySelectorAll('.form-dialog,.trip-pop')];   // the Master list pop-up fits itself the same way
+    overlays.sort((a, b) => a.matches('.trip-pop') ? -1 : b.matches('.trip-pop') ? 1 : 0);
     const top = overlays[overlays.length - 1];
     /* v85 (her note 2026-12-20 4:17 PM): a window that fits whole above the keyboard keeps its own check / trash / X row
        and shows in full; only a window too tall for that (Edit task, New task) gets the slim bar. */
     const fitsWhole = el => {
+      if (el.matches('.trip-pop')) return false;   // always as tall as the screen allows
       const panel = el.querySelector('.form-dialog-panel'); if (!panel) return true;
       const had = el.classList.contains('keyboard-bar-on'), max = panel.style.maxHeight;
       el.classList.remove('keyboard-bar-on'); panel.style.maxHeight = 'none';
