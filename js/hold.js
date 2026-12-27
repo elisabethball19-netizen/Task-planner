@@ -60,7 +60,6 @@ const HOLD_ITEMS = [
   ['.timer-bar', () => appData.timer ? holdTask(appData.timer.taskId) : null],
   ['.form-dialog .switch-option', holdSwitch],
   ['#view .trip-row', holdPackRow],
-  ['.trip-daily', row => () => row.click()],
   ['.trip-title-row,.trip-dates', holdTrip],
   ['.org-item', holdOrganize],
   ['.org-card[data-org-card]>.group-header', row => holdSection(row.parentElement.dataset.orgCard)],

@@ -119,7 +119,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // Organize (like Edit groceries): the kind's items and this trip's, switches, one section open, a master list button to the kind
     await p.click('#view [data-trip-nav=organize]'); await p.waitForTimeout(150);
     ok(await p.evaluate(() => viewParams.tab) === 'organize' && (await p.locator('.view-page-title').last().innerText()) === 'Master list' && (await text()).includes('Idaho · Camping'), `${tag}: Master list opens from the link on Pack, titled with the trip and kind`);
-    ok((await text()).includes('Daily items') && (await text()).includes('3 of each'), `${tag}: Daily items is at the top of Organize`);
+    ok(!(await text()).includes('of each'), `${tag}: Daily items is not on Master list (S112)`);
     // v130 (her design 2026-12-21 4:43-4:51 PM): Meal-Groups-style cards; '<Kind> packing list' (switches) and 'Not this trip' (tick boxes)
     ok(await p.locator('[data-organize-tip] .tip-x').count() === 1 && (await text()).includes('Select which items you want to see in your Idaho packing list.'), `${tag}: a closable tip says what the switches do`);
     ok(await p.locator('.org-card').count() === 4 && await p.locator('.org-item').count() === 0 && await p.locator('[data-trip-search]').count() === 0, `${tag}: Organize's category cards start closed (no search box)`);
@@ -315,9 +315,21 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('[data-org-act=org-saveover]'); await p.waitForTimeout(150);
     ok(await p.evaluate(() => appData.packItems.some(i => i.name === 'Wool socks')) && (await text()).includes('saved to your master list'), `${tag}: Save to master list saves it`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(120);
-    await p.click('[data-trip-action=daily]'); await p.waitForTimeout(150);
-    ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Daily items', `${tag}: Daily items opens the daily question`);
-    await p.goBack(); await p.waitForTimeout(150);
+    // Daily items is in the trip's own window, not on Master list (S112)
+    { const daily = () => p.evaluate(() => { const l = packList(appData.events.find(e => e.id === 'tA'), appData.events.find(e => e.id === 'tA').date); return [l.daily, l.dailyDays].join(); }), was = await daily(), days = await p.evaluate(() => tripDays(appData.events.find(e => e.id === 'tA')));
+      const line = () => p.locator('.form-dialog [data-field=pack-daily]').innerText(), steps = () => p.evaluate(() => undoStack.length), n0 = await steps();
+      ok(!(await p.locator('#tripPop .trip-title-row, #tripPop .trip-dates').allInnerTexts()).join(' ').includes('of each'), `${tag}: Master list's top line has no Daily items`);
+      await p.evaluate(() => { const e = appData.events.find(e => e.id === 'tA'); openEventDialog(e, e.date, renderView); }); await p.waitForTimeout(200);
+      await p.click('.form-dialog [data-field=pack-daily]'); await p.waitForTimeout(150); const top = p.locator('.form-dialog').last();
+      ok(await top.getAttribute('aria-label') === 'Daily items', `${tag}: Daily items in the trip's window opens the question`);
+      await top.locator('[data-per=true]').check(); await top.locator('[data-field=many]').fill('2'); await top.locator('[data-dialog-act=save]').click(); await p.waitForTimeout(200);
+      ok((await line()).includes(`${days * 2} of each`) && (await line()).includes('2 per day') && await daily() === was, `${tag}: the window shows ${await line()}; nothing is saved yet`);
+      await p.locator('.form-dialog').last().locator('.trip-filters').screenshot({ path: `${shots}/${tag}-s112-trip-window.png` });
+      await p.locator('.form-dialog [data-dialog-act=save]').click(); await p.waitForTimeout(250);
+      ok(await daily() === `${days * 2},${days}` && await steps() === n0 + 1, `${tag}: the check saves it with the trip in one step`);
+      await p.evaluate(() => undoChange()); await p.waitForTimeout(100); ok(await daily() === was, `${tag}: and Undo brings the old number back`);
+      const longer = await p.evaluate(() => { const e = JSON.parse(JSON.stringify(appData.events.find(e => e.id === 'tA'))), d = { ...e, endDate: addDays(e.endDate, 2), pack: tripPackDraft(e, e.date) }; const x = tripDailyDraft(d, e); return dailyTotal(x.pick, x.days) === x.pick.qty * (x.pick.perDay ? x.days : 1) && x.days === rangeDays(e) + 2; });
+      ok(longer, `${tag}: a longer trip counts by its new length`); }
     await p.click('#quickAdd'); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog .library-tab[data-mode=pack][aria-selected=true]').count() === 1, `${tag}: Quick add on Organize opens on Packing list too`);
     await p.goBack(); await p.waitForTimeout(150);
@@ -398,7 +410,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await ta.locator('.cal-event').click(); await p.waitForTimeout(200);
     const dlg = p.locator('.form-dialog >> nth=-1');
     ok(await dlg.getAttribute('aria-label') === 'Edit trip' && (await dlg.locator('.trip-filters-title').innerText()) === 'Create packing list', `${tag}: tapping the trip opens its window with Create packing list`);
-    ok((await dlg.locator('.trip-filters .cal-section-title').allInnerTexts()).join() === 'Start from another trip,Trip type (optional),Weather,Who’s going' && (await dlg.locator('[data-field=pack-kind]').innerText()).includes('Camping') && (await dlg.locator('[data-field=pack-weather]').innerText()).includes('Cold (guessed from the dates)') && (await dlg.locator('[data-field=pack-who]').innerText()).includes('Everyone'), `${tag}: the four choices, Start from another trip first, showing this trip's`);
+    ok((await dlg.locator('.trip-filters .cal-section-title').allInnerTexts()).join() === 'Start from another trip,Trip type (optional),Weather,Who’s going,Daily items' && (await dlg.locator('[data-field=pack-kind]').innerText()).includes('Camping') && (await dlg.locator('[data-field=pack-weather]').innerText()).includes('Cold (guessed from the dates)') && (await dlg.locator('[data-field=pack-who]').innerText()).includes('Everyone'), `${tag}: the choices, Start from another trip first and Daily items last, showing this trip's`);
     ok(await dlg.locator('.prep-lines .prep-line').count() === 0, `${tag}: no prep lines in a trip's window (Prep is under the suitcase)`);
     await dlg.locator('.trip-filters').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${tag}-o19-9-trip-window.png` });
     const fits = await dlg.evaluate(d => d.querySelector('.form-dialog-body').scrollWidth <= d.querySelector('.form-dialog-body').clientWidth + 1);

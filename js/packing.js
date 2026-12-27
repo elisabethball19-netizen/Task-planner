@@ -571,6 +571,7 @@ function applyTripFilters(d, event, start, list, pack) {
     if (old) { const keep = new Set(next ? next.itemIds : []); list.items = list.items.filter(x => !(old.itemIds.includes(x.itemId) && !keep.has(x.itemId) && packUntouched(x))); }
     if (next) setTripType(d, event, start, list, next.id); else list.typeId = null;
   } else if (fresh && !typeId) addToTripList(d, list, kindItemsFor(d, null, tripSeason(event, start)));   // a one-off trip still gets the Every trip items
+  if (pack.daily) setTripDaily(event, list, pack.daily);
   const all = peopleList(d).map(p => p.id), people = pack.people && !all.every(id => pack.people.includes(id)) ? all.filter(id => pack.people.includes(id)) : null;
   if (people) list.people = people; else delete list.people;
   const now = new Set(list.items.map(x => x.id));
@@ -1475,11 +1476,21 @@ function openWhoGoingDialog(eventId, start, after = null) {
 // "This trip is 5 days. How many of each daily item?" starts at 1 Per day.
 function openPackDailyDialog(eventId, start, after = null) {
   const event = appData.events.find(e => e.id === eventId); if (!event) return null;
-  const days = tripDays(event), names = packDailyNames(appData, event, start), list = packList(event, start);
-  const save = n => { const ok = packChange('Daily items', eventId, start, (d, ev, l) => { l.daily = n; l.dailyDays = tripDays(ev); }); after?.(); return ok; };
-  // A number she set before keeps its meaning: a whole number for each day of the trip it was set for is Per day, any other Per trip.
-  const was = list?.daily, wasDays = list?.dailyDays || days, mult = Math.min(PACK_MAX, days);
-  let perDay = !was || was % wasDays === 0, raw = String(!was ? 1 : perDay ? was / wasDays : was);
+  const save = pick => { const ok = packChange('Daily items', eventId, start, (d, ev, l) => setTripDaily(ev, l, pick)); after?.(); return ok; };
+  return openDailyAsk(tripDays(event), packDailyNames(appData, event, start), tripDailyPick(packList(event, start), tripDays(event)), save);
+}
+// How many of each daily item a trip takes, as { perDay, qty }. A number she set before keeps its meaning: a whole number for
+// each day of the trip it was set for is Per day, any other Per trip.
+function tripDailyPick(list, days) {
+  const was = list?.daily, wasDays = list?.dailyDays || days;
+  return !was ? { perDay: true, qty: 1 } : was % wasDays === 0 ? { perDay: true, qty: was / wasDays } : { perDay: false, qty: was };
+}
+function dailyTotal(pick, days) { return Math.min(PACK_MAX, pick.perDay ? pick.qty * days : pick.qty); }
+function setTripDaily(event, list, pick) { list.daily = dailyTotal(pick, tripDays(event)); list.dailyDays = tripDays(event); }
+// The question itself: asked once for a trip's length, and opened from the trip's window (js/trips.js, S112).
+function openDailyAsk(days, names, pick, save) {
+  const mult = Math.min(PACK_MAX, days);
+  let { perDay } = pick, raw = String(pick.qty);
   const shown = names.slice(0, 4).join(', ') + (names.length > 4 ? `, and ${names.length - 4} more` : '');
   const hint = () => { const n = Number(raw.trim()); return Number.isInteger(n) && n > 0 ? `${perDay ? n * mult : n} of each on this trip${perDay ? ` (${days === 1 ? '1 day' : `${days} days`})` : ''}.` : ''; };
   const dialog = openFormDialog({
@@ -1495,7 +1506,7 @@ function openPackDailyDialog(eventId, start, after = null) {
     onSave: () => {
       const n = Number(raw.trim()), total = perDay ? n * mult : n;
       if (!Number.isInteger(n) || n < 1 || total > PACK_MAX) throw Error(`Pick a number from 1 to ${perDay ? Math.floor(PACK_MAX / mult) : PACK_MAX}${perDay ? ' a day' : ''}.`);
-      return save(total);
+      return save({ perDay, qty: n });
     }
   });
   return dialog;

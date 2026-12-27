@@ -293,7 +293,7 @@ const tripSetRow = (action, label, value) => `<button type="button" class="trip-
 /* Create packing list, in the trip's window in Plan ahead (her design 2026-12-21 2:58-3:31 PM): a heading, a line on
    what it does, then four choices that look alike (the app's dropdown): Start from another trip first, so no one fills
    in the rest before seeing it, then Trip kind, Weather and Who's going. Saved with the trip (applyTripFilters). */
-function tripPackDraft(event, start) { const l = event && start ? packList(event, start) : null; return { eventId: event?.id || null, start: start || null, from: null, typeId: l?.typeId || '', weather: l?.weather || '', people: l?.people ? [...l.people] : null }; }
+function tripPackDraft(event, start) { const l = event && start ? packList(event, start) : null; return { eventId: event?.id || null, start: start || null, from: null, typeId: l?.typeId || '', weather: l?.weather || '', people: l?.people ? [...l.people] : null, daily: null }; }
 function tripCopyChoices(draft) {
   const seen = new Set(), out = [];
   for (const x of [...packHubTrips(appData), ...pastTrips(appData)]) {
@@ -310,6 +310,8 @@ function tripFiltersHtml(draft, event) {
   const from = p.from && tripCopyChoices(draft).find(c => c.value === `${p.from.eventId}|${p.from.start}`);
   const people = peopleList(appData), going = p.people ? people.filter(x => p.people.includes(x.id)) : people;
   const wName = { cold: 'Cold', warm: 'Warm', both: 'Cold and warm' }[w];
+  // Daily items (S112, her note 2026-12-27: it doesn't belong on Master list), once the trip has a list with some.
+  const daily = tripDailyDraft(draft, event), dailyText = daily && (n => `${n} of each${daily.pick.perDay && daily.days > 1 ? ` (${daily.pick.qty} per day)` : ''}`)(dailyTotal(daily.pick, daily.days));
   const field = (title, html, tools = '') => `<div class="field"><div class="cal-section-head"><span class="cal-section-title">${escapeHtml(title)}</span>${tools}</div>${html}</div>`;
   const pencil = type && !type.starter ? `<button type="button" class="iconbtn cal-head-add" data-pack-filter="edit-kind" title="${escapeHtml(`Edit ${type.name}`)}" aria-label="${escapeHtml(`Edit ${type.name}`)}">${icon('edit')}</button>` : '';
   const pick = (f, v, text, label) => pickerButton(f, v, text, label).replace('<button', '<button data-pack-filter="1"');
@@ -318,7 +320,13 @@ function tripFiltersHtml(draft, event) {
     ${field('Start from another trip', pick('pack-from', from?.value || '', from ? from.label : 'Don’t copy', 'Start from another trip'))}
     ${field('Trip type (optional)', pick('pack-kind', type?.id || '', type ? type.name : 'Choose a type', 'Trip type'), pencil)}
     ${field('Weather', pick('pack-weather', w, p.weather ? wName : `${wName} (guessed from the dates)`, 'Weather'))}
-    ${people.length ? field('Who’s going', pick('pack-who', '', going.length === people.length ? 'Everyone' : going.length ? going.map(x => x.name).join(', ') : 'Nobody picked', 'Who’s going')) : ''}</div>`;
+    ${people.length ? field('Who’s going', pick('pack-who', '', going.length === people.length ? 'Everyone' : going.length ? going.map(x => x.name).join(', ') : 'Nobody picked', 'Who’s going')) : ''}
+    ${daily ? field('Daily items', pick('pack-daily', '', dailyText, 'Daily items')) : ''}</div>`;
+}
+// What the window shows and asks: her pick in this window, else the trip's own number, for the dates picked now.
+function tripDailyDraft(draft, event) {
+  const p = draft.pack, names = event && p.start ? packDailyNames(appData, event, p.start) : []; if (!names.length) return null;
+  return { names, days: rangeDays(draft), pick: p.daily || tripDailyPick(packList(event, p.start), rangeDays(event)) };
 }
 // A tap on one of the choices above (inside openEventDialog); redraw() draws the window again.
 function tripFilterClick(target, draft, redraw) {
@@ -346,6 +354,8 @@ function tripFilterClick(target, draft, redraw) {
   } else if (f === 'pack-weather') {
     const start = draft.repeat === 'none' || !p.start ? draft.date : p.start, guess = weatherGuess(start), names = { cold: 'Cold', warm: 'Warm', both: 'Cold and warm' };
     openChoiceDialog({ title: 'Weather', value: p.weather || guess, choices: ['cold', 'warm', 'both'].map(v => ({ value: v, label: v === guess ? `${names[v]} (guessed from the dates)` : names[v] })), onPick: v => { p.weather = v === guess ? '' : v; redraw(); } });
+  } else if (f === 'pack-daily') {
+    const x = tripDailyDraft(draft, tripOf(p.eventId)); if (x) openDailyAsk(x.days, x.names, x.pick, pick => { p.daily = pick; redraw(); return true; });
   } else if (f === 'pack-who') {
     const going = new Set(p.people || peopleList(appData).map(x => x.id));
     openFormDialog({ title: 'Who’s going?', build: body => {
@@ -363,7 +373,7 @@ function tripFilterClick(target, draft, redraw) {
    changes the trip type. The bar at the bottom asks about that (syncTypeBar), or 'Keep for <Type> trips' in the row's menu. Items only this trip has are listed under 'Only this trip'. The switch in a section's heading turns all of it on or
    off. By the title, the eye hides what is already on the trip, and the pencil opens Edit: pick several items (the switches
    become boxes) or edit the sections. The filter (kind, weather, who) narrows the
-   list. Daily items at the top; Add an item at the bottom. */
+   list. Daily items is in the trip's window (S112). */
 const ORG_HIDE_KEY = 'ui:orgHideOn';   // the eye by Master list: hide what is already on this trip (screen state, not undoable)
 const orgView = { kind: 'all', weather: 'any', who: 'any' };   // the filter, kept while the app is open
 // 'Camping trip', but 'Road trip' not 'Road trip trip' (her screenshot 2026-12-21 7:12 PM).
@@ -427,7 +437,7 @@ function orgRowHtml(r, ctx) {
     <button type="button" class="iconbtn org-menu" data-org-menu="${escapeHtml(r.id)}" aria-expanded="${open}" title="${open ? 'Close' : 'More'}" aria-label="${escapeHtml(`${open ? 'Close' : 'Open'} ${nm}`)}">${icon(open ? 'chevronUp' : 'chevronDown')}</button></div>${card}</div>`;
 }
 function renderTripOrganize(main, { event, start }) {
-  const { list, type, rows, order } = organizeRows(event, start), daily = packDailyNames(appData, event, start);
+  const { list, type, rows } = organizeRows(event, start);
   const ctx = { event, start, list, type, ticks: tripScreen.orgSelect };
   // A tick only counts while its row shows a tick box (an item that moved up, e.g. made Every trip, drops out; her screenshot 2026-12-21 5:41 PM).
   for (const id of [...tripScreen.picked]) if (!ctx.ticks || !rows.some(r => r.id === id)) tripScreen.picked.delete(id);
@@ -438,9 +448,7 @@ function renderTripOrganize(main, { event, start }) {
   const eyeText = hideOn ? 'Show items on this trip' : 'Hide items on this trip';
   const tools = `${filterButton(filt, 'data-trip-action="org-filter"', 'Filter items')}${ctx.ticks ? '' : `<button type="button" class="iconbtn" data-trip-action="org-hide" aria-pressed="${hideOn}" title="${eyeText}" aria-label="${eyeText}">${icon(hideOn ? 'hide' : 'show')}</button>`}${ctx.ticks ? `<button type="button" class="iconbtn" data-trip-action="org-select" title="Done editing" aria-label="Done editing">${icon('close')}</button>`
     : `<button type="button" class="iconbtn" data-trip-action="org-sections" title="Edit" aria-label="Edit sections or several items">${icon('edit')}</button>`}`;
-  // Daily items sits on the line under the title (her marked picture 2026-12-27 11:59 AM), the amount underlined (her note 2026-12-23).
-  const dailyLink = daily.length ? ` · <button type="button" class="trip-daily" data-trip-action="daily">Daily items: <span class="trip-set-link">${escapeHtml(`${list?.daily ?? 1} of each`)}</span></button>` : '';
-  let html = tripTitle('Master list', tools, [event.name, type?.name].filter(Boolean).join(' · '), dailyLink);
+  let html = tripTitle('Master list', tools, [event.name, type?.name].filter(Boolean).join(' · '));
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
   html += ctx.ticks ? `<p class="field-hint org-pick-hint" role="status">${tripScreen.setOpen.size ? 'Pick items to edit. Tap the X at the top when you’re done.' : 'Open a section and pick items to edit. Tap the X at the top when you’re done.'}</p>` : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
@@ -779,7 +787,6 @@ function handleTripsClick(event) {
     case 'add-trip': addTripHere(); break;
     case 'note': if (t) { const typeId = packList(t.event, t.start)?.typeId; if (typeId) openPackNoteDialog(typeId, null, t.event.id, t.start, renderView); else openEventDialog(t.event, t.start, renderView); } break;
     case 'edit-trip': if (t) openEventDialog(t.event, t.start, renderView); break;
-    case 'daily': if (t) openPackDailyDialog(t.event.id, t.start, renderView); break;
     case 'org-filter': if (orgFiltered()) { Object.assign(orgView, ORG_FILTER_DEFAULTS); renderView(); } else if (t) openOrgFilter(t); break;
     case 'org-filter-edit': if (t) openOrgFilter(t); break;
     case 'print': if (t) openPrintPack(t); break;
