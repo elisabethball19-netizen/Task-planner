@@ -430,7 +430,7 @@ function openQuickAdd(preset = {}) {
           body.innerHTML = modes + `<label class="field"><span class="field-label">Item</span><input type="text" class="field-input" data-field="name" aria-label="What to pack" placeholder="What to pack, like Bug spray" value="${escapeHtml(name)}"></label>
             ${trips.length === 1 ? `<p class="field-hint">${escapeHtml(`For ${trips[0].event.name}, ${eventDateText(trips[0].start)}`)}</p>` : `<div class="field"><span class="field-label">Which trip?</span><div class="quick-choices">${trips.map(x => `<button type="button" class="week-nudge" data-trip="${x.event.id}|${x.start}" aria-pressed="${draft.trip.event.id === x.event.id && draft.trip.start === x.start}">${escapeHtml(`${x.event.name} · ${eventDateText(x.start)}`)}</button>`).join('')}</div></div>`}
             <div class="field" data-pack-section${known ? ' hidden' : ''}><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div><div data-new-more${known ? ' hidden' : ''}></div>`;
-          redrawPack = wirePackNewOptions(body.querySelector('[data-new-more]'), packOpts, () => ({ names: [body.querySelector('[data-field=name]').value.trim()], typeId: packList(draft.trip.event, draft.trip.start)?.typeId || null, date: draft.trip.start }));
+          redrawPack = wirePackNewOptions(body.querySelector('[data-new-more]'), packOpts, () => ({ names: [body.querySelector('[data-field=name]').value.trim()], typeId: packList(draft.trip.event, draft.trip.start)?.typeId || null, date: draft.trip.start }), true);
           return;
         }
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
@@ -482,9 +482,9 @@ function openQuickAdd(preset = {}) {
       if (draft.mode === 'pack') {
         const name = dialog.panel.querySelector('[data-field=name]').value.trim(), trip = draft.trip;
         if (!name) throw Error('Type what to pack.');
-        let item = '';
-        const ok = packChange('Add to packing list', trip.event.id, trip.start, (d, event, list) => { const ids = addPackItems(d, [name], draft.sectionId); applyPackNewOptions(d, ids, packOpts, list.typeId); addToTripList(d, list, ids); item = d.packItems.find(i => i.id === ids[0])?.name || name; });
-        if (ok) afterDialogClosed(() => showUndoToast(`${item}: on the ${trip.event.name} list`));
+        let item = '', only = false;
+        const ok = packChange('Add to packing list', trip.event.id, trip.start, (d, event, list) => { item = addTypedToTrip(d, list, name, draft.sectionId, packOpts); only = !findPackItemByName(d, item); });
+        if (ok) afterDialogClosed(() => showUndoToast(`${item}: on the ${trip.event.name} list${only ? ' only' : ''}`));
         return ok;
       }
       // How long is optional (her ask 2026-12-22 11:35 PM): left empty, the task counts as 15 min for planning.

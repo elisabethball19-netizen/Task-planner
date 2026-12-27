@@ -1,4 +1,4 @@
-/* S92: right after an update the host can still hand out older copies of some app files, and on a slow connection the page itself used to come from
+/* S93: right after an update the host can still hand out older copies of some app files, and on a slow connection the page itself used to come from
    the saved copy while its scripts came from the host: the new number showed over an old page without the new script (hold to edit on 2026-12-27).
    A page must open with one update's files, all new or all saved, also offline. Task Planner and Today. Run: node tests/fresh_files_check.js
    (OLD_WORKER=<file> runs Task Planner's part with another service worker, to see it fail.) */

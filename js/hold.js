@@ -3,12 +3,12 @@
    buzz, a light green look; its holdToEdit in ui.js is a separate copy). Moving the finger cancels it, so lists still scroll, and
    the tap that ends the hold is swallowed. Taps, pencils and menus stay as they were. The one exception is a trip's Pack page:
    holding an item there packs all of it (js/trips.js). */
-// A finger resting on glass drifts: 8px cancelled real holds that never scrolled anything (S92). The browser takes over (pointercancel) once
+// A finger resting on glass drifts: 8px cancelled real holds that never scrolled anything (S93). The browser takes over (pointercancel) once
 // a swipe really scrolls, so this only has to catch sideways and slow moves; after the light green look the finger gets the same room again.
 const HOLD_MS = 550, HOLD_MOVE = 16;
 const holdTask = id => { const t = findTask(id); return t ? () => openTaskDialog(t) : null; };
 const holdEvent = (id, start) => { const e = appData.events.find(x => x.id === id); return e ? () => openEventDialog(e, e.kind === 'trip' ? start || null : null) : null; };
-// A name in a window's list of switches (S92): its editor opens over that window, and the name there follows a rename.
+// A name in a window's list of switches (S93): its editor opens over that window, and the name there follows a rename.
 function holdSwitch(row) {
   const box = row.querySelector('input'), span = row.querySelector('span'), d = box.dataset;
   const [find, open] = d.keep ? [() => findTask(d.keep), openTaskDialog]
@@ -68,7 +68,7 @@ const HOLD_ANY = HOLD_ITEMS.map(x => x[0]).join() + ',' + HOLD_TAPS;
 function holdFind(target) {
   if (!target?.closest || target.closest('#view .trip-row,.trip-units,.task-actions,input:not([type=checkbox]),textarea,select,a[href],.preference-switch')) return null;
   const row = target.closest(HOLD_ANY); if (!row) return null;
-  // Icons and small buttons inside a row keep their own job; a button that is the item's name, its arrow or its last done line is part of the item (S92).
+  // Icons and small buttons inside a row keep their own job; a button that is the item's name, its arrow or its last done line is part of the item (S93).
   const button = target.closest('button');
   if (button && button !== row && button.matches('.iconbtn:not([aria-expanded]),.week-nudge,.trip-units-btn')) return null;
   const open = row.matches(HOLD_TAPS) ? () => row.click() : HOLD_ITEMS.find(([sel]) => row.matches(sel))[1](row);

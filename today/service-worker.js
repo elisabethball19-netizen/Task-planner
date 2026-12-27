@@ -15,7 +15,7 @@ const SHELL_FILES = [
 ];
 const SHELL_URLS = new Set(SHELL_FILES.map(path => new URL(path, self.registration.scope).href));
 
-/* S92 (copied from Meal Rotation, its S336, v1082): a page opens with one version's files, all new or all saved, and its number is the one of those files. The host (GitHub Pages) can hand out an
+/* S93 (copied from Meal Rotation, its S336, v1082): a page opens with one version's files, all new or all saved, and its number is the one of those files. The host (GitHub Pages) can hand out an
    older copy of a file for about ten minutes after an update, and does so whatever is after the ? in its address. It stamps the files of one update within a few
    seconds of each other (Last-Modified), and updates are at least half a minute apart: a wider gap means the files do not belong together. Every push needs its own number. */
 const APP_FILES = SHELL_FILES.filter(path => /\.(js|css)$/.test(path));   // every script and style sheet a page loads
