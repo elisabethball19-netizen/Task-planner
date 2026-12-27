@@ -571,10 +571,10 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .prep-line{min-height:0;padding:3px 0 3px 18px;font-size:calc(13px * var(--text-factor,1));line-height:1.3}
 .field-head~.prep-lines{margin-top:0}
 .cal-section-head+.prep-lines{margin-top:4px}
-/* v56: more room under headings in Edit task (her note 2026-12-19), with the same values as Meal Rotation v877's editor:
-   12px under a heading, sections 24px apart, the heading's + adds no height and ends on the text boxes' right edge */
-.form-dialog-body.task-editor{gap:24px}
-.task-editor .field{gap:12px}
+/* S94: closer together (her note 2026-12-27, replaces v56's 12px and 24px): 6px under a heading, 16px between sections, in every
+   add and edit window. The heading's + adds no height and ends on the text boxes' right edge */
+.form-dialog-body.task-editor{gap:16px}
+.task-editor .field{gap:6px}
 .task-editor .field-head{min-height:0}
 .task-editor .field-head .cal-head-add{margin:-10px -8px -10px 0}
 .field-picker.picker-empty .field-picker-text{color:#757575}
@@ -751,7 +751,7 @@ body:has(.form-dialog) .timer-bar,body.has-selection .timer-bar{display:none}
 /* Create packing list, in a trip's window (her design 2026-12-21 2:58 PM) */
 .trip-filters{margin:14px 0 4px;padding-top:12px;border-top:1px solid #e3e6e8}
 .trip-filters-title{margin:0 0 2px;font-size:calc(18px * var(--text-factor,1));font-weight:700;color:#242424}
-.trip-filters .field{margin-top:10px}
+.trip-filters .field{margin-top:16px}
 /* Organize: Add an item, matches show as she types */
 .trip-add-line{display:flex;gap:8px;align-items:stretch;margin:12px 0 4px}
 .trip-add-line .field-input{flex:1 1 auto;min-width:0}
@@ -873,7 +873,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .more-options[open]>summary .more-options-set{visibility:hidden}
 .more-options-chev{flex:none;width:24px;height:24px;fill:none;stroke:#555;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .more-options[open]>summary .more-options-chev{transform:rotate(180deg)}
-.more-options-body{display:flex;flex-direction:column;gap:24px;padding-top:12px}
+.more-options-body{display:flex;flex-direction:column;gap:16px;padding-top:4px}
 .field-notes{min-height:64px;padding-top:9px;padding-bottom:9px;line-height:1.4;resize:none;field-sizing:content;font-family:inherit}
 .task-note{margin:2px 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line;overflow-wrap:anywhere}
 .days-task-open .task-note{padding-left:32px}
@@ -932,4 +932,17 @@ body.trip-selecting .quick-add-fab{display:none}
 .many-step button:disabled{opacity:.35;border-color:#9aa7a0}
 .many-step output{min-width:28px;text-align:center;font-size:calc(18px * var(--text-factor,1));font-weight:600;color:var(--text)}
 /* S92: Add to master list, under Section when adding from a trip */
-.pack-to-master,.pack-to-master.switch-option{margin:0 0 8px;border-top:0}
+.pack-to-master,.pack-to-master.switch-option{margin:0;padding:0;border-top:0}
+/* S94: the same spacing in the packing and Plan ahead windows, whose headings are 36px rows elsewhere */
+.cal-dialog:not(.pack-dialog) .field>.cal-section-head{min-height:0;margin-top:0}
+.cal-dialog:not(.pack-dialog) .field>.cal-section-head .cal-head-add{margin:-10px -8px -10px 0}
+.form-dialog-body.cal-dialog:not(.pack-dialog){gap:16px}
+.form-dialog-body .library-tabs{margin-bottom:0}
+.form-dialog-body.task-editor .field+.field-hint{margin-top:-10px}   /* 'For Idaho' belongs to the box above it */
+.form-dialog-body .field>.keep-list,.form-dialog-body .field>.many-list,.form-dialog-body .field>.pack-who-names{margin-bottom:-6px}   /* the last row has its own room */
+[data-picks]:has(>.cal-none:empty){display:none}
+/* S94: trip kinds two to a line like Who is it for; a name too long for half the width gets a line of its own */
+.pack-kind-cols{flex-flow:row wrap;gap:0 14px}
+.pack-kind-cols>.switch-option{flex:0 1 auto;min-width:calc(50% - 7px)}
+.pack-kind-cols>.switch-option:first-child{flex-basis:100%}
+.pack-kind-cols .switch-option span{min-width:0;overflow-wrap:anywhere}

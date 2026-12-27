@@ -276,7 +276,7 @@ function pickWeekStart() {
 document.getElementById('topActions').addEventListener('change', event => {
   const key = event.target.dataset?.setting;
   if (key) { const on = event.target.checked; commitChange('Display setting', d => { d.settings[key] = on; }); return; }
-  if (event.target.name === 'holdTime' && event.target.checked) { setHoldTime(event.target.value); return; }   // shared with Meal Rotation, not in the data (S94)
+  if (event.target.name === 'holdTime' && event.target.checked) { setHoldTime(event.target.value); return; }   // shared with Meal Rotation, not in the data (S95)
   if (event.target.name === 'textSize' && event.target.checked) { const v = event.target.value; commitChange('Text size', d => { d.settings.textSize = v; }); return; }
   if (event.target.id === 'doneToBottom') { const on = event.target.checked; commitChange('Today setting', d => { d.settings.doneToBottom = on; }); }
 });
