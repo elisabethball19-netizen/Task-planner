@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v201';
+const APP_VERSION = 'v203';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -39,7 +39,8 @@ function displaySetting(key) { const v = appData.settings[key]; return v === und
 function displaySettingsHtml() {
   const sub = (key, title, inner) => `<details class="settings-subgroup" data-display-section="${key}"><summary><svg class="settings-subarrow" viewBox="0 0 24 24" aria-hidden="true">${ICONS.chevronRight}</svg><span>${title}</span></summary><div class="settings-subgroup-content">${inner}</div></details>`;
   const sw = (key, text) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-setting="${key}"><span>${text}</span></label>`;
-  return sub('general', 'General', `<fieldset class="text-size-options"><legend class="text-size-label">Text Size</legend>${[['normal', 'Normal'], ['large', 'Large'], ['extra', 'Extra Large']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="textSize" value="${v}">${t}</label>`).join('')}</fieldset>`)
+  return sub('general', 'General', `<fieldset class="text-size-options"><legend class="text-size-label">Text Size</legend>${[['normal', 'Normal'], ['large', 'Large'], ['extra', 'Extra Large']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="textSize" value="${v}">${t}</label>`).join('')}</fieldset>
+      <fieldset class="text-size-options hold-time-options"><legend class="text-size-label">Hold time</legend>${[['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="holdTime" value="${v}">${t}</label>`).join('')}<button type="button" class="hold-try">Hold here to try it</button></fieldset>`)
     + sub('cards', 'Task cards', sw('showMinutes', 'Show minutes') + sw('showLastDone', 'Show last done dates') + sw('showActionLabels', 'Show labels on task actions') + '<p class="field-hint setting-hint">Turn off to show only the icons.</p>')
     + sub('meal', 'Meal to-dos', sw('showMealTodos', 'Show meal to-dos from Meal Rotation') + '<p class="field-hint setting-hint">Make-ahead reminders from your meal plan, under Meal prep on Today.</p>');
 }
@@ -76,6 +77,7 @@ function updateTopActions() {
   const sw = document.getElementById('doneToBottom'); if (sw) sw.checked = !!appData.settings.doneToBottom;
   document.querySelectorAll('#settingsPanel [data-setting]').forEach(el => { el.checked = !!displaySetting(el.dataset.setting); });
   document.querySelectorAll('#settingsPanel input[name=textSize]').forEach(el => { el.checked = el.value === displaySetting('textSize'); });
+  document.querySelectorAll('#settingsPanel input[name=holdTime]').forEach(el => { el.checked = el.value === holdTime(); });
   applyDisplaySettings();
   // Like Meal Rotation: one Display section open at a time.
   document.querySelectorAll('#settingsPanel .settings-subgroup').forEach(d => { if (!d.dataset.wired) { d.dataset.wired = '1'; d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('#settingsPanel .settings-subgroup[open]').forEach(o => { if (o !== d) o.open = false; }); }); } });
@@ -115,7 +117,7 @@ function openMasterList(list) {
 function openSettings() {
   if (settingsOpen()) return;
   history.pushState({ taskPlannerView: currentView, params: viewParams, pageDepth, returnView, settings: true }, '');
-  setSettingsShown(true); markSettingsStart();
+  setSettingsShown(true); updateTopActions(); markSettingsStart();   // the hold time may have changed in Meal Rotation
   window.scrollTo(0, 0);   // the panel sits at the top; the quick bar can open it from further down
 }
 /* The X in Settings undoes what was changed there since it opened, like Meal Rotation (her pick 2026-12-23). Only the
@@ -124,9 +126,10 @@ function openSettings() {
 const SETTINGS_STEPS = ['Display setting', 'Text size', 'Today setting', 'Week start day'];
 let settingsStart = null;
 function panelSettings() { return { ...Object.fromEntries([...Object.keys(DISPLAY_DEFAULTS), 'doneToBottom', 'weekStartDay'].map(k => [k, appData.settings[k]])) }; }
-function markSettingsStart() { settingsStart = { depth: undoStack.length, top: undoStack[undoStack.length - 1], settings: panelSettings() }; }
+function markSettingsStart() { settingsStart = { depth: undoStack.length, top: undoStack[undoStack.length - 1], settings: panelSettings(), holdTime: holdTime() }; }
 function cancelSettings() {
   const start = settingsStart, now = panelSettings();
+  if (start) { setHoldTime(start.holdTime); updateTopActions(); }
   if (start && Object.keys(now).some(k => now[k] !== start.settings[k])) {
     const steps = undoStack.slice(start.depth);
     if (steps.length && undoStack[start.depth - 1] === start.top && steps.every(s => SETTINGS_STEPS.includes(s.label))) {
@@ -273,6 +276,7 @@ function pickWeekStart() {
 document.getElementById('topActions').addEventListener('change', event => {
   const key = event.target.dataset?.setting;
   if (key) { const on = event.target.checked; commitChange('Display setting', d => { d.settings[key] = on; }); return; }
+  if (event.target.name === 'holdTime' && event.target.checked) { setHoldTime(event.target.value); return; }   // shared with Meal Rotation, not in the data (S94)
   if (event.target.name === 'textSize' && event.target.checked) { const v = event.target.value; commitChange('Text size', d => { d.settings.textSize = v; }); return; }
   if (event.target.id === 'doneToBottom') { const on = event.target.checked; commitChange('Today setting', d => { d.settings.doneToBottom = on; }); }
 });

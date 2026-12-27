@@ -1,11 +1,11 @@
 /* Hold to edit (S88, her ask 2026-12-27: "hold items in every page across both apps to edit"): press an item for about half a
-   second and let go, and its edit window opens, the same one as its pencil or Edit. Same hold as Meal Rotation (550 ms, a short
+   second and let go, and its edit window opens, the same one as its pencil or Edit. Same hold as Meal Rotation (holdMs(), a short
    buzz, a light green look; its holdToEdit in ui.js is a separate copy). Moving the finger cancels it, so lists still scroll, and
    the tap that ends the hold is swallowed. Taps, pencils and menus stay as they were. The one exception is a trip's Pack page:
    holding an item there packs all of it (js/trips.js). */
 // A finger resting on glass drifts: 8px cancelled real holds that never scrolled anything (S93). The browser takes over (pointercancel) once
 // a swipe really scrolls, so this only has to catch sideways and slow moves; after the light green look the finger gets the same room again.
-const HOLD_MS = 550, HOLD_MOVE = 16;
+const HOLD_MOVE = 16;   // how long a hold takes: holdMs() in js/storage.js (S95)
 const holdTask = id => { const t = findTask(id); return t ? () => openTaskDialog(t) : null; };
 const holdEvent = (id, start) => { const e = appData.events.find(x => x.id === id); return e ? () => openEventDialog(e, e.kind === 'trip' ? start || null : null) : null; };
 // A name in a window's list of switches (S93): its editor opens over that window, and the name there follows a rename.
@@ -84,7 +84,7 @@ function holdFind(target) {
     mine.timer = setTimeout(() => {
       if (press !== mine) return; if (Math.abs(scrollY - mine.scroll) > 3 || !mine.row.isConnected) { stop(); return; }
       mine.held = true; mine.x = mine.nowX; mine.y = mine.nowY; mine.row.classList.add('hold-held'); navigator.vibrate?.(15);
-    }, HOLD_MS);
+    }, holdMs());
   }, true);
   document.addEventListener('touchstart', e => { if (e.touches.length > 1) stop(); }, { capture: true, passive: true });
   document.addEventListener('pointermove', e => {
@@ -98,4 +98,21 @@ function holdFind(target) {
   }, true);
   window.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   document.addEventListener('contextmenu', e => { if (press) e.preventDefault(); }, true);
+}
+// Settings > Display > General > Hold time has a spot to try it; nothing opens (S95, the same as Meal Rotation's holdTryBox).
+const HOLD_TRY = 'Hold here to try it';
+{
+  let timer = null, back = null, held = false, box = null;
+  const end = said => {
+    if (!box) return; const b = box; box = null; clearTimeout(timer); b.classList.remove('hold-held'); b.textContent = said || HOLD_TRY;
+    if (said) back = setTimeout(() => { b.textContent = HOLD_TRY; }, 1600);
+  };
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest?.('.hold-try'); if (!b) return;
+    clearTimeout(back); clearTimeout(timer); box = b; held = false; b.textContent = HOLD_TRY;
+    timer = setTimeout(() => { held = true; b.classList.add('hold-held'); b.textContent = 'Now let go'; navigator.vibrate?.(15); }, holdMs());
+  });
+  document.addEventListener('pointerup', () => end(held ? 'That was a hold' : 'That was a tap'));
+  document.addEventListener('pointercancel', () => end(''));
+  document.addEventListener('contextmenu', e => { if (e.target.closest?.('.hold-try')) e.preventDefault(); });
 }

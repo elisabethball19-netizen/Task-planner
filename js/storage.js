@@ -35,6 +35,14 @@ function writeCalendarHandoff(handoff) {
 /* D9 (her go 2026-12-23): what is on Restock's To buy list, for Meal Rotation's Shopping List. Written only by this app,
    read only by Meal Rotation (one-way). Shape: see restockHandoff in js/restock.js. The test version writes only into
    the meal test app's sandbox. Not part of either backup. */
+/* S95 (her ask 2026-12-27 9:31 AM: tap hold times are too long for her): how long a hold takes, for every hold in the app
+   (Settings > Display > General > Hold time). Meal Rotation reads and writes the same key, so one choice counts in both apps. It stays
+   with the phone and is not in either backup; the test versions share the meal test app's sandbox. */
+const HOLD_TIME_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:holdTime' : 'sharedHandoffV1:holdTime';
+const HOLD_TIMES = { short: 300, medium: 550, long: 800 };
+function holdTime() { try { const v = localStorage.getItem(HOLD_TIME_KEY); return HOLD_TIMES[v] ? v : 'medium'; } catch (_) { return 'medium'; } }
+function holdMs() { return HOLD_TIMES[holdTime()]; }
+function setHoldTime(v) { try { if (HOLD_TIMES[v]) localStorage.setItem(HOLD_TIME_KEY, v); } catch (_) {} }
 const RESTOCK_HANDOFF_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:restock' : 'sharedHandoffV1:restock';
 function writeRestockHandoff(handoff) {
   try {

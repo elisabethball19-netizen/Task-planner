@@ -135,17 +135,19 @@ function renderTrip(main) {
   dismissibleTip(main, main.querySelector('[data-longpress-tip]'), 'trip-longpress-2');   // a new id: shown again (her ask 2026-12-23 8:49 AM, she had closed it)
   main.querySelector('.tip-restore')?.remove(); // a page has no corner for the (i) button (it covered the version number)
 }
-// Press and hold (500 ms) on a trip row: pack all of it (all bags on an Everyone row); a full one empties. The tap that
-// ends the hold is swallowed, so it doesn't count one more.
+// Press and hold (holdMs()) on a trip row, then let go: pack all of it (all bags on an Everyone row); a full one empties. The tap that
+// ends the hold is swallowed, so it doesn't count one more. On letting go since S95: a scroll that starts with a rest packs nothing.
 let tripHold = null, tripHoldUntil = 0;
 document.addEventListener('pointerdown', e => {
   const row = e.target.closest('#view .trip-row'); if (!row) return;
   const key = row.querySelector('[data-trip-tick]')?.dataset.tripTick; if (!key) return;
-  clearTimeout(tripHold?.timer);
-  tripHold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { tripHold = null; tripHoldUntil = Date.now() + 1500; packTripRowAll(key); navigator.vibrate?.(30); }, 500) };
+  endTripHold();
+  const mine = tripHold = { row, key, x: e.clientX, y: e.clientY, held: false, timer: setTimeout(() => { mine.held = true; row.classList.add('hold-held'); navigator.vibrate?.(30); }, holdMs()) };
 });
-for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { if (tripHold) { clearTimeout(tripHold.timer); tripHold = null; } });
-document.addEventListener('pointermove', e => { if (tripHold && Math.hypot(e.clientX - tripHold.x, e.clientY - tripHold.y) > 10) { clearTimeout(tripHold.timer); tripHold = null; } });
+function endTripHold() { const h = tripHold; if (!h) return null; tripHold = null; clearTimeout(h.timer); h.row.classList.remove('hold-held'); return h; }
+document.addEventListener('pointerup', () => { const h = endTripHold(); if (h?.held) { tripHoldUntil = Date.now() + 700; setTimeout(() => packTripRowAll(h.key), 0); } });
+document.addEventListener('pointercancel', endTripHold);
+document.addEventListener('pointermove', e => { if (tripHold && Math.hypot(e.clientX - tripHold.x, e.clientY - tripHold.y) > 16) endTripHold(); });
 document.addEventListener('contextmenu', e => { if (e.target.closest('#view .trip-row')) e.preventDefault(); });
 document.addEventListener('click', e => { if (tripHoldUntil > Date.now() && e.target.closest('#view .trip-row')) { e.preventDefault(); e.stopPropagation(); tripHoldUntil = 0; } }, true);
 function packTripRowAll(key) {

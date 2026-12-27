@@ -107,6 +107,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.locator('.trip-row', { hasText: 'Socks' }).count() === 1, `${tag}: and opens again`);
     await p.locator('.trip-row', { hasText: 'Pajamas' }).click(); await p.waitForTimeout(80);
     await p.screenshot({ path: `${shots}/${tag}-o19-2-trip.png`, fullPage: true });
+    ok(await p.evaluate(() => packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.find(x => x.itemId === 'i1').gotBy.p1) === 1, `${tag}: a tap soon after a hold still counts (S95; it was swallowed)`);
+    await p.click('#undo'); await p.waitForTimeout(100);
 
     // Quick add from a trip's page opens on Packing list for that trip (her ask 2026-12-21 7:55 AM)
     await p.click('#quickAdd'); await p.waitForTimeout(150);
