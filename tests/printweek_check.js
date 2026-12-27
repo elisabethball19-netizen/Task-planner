@@ -1,0 +1,86 @@
+/* Print this week (O22, js/printweek.js), both app files: the printer beside This Week's title, X and Back print nothing, all three layouts for
+   this week and next as Letter and A4 PDFs, done tasks ticked, trips and company, daily tasks, meals and prep from Meal Rotation's hand-off,
+   crowded weeks with nothing cut off, choices remembered without an Undo step, and the steps when no print screen opens.
+   Run from the repo root: node tests/printweek_check.js   Shots and PDFs in /tmp/printweek-shots. */
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const root = path.resolve(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+const server = http.createServer((req, res) => {
+  const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
+});
+const shots = '/tmp/printweek-shots'; fs.mkdirSync(shots, { recursive: true });
+let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
+const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room, including the very top one';
+// Monday Dec 14 to Sunday Dec 27 2026
+const dates = Array.from({ length: 14 }, (_, i) => `2026-12-${14 + i}`);
+const handoff = { app: 'meal-rotation', version: 1, writtenAt: '2026-12-16T15:00:00Z', today: '2026-12-16', todos: [], upcoming: [], meals: [],
+  print: { from: dates[0], to: dates[13], meals: dates.map((date, i) => ({ date, planId: 'a', plan: 'Dinner', mealId: String(i), name: `Dinner number ${i}`, sides: i ? [] : ['Green salad'] })), todos: [{ due: '2026-12-17', text: 'Thaw chicken (for Fri)', done: false }] } };
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`, browser = await chromium.launch();
+  const check = async (file, width) => {
+    const tag = `${file} @${width}`, key = file === 'test.html' ? 'mealRotationTestSandboxV1:sharedHandoffV1:mealTodos' : 'sharedHandoffV1:mealTodos';
+    const ctx = await browser.newContext({ viewport: { width, height: 740 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block', timezoneId: 'America/Boise' });
+    await ctx.addInitScript(() => { window.printed = 0; window.print = () => { printed++; if (!window.noScreen) dispatchEvent(new Event('beforeprint')); }; });
+    const p = await ctx.newPage(); p.setDefaultTimeout(5000); const errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-16T16:00:00Z')); await p.goto(`${base}/${file}`);
+    ok(await p.locator('[data-action=print-week]').count() === 0, `${tag} no printer before there is a week`);
+    await p.getByText('Add starter tasks').click(); await p.evaluate(() => { showView('week'); document.querySelector('.undo-toast')?.remove(); }); await p.waitForTimeout(150);
+    const opener = p.locator('[data-action=print-week]'), panel = p.locator('.form-dialog-panel'), go = p.locator('[data-dialog-act=save]'), title = await p.title();
+    const cut = () => p.evaluate(() => [...document.querySelectorAll('.pw-in,.pw-half')].filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).length);
+    const text = () => p.locator('#printWeek').textContent(), pages = () => p.locator('.pw-page').count();
+    const pdf = async (name, format, landscape = false) => { const f = `${shots}/${file}-${width}-${name}-${format}.pdf`; await p.pdf({ path: f, format, landscape }); return (fs.readFileSync(f, 'latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; };
+    const done = async () => { await p.waitForTimeout(500); await p.mouse.click(width / 2, 3); };
+    const ask = async (layout, week = 0, daily = true, meals = null) => {
+      await opener.tap(); await p.locator(`input[name=printWeek][value="${week}"]`).check(); await p.locator(`input[value=${layout}]`).check(); await p.locator('[data-print=daily]').setChecked(daily);
+      if (meals !== null) await p.locator('[data-print=meals]').setChecked(meals); await go.tap(); await p.waitForSelector('#printWeek', { state: 'attached' }); await p.waitForTimeout(80);
+    };
+    const row = await p.evaluate(() => { const b = [...document.querySelectorAll('.page-title-row .iconbtn')].map(x => x.getBoundingClientRect()), h = document.querySelector('.view-page-title'); return { n: b.length, line: new Set(b.map(r => r.top)).size, title: h.scrollWidth <= h.clientWidth && h.offsetHeight < 40, side: document.documentElement.scrollWidth <= innerWidth }; });
+    ok(row.n === 3 && row.line === 1 && row.side && (row.title || width === 320), `${tag} the printer sits level between Re-plan and Plan ahead ${JSON.stringify(row)}`);
+    await p.screenshot({ path: `${shots}/${file}-${width}-page.png` });
+    await opener.tap(); ok(await p.locator('[data-print=meals]').count() === 0, `${tag} no meals switch without Meal Rotation`);
+    await p.locator('[data-dialog-act=cancel]').tap(); await p.waitForTimeout(150); await opener.tap(); await p.goBack(); await p.waitForTimeout(150);
+    ok(await panel.count() === 0 && await p.evaluate(() => printed) === 0 && await opener.count() === 1, `${tag} X and Back print nothing`);
+
+    // Tasks alone; a done one is ticked
+    const first = await p.evaluate(() => { const e = appData.week.entries.find(x => x.day === 2); entryDone(e.id); document.querySelector('.undo-toast')?.remove(); return entryName(appData, e); });
+    const undo = await p.evaluate(() => document.getElementById('undo').className + JSON.stringify(appData.week));
+    for (const layout of ['list', 'grid', 'half']) for (const week of [0, 1]) {
+      await ask(layout, week); const words = await text(), want = await p.evaluate(w => { const d = printWeekData(w, {}); return { names: d.days.flatMap(x => x.tasks.map(t => t.text)), daily: d.daily.map(t => t.name), days: d.days.map(x => x.name.slice(0, 3)) }; }, week);
+      const n = [await pages(), await pdf(`${layout}-${week}`, 'Letter'), await pdf(`${layout}-${week}`, 'A4'), await pdf(`${layout}-${week}-turned`, 'Letter', true)];
+      ok(words.includes(week ? 'Next week’s tasks' : 'This week’s tasks') && want.names.length > 4 && [...want.names, ...want.daily, ...want.days].every(x => words.includes(x)) && n.every(x => x === 1) && await cut() === 0, `${tag} ${layout}, ${week ? 'next' : 'this'} week: every task on one page ${n}`);
+      if (!week) ok(await p.locator('.pw-box.on').count() === 1, `${tag} ${layout} ticks what is done (${first})`);
+      await done(); ok(await p.locator('#printWeek,#printWeekStyle').count() === 0 && await p.title() === title, `${tag} ${layout} cleared at the next tap`);
+    }
+    ok(await p.evaluate(() => document.getElementById('undo').className + JSON.stringify(appData.week)) === undo, `${tag} printing changes nothing and adds no Undo step`);
+    await opener.tap(); ok(await p.locator('input[value=half]').isChecked(), `${tag} the layout is remembered`); await p.goBack(); await p.waitForTimeout(100);
+    await ask('list', 0, false); ok(!(await text()).includes('Daily tasks'), `${tag} daily tasks can be left out`); await done();
+
+    // Meals, prep, company and a trip
+    await p.evaluate(([k, h]) => localStorage.setItem(k, JSON.stringify(h)), [key, handoff]);
+    await p.evaluate(() => commitChange('t', d => { d.events.push({ ...JSON.parse(JSON.stringify({ id: 'ev1', kind: 'company', name: 'Grandma & Grandpa', date: '2026-12-18', endDate: '2026-12-19', prep: [], changedAt: 1 })) }); }));
+    await opener.tap(); await p.waitForTimeout(100); await p.screenshot({ path: `${shots}/${file}-${width}-window.png` }); const box = await panel.boundingBox(); ok(box.y >= 0 && box.y + box.height <= 740, `${tag} the window fits`); await p.goBack(); await p.waitForTimeout(100);
+    for (const layout of ['list', 'grid', 'half']) {
+      await ask(layout, 0, true, true); const words = await text();
+      ok(['Dinner number 0', 'Green salad', 'Dinner number 6', 'Thaw chicken (for Fri)', 'Company: Grandma & Grandpa'].every(x => words.includes(x)) && !words.includes('Dinner number 7') && !words.includes('tasks Dec') && await cut() === 0 && await pdf(`both-${layout}`, 'Letter') === 1, `${tag} ${layout} with meals, prep and company on one page`);
+      await done();
+    }
+    await ask('list', 1, true, true); ok((await text()).includes('Dinner number 13') && !(await text()).includes('Dinner number 6'), `${tag} next week has next week's meals`); await done();
+    await ask('grid', 0, true, false); ok(!(await text()).includes('Dinner number') && !(await text()).includes('Thaw chicken'), `${tag} meals can be left out`); await done();
+
+    // Crowded: nothing is cut off
+    for (const layout of ['list', 'grid', 'half']) {
+      await p.evaluate(([layout, LONG]) => { const d = printWeekData(0, { layout }); d.days.forEach((x, i) => { x.tasks = Array.from({ length: i === 2 ? 25 : 8 }, (_, j) => ({ text: `${LONG} ${i}-${j}`, note: '10 min' })); }); printWeek(d, () => {}); }, [layout, LONG]);
+      await p.waitForTimeout(80); const words = await text(), n = await pages(); ok([0, 1, 2, 3, 4, 5, 6].every(i => words.includes(`${LONG} ${i}-7`)) && words.includes('2-24') && await cut() === 0 && await pdf(`crowded-${layout}`, 'Letter') === n, `${tag} ${layout}, crowded week: all of it, ${n} pages`); await done(); await done();
+    }
+    // The phone never opens its print screen
+    await p.evaluate(() => { window.noScreen = 1; }); await ask('list'); await p.waitForSelector('[data-print-help]'); await p.waitForTimeout(100); await p.screenshot({ path: `${shots}/${file}-${width}-steps.png` });
+    await p.getByText('In a browser').tap(); ok(await p.locator('#printWeek').count() === 1, `${tag} the steps show and the pages wait`);
+    await p.locator('[data-dialog-act=cancel]').tap(); await done(); ok(await p.locator('#printWeek,[data-print-help]').count() === 0, `${tag} closing the steps clears the pages`);
+    ok(!errors.length, `${tag} no page errors ${errors}`); await ctx.close();
+  };
+  for (const w of [360, 320]) await Promise.all(['index.html', 'test.html'].map(f => check(f, w)));
+  await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);
+})();

@@ -41,6 +41,7 @@ const HELP_PAGES = [
   { id: 'week', label: 'This Week', intro: 'The app plans your week for you. It picks the tasks that are most due and spreads them over the days.', items: [
     ['At the top', '', [
       ['shuffle', 'Re-plan', 'Plan the rest of the week again. Tasks you’ve done stay as they are.'],
+      ['print', 'Print', 'Print this week or next week for a paper planner, or save it as a PDF. Pick a list, a grid or a half page. With Meal Rotation, your meals can be on it too.'],
       ['week', 'Plan ahead', 'Open the calendar to add trips, company, busy days and tasks with a date.']]],
     ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose this week only or every week.'],

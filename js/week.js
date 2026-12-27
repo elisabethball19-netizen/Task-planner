@@ -92,7 +92,7 @@ function dayCard(day, today) {
 function renderWeek(main) {
   refreshWeek();
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">This Week’s Tasks</h2>
-    ${appData.week ? `<button type="button" class="iconbtn" data-action="replan" title="Re-plan the days left" aria-label="Re-plan the days left">${icon('shuffle')}</button>` : ''}
+    ${appData.week ? `<button type="button" class="iconbtn" data-action="replan" title="Re-plan the days left" aria-label="Re-plan the days left">${icon('shuffle')}</button><button type="button" class="iconbtn" data-action="print-week" title="Print" aria-label="Print">${icon('print')}</button>` : ''}
     <button type="button" class="iconbtn" data-action="plan-ahead" title="Plan ahead" aria-label="Plan ahead">${icon('week')}</button></div>`;
   if (!appData.week) { main.innerHTML = head + (needsWelcome() ? welcomeCard() : '<p class="empty-note">Nothing planned yet. Add tasks in Tasks.</p>'); return; }
   const today = todayString(), nudge = appData.week.nudge;
@@ -489,6 +489,7 @@ function handleWeekClick(event) {
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;
     case 'replan': replan(); break;
+    case 'print-week': openPrintWeek(); break;
     case 'spread': spreadOut(); break;
     case 'rhythm-yes': case 'rhythm-no': answerRhythm(button.closest('[data-rhythm-task]').dataset.rhythmTask, action === 'rhythm-yes'); break;
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;

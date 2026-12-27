@@ -912,3 +912,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .help-icon-row b{display:block;font-weight:600;color:var(--text)}
 .help-more{margin-top:6px}
 .help-more-title{margin:0;padding-bottom:4px;border-bottom:1px solid #eee;font-size:calc(16px * var(--text-factor,1));font-weight:700}
+/* Print this week (O22, js/printweek.js) */
+.print-label{margin:14px 0 2px}.print-switches{margin-top:12px}.choice-option span>small{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+.print-layout-icon{flex:none;align-self:center;width:28px;height:28px;margin-left:auto;fill:none;stroke:#555;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.print-help-text{margin:0 0 8px;font-size:calc(15px * var(--text-factor,1));line-height:1.45}ul.print-help-text{padding-left:20px}ul.print-help-text li{margin:6px 0}
