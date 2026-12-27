@@ -57,7 +57,7 @@ function stopTimer() {
     let e = d.week.entries.find(x => x.id === t.entryId) || d.week.entries.find(x => x.taskId === t.taskId && (x.partId || null) === (t.partId || null) && !x.done && !x.skipped);
     recordTimedRun(task, part, minutes); touch(task); if (part) touch(part);
     if (e && e.done) { const log = d.doneLog.find(l => l.id === e.doneLogId); if (log) { log.minutes = minutes; touch(log); } return; }
-    const logId = markDone(d, t.taskId, t.partId, false, today, e?.late);
+    const logId = markDone(d, t.taskId, t.partId, false, today, e?.late, e?.forDate);
     const log = d.doneLog.find(l => l.id === logId); log.minutes = minutes;
     if (!e) { e = newEntry({ taskId: t.taskId, partId: t.partId, day: dayIndex(today, firstWeekday(d)) }); d.week.entries.push(e); }
     Object.assign(e, { done: true, doneDate: today, doneLogId: logId, day: Math.max(e.day, 0) }); touch(e);
