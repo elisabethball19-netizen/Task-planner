@@ -336,18 +336,25 @@ function entrySkip(id) {
   // A task strictly linked to this one (mop with sweep, O9) is skipped with it; skipping the linked task leaves the main one.
   if (commitChange('Not this week', d => { const e = findEntry(d, id); if (isRepeating(entryTask(d, e))) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); linkedEntries(d.week, id).forEach(e => touch(Object.assign(e, { skipped: true }))); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
 }
-// Days she can still move to or schedule on: today through the week's last day.
-function dayChoices() {
-  const todayIdx = todayIndex(todayString());
-  return [0, 1, 2, 3, 4, 5, 6].filter(d => d >= todayIdx).map(d => ({ value: d, label: d === todayIdx ? `Today (${dayLabel(d)})` : dayLabel(d) }));
+/* The day list of Schedule and Reschedule: today and the next six days, then Pick a date for any later day (her ask
+   2026-12-27; it used to stop at the end of the week). A date further off that is already set shows as its own row. */
+function longDateText(date) { const d = parseDate(date), y = date.slice(0, 4); return `${WEEKDAYS[weekdayOf(date)]}, ${MONTHS[d.getMonth()]} ${d.getDate()}${y !== todayString().slice(0, 4) && date > addDays(todayString(), 300) ? `, ${y}` : ''}`; }
+function pickDay(title, value, onPick) {
+  const today = todayString(), dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)), at = value && value >= today ? value : today;
+  if (!dates.includes(at)) dates.push(at);
+  const dialog = openChoiceDialog({ title, value: at, onPick, choices: dates.map(d => ({ value: d, label: d === today ? `Today (${longDateText(d)})` : longDateText(d) })) });
+  const more = document.createElement('button'); more.type = 'button'; more.className = 'choice-option choice-more'; more.dataset.pickDate = ''; more.innerHTML = `${icon('week')}<span>Pick a date</span>`;
+  more.addEventListener('click', () => swapDialog(dialog, () => openDatePicker(at, onPick, today)));
+  dialog.panel.querySelector('.choice-list').append(more);
 }
+function dayToast(name, date) { showUndoToast(`${name}: ${date === todayString() ? 'today' : longDateText(date)}`); }
 function entryMove(id) {
-  const entry = findEntry(appData, id);
-  openChoiceDialog({ title: 'Reschedule to', choices: dayChoices(), value: entry.day, onPick: day => {
+  const entry = findEntry(appData, id), today = todayString(), from = addDays(appData.week.weekStart, entry.day), name = entryName(appData, entry);
+  pickDay('Reschedule to', from, date => {
     openEntry = null;
     // Tasks strictly linked to this one move with it, keeping their gap in days (O9).
-    if (day !== entry.day) commitChange('Move task', d => moveEntry(d, id, day, todayString()));
-  } });
+    if (date !== from && commitChange('Move task', d => rescheduleEntry(d, id, date, today)) && date > addDays(appData.week.weekStart, 6)) dayToast(name, date);
+  });
 }
 function spreadOut() {
   const today = todayString(); let moved = 0; openEntry = null;
@@ -406,18 +413,19 @@ function replan() {
   const today = todayString(); openEntry = null;
   if (commitChange('Re-plan', d => { d.week = replanWeek(d, d.week, today); })) showUndoToast('Days left re-planned');
 }
-// One-time tasks (Other groups): put on a day this week, or move it if already there.
+// Schedule on the Tasks page: puts a one-time task on any day, or moves it there. A repeating task has it only while a turn
+// of it waits for a later date (Reschedule), to change that date.
 function scheduleTask(taskId) {
   const today = todayString(); refreshWeek();
-  const existing = appData.week?.entries.find(e => e.taskId === taskId && e.oneTime && !e.done && !e.skipped);
-  openChoiceDialog({ title: 'Schedule for', choices: dayChoices(), value: existing ? existing.day : todayIndex(today), onPick: day => {
-    const task = findTask(taskId);
+  const task = findTask(taskId), again = isRepeating(task), now = again ? laterDate(appData, task) : oneTimeDate(appData, task);
+  if (again && !now) return;
+  pickDay(again ? 'Reschedule to' : 'Schedule for', now, date => {
     if (commitChange('Schedule task', d => {
-      if (!d.week || d.week.weekStart !== weekStartOf(today, firstWeekday(d))) ensureWeek(d, today);
-      const e = d.week.entries.find(x => x.taskId === taskId && x.oneTime && !x.done && !x.skipped);
-      if (e) touch(Object.assign(e, { day })); else d.week.entries.push(newEntry({ taskId, day, oneTime: true }));
-    })) showUndoToast(`${task.name}: ${day === todayIndex(today) ? 'today' : dayLabel(day)}`);
-  } });
+      ensureWeek(d, today);
+      if (!again) { setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today); return; }
+      for (const e of d.week.entries.filter(x => x.taskId === taskId && x.moveTo === now)) rescheduleEntry(d, e.id, date, today);
+    })) dayToast(task.name, date);
+  });
 }
 
 // Done on an earlier day (backdating), from Today's task menu: yesterday back to a week ago.

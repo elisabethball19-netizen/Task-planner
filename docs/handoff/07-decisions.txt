@@ -221,3 +221,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-27 2:51 PM (her ask) S127: 'Who does it?' can be turned off in Settings. While it's off every task counts as hers (Claude's choice). WHY: she does the tasks herself; with no name on screen, minutes quietly left out of the week would be confusing.
 - 2026-12-27 2:59 PM (her note) S128: minutes are optional on repeating tasks as well. WHY: Edit task refused an empty box that Quick add accepted.
 - 2026-12-27 2:59 PM (her ask) S129: This Week can also show next week, with the same choice as Meal Rotation's Meals page. WHY: she wants to look ahead the way she can in the meal app.
+- 2026-12-27 2:59 PM (her ask) S130: a task can be scheduled for any day, not only the days left this week. WHY: near the end of her week only one or two days were offered. Claude's choices: seven days plus Pick a date; for a repeating task only that turn moves; a day she picked stays through Re-plan.

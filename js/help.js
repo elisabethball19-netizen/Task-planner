@@ -6,7 +6,7 @@
    Each item: [heading, text, rows, heading's icon]; a row is [icon, name, text]; {name} inside a text draws that icon there. */
 const HELP_TASK_ROWS = {
   timer: ['timer', 'Start timer', 'Time how long the task takes you.'],
-  move: ['move', 'Reschedule', 'Move it to another day this week.'],
+  move: ['move', 'Reschedule', 'Move it to another day. For a repeating task, only this time moves.'],
   skip: ['skip', 'Not this week', 'Leave it off this week. A one-time task comes back next week.'],
   edit: ['edit', 'Edit task', 'Permanently change the task.']
 };
@@ -60,7 +60,7 @@ const HELP_PAGES = [
       ['edit', 'Edit task', 'Permanently change the task.'],
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
       ['check', 'Done today', 'Mark it done today.'],
-      ['week', 'Schedule', 'Put a one-time task on a day this week.']]],
+      ['week', 'Schedule', 'Put a one-time task on any day.']]],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
     ['All tasks', 'One list of all your tasks, with these buttons at the top:', [

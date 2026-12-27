@@ -146,9 +146,10 @@ function plannedDays(task) {
   return [...new Set(week.entries.filter(e => e.taskId === task.id && !e.done && !e.skipped && e.day >= todayIdx).map(e => e.day))].sort((a, b) => a - b);
 }
 function dayPills(task) {
-  const days = plannedDays(task); if (!days.length) return '';
+  // A date after this week shows as that date, like the planned dates on Meal Rotation's Meal Groups (v1106).
+  const days = plannedDays(task), later = laterDate(appData, task); if (!days.length && !later) return '';
   const today = daysBetween(appData.week.weekStart, localDateString());
-  return `<span class="task-day-pills">${days.map(d => { const wd = weekdayOf(addDays(appData.week.weekStart, d)); return `<span class="task-day-pill day-${wd}">${d === today ? 'Today' : WEEKDAYS[wd].slice(0, 3)}</span>`; }).join(' ')}</span>`;
+  return `<span class="task-day-pills">${days.map(d => { const wd = weekdayOf(addDays(appData.week.weekStart, d)); return `<span class="task-day-pill day-${wd}">${d === today ? 'Today' : WEEKDAYS[wd].slice(0, 3)}</span>`; }).join(' ')}${later ? ` <span class="task-day-pill day-${weekdayOf(later)}">${MONTHS[parseDate(later).getMonth()]} ${parseDate(later).getDate()}</span>` : ''}</span>`;
 }
 // A task's note, shown wherever the task is open (her go 2026-12-23).
 function taskNoteHtml(task) { return task?.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ''; }
@@ -171,7 +172,7 @@ function taskRow(task, showGroup = false) {
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>
       ${!task.paused ? `<button type="button" class="task-action" data-action="done-today">${icon('check')}<span>Done today</span></button>` : ''}
-      ${!task.paused && !isRepeating(task) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : ''}</div>`;
+      ${!task.paused && !isRepeating(task) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : !task.paused && laterDate(appData, task) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : ''}</div>`;
   }
   return html + '</div>';
 }
