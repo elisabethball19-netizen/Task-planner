@@ -270,7 +270,7 @@ function organizeRows(event, start) {
   const all = appData.packItems.map(item => { const entry = onTrip.get(item.id) || null;
     return { id: item.id, item, entry, name: entry ? (entryItem(appData, entry)?.name || item.name) : item.name, sec: order.has(item.sectionId) ? item.sectionId : null,
       top: !type || kindIds.has(item.id) || !!item.always || !!entry, inKind: kindIds.has(item.id) }; })
-    .concat((list?.items || []).filter(e => !appData.packItems.some(i => i.id === e.itemId)).map(e => ({ id: `entry:${e.id}`, item: null, entry: e, name: e.name, sec: null, top: true, inKind: false })));
+    .concat((list?.items || []).filter(e => !appData.packItems.some(i => i.id === e.itemId)).map(e => ({ id: `entry:${e.id}`, item: null, entry: e, name: e.name, sec: order.has(e.own?.sectionId) ? e.own.sectionId : null, top: true, inKind: false })));
   // No kind: what isn't on the trip follows the filter too.
   const rows = all.filter(r => (type ? r.top : true) && (type || r.entry || orgFilterFits(r.item, start)));
   const rest = type ? all.filter(r => !r.top && orgFilterFits(r.item, start)) : [];
@@ -283,10 +283,10 @@ function openOrganizeItem(t, r) {
   else if (r.entry) openPackCountDialog(t.event.id, t.start, r.entry.id, renderView);
 }
 function orgRowHtml(r, ctx) {
-  const { event, list, type } = ctx, { item, entry, name: nm } = r, eff = entry && item ? entryItem(appData, entry) : item;
+  const { event, list, type } = ctx, { item, entry, name: nm } = r, eff = entry && (item || entry.tripOnly) ? entryItem(appData, entry) : item;
   const tick = ctx.ticks || !r.top, pk = tripScreen.picked.has(r.id), open = tripScreen.orgMenu === r.id, safe = escapeHtml(nm);
   // Under the name only what is special about this trip; the rest is in the fold-down card (her ask 2026-12-21 4:51 PM, like a meal card).
-  const note = [type && r.top && entry && item && !r.inKind && !item.always ? 'Only this trip' : '', entry?.over ? 'Changed for this trip' : ''].filter(Boolean).join(' · ');
+  const note = [entry?.tripOnly || type && r.top && entry && item && !r.inKind && !item.always ? 'Only this trip' : '', entry?.over ? 'Changed for this trip' : ''].filter(Boolean).join(' · ');
   const ctl = tick ? `<input type="checkbox" class="done-check tl-check" data-org-pick="${escapeHtml(r.id)}"${pk ? ' checked' : ''} aria-label="${escapeHtml(`Select ${nm}`)}">`
     : `<input type="checkbox" class="preference-switch" role="switch" data-trip-has="${escapeHtml(r.id)}"${entry ? ' checked' : ''} aria-label="${escapeHtml(`On this trip: ${nm}`)}">`;
   const nameBtn = `<button type="button" class="trip-set-name" data-org-menu="${escapeHtml(r.id)}" aria-expanded="${open}"><span>${safe}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}</button>`;
@@ -297,8 +297,8 @@ function orgRowHtml(r, ctx) {
     const lines = [
       eff ? `How many: ${howManyText(eff)}${need != null && need !== itemQty(eff) ? ` (${need} on this trip)` : ''}` : (need != null ? `How many: ${need}` : ''),
       eff && peopleList(appData).length ? `Who: ${whoText(appData, eff)}` : '',
-      eff ? `Weather: ${eff.weather === 'cold' ? 'Cold' : eff.weather === 'warm' ? 'Warm' : 'Any'}` : '',
-      item ? `Trip kinds: ${item.always ? 'Every trip' : kinds.join(', ') || 'None'}` : 'Only on this trip'].filter(Boolean);
+      eff && item ? `Weather: ${eff.weather === 'cold' ? 'Cold' : eff.weather === 'warm' ? 'Warm' : 'Any'}` : '',
+      item ? `Trip kinds: ${item.always ? 'Every trip' : kinds.join(', ') || 'None'}` : entry?.tripOnly ? '' : 'Only on this trip'].filter(Boolean);
     const acts = [['org-edit', 'edit', 'Edit item']];
     if (type && item) {
       if (!r.top) acts.push(['org-up', 'plus', 'Add to trip']);
@@ -309,6 +309,7 @@ function orgRowHtml(r, ctx) {
     if (item) acts.push(['org-kinds', 'tag', 'Trip kinds']);
     if (item && !item.always && !(type && r.top && !r.inKind)) acts.push(['org-every', 'check', 'Every trip']);
     if (entry?.over && item) acts.push(['org-saveover', 'listCheck', 'Save to master list']);
+    if (entry?.tripOnly) acts.push(['org-tomaster', 'listCheck', 'Save to master list']);
     if (!item && entry) acts.push(['org-off', 'close', 'Take off this trip']);
     if (item) acts.push(['org-delete', 'trash', 'Delete item']);
     card = `<div class="org-card-body"><div class="task-summary org-lines">${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>
@@ -582,6 +583,7 @@ function handleTripsClick(event) {
     else if (act === 'org-every') { if (commitChange('Every trip', d => { const it = d.packItems.find(i => i.id === id); if (it) { it.always = true; touch(it); d.tripTypes.forEach(k => { if (!k.itemIds.includes(id)) touch(Object.assign(k, { itemIds: [...k.itemIds, id] })); }); } const ev = d.events.find(e => e.id === t.event.id), l = packList(ev, t.start); if (l && weatherFits(r.item, tripWeather(ev, t.start))) { addToTripList(d, l, [id]); packAfter(d, ev, t.start, l); touch(ev); } })) { renderView(); showUndoToast(`${r.name} is on every trip now`); } }
     else if (act === 'org-delete') { tripScreen.orgMenu = ''; packBulkDelete([id], renderView); }
     else if (act === 'org-off') { if (setOnTrip(t, [id], false)) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${r.name} taken off this trip`); } }
+    else if (act === 'org-tomaster' && r.entry?.tripOnly) { if (packChange('Save to master packing list', t.event.id, t.start, (d, ev, l) => { const e = l.items.find(x => x.id === r.entry.id); if (e) tripOnlyToMaster(d, l, e); })) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${r.name} is on your master list now`); } }
     else if (act === 'org-saveover' && r.entry?.over && r.item) {
       if (commitChange('Save to master packing list', d => { const it = d.packItems.find(i => i.id === r.item.id), ev = d.events.find(e => e.id === t.event.id), e2 = packList(ev, t.start)?.items.find(x => x.id === r.entry.id);
         if (it && e2?.over) { Object.assign(it, e2.over); delete it.amount; touch(it); delete e2.over; e2.name = it.name; touch(ev); } })) { tripScreen.orgMenu = ''; tripScreen.packNote = `Changes to ${r.name} are saved to your master list.`; renderView(); } }

@@ -929,3 +929,5 @@ body.trip-selecting .quick-add-fab{display:none}
 .many-step button:active{background:#dcefe4}
 .many-step button:disabled{opacity:.35;border-color:#9aa7a0}
 .many-step output{min-width:28px;text-align:center;font-size:calc(18px * var(--text-factor,1));font-weight:600;color:var(--text)}
+/* S92: Add to master list, under Section when adding from a trip */
+.pack-to-master,.pack-to-master.switch-option{margin:0 0 8px;border-top:0}
