@@ -320,14 +320,13 @@ function noteTypeAsk(list, before) {
   if (hit) list.typeAsk = { ...(list.typeAsk || {}), was };
 }
 const tripItemIds = list => new Set((list?.items || []).filter(x => x.itemId && !x.tripOnly).map(x => x.itemId));
-// { type (or null), added, gone, small }, items still different from the type, or null. Every trip items belong to every
-// type and never count; something the weather leaves off isn't gone.
+// { type (or null), added, small }: items she put on the trip that its type doesn't have, or null. Every trip items belong
+// to every type and never count; what she takes off is for this trip only (her marked picture 2026-12-27 11:38 AM).
 function typeAskChanges(data, event, start) {
   const list = event && packList(event, start), was = list?.typeAsk?.was; if (!was) return null;
-  const type = data.tripTypes.find(t => t.id === list.typeId) || null, on = tripItemIds(list), theirs = new Set(type?.itemIds || []), w = tripWeather(event, start);
-  const items = Object.keys(was).map(id => data.packItems.find(i => i.id === id)).filter(i => i && !i.always && was[i.id] !== on.has(i.id)).sort((a, b) => a.name.localeCompare(b.name));
-  const added = items.filter(i => on.has(i.id) && !theirs.has(i.id)), gone = items.filter(i => !on.has(i.id) && (type ? theirs.has(i.id) && weatherFits(i, w) : true));
-  return added.length || type && gone.length || !type && gone.length && on.size ? { type, added, gone, small: !!list.typeAsk.small } : null;
+  const type = data.tripTypes.find(t => t.id === list.typeId) || null, on = tripItemIds(list), theirs = new Set(type?.itemIds || []);
+  const added = Object.keys(was).map(id => data.packItems.find(i => i.id === id)).filter(i => i && !i.always && !was[i.id] && on.has(i.id) && !theirs.has(i.id)).sort((a, b) => a.name.localeCompare(b.name));
+  return added.length ? { type, added, small: !!list.typeAsk.small } : null;
 }
 // Trips not over yet (today or later): the lists that orphans are adopted on and that a deleted item comes off.
 function livePackLists(d, today = todayString()) {
@@ -1406,10 +1405,10 @@ function openPackDailyDialog(eventId, start, after = null) {
 
 // 'Edit sections' (her ask 2026-12-21 7:12 PM, like Edit groups / Meal Groups' pencil): every section as a line with
 // its count, a tap opens Edit section (rename, delete), + at the top right adds one. Opened by the pencil on Organize.
-function openPackSectionsList(after = null) {
+function openPackSectionsList(after = null, pick = null) {   // pick: starts picking several items on Organize (S99)
   let host = null;
   const draw = () => { if (!host) return; const order = new Set(packSections(appData).map(x => x.id));
-    host.innerHTML = '<p class="field-hint">Tap on a section to rename or delete it.</p><div class="group-pick-list">' + packSections(appData).map(sec => `<button type="button" class="group-pick-row" data-section-row="${sec.id}">${escapeHtml(`${sec.name} (${appData.packItems.filter(i => i.sectionId === sec.id).length})`)}</button>`).join('') + '</div>'; };
+    host.innerHTML = (pick ? `<div class="prep-lines org-pick-line"><button type="button" class="prep-line" data-pick-several>${icon('selectAll')}<span>Pick several items to edit</span></button></div>` : '') + '<p class="field-hint">Tap on a section to rename or delete it.</p><div class="group-pick-list">' + packSections(appData).map(sec => `<button type="button" class="group-pick-row" data-section-row="${sec.id}">${escapeHtml(`${sec.name} (${appData.packItems.filter(i => i.sectionId === sec.id).length})`)}</button>`).join('') + '</div>'; };
   const redraw = () => { draw(); after?.(); };
   const dialog = openFormDialog({
     title: 'Edit sections', noSave: true, refresh: draw,
@@ -1418,7 +1417,8 @@ function openPackSectionsList(after = null) {
       body.closest('.form-dialog-panel').append(add);
       body.closest('.form-dialog-panel').addEventListener('click', e => {
         const row = e.target.closest('[data-section-row]');
-        if (row) openPackSectionDialog(packSections(appData).find(x => x.id === row.dataset.sectionRow), redraw);
+        if (e.target.closest('[data-pick-several]')) { dialog.close(); pick(); }
+        else if (row) openPackSectionDialog(packSections(appData).find(x => x.id === row.dataset.sectionRow), redraw);
         else if (e.target.closest('.group-pick-add')) openPackSectionDialog(null, redraw);
       });
     }

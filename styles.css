@@ -790,13 +790,15 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 /* Organize like Meal Groups (her design 2026-12-21 4:43 PM): category cards, two folding parts, row menus */
 .org-card .group-body{padding:0 10px 10px}
 .org-sub{position:relative}
-.org-sub .section-label{padding-right:88px;box-sizing:border-box;padding-left:11px}
-.org-sub .section-label.has-all{padding:0 88px 0 0;gap:9px}
-.org-sub .trip-sec-all{margin-left:9px}   /* its switch over the rows' switches */
+.org-sub .section-label{box-sizing:border-box;padding-left:11px}
+.org-head-picks{display:flex;flex:none}
+.org-pick-hint{margin-bottom:10px}
+.org-pick-line{padding-left:0;margin-left:-6px}
+.org-head-picks .iconbtn{width:40px;height:40px}
+.org-pick-line .prep-line{display:flex;align-items:center;gap:10px}
+.org-pick-line svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .org-items>.org-item:last-child{border-bottom:0}
 .trip-title-row .tip-restore{position:static;flex:none;width:40px;height:40px}
-.org-sub-tools{position:absolute;right:2px;top:2px;display:flex;align-items:center;gap:0}
-.org-sub-tools .iconbtn.tick-all{width:40px;height:40px}
 .org-plain-tools{position:static;justify-content:flex-end;margin-top:6px}
 .org-row{position:relative;padding-right:40px}
 .org-item.selected{background:#f0f7f3}

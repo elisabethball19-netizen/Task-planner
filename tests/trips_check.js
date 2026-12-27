@@ -135,7 +135,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       ok(await p.locator('[data-action-input=trip-org-search]').inputValue() === '' && await p.locator('.org-card').count() === 4 && await p.locator('.org-card.open').count() === 0, `${tag}: the X clears the search and the cards close again`); }
     const card = n => p.locator(`.org-card:has(.group-name:text-is("${n}")) [data-trip-setfold]`);
     await card('Clothes').click(); await p.waitForTimeout(100);
-    ok(await p.locator('.org-item').count() === 3 && (await p.locator('.org-sub .section-label').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()).join() === 'Master list (3 of 3)', `${tag}: Clothes opens on one Master list (3 of 3)`);
+    ok(await p.locator('.org-item').count() === 3 && await p.locator('.org-sub').count() === 0 && await p.locator('.org-card.open .group-header .trip-sec-all').count() === 1, `${tag}: Clothes opens straight on its items, with the all switch in its heading`);
     await card('Gear').click(); await p.waitForTimeout(100);
     ok(await p.locator('.org-card.open').count() === 1 && await p.locator('.org-item', { hasText: 'Socks' }).count() === 0, `${tag}: opening another card closes Clothes`);
     // Opening a card below a long open one keeps it in view (her note 2026-12-21 7:10 PM)
@@ -162,7 +162,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     if (await body.count()) { await p.locator('.org-item', { hasText: 'Pajamas' }).locator('.trip-set-name').click(); await p.waitForTimeout(80); }
     // A master item that isn't on this trip waits in the same list, switched off (S98)
     await p.evaluate(() => commitChange('more', d => { const c = d.packSections.find(s => s.name === 'Clothes').id; d.packItems.push(touch({ id: 'iX', name: 'Rain jacket', sectionId: c, daily: false, who: [], weather: 'cold' }), touch({ id: 'iY', name: 'Sun hat', sectionId: c, daily: false, who: [], weather: 'warm' })); }));
-    ok(await p.locator('[data-trip-has=iX]:not(:checked)').count() === 1 && await p.locator('.org-item').count() === 5 && (await p.locator('.org-sub').innerText()).includes('(3 of 5)'), `${tag}: items that aren't on this trip are in the same list, switched off`);
+    ok(await p.locator('[data-trip-has=iX]:not(:checked)').count() === 1 && await p.locator('.org-item').count() === 5 && (await p.locator('.org-card.open .group-count').innerText()).includes('(3 of 5)'), `${tag}: items that aren't on this trip are in the same list, switched off`);
     await p.locator('[data-trip-has=iX]').click(); await p.waitForTimeout(100);
     ok(await onTrip() === 7 && !(await kindHas('iX')), `${tag}: switching one on puts it on this trip only, not on Camping`);
     await p.locator('.org-item', { hasText: 'Rain jacket' }).locator('[data-org-menu]').last().click(); await p.waitForTimeout(100);
@@ -179,11 +179,11 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('[data-trip-action=org-clear]'); await p.waitForTimeout(100);
     ok(await p.locator('[data-trip-has=iY]').count() === 1, `${tag}: Clear brings it back`);
     // Bulk: the pencil swaps the switches for boxes; Add and Remove change this trip only, in one step
-    await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
+    await p.click('[data-trip-action=org-sections]'); await p.waitForTimeout(150); await p.click('[data-pick-several]'); await p.waitForTimeout(250);
     ok(await p.locator('[data-trip-has]').count() === 0 && await p.locator('[data-org-pick=iX]').count() === 1, `${tag}: the pencil swaps switches for boxes`);
     await p.check('[data-org-pick=iX]'); await p.check('[data-org-pick=iY]'); await p.waitForTimeout(100);
     ok((await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Add|Type|People|Edit|Delete' && !(await p.locator('#bottomNav').isVisible()), `${tag}: picking shows the bar (Add, Type, People, Edit, Delete) in place of the bottom bar`);
-    ok(await p.locator('.org-sub-tools [aria-label^="Deselect all"]').count() === 1, `${tag}: Deselect all sits by the heading`);
+    ok(await p.locator('.org-head-picks [aria-label^="Deselect all"]').count() === 1, `${tag}: Deselect all sits by the heading`);
     await p.screenshot({ path: `${shots}/${tag}-o19-4c-bulk.png` });
     const u1 = await p.evaluate(() => undoStack.length);
     await p.click('.trip-sel-bar [data-trip-action=org-bulk-up]'); await p.waitForTimeout(120);
@@ -199,7 +199,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     const tripHasOnly = () => p.evaluate(() => appData.events.find(x => x.id === 'tA').packing['2026-12-18'].items.some(x => x.id === 'eOnly'));
     const prevOpen = await p.evaluate(() => [...tripScreen.setOpen][0]);
     await p.click('[data-trip-setfold]:has-text("Other")'); await p.waitForTimeout(100);
-    await p.click('[data-trip-action=org-select] >> nth=0'); await p.waitForTimeout(100);
+    await p.click('[data-trip-action=org-sections]'); await p.waitForTimeout(150); await p.click('[data-pick-several]'); await p.waitForTimeout(250);
     await p.check('[data-org-pick="entry:eOnly"]'); await p.waitForTimeout(80);
     ok((await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Remove|Delete', `${tag}: a trip-only item ticked: the bar reads Remove, Delete (${(await p.locator('.trip-sel-bar .sel-action').allInnerTexts()).join('|')})`);
     await p.click('.trip-sel-bar [data-trip-action=org-bulk-delete]'); await p.waitForTimeout(120);
@@ -395,7 +395,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.evaluate(() => viewParams.tab) === 'organize' && (await text()).includes('packing list.') && await p.locator('.org-card').count() > 0, `${tag}: Organize on a trip with nothing shows the note and the master list`);
     ok(await p.locator('.org-card').count() >= 4 && await p.locator('.org-item').count() === 0, `${tag}: a trip with no type shows the whole master list in cards`);
     await p.locator('.org-card:has(.group-name:text-is("Clothes")) [data-trip-setfold]').click(); await p.waitForTimeout(100);
-    ok(await p.locator('.org-card.open [data-trip-has]').count() >= 3 && await p.locator('.org-card.open [data-trip-has]:checked').count() === 0 && await p.locator('.org-card.open [data-trip-action=org-select]').count() === 1, `${tag}: its items have switches (all off) and the select icon`);
+    ok(await p.locator('.org-card.open [data-trip-has]').count() >= 3 && await p.locator('.org-card.open [data-trip-has]:checked').count() === 0 && await p.locator('.org-card.open [data-trip-action=org-sections], .trip-title-row [data-trip-action=org-sections]').count() === 1, `${tag}: its items have switches (all off) and the select icon`);
     await p.screenshot({ path: `${shots}/${tag}-o19-8-nokind.png` });
     await p.click('#bottomNav [data-trip-nav=notes]'); await p.waitForTimeout(150);
     ok((await text()).includes('Pick a trip type to keep notes') && await p.locator('[data-trip-action=edit-trip]').count() === 1, `${tag}: Notes on a trip with no kind says to pick one`);
