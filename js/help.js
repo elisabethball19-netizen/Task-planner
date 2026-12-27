@@ -100,7 +100,7 @@ const HELP_PAGES = [
     ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you change what’s on a trip, a bar offers to update its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. You can also change types in the Master packing list, at the bottom of Organize.'],
     ['On Prep', 'Turn a job on and it shows on Today when it’s time.'],
     ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. More options has the trip types, who it’s for, how many and the weather. On Prep, the + adds a job.', null, 'plus'],
-    ['Back to tasks', 'Tap the goose at the top.', null, 'today']
+    ['Back to tasks', 'Tap the house at the top.', null, 'house']
   ] },
   { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [
     ['At the bottom', '', [

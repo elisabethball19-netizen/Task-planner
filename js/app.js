@@ -30,7 +30,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v209';
+const APP_VERSION = 'v210';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -158,7 +158,7 @@ function renderNav() {
   const pk = document.getElementById('packing');
   if (pk && pk.dataset.home !== String(onPage)) {
     pk.dataset.home = String(onPage); const label = onPage ? 'Back to tasks' : 'Packing';
-    pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'today' : 'suitcase'); syncQuickBar();
+    pk.title = label; pk.setAttribute('aria-label', label); pk.innerHTML = icon(onPage ? 'house' : 'suitcase'); syncQuickBar();
   }
   document.getElementById('bottomNav').setAttribute('aria-label', onPage ? 'Packing' : 'Main navigation');
   document.getElementById('bottomNav').innerHTML = onPage ? tripTabNav() : VIEWS.filter(v => !v.page).map(v =>
