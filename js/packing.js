@@ -889,13 +889,16 @@ function openMasterPackList(after = null, showKind = null) {
      select many, then edit together). Tick boxes like All tasks' rows; a select line with Select all / Deselect all
      (what Show shows) and the same per open section; a pale green bar (like #selectionBar) with Trip types, Edit, Delete. */
   const picked = new Set();
+  let selecting = false, pickSecs = null, selBtn = null;   // S114: the tick box by the title starts picking everywhere, the one on an open section just there (pickSecs)
+  const setSelecting = (on, sec = null) => { if (!on || !selecting) picked.clear(); pickSecs = !on || !sec ? null : selecting ? pickSecs && pickSecs.add(sec) : new Set([sec]); selecting = on; draw(); };
   const draw = (onlyResults = false) => {
     for (const id of [...picked]) if (!appData.packItems.some(i => i.id === id)) picked.delete(id);
     const sections = packSections(appData), order = new Map(sections.map((s, i) => [s.id, i]));
     if (kindFilter && !appData.tripTypes.some(t => t.id === kindFilter)) kindFilter = null;
     const kf = kindFilter && new Set([...appData.tripTypes.find(t => t.id === kindFilter).itemIds, ...appData.packItems.filter(i => i.always).map(i => i.id)]);
     const bySection = id => appData.packItems.filter(i => (order.has(i.sectionId) ? i.sectionId : null) === id && (!kf || kf.has(i.id))).sort((a, b) => a.name.localeCompare(b.name));
-    const line = i => { const on = picked.has(i.id); return `<div class="pack-sel-row${on ? ' selected' : ''}"><input type="checkbox" class="done-check tl-check" data-pick="${i.id}"${on ? ' checked' : ''} aria-label="${escapeHtml(`Select ${i.name}`)}"><button type="button" class="prep-line" data-item-id="${i.id}">${escapeHtml([i.name, itemNote(appData, i)].filter(Boolean).join(' · '))}</button></div>`; };
+    const ticks = key => selecting && (!pickSecs || pickSecs.has(key));
+    const line = i => { const on = picked.has(i.id); return `<div class="pack-sel-row${on ? ' selected' : ''}">${ticks(order.has(i.sectionId) ? i.sectionId : 'other') ? `<input type="checkbox" class="pick-check tl-check" data-pick="${i.id}"${on ? ' checked' : ''} aria-label="${escapeHtml(`Select ${i.name}`)}">` : ''}<button type="button" class="prep-line" data-item-id="${i.id}">${escapeHtml([i.name, itemNote(appData, i)].filter(Boolean).join(' · '))}</button></div>`; };
     const allTick = (ids, name) => { const all = ids.length && ids.every(id => picked.has(id)); return `<button type="button" class="iconbtn tick-all" data-pick-all="${ids.join(' ')}" data-pick-on="${all ? '' : '1'}" title="${all ? 'Deselect all' : 'Select all'}" aria-label="${escapeHtml(`${all ? 'Deselect' : 'Select'} all ${name}`)}"${ids.length ? '' : ' disabled'}>${icon(all ? 'deselectAll' : 'selectAll')}</button>`; };
     /* S40 (her note 2026-12-20 2:28 PM): sections fold like Meal Rotation's Master grocery list categories (grocery.js
        catHeader: a right arrow that turns down, the name over a count, a divider; all start closed). + adds to the
@@ -909,7 +912,7 @@ function openMasterPackList(after = null, showKind = null) {
         <button type="button" class="pack-fold-chevbtn" data-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
         <button type="button" class="pack-fold-toggle" data-fold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${n === 1 ? '1 item' : n ? `${n} items` : 'No items yet'}</span></button>
         ${open && id ? `<button type="button" class="iconbtn pack-section-edit" data-section-id="${id}" title="Rename ${escapeHtml(name)}" aria-label="Rename ${escapeHtml(name)}">${icon('edit')}</button>` : ''}
-        ${open && n ? allTick(items.map(i => i.id), `in ${name}`) : ''}
+        ${!open || !n ? '' : ticks(key) ? allTick(items.map(i => i.id), `in ${name}`) : pickHereButton(`data-pick-here="${key}"`, name)}
         <button type="button" class="iconbtn cal-head-add" data-action="add-item" data-section="${id || ''}" title="Add to ${escapeHtml(name)}" aria-label="Add to ${escapeHtml(name)}">${icon('plus')}</button></div>
         ${open ? `<div class="prep-lines pack-fold-items">${items.map(line).join('')}</div>` : ''}</div>`;
     };
@@ -921,7 +924,7 @@ function openMasterPackList(after = null, showKind = null) {
       ${appData.tripTypes.length ? `<div class="field">${sectionHead('Show')}${pickerButton('kind-filter', kindFilter || '', kindFilter ? appData.tripTypes.find(t => t.id === kindFilter).name : 'All items', 'Show')}
         ${kf ? `<p class="field-hint">${escapeHtml(`${appData.packItems.filter(i => kf.has(i.id)).length} items on ${appData.tripTypes.find(t => t.id === kindFilter).name} trips. Items you add or paste here join ${appData.tripTypes.find(t => t.id === kindFilter).name} and its coming trips too.`)}</p>` : ''}</div>` : ''}`;
     const results = `${(() => { const shown = blocks.flatMap(b => b.items).map(i => i.id), np = shown.filter(id => picked.has(id)).length;
-        return shown.length ? `<div class="tl-select-line pack-select-line"><span class="tl-count" role="status">${escapeHtml(picked.size ? `${picked.size} of ${shown.length} selected` : `Tick items to change many at once`)}</span>
+        return selecting && shown.length ? `<div class="tl-select-line pack-select-line"><span class="tl-count" role="status">${escapeHtml(picked.size ? `${np} of ${shown.length} selected${picked.size > np ? `, plus ${picked.size - np} not shown` : ''}` : 'Pick items to change many at once')}</span>
           <button type="button" class="iconbtn tick-all" data-pick-all="${shown.join(' ')}" data-pick-on="1" title="Select all" aria-label="Select all items"${np === shown.length ? ' disabled' : ''}>${icon('selectAll')}</button>
           <button type="button" class="iconbtn tick-all" data-pick-none="1" title="Deselect all" aria-label="Deselect all"${picked.size ? '' : ' disabled'}>${icon('deselectAll')}</button></div>` : ''; })()}
       ${blocks.map(block).join('')}${fq && !blocks.length ? '<p class="cal-none">No items match.</p>' : ''}
@@ -932,6 +935,8 @@ function openMasterPackList(after = null, showKind = null) {
     if (onlyResults && body.querySelector('[data-master-results]')) body.querySelector('[data-master-results]').innerHTML = results;
     else body.innerHTML = top + (appData.packItems.length ? searchLine('master-search', find, 'Search items') : '') + `<div data-master-results>${results}</div>`;
     body.querySelector('.pack-sel-bar')?.remove();
+    if (!selBtn) { selBtn = document.createElement('button'); selBtn.type = 'button'; selBtn.className = 'iconbtn group-pick-add'; selBtn.onclick = () => setSelecting(!selecting); body.closest('.form-dialog-panel').append(selBtn); }
+    selBtn.hidden = !appData.packItems.length; selBtn.title = selecting ? 'Stop picking' : 'Pick several to edit'; selBtn.setAttribute('aria-label', selBtn.title); selBtn.innerHTML = icon(selecting ? 'close' : 'selectAll');
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
     if (picked.size) {
       const b = (action, ic, text) => `<button type="button" class="sel-action" data-sel="${action}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${text}</span></button>`;
@@ -949,6 +954,7 @@ function openMasterPackList(after = null, showKind = null) {
         // A dropdown like Trip kind (her ask 2026-12-21 11:50 AM: kinds will pile up).
         if (e.target.closest('[data-field=kind-filter]')) { openChoiceDialog({ title: 'Show', value: kindFilter || '', search: appData.tripTypes.length > 8, choices: [{ value: '', label: 'All items' }, ...[...appData.tripTypes].sort((a, b) => a.name.localeCompare(b.name)).map(t => ({ value: t.id, label: t.name }))], onPick: v => { kindFilter = v || null; draw(); } }); return; }
         const pa = e.target.closest('[data-pick-all]'), sel = e.target.closest('[data-sel]');
+        const ph = e.target.closest('[data-pick-here]'); if (ph) { setSelecting(true, ph.dataset.pickHere); return; }
         if (pa) { pa.dataset.pickAll.split(' ').filter(Boolean).forEach(id => pa.dataset.pickOn ? picked.add(id) : picked.delete(id)); draw(); return; }
         if (e.target.closest('[data-pick-none]')) { picked.clear(); draw(); return; }
         if (sel) { const ids = [...picked], done = () => { picked.clear(); redraw(); };
@@ -1514,11 +1520,11 @@ function openDailyAsk(days, names, pick, save) {
 
 
 // 'Edit sections' (her ask 2026-12-21 7:12 PM, like Edit groups / Meal Groups' pencil): every section as a line with
-// its count, a tap opens Edit section (rename, delete), + at the top right adds one. Opened by the pencil on Organize.
-function openPackSectionsList(after = null, pick = null) {   // pick: starts picking several items on Organize (S100)
+// its count, a tap opens Edit section (rename, delete), + at the top right adds one. Opened by Edit sections while picking on Master list.
+function openPackSectionsList(after = null) {
   let host = null;
   const draw = () => { if (!host) return; const order = new Set(packSections(appData).map(x => x.id));
-    host.innerHTML = (pick ? `<div class="prep-lines org-pick-line"><button type="button" class="prep-line" data-pick-several>${icon('selectAll')}<span>Pick several items to edit</span></button></div>` : '') + '<p class="field-hint">Tap on a section to rename or delete it.</p><div class="group-pick-list">' + packSections(appData).map(sec => `<button type="button" class="group-pick-row" data-section-row="${sec.id}">${escapeHtml(`${sec.name} (${appData.packItems.filter(i => i.sectionId === sec.id).length})`)}</button>`).join('') + '</div>'; };
+    host.innerHTML = '<p class="field-hint">Tap on a section to rename or delete it.</p><div class="group-pick-list">' + packSections(appData).map(sec => `<button type="button" class="group-pick-row" data-section-row="${sec.id}">${escapeHtml(`${sec.name} (${appData.packItems.filter(i => i.sectionId === sec.id).length})`)}</button>`).join('') + '</div>'; };
   const redraw = () => { draw(); after?.(); };
   const dialog = openFormDialog({
     title: 'Edit sections', noSave: true, refresh: draw,
@@ -1527,8 +1533,7 @@ function openPackSectionsList(after = null, pick = null) {   // pick: starts pic
       body.closest('.form-dialog-panel').append(add);
       body.closest('.form-dialog-panel').addEventListener('click', e => {
         const row = e.target.closest('[data-section-row]');
-        if (e.target.closest('[data-pick-several]')) { dialog.close(); pick(); }
-        else if (row) openPackSectionDialog(packSections(appData).find(x => x.id === row.dataset.sectionRow), redraw);
+        if (row) openPackSectionDialog(packSections(appData).find(x => x.id === row.dataset.sectionRow), redraw);
         else if (e.target.closest('.group-pick-add')) openPackSectionDialog(null, redraw);
       });
     }

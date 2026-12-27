@@ -66,7 +66,7 @@ const HELP_PAGES = [
       ['sort', 'Sort', 'Put the list in a different order.'],
       ['filter', 'Filter tasks', 'Show only some tasks, like short ones or ones with a tag.'],
       ['plus', 'Add task', 'Add a new task.']]],
-    ['Select several tasks', 'In All tasks, tick the boxes beside the tasks. These buttons show at the bottom:', [
+    ['Select several tasks', 'In All tasks, tap the circles beside the tasks. These buttons show at the bottom:', [
       ['edit', 'Edit', 'Change them all at once.'],
       ['tasks', 'To-do list', 'Put them on a list.'],
       ['check', 'Done', 'Mark them done today.'],
@@ -94,8 +94,9 @@ const HELP_PAGES = [
       ['filter', 'Whose bag', 'See one person’s bag at a time.']]],
     ['Master list', 'On Pack, tap Master list to choose what goes on this trip. Turn an item’s switch on to bring it, or off to leave it. This changes only this trip. Tap its name to see more options. Tap the X to go back to Pack.', [
       ['filter', 'Filter items', 'Show only some items.'],
-      ['edit', 'Edit', 'Rename or delete a section, or pick several items and change them together.'],
-      ['show', 'Hide items on this trip', 'See only what you haven’t added yet.']]],
+      ['show', 'Hide items on this trip', 'See only what you haven’t added yet.'],
+      ['selectAll', 'Pick several to edit', 'Tap the circles, then change those items together. The same button on an open section picks from that section only.']]],
+    ['Change a section', 'Hold a section’s name to rename or delete it.'],
     ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you add items to a trip, a bar offers to add them to its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. Taking an item off a trip never changes the type. To do that, use the links at the bottom of Master list.'],
     ['On Trip prep', 'Turn a job on and it shows on Today when it’s time.'],
     ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. More options has the trip types, who it’s for, how many, and the weather or months to take it. On Trip prep, the + adds a job.', null, 'plus']

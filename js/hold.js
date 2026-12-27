@@ -62,7 +62,7 @@ const HOLD_ITEMS = [
   ['#view .trip-row', holdPackRow],
   ['.trip-title-row,.trip-dates', holdTrip],
   ['.org-item', holdOrganize],
-  ['.org-card[data-org-card]>.group-header', row => holdSection(row.parentElement.dataset.orgCard)],
+  ['.org-card[data-org-card]>.pack-fold-head', row => holdSection(row.parentElement.dataset.orgCard)],
   ['.pack-fold-head', row => holdSection(row.querySelector('[data-fold],[data-trip-fold]')?.dataset.fold || row.querySelector('[data-trip-fold]')?.dataset.tripFold)],
   ['.pack-hub-trip', row => holdEvent(row.dataset.eventId, row.dataset.start)],
   ['.pack-sel-row,.pack-pick', row => { const b = row.querySelector('[data-item-id],[data-edit-pick]'); return b ? () => b.click() : null; }],

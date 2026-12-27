@@ -117,7 +117,7 @@ function taskListRow(task, today) {
   const bits = [helperName(appData, task), weekly ? scheduleText(task) : 'One-time',
     weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
-  return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="done-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
+  return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="pick-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
     <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title"><span class="tl-title-text">${safe}${displaySetting('showMinutes') ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span>${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
 }
 function refreshSelectLine() {

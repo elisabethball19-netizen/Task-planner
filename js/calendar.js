@@ -623,29 +623,36 @@ function openPrepListDialog(kind, after = null) {
   const saved = prepListFor(appData, kind);
   const l = { prep: saved.prep.map(p => ({ ...p })), keep: new Set(saved.keep), changed: false };
   let body;
+  const openSecs = new Set();
+  // Flat sections by when, like every master list (S113, her ask 2026-12-27 1:38 PM); all start closed. The + is by the title.
   const draw = () => {
     const cands = keepCandidates(appData, l.keep), shown = cands.filter((t, i) => l.keep.has(t.id) || i < KEEP_SHORTLIST);
-    body.innerHTML = `<div class="field">${sectionHead('Prep tasks', { action: 'add-prep', label: 'Add prep task' })}
-      <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line prep-line-two" data-prep-index="${i}">${prepLineHtml(p)}</button>`).join('')
-        || '<p class="cal-none">No prep tasks yet.</p>'}</div></div>
-      <div class="field">${sectionHead(KEEP_TITLE[kind])}<p class="field-hint" data-keep-tip>${KEEP_HINT[kind]}</p>
+    const fold = (key, name, count, inner) => masterFold({ key, name, count, open: openSecs.has(key), cls: '', data: `data-prep-sec="${key}"`, tap: `data-prep-fold="${key}"`, body: inner });
+    const jobs = PREP_GROUPS.map(([key, name, test]) => { const mine = l.prep.map((p, i) => ({ p, i, days: Math.max(0, Number(p.daysBefore) || 0) })).filter(test).sort((a, b) => b.days - a.days || a.p.name.localeCompare(b.p.name)); if (!mine.length) return '';
+      return fold(key, key === 'day' && kind === 'company' ? 'The day they arrive' : name, mine.length === 1 ? '1 task' : `${mine.length} tasks`, `<div class="prep-lines pack-fold-items">${mine.map(({ p, i }) => `<button type="button" class="prep-line prep-line-two" data-prep-index="${i}">${prepLineHtml(p)}</button>`).join('')}</div>`); }).join('');
+    body.innerHTML = `${jobs || '<p class="cal-none">No prep tasks yet. Tap + to add one.</p>'}
+      ${fold('keep', KEEP_TITLE[kind], `${cands.filter(t => l.keep.has(t.id)).length} of ${cands.length} on`, `<div class="pack-fold-items"><p class="field-hint" data-keep-tip>${KEEP_HINT[kind]}</p>
       <div class="keep-list">${shown.map(t => keepSwitch(t, l.keep)).join('') || '<p class="cal-none">No tasks yet.</p>'}</div>
-      ${cands.length > shown.length ? `<button type="button" class="text-link" data-action="all-keep">See all tasks (${cands.length})</button>` : ''}</div>`;
-    dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-keep-tip]'), `cal-keep-${kind}`);
+      ${cands.length > shown.length ? `<button type="button" class="text-link" data-action="all-keep">See all tasks (${cands.length})</button>` : ''}</div>`)}`;
+    const tip = body.querySelector('[data-keep-tip]'); if (tip) dismissibleTip(body.closest('.form-dialog-panel'), tip, `cal-keep-${kind}`); else body.closest('.form-dialog-panel').querySelector('.tip-restore')?.remove();
   };
+  const openFor = p => { const x = { days: Math.max(0, Number(p.daysBefore) || 0) }; openSecs.add(PREP_GROUPS.find(g => g[2](x))[0]); };   // an added or moved task shows
   return openFormDialog({
     title: PREP_LIST_TITLE[kind],
     build: b => {
-      body = b; b.classList.add('cal-dialog');
+      body = b; b.classList.add('cal-dialog', 'pack-dialog');
+      const add = document.createElement('button'); add.type = 'button'; add.className = 'iconbtn group-pick-add'; add.dataset.action = 'add-prep'; add.title = 'Add prep task'; add.setAttribute('aria-label', 'Add prep task'); add.innerHTML = icon('plus');
+      b.closest('.form-dialog-panel').append(add);
+      add.addEventListener('click', () => openPrepItemDialog(null, kind, next => { l.prep.push({ id: newId(), ...next }); l.changed = true; openFor(next); draw(); }));
       b.addEventListener('click', e => {
-        const line = e.target.closest('[data-prep-index]'), action = e.target.closest('[data-action]')?.dataset.action;
-        if (line) {
+        const line = e.target.closest('[data-prep-index]'), action = e.target.closest('[data-action]')?.dataset.action, fold = e.target.closest('[data-prep-fold]')?.dataset.prepFold;
+        if (fold) { if (!openSecs.delete(fold)) openSecs.add(fold); draw(); }
+        else if (line) {
           const i = Number(line.dataset.prepIndex);
-          openPrepItemDialog(l.prep[i], kind, next => { l.prep[i] = { ...l.prep[i], ...next }; l.changed = true; draw(); }, () => { l.prep.splice(i, 1); l.changed = true; draw(); });
-        } else if (action === 'add-prep') openPrepItemDialog(null, kind, next => { l.prep.push({ id: newId(), ...next }); l.changed = true; draw(); });
-        else if (action === 'all-keep') openKeepDialog(kind, l.keep, keep => { l.keep = keep; l.changed = true; draw(); });
+          openPrepItemDialog(l.prep[i], kind, next => { l.prep[i] = { ...l.prep[i], ...next }; l.changed = true; openFor(l.prep[i]); draw(); }, () => { l.prep.splice(i, 1); l.changed = true; draw(); });
+        } else if (action === 'all-keep') openKeepDialog(kind, l.keep, keep => { l.keep = keep; l.changed = true; draw(); });
       });
-      b.addEventListener('change', e => { const k = e.target.closest('[data-keep]'); if (!k) return; k.checked ? l.keep.add(k.dataset.keep) : l.keep.delete(k.dataset.keep); l.changed = true; });
+      b.addEventListener('change', e => { const k = e.target.closest('[data-keep]'); if (!k) return; k.checked ? l.keep.add(k.dataset.keep) : l.keep.delete(k.dataset.keep); l.changed = true; const n = body.querySelector('[data-prep-sec=keep] .pack-fold-count'); if (n) n.textContent = n.textContent.replace(/^\d+/, l.keep.size); });
       draw();
     },
     onSave: () => {

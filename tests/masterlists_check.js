@@ -41,6 +41,8 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().locator('.form-dialog-title').textContent() === 'Master packing list', `${T}: the packing row opens the Master packing list`);
     await p.goBack(); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog').count() === 0 && await p.locator('#settingsPanel').isVisible(), `${T}: Back closes the window and leaves Settings open`);
+    // S113: the lists' sections start closed, flat like the Master grocery list
+    const unfold = async () => { ok(await top().locator('[data-prep-fold][aria-expanded=true]').count() === 0, `${T}: sections start closed`); for (const b of await top().locator('[data-prep-fold]').all()) await b.click(); await p.waitForTimeout(60); };
     // v126 (her pick 2026-12-21 3:07 PM): a new master list starts filled with the starter items and kinds, no Undo step
     const st = await p.evaluate(() => [appData.packItems.length, appData.packItems.filter(i => i.always).length, appData.tripTypes.map(t => t.name).join(), undoStack.length, !!appData.settings.packStarters]);
     ok(st[0] > 80 && st[1] > 20 && st[2] === 'Beach,Business,Camping,International,Road trip,Snow trip,Visiting family,Weekend away' && st[4], `${T}: the first look fills a new master list: ${st[0]} items (${st[1]} Every trip), 8 starter kinds`);
@@ -74,7 +76,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok((await rows())[0] === 'Master packing list · 0 items', `${T}: and Undo`);
     // Before each trip: add one with a long name, then save
     const depth0 = await p.evaluate(() => undoStack.length);
-    await p.click('[data-master-list=trip]');
+    await p.click('[data-master-list=trip]'); await unfold();
     ok(await top().locator('.form-dialog-title').textContent() === 'Before each trip', `${T}: trip row opens Before each trip`);
     ok(await top().locator('.prep-line').count() === 4 && await top().locator('.keep-list .switch-option').count() > 0, `${T}: it shows the 4 starter prep tasks and the Can't wait switches`);
     // S39: the name on its own line, the scheduling on a smaller grey line under it
@@ -119,7 +121,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.click('#redo'); await p.waitForTimeout(80);
     t = await trip(); ok(t.prep.length === 5 && t.keep.includes(firstKeep), `${T}: Redo brings them again`);
     // Edit and delete, then X: nothing changes
-    await p.click('[data-master-list=trip]');
+    await p.click('[data-master-list=trip]'); await unfold();
     await top().locator('.prep-line').first().click();
     await top().locator('[data-prep=name]').fill('Changed name'); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(60);
     await top().locator('.prep-line').nth(1).click(); await top().locator('.form-dialog-actions button[aria-label="Delete prep task"]').click(); await p.waitForTimeout(60);
@@ -127,22 +129,22 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const d1 = await p.evaluate(() => undoStack.length);
     await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(80);
     t = await trip(); ok(t.prep.length === 5 && t.prep[0].name !== 'Changed name' && await p.evaluate(() => undoStack.length) === d1, `${T}: X leaves the list as it was`);
-    await p.click('[data-master-list=trip]'); await top().locator('.prep-line').first().click();
+    await p.click('[data-master-list=trip]'); await unfold(); await top().locator('.prep-line').first().click();
     await p.goBack(); await p.waitForTimeout(100);
     ok(await p.locator('.form-dialog').count() === 1, `${T}: Back closes the prep task window first`);
     await top().locator('[data-action=add-prep]').click(); await top().locator('[data-prep=name]').fill('Water plants'); await top().locator('[data-dialog-act=save]').click();
     await p.goBack(); await p.waitForTimeout(150);
     t = await trip(); ok(await p.locator('.form-dialog').count() === 0 && t.prep.length === 5 && await p.locator('#settingsPanel').isVisible(), `${T}: Back cancels the list window too, Settings stays`);
     // Save with no change adds no Undo step
-    await p.click('[data-master-list=trip]'); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(80);
+    await p.click('[data-master-list=trip]'); await unfold(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(80);
     ok(await p.evaluate(() => undoStack.length) === d1, `${T}: Save without a change adds no Undo step`);
     // An empty name is refused
-    await p.click('[data-master-list=trip]'); await top().locator('[data-action=add-prep]').click(); await top().locator('[data-dialog-act=save]').click();
+    await p.click('[data-master-list=trip]'); await unfold(); await top().locator('[data-action=add-prep]').click(); await top().locator('[data-dialog-act=save]').click();
     ok(await top().locator('.form-dialog-error').textContent() === 'Give the prep task a name.', `${T}: an empty prep task is refused`);
     await top().locator('[data-dialog-act=cancel]').click(); await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(80);
     // See all tasks
     const nCands = await p.evaluate(() => keepCandidates(appData, new Set()).length);
-    await p.click('[data-master-list=trip]');
+    await p.click('[data-master-list=trip]'); await unfold();
     if (nCands > 5) {
       await top().locator('[data-action=all-keep]').click();
       ok(await top().locator('.form-dialog-title').textContent() === 'Can’t wait while you’re away' && await top().locator('[data-keep]').count() === nCands, `${T}: See all opens every task (${nCands})`);
@@ -151,8 +153,8 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(80);
     t = await trip(); ok(nCands <= 5 || t.keep.length === 2, `${T}: a switch from See all is saved (${t.keep.length})`);
     // Company list
-    await p.click('[data-master-list=company]');
-    ok(await top().locator('.form-dialog-title').textContent() === 'Before company comes' && await top().locator('.prep-line').count() === 3 && (await top().locator('.cal-section-title').allTextContents()).join('|') === 'Prep tasks|Keep doing while company’s here', `${T}: company row opens its list with Keep doing`);
+    await p.click('[data-master-list=company]'); await unfold();
+    ok(await top().locator('.form-dialog-title').textContent() === 'Before company comes' && await top().locator('.prep-line').count() === 3 && (await top().locator('.pack-fold-name').allTextContents()).at(-1) === 'Keep doing while company’s here' && await top().locator('.pack-fold-count').last().textContent().then(x => / on$/.test(x)), `${T}: company row opens its list with Keep doing`);
     await top().locator('.prep-line').last().click(); await top().locator('.form-dialog-actions button[aria-label="Delete prep task"]').click();
     await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(80);
     ok((await p.evaluate(() => prepListFor(appData, 'company'))).prep.length === 2 && (await rows())[2] === 'Before company comes · 2 prep tasks', `${T}: company list saved`);
