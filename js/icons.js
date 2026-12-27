@@ -2,7 +2,7 @@
    All use a 24x24 viewBox, no fill, stroke currentColor; the stylesheet sets size and stroke width.
    Source in Meal Rotation for each, so a later restyle there is quick to copy:
    undo, redo, settings, help  - top action bar (#undo, #redo, #settings, #help)
-   today                       - bottom nav "Meals" (house)
+   today                       - bottom nav "Meals": the app icon's goose in outline (S97, her ask 2026-12-27; was a house)
    week                        - "Plan ahead" calendar button
    tasks                       - bottom nav "Meal Groups" (three lines)
    restock                     - bottom nav "Groceries" (cart)
@@ -29,7 +29,7 @@ const ICONS = {
   redo: '<path d="M15 14 20 9l-5-5"/><path d="M20 9h-9a6 6 0 0 0 0 12h2"/>',
   settings: '<path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.1 1-1.8 1.3-1.8 2.7M12 17h.01" stroke-linecap="round"/>',
-  today: '<path d="M3 10.2 12 3l9 7.2V21h-6.5v-7h-5v7H3z"/>',
+  today: '<path d="M2.14 10.63C4.32 12.71 7.86 11.87 10.25 11.87C13.06 11.87 13.79 10 13.63 7.09C13.48 3.66 14.1 1.16 16.54 1.16C18.42 1.16 19.3 2.41 19.2 3.76C19.09 5.01 17.84 5.63 17.43 6.67C17.01 8.23 17.95 10.73 18.36 13.02C19.2 17.28 15.76 19.78 11.08 19.78C5.99 19.78 2.35 15.83 2.14 10.63ZM19.09 2.72Q21.17 3.03 21.9 4.07Q20.65 4.91 18.78 4.91" stroke-linejoin="round" stroke-linecap="round"/><path d="M5.68 14.47C7.03 16.24 10.25 16.45 12.12 14.79M9.32 20.09V22.07H10.46M13.16 19.88V22.07H14.31" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="16.39" cy="3.55" r=".7" fill="currentColor" stroke="none"/>',
   week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h3M14 14h3M8 18h3M14 18h3"/>',
   tasks: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   restock: '<circle cx="9" cy="20" r="1"/><circle cx="19" cy="20" r="1"/><path d="M2 3h2l2.5 12h12L22 7H5"/>',

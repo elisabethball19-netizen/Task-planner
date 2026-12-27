@@ -97,7 +97,7 @@ const HELP_PAGES = [
       ['edit', 'Edit sections', 'Rename or delete a section.']]],
     ['On Prep', 'Turn a job on and it shows on Today when it’s time.'],
     ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. More options has the trip kinds, who it’s for, how many and the weather. On Prep, the + adds a job.', null, 'plus'],
-    ['Back to tasks', 'Tap the house at the top.', null, 'today']
+    ['Back to tasks', 'Tap the goose at the top.', null, 'today']
   ] },
   { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [
     ['At the bottom', '', [
