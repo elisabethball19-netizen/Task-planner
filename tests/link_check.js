@@ -127,7 +127,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled about 3 days before ${lead}`, `${T}: Roughly with days: about 3 days before`);
     await top().locator('[data-field=link-days]').fill('0');
     ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead} or up to 2 days before`, `${T}: Roughly with 0 days before says so`);
-    if (T === 'index') { await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/link-before-360.png` }); }
+    if (T === 'index') { await top().locator('.form-dialog-error').evaluate(e => { e.textContent = ''; }); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/link-before-360.png` }); }
     await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(80);
     ok(JSON.stringify(await linkLine()) === JSON.stringify([`The same day as ${lead} or up to 2 days before`]) && !(await top().locator('[data-action=add-link]').isVisible()), `${T}: the link shows as one line like a to-do, the + hides (${await linkLine()})`);
     await top().locator('[data-links] .prep-line').click();
