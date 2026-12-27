@@ -236,7 +236,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-field=name]').fill('');
     // Tapping a name opens it for this trip (v78); the switch alone adds it
     await top().locator('[data-edit-pick]', { hasText: 'Rain jacket' }).click(); await p.waitForTimeout(60);
-    ok(await top().getAttribute('aria-label') === 'Edit for this trip' && await top().locator('.many-list').count() === 1, `${T}: tapping an item's name in Add opens Edit for this trip`);
+    ok(await top().getAttribute('aria-label') === 'Edit item' && await top().locator('.many-list').count() === 1, `${T}: tapping an item's name in Add opens Edit item`);
     await top().locator('[data-field=item-name]').fill('Rain shell'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(60);
     const pick = top().locator('.pack-pick', { hasText: 'Rain shell' });
     ok(await pick.count() === 1 && (await pick.textContent()).includes('this trip') && await pick.locator('[data-pick]').isChecked() && await p.evaluate(() => appData.packItems.some(i => i.name === 'Rain jacket')), `${T}: a trip-only edit in Add picks the item and marks it 'this trip'; the master list is unchanged`);
@@ -267,7 +267,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-action=pack-all]').click();
     ok(await top().locator('.pack-item', { hasText: 'Socks' }).evaluate(n => n.classList.contains('done')) && await top().locator('[data-action=pack-all]').isDisabled(), `${T}: Tick all fills it`);
     await top().locator('[data-action=pack-edit]').click(); await p.waitForTimeout(60);
-    ok(await top().getAttribute('aria-label') === 'Edit for this trip' && await top().locator('[data-field=to-master]').count() === 0 && await top().locator('[aria-label="Delete item"]').count() === 0, `${T}: Edit opens the item for this trip, no Update master list box (v110: the master list button on the Packing tab), no Delete`);
+    ok(await top().getAttribute('aria-label') === 'Edit item' && await top().locator('[data-field=to-master]').isChecked() && await top().locator('[aria-label="Delete item"]').count() === 0, `${T}: Edit opens the item for this trip, Update master list on (S105), no Delete`);
     // Her ask 2026-12-21: one How many, number prefilled with the guess and Per day / Per trip picked from it
     ok(await top().locator('[data-field=many]').inputValue() === '1' && await top().locator('[data-per=true]').isChecked() && (await top().locator('[data-count-hint]').textContent()).startsWith('3 on this trip (3 days)'), `${T}: How many shows 1, Per day picked, 3 on this trip`);
     ok(await top().locator('.cal-section-title', { hasText: 'How many for this trip' }).count() === 0 && await top().locator('.many-step').count() === 0, `${T}: no separate How many for this trip or Just one / One per day`);
@@ -278,7 +278,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await top().locator('[data-field=many]').inputValue() === '2' && (await top().locator('[data-count-hint]').textContent()).startsWith('2 on this trip'), `${T}: Per trip keeps the number: 2 on this trip`);
     await top().locator('[data-per=true]').check(); await p.waitForTimeout(40);
     // A trip-only change: rename and make it just one; the master list keeps Socks as it was
-    await top().locator('[data-field=item-name]').fill('Wool socks'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    await top().locator('[data-field=to-master]').uncheck(); await top().locator('[data-field=item-name]').fill('Wool socks'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await top().locator('.pack-item', { hasText: 'Wool socks' }).count() === 1 && await p.evaluate(() => appData.packItems.some(i => i.name === 'Socks') && !appData.packItems.some(i => i.name === 'Wool socks')), `${T}: a trip-only edit renames it on this trip, not on the master list`);
     ok((await top().locator('.pack-item', { hasText: 'Wool socks' }).locator('.pack-count').textContent()) === '3 of 6', `${T}: How many changes this trip's number (3 of 6)`);
     if (!(await top().locator('[data-action=pack-edit]').count())) await top().locator('.pack-item', { hasText: 'Wool socks' }).locator('[data-action=pack-row]').click();

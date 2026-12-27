@@ -88,7 +88,7 @@ const HELP_PAGES = [
       ['suitcase', 'Pack', 'Tick things off as you pack.'],
       ['tickBox', 'Trip prep', 'Choose jobs to do before you leave.'],
       ['note', 'Notes', 'Write down what to remember for your next trip of this type.']]],
-    ['On Pack', 'Tap an item when it’s packed. If you need several, each tap counts one. Press and hold to pack them all.', [
+    ['On Pack', 'Tap an item when it’s packed. If you need several, each tap counts one. Hold the box to pack them all, or hold the name to edit the item.', [
       ['print', 'Print', 'Print the list, or save it as a PDF. Print one list for everyone, a page for each person, or just one bag.'],
       ['filter', 'Whose bag', 'See one person’s bag at a time.']]],
     ['Master list', 'On Pack, tap Master list to choose what goes on this trip. Turn an item’s switch on to bring it, or off to leave it. This changes only this trip. Tap its name to see more options.', [

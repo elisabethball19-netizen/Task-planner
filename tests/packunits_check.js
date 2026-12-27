@@ -58,7 +58,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok((await p.locator('#view').innerText()).includes('No items match.'), 'no match says so');
     await p.locator('.search-line .search-clear').click(); await p.waitForTimeout(150);
     ok(await p.locator('[data-action-input=trip-pack-search]').inputValue() === '' && await p.locator('.trip-row', { hasText: 'Belt' }).count() === 1, 'the X clears it and every row is back');
-    ok(await p.locator('[data-longpress-tip] .tip-x').count() === 1 && (await p.locator('[data-longpress-tip]').innerText()).includes('Press and hold an item to pack all of it at once.'), 'the closable press-and-hold tip shows'); }
+    ok(await p.locator('[data-longpress-tip] .tip-x').count() === 1 && (await p.locator('[data-longpress-tip]').innerText()).includes('Hold an item’s name to edit it. Hold its box to pack all of it at once.'), 'the closable press-and-hold tip shows'); }
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= 360), 'no sideways scroll');
   ok(!errors.length, 'no errors ' + errors.join('|'));
   console.log(fails ? fails + ' FAILED' : 'ALL PASS'); await b.close(); server.close();

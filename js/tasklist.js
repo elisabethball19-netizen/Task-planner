@@ -25,7 +25,7 @@ function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
   // view.group holds the picked tag's id (the key kept its old name so saved views still work).
   const v = { ...TASK_LIST_DEFAULTS, ...view };
   const q = String(v.q || '').trim().toLowerCase();
-  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || taskTags(data, t).some(g => g.name.toLowerCase().includes(q)))
+  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || taskTags(data, t).some(g => g.name.toLowerCase().includes(q)) || sectionNameHit(t.paused ? 'Paused' : RHYTHM_BUCKETS.find(b => b[0] === rhythmBucket(t))[1], q))
     && (v.status === 'all' || (v.status === 'paused') === !!t.paused)
     && (v.group === 'all' || !data.groups.some(g => g.id === v.group) || (t.tags || []).includes(v.group))
     && (v.time === 'any' || taskMinutes(t) <= Number(v.time))
@@ -143,7 +143,7 @@ function renderTodoLists(main, tab) {
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">To-do Lists</h2>
     <button type="button" class="iconbtn" data-action="tdl-add" title="New list" aria-label="New list">${icon('plus')}</button></div>`;
   const lists = appData.todoLists || [];
-  const body = lists.length ? lists.map(todoListCard).join('')
+  const body = lists.length ? searchLine('tdl-search', listSearch, 'Search lists') + `<div class="tdl-results">${todoListResults()}</div>`
     : `<p class="empty-note">No lists yet. In All tasks, tick the tasks you want and choose To-do list, for example a list for someone who helps clean each week.</p>`;
   main.innerHTML = head + libraryTabs(tab) + body;
   renderSelectionBar();
@@ -151,22 +151,31 @@ function renderTodoLists(main, tab) {
 // With more than one list, each list folds (her ask 2026-12-19, S20): the name row is the toggle, with the
 // right-side chevron (UI rule: down, flips up when open). Which lists are open is remembered on this phone.
 const OPEN_LISTS_KEY = 'ui:openTodoLists';
-function todoListCard(list) {
+let listSearch = '';   // the search box on To-do lists (screen state, S107)
+function todoListResults() {
+  const q = listSearch.trim().toLowerCase(), lists = appData.todoLists || [];
+  if (!q) return lists.map(l => todoListCard(l)).join('');
+  // A list found by name shows even when it is empty.
+  const secs = lists.map(l => ({ list: l, name: l.name, items: listTasks(appData, l) })), empty = secs.filter(s => !s.items.length && sectionNameHit(s.name, q));
+  return [...searchSections(secs, q, t => t.name.toLowerCase().includes(q)), ...empty].map(s => todoListCard(s.list, s.named || !s.items.length ? null : s.items)).join('') || '<p class="empty-note">No lists or tasks match.</p>';
+}
+// only: just these tasks of it (a search); the buttons for the whole list stay away then.
+function todoListCard(list, only = null) {
   const tasks = listTasks(appData, list), ticked = tasks.filter(t => list.ticks?.[t.id]).length;
-  const folds = (appData.todoLists || []).length > 1, isOpen = !folds || readSet(OPEN_LISTS_KEY).has(list.id), name = escapeHtml(list.name);
-  const rows = tasks.map(t => { const tick = list.ticks?.[t.id], safe = escapeHtml(t.name);
+  const folds = (appData.todoLists || []).length > 1, q = listSearch.trim().toLowerCase(), isOpen = !folds || (q ? searchFoldOpen(list.id, q) : readSet(OPEN_LISTS_KEY).has(list.id)), name = escapeHtml(list.name);
+  const rows = (only || tasks).map(t => { const tick = list.ticks?.[t.id], safe = escapeHtml(t.name);
     return `<div class="restock-item tdl-item${tick ? ' done' : ''}" data-task-id="${t.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-list-tick="${list.id}|${t.id}"${tick ? ' checked' : ''} aria-label="${tick ? 'Done' : 'Mark done'}: ${safe}"><span class="restock-name">${safe}</span>${displaySetting('showMinutes') ? `<span class="days-task-min">${taskMinutes(t)} min</span>` : ''}</label></div>`; }).join('');
   const minutes = tasks.reduce((n, t) => n + taskMinutes(t), 0);
   const sub = tasks.length ? `${ticked ? `${ticked} of ${tasks.length} done` : tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}${displaySetting('showMinutes') ? ` · ${plannedText(minutes).replace(' planned', '').replace('About', 'about')}` : ''}` : '';
   const title = folds ? `<button type="button" class="tdl-toggle" data-action="tdl-toggle" aria-expanded="${isOpen}"><strong class="tdl-name">${name}</strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>`
     : `<strong class="tdl-name">${name}</strong>`;
   // Select all / deselect all icons in place of Reset ticks (her ask 2026-12-19, S21).
-  const tools = isOpen ? `${tasks.length ? `<button type="button" class="iconbtn tick-all" data-action="tdl-tick-all" title="Select all" aria-label="Select all on ${name}"${ticked === tasks.length ? ' disabled' : ''}>${icon('selectAll')}</button>
+  const tools = isOpen && !only ? `${tasks.length ? `<button type="button" class="iconbtn tick-all" data-action="tdl-tick-all" title="Select all" aria-label="Select all on ${name}"${ticked === tasks.length ? ' disabled' : ''}>${icon('selectAll')}</button>
       <button type="button" class="iconbtn tick-all" data-action="tdl-reset" title="Deselect all" aria-label="Deselect all on ${name}"${ticked ? '' : ' disabled'}>${icon('deselectAll')}</button>` : ''}
       <button type="button" class="iconbtn" data-action="tdl-edit" title="Edit list" aria-label="Edit list ${name}">${icon('edit')}</button>` : '';
   return `<section class="tdl-card${folds ? ' folds' : ''}${isOpen ? ' open' : ''}" data-list-id="${list.id}"><div class="tdl-head">${title}${folds ? '' : tools}</div>
     ${sub ? `<p class="tdl-sub">${sub}</p>` : ''}
-    ${isOpen ? `${folds ? `<div class="tdl-tools">${tools}</div>` : ''}${rows || '<p class="restock-empty">No tasks on this list.</p>'}` : ''}</section>`;
+    ${isOpen ? `${folds && tools ? `<div class="tdl-tools">${tools}</div>` : ''}${rows || '<p class="restock-empty">No tasks on this list.</p>'}` : ''}</section>`;
 }
 // Select all on a list: every unticked task is marked done today, in one Undo step.
 function tickWholeList(listId) {
@@ -372,7 +381,7 @@ function handleTaskListClick(event) {
     case 'tl-delete': batchDelete(); break;
     case 'tdl-add': openListNameDialog(null, []); break;
     case 'tdl-edit': { const l = appData.todoLists.find(x => x.id === listId); if (l) openListNameDialog(l); break; }
-    case 'tdl-toggle': { const open = readSet(OPEN_LISTS_KEY); open.has(listId) ? open.delete(listId) : open.add(listId); writeSet(OPEN_LISTS_KEY, open); renderView(); break; }
+    case 'tdl-toggle': { if (listSearch.trim()) { toggleSearchFold(listId); renderView(); break; } const open = readSet(OPEN_LISTS_KEY); open.has(listId) ? open.delete(listId) : open.add(listId); writeSet(OPEN_LISTS_KEY, open); renderView(); break; }
     case 'tdl-tick-all': tickWholeList(listId); break;
     case 'tdl-reset': {
       const l = appData.todoLists.find(x => x.id === listId);
@@ -385,6 +394,7 @@ function handleTaskListClick(event) {
 }
 // Typing in the search box redraws only the results, so the keyboard stays up.
 function handleTaskListInput(event) {
+  if (event.target.matches('[data-action-input=tdl-search]')) { listSearch = event.target.value; const at = document.querySelector('.tdl-results'); if (at) at.innerHTML = todoListResults(); return true; }
   if (!event.target.matches('[data-action-input=tl-search]')) return false;
   taskSearch = event.target.value;
   const today = todayString(), rows = taskListRows(appData, today, currentListView()), box = document.querySelector('.tl-results');

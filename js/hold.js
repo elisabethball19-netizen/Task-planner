@@ -1,8 +1,8 @@
 /* Hold to edit (S88, her ask 2026-12-27: "hold items in every page across both apps to edit"): press an item for about half a
    second and let go, and its edit window opens, the same one as its pencil or Edit. Same hold as Meal Rotation (holdMs(), a short
    buzz, a light green look; its holdToEdit in ui.js is a separate copy). Moving the finger cancels it, so lists still scroll, and
-   the tap that ends the hold is swallowed. Taps, pencils and menus stay as they were. The one exception is a trip's Pack page:
-   holding an item there packs all of it (js/trips.js). */
+   the tap that ends the hold is swallowed. Taps, pencils and menus stay as they were. On a trip's Pack page a hold on an
+   item's name edits it and a hold on its box packs all of it (S105; the box is js/trips.js). */
 // A finger resting on glass drifts: 8px cancelled real holds that never scrolled anything (S93). The browser takes over (pointercancel) once
 // a swipe really scrolls, so this only has to catch sideways and slow moves; after the light green look the finger gets the same room again.
 const HOLD_MOVE = 16;   // how long a hold takes: holdMs() in js/storage.js (S95)
@@ -43,6 +43,11 @@ function holdOrganize(row) {
   const r = organizeRows(t.event, t.start).all.find(x => x.id === row.querySelector('[data-org-row]')?.dataset.orgRow);
   return r ? () => openOrganizeItem(t, r) : null;
 }
+// Pack: the name (a person's row too) opens the item's edit window.
+function holdPackRow(row) {
+  const t = viewTrip(), id = row.querySelector('[data-trip-tick]')?.dataset.tripTick.split('|')[0];
+  return t && id && packList(t.event, t.start)?.items.some(x => x.id === id) ? () => openPackCountDialog(t.event.id, t.start, id, renderView) : null;
+}
 // [the item, what a hold on it opens]. The first match around the finger wins. TAP rows already open their window with a tap.
 const HOLD_ITEMS = [
   ['.task-row[data-task-id],.tl-row[data-task-id],.tdl-item[data-task-id],.daily-card-row[data-task-id]', row => holdTask(row.dataset.taskId)],
@@ -54,6 +59,7 @@ const HOLD_ITEMS = [
   ['.pocket-item[data-task-id]', row => holdTask(row.dataset.taskId)],
   ['.timer-bar', () => appData.timer ? holdTask(appData.timer.taskId) : null],
   ['.form-dialog .switch-option', holdSwitch],
+  ['#view .trip-row', holdPackRow],
   ['.trip-daily', row => () => row.click()],
   ['.trip-title-row,.trip-dates', holdTrip],
   ['.org-item', holdOrganize],
@@ -66,7 +72,7 @@ const HOLD_ITEMS = [
 const HOLD_TAPS = '.cal-event,button.plan-date,.trip-set-row,.prep-line,.trip-note,.group-pick-row[data-group-row],.group-pick-row[data-section-row]';
 const HOLD_ANY = HOLD_ITEMS.map(x => x[0]).join() + ',' + HOLD_TAPS;
 function holdFind(target) {
-  if (!target?.closest || target.closest('#view .trip-row,.trip-units,.task-actions,input:not([type=checkbox]),textarea,select,a[href],.preference-switch')) return null;
+  if (!target?.closest || (target.closest('#view .trip-row') && !target.closest('.restock-name')) || target.closest('.task-actions,input:not([type=checkbox]),textarea,select,a[href],.preference-switch')) return null;
   const row = target.closest(HOLD_ANY); if (!row) return null;
   // Icons and small buttons inside a row keep their own job; a button that is the item's name, its arrow or its last done line is part of the item (S93).
   const button = target.closest('button');

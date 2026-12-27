@@ -48,16 +48,31 @@ document.addEventListener('click', event => {
   const input = clear.parentElement.querySelector('input');
   input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); input.blur();
 });
+/* Search also finds sections by name (S107, her asks 2026-12-27 12:23 and 12:25 PM, like Meal Rotation's Meal Groups): every typed
+   word starts a word of the name, 2 letters or more. A section found by name comes first and shows everything in it; the others show
+   only what matches. All open; a tap folds one until the search changes. The same on Tasks, a trip's Pack and Master list pages and
+   the master packing list. */
+function sectionNameHit(name, query) {
+  const words = s => String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean), q = words(query), own = words(name);
+  return q.join('').length > 1 && q.every(w => own.some(o => o.startsWith(w)));
+}
+// sections: [{ name, items, ... }]; hit(item) = the item itself matches. Adds named to the ones found by name.
+function searchSections(sections, query, hit) {
+  if (!query.trim()) return sections;
+  const found = sections.map(s => { const named = sectionNameHit(s.name, query); return { ...s, named, items: named ? s.items : s.items.filter(hit) }; }).filter(s => s.items.length);
+  return [...found.filter(s => s.named), ...found.filter(s => !s.named)];
+}
+const searchFolds = { q: '', closed: new Set() };
+function searchFoldOpen(key, query) { if (searchFolds.q !== query) { searchFolds.q = query; searchFolds.closed.clear(); } return !searchFolds.closed.has(key); }
+function toggleSearchFold(key) { searchFolds.closed.has(key) ? searchFolds.closed.delete(key) : searchFolds.closed.add(key); }
 let groupSearch = '';   // the search box on Groups (screen state)
 function groupResults() {
   const q = groupSearch.trim().toLowerCase(), open = readSet(OPEN_GROUPS_KEY);
   // Search also finds a task by its tags (tags are for filtering and search, never shown; her ask 2026-12-22).
   const hit = t => !q || t.name.toLowerCase().includes(q) || taskTags(appData, t).some(g => g.name.toLowerCase().includes(q)) || t.parts.some(p => p.name.toLowerCase().includes(q));
-  const tasks = appData.tasks.filter(hit), live = tasks.filter(t => !t.paused), paused = tasks.filter(t => t.paused);
-  const html = RHYTHM_BUCKETS.map(([key, label]) => {
-    const list = live.filter(t => rhythmBucket(t) === key);
-    return list.length ? bucketCard(key, label, q ? true : open.has(`bucket:${key}`), list) : '';
-  }).join('') + (paused.length ? pausedCard(q ? true : open.has(PAUSED_CARD), paused) : '');
+  const live = appData.tasks.filter(t => !t.paused), paused = appData.tasks.filter(t => t.paused);
+  const secs = [...RHYTHM_BUCKETS.map(([key, name]) => ({ id: `bucket:${key}`, key, name, items: live.filter(t => rhythmBucket(t) === key) })), { id: PAUSED_CARD, name: 'Paused', items: paused }].filter(s => s.items.length);
+  const html = searchSections(secs, q, hit).map(s => { const on = q ? searchFoldOpen(s.id, q) : open.has(s.id); return s.key ? bucketCard(s.key, s.name, on, s.items) : pausedCard(on, s.items); }).join('');
   return html || (q ? '<p class="empty-note">No tasks match.</p>' : '<p class="empty-note">No tasks yet. Tap + to add one.</p>');
 }
 // Typing redraws only the results, so the keyboard stays up.
@@ -659,7 +674,7 @@ function handleLibraryClick(event) {
       break;
     }
     case 'toggle-kind': { const s = readSet(CLOSED_KINDS_KEY), key = button.closest('[data-kind]').dataset.kind; s.has(key) ? s.delete(key) : s.add(key); writeSet(CLOSED_KINDS_KEY, s); renderView(); break; }
-    case 'toggle-group': setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
+    case 'toggle-group': if (groupSearch.trim()) { toggleSearchFold(groupId); renderView(); break; } setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
     case 'edit-group': openGroupDialog(findGroup(groupId)); break;
     case 'add-task': openTaskDialog(null); break;
     case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; renderView(); break;

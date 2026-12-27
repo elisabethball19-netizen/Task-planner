@@ -706,7 +706,7 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .page-title-row .iconbtn.trip-back{width:36px;margin-left:-10px}
 .trip-summary{margin:4px 0 2px;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
 .trip-rows{padding:0 0 4px 8px}
-.trip-row{cursor:pointer}
+.trip-row{cursor:pointer;gap:12px}   /* room between the box and the name, so a hold lands on one of them (S105) */
 .trip-row .restock-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .trip-row.done .restock-name{color:#8a9297;text-decoration:line-through}
 .trip-row-who{display:inline-block;font-size:calc(13px * var(--text-factor,1));color:#5f6a72;text-decoration:none}   /* inline-block: not crossed off with the name (her note 2026-12-21 7:44 PM) */
@@ -769,15 +769,6 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .trip-filters{margin:14px 0 4px;padding-top:12px;border-top:1px solid #e3e6e8}
 .trip-filters-title{margin:0 0 2px;font-size:calc(18px * var(--text-factor,1));font-weight:700;color:#242424}
 .trip-filters .field{margin-top:16px}
-/* Organize: Add an item, matches show as she types */
-.trip-add-line{display:flex;gap:8px;align-items:stretch;margin:12px 0 4px}
-.trip-add-line .field-input{flex:1 1 auto;min-width:0}
-.trip-add-btn{flex:none;min-width:64px}
-.trip-add-hits{display:flex;flex-direction:column;margin:0 0 6px}
-.trip-add-hit{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 2px;border:0;border-bottom:1px solid #f0f0f0;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));color:#242424;cursor:pointer}
-.trip-add-hit svg{width:20px;height:20px;flex:none;fill:none;stroke:#3f7a5c;stroke-width:2;stroke-linecap:round}
-.trip-add-hit span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
-.trip-add-hit small{flex:none;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
 .trip-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}  /* press and hold packs all (her ask 2026-12-21) */
 
 /* Master packing list bulk edit (her pick 2026-12-21 4:31 PM): tick rows like All tasks, a pale green bar like #selectionBar */
@@ -871,7 +862,7 @@ body.trip-selecting .quick-add-fab{display:none}
 :where(button,a,label,summary,[role=button],[role=tab],[role=option]){border-radius:8px}
 :where(#bottomNav .nav-btn){border-radius:11px}
 /* Rows with only a line under them stay square, so the line runs straight. */
-.group-kind-toggle,.cal-event,.sheet-choice,.trip-set-row,.trip-set-item,.trip-prep,.trip-note,.group-pick-kind,.group-pick-row,.trip-add-hit,button.plan-date{border-radius:0}
+.group-kind-toggle,.cal-event,.sheet-choice,.trip-set-row,.trip-set-item,.trip-prep,.trip-note,.group-pick-kind,.group-pick-row,button.plan-date{border-radius:0}
 :where(button,a,label,summary,[role=button],[role=tab],[role=option]):where(:not(:disabled,.bottom-sheet *,.sel-action,.pocket-time)):active{box-shadow:inset 0 0 0 999px rgba(63,122,92,.16)}
 /* Quick bar when scrolling back up: Meal Rotation's #topQuickBar (styles.css v663) */
 #topQuickBar{position:fixed;top:0;left:50%;width:100%;max-width:760px;display:flex;gap:6px;padding:6px 14px;background:#fff;border-bottom:1px solid #dfe6e1;box-shadow:0 2px 6px rgba(0,0,0,.08);z-index:40;transform:translate(-50%,-110%);transition:transform .18s ease;pointer-events:none}

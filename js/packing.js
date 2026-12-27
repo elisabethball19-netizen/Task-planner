@@ -838,12 +838,13 @@ function openMasterPackList(after = null, showKind = null) {
   seedPackStartersIfEmpty();
   let body;
   const openSecs = new Set();   // S40: which sections are open while the window is
+  let find = '';   // the search box: items, and sections by name (S107)
   let kindFilter = showKind;        // her ask 2026-12-21 9:29 AM: show only the items of one trip kind
   /* Bulk edit (her ask 2026-12-21 4:31 PM, 310 items: 'opening every one to add a new type is staggering'; her pick:
      select many, then edit together). Tick boxes like All tasks' rows; a select line with Select all / Deselect all
      (what Show shows) and the same per open section; a pale green bar (like #selectionBar) with Trip types, Edit, Delete. */
   const picked = new Set();
-  const draw = () => {
+  const draw = (onlyResults = false) => {
     for (const id of [...picked]) if (!appData.packItems.some(i => i.id === id)) picked.delete(id);
     const sections = packSections(appData), order = new Map(sections.map((s, i) => [s.id, i]));
     if (kindFilter && !appData.tripTypes.some(t => t.id === kindFilter)) kindFilter = null;
@@ -855,9 +856,10 @@ function openMasterPackList(after = null, showKind = null) {
        catHeader: a right arrow that turns down, the name over a count, a divider; all start closed). + adds to the
        section and opens it; an open section's header shows a pencil (rename, delete) before the + (her ask 2026-12-20 4:43 PM, like
        Meal Rotation's Master grocery list, S230). */
-    const block = (id, name) => {
-      const key = id || 'other', items = bySection(id), n = items.length; if (kf && !n) return '';
-      const open = kf ? !openSecs.has('x:' + key) : openSecs.has(key), label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
+    const fq = packNameKey(find);
+    const block = ({ id, name, items }) => {
+      const key = id || 'other', n = items.length; if (kf && !n) return '';
+      const open = fq ? searchFoldOpen(key, fq) : kf ? !openSecs.has('x:' + key) : openSecs.has(key), label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
       return `<div class="pack-fold" data-fold-key="${key}"><div class="pack-fold-head" aria-expanded="${open}">
         <button type="button" class="pack-fold-chevbtn" data-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
         <button type="button" class="pack-fold-toggle" data-fold="${key}" aria-expanded="${open}" aria-label="${label}"><span class="pack-fold-name">${escapeHtml(name)}</span><span class="pack-fold-count">${n === 1 ? '1 item' : n ? `${n} items` : 'No items yet'}</span></button>
@@ -866,21 +868,25 @@ function openMasterPackList(after = null, showKind = null) {
         <button type="button" class="iconbtn cal-head-add" data-action="add-item" data-section="${id || ''}" title="Add to ${escapeHtml(name)}" aria-label="Add to ${escapeHtml(name)}">${icon('plus')}</button></div>
         ${open ? `<div class="prep-lines pack-fold-items">${items.map(line).join('')}</div>` : ''}</div>`;
     };
-    const other = bySection(null);
-    const people = peopleList(appData);
-    body.innerHTML = `${appData.packItems.length ? '' : '<p class="field-hint" data-master-tip>Add everything you might take on any trip. For each trip you’ll pick from this list.</p>'}
+    const other = bySection(null), people = peopleList(appData);
+    const blocks = searchSections([...sections.map(s => ({ id: s.id, name: s.name, items: bySection(s.id) })), ...(other.length ? [{ id: null, name: 'Other', items: other }] : [])], fq, i => packNameKey(i.name).includes(fq));
+    // Typing redraws only what is under the search box, so the keyboard stays up.
+    const top = `${appData.packItems.length ? '' : '<p class="field-hint" data-master-tip>Add everything you might take on any trip. For each trip you’ll pick from this list.</p>'}
       <div class="field">${sectionHead('Family')}<div class="prep-lines"><button type="button" class="prep-line" data-action="people">${escapeHtml(people.length ? people.map(p => p.name).join(', ') : 'Add your family')}</button></div></div>
       ${appData.tripTypes.length ? `<div class="field">${sectionHead('Show')}${pickerButton('kind-filter', kindFilter || '', kindFilter ? appData.tripTypes.find(t => t.id === kindFilter).name : 'All items', 'Show')}
-        ${kf ? `<p class="field-hint">${escapeHtml(`${appData.packItems.filter(i => kf.has(i.id)).length} items on ${appData.tripTypes.find(t => t.id === kindFilter).name} trips. Items you add or paste here join ${appData.tripTypes.find(t => t.id === kindFilter).name} and its coming trips too.`)}</p>` : ''}</div>` : ''}
-      ${(() => { const shown = appData.packItems.filter(i => !kf || kf.has(i.id)).map(i => i.id), np = shown.filter(id => picked.has(id)).length;
+        ${kf ? `<p class="field-hint">${escapeHtml(`${appData.packItems.filter(i => kf.has(i.id)).length} items on ${appData.tripTypes.find(t => t.id === kindFilter).name} trips. Items you add or paste here join ${appData.tripTypes.find(t => t.id === kindFilter).name} and its coming trips too.`)}</p>` : ''}</div>` : ''}`;
+    const results = `${(() => { const shown = blocks.flatMap(b => b.items).map(i => i.id), np = shown.filter(id => picked.has(id)).length;
         return shown.length ? `<div class="tl-select-line pack-select-line"><span class="tl-count" role="status">${escapeHtml(picked.size ? `${picked.size} of ${shown.length} selected` : `Tick items to change many at once`)}</span>
           <button type="button" class="iconbtn tick-all" data-pick-all="${shown.join(' ')}" data-pick-on="1" title="Select all" aria-label="Select all items"${np === shown.length ? ' disabled' : ''}>${icon('selectAll')}</button>
           <button type="button" class="iconbtn tick-all" data-pick-none="1" title="Deselect all" aria-label="Deselect all"${picked.size ? '' : ' disabled'}>${icon('deselectAll')}</button></div>` : ''; })()}
-      ${sections.map(s => block(s.id, s.name)).join('')}${other.length ? block(null, 'Other') : ''}
+      ${blocks.map(block).join('')}${fq && !blocks.length ? '<p class="cal-none">No items match.</p>' : ''}
       ${kf && !appData.packItems.some(i => kf.has(i.id)) ? '<p class="cal-none">No items on this trip type yet.</p>' : ''}
-      ${kf ? `<button type="button" class="add-part" data-action="add-item" data-section="">${icon('plus')}<span>${escapeHtml(`Add or paste items for ${appData.tripTypes.find(t => t.id === kindFilter).name}`)}</span></button>` : ''}
+      ${fq ? '' : `${kf ? `<button type="button" class="add-part" data-action="add-item" data-section="">${icon('plus')}<span>${escapeHtml(`Add or paste items for ${appData.tripTypes.find(t => t.id === kindFilter).name}`)}</span></button>` : ''}
       <button type="button" class="add-part" data-action="add-section">${icon('plus')}<span>Add a section</span></button>
-      <div class="field">${sectionHead('Trip types', { action: 'add-kind', label: 'Add a trip type' })}<div class="prep-lines">${appData.tripTypes.map(t => `<button type="button" class="prep-line" data-kind-id="${t.id}">${escapeHtml(`${t.name} · ${t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length} items`)}</button>`).join('') || '<p class="cal-none">None yet. Pick or add one on a trip’s packing list.</p>'}</div></div>`;
+      <div class="field">${sectionHead('Trip types', { action: 'add-kind', label: 'Add a trip type' })}<div class="prep-lines">${appData.tripTypes.map(t => `<button type="button" class="prep-line" data-kind-id="${t.id}">${escapeHtml(`${t.name} · ${t.itemIds.filter(id => appData.packItems.some(i => i.id === id)).length} items`)}</button>`).join('') || '<p class="cal-none">None yet. Pick or add one on a trip’s packing list.</p>'}</div></div>`}`;
+    if (onlyResults && body.querySelector('[data-master-results]')) body.querySelector('[data-master-results]').innerHTML = results;
+    else body.innerHTML = top + (appData.packItems.length ? searchLine('master-search', find, 'Search items') : '') + `<div data-master-results>${results}</div>`;
+    body.querySelector('.pack-sel-bar')?.remove();
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
     if (picked.size) {
       const b = (action, ic, text) => `<button type="button" class="sel-action" data-sel="${action}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${text}</span></button>`;
@@ -892,6 +898,7 @@ function openMasterPackList(after = null, showKind = null) {
     title: 'Master packing list', noSave: true, refresh: () => draw(),
     build: b => {
       body = b; b.classList.add('cal-dialog', 'pack-dialog');
+      b.addEventListener('input', e => { if (e.target.matches('[data-action-input=master-search]')) { find = e.target.value; draw(true); } });
       b.addEventListener('click', e => {
         const item = e.target.closest('[data-item-id]'), sec = e.target.closest('[data-section-id]'), kind = e.target.closest('[data-kind-id]'), btn = e.target.closest('[data-action]'), fold = e.target.closest('[data-fold]');
         // A dropdown like Trip kind (her ask 2026-12-21 11:50 AM: kinds will pile up).
@@ -902,7 +909,8 @@ function openMasterPackList(after = null, showKind = null) {
         if (sel) { const ids = [...picked], done = () => { picked.clear(); redraw(); };
           if (sel.dataset.sel === 'kinds') openPackBulkKinds(ids, redraw); else if (sel.dataset.sel === 'people') openPackBulkPeople(ids, redraw); else if (sel.dataset.sel === 'edit') openPackBulkEdit(ids, redraw); else packBulkDelete(ids, done);
           return; }
-        if (fold) { const k = (kindFilter ? 'x:' : '') + fold.dataset.fold; openSecs.has(k) ? openSecs.delete(k) : openSecs.add(k); draw(); }
+        if (fold && find.trim()) { toggleSearchFold(fold.dataset.fold); draw(); }
+        else if (fold) { const k = (kindFilter ? 'x:' : '') + fold.dataset.fold; openSecs.has(k) ? openSecs.delete(k) : openSecs.add(k); draw(); }
         else if (item) openPackItemDialog(appData.packItems.find(i => i.id === item.dataset.itemId), null, redraw);
         else if (sec) openPackSectionDialog(packSections(appData).find(s => s.id === sec.dataset.sectionId), redraw);
         else if (kind) openTripTypeDialog(appData.tripTypes.find(t => t.id === kind.dataset.kindId), redraw);
@@ -1172,7 +1180,9 @@ function applyPackNewOptions(d, ids, o, typeId = null, skipKind = null) {   // s
 function openPackItemDialog(item, sectionId, after = null, trip = null, addKind = null, fromTrip = null) {
   const sections = packSections(appData), people = peopleList(appData), master = item;
   if (trip && item) item = { ...item, ...(trip.over || {}) };
-  const draft = { sectionId: item ? item.sectionId : sectionId, weather: item?.weather || '', daily: itemDaily(item), qty: item ? (itemDaily(item) ? itemPerDay(item) : itemQty(item)) : null, who: new Set(item ? itemWho(appData, item) : []), toMaster: false,
+  // S105 (her ask 2026-12-27 12:18 PM): from a trip, Update master list is on each time; off keeps the change on this trip.
+  const canMaster = !!trip?.entryId && !!master && !master.tripOnly;
+  const draft = { sectionId: item ? item.sectionId : sectionId, weather: item?.weather || '', daily: itemDaily(item), qty: item ? (itemDaily(item) ? itemPerDay(item) : itemQty(item)) : null, who: new Set(item ? itemWho(appData, item) : []), toMaster: canMaster,
     kinds: new Set(appData.tripTypes.filter(t => item && t.itemIds.includes(item.id)).map(t => t.id)), always: !!item?.always };
   let body, redrawNew = null; const opts = packNewOptions();
   /* Her ask 2026-12-21 8:48 AM: in a trip's item window, How many? and How many for this trip are one 'How many': a
@@ -1184,7 +1194,31 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
     const need = packNeed(appData, tev, ten, tlist);
     // A daily item whose number fits the days shows as N per day; anything else as a number per trip.
     if (draft.daily && need % perBase === 0) draft.count = need / perBase; else { draft.count = need; draft.daily = false; }
+    draft.was = `${draft.daily}|${draft.count}`;
   }
+  /* Update master list on: what she changed here goes to the master item, and this trip shows all she sees (one Undo step). What
+     this trip already had of its own and she left alone stays on this trip, so an old change never slips onto every trip. */
+  const saveToMaster = (name, fields, setCount) => {
+    const n = Number(String(draft.countRaw ?? draft.count).trim()), manyChanged = `${draft.daily}|${n}` !== draft.was, mine = {};
+    const same = (k, a, b) => k === 'who' ? JSON.stringify(itemWhoRaw(appData, a)) === JSON.stringify(itemWhoRaw(appData, b)) : k === 'daily' ? itemDaily(a) === itemDaily(b) : (a[k] ?? null) === (b[k] ?? null);
+    if (!manyChanged) fields.daily = itemDaily(item);
+    else Object.assign(fields, { daily: draft.daily, qty: !draft.daily && n > 1 ? n : null, perDay: draft.daily && n > 1 ? n : null });
+    for (const k of ['name', 'sectionId', 'weather', 'who']) if (!same(k, item, { ...item, ...fields })) mine[k] = fields[k];
+    if (manyChanged) for (const k of ['daily', 'qty', 'perDay']) mine[k] = fields[k];
+    if (!Object.keys(mine).length) return true;
+    const clash = 'name' in mine && findPackItemByName(appData, name); if (clash && clash.id !== master.id) throw Error(`${clash.name} is already on your master list.`);
+    // Per trip N and Per day over 1 now come from the item itself; 1 Per day follows the trip's Daily items number unless that differs.
+    const total = !manyChanged ? packNeed(appData, tev, ten, tlist) : draft.daily ? n * perBase : n, count = !manyChanged ? ten.count ?? null : !draft.daily || n > 1 || total === (tlist?.daily ?? perBase) ? null : total;
+    const ok = commitChange('Edit packing item', d => {
+      ensurePackSetup(d);
+      const it = d.packItems.find(i => i.id === master.id), ev = d.events.find(e => e.id === trip.eventId), en = packList(ev, trip.start)?.items.find(x => x.id === trip.entryId); if (!it || !en) return;
+      Object.assign(it, mine); if (manyChanged) delete it.amount; touch(it);
+      const over = packOverOf(it, fields); if (over) en.over = over; else delete en.over;
+      en.name = name; setCount(en, count, total);
+      packAfter(d, ev, trip.start, packList(ev, trip.start)); touch(ev);
+    });
+    after?.(); return ok;
+  };
   const read = () => { const n = body.querySelector('[data-field=item-name]'); if (n) draft.name = n.value; const m = body.querySelector('[data-field=names]'); if (m) draft.names = m.value; const c = ten && body.querySelector('[data-field=many]'); if (c) draft.countRaw = c.value; };
   const draw = () => {
     const name = draft.name ?? item?.name ?? '';
@@ -1194,6 +1228,8 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
     html += item ? `<div class="field">${sectionHead('Item')}<input type="text" class="field-input" data-field="item-name" aria-label="Item" placeholder="Like Socks" value="${escapeHtml(name)}"></div>`
       : `<textarea class="field-input pack-names" data-field="names" rows="4" aria-label="Items, one per line" placeholder="One item per line, like&#10;Socks&#10;Rain jacket">${escapeHtml(draft.names || '')}</textarea>`;
     html += `<div class="field">${sectionHead('Section')}${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div>`;
+    if (canMaster) html += `<label class="switch-option pack-to-master"><input type="checkbox" class="preference-switch" role="switch" data-field="to-master"${draft.toMaster ? ' checked' : ''}><span>Update master list</span></label>`;
+    else if (trip && master?.tripOnly) html += '<p class="field-hint">This item is only on this trip.</p>';
     if (item && !item.tripOnly) html += `<div class="field">${sectionHead('Weather')}<div class="quick-choices kind-choices pack-weather">${PACK_WEATHER.map(([v, t]) => `<button type="button" class="week-nudge" data-weather="${v}" aria-pressed="${draft.weather === v}">${t}</button>`).join('')}</div>
       <p class="field-hint">${draft.weather ? `Left off trips in ${draft.weather === 'cold' ? 'warm' : 'cold'} weather.` : 'On trips in any weather.'}</p></div>`;
     if (item) {
@@ -1225,7 +1261,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
     return true;
   };
   const dialog = openFormDialog({
-    title: trip ? 'Edit for this trip' : item ? 'Edit item' : 'Add items', deleteLabel: 'Delete item',
+    title: item ? 'Edit item' : 'Add items', deleteLabel: 'Delete item',
     build: b => {
       body = b; b.classList.add('cal-dialog');
       b.addEventListener('click', e => {
@@ -1239,7 +1275,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
         if (k) { if (draft.always) { draft.always = false; appData.tripTypes.forEach(x => draft.kinds.add(x.id)); } k.checked ? draft.kinds.add(k.dataset.kind) : draft.kinds.delete(k.dataset.kind); }
         if (e.target.matches('[data-field=always]')) draft.always = e.target.checked;
         if (k || e.target.matches('[data-field=always]')) syncKindSwitches(b, draft.always, id => draft.always || draft.kinds.has(id));
-        if (e.target.matches('[data-field=to-master]')) { read(); draft.toMaster = e.target.checked; draw(); }
+        if (e.target.matches('[data-field=to-master]')) draft.toMaster = e.target.checked;
         if (e.target.matches('[data-field=on-this-trip]')) { read(); draft.onTrip = e.target.checked; draw(); }
         const w = e.target.closest('[data-who-person]');
         if (w) { w.checked ? draft.who.add(w.dataset.whoPerson) : draft.who.delete(w.dataset.whoPerson); draft.whoTouched = true; syncHowManyTitle(b, draft.who); }
@@ -1258,7 +1294,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
         if (!Number.isInteger(n) || n < 1 || total > PACK_MAX) throw Error(`How many goes from 1 to ${draft.daily ? Math.floor(PACK_MAX / perBase) : PACK_MAX}${draft.daily ? ' a day' : ''}.`);
         tripCount = total === usual ? null : total;
       }
-      const setCount = en => { if (!ten || !en) return; en.count = tripCount; const max = tripCount ?? usual; en.got = Math.min(en.got || 0, max); for (const k of Object.keys(en.gotBy || {})) en.gotBy[k] = Math.min(en.gotBy[k], max); };
+      const setCount = (en, count = tripCount, all = usual) => { if (!ten || !en) return; en.count = count; const max = count ?? all; en.got = Math.min(en.got || 0, max); for (const k of Object.keys(en.gotBy || {})) en.gotBy[k] = Math.min(en.gotBy[k], max); };
       if (!item) {
         const names = (draft.names || '').split('\n').map(s => s.trim()).filter(Boolean);
         if (!names.length) throw Error('Type at least one item.');
@@ -1338,7 +1374,8 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
         });
         after?.(); return ok;
       }
-      if (trip && !draft.toMaster) {
+      if (trip && draft.toMaster) return saveToMaster(name, fields, setCount);
+      if (trip) {
         // This trip only: keep just what differs from the master item.
         const over = packOverOf(master, fields);
         if (trip.onTrip) { trip.onTrip(over); return true; }
@@ -1353,10 +1390,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
       const ok = commitChange('Edit packing item', d => {
         ensurePackSetup(d);
         const it = d.packItems.find(i => i.id === item.id); if (!it) return;
-        Object.assign(it, fields); delete it.amount; if (!trip) { if (draft.always) it.always = true; else delete it.always; } touch(it);
-        // Saved to the master list from a trip: that trip follows the master item again.
-        if (trip?.entryId) { const ev = d.events.find(e => e.id === trip.eventId), en = packList(ev, trip.start)?.items.find(x => x.id === trip.entryId); if (en) { delete en.over; en.name = name; setCount(en); touch(ev); } }
-        if (trip) return;
+        Object.assign(it, fields); delete it.amount; if (draft.always) it.always = true; else delete it.always; touch(it);
         for (const t of d.tripTypes) {
           const has = t.itemIds.includes(it.id);
           if ((draft.always || draft.kinds.has(t.id)) && !has) touch(Object.assign(t, { itemIds: [...t.itemIds, it.id] }));
@@ -1365,7 +1399,6 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
         // On this trip (from a trip's Packing tab): put it on that trip in the same Undo step.
         if (fromTrip && draft.onTrip) { const { event: ev, list } = packListDraft(d, fromTrip.eventId, fromTrip.start); if (ev) { const before = tripItemIds(list); addToTripList(d, list, [it.id]); noteTypeAsk(list, before); packAfter(d, ev, fromTrip.start, list); touch(ev); } }
       });
-      if (ok && trip?.onTrip) trip.onTrip(null);
       after?.(); return ok;
     },
     onDelete: item && !trip ? () => {

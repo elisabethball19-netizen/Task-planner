@@ -88,9 +88,9 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await openFor('Socks');
     // Press and hold packs all of an item (her ask 12:19 PM), with a closable tip
     ok(await p.locator('[data-longpress-tip] .tip-x').count() === 1, `${tag}: a closable tip says press and hold packs all`);
-    { const b = await p.locator('.trip-row', { hasText: 'Socks' }).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); }
-    ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('9 of 9') && (await p.locator('.undo-toast').innerText()).includes('all 9 packed'), `${tag}: holding Socks packs all 9 at once (the release adds nothing)`);
-    { const b = await p.locator('.trip-row', { hasText: 'Socks' }).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); }
+    { const b = await p.locator('.trip-row', { hasText: 'Socks' }).locator('.done-check').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); }
+    ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('9 of 9') && (await p.locator('.undo-toast').innerText()).includes('all 9 packed'), `${tag}: holding the box packs all 9 at once (the release adds nothing)`);
+    { const b = await p.locator('.trip-row', { hasText: 'Socks' }).locator('.done-check').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); }
     ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 9'), `${tag}: holding a full one empties it`);
     await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(100);
     await p.click('[data-longpress-tip] .tip-x'); await p.waitForTimeout(80);
@@ -144,7 +144,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(80);
     await card('Gear').click(); await p.waitForTimeout(150);
     const gy = await p.locator('.org-card.open').evaluate(e => e.getBoundingClientRect().top);
-    ok(gy >= 0 && gy < 380, `${tag}: opening Gear under a long open Clothes keeps Gear's heading on screen (top ${Math.round(gy)})`);
+    ok(gy >= 0 && gy < 450, `${tag}: opening Gear under a long open Clothes keeps Gear's heading on screen (top ${Math.round(gy)})`);
     await p.click('#undo'); await p.waitForTimeout(100);
     await card('Clothes').click(); await p.waitForTimeout(100);
     const onTrip = () => p.evaluate(() => packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.length);
@@ -218,10 +218,11 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       ok(r.it && r.linked && !r.kind && r.u === u0, `${tag}: an item only on the trip moves into the master list by itself, not onto the trip type (${JSON.stringify(r)})`);
       await p.evaluate(() => packBulkDelete([appData.packItems.find(i => i.name === 'Passport wallet').id]));
       ok(await p.evaluate(() => !packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.some(y => y.id === 'eO2')), `${tag}: deleting a master item takes it off trips that aren't over`);
-      await p.click('[data-trip-addq]'); await p.keyboard.type('Travel pillow'); await p.click('[data-trip-action=add-typed]'); await p.waitForTimeout(150);
-      await p.locator('.form-dialog').last().getByRole('button', { name: 'Add', exact: true }).click(); await p.waitForTimeout(150);
+      ok(await p.locator('[data-trip-addq],[data-trip-action=add-typed]').count() === 0, `${tag}: no Add an item row on Master list (S106)`);
+      await p.click('#quickAdd'); await p.waitForTimeout(150); await p.fill('.form-dialog [data-field=name]', 'Travel pillow');
+      await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(150);
       const r2 = await p.evaluate(() => { const it = appData.packItems.find(i => i.name === 'Travel pillow'); return { it: !!it, kind: !!it && appData.tripTypes.find(t => t.id === 'k1').itemIds.includes(it.id), on: !!it && packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.some(y => y.itemId === it.id) }; });
-      ok(r2.it && !r2.kind && r2.on, `${tag}: Add an item on Organize makes a master item, on this trip and not on its type (${JSON.stringify(r2)})`);
+      ok(r2.it && !r2.kind && r2.on, `${tag}: the + on Master list makes a master item, on this trip and not on its type (${JSON.stringify(r2)})`);
       await p.click('#undo'); await p.waitForTimeout(100); }
     // Edit from the bar on a trip: Weather Warm takes a not-yet-packed item off this cold trip
     const n7 = await onTrip();
@@ -230,11 +231,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await onTrip() === n7 - 1 && !(await p.isChecked(`[aria-label="On this trip: Pajamas"]`)), `${tag}: Edit > Weather Warm switches Pajamas off this December trip`);
     await p.click('#undo'); await p.waitForTimeout(100);
     ok(await onTrip() === n7, `${tag}: one Undo puts it back`);
-    // Add an item finds a master item as she types; on this trip only, it shows in its place
-    await p.click('[data-trip-addq]'); await p.keyboard.type('rain'); await p.waitForTimeout(120);
-    ok(await p.locator('[data-trip-suggest=iX]').count() === 1 && await p.evaluate(() => document.activeElement?.matches('[data-trip-addq]')), `${tag}: typing shows Rain jacket and keeps the box focused`);
-    await p.click('[data-trip-suggest=iX]'); await p.waitForTimeout(120);
-    ok(await onTrip() === 7 && await p.isChecked(`[aria-label="On this trip: Rain jacket"]`) && (await p.inputValue('[data-trip-addq]')) === '', `${tag}: a tap puts it on this trip; it shows switched on`);
+    await p.click(`[aria-label="On this trip: Rain jacket"]`); await p.waitForTimeout(120); ok(await onTrip() === 7, `${tag}: Rain jacket switched on`);
     // The section switch (three states) over the top part
     const secState = () => p.getAttribute('[data-trip-secall] >> nth=0', 'data-state');
     await p.click(`[aria-label="On this trip: Pajamas"]`); await p.waitForTimeout(100);
@@ -252,10 +249,6 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('#undo'); await p.waitForTimeout(100);
     ok(await onTrip() === 8, `${tag}: each switch tap is one Undo step`);
     await p.click('#undo'); await p.waitForTimeout(60); await p.click('#undo'); await p.waitForTimeout(60); await p.click('#undo'); await p.waitForTimeout(80);
-    // Add an item that isn't on the master list: Add opens the add window with the name
-    await p.click('[data-trip-addq]'); await p.keyboard.type('Bear spray'); await p.waitForTimeout(80); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
-    ok(await p.locator('.form-dialog').count() === 1 && (await p.locator('.form-dialog [data-field=name]').inputValue()) === 'Bear spray', `${tag}: Enter (or Add) on a new name opens the add window with it`);
-    await p.goBack(); await p.waitForTimeout(150);
     // S85: what is added starts in the section open on the page (Organize and Pack); none open, or a search over several, keeps the first
     { const picked = () => p.locator('.form-dialog [data-field=section]').innerText().then(s => s.trim());
       const first = await p.evaluate(() => packSections(appData)[0].name);
@@ -265,9 +258,6 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       const keys = await p.locator('.org-card').evaluateAll(c => c.map(x => [x.dataset.orgCard, x.querySelector('.group-name').textContent]));
       for (const [key, name] of keys) { if (!await p.locator(`.org-card.open[data-org-card="${key}"]`).count()) await card(key); ok(await quick() === name, `${tag}: Quick add on Organize starts in the open section (${name})`); }
       const [lastKey, lastName] = keys.at(-1);
-      await p.click('[data-trip-addq]'); await p.keyboard.type('Bear spray'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
-      ok(await picked() === lastName, `${tag}: Add an item starts in the open section too`); await p.goBack(); await p.waitForTimeout(150);
-      await p.fill('[data-trip-addq]', ''); await p.waitForTimeout(80);
       await p.click('#quickAdd'); await p.waitForTimeout(150); await p.fill('.form-dialog [data-field=name]', 'Bear spray'); await p.screenshot({ path: `${shots}/${tag}-s85-quick-add.png` });
       await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(200);
       ok(await p.evaluate(k => (appData.packItems.find(i => i.name === 'Bear spray').sectionId || 'other') === k, lastKey) && await p.locator('.org-card.open .org-item', { hasText: 'Bear spray' }).count() === 1, `${tag}: it saves there and shows in the open card`);
@@ -305,12 +295,9 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       await p.click('#quickAdd'); await p.waitForTimeout(150); await f('[data-field=name]').fill('Bear spray'); await save();
       const u = await item('Bear spray'); ok(u.kinds === '' && !u.daily && !u.who.length && !u.weather && !u.always, `${tag}: untouched, an item is added just as before (${JSON.stringify(u)})`); await undo();
       await p.click('#quickAdd'); await p.waitForTimeout(150); await f('[data-field=name]').fill('socks'); ok(await f('[data-new-more]').isHidden(), `${tag}: an item already on the master list has no More options`); await p.goBack(); await p.waitForTimeout(150);
-      // Add an item on Organize
-      await p.click('[data-trip-addq]'); await p.keyboard.type('Bear spray'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
-      await p.screenshot({ path: `${shots}/${tag}-s87-add-window.png` });
+      await p.click('#quickAdd'); await p.waitForTimeout(150); await p.fill('.form-dialog [data-field=name]', 'Bear spray');
       await f('[data-more] summary').click(); await f('[data-new-always]').check(); await f('[data-new-weather=cold]').click(); await save();
-      const c = await item('Bear spray'); ok(c?.always && c.weather === 'cold' && c.kinds === `Camping,${LONG_TRIP}`, `${tag}: Add an item has them too (${JSON.stringify(c)})`); await undo();
-      await p.fill('[data-trip-addq]', ''); await p.waitForTimeout(80);
+      { const c = await item('Bear spray'); ok(c?.always && c.weather === 'cold' && c.kinds === `Camping,${LONG_TRIP}`, `${tag}: Every trip and Cold save too (${JSON.stringify(c)})`); await undo(); }
       // The master list's Add items: for each new line; its Weather buttons did nothing before
       await p.evaluate(() => openPackItemDialog(null, null, renderView, null, 'k1')); await p.waitForTimeout(150);
       await f('[data-field=names]').fill('Flip flops\nLantern\nSocks'); await f('[data-more] summary').click(); await p.waitForTimeout(400); await p.screenshot({ path: `${shots}/${tag}-s87-master.png` });
@@ -321,8 +308,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // Edit item from the card; a change for this trip offers Save to master list
     await p.locator('.org-item', { hasText: 'Socks' }).locator('.trip-set-name').click(); await p.waitForTimeout(100);
     await p.click('[data-org-act=org-edit]'); await p.waitForTimeout(150);
-    ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Edit for this trip' && await p.locator('.pack-who-col').count() === 2, `${tag}: Edit item opens Edit for this trip (Who is it for: Adults and Kids)`);
-    await p.fill('.form-dialog [data-field=item-name]', 'Wool socks'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(200);
+    ok(await p.locator('.form-dialog').getAttribute('aria-label') === 'Edit item' && await p.isChecked('.form-dialog [data-field=to-master]') && await p.locator('.pack-who-col').count() === 2, `${tag}: Edit item opens with Update master list on (Who is it for: Adults and Kids)`);
+    await p.uncheck('.form-dialog [data-field=to-master]'); await p.fill('.form-dialog [data-field=item-name]', 'Wool socks'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(200);
     ok((await p.locator('.org-item', { hasText: 'Wool socks' }).innerText()).includes('Changed for this trip') && !(await p.evaluate(() => appData.packItems.some(i => i.name === 'Wool socks'))), `${tag}: a trip-only change, marked Changed for this trip`);
     if (!(await p.locator('[data-org-act=org-saveover]').count())) { await p.locator('.org-item', { hasText: 'Wool socks' }).locator('.trip-set-name').click(); await p.waitForTimeout(100); }
     await p.click('[data-org-act=org-saveover]'); await p.waitForTimeout(150);

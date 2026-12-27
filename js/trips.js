@@ -8,7 +8,7 @@
    { eventId, start, tab }; each tab is a history step. The data and windows are the packing ones (js/packing.js). */
 const TRIP_TABS = [['pack', 'Pack', 'suitcase'], ['prep', 'Trip prep', 'tickBox'], ['notes', 'Notes', 'note']];
 // Screen state only (not saved): which sections are folded, the bag shown, the Packing tab's search.
-const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set(), packSpot: null };
+const tripScreen = { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: '', flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set(), packSpot: null };
 
 /* S85 (her ask 2026-12-27): the one section open on Pack or Organize, so an item added from there starts in it. A section
    id, null for Other, undefined when none is open (or a search shows several). */
@@ -69,7 +69,7 @@ function renderTripPage(main) {
 }
 // The trip (and its occurrence) the open page shows, or null when it has gone (deleted, or Undo took it back).
 function viewTrip() { const p = viewParams || {}, e = p.eventId && tripOf(p.eventId); return e ? { event: e, start: p.start || tripStartFor(e, todayString()), p } : null; }
-function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, addq: '', orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set(), packSpot: null }); }
+function tripScreenFor(event, start) { const k = packKey(event, start); if (tripScreen.key !== k) Object.assign(tripScreen, { folded: new Set(), setOpen: new Set(), beforeFolded: new Set(), bag: 'all', search: '', packSearch: '', key: k, flipped: new Set(), masterNote: '', packNote: '', tri: {}, openSec: null, beforeSet: false, orgMenu: '', orgSelect: false, picked: new Set(), unitsOpen: new Set(), packSpot: null }); }
 // Her mockups 2026-12-21: no back chevron while packing (the bottom bar and the house replace it).
 const tripTitle = (text, tools = '', sub = '', extra = '', back = '') => `<div class="page-title-row trip-title-row">${back}<h2 class="view-page-title" tabindex="-1">${escapeHtml(text)}</h2>${tools}</div>${sub ? `<p class="trip-dates">${escapeHtml(sub)}${extra}</p>` : ''}`;
 
@@ -87,7 +87,7 @@ function renderTrip(main) {
   let html = tripTitle(event.name, (list?.items.length ? `<button type="button" class="iconbtn" data-trip-action="print" title="Print" aria-label="Print">${icon('print')}</button>` : '') + (bags ? filterButton(bagOn, 'data-trip-action="bag-filter"', 'Whose bag', 'Show every bag') : ''));
   if (bags && bagOn) html += `<p class="field-hint org-filter-line">${filterLineHtml(`Showing ${tripScreen.bag === 'shared' ? 'shared things' : `${personName(appData, tripScreen.bag)}’s bag`}.`, 'data-trip-action="bag-edit"', 'data-trip-bag="all"')}</p>`;
   // A search bar at the top, like Organize's and Meal Groups' (her ask 2026-12-23 8:49 AM).
-  if (rows.some(r => r.need > 1)) html += '<p class="field-hint" data-longpress-tip>Press and hold an item to pack all of it at once.</p>';   // above the search box (her note 2026-12-23 9:44 AM)
+  if (rows.length) html += '<p class="field-hint" data-longpress-tip>Hold an item’s name to edit it. Hold its box to pack all of it at once.</p>';   // above the search box (her note 2026-12-23 9:44 AM)
   if (list?.items.length) html += searchLine('trip-pack-search', tripScreen.packSearch, 'Search items');
   if (today > end) html += `<button type="button" class="welcome-primary trip-note-btn" data-trip-action="note">Add a note for next time</button><p class="field-hint trip-note-hint">${escapeHtml(tripKindName(appData, event, start) ? `Like “we needed more covers”. Your next ${tripKindName(appData, event, start)} trip shows it while you set up.` : 'Like “we needed more covers”. Pick a trip type in the trip’s window in Plan ahead to keep notes for next time.')}</p>`;
   if (!list?.items.length) {
@@ -103,15 +103,15 @@ function renderTrip(main) {
   }
   html += `<div class="trip-summary-row"><p class="trip-summary">${escapeHtml(summary)}</p><button type="button" class="text-link" data-trip-nav="organize">Master list</button></div>`;
   // Her ask 2026-12-21 12:19 PM: press and hold packs all of an item at once (Boots · 3 of 3); a closable tip says so.
-  const pq = packNameKey(tripScreen.packSearch), shownRows = pq ? rows.filter(r => packNameKey(r.name).includes(pq)) : rows;
-  if (pq && rows.length && !shownRows.length) html += '<p class="cal-none">No items match.</p>';
-  const groups = [];
-  for (const r of shownRows) { const g = groups.at(-1); if (g && g.id === r.sectionId) g.rows.push(r); else groups.push({ id: r.sectionId, rows: [r] }); }
+  const pq = packNameKey(tripScreen.packSearch), all = [];
+  for (const r of rows) { const g = all.at(-1); if (g && g.id === r.sectionId) g.items.push(r); else all.push({ id: r.sectionId, name: r.sectionId ? packSectionName(appData, r.sectionId) : 'Other', items: [r] }); }
+  const groups = searchSections(all, pq, r => packNameKey(r.name).includes(pq)).map(g => ({ ...g, rows: g.items }));
+  if (pq && rows.length && !groups.length) html += '<p class="cal-none">No items match.</p>';
   /* Her ask 2026-12-21 12:19 PM: opening one section closes the others (like Meal Groups). It starts on the first
      section with something left to pack. tripScreen.openSec: a section key, '' = all closed, null = not chosen yet. */
   if (tripScreen.openSec == null) tripScreen.openSec = (groups.find(g => g.rows.some(r => r.got < r.need)) || groups[0])?.id || (groups.length ? 'other' : '');
   for (const g of groups) {
-    const key = g.id || 'other', open = !!pq || tripScreen.openSec === key, name = g.id ? packSectionName(appData, g.id) : 'Other';
+    const key = g.id || 'other', open = pq ? searchFoldOpen(key, pq) : tripScreen.openSec === key, name = g.name;
     const left = g.rows.filter(r => r.got < r.need).length, label = `${open ? 'Close' : 'Open'} ${escapeHtml(name)}`;
     html += `<div class="pack-fold trip-section"><div class="pack-fold-head" aria-expanded="${open}">
       <button type="button" class="pack-fold-chevbtn" data-trip-fold="${key}" aria-expanded="${open}" aria-label="${label}" tabindex="-1"><span class="pack-fold-chevron">${icon('chevronRight')}</span></button>
@@ -137,14 +137,14 @@ function renderTrip(main) {
     html += '</div>';
   }
   void sections; main.innerHTML = html; main._tips = null;
-  dismissibleTip(main, main.querySelector('[data-longpress-tip]'), 'trip-longpress-2');   // a new id: shown again (her ask 2026-12-23 8:49 AM, she had closed it)
+  dismissibleTip(main, main.querySelector('[data-longpress-tip]'), 'trip-longpress-3');   // a new id: shown again, now that a hold on the name edits (S105)
   main.querySelector('.tip-restore')?.remove(); // a page has no corner for the (i) button (it covered the version number)
 }
-// Press and hold (holdMs()) on a trip row, then let go: pack all of it (all bags on an Everyone row); a full one empties. The tap that
+// Press and hold (holdMs()) on a trip row's box, then let go: pack all of it (all bags on an Everyone row); a full one empties. The tap that
 // ends the hold is swallowed, so it doesn't count one more. On letting go since S95: a scroll that starts with a rest packs nothing.
 let tripHold = null, tripHoldUntil = 0;
 document.addEventListener('pointerdown', e => {
-  const row = e.target.closest('#view .trip-row'); if (!row) return;
+  const row = e.target.closest('#view .trip-row'); if (!row || e.target.closest('.restock-name')) return;   // a hold on the name edits (js/hold.js, S105)
   const key = row.querySelector('[data-trip-tick]')?.dataset.tripTick; if (!key) return;
   endTripHold();
   const mine = tripHold = { row, key, x: e.clientX, y: e.clientY, held: false, timer: setTimeout(() => { mine.held = true; row.classList.add('hold-held'); navigator.vibrate?.(30); }, holdMs()) };
@@ -339,7 +339,7 @@ function renderTripOrganize(main, { event, start }) {
   // A search bar always at the top, like Meal Groups' (her ask 2026-12-22 11:39 PM): matches show with their cards open.
   html += ctx.ticks ? `<p class="field-hint org-pick-hint" role="status">${tripScreen.setOpen.size ? 'Pick items to edit. Tap the X at the top when you’re done.' : 'Open a section and pick items to edit. Tap the X at the top when you’re done.'}</p>` : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which items you want to see in your ${event.name} packing list.`)}</p>`;   // her words 2026-12-27; above the search box (her note 2026-12-23 9:44 AM)
   html += searchLine('trip-org-search', tripScreen.search, 'Search items');
-  const sq = packNameKey(tripScreen.search), hit = r => !sq || packNameKey(r.name).includes(sq), fRows = rows.filter(hit);
+  const sq = packNameKey(tripScreen.search), hit = r => packNameKey(r.name).includes(sq);
   html += `
     ${filt ? `<p class="field-hint org-filter-line">${(n => filterLineHtml(`Showing ${n === 1 ? '1 item' : `${n} items`}: ${orgFilterText()}.`, 'data-trip-action="org-filter-edit"', 'data-trip-action="org-clear"'))(orgFilterCount(event, start))}</p>` : ''}
     ${tripScreen.packNote ? `<p class="field-hint trip-master-note" role="status">${escapeHtml(tripScreen.packNote)}</p>` : ''}`;
@@ -348,11 +348,10 @@ function renderTripOrganize(main, { event, start }) {
   // Select all and Deselect all side by side by the part's title (her ask 2026-12-21 5:43 PM: Deselect off the bar, up by the select icon).
   const pickAll = (items, name) => { const ids = items.map(r => r.id), all = ids.length && ids.every(id => tripScreen.picked.has(id)), any = ids.some(id => tripScreen.picked.has(id)), j = escapeHtml(ids.join(' '));
     return ids.length ? `${all ? '' : `<button type="button" class="iconbtn tick-all" data-org-pickall="${j}" data-on="1" title="Select all" aria-label="${escapeHtml(`Select all ${name}`)}">${icon('selectAll')}</button>`}${any ? `<button type="button" class="iconbtn tick-all" data-org-pickall="${j}" data-on="" title="Deselect all" aria-label="${escapeHtml(`Deselect all ${name}`)}">${icon('deselectAll')}</button>` : ''}` : ''; };
-  for (const sec of secs) {
-    const items = by(fRows, sec), key = sec || 'other', name = sec ? packSectionName(appData, sec) : 'Other';
-    if (!items.length) continue;
-    const open = !!sq || tripScreen.setOpen.has(key), mine = items.filter(r => !r.only), only = items.filter(r => r.only), on = items.filter(r => r.entry).length;
-    const whole = !sq && !filt && !hiding && items.length > 1;   // the all switch is for the whole section, so only while all of it shows
+  const shown = searchSections(secs.map(sec => ({ sec, name: sec ? packSectionName(appData, sec) : 'Other', items: by(rows, sec) })).filter(s => s.items.length), sq, hit);
+  for (const { sec, name, items, named } of shown) {
+    const key = sec || 'other', open = sq ? searchFoldOpen(key, sq) : tripScreen.setOpen.has(key), mine = items.filter(r => !r.only), only = items.filter(r => r.only), on = items.filter(r => r.entry).length;
+    const whole = (!sq || named) && !filt && !hiding && items.length > 1;   // the all switch is for the whole section, so only while all of it shows
     html += `<section class="group-card org-card${open ? ' open' : ''}" data-org-card="${key}"><div class="group-header"><button type="button" class="group-title" data-trip-setfold="${key}" aria-expanded="${open}">
       <strong><span class="group-name">${escapeHtml(name)}</span><span class="group-count"> (${on} of ${items.length})</span></strong>${icon(open ? 'chevronUp' : 'chevronDown')}</button>${!open ? '' : ctx.ticks ? `<span class="org-head-picks">${pickAll(items, `in ${name}`)}</span>` : whole ? triSwitchHtml(key, on, items.length, name) : ''}</div>`;   // the all on / off switch sits in the heading, like Prep; the pencil is by the title
     if (open) {
@@ -365,14 +364,10 @@ function renderTripOrganize(main, { event, start }) {
     }
     html += '</section>';
   }
-  if (sq && !fRows.length && rows.length) html += '<p class="cal-none">No items match.</p>';
-  else if (!rows.length) html += `<p class="cal-none">${filt ? 'Nothing matches the filter.' : 'Your master list is empty. Add what you’ll take below.'}</p>`;
-  // Add an item: matching master items show as you type (one tap puts it on); Add makes a new one.
-  const q = packNameKey(tripScreen.addq), shownIds = new Set(rows.filter(r => r.entry).map(r => r.id));
-  const hits = q ? appData.packItems.filter(i => !shownIds.has(i.id) && packNameKey(i.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 6) : [];
-  html += `<div class="trip-add-line"><input type="text" class="field-input" data-trip-addq placeholder="Add an item" aria-label="Add an item" autocomplete="off" value="${escapeHtml(tripScreen.addq)}"><button type="button" class="week-nudge trip-add-btn" data-trip-action="add-typed">Add</button></div>
-    ${hits.length ? `<div class="trip-add-hits">${hits.map(i => `<button type="button" class="trip-add-hit" data-trip-suggest="${escapeHtml(i.id)}">${icon('plus')}<span>${escapeHtml(i.name)}</span><small>${escapeHtml(packSectionName(appData, order.has(i.sectionId) ? i.sectionId : null))}</small></button>`).join('')}</div>` : ''}
-    ${type ? `<button type="button" class="text-link org-type-link" data-trip-action="type-list">${escapeHtml(`What goes on ${kindTrip(type.name)}s`)} (${kindItemsFor(appData, type, 'both').filter(id => appData.packItems.some(i => i.id === id)).length})</button>` : ''}
+  if (sq && !shown.length && rows.length) html += '<p class="cal-none">No items match.</p>';
+  else if (!rows.length) html += `<p class="cal-none">${filt ? 'Nothing matches the filter.' : 'Your master list is empty. Tap + to add what you’ll take.'}</p>`;
+  // No Add an item line: the + in the corner adds (her X 2026-12-27 12:22 PM, S106).
+  html += `${type ? `<button type="button" class="text-link org-type-link" data-trip-action="type-list">${escapeHtml(`What goes on ${kindTrip(type.name)}s`)} (${kindItemsFor(appData, type, 'both').filter(id => appData.packItems.some(i => i.id === id)).length})</button>` : ''}
     <button type="button" class="text-link" data-master-list="packing">Master packing list for all trips (${appData.packItems.length})</button>`;
   // The bar while items are ticked, like All tasks' (#selectionBar): moves, Trip kinds, Edit, Delete, Deselect.
   const picked = [...tripScreen.picked], anyOn = picked.some(id => rows.some(r => r.id === id && r.entry)), anyOff = picked.some(id => rows.some(r => r.id === id && !r.entry)), anyMaster = picked.some(id => !id.startsWith('entry:'));
@@ -609,13 +604,11 @@ function handleTripsClick(event) {
   const nav = el('[data-trip-nav]'); if (nav) { openTripTab(nav.dataset.tripNav); return true; }
   const master = el('[data-master-list]'); if (master) { openMasterList(master.dataset.masterList); return true; }
   const bag = el('[data-trip-bag]'); if (bag) { tripScreen.bag = bag.dataset.tripBag; renderView(); return true; }
-  const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; tripScreen.openSec = tripScreen.openSec === k ? '' : k; renderView(); keepTopInView(document.querySelector(`#view [data-trip-fold="${CSS.escape(k)}"]`)?.closest('.pack-fold')); return true; }
+  const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; if (packNameKey(tripScreen.packSearch)) { toggleSearchFold(k); renderView(); return true; } tripScreen.openSec = tripScreen.openSec === k ? '' : k; renderView(); keepTopInView(document.querySelector(`#view [data-trip-fold="${CSS.escape(k)}"]`)?.closest('.pack-fold')); return true; }
   const rs = el('[data-trip-reset]'); if (rs) { resetTripRow(rs.dataset.tripReset); return true; }
   const un = el('[data-trip-units]'); if (un) { const id = un.dataset.tripUnits; if (!tripScreen.unitsOpen.delete(id)) tripScreen.unitsOpen.add(id); renderView(); return true; }
-  const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold, was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); tripScreen.orgMenu = ''; if (!was) { tripScreen.setOpen.add(k); } renderView(); keepTopInView(document.querySelector(`#view [data-org-card="${CSS.escape(k)}"]`)); return true; }
+  const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold; if (tripTab() === 'organize' && packNameKey(tripScreen.search)) { toggleSearchFold(k); renderView(); return true; } const was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); tripScreen.orgMenu = ''; if (!was) { tripScreen.setOpen.add(k); } renderView(); keepTopInView(document.querySelector(`#view [data-org-card="${CSS.escape(k)}"]`)); return true; }
   const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold, wasOpen = !tripScreen.beforeFolded.has(k); tripScreen.beforeFolded = new Set(PREP_GROUPS.map(x => x[0])); if (!wasOpen) tripScreen.beforeFolded.delete(k); renderView(); return true; }
-  const sug = el('[data-trip-suggest]'); if (sug && t) { const id = sug.dataset.tripSuggest, it = appData.packItems.find(i => i.id === id); tripScreen.addq = ''; tripScreen.packNote = '';
-    if (it && setOnTrip(t, [id], true)) { const k = (packSections(appData).some(x => x.id === it.sectionId) ? it.sectionId : null) || 'other'; tripScreen.setOpen = new Set([k]); renderView(); showUndoToast(`${it.name} added`); } return true; }
   const secAll = el('[data-trip-secall]');
   if (secAll && t && secAll.dataset.tripSecall.startsWith('prep:')) { prepGroupAll(t, secAll.dataset.tripSecall.slice(5)); return true; }
   if (secAll && t) { const key = secAll.dataset.tripSecall, mine = organizeRows(t.event, t.start).rows.filter(r => (r.sec || 'other') === key), ids = mine.map(r => r.id), isOn = id => !!mine.find(r => r.id === id).entry;
@@ -704,10 +697,6 @@ function handleTripsClick(event) {
         if (packChange(`Delete ${n} packing items`, t.event.id, t.start, (d, ev, list) => { list.items = list.items.filter(x => !only.includes(x.id)); if (list.off) list.off = list.off.filter(x => !only.includes(x.id)); d.packItems = d.packItems.filter(i => !set.has(i.id)); dropFromLivePackLists(d, set); d.tripTypes.forEach(k => { if (k.itemIds.some(id => set.has(id))) touch(Object.assign(k, { itemIds: k.itemIds.filter(id => !set.has(id)) })); }); })) { tripScreen.picked.clear(); renderView(); showUndoToast(`${n} items deleted`); } }
       else packBulkDelete(ids, () => { tripScreen.picked.clear(); renderView(); });
     } break;
-    case 'add-typed': if (t) { const box = document.querySelector('[data-trip-addq]'), name = (box?.value || '').trim(); if (!name) { box?.focus(); break; }
-      const it = findPackItemByName(appData, name); tripScreen.addq = '';
-      if (it) { if (setOnTrip(t, [it.id], true)) { renderView(); showUndoToast(`${it.name} added`); } }
-      else openPackAddDialog(t.event.id, t.start, name, renderView, null, tripOpenSection()); } break;
     case 'add-prep': if (t) tripAddPrep(t); break;
     case 'add-note': if (t) openPackNoteDialog(packList(t.event, t.start)?.typeId, null, t.event.id, t.start, renderView); break;
     default: return false;
@@ -747,10 +736,5 @@ function handleTripsInput(event) {
   if (s) { const which = s.dataset.actionInput; tripScreen[which === 'trip-pack-search' ? 'packSearch' : 'search'] = s.value; const pos = s.selectionStart; renderView();
     if (event.isTrusted) { const again = document.querySelector(`[data-action-input=${which}]`); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} } }   // the big X blurs instead
     return true; }
-  const box = event.target.closest('[data-trip-addq]'); if (!box) return false;
-  tripScreen.addq = box.value; const pos = box.selectionStart; renderView();
-  const again = document.querySelector('[data-trip-addq]'); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} }
-  return true;
+  return false;
 }
-// Enter in Add an item adds it, like the Add button.
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('#view [data-trip-addq]')) { e.preventDefault(); document.querySelector('#view [data-trip-action=add-typed]')?.click(); } });
