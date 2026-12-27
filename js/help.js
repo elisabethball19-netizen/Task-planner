@@ -73,7 +73,7 @@ const HELP_PAGES = [
       ['pause', 'Pause', 'Keep them, but stop planning them.'],
       ['trash', 'Delete', 'Delete them all.']]],
     ['To-do lists', 'Lists you can use again and again, like one for a helper.'],
-    ['When a task gets planned', 'When you edit a repeating task, choose one. Roughly: the app picks a good day. Set days: the same weekdays every week. Exact date: it starts on a date you pick and repeats from there.'],
+    ['When a task gets planned', 'When you edit a repeating task, choose one. Roughly: the app picks a good day. Set days: the same weekdays every week. Exact date: it starts on a date you pick and repeats from there. Every month can mean the same date, like the 1st, or the same weekday, like the first Friday.'],
     ['More options', 'When you edit a task, open More options to add notes, who does it, steps, tags, the months you need it or a linked task.']
   ] },
   { id: 'restock', label: 'Restock', intro: 'This page keeps track of household supplies and what to buy.', items: [

@@ -545,6 +545,8 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 /* Schedule (D15): three one-tap buttons and the sentence that says what will happen */
 .sched-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .sched-choices .week-nudge{min-height:40px;padding:4px 4px;white-space:nowrap;font-size:calc(15px * var(--text-factor,1))}
+.month-day-choices{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.month-day-choices .week-nudge{min-height:40px;padding:4px 2px}
 .sched-summary{margin:2px 0 0;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#3a424b}
 [data-turn-days][hidden]{display:none}
 [data-turn-days]{display:flex;flex-direction:column;gap:5px}

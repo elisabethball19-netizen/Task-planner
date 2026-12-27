@@ -371,6 +371,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">When <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
         <div class="field" data-weekly-only data-sched="interval" data-date-field><span class="field-label">Date</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="Date"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
+        <div class="field" data-weekly-only data-sched="interval" data-month-day-field><span class="field-label">Which day?</span><div class="quick-choices month-day-choices" role="group" aria-label="Which day?" data-month-days></div></div>
         <div class="field" data-once-only><span class="field-label">When</span><div class="field-row">
           <button type="button" class="field-input field-picker" data-field="due" data-value="${oneTimeDate(appData, draft) || ''}"><span class="field-picker-text"></span>${icon('week')}</button>
           <button type="button" class="iconbtn when-clear" data-due-clear title="No date" aria-label="No date">${icon('close')}</button></div></div>
@@ -389,12 +390,24 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
       const mode = () => body.querySelector('[data-sched-mode][aria-pressed=true]')?.dataset.schedMode || 'turn';
+      let onWeekday = draft.onWeekday;   // kept as picked while the date changes; each date shows the choices it has
+      // In months or years: the same date or the same weekday, named from the picked date ('The 1st', 'First Friday').
+      const showMonthDays = () => {
+        const unit = body.querySelector('[data-field=unit]').dataset.value, start = body.querySelector('[data-field=start]').dataset.value;
+        const shown = mode() === 'interval' && ['month', 'year'].includes(unit); body.querySelector('[data-month-day-field]').hidden = !shown; if (!shown) return;
+        const on = onWeekdayOf({ onWeekday, unit, startDate: start }) || '';
+        const choices = [['', unit === 'year' ? `${MONTHS[Number(start.slice(5, 7)) - 1]} ${Number(start.slice(8, 10))}` : `The ${ordinal(Number(start.slice(8, 10)))}`], ...weekdayChoices(start).map(k => [k, capitalize(onWeekdayText(start, k))])];
+        body.querySelector('[data-month-days]').innerHTML = choices.map(([k, text]) => `<button type="button" class="week-nudge" data-month-day="${k}" aria-pressed="${on === k}">${text}</button>`).join('');
+      };
       // The sentence above the fields: 'Roughly every 6 months, any day', 'Every Tue and Thu', 'Every 6 months, starting Jan 1'.
       const summary = () => {
         const every = Number(body.querySelector('[data-field=every]').value) || 1, unit = body.querySelector('[data-field=unit]').dataset.value;
         const often = rhythmText({ every, unit }), list = d => d.length === 7 ? 'any day' : daysText({ days: d }).replace(/, ([^,]*)$/, ' and $1');
         if (mode() === 'days') { const d = circles('set-day'); return !d.length ? 'Pick at least one day.' : d.length === 7 ? 'Every day' : `Every ${list(d)}`; }
-        if (mode() === 'interval') return `${often}, starting ${friendlyDate(body.querySelector('[data-field=start]').dataset.value)}`; // her wording 2026-12-19
+        if (mode() === 'interval') { // her wording 2026-12-19; which day of the month since 2026-12-27
+          const start = body.querySelector('[data-field=start]').dataset.value;
+          return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, onWeekdayOf({ onWeekday, unit, startDate: start })) : ''}, starting ${friendlyDate(start)}`;
+        }
         const d = circles('turn-day');
         return `Roughly ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. The app picks a light day near when it's due.`;
       };
@@ -431,6 +444,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           body.querySelector('[data-often-label]').textContent = mode() === 'interval' ? 'Repeat' : 'How often';
           if (mode() === 'interval' && dateField.nextElementSibling !== often) dateField.after(often);
           if (mode() !== 'interval' && often.nextElementSibling !== body.querySelector('[data-sched="turn"]')) body.querySelector('[data-sched="turn"]').before(often);
+          showMonthDays();
           body.querySelector('[data-sched-summary]').textContent = summary();
           // O9: links are for Roughly tasks. Shown like Meal Rotation's To-dos (her ask 2026-12-19): a + by the heading,
           // one line per link in the sentence's words ('A few days after Clean the microwave', her note 2026-12-19); a tap opens it in its own small window.
@@ -474,6 +488,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.addEventListener('click', event => {
         const sched = event.target.closest('[data-sched-mode]');
         if (sched) { body.querySelectorAll('[data-sched-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === sched))); refresh(); return; }
+        const monthDay = event.target.closest('[data-month-day]');
+        if (monthDay) { onWeekday = monthDay.dataset.monthDay || undefined; refresh(); body.querySelector(`[data-month-day="${monthDay.dataset.monthDay}"]`).focus({ preventScroll: true }); return; }
         const dayChip = event.target.closest('[data-turn-day],[data-set-day]');
         if (dayChip) { dayChip.setAttribute('aria-pressed', String(dayChip.getAttribute('aria-pressed') !== 'true')); refresh(); return; }
         const chip = event.target.closest('.month-chip');
@@ -535,7 +551,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           if (linkDraft && findTask(linkDraft.taskId)) draft.link = { ...linkDraft };
         }
         if (weeklyGroup) {
-          delete draft.days; delete draft.startDate; delete draft.until; delete draft.evenAway; draft.pinnedDay = null;
+          delete draft.days; delete draft.startDate; delete draft.until; delete draft.evenAway; delete draft.onWeekday; draft.pinnedDay = null;
           if (m0 === 'turn') {
             const w = circles('turn-day'); if (!w.length) throw Error('Pick at least one day.');
             draft.kind = 'turn'; if (w.length < 7) draft.days = w;
@@ -546,7 +562,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             else { draft.kind = 'pinned'; draft.days = w; draft.pinnedDay = w[0]; draft.every = 1; draft.unit = 'week'; }
           } else { draft.kind = 'interval'; draft.startDate = body.querySelector('[data-field=start]').dataset.value;
             const until = body.querySelector('[data-field=until]').dataset.value; if (until) draft.until = until;
-            if (body.querySelector('[data-field=even-away]').checked) draft.evenAway = true; }
+            if (body.querySelector('[data-field=even-away]').checked) draft.evenAway = true;
+            const on = onWeekdayOf({ ...draft, onWeekday }); if (on) draft.onWeekday = on; }
         }
         if (!m.length && weeklyGroup) { body.querySelector('[data-more]').open = true; throw Error('Pick at least one month.'); }
         draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));

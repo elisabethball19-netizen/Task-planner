@@ -492,7 +492,7 @@ function setOneTimeDate(d, task, date, today) {
 // What decides a Set days or Exact date task's days ('' for any other task): when it changes, its days this week are placed anew.
 function setDatesKey(t) {
   if (!isRepeating(t)) return '';
-  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, t.until, !!t.evenAway, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), t.months.join()].join('|') : '';
+  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, onWeekdayOf(t), t.until, !!t.evenAway, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), t.months.join()].join('|') : '';
 }
 /* A new or changed Set days or Exact date task shows in this week right away (inside a commitChange draft; Set days since
    2026-12-25); one waiting from an earlier date stays. A task strictly linked to it goes along to the new day. */
