@@ -1,5 +1,5 @@
 /* Logic checks for O9 linked tasks: strict links (mop the same day as sweep, fold 1 day after wash, starter 1 day before
-   bread, across weeks) and Roughly links (towels on laundry day): planning, waiting, moving and skipping together, the task editor, Undo. Fixed clock (Mon 2026-12-14).
+   bread, across weeks) and Roughly links (towels before or on laundry day, S138): planning, waiting, moving and skipping together, the task editor, Undo. Fixed clock (Mon 2026-12-14).
    Run from the repo root: node tests/link_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -54,11 +54,25 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       const sun = { ...data, tasks: [{ ...wash, days: [6], pinnedDay: 6 }, fold] };
       out.foldMon = makeWeekPlan(sun, '2026-12-14').entries.map(e => `${nm(data, e)}@${e.day}`).join(',');
       out.old = JSON.stringify(normalizeData({ ...emptyData(), tasks: [{ ...mop, link: { taskId: 'x', mode: 'needs', next: true } }, { ...towels, link: { taskId: 'y', mode: 'with', next: false } }] }).tasks.map(t => t.link));
-      out.text = [linkText({ days: 0 }, 'Sweep'), linkText({ days: 1 }, 'Wash'), linkText({ days: 2, before: true }, 'Bread'), linkText({ days: 0, roughly: true }, 'Wash'), linkText({ days: 3, roughly: true, before: true }, 'Bread')].join('|');
+      out.text = [linkText({ days: 0 }, 'Sweep'), linkText({ days: 1 }, 'Wash'), linkText({ days: 2, before: true }, 'Bread'), linkText({ days: 0, roughly: true }, 'Wash'), linkText({ days: 0, roughly: true, before: true }, 'Wash'), linkText({ days: 3, roughly: true, before: true }, 'Bread')].join('|');
       // Roughly: within a day or two of the linked day, on the lightest one, never on the wrong side of the main task.
       const heavy = T('Heavy', { kind: 'pinned', days: [1], pinnedDay: 1, minutes: 90, lastDone: '2026-12-01' });
       const dr = { ...emptyData(), groups: [g], tasks: [wash, heavy, { ...towels, lastDone: '2026-12-01' }] };
       out.near = makeWeekPlan(dr, '2026-12-14').entries.filter(e => nm(dr, e) === 'Towels').map(e => e.day).join();
+      const bad = [];
+      for (const before of [true, false]) for (let lead = 0; lead < 7; lead++) for (let busy = 0; busy < 7; busy++) {
+        const w = { ...wash, days: [lead], pinnedDay: lead }, h = { ...heavy, days: [0, 1, 2, 3, 4, 5, 6].filter(x => x !== busy) };
+        const d = { ...emptyData(), groups: [g], tasks: [w, h, { ...towels, lastDone: '2026-12-01', link: { taskId: wash.id, roughly: true, days: 0, before } }] };
+        for (const e of makeWeekPlan(d, '2026-12-14').entries.filter(e => nm(d, e) === 'Towels')) {
+          // Wash repeats weekly, so last week's and next week's wash count too.
+          if (![lead - 7, lead, lead + 7].some(l => before ? e.day <= l && e.day >= l - 2 : e.day >= l && e.day <= l + 2)) bad.push(`${before}/${lead}/${busy}:${e.day}`); }
+      }
+      out.sides = bad.join();
+      const same = before => { const d = { ...emptyData(), groups: [g], tasks: [{ ...wash, days: [1], pinnedDay: 1 }, { ...towels, days: [1], lastDone: '2026-12-01', link: { taskId: wash.id, roughly: true, days: 0, before } }] };
+        return makeWeekPlan(d, '2026-12-14').entries.filter(e => e.day === 1).map(e => nm(d, e)).join(); };
+      out.first = same(true); out.second = same(false);
+      out.nextDoor = [5, 6].filter(x => { const d = { ...emptyData(), groups: [g], tasks: [{ ...wash, kind: 'interval', every: 3, unit: 'week', startDate: '2026-12-21' }, { ...towels, days: [x], lastDone: '2026-12-01', link: { taskId: wash.id, roughly: true, days: 0, before: true } }] };
+        return makeWeekPlan(d, '2026-12-14').entries.some(e => nm(d, e) === 'Towels' && e.day === x); }).join();
       const loose = T('Loose', { lastDone: '2026-12-01', link: { taskId: bread.id, roughly: true, days: 2, before: true } });
       const dl = { ...emptyData(), groups: [g], tasks: [{ ...bread, days: [4], pinnedDay: 4 }, loose] };
       out.loose = makeWeekPlan(dl, '2026-12-14').entries.filter(e => nm(dl, e) === 'Loose').map(e => e.day).join();
@@ -68,8 +82,11 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.starterThu === 'Bread@4,Starter@3>', `1 day before a Thursday main task lands on Wednesday (${r.starterThu})`);
     ok(r.foldMon === 'Wash@6,Fold@0', `an after-link crosses into the next week: fold on Monday for last Sunday's wash (${r.foldMon})`);
     ok(r.old === '[{"taskId":"x","roughly":false,"days":1,"before":false},{"taskId":"y","roughly":true,"days":0,"before":false}]', `v46 links carry over (${r.old})`);
-    ok(r.text === 'the same day as Sweep|the day after Wash|2 days before Bread|within a day or two of Wash|a few days before Bread', `link wording (${r.text})`);
-    ok(['0', '2', '3'].includes(r.near), `Roughly 'within a day or two' of Tuesday wash goes on a lighter day near it, not the busy Tuesday (${r.near})`);
+    ok(r.text === 'the same day as Sweep|the day after Wash|2 days before Bread|the same day as Wash or up to 2 days after|the same day as Wash or up to 2 days before|about 3 days before Bread', `link wording (${r.text})`);
+    ok(['2', '3'].includes(r.near), `Roughly 0 days after Tuesday wash goes on a lighter day in the two after it (${r.near})`);
+    ok(r.sides === '', `S138: whatever else fills the week, 0 days before is never after the main task and 0 days after never before it, at most 2 days off (${r.sides})`);
+    ok(r.first === 'Towels,Wash' && r.second === 'Wash,Towels', `S138: on the same day a before task is listed above its main task, an after task below (${r.first} / ${r.second})`);
+    ok(r.nextDoor === '5,6', `S138: 0 days before next Monday's wash lands on this Saturday or Sunday (${r.nextDoor})`);
     ok(['0', '1', '2', '3'].includes(r.loose) && r.loose !== '4', `Roughly 'a few days before' Friday bread lands before it, within two days of Wednesday (${r.loose})`);
     ok(r.plan === 'Sweep@2,Mop@2>Sweep,Wash@1,Fold@2>Wash,Towels@3,Lone@0', `strict links go with their main task (same day / next day), a Roughly link goes within a day or two of it, a broken link plans on its own (${r.plan})`);
     ok(r.wed === 'Sweep,Mop,Fold', `on the day card a linked task sits right after its main task (${r.wed})`);
@@ -107,13 +124,14 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[data-field=link-days]').fill('3');
     ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled 3 days before ${lead}` && (await top().locator('[data-link-word]').textContent()) === 'days', `${T}: 3 days before`);
     await top().locator('[data-field=link-roughly]').check();
-    ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled a few days before ${lead}`, `${T}: Roughly with days: a few days before`);
+    ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled about 3 days before ${lead}`, `${T}: Roughly with days: about 3 days before`);
     await top().locator('[data-field=link-days]').fill('0');
-    ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled within a day or two of ${lead}`, `${T}: Roughly with 0: within a day or two`);
+    ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead} or up to 2 days before`, `${T}: Roughly with 0 days before says so`);
+    if (T === 'index') { await top().locator('.form-dialog-error').evaluate(e => { e.textContent = ''; }); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/link-before-360.png` }); }
     await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(80);
-    ok(JSON.stringify(await linkLine()) === JSON.stringify([`Within a day or two of ${lead}`]) && !(await top().locator('[data-action=add-link]').isVisible()), `${T}: the link shows as one line like a to-do, the + hides (${await linkLine()})`);
+    ok(JSON.stringify(await linkLine()) === JSON.stringify([`The same day as ${lead} or up to 2 days before`]) && !(await top().locator('[data-action=add-link]').isVisible()), `${T}: the link shows as one line like a to-do, the + hides (${await linkLine()})`);
     await top().locator('[data-links] .prep-line').click();
-    ok(await top().locator('.form-dialog-title').textContent() === 'Edit link' && await top().locator('[data-field=link-roughly]').isChecked(), `${T}: tapping the line opens Edit link with its values`);
+    ok(await top().locator('.form-dialog-title').textContent() === 'Edit link' && await top().locator('[data-field=link-roughly]').isChecked() && await top().locator('[data-link-before="1"]').getAttribute('aria-pressed') === 'true', `${T}: tapping the line opens Edit link with its values`);
     await top().locator('[aria-label="Remove link"]').click(); await p.waitForTimeout(80);
     ok(await top().locator('[data-action=add-link]').isVisible() && !(await linkLine()).length, `${T}: Remove link takes it off, back to the +`);
     await top().locator('[data-action=add-link]').click(); await top().locator('[data-field=link]').click(); await top().locator('.choice-option', { hasText: lead }).first().click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);

@@ -459,7 +459,7 @@ body[data-text-size=extra] .library-tab,body[data-text-size=large] .library-tab{
 body.has-selection #bottomNav{display:none}
 body.has-selection #view{padding-bottom:96px}
 body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
-/* Picking bars (All tasks, both Master lists, Master packing list): the size of Meal Rotation's #recipeBulkToolbar, at the very bottom (her pictures 2026-12-27 4:33 PM, S138) */
+/* Picking bars (All tasks, both Master lists, Master packing list): the size of Meal Rotation's #recipeBulkToolbar, at the very bottom (her pictures 2026-12-27 4:33 PM, S140) */
 .sel-action{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:min(54px,15vw);min-height:44px;padding:4px clamp(3px,calc(10.4vw / var(--text-factor,1) - 25px),12px);border:0;border-radius:14px;background:transparent;color:#444;font-size:calc(12.5px * var(--text-factor,1));line-height:1.2}
 .sel-action:active{background:#e3efe7}
 .sel-action svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -749,7 +749,7 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 body.trip-pop-open{overflow:hidden}
 body.trip-pop-open .quick-add-fab,body.trip-pop-open.has-timer .quick-add-fab{z-index:12910;right:max(24px,calc((100vw - 600px)/2 + 14px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 body.trip-pop-open .type-bar,body.trip-pop-open.has-timer .type-bar{z-index:12910;left:max(20px,calc((100vw - 600px)/2 + 10px));bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:calc(min(100vw,620px) - 98px)}
-/* While picking, the X row steps aside and the bar sits there; Done, or Back, ends picking (S138) */
+/* While picking, the X row steps aside and the bar sits there; Done, or Back, ends picking (S140) */
 :is(.trip-pop,.form-dialog-panel):has(.pick-toggle.on) .form-dialog-actions{display:none}
 .form-dialog-panel:has(>.pick-toggle.on){padding-bottom:8px}
 body.trip-pop-open .trip-sel-bar{bottom:calc(22px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 44px)}
@@ -812,7 +812,8 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .group-pick-kind svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .group-pick-kind[aria-expanded=true] svg{transform:rotate(180deg)}
 .group-pick-list:last-child .group-pick-row:last-child{border-bottom:0}
-.group-pick-row{display:flex;align-items:center;width:100%;min-height:44px;padding:9px 4px;margin:0;border:0;border-bottom:1px solid #eee;background:none;color:inherit;font-size:calc(14px * var(--text-factor,1));text-align:left;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere}
+.group-pick-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:9px 4px;margin:0;border:0;border-bottom:1px solid #eee;background:none;color:inherit;font-size:calc(14px * var(--text-factor,1));text-align:left;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere}
+.group-pick-note{flex:none;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
 /* Trip kind as a dropdown with Edit <kind> under it (her ask 2026-12-21 11:50 AM) */
 /* Plan ahead: a trip row's suitcase opens its packing pages (her design 2026-12-21 3:15 PM) */
 .cal-event-wrap{display:flex;align-items:center;gap:4px;border-bottom:1px solid #eef1f4}

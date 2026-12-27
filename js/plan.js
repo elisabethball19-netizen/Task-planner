@@ -215,10 +215,32 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     for (const day of days) chosen.push({ c, day });
     left -= c.minutes * days.length;
   }
+  /* Plan together (her ask 2026-12-27: 'schedule all upstairs tasks together, where possible'). Tasks sharing a tag with that
+     switch on go on one day: the day most of them can be on, counting ones already on a day (set days, dates, kept lines),
+     then the lightest. Busy days only when no other day works. Those that can't be there gather on a next day the same
+     way, and one left alone is spread like any other task. It never changes which tasks are due. */
+  const fixedMates = [...keep.filter(e => !e.skipped && !e.done && e.day >= startDay).map(e => ({ task: entryTask(data, e), day: e.day })),
+    ...data.tasks.filter(t => !t.paused && t.dueDate && !isRepeating(t) && !taskLastDone(t) && !keep.some(e => e.taskId === t.id)).map(t => ({ task: t, day: daysBetween(weekStart, t.dueDate) }))].filter(m => m.task);
+  const bunchKey = new Map(data.tasks.map(t => [t.id, togetherKey(data, t)]));
+  const matesOn = (key, day) => !key ? 0 : fixedMates.filter(m => m.day === day && bunchKey.get(m.task.id) === key).length + chosen.filter(x => x.day === day && bunchKey.get(x.c.task.id) === key).length;
+  const calm = d => dayKindOn(data, dateAt(d)) !== 'busy' && !busyMinutesOn(data, dateAt(d));
   // Spread the rest so the lighter days fill first: biggest first, each on the lightest day (earliest on a tie).
   const floating = chosen.filter(x => x.day === null).sort((a, b) => mustDo(b.c.task) - mustDo(a.c.task) || b.c.minutes - a.c.minutes), helperLoad = Array(7).fill(0), freeOn = Array(7).fill(0);
   chosen.filter(x => x.day !== null && !FIXED_KINDS.includes(x.c.task.kind)).forEach(x => { load[x.day] += x.c.minutes; });
+  const bunches = new Map(); for (const x of floating) { const k = bunchKey.get(x.c.task.id); if (k) bunches.set(k, [...(bunches.get(k) || []), x]); }
+  const size = list => list.reduce((n, x) => n + x.c.own, 0);
+  for (const [key, list] of [...bunches].sort((a, b) => size(b[1]) - size(a[1]))) {
+    let rest = list;
+    while (rest.length) {
+      const options = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= startDay).map(d => ({ d, go: rest.filter(x => fits(x.c.task, d)) })).filter(o => o.go.length)
+        .map(o => ({ ...o, n: o.go.length + matesOn(key, o.d) })).filter(o => o.n > 1).sort((a, b) => b.n - a.n || score(a.d) - score(b.d) || a.d - b.d);
+      const best = options.find(o => calm(o.d)) || options[0]; if (!best) break;
+      for (const x of best.go) { x.day = best.d; load[best.d] += x.c.minutes; if (x.c.helper) helperLoad[best.d] += x.c.own; else if (!x.c.minutes) freeOn[best.d]++; }
+      rest = rest.filter(x => !best.go.includes(x));
+    }
+  }
   for (const x of floating) {
+    if (x.day !== null) continue;
     let best = -1; // 0-minute tasks never fill a day, so they take turns on the days instead of all landing on the lightest one.
     const full = d => x.c.helper ? helperLoad[d] : x.c.minutes ? score(d) : (load[d] >= 1e9 ? 1e9 : 0) + freeOn[d];
     if (mustDo(x.c.task)) best = daysFor(x.c.task, startDay).reduce((a, d) => a < 0 || full(d) < full(a) ? d : a, -1);
@@ -247,7 +269,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   const waiting = [...linked], order = [];
   while (waiting.length) { const at = waiting.findIndex(c => !waiting.some(o => o.task.id === linkLeader(data, c.task).id)); order.push(...waiting.splice(Math.max(0, at), 1)); }
   for (const c of order) {
-    const link = c.task.link, r = rhythmDays(c.task), shift = (link.before ? -1 : 1) * Math.max(0, link.days || 0);
+    const key = bunchKey.get(c.task.id), link = c.task.link, r = rhythmDays(c.task), shift = (link.before ? -1 : 1) * Math.max(0, link.days || 0);
     const leader = data.tasks.find(t => t.id === link.taskId);
     let targets = leaderDays(link.taskId).map(d => ({ day: d + shift, lead: d })).filter(t => placeable(t.day, c.task));
     // Next door: a fixed main task in the week before (after-links) or after (before-links).
@@ -261,20 +283,23 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
       if (targets.length) { const t = pickedDay(targets[0], shift, c.task); chosen.push({ c, day: t.day, after: t.lead === null ? null : { taskId: link.taskId, day: t.lead } }); left -= c.minutes; load[t.day] += c.minutes; continue; }
     }
     // Roughly (her wording 2026-12-19): within a day or two of the linked day, on the lightest of those days, never on
-    // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it).
+    // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it; with 0 days the main
+    // task's own day counts too, S138, her note 2026-12-27).
+    const rightSide = (d, lead) => link.before ? (shift ? d < lead : d <= lead) : (shift ? d > lead : d >= lead);
     if (c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) {
       const near = [];
       for (const t of targetsAll(leaderDays(link.taskId), shift, leader, weekStart)) for (let d = t.day - 2; d <= t.day + 2; d++) {
-        if (!placeable(d, c.task) || !fits(c.task, d) || (t.lead !== null && (shift < 0 ? d >= t.lead : shift > 0 ? d <= t.lead : false))) continue;
+        if (!placeable(d, c.task) || !fits(c.task, d) || !rightSide(d, t.lead === null ? t.day - shift : t.lead)) continue;
         near.push({ d, gap: Math.abs(d - t.day), lead: t.lead });
       }
       if (near.length) {
-        const best = near.sort((a, b) => score(a.d) - score(b.d) || a.gap - b.gap || a.d - b.d)[0];
+        const best = near.sort((a, b) => (matesOn(key, b.d) > 0) - (matesOn(key, a.d) > 0) || score(a.d) - score(b.d) || a.gap - b.gap || a.d - b.d)[0];
         chosen.push({ c, day: best.d, after: best.lead === null ? null : { taskId: link.taskId, day: best.lead, soft: true } }); left -= c.minutes; load[best.d] += c.minutes; continue;
       }
     }
     if (c.rank < RANK_FLOOR || (!mustDo(c.task) && c.minutes && c.minutes > left)) continue;
-    const best = daysFor(c.task, startDay).reduce((a, d) => a < 0 || score(d) < score(a) ? d : a, -1);
+    const withMates = d => calm(d) && matesOn(key, d) > 0;
+    const best = daysFor(c.task, startDay).reduce((a, d) => a < 0 || withMates(d) > withMates(a) || (withMates(d) === withMates(a) && score(d) < score(a)) ? d : a, -1);
     if (best < 0) continue;
     chosen.push({ c, day: best }); left -= c.minutes; load[best] += c.minutes;
   }
@@ -285,7 +310,13 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const day = daysBetween(weekStart, t.dueDate);
     if (day >= startDay && day <= 6) chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: true });
   }
-  const made = chosen.filter(x => x.day !== -1).map(x => ({ x, e: newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: !!x.oneTime }) }));
+  // Tasks planned together also sit together on the day's card.
+  const inOrder = [];
+  for (const x of chosen) {
+    const k = bunchKey.get(x.c.task.id), at = k ? inOrder.map(o => o.day === x.day && bunchKey.get(o.c.task.id) === k).lastIndexOf(true) : -1;
+    if (at >= 0) inOrder.splice(at + 1, 0, x); else inOrder.push(x);
+  }
+  const made = inOrder.filter(x => x.day !== -1).map(x => ({ x, e: newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: !!x.oneTime }) }));
   // A linked task sits just after its main task in the list (so it shows right below it on the day card); a
   // 'needs' one remembers which entry it follows, so moving or skipping that entry carries it along.
   const isLinked = m => m.x.after !== undefined;
@@ -293,6 +324,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   for (const { x, e } of made.filter(isLinked)) {
     const lead = x.after && [...out, ...keep].find(o => o.taskId === x.after.taskId && o.day === x.after.day && !o.skipped);
     if (lead && !x.after.soft) e.linkedTo = lead.id;
+    // A Roughly 'before' task goes above its main task, so on the same day it still comes first (S138).
+    const first = lead && x.after.soft && x.c.task.link.before ? out.findIndex(o => o.taskId === lead.taskId && o.day === lead.day) : -1;
+    if (first >= 0) { out.splice(first, 0, e); continue; }
     const at = lead ? out.lastIndexOf(out.filter(o => o.taskId === lead.taskId && o.day === lead.day).pop()) : -1;
     if (at >= 0) { let i = at + 1; while (out[i]?.linkedTo === lead.id || (out[i] && out[i].day === lead.day && linkLeaderId(data, out[i]) === lead.taskId)) i++; out.splice(i, 0, e); } else out.push(e);
   }

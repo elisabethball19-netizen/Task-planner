@@ -263,6 +263,7 @@ function dismissibleTip(host, el, id) {
      window's check / X row gives way to a slim bar just above the keyboard with a small check and X that press the real
      ones (her ask 2026-12-20). The trash waits until the keyboard closes, as in Meal Rotation. */
   const BAR = 40;
+  const checkOnlyCloses = overlay => !!overlay.querySelector('[data-bar-check=keyboard]');
   const bar = document.createElement('div'); bar.className = 'keyboard-bar'; bar.hidden = true;
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Save or cancel');
   for (const [act, label, path] of [['save', 'Save', 'M5 12l4 4L19 6'], ['cancel', 'Cancel', 'M18 6 6 18M6 6l12 12']]) {
@@ -272,6 +273,8 @@ function dismissibleTip(host, el, id) {
     b.onclick = () => {
       const real = bar._overlay?.querySelector(`.form-dialog-actions [data-dialog-act=${act}]`); if (!real) return;
       if (bar._overlay.contains(document.activeElement)) document.activeElement.blur();
+      // S139 (her ask 2026-12-27): in Edit task this check only puts the keyboard away; the window's own check saves.
+      if (act === 'save' && checkOnlyCloses(bar._overlay)) return;
       real.click();
     };
     bar.append(b);
@@ -295,7 +298,7 @@ function dismissibleTip(host, el, id) {
     const barFor = keyboard && top && !top.classList.contains('bottom-sheet') && top.querySelector('.form-dialog-actions [data-dialog-act]') && !fitsWhole(top) ? top : null;
     if (!bar.isConnected) document.body.append(bar);
     bar._overlay = barFor; bar.hidden = !barFor;
-    if (barFor) { bar.style.top = (vv.offsetTop + vv.height - BAR) + 'px'; bar.querySelector('[data-bar-act=save]').hidden = !barFor.querySelector('[data-dialog-act=save]'); }
+    if (barFor) { bar.style.top = (vv.offsetTop + vv.height - BAR) + 'px'; const check = bar.querySelector('[data-bar-act=save]'); check.hidden = !barFor.querySelector('[data-dialog-act=save]'); check.setAttribute('aria-label', checkOnlyCloses(barFor) ? 'Close keyboard' : 'Save'); }
     overlays.forEach(overlay => {
       const panel = overlay.querySelector('.form-dialog-panel'), withBar = overlay === barFor;
       overlay.classList.toggle('keyboard-bar-on', withBar);

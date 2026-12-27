@@ -21,11 +21,13 @@
      link (O9, her design 2026-12-19; missing = none): { taskId, roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
        1 day after wash, feed starter 1 day before bread); it waits for it. roughly true = keeps its own rhythm, but goes
-       on the linked day when both are in the week, a couple of days early if need be (towels with laundry). changedAt }
+       near the linked day when both are in the week, never on the wrong side of the main task: 0 days before = the same
+       day or up to 2 days before (towels, then laundry), 0 days after = the reverse (S138). changedAt }
    tags (her ask 2026-12-22: groups became tags, for filtering and search only, never shown on rows): [ids in data.groups],
    repeats (false = a one-time task: no rhythm, days or months; was the group's weekly switch),
    groupId (the group it was in before tags: kept, unused, so older versions and backups still read it).
-   Tag shape (stored in data.groups, the old group list): { id, name, weekly (old group switch, unused since tags), changedAt }
+   Tag shape (stored in data.groups, the old group list): { id, name, weekly (old group switch, unused since tags),
+     together (true = its tasks are planned on the same day where possible; missing = off), changedAt }
    A task with parts takes its last-done from its parts. Its minutes are the sum of its parts when every
    part has minutes; otherwise task.minutes is the whole task and untimed parts share what is left evenly. */
 const UNITS = ['day', 'week', 'month', 'year'];
@@ -78,6 +80,9 @@ function taskTags(data, task) { return (task.tags || []).map(id => data.groups.f
 function showsWho(data) { return data.settings?.showWho !== false; }
 function taskHelper(data, task) { const p = showsWho(data) && task?.who && (data.people || []).find(x => x.id === task.who); return p && !p.me ? p : null; }
 function helperName(data, task) { return taskHelper(data, task)?.name || ''; }
+// Which bunch a task is planned with (its first tag with Plan together on), kept apart per person: someone else doing a
+// task upstairs saves her no trip. null = planned by itself.
+function togetherKey(data, task) { const tag = taskTags(data, task).find(g => g.together); return tag ? `${tag.id}:${taskHelper(data, task)?.id || ''}` : null; }
 function tagKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
 // Tag names to ids, making a tag for each new name (inside a commitChange draft).
 function tagIdsFor(draft, names) {
@@ -107,10 +112,10 @@ function linksBackTo(data, task, id) {
   return false;
 }
 // Her wording (2026-12-19): 'the same day as Sweep floors', 'the day after Wash laundry', '3 days before Make bread';
-// Roughly: 'within a day or two of Wash laundry', 'a few days before Make bread' (O9).
+// Roughly (clearer since S138): 'the same day as Wash laundry or up to 2 days before', 'about 3 days before Make bread'.
 function linkText(link, leaderName) {
   const n = Math.max(0, link.days || 0), side = link.before ? 'before' : 'after';
-  if (link.roughly) return n ? `a few days ${side} ${leaderName}` : `within a day or two of ${leaderName}`;
+  if (link.roughly) return n ? `about ${n === 1 ? '1 day' : `${n} days`} ${side} ${leaderName}` : `the same day as ${leaderName} or up to 2 days ${side}`;
   return !n ? `the same day as ${leaderName}` : n === 1 ? `the day ${side} ${leaderName}` : `${n} days ${side} ${leaderName}`;
 }
 // Throws a plain-language Error when a task cannot be saved.
