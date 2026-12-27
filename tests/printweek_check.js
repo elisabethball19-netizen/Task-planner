@@ -30,6 +30,8 @@ const handoff = { app: 'meal-rotation', version: 1, writtenAt: '2026-12-16T15:00
     await p.getByText('Add starter tasks').click(); await p.evaluate(() => { showView('week'); document.querySelector('.undo-toast')?.remove(); }); await p.waitForTimeout(150);
     const opener = p.locator('[data-action=print-week]'), panel = p.locator('.form-dialog-panel'), go = p.locator('[data-dialog-act=save]'), title = await p.title();
     const cut = () => p.evaluate(() => [...document.querySelectorAll('.pw-in,.pw-half')].filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2).length);
+    // every box is level with the first line of its text, also when the text wraps (S84)
+    const level = async () => { await p.setViewportSize({ width: 816, height: 1056 }); await p.emulateMedia({ media: 'print' }); const all = await p.evaluate(() => [...document.querySelectorAll('#printWeek .pw-box')].map(b=>{let t=b.nextElementSibling;if(b.parentElement.matches('.pw-daily')){t=b;while(t.tagName!=='DIV')t=t.previousElementSibling}if(!t||!t.textContent.trim())return null;const r=document.createRange();r.selectNodeContents(t);const l=r.getClientRects()[0],x=b.getBoundingClientRect(),side=!!b.closest('.pw-side'),mid=o=>side?o.left+o.width/2:o.top+o.height/2,h=side?l.width:l.height,all=t.getBoundingClientRect();return {off:Math.abs(mid(x)-mid(l))/h,wraps:(side?all.width:all.height)>h*1.6}}).filter(Boolean)); await p.emulateMedia({ media: null }); await p.setViewportSize({ width, height: 740 }); return all.some(x => x.wraps) && all.every(x => x.off < .13); };
     const text = () => p.locator('#printWeek').textContent(), pages = () => p.locator('.pw-page').count();
     const pdf = async (name, format, landscape = false) => { const f = `${shots}/${file}-${width}-${name}-${format}.pdf`; await p.pdf({ path: f, format, landscape }); return (fs.readFileSync(f, 'latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; };
     const done = async () => { await p.waitForTimeout(500); await p.mouse.click(width / 2, 3); };
@@ -72,8 +74,8 @@ const handoff = { app: 'meal-rotation', version: 1, writtenAt: '2026-12-16T15:00
 
     // Crowded: nothing is cut off
     for (const layout of ['list', 'grid', 'half']) {
-      await p.evaluate(([layout, LONG]) => { const d = printWeekData(0, { layout }); d.days.forEach((x, i) => { x.tasks = Array.from({ length: i === 2 ? 25 : 8 }, (_, j) => ({ text: `${LONG} ${i}-${j}`, note: '10 min' })); }); printWeek(d, () => {}); }, [layout, LONG]);
-      await p.waitForTimeout(80); const words = await text(), n = await pages(); ok([0, 1, 2, 3, 4, 5, 6].every(i => words.includes(`${LONG} ${i}-7`)) && words.includes('2-24') && await cut() === 0 && await pdf(`crowded-${layout}`, 'Letter') === n, `${tag} ${layout}, crowded week: all of it, ${n} pages`); await done(); await done();
+      await p.evaluate(([layout, LONG]) => { const d = printWeekData(0, { layout }); d.days.forEach((x, i) => { x.tasks = Array.from({ length: i === 2 ? 25 : 8 }, (_, j) => ({ text: `${LONG} ${i}-${j}`, note: '10 min' })); }); d.daily = [{ name: LONG, days: Array(7).fill(true) }]; printWeek(d, () => {}); }, [layout, LONG]);
+      await p.waitForTimeout(80); const words = await text(), n = await pages(); ok([0, 1, 2, 3, 4, 5, 6].every(i => words.includes(`${LONG} ${i}-7`)) && words.includes('2-24') && await cut() === 0 && await pdf(`crowded-${layout}`, 'Letter') === n, `${tag} ${layout}, crowded week: all of it, ${n} pages`); ok(await level(), `${tag} ${layout}: boxes level with the first line`); await done(); await done();
     }
     // The phone never opens its print screen
     await p.evaluate(() => { window.noScreen = 1; }); await ask('list'); await p.waitForSelector('[data-print-help]'); await p.waitForTimeout(100); await p.screenshot({ path: `${shots}/${file}-${width}-steps.png` });

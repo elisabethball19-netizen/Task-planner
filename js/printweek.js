@@ -87,8 +87,8 @@ const PRINT_CSS = `
 .pw-box.on::after{content:"";position:absolute;left:28%;top:2%;width:35%;height:68%;border:solid #111;border-width:0 1.6px 1.6px 0;transform:rotate(40deg)}
 .pw-lines{flex:1 1 0;display:flex;flex-direction:column;min-height:0}.pw-lines i{flex:1 1 0;display:block;border-bottom:1px solid #bbb}.pw-row .pw-lines i:last-child{border:0}
 .pw-head{font-weight:700;margin:0 0 .4em}
-.pw-daily{flex:none;margin-top:.9em;display:grid;grid-template-columns:1fr repeat(7,2.5em);align-items:center;row-gap:.45em}
-.pw-daily>span{justify-self:center;font-size:.78em;color:#444}.pw-daily .pw-box{justify-self:center;margin:0}.pw-daily .pw-head{margin:0}
+.pw-daily{flex:none;margin-top:.9em;display:grid;grid-template-columns:1fr repeat(7,2.5em);align-items:start;row-gap:.45em}
+.pw-daily>span{justify-self:center;align-self:center;font-size:.78em;color:#444}.pw-daily>.pw-box{align-self:start;font-size:1em;margin:.2em 0 0}.pw-daily .pw-head{margin:0}
 .pw-foot{flex:none;margin-top:.8em}
 .pw-shop{flex:none;display:flex;gap:2.6em;margin-top:1em}.pw-side .pw-shop{gap:1.5em}
 .pw-shop>div{flex:1 1 0;min-width:0}.pw-shop section{margin-bottom:1em}.pw-shop section .pw-head{border-bottom:1px solid #999;padding-bottom:.25em}
