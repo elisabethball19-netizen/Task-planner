@@ -339,7 +339,7 @@ function renderTripOrganize(main, { event, start }) {
   const sub = (key, part, title, items, tools2) => {
     const k = `${key}:${part}`, open = !!sq || tripScreen.subOpen.has(k), on = items.filter(r => r.entry).length;
     const count = part === 'top' && !ctx.ticks ? `${on} of ${items.length}` : `${items.length}`;
-    return `<div class="section-head org-sub"><button type="button" class="section-label" data-org-sub="${k}" aria-expanded="${open}"><span class="section-arrow${open ? ' open' : ''}">${icon('chevronRight')}</span><span class="org-sub-name">${escapeHtml(title)} <span class="section-count">(${count})</span></span></button>
+    return `<div class="section-head org-sub"${part === 'top' && type ? ` data-kind-id="${type.id}"` : ''}><button type="button" class="section-label" data-org-sub="${k}" aria-expanded="${open}"><span class="section-arrow${open ? ' open' : ''}">${icon('chevronRight')}</span><span class="org-sub-name">${escapeHtml(title)} <span class="section-count">(${count})</span></span></button>
       ${open ? `<span class="org-sub-tools">${tools2}</span>` : ''}</div>${open ? `<div class="trip-set-items org-items">${items.map(r => orgRowHtml(r, ctx)).join('') || `<p class="cal-none">${part === 'top' ? `Nothing here yet. Add from Not this trip.` : 'Nothing else here.'}</p>`}</div>` : ''}`;
   };
   const selBtn = (where) => `<button type="button" class="iconbtn tick-all" data-trip-action="org-select" title="${ctx.ticks ? 'Switches' : 'Select'}" aria-label="${ctx.ticks ? 'Back to switches' : `Select ${where}`}" aria-pressed="${ctx.ticks}">${icon(ctx.ticks ? 'listCheck' : 'selectAll')}</button>`;
