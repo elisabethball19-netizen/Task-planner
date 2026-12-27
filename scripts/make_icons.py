@@ -1,30 +1,34 @@
 # Usage: python3 scripts/make_icons.py <out folder> meals|tasks|today
-# The Smorgas icons (her pick 2026-12-27): a goose in a scarf of the seven day colors, with a badge that says which app it is.
+# The Smorgas icons (her pick 2026-12-27): a goose whose hat says which app it is: chef's hat, headscarf, sun hat.
+# The first ones that day had a neck scarf in the day colors and a badge; the hats replaced both.
 # Writes every size, plus the test- versions with the gold frame. Meal Rotation's icons are made here too:
 #   python3 scripts/make_icons.py <meal-rotation clone>/icons meals
 #   python3 scripts/make_icons.py icons tasks ; python3 scripts/make_icons.py today/icons today
+# then copy meal-rotation/icons/icon-192.png to today/icons/meal-icon-192.png.
 # Needs playwright and Pillow (only to make the icons, never in the app). Another Chromium: add its path at the end.
 import io,sys
 from PIL import Image
 from playwright.sync_api import sync_playwright
 out,app=sys.argv[1],sys.argv[2]
 GREEN,CREAM,ORANGE,GOLD='#02442c','#faf0e6','#f4a04c','#d09a35'
-DAYS=['#d3e7b4','#fbd583','#dfb9ec','#fcbb98','#aeeeda','#fbaabb','#b9cbf8']
-SYMBOL={
-'meals':f'<g fill="none" stroke="{GREEN}" stroke-linecap="round" stroke-width="8"><path d="M-46-52v34M-33-52v34M-20-52v34"/><path d="M-46-22q0 17 13 17t13-17" fill="{GREEN}"/><path d="M-33 0v50M30 0v50" stroke-width="16"/></g><ellipse cx="30" cy="-27" rx="20" ry="30" fill="{GREEN}"/>',
-'tasks':f'<path d="M-44 2l28 30L44-32" fill="none" stroke="{GREEN}" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>',
-'today':f'<g stroke="{GREEN}" stroke-width="13" stroke-linecap="round" fill="none"><circle r="18"/>'+''.join(f'<path d="M0-40v-13" transform="rotate({i*45})"/>' for i in range(8))+'</g>'}
+PINK,BLUE='#fbaabb','#b9cbf8'
+SCARF='M340 46C316 45 300 54 293 74C284 98 280 116 270 136C260 156 244 170 216 182C240 196 264 196 286 189C314 184 340 174 362 160Q340 108 340 46Z'
+DOTS='<g fill="#fff">'+''.join(f'<circle cx="{x}" cy="{y}" r="7"/>' for x,y in [[322,64],[304,86],[322,98],[298,116],[322,138],[284,150],[308,166],[262,176]])+'</g>'
+HAT={
+'meals':f'''<g transform="translate(340 66) rotate(-8) scale(1.05)"><path d="M-46 8V-34C-84 -36 -92 -92 -50 -100C-40 -136 34 -138 46 -102C90 -98 86 -38 48 -34V8Q0 20 -46 8Z" fill="#fff" stroke="{GREEN}" stroke-width="9" stroke-linejoin="round"/><path d="M-46 -20Q0 -8 48 -20V8Q0 20 -46 8Z" fill="{PINK}"/><path d="M-18 -50V-72M18 -50V-72" stroke="#d9d5cd" stroke-width="8" stroke-linecap="round"/></g>''',
+'tasks':f'''<g><clipPath id="s"><path d="{SCARF}"/></clipPath><g transform="translate(-9 2)"><path d="M362 156C350 178 346 200 352 226C372 208 382 184 380 158Z" fill="#e8798f" stroke="{GREEN}" stroke-width="7" stroke-linejoin="round"/><path d="M372 160C394 168 412 182 432 206C430 176 408 152 380 146Z" fill="#f08da0" stroke="{GREEN}" stroke-width="7" stroke-linejoin="round"/></g><path d="{SCARF}" fill="#fbaabb"/><g clip-path="url(#s)">{DOTS}</g><path d="{SCARF}" fill="none" stroke="{GREEN}" stroke-width="7" stroke-linejoin="round"/><ellipse cx="363" cy="157" rx="15" ry="13" fill="#e8798f" stroke="{GREEN}" stroke-width="6"/></g>''',
+'today':f'''<g transform="translate(342 64) rotate(-8) scale(1.05)"><path d="M-50 -4C-50 -56 -30 -72 2 -72C36 -72 54 -52 52 -4Z" fill="#f3d48a" stroke="{GREEN}" stroke-width="8"/><path d="M-50 -38Q0 -26 52 -38V-12Q0 -2 -50 -12Z" fill="{BLUE}"/><ellipse cx="2" cy="2" rx="102" ry="19" fill="#ecc673" stroke="{GREEN}" stroke-width="7"/><path d="M-80 2Q0 14 84 2" stroke="#d3a851" stroke-width="4" fill="none"/></g>'''}
+# where the goose stands, so each hat fits; the headscarf goose looks ahead a little so the scarf clears the eye
+PLACE={'meals':'translate(24 88) scale(.86)','tasks':'translate(4 34) scale(.95)','today':'translate(12 58) scale(.92)'}
+EYE={'meals':358,'tasks':365,'today':358}
 BODY='M70 238C112 278 180 262 226 262C280 262 294 226 291 170C288 104 300 56 347 56C383 56 400 80 398 106C396 130 372 142 364 162C356 192 374 240 382 284C398 366 332 414 242 414C144 414 74 338 70 238Z'
-stripes=''.join(f'<rect x="250" y="{168+i*9}" width="150" height="10" fill="{c}" transform="rotate(-6 330 200)"/>' for i,c in enumerate(DAYS))
 ART=f'''<rect width="512" height="512" rx="112" fill="{GREEN}"/>
-<g transform="translate(-22 -6) scale(.98)">
-<path d="M212 404v44h26M278 404v44h26" stroke="{ORANGE}" stroke-width="13" stroke-linecap="round" fill="none"/>
+<g transform="{PLACE[app]}">
+<path d="M212 404v44h26M278 404v44h26" stroke="{ORANGE}" stroke-width="14" stroke-linecap="round" fill="none"/>
 <path d="M394 84Q434 92 450 112Q426 128 388 128Z" fill="{ORANGE}" stroke="{ORANGE}" stroke-width="6" stroke-linejoin="round"/>
-<path d="{BODY}" fill="{CREAM}"/><circle cx="354" cy="94" r="10" fill="{GREEN}"/>
-<clipPath id="neck"><path d="{BODY}"/></clipPath><g clip-path="url(#neck)">{stripes}</g>
-<path d="M294 212q-36 2-58 28l22 16q14-20 40-24z" fill="{DAYS[5]}"/><path d="M292 218q-18 22-14 52l26-2q-4-22 8-40z" fill="{DAYS[1]}"/>
-<path d="M128 300C160 352 232 362 276 312" fill="none" stroke="#dccdbb" stroke-width="11" stroke-linecap="round"/></g>
-<circle cx="388" cy="388" r="92" fill="{GREEN}"/><circle cx="388" cy="388" r="79" fill="{CREAM}"/><g transform="translate(388 389) scale(.95)">{SYMBOL[app]}</g>'''
+<path d="{BODY}" fill="{CREAM}"/><circle cx="{EYE[app]}" cy="102" r="10.5" fill="{GREEN}"/>
+<path d="M128 300C160 352 232 362 276 312" fill="none" stroke="#dccdbb" stroke-width="12" stroke-linecap="round"/>
+{HAT[app]}</g>'''
 def svg(test,size,square):
     # same outer size as the first icons (a thin clear edge); test: a gold frame around it
     inner=f'<rect width="512" height="512" rx="128" fill="{GOLD}"/><svg x="46" y="46" width="420" height="420" viewBox="0 0 512 512">{ART}</svg>' if test else ART
