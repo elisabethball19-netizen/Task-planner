@@ -160,8 +160,8 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok(!(await p.locator('#quickAdd').isVisible()), `${T}: the + hides while the window is open`);
     await p.click('[data-dialog-act=save]');
     ok(await p.textContent('.form-dialog-error') === 'Give the task a name.' && await saved() === null, `${T}: no name: asks for one, saves nothing`);
-    await p.fill('.form-dialog [data-field=minutes]', '0'); await p.fill('.form-dialog [data-field=name]', 'x'); await p.click('[data-dialog-act=save]');
-    ok((await p.textContent('.form-dialog-error')).startsWith('How long') && await saved() === null, `${T}: 0 minutes: asks again, saves nothing`);
+    await p.fill('.form-dialog [data-field=minutes]', '601'); await p.fill('.form-dialog [data-field=name]', 'x'); await p.click('[data-dialog-act=save]');
+    ok((await p.textContent('.form-dialog-error')).startsWith('How long') && await saved() === null, `${T}: 601 minutes: asks again, saves nothing`);
     await p.click('[data-dialog-act=cancel]'); await p.waitForTimeout(50);
     ok(await p.locator('.form-dialog').count() === 0 && await saved() === null, `${T}: X closes it, nothing saved`);
     await p.click('#quickAdd'); await p.fill('.form-dialog [data-field=name]', 'Back test'); await p.goBack(); await p.waitForTimeout(80);
