@@ -248,7 +248,7 @@ function easeBusyDays(data, today) {
     // Away: tasks that can't move to another day this week are left for next time (Not this week, undoable).
     if (isTripDay(data, dateOf(d))) live.filter(e => e.day === d && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || rhythmDays(entryTask(data, e)) < 7)).forEach(e => { if (e.oneTime || entryTask(data, e).evenAway) return; for (const x of [e, ...linkedEntries(week, e.id)]) if (!x.skipped) { Object.assign(touch(x), { skipped: true, away: true }); moved++; } });
     const company = !!rangeOn(data, dateOf(d), 'company');
-    const movable = live.filter(e => own(e) && e.day === d && !e.skipped && !e.oneTime && !e.picked && !live.some(x => x.id === e.linkedTo && !x.skipped) && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
+    const movable = live.filter(e => own(e) && e.day === d && (entryMinutes(data, e) || isTripDay(data, dateOf(d))) && !e.skipped && !e.oneTime && !e.picked && !live.some(x => x.id === e.linkedTo && !x.skipped) && !FIXED_KINDS.includes(entryTask(data, e).kind) && rhythmDays(entryTask(data, e)) >= 7 && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     for (const e of movable) {
       const m = entryMinutes(data, e);
@@ -599,7 +599,7 @@ function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, m
         ${masterBox == null ? '' : `<label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master"${masterBox ? ' checked' : ''}><span>${item ? 'Update master list' : 'Add to master list'}</span></label>`}
         ${masterSwitch ? '</div>' : ''}
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" value="${item ? item.daysBefore : 1}"><span class="field-word">days before</span></div>
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>
+        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>
 `;
     },
     onSave: () => {
@@ -607,7 +607,7 @@ function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, m
       const name = q('name'), days = Number(q('days')), m = q('minutes'), minutes = m === '' ? null : Number(m);
       if (!name) throw Error('Give the prep task a name.');
       if (q('days') === '' || !Number.isInteger(days) || days < 0 || days > 90) throw Error('Days before is a whole number from 0 to 90.');
-      if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600)) throw Error('Minutes go from 1 to 600, or leave them empty.');
+      if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600)) throw Error('Minutes go from 0 to 600, or leave them empty.');
       const toMaster = !!dialog.panel.querySelector('[data-prep=to-master]')?.checked;
       return onSave({ name, daysBefore: days, minutes }, toMaster);
     },

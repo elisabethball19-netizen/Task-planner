@@ -165,7 +165,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const from = past.length ? Math.max(startDay, Math.round(Math.max(...past) + r)) : startDay;
     const times = past.length ? Math.floor((7 - from) / r) : r < 7 ? Math.max(1, Math.floor((7 - from) / r)) : 1;
     if (times < 1) continue;
-    if (!c.helper && c.minutes * times > left) continue;
+    if (c.minutes && c.minutes * times > left) continue;   // no minutes (0, or someone else's): always fits
     // O12: a turn that falls on a trip day is left out.
     // Her ask 2026-12-19: only on the weekdays the task allows (each turn moves to the nearest allowed day, never twice on one day).
     const open = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from && fits(c.task, d));
@@ -178,13 +178,14 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     left -= c.minutes * days.length;
   }
   // Spread the rest so the lighter days fill first: biggest first, each on the lightest day (earliest on a tie).
-  const floating = chosen.filter(x => x.day === null).sort((a, b) => b.c.minutes - a.c.minutes), helperLoad = Array(7).fill(0);
+  const floating = chosen.filter(x => x.day === null).sort((a, b) => b.c.minutes - a.c.minutes), helperLoad = Array(7).fill(0), freeOn = Array(7).fill(0);
   chosen.filter(x => x.day !== null && !FIXED_KINDS.includes(x.c.task.kind)).forEach(x => { load[x.day] += x.c.minutes; });
   for (const x of floating) {
-    let best = -1; const full = d => x.c.helper ? helperLoad[d] : score(d);
+    let best = -1; // 0-minute tasks never fill a day, so they take turns on the days instead of all landing on the lightest one.
+    const full = d => x.c.helper ? helperLoad[d] : x.c.minutes ? score(d) : (load[d] >= 1e9 ? 1e9 : 0) + freeOn[d];
     for (let d = startDay; d < 7; d++) if (!offDay(d) && allowedOn(x.c.task, weekdayOf(dateAt(d))) && inSeason(x.c.task, dateAt(d)) && (best < 0 || full(d) < full(best))) best = d;
     if (best < 0) { x.day = -1; continue; }
-    x.day = best; load[best] += x.c.minutes; if (x.c.helper) helperLoad[best] += x.c.own;
+    x.day = best; load[best] += x.c.minutes; if (x.c.helper) helperLoad[best] += x.c.own; else if (!x.c.minutes) freeOn[best]++;
   }
   // O12: when every day left is a trip day, nothing floats onto them.
   const tripDay = new Set([0, 1, 2, 3, 4, 5, 6].filter(d => isTripDay(data, addDays(weekStart, d))));
@@ -227,7 +228,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
         chosen.push({ c, day: best.d, after: best.lead === null ? null : { taskId: link.taskId, day: best.lead, soft: true } }); left -= c.minutes; load[best.d] += c.minutes; continue;
       }
     }
-    if (c.rank < RANK_FLOOR || (!c.helper && c.minutes > left)) continue;
+    if (c.rank < RANK_FLOOR || (c.minutes && c.minutes > left)) continue;
     let best = -1;
     for (let d = startDay; d < 7; d++) if (fits(c.task, d) && (best < 0 || score(d) < score(best))) best = d;
     if (best < 0) continue;
@@ -409,7 +410,7 @@ const SPREAD_AHEAD = 3, SPREAD_MIN = 3;
 function spreadPlan(data, today) {
   const week = data.week; if (!week) return [];
   const todayIdx = daysBetween(week.weekStart, today), own = e => !taskHelper(data, entryTask(data, e));
-  const open = week.entries.filter(e => e.day === todayIdx && !e.done && !e.skipped && entryTask(data, e) && own(e));
+  const open = week.entries.filter(e => e.day === todayIdx && !e.done && !e.skipped && entryTask(data, e) && own(e) && entryMinutes(data, e));   // a 0-minute task doesn't crowd today
   const pile = open.filter(e => e.carried && !(e.linkedTo && open.some(x => x.id === e.linkedTo)));
   if (open.length < SPREAD_MIN || pile.length < 2) return [];
   const preview = todayIdx + SPREAD_AHEAD > 6 ? previewNextWeek(data, today) : null, days = [];
@@ -753,7 +754,7 @@ function pocketOptions(data, today, minutes) {
   const onWeek = new Set((data.week?.entries || []).map(e => e.taskId));
   const someday = data.tasks.filter(t => !taskHelper(data, t) && !isRepeating(t) && !t.paused && !t.dueDate && !taskLastDone(t) && !onWeek.has(t.id))
     .map(t => ({ entryId: null, taskId: t.id, partId: null, minutes: taskMinutes(t), rank: -1 }));
-  const items = [...weekItems, ...pool, ...someday].map((x, i) => ({ ...x, i })).sort((a, b) => b.rank - a.rank || a.i - b.i).filter(x => x.minutes <= minutes);
+  const items = [...weekItems, ...pool, ...someday].map((x, i) => ({ ...x, i })).sort((a, b) => b.rank - a.rank || a.i - b.i).filter(x => x.minutes && x.minutes <= minutes);   // a 0-minute task isn't something to fill time with
   const options = [], seen = new Set();
   for (const x of items) {
     const option = [x];
@@ -766,6 +767,11 @@ function pocketOptions(data, today, minutes) {
     seen.add(key); options.push(option);
   }
   return options;
+}
+// The line on This Week; a week of only 0-minute tasks isn't empty.
+function weekPlannedText(data) {
+  const minutes = plannedMinutes(data);
+  return !minutes && (data.week?.entries || []).some(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))) ? 'No time needed' : plannedText(minutes);
 }
 function pocketItemName(data, item) {
   const task = data.tasks.find(t => t.id === item.taskId), part = item.partId && task.parts.find(p => p.id === item.partId);

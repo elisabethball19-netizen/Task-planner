@@ -164,7 +164,7 @@ function taskRow(task, showGroup = false) {
     ${isOpen ? `<div class="task-summary">${taskSummary(task, isRepeating(task)).split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}${linkNote(task)}</div>
     <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>`
       // Closed with Show last done dates on: one line, 'Last done: Never · 30 min' (her ask 2026-12-22 8:12 PM).
-      : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}</div>` : ''}`;
+      : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') && taskMinutes(task) ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}</div>` : ''}`;
   if (isOpen) {
     html += taskNoteHtml(task);
     const pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
@@ -223,13 +223,13 @@ function openStepDialog(step, onSave, onDelete = null) {
     build: body => {
       body.classList.add('cal-dialog');
       body.innerHTML = `<input type="text" class="field-input" data-step="name" aria-label="Step name" placeholder="Step name" value="${escapeHtml(step?.name || '')}">
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-step="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${step?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>`;
+        <div class="prep-numbers"><input type="number" class="field-input field-number" data-step="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${step?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>`;
     },
     onSave: () => {
       const q = k => dialog.panel.querySelector(`[data-step=${k}]`).value.trim();
       const name = q('name'), m = q('minutes'), minutes = m === '' ? null : Number(m);
       if (!name) throw Error('Give the step a name.');
-      if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600)) throw Error('Minutes go from 1 to 600, or leave them empty.');
+      if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600)) throw Error('Minutes go from 0 to 600, or leave them empty.');
       onSave({ name, minutes });
     },
     onDelete: step && onDelete ? () => { onDelete(); return true; } : null
@@ -373,7 +373,7 @@ function wireStepsTags(body, draft, tagNames, after) {
 // With steps, the minutes box is the whole task; when every step has minutes it shows their total and can't be typed in.
 function showStepMinutes(body, parts, note = '') {
   const box = body.querySelector('[data-field=minutes]'), allTimed = parts.length > 0 && parts.every(p => p.minutes !== null);
-  if (allTimed) box.value = parts.reduce((sum, p) => sum + p.minutes, 0) || '';
+  if (allTimed) box.value = parts.reduce((sum, p) => sum + p.minutes, 0);
   box.readOnly = allTimed; body.querySelector('[data-minutes-optional]').hidden = allTimed;
   body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : note || (parts.length ? '(whole task)' : '');
 }
@@ -401,7 +401,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
-        <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${task || preset.minutes ? draft.minutes : ''}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
+        <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${task || preset.minutes != null ? draft.minutes : ''}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
         ${repeatSwitch(quick ? true : isRepeating(draft))}
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
           <div class="quick-choices sched-choices" role="group" aria-label="Schedule">${SCHEDULE_CHOICES.map(([k, text]) => `<button type="button" class="week-nudge" data-sched-mode="${k}" aria-pressed="${scheduleMode(draft) === k}">${text}</button>`).join('')}</div>
@@ -505,7 +505,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       if (quick) body.addEventListener('click', event => {
         const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
         if (!sw && !tab) return;
-        const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
+        const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : null;
         swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, notes: body.querySelector('[data-field=notes]').value.trim(), who: pickedWho(body, draft), parts: draft.parts, tagNames }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {

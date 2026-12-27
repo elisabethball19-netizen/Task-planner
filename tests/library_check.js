@@ -183,8 +183,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('[data-field=every]', '1.5'); await save(); ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 1.5 refused`);
     ok((await p.locator('.month-chip[data-month][aria-pressed=true]').count()) === 12 && await p.textContent('[data-months-note]') === '(all year)', `${T}: a new task starts with all 12 months selected`);
     await p.fill('[data-field=every]', '3'); await pick('unit', 'Months');
-    ok(await p.textContent('[data-field=unit] .field-picker-text') === 'months', `${T}: unit shows the pick`); await p.fill('[data-field=minutes]', '0'); await save();
-    ok(await err() === 'How long must be from 1 to 600 minutes.', `${T}: 0 minutes refused`);
+    ok(await p.textContent('[data-field=unit] .field-picker-text') === 'months', `${T}: unit shows the pick`); await p.fill('[data-field=minutes]', '-1'); await save();
+    ok(await err() === 'How long must be from 0 to 600 minutes.', `${T}: less than 0 minutes refused`);
     ok((await p.locator('[data-sched-mode]').allTextContents()).join('|') === 'Roughly|Set days|Exact date' && await p.getAttribute('[data-sched-mode=turn]', 'aria-pressed') === 'true', `${T}: Schedule offers three one-tap buttons: Roughly, Set days, Exact date (D15)`);
     ok((await p.textContent('[data-sched-summary]')).startsWith('Roughly every 3 months, any day') && !(await p.locator('[data-action=turn-days]').count()), `${T}: Roughly says what happens in a sentence (${await p.textContent('[data-sched-summary]')})`);
     ok(await p.isVisible('[data-turn-day="0"]') && await p.locator('[data-turn-day][aria-pressed=true]').count() === 7 && await p.textContent('[data-turn-note]') === '(any day)'

@@ -222,3 +222,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-27 2:59 PM (her note) S128: minutes are optional on repeating tasks as well. WHY: Edit task refused an empty box that Quick add accepted.
 - 2026-12-27 2:59 PM (her ask) S129: This Week can also show next week, with the same choice as Meal Rotation's Meals page. WHY: she wants to look ahead the way she can in the meal app.
 - 2026-12-27 2:59 PM (her ask) S130: a task can be scheduled for any day, not only the days left this week. WHY: near the end of her week only one or two days were offered. Claude's choices: seven days plus Pick a date; for a repeating task only that turn moves; a day she picked stays through Re-plan.
+- 2026-12-27 3:20 PM (her ask) S133: a task can take 0 minutes; empty still counts as 15. WHY: the trash is done on the way to bed, and a reminder to ask her husband for milk takes no time from her day.

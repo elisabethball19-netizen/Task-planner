@@ -31,6 +31,9 @@ const KINDS = ['turn', 'always', 'pinned', 'interval'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DEFAULT_MINUTES = 15;
+// A task may take 0 minutes, like a reminder or something done anyway (her ask 2026-12-27, S133): it is planned as usual,
+// uses none of the week's time, and its rows show no minutes.
+function minutesText(minutes) { return minutes ? `${minutes} min` : ''; }
 // What was typed in How long, which is optional for every task (her asks 2026-12-22 and 2026-12-27, S128): empty counts
 // as 15 min, or more when steps with their own minutes need more than that.
 function typedMinutes(typed, parts = []) {
@@ -118,7 +121,7 @@ function validateTask(task, groups) {
   if (task.onWeekday !== undefined && !['nth', 'last'].includes(task.onWeekday)) throw Error('Pick which day of the month.');
   if (!Array.isArray(task.months) || task.months.some(m => !Number.isInteger(m) || m < 1 || m > 12)) throw Error('The active months are not valid.');
   if (!Array.isArray(task.parts)) throw Error('The steps are not valid.');
-  const check = (minutes, what) => { if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) throw Error(`${what} must be from 1 to 600 minutes.`); };
+  const check = (minutes, what) => { if (!Number.isInteger(minutes) || minutes < 0 || minutes > 600) throw Error(`${what} must be from 0 to 600 minutes.`); };
   if (task.parts.length) {
     task.parts.forEach((part, i) => {
       if (!String(part.name || '').trim()) throw Error(`Give step ${i + 1} a name.`);
@@ -129,7 +132,7 @@ function validateTask(task, groups) {
     if (untimed) {
       check(task.minutes, 'How long');
       const timed = task.parts.reduce((sum, p) => sum + (p.minutes ?? 0), 0);
-      if (timed + untimed > task.minutes) throw Error('The steps with minutes use up the whole task. Raise the task’s minutes or give every step its minutes.');
+      if ((timed || task.minutes) && timed + untimed > task.minutes) throw Error('The steps with minutes use up the whole task. Raise the task’s minutes or give every step its minutes.');
     }
   } else check(task.minutes, 'How long');
   if (task.days !== undefined && (!Array.isArray(task.days) || task.days.some(d => !Number.isInteger(d) || d < 0 || d > 6))) throw Error('The days are not valid.');
@@ -205,6 +208,7 @@ function taskMinutes(task) {
 // A step's minutes: its own, or an even share of what the timed steps leave of the task's minutes.
 function partMinutes(task, part) {
   if (part.minutes !== null) return part.minutes;
+  if (!task.minutes) return 0;
   const untimed = task.parts.filter(p => p.minutes === null).length;
   const left = task.minutes - task.parts.reduce((sum, p) => sum + (p.minutes ?? 0), 0);
   return Math.max(1, Math.round(left / untimed));
@@ -239,8 +243,8 @@ function friendlyDate(value, today = new Date()) {
 }
 // One short line under a task's name: rhythm, minutes and any day or months.
 function taskSummary(task, weekly = true) {
-  if (!weekly) return `${taskMinutes(task)} min`;
-  const bits = [scheduleText(task), `${taskMinutes(task)} min`];
+  if (!weekly) return minutesText(taskMinutes(task));
+  const bits = [scheduleText(task), minutesText(taskMinutes(task))].filter(Boolean);
   if (task.kind === 'turn' && daysText(task)) bits.push(daysText(task));
   const months = monthsText(task.months);
   if (months) bits.push(months);

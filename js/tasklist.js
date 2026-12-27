@@ -118,7 +118,7 @@ function taskListRow(task, today) {
     weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="pick-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
-    <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title"><span class="tl-title-text">${safe}${displaySetting('showMinutes') ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span>${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
+    <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title"><span class="tl-title-text">${safe}${displaySetting('showMinutes') && taskMinutes(task) ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span>${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
 }
 function refreshSelectLine() {
   const line = document.querySelector('.tl-select-line'); if (!line) return;
@@ -164,9 +164,9 @@ function todoListCard(list, only = null) {
   const tasks = listTasks(appData, list), ticked = tasks.filter(t => list.ticks?.[t.id]).length;
   const folds = (appData.todoLists || []).length > 1, q = listSearch.trim().toLowerCase(), isOpen = !folds || (q ? searchFoldOpen(list.id, q) : readSet(OPEN_LISTS_KEY).has(list.id)), name = escapeHtml(list.name);
   const rows = (only || tasks).map(t => { const tick = list.ticks?.[t.id], safe = escapeHtml(t.name);
-    return `<div class="restock-item tdl-item${tick ? ' done' : ''}" data-task-id="${t.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-list-tick="${list.id}|${t.id}"${tick ? ' checked' : ''} aria-label="${tick ? 'Done' : 'Mark done'}: ${safe}"><span class="restock-name">${safe}</span>${displaySetting('showMinutes') ? `<span class="days-task-min">${taskMinutes(t)} min</span>` : ''}</label></div>`; }).join('');
+    return `<div class="restock-item tdl-item${tick ? ' done' : ''}" data-task-id="${t.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-list-tick="${list.id}|${t.id}"${tick ? ' checked' : ''} aria-label="${tick ? 'Done' : 'Mark done'}: ${safe}"><span class="restock-name">${safe}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="days-task-min">${taskMinutes(t)} min</span>` : ''}</label></div>`; }).join('');
   const minutes = tasks.reduce((n, t) => n + taskMinutes(t), 0);
-  const sub = tasks.length ? `${ticked ? `${ticked} of ${tasks.length} done` : tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}${displaySetting('showMinutes') ? ` · ${plannedText(minutes).replace(' planned', '').replace('About', 'about')}` : ''}` : '';
+  const sub = tasks.length ? `${ticked ? `${ticked} of ${tasks.length} done` : tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}${displaySetting('showMinutes') && minutes ? ` · ${plannedText(minutes).replace(' planned', '').replace('About', 'about')}` : ''}` : '';
   const title = folds ? `<button type="button" class="tdl-toggle" data-action="tdl-toggle" aria-expanded="${isOpen}"><strong class="tdl-name">${name}</strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>`
     : `<strong class="tdl-name">${name}</strong>`;
   // Select all / deselect all icons in place of Reset ticks (her ask 2026-12-19, S21).
@@ -229,7 +229,7 @@ function openBatchEdit() {
         const kinds = [[null, 'Keep as is'], ['turn', 'Let the app decide'], ['always', 'Every day'], ['pinned', 'On a set day']];
         body.innerHTML = `<p class="field-hint">Change only what you want; the rest stays as it is.</p>
           <div class="field"><span class="field-label">Add a tag</span>${pickerButton('group', draft.groupId ?? '', draft.groupId ? findGroup(draft.groupId)?.name : 'Keep as is', 'Add a tag')}</div>
-          <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" placeholder="–" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
+          <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" placeholder="–" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
           <div class="field"><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" placeholder="–" aria-label="How many" value="${draft.every}">
             ${pickerButton('unit', draft.unit ?? '', draft.unit ? draft.unit + 's' : 'Keep', 'Days, weeks, months or years')}</div></div>
           ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', draft.who === null ? 'keep' : draft.who, draft.who === null ? 'Keep as is' : doerText(draft.who), 'Who does it?')}</div>` : ''}
@@ -266,7 +266,7 @@ function openBatchEdit() {
       const edited = picked.map(t => {
         const copy = { ...clone(t), ...changes };
         if (draft.groupId && !(copy.tags || []).includes(draft.groupId)) copy.tags = [...(copy.tags || []), draft.groupId];   // batch edit adds a tag (since tags, 2026-12-22)
-        if (changes.minutes && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
+        if (changes.minutes !== undefined && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
         if (copy.kind !== 'turn') delete copy.link;   // links are for Roughly tasks, as in Edit task
         if (!['month', 'year'].includes(copy.unit)) delete copy.onWeekday;
         // 'Every 2 weeks' for a task on one set day gives it dates; one on several days keeps its days every week.
@@ -436,7 +436,7 @@ function openQuickAdd(preset = {}) {
       const renderStepsTags = wireStepsTags(body, draft, tagNames, showMore);
       const draw = () => {
         readMore();
-        const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? (Number.isInteger(preset.minutes) && preset.minutes > 0 ? String(preset.minutes) : '');   // optional (her ask 2026-12-22): empty counts as 15 min
+        const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? (Number.isInteger(preset.minutes) && preset.minutes >= 0 ? String(preset.minutes) : '');   // optional (her ask 2026-12-22): empty counts as 15 min
         // Task / Packing list as folder tabs like the Tasks page (her ask 2026-12-20); only while a trip is coming up.
         const modes = trips.length ? quickAddTabs(draft.mode) : '';
         if (draft.mode === 'pack') {
@@ -448,7 +448,7 @@ function openQuickAdd(preset = {}) {
           return;
         }
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
-          <label class="field"><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
+          <label class="field"><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
@@ -467,8 +467,8 @@ function openQuickAdd(preset = {}) {
         // To the full repeat form (Repeats switch), name and minutes carried over.
         const toRepeat = () => {
           readMore();
-          const name = body.querySelector('[data-field=name]').value.trim(), minutes = Number(body.querySelector('[data-field=minutes]').value);
-          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 1 && minutes <= 600 ? { minutes } : {}), ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}), ...(draft.who ? { who: draft.who } : {}), parts: draft.parts };
+          const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : null;
+          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600 ? { minutes } : {}), ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}), ...(draft.who ? { who: draft.who } : {}), parts: draft.parts };
           const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, none: onDay }[draft.when];
           if (day) Object.assign(preset, { kind: 'interval', every: 1, unit: 'month', startDate: day });
           swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day, tagNames }));
