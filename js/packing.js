@@ -810,45 +810,94 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
    the master list' for every trip. Trip only: a master task gets event.prepOver[id] (hidden when removed); a new task
    goes in event.extraPrep. Each save is one Undo step. */
 // A prep task on or off for this trip (one Undo step); an extra one keeps its own flag.
+// Switches one job on or off for a trip, inside a change. Matching the master list keeps no hidden key; differing from it keeps one
+// (a master task saved as off needs hidden: false).
+function prepSwitch(d, ev, id, on) {
+  if ((ev.extraPrep || []).some(p => p.id === id)) { ev.extraPrep = ev.extraPrep.map(p => { if (p.id !== id) return p; const { hidden, ...rest } = p; return on ? rest : { ...rest, hidden: true }; }); return; }
+  const o = { ...(ev.prepOver || {}) }, cur = { ...(o[id] || {}) }, masterOff = !!prepListFor(d, ev.kind).prep.find(p => p.id === id)?.off;
+  if (on === !masterOff) delete cur.hidden; else cur.hidden = !on; if (Object.keys(cur).length) o[id] = cur; else delete o[id]; ev.prepOver = o;
+}
 function setTripPrepOn(eventId, prepId, on) {
-  return commitChange(on ? 'Prep task on' : 'Prep task off', d => {
+  const ids = [].concat(prepId);
+  return commitChange(ids.length === 1 ? (on ? 'Prep task on' : 'Prep task off') : on ? 'Prep jobs on' : 'Prep jobs off', d => {
     const ev = d.events.find(x => x.id === eventId); if (!ev) return;
-    if ((ev.extraPrep || []).some(p => p.id === prepId)) ev.extraPrep = ev.extraPrep.map(p => { if (p.id !== prepId) return p; const { hidden, ...rest } = p; return on ? rest : { ...rest, hidden: true }; });
-    else { const o = { ...(ev.prepOver || {}) }, cur = { ...(o[prepId] || {}) }, masterOff = !!prepListFor(d, ev.kind).prep.find(p => p.id === prepId)?.off;
-      // Matching the master list keeps no hidden key; differing from it keeps one (a master task saved as off needs hidden: false).
-      if (on === !masterOff) delete cur.hidden; else cur.hidden = !on; if (Object.keys(cur).length) o[prepId] = cur; else delete o[prepId]; ev.prepOver = o; }
+    ids.forEach(id => prepSwitch(d, ev, id, on)); touch(ev);
+  });
+}
+// A job's own changes for one trip go when the master list takes them over; whether it is on for the trip stays.
+function clearPrepOver(ev, id) {
+  const was = ev.prepOver?.[id]; if (!was) return;
+  const o = { ...ev.prepOver }; if ('hidden' in was) o[id] = { hidden: was.hidden }; else delete o[id]; ev.prepOver = o;
+}
+/* Several jobs at once, picked on Trip prep's Master list (S117): when and minutes; an empty box keeps what each job has. */
+function openPrepBulkEdit(eventId, ids, after = null) {
+  const dialog = openFormDialog({
+    title: ids.length === 1 ? 'Edit 1 job' : `Edit ${ids.length} jobs`,
+    build: body => {
+      body.classList.add('cal-dialog');
+      body.innerHTML = `<p class="field-hint">Leave a box empty and each job keeps its own.</p>
+        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" placeholder="–"><span class="field-word">days before</span></div>
+        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes" placeholder="–"><span class="field-word">minutes</span></div>
+        <label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master" checked><span>Update master list</span></label>`;
+    },
+    onSave: () => {
+      const q = k => dialog.panel.querySelector(`[data-prep=${k}]`), days = q('days').value.trim(), min = q('minutes').value.trim(), toMaster = q('to-master').checked, next = {};
+      if (days !== '') { next.daysBefore = Number(days); if (!Number.isInteger(next.daysBefore) || next.daysBefore < 0 || next.daysBefore > 90) throw Error('Days before is a whole number from 0 to 90.'); }
+      if (min !== '') { next.minutes = Number(min); if (!Number.isInteger(next.minutes) || next.minutes < 1 || next.minutes > 600) throw Error('Minutes go from 1 to 600.'); }
+      if (!Object.keys(next).length) return true;
+      const ok = commitChange(`Edit ${ids.length} jobs`, d => {
+        const ev = d.events.find(x => x.id === eventId); if (!ev) return;
+        const now = new Map(eventPrepAll(d, ev).map(x => [x.prep.id, x])), master = ids.filter(id => now.get(id) && !now.get(id).extra);
+        if (ev.extraPrep?.some(p => ids.includes(p.id))) ev.extraPrep = ev.extraPrep.map(p => ids.includes(p.id) ? { ...p, ...next } : p);
+        // Only the picked fields move to the master list; a job's other changes stay with this trip.
+        if (toMaster) { editPrepMaster(d, ev.kind, l => l.forEach((p, i) => { if (master.includes(p.id)) l[i] = { ...p, ...next }; }));
+          for (const id of master) if (ev.prepOver?.[id]) { const cur = { ...ev.prepOver[id] }; Object.keys(next).forEach(k => delete cur[k]); const o = { ...ev.prepOver }; if (Object.keys(cur).length) o[id] = cur; else delete o[id]; ev.prepOver = o; } }
+        else for (const id of master) ev.prepOver = { ...(ev.prepOver || {}), [id]: { ...(ev.prepOver?.[id] || {}), ...next } };
+        touch(ev);
+      });
+      if (ok) { after?.(); afterDialogClosed(() => showUndoToast(`${ids.length === 1 ? '1 job' : `${ids.length} jobs`} changed`)); }
+      return ok;
+    }
+  });
+  return dialog;
+}
+function deletePrepJobs(eventId, ids) {
+  return commitChange(ids.length === 1 ? 'Remove prep task' : `Remove ${ids.length} prep tasks`, d => {
+    const ev = d.events.find(x => x.id === eventId); if (!ev) return;
+    if (prepListFor(d, ev.kind).prep.some(p => ids.includes(p.id))) editPrepMaster(d, ev.kind, l => { for (let i = l.length - 1; i >= 0; i--) if (ids.includes(l[i].id)) l.splice(i, 1); });
+    ev.extraPrep = (ev.extraPrep || []).filter(p => !ids.includes(p.id));
+    if (ev.prepOver) ev.prepOver = Object.fromEntries(Object.entries(ev.prepOver).filter(([id]) => !ids.includes(id)));
     touch(ev);
   });
 }
-/* opts.master (the Prep page, her note 2026-12-22 2:55 PM: 'this is essentially the master list'): adding, editing and
-   deleting a job save to the Before each trip master list. */
+/* opts.master (Trip prep and its Master list): the Update master list box shows, on each time (off for a job only this trip has), as in
+   Edit item on Pack (S117). On, adding, editing and deleting save to the Before each trip master list; off, they are for this trip. */
 function openTripPrepDialog(eventId, prepId, after = null, opts = {}) {
   const event = appData.events.find(e => e.id === eventId); if (!event) return null;
   const item = prepId ? eventPrepAll(appData, event).find(x => x.prep.id === prepId)?.prep : null; if (prepId && !item) return null;
   const isExtra = !!item && (event.extraPrep || []).some(p => p.id === prepId);
   const save = (label, fn) => { const ok = commitChange(label, d => { const ev = d.events.find(x => x.id === eventId); if (ev) { fn(d, ev); touch(ev); } }); after?.(); return ok; };
-  const clearOver = ev => { if (ev.prepOver?.[prepId]) { const o = { ...ev.prepOver }; delete o[prepId]; ev.prepOver = o; } };
-  return openPrepItemDialog(item, 'trip', (next, picked) => { const toMaster = picked || (!!opts.master && !isExtra);
+  return openPrepItemDialog(item, 'trip', (next, picked) => { const toMaster = picked;
     if (!item) return save('Add prep task', (d, ev) => { if (toMaster) editPrepMaster(d, 'trip', l => l.push({ id: newId(), ...next })); else ev.extraPrep = [...(ev.extraPrep || []), { id: newId(), ...next }]; });
     if (isExtra) return save('Edit prep task', (d, ev) => {
       if (toMaster) { ev.extraPrep = ev.extraPrep.filter(p => p.id !== prepId); editPrepMaster(d, 'trip', l => l.push({ ...item, ...next })); }
       else ev.extraPrep = ev.extraPrep.map(p => p.id === prepId ? { ...p, ...next } : p);
     });
     return save('Edit prep task', (d, ev) => {
-      if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l[i] = { ...l[i], ...next }; }); clearOver(ev); }
+      if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l[i] = { ...l[i], ...next }; }); clearPrepOver(ev, prepId); }
       else { const base = prepListFor(d, 'trip').prep.find(p => p.id === prepId) || {}, same = ['name', 'daysBefore', 'minutes'].every(k => (base[k] ?? null) === (next[k] ?? null));
         const hid = ev.prepOver?.[prepId] && 'hidden' in ev.prepOver[prepId] ? { hidden: !!ev.prepOver[prepId].hidden } : {};
-        if (same) { clearOver(ev); if ('hidden' in hid) ev.prepOver = { ...(ev.prepOver || {}), [prepId]: hid }; } else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...next, ...hid } }; }
+        if (same) clearPrepOver(ev, prepId); else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...next, ...hid } }; }
     });
-  }, item ? picked => { const toMaster = picked || !!opts.master;
+  }, item ? picked => { const toMaster = picked && !isExtra;
     const ok = save('Remove prep task', (d, ev) => {
       if (isExtra) ev.extraPrep = ev.extraPrep.filter(p => p.id !== prepId);
-      else if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l.splice(i, 1); }); clearOver(ev); }
+      else if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l.splice(i, 1); }); if (ev.prepOver?.[prepId]) { const o = { ...ev.prepOver }; delete o[prepId]; ev.prepOver = o; } }
       else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...(ev.prepOver?.[prepId] || {}), hidden: true } };
     });
     if (ok) afterDialogClosed(() => showUndoToast(isExtra ? `${item.name} removed` : toMaster ? `${item.name} removed from every trip` : `${item.name} switched off for this trip`));
     return ok;
-  } : null, item ? 'Edit prep task' : 'Add prep task', true);
+  } : null, item ? 'Edit prep task' : 'Add prep task', true, opts.master ? !isExtra : null);
 }
 
 // How many for this trip only (her answer 5b): the trip's own window for the item (S104: one How many everywhere).
@@ -890,7 +939,9 @@ function openMasterPackList(after = null, showKind = null) {
      (what Show shows) and the same per open section; a pale green bar (like #selectionBar) with Trip types, Edit, Delete. */
   const picked = new Set();
   let selecting = false, pickSecs = null, selBtn = null;   // S114: the tick box by the title starts picking everywhere, the one on an open section just there (pickSecs)
-  const setSelecting = (on, sec = null) => { if (!on || !selecting) picked.clear(); pickSecs = !on || !sec ? null : selecting ? pickSecs && pickSecs.add(sec) : new Set([sec]); selecting = on; draw(); };
+  // A step inside the window, so Back ends picking before it closes the list.
+  const endPicking = () => { selecting = false; pickSecs = null; picked.clear(); draw(); };
+  const setSelecting = (on, sec = null) => { if (!on) { dialog.endStep(); return; } if (selecting) pickSecs?.add(sec); else { picked.clear(); selecting = true; pickSecs = sec ? new Set([sec]) : null; dialog.step(endPicking); } draw(); };
   const draw = (onlyResults = false) => {
     for (const id of [...picked]) if (!appData.packItems.some(i => i.id === id)) picked.delete(id);
     const sections = packSections(appData), order = new Map(sections.map((s, i) => [s.id, i]));
@@ -899,7 +950,7 @@ function openMasterPackList(after = null, showKind = null) {
     const bySection = id => appData.packItems.filter(i => (order.has(i.sectionId) ? i.sectionId : null) === id && (!kf || kf.has(i.id))).sort((a, b) => a.name.localeCompare(b.name));
     const ticks = key => selecting && (!pickSecs || pickSecs.has(key));
     const line = i => { const on = picked.has(i.id); return `<div class="pack-sel-row${on ? ' selected' : ''}">${ticks(order.has(i.sectionId) ? i.sectionId : 'other') ? `<input type="checkbox" class="pick-check tl-check" data-pick="${i.id}"${on ? ' checked' : ''} aria-label="${escapeHtml(`Select ${i.name}`)}">` : ''}<button type="button" class="prep-line" data-item-id="${i.id}">${escapeHtml([i.name, itemNote(appData, i)].filter(Boolean).join(' · '))}</button></div>`; };
-    const allTick = (ids, name) => { const all = ids.length && ids.every(id => picked.has(id)); return `<button type="button" class="iconbtn tick-all" data-pick-all="${ids.join(' ')}" data-pick-on="${all ? '' : '1'}" title="${all ? 'Deselect all' : 'Select all'}" aria-label="${escapeHtml(`${all ? 'Deselect' : 'Select'} all ${name}`)}"${ids.length ? '' : ' disabled'}>${icon(all ? 'deselectAll' : 'selectAll')}</button>`; };
+    const allTick = (ids, name) => pickAllHtml(ids, picked, name, (list, on) => `data-pick-all="${list}" data-pick-on="${on}"`);
     /* S40 (her note 2026-12-20 2:28 PM): sections fold like Meal Rotation's Master grocery list categories (grocery.js
        catHeader: a right arrow that turns down, the name over a count, a divider; all start closed). + adds to the
        section and opens it; an open section's header shows a pencil (rename, delete) before the + (her ask 2026-12-20 4:43 PM, like
@@ -925,8 +976,8 @@ function openMasterPackList(after = null, showKind = null) {
         ${kf ? `<p class="field-hint">${escapeHtml(`${appData.packItems.filter(i => kf.has(i.id)).length} items on ${appData.tripTypes.find(t => t.id === kindFilter).name} trips. Items you add or paste here join ${appData.tripTypes.find(t => t.id === kindFilter).name} and its coming trips too.`)}</p>` : ''}</div>` : ''}`;
     const results = `${(() => { const shown = blocks.flatMap(b => b.items).map(i => i.id), np = shown.filter(id => picked.has(id)).length;
         return selecting && shown.length ? `<div class="tl-select-line pack-select-line"><span class="tl-count" role="status">${escapeHtml(picked.size ? `${np} of ${shown.length} selected${picked.size > np ? `, plus ${picked.size - np} not shown` : ''}` : 'Pick items to change many at once')}</span>
-          <button type="button" class="iconbtn tick-all" data-pick-all="${shown.join(' ')}" data-pick-on="1" title="Select all" aria-label="Select all items"${np === shown.length ? ' disabled' : ''}>${icon('selectAll')}</button>
-          <button type="button" class="iconbtn tick-all" data-pick-none="1" title="Deselect all" aria-label="Deselect all"${picked.size ? '' : ' disabled'}>${icon('deselectAll')}</button></div>` : ''; })()}
+          <button type="button" class="iconbtn tick-all" data-pick-all="${shown.join(' ')}" data-pick-on="1" title="Select all" aria-label="Select all items"${np === shown.length ? ' disabled' : ''}>${icon('pick')}</button>
+          <button type="button" class="iconbtn tick-all" data-pick-none="1" title="Deselect all" aria-label="Deselect all"${picked.size ? '' : ' disabled'}>${icon('pickClear')}</button></div>` : ''; })()}
       ${blocks.map(block).join('')}${fq && !blocks.length ? '<p class="cal-none">No items match.</p>' : ''}
       ${kf && !appData.packItems.some(i => kf.has(i.id)) ? '<p class="cal-none">No items on this trip type yet.</p>' : ''}
       ${fq ? '' : `${kf ? `<button type="button" class="add-part" data-action="add-item" data-section="">${icon('plus')}<span>${escapeHtml(`Add or paste items for ${appData.tripTypes.find(t => t.id === kindFilter).name}`)}</span></button>` : ''}
@@ -936,7 +987,7 @@ function openMasterPackList(after = null, showKind = null) {
     else body.innerHTML = top + (appData.packItems.length ? searchLine('master-search', find, 'Search items') : '') + `<div data-master-results>${results}</div>`;
     body.querySelector('.pack-sel-bar')?.remove();
     if (!selBtn) { selBtn = document.createElement('button'); selBtn.type = 'button'; selBtn.className = 'iconbtn group-pick-add'; selBtn.onclick = () => setSelecting(!selecting); body.closest('.form-dialog-panel').append(selBtn); }
-    selBtn.hidden = !appData.packItems.length; selBtn.title = selecting ? 'Stop picking' : 'Pick several to edit'; selBtn.setAttribute('aria-label', selBtn.title); selBtn.innerHTML = icon(selecting ? 'close' : 'selectAll');
+    selBtn.hidden = !appData.packItems.length; selBtn.title = selecting ? 'Stop selecting' : 'Pick several to edit'; selBtn.setAttribute('aria-label', selBtn.title); selBtn.setAttribute('aria-pressed', String(selecting)); selBtn.innerHTML = icon(selecting ? 'pickOn' : 'pick');
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-master-tip]'), 'pack-master');
     if (picked.size) {
       const b = (action, ic, text) => `<button type="button" class="sel-action" data-sel="${action}" aria-label="${escapeHtml(text)}">${icon(ic)}<span>${text}</span></button>`;

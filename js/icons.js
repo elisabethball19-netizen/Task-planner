@@ -61,6 +61,12 @@ const ICONS = {
   print: '<path d="M7 9V3.5h10V9"/><path d="M7 17.5H5a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v6.5H7z"/>',
   suitcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4.5h6V7M8 7v13M16 7v13"/>',
   suitcaseOff: '<mask id="suitcaseOffCut"><rect x="-2" y="-2" width="28" height="28" fill="#fff"/><path d="M3 3l18 18" stroke="#000" stroke-width="4.4"/></mask><g mask="url(#suitcaseOffCut)"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4.5h6V7M8 7v13M16 7v13"/></g><path d="M3 3l18 18"/>',
+  // Picking several (S118, her marked picture 2026-12-27 2:09 PM), the same drawings as Meal Rotation's: start, on, a section's none / some / all, and clear.
+  pick: '<circle cx="12" cy="12" r="9"/><path d="M7.8 12.4l2.9 2.9 5.6-6.1"/>',
+  pickOn: '<circle cx="12" cy="12" r="9" fill="#3f7a5c" stroke="#3f7a5c"/><path d="M7.8 12.4l2.9 2.9 5.6-6.1" stroke="#fff"/>',
+  pickSome: '<circle cx="12" cy="12" r="9" fill="#3f7a5c" stroke="#3f7a5c"/><path d="M8 12h8" stroke="#fff"/>',
+  pickNone: '<circle cx="12" cy="12" r="9"/>',
+  pickClear: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
   deselectAll: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12h10"/>',
   listCheck: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>',
   people: '<circle cx="12" cy="7.5" r="3.2"/><path d="M6.5 20v-2.2a5.5 5.5 0 0 1 11 0V20z"/><circle cx="5.2" cy="9" r="2.3"/><path d="M2 18v-1.3a3.6 3.6 0 0 1 3.9-3.6"/><circle cx="18.8" cy="9" r="2.3"/><path d="M22 18v-1.3a3.6 3.6 0 0 0-3.9-3.6"/>',

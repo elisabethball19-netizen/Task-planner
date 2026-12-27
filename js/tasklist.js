@@ -94,8 +94,8 @@ function selectLine(rows, view) {
   // While filtering: 'Showing 3 tasks: Kitchen, 15 min or less. Clear', as on Meal Groups (her ask 2026-12-23); Clear keeps sort and search.
   const text = taskSelection.size ? escapeHtml(`${picked} of ${rows.length} selected${unseen ? `, plus ${unseen} not shown` : ''}`) : filters.length ? filterLineHtml(`Showing ${count}: ${filters.join(', ')}.`, 'data-action="tl-filter-edit"', 'data-action="tl-clear-filters"') : count;
   return `<div class="tl-select-line"><span class="tl-count" role="status">${text}</span>
-    <button type="button" class="iconbtn tick-all" data-action="tl-select-all" title="Select all" aria-label="Select all">${icon('selectAll')}</button>
-    <button type="button" class="iconbtn tick-all" data-action="tl-deselect-all" title="Deselect all" aria-label="Deselect all"${taskSelection.size ? '' : ' disabled'}>${icon('deselectAll')}</button></div>`;
+    <button type="button" class="iconbtn tick-all" data-action="tl-select-all" title="Select all" aria-label="Select all">${icon('pick')}</button>
+    <button type="button" class="iconbtn tick-all" data-action="tl-deselect-all" title="Deselect all" aria-label="Deselect all"${taskSelection.size ? '' : ' disabled'}>${icon('pickClear')}</button></div>`;
 }
 function renderTaskList(main, tab) {
   const today = todayString(), view = currentListView(), rows = taskListRows(appData, today, view);

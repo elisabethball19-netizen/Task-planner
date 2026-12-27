@@ -95,10 +95,10 @@ const HELP_PAGES = [
     ['Master list', 'On Pack, tap Master list to choose what goes on this trip. Turn an item’s switch on to bring it, or off to leave it. This changes only this trip. Tap its name to see more options. Tap the X to go back to Pack.', [
       ['filter', 'Filter items', 'Show only some items.'],
       ['show', 'Hide items on this trip', 'See only what you haven’t added yet.'],
-      ['selectAll', 'Pick several to edit', 'Tap the circles, then change those items together. The same button on an open section picks from that section only.']]],
+      ['pick', 'Pick several to edit', 'Tap the circles, then change those items together. Tap the button again when you’re done. The same button on an open section picks from that section only.']]],
     ['Change a section', 'Hold a section’s name to rename or delete it.'],
     ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you add items to a trip, a bar offers to add them to its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. Taking an item off a trip never changes the type. To do that, use the links at the bottom of Master list.'],
-    ['On Trip prep', 'Turn a job on and it shows on Today when it’s time.'],
+    ['On Trip prep', 'Check off a job any time, even weeks early. Until you do, it shows on Today when it’s time. Tap Master list there to choose which jobs this trip needs.'],
     ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. More options has the trip types, who it’s for, how many, and the weather or months to take it. On Trip prep, the + adds a job.', null, 'plus']
   ] },
   { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [

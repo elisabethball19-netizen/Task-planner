@@ -187,6 +187,8 @@ function calendarItemsFor(data, date, today) {
     if (e.kind === 'busy' || isRange(e)) { if (occursOn(e, date)) out.push({ event: e, date, busy: true }); }
     if (isRange(e)) {
       for (const x of prepAround(data, e, date)) {
+        // Done ahead of its day (ticked on Trip prep, S116, her ask 2026-12-27 1:26 PM): crossed off until that evening, then it never shows up again.
+        if (x.done && x.doneOn < x.date && x.doneOn !== today) continue;
         if (x.date === date || (date === today && x.date < today && today <= x.start && (!x.done || x.doneOn === today)))
           out.push({ event: e, date: x.date, start: x.start, prep: x.prep, done: x.done });
       }
@@ -587,13 +589,14 @@ function offerCover(eventId, after) {
 /* One prep task of the trip or company list (Meal Rotation's Edit to-do window, S9 2026-12-19): name, days before,
    minutes. Nothing is saved here; the event dialog saves the list with the event. */
 /* masterSwitch (the trip window): an 'Also save to the master list' switch, off; onSave and onDelete get its value. */
-function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, masterSwitch = false) {
+function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, masterSwitch = false, masterBox = null) {   // masterBox: true or false shows the Update master list box that way
   const dialog = openFormDialog({
     title: title || (item ? 'Edit prep task' : 'Add prep task'), deleteLabel: 'Delete prep task',
     build: body => {
       body.classList.add('cal-dialog');
-      // In the trip window: a 'Prep task' heading (her notes 2026-12-20 21:26). No Update master list box since v111 (her yes 2026-12-21 9:22 AM): a changed job's row has the master list button.
+      // In the trip window: a 'Prep task' heading (her notes 2026-12-20 21:26). The Update master list box is back on Trip prep since S117, on each time, as in Edit item on Pack.
       body.innerHTML = `${masterSwitch ? `<div class="field">${sectionHead('Prep task')}` : ''}<input type="text" class="field-input" data-prep="name" aria-label="Prep task" placeholder="${kind === 'trip' ? 'Like Ask a neighbor to water the plants' : 'Like Wash the guest towels'}" value="${escapeHtml(item?.name || '')}">
+        ${masterBox == null ? '' : `<label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master"${masterBox ? ' checked' : ''}><span>${item ? 'Update master list' : 'Add to master list'}</span></label>`}
         ${masterSwitch ? '</div>' : ''}
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" value="${item ? item.daysBefore : 1}"><span class="field-word">days before</span></div>
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="1" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>

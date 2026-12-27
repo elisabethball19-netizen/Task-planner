@@ -96,7 +96,7 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   const close = () => {
     if (entry.closed) return; entry.closed = true;
     overlay.remove(); openDialogs.splice(openDialogs.indexOf(entry), 1);
-    if (history.state?.taskPlannerDialog) history.back();
+    if (history.state?.taskPlannerDialog) history.go(entry.step ? -2 : -1);
   };
   entry.close = () => { entry.closed = true; overlay.remove(); openDialogs.splice(openDialogs.indexOf(entry), 1); };
   build(body);
@@ -113,7 +113,9 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
   history[swapping ? 'replaceState' : 'pushState']({ ...history.state, taskPlannerDialog: openDialogs.length + 1 }, ''); swapping = false;
   openDialogs.push(entry); document.body.append(overlay);
   // Nothing is focused on open, so the keyboard stays down until she taps a box (her wish 2026-12-18).
-  return { panel: body, close, showError: text => { error.textContent = text; }, swapOut: () => { entry.close(); swapping = true; } };
+  // step(fn): something inside the window that Back ends first, before closing it (picking several); endStep() ends it from a button.
+  const step = fn => { entry.step = fn; history.pushState({ ...history.state, dialogStep: openDialogs.length }, ''); }, endStep = () => { if (entry.step) history.back(); };
+  return { panel: body, close, step, endStep, showError: text => { error.textContent = text; }, swapOut: () => { entry.close(); swapping = true; } };
 }
 /* Replace one dialog with another in the same frame, keeping its place in history, so nothing blinks (her note
    2026-12-20, Quick add's Repeats switch and tabs). keepHeight: the new window is at least as tall as the old one. */
@@ -131,6 +133,8 @@ function swapDialog(old, open, { keepHeight = false } = {}) {
 // Android Back closes the top dialog first (listener runs before the app's own).
 window.addEventListener('popstate', event => {
   const depth = Number(event.state?.taskPlannerDialog) || 0;
+  const top = openDialogs.at(-1);
+  if (top?.step && openDialogs.length === depth && event.state.dialogStep !== depth) { const fn = top.step; top.step = null; event.stopImmediatePropagation(); fn(); return; }
   if (openDialogs.length <= depth) return;
   while (openDialogs.length > depth) openDialogs[openDialogs.length - 1].close();
   event.stopImmediatePropagation();
@@ -138,7 +142,7 @@ window.addEventListener('popstate', event => {
 
 // Closes every open window (one history move back) and then runs fn, e.g. to go to another page (O19).
 function leaveDialogsThen(fn) {
-  const n = openDialogs.length; if (!n) { fn(); return; }
+  const n = openDialogs.length + openDialogs.filter(d => d.step).length; if (!n) { fn(); return; }
   // Closed here first, so the history move back passes through the listeners (the dialogs' own one stops it otherwise).
   while (openDialogs.length) openDialogs[openDialogs.length - 1].close();
   window.addEventListener('popstate', () => setTimeout(fn, 0), { once: true }); history.go(-n);

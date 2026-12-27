@@ -33,7 +33,7 @@ function holdLine(row) {
   if (kind === 'd') return holdTask(id);
   if (kind === 'p') return holdTask(id.split(':')[0]);
   if (kind === 'b') return holdEvent(id);
-  if (kind === 'q') { const [eventId, prepId, start] = id.split('|'); return appData.events.find(x => x.id === eventId)?.kind === 'trip' ? () => openTripPrepDialog(eventId, prepId) : holdEvent(eventId, start); }
+  if (kind === 'q') { const [eventId, prepId, start] = id.split('|'); return appData.events.find(x => x.id === eventId)?.kind === 'trip' ? () => openTripPrepDialog(eventId, prepId, renderView, { master: true }) : holdEvent(eventId, start); }
   if (kind === 'm') return () => showNote('This one comes from Smorgas Board. Edit it there.');
   return null;
 }
@@ -43,8 +43,9 @@ function holdOrganize(row) {
   const r = organizeRows(t.event, t.start).all.find(x => x.id === row.querySelector('[data-org-row]')?.dataset.orgRow);
   return r ? () => openOrganizeItem(t, r) : null;
 }
-// Pack: the name (a person's row too) opens the item's edit window.
+// Pack: the name (a person's row too) opens the item's edit window; Trip prep: the job's.
 function holdPackRow(row) {
+  const job = row.querySelector('[data-prep-tick]')?.dataset.prepTick, on = job && viewTrip(); if (job) return on ? () => openTripPrepDialog(on.event.id, job, renderView, { master: true }) : null;
   const t = viewTrip(), id = row.querySelector('[data-trip-tick]')?.dataset.tripTick.split('|')[0];
   return t && id && packList(t.event, t.start)?.items.some(x => x.id === id) ? () => openPackCountDialog(t.event.id, t.start, id, renderView) : null;
 }

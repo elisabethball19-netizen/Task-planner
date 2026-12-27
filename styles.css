@@ -265,6 +265,7 @@ input.preference-switch:checked::after{left:17px}
 .done-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12.5l4.2 4.2 8.8-9.4' fill='none' stroke='%23444' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .pick-check{-webkit-appearance:none;appearance:none;flex:0 0 20px;width:20px;height:20px;margin:1px;box-sizing:border-box;border:2px solid #444;border-radius:50%;background:#fff no-repeat center/20px 20px;cursor:pointer}   /* picking several: round; square boxes mean done (her yes 2026-12-27 1:40 PM, S115; the same in Meal Rotation) */
 .pick-check:checked{border-color:#3f7a5c;background-color:#3f7a5c;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.7 3.7 7.3-7.9' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.pick-toggle[aria-pressed=true]{background:none}
 .pick-check:focus-visible{outline:2px solid var(--sage-active);outline-offset:2px}
 .done-check:focus-visible{outline:2px solid var(--sage-active);outline-offset:2px}
 .plan-task-line>.done-check{margin-right:6px}
@@ -812,9 +813,7 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 /* Organize like Meal Groups (her design 2026-12-21 4:43 PM): category cards, two folding parts, row menus */
 .org-sub{position:relative}
 .org-sub .section-label{box-sizing:border-box;padding-left:11px}
-.org-head-picks{display:flex;flex:none}
 .org-pick-hint{margin-bottom:10px}
-.org-head-picks .iconbtn{width:40px;height:40px}
 .org-items>.org-item:last-child{border-bottom:0}
 .trip-title-row .tip-restore{position:static;flex:none;width:40px;height:40px}
 .org-plain-tools{position:static;justify-content:flex-end;margin-top:6px}
@@ -981,3 +980,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .pack-kind-cols>.switch-option{flex:0 1 auto;min-width:calc(50% - 7px)}
 .pack-kind-cols>.switch-option:first-child{flex-basis:100%}
 .pack-kind-cols .switch-option span{min-width:0;overflow-wrap:anywhere}
+/* Trip prep's rows to check off (S116): the job's day under its name (inline-block, so it isn't crossed off), minutes on the right */
+.prep-tick-row .restock-name small{display:inline-block;width:100%;font-size:calc(13px * var(--text-factor,1));line-height:1.35;color:#5f6a72;text-decoration:none}
+.prep-tick-row{align-items:flex-start}
+.prep-tick-row .plan-task-minutes{flex:none;padding-top:2px}
+.prep-row>.pick-check{margin-top:10px;align-self:flex-start}

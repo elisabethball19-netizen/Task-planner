@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v220';
+const APP_VERSION = 'v221';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -185,7 +185,7 @@ function showView(id, { push = true, params, replace = false } = {}) {
   if (!VIEWS.some(v => v.id === id)) id = 'today';
   if (push && settingsOpen()) { setSettingsShown(false); history.replaceState({ taskPlannerView: currentView, params: viewParams }, ''); }
   const from = currentView === 'trip' ? history.state?.from : currentView;   // the page before packing
-  const wasPop = currentView === 'trip' && viewParams?.tab === 'organize';
+  const wasPop = currentView === 'trip' && !!TRIP_POPS[viewParams?.tab];
   const changed = id !== currentView || (params !== undefined && JSON.stringify(params) !== JSON.stringify(viewParams));
   currentView = id;
   if (params !== undefined) viewParams = params; else if (id !== 'trip') viewParams = null;
@@ -193,7 +193,7 @@ function showView(id, { push = true, params, replace = false } = {}) {
   if (push && changed) history[replace ? 'replaceState' : 'pushState']({ taskPlannerView: id, params: viewParams, ...(id === 'trip' ? { from } : {}) }, '');
   renderView();
   // Master list opens and closes over Pack, which stays where it was.
-  if (changed && !wasPop && !(id === 'trip' && viewParams?.tab === 'organize')) window.scrollTo(0, 0);
+  if (changed && !wasPop && !(id === 'trip' && TRIP_POPS[viewParams?.tab])) window.scrollTo(0, 0);
 }
 
 document.getElementById('bottomNav').addEventListener('click', event => {
@@ -206,7 +206,7 @@ document.getElementById('view').addEventListener('input', e => handleTripsInput(
 {
   const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
   fab.title = 'Quick add a task'; fab.setAttribute('aria-label', 'Quick add a task'); fab.innerHTML = icon('plus');
-  fab.addEventListener('click', () => { const t = currentView === 'trip' && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; if (t && viewParams?.tab === 'prep') { const tr = viewTrip(); if (tr) { tripAddPrep(tr); return; } }  /* her ask 2026-12-22 2:55 PM: + on Prep adds a job */ openQuickAdd(t ? { mode: 'pack', trip: t, section: tripOpenSection() } : currentView === 'trip' ? { mode: 'pack' } : {}); }); document.body.append(fab);
+  fab.addEventListener('click', () => { const t = currentView === 'trip' && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; if (t && ['prep', 'jobs'].includes(viewParams?.tab)) { const tr = viewTrip(); if (tr) { tripAddPrep(tr); return; } }  /* her ask 2026-12-22 2:55 PM: + on Prep adds a job */ openQuickAdd(t ? { mode: 'pack', trip: t, section: tripOpenSection() } : currentView === 'trip' ? { mode: 'pack' } : {}); }); document.body.append(fab);
 }
 document.getElementById('view').addEventListener('change', event => { handleTripsChange(event) || handleTaskListChange(event) || handleWeekChange(event) || handleRestockChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {
