@@ -1,4 +1,4 @@
-/* Logic checks for S170: on This Week, what is done sits under a closed Completed line at the bottom of its day.
+/* Logic checks for S170: on This Week, what is done sits under a closed Completed line at the bottom of its day; S182: whatever was done that day, planned for it or not.
    Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/donefold_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -45,30 +45,47 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     await p.click('#undo'); await wait(); ok((await head(0).innerText()).includes('3'), `${T}: Undo puts it under Completed again`);
     await p.click('#redo'); await wait(); ok((await head(0).innerText()).includes('2'), `${T}: Redo works`);
     await head(0).click(); await wait(); ok((await names(0)).join() === LONG, `${T}: a second tap closes it`);
-    await act(2, 'Vacuum', 'done'); await head(2).click(); await wait();
-    ok(await head(0).getAttribute('aria-expanded') === 'false' && await head(2).getAttribute('aria-expanded') === 'true', `${T}: each day opens on its own`);
-    await p.click('#bottomNav [data-view=today]'); await p.click('#bottomNav [data-view=week]'); await wait(); ok(await head(2).getAttribute('aria-expanded') === 'false', `${T}: closed again after another page`);
+    // S182: planned for Wednesday, done today: under today's Completed, not on Wednesday.
+    await act(2, 'Vacuum', 'done'); await head(0).click(); await wait();
+    ok((await names(0)).includes('Vacuum') && (await names(2)).length === 0 && (await card(2).innerText()).includes('Nothing planned'), `${T}: a task done early shows on the day it was done only`);
+    await act(0, 'Vacuum', 'not-done'); ok((await names(2)).join() === 'Vacuum' && !(await names(0)).includes('Vacuum'), `${T}: Not done puts it back on its own day`);
+    await act(2, 'Vacuum', 'done');
+    // Not planned at all: Done today on Tasks, a whole task and a task with steps.
+    await p.evaluate(() => { commitChange('x', d => { d.tasks.push(makeTask({ id: 'sw', name: 'Sweep floors', minutes: 20, lastDone: '2026-12-13', every: 2, unit: 'month' }), makeTask({ id: 'daily', name: 'Dishes', kind: 'always', every: 1, unit: 'day', minutes: 10 })); }); doneFromLibrary('sw'); doneFromLibrary('daily'); }); await wait();
+    ok((await names(0)).filter(x => x === 'Sweep floors').length === 1 && !(await names(0)).includes('Dishes') && !(await p.evaluate(() => appData.week.entries.some(e => e.taskId === 'sw'))), `${T}: a task done from Tasks shows under today's Completed, a daily one doesn't`);
+    await p.screenshot({ path: `${shots}/${T}-donefold-unplanned-360.png` });
+    await act(0, 'Sweep floors', 'edit-entry'); ok(await p.locator('.form-dialog [data-field=name]').inputValue() === 'Sweep floors', `${T}: its Edit task opens it`); await p.goBack(); await wait();
+    await card(0).locator('.plan-task', { hasText: 'Sweep floors' }).locator('[data-action=not-done]').click(); await wait();
+    ok(!(await names(0)).includes('Sweep floors') && await p.evaluate(() => findTask('sw').lastDone) === '2026-12-13', `${T}: its Not done takes it back, last done too`);
+    await p.click('#undo'); await wait(); ok((await names(0)).includes('Sweep floors'), `${T}: Undo brings it back`);
+    ok(await p.evaluate(() => {
+      const d = clone(appData), D = '2026-12-14', n = () => doneOnDate(d, D).length, was = n();
+      d.tasks.push(makeTask({ id: 'st', name: 'Baths', minutes: 30, parts: [{ id: 's1', name: 'Up' }, { id: 's2', name: 'Down' }] }));
+      markDone(d, 'st', 's1', false, D); const step = n() - was; markDone(d, 'sw', null, false, D); const twice = n() - was; markDone(d, 'st', null, false, D); const whole = n() - was;
+      d.tasks = d.tasks.filter(t => t.id !== 'st'); return [step, twice, whole, n() - was].join();
+    }) === '1,1,1,0', `${T}: one step counts, twice in a day counts once, the whole task covers its steps, a deleted task is left out`);
+    await p.click('#bottomNav [data-view=today]'); await p.click('#bottomNav [data-view=week]'); await wait(); ok(await head(0).getAttribute('aria-expanded') === 'false', `${T}: closed again after another page`);
     // A trip or visit's done job folds too; the visit itself stays in view.
     await p.evaluate(() => { commitChange('Company', d => { d.events.push(touch({ id: 'co', kind: 'company', name: 'Grandma', date: '2026-12-15', endDate: '2026-12-16', done: {} })); d.prepLists = [touch({ id: 'cl', kind: 'company', prep: [{ id: 'c1', name: 'Make the beds', minutes: 10, daysBefore: 1 }], keep: [] })]; }); renderView(); });
     const before = await card(0).innerText(); await p.evaluate(() => { const x = calendarItems('2026-12-14', '2026-12-14').find(i => !i.busy); setPrepDone(x.key.slice(2), true); }); await wait();
-    ok(before.includes('Make the beds') && !(await card(0).innerText()).includes('Make the beds') && (await head(0).innerText()).includes('3') && (await card(1).innerText()).includes('Grandma'), `${T}: a done prep job goes under Completed, the visit stays`);
+    ok(before.includes('Make the beds') && !(await card(0).innerText()).includes('Make the beds') && (await head(0).innerText()).includes('5') && (await card(1).innerText()).includes('Grandma'), `${T}: a done prep job goes under Completed, the visit stays`);
     // S171: a day gone by shows the count and time of what was done; undone tasks move on but still count for it.
     const past = async (n, date) => { if (date) { await p.clock.setFixedTime(new Date(`${date}T09:00:00`)); await p.reload(); await p.click('#bottomNav [data-view=week]'); await wait(); } return (await card(n).locator('.past-day-line').allInnerTexts()).join('|'); };
-    ok(await past(0, '2026-12-15') === '3 of 4 tasks completed • 30 minutes' && await head(0).count() === 0, `${T}: a past day shows count and minutes (${await past(0)})`);
+    ok(await past(0, '2026-12-15') === '5 of 6 tasks completed in 60 minutes' && await head(0).count() === 0, `${T}: a past day shows count and minutes (${await past(0)})`);
     await p.screenshot({ path: `${shots}/${T}-donefold-past-360.png` });
-    ok(await past(0, '2026-12-17') === '3 of 4 tasks completed • 30 minutes' && (await past(1)).split('|').length === 1 && (await past(1)).includes('Grandma'), `${T}: still so after more days, a day with nothing done adds no 0 of (${await past(0)} / ${await past(1)})`);
+    ok(await past(0, '2026-12-17') === '5 of 6 tasks completed in 60 minutes' && (await past(1)).split('|').length === 1 && (await past(1)).includes('Grandma'), `${T}: still so after more days, a day with nothing done adds no 0 of (${await past(0)} / ${await past(1)})`);
     ok(await p.evaluate(LONG => { const r = dayResult(appData, 1), e = appData.week.entries.find(x => entryName(appData, x) === LONG); return r.done === 0 && r.total === 1 && e.missed.join() === '2026-12-14,2026-12-15'; }, LONG), `${T}: a task missed two days counts on both`);
-    await p.click('[data-action=replan]'); await wait(); ok(await past(0) === '3 of 4 tasks completed • 30 minutes', `${T}: Re-plan keeps the count`);
+    await p.click('[data-action=replan]'); await wait(); ok(await past(0) === '5 of 6 tasks completed in 60 minutes', `${T}: Re-plan keeps the count`);
     const r2 = await p.evaluate(LONG => {
       const e = appData.week.entries.find(x => entryName(appData, x) === LONG), at = { today: dayResult(appData, 0).done };
       commitChange('Done', d => { const x = findEntry(d, e.id); x.doneLogId = markDone(d, x.taskId, x.partId, false, '2026-12-17'); x.done = true; x.doneDate = '2026-12-17'; }); at.late = dayResult(appData, 0); undoChange();
       commitChange('Done earlier', d => { const x = findEntry(d, e.id); x.doneLogId = markDone(d, x.taskId, x.partId, false, '2026-12-14'); x.done = true; x.doneDate = '2026-12-14'; }); at.early = dayResult(appData, 0); at.day = dayResult(appData, 3); undoChange();
       const old = clone(appData), o = findEntry(old, e.id); delete o.missed; at.old = dayResult(old, 0); return at;
     }, LONG);
-    ok(r2.late.done === 3 && r2.late.total === 4, `${T}: done two days later doesn't change that day ${JSON.stringify(r2.late)}`);
-    ok(r2.early.done === 4 && r2.early.minutes === 40 && r2.day.total === 0, `${T}: Done earlier counts on the day it was done, not twice ${JSON.stringify([r2.early, r2.day])}`);
-    ok(r2.old.total === 4, `${T}: tasks carried by an older version still count ${JSON.stringify(r2.old)}`);
-    await p.evaluate(() => { commitChange('x', d => { d.settings.showMinutes = false; }); renderView(); }); ok(await past(0) === '3 of 4 tasks completed', `${T}: minutes turned off are left out`); await p.click('#undo'); await wait();
+    ok(r2.late.done === 5 && r2.late.total === 6, `${T}: done two days later doesn't change that day ${JSON.stringify(r2.late)}`);
+    ok(r2.early.done === 6 && r2.early.minutes === 70 && r2.day.total === 0, `${T}: Done earlier counts on the day it was done, not twice ${JSON.stringify([r2.early, r2.day])}`);
+    ok(r2.old.total === 6, `${T}: tasks carried by an older version still count ${JSON.stringify(r2.old)}`);
+    await p.evaluate(() => { commitChange('x', d => { d.settings.showMinutes = false; }); renderView(); }); ok(await past(0) === '5 of 6 tasks completed', `${T}: minutes turned off are left out`); await p.click('#undo'); await wait();
     await p.locator('.week-selector input[value="1"]').check(); await wait(); ok(await p.locator('.day-done').count() === 0, `${T}: Next week has no Completed line`);
     ok(!errors.length, `${T}: no page errors ${errors.join()}`); await ctx.close();
   }
