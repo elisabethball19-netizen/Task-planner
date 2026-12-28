@@ -4,7 +4,7 @@
    Stop marks the task (or the one step on that line) done today with the minutes taken, with Undo; the task's (or
    step's) minutes become the average of its last 3 timed runs (target.timedRuns). Cancel throws the time away.
    data.timer: { entryId, taskId, partId, startedAt (ms), pausedMs (time spent paused), pausedAt (ms or null),
-   forDate (started on Next week, S176: the turn it is for; entryId is null then) } */
+   forDate (started on Next week, S177: the turn it is for; entryId is null then) } */
 const TIMER_RUNS = 3;
 function timerElapsed(timer, now = Date.now()) {
   if (!timer) return 0;
@@ -35,7 +35,7 @@ function startTimer(entryId) {
   openEntry = null;
   commitChange('Start timer', d => { d.timer = { entryId, taskId: e.taskId, partId: e.partId || null, startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
 }
-// Started from Next week (S176): line = 'taskId:partId:shown date'.
+// Started from Next week (S177): line = 'taskId:partId:shown date'.
 function startAheadTimer(line) {
   const [taskId, partId, forDate] = line.split(':'); if (!findTask(taskId) || appData.timer) return;
   openEntry = null;

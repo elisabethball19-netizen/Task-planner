@@ -44,7 +44,7 @@ function entryLine(entry) {
   if (isOpen) html += linksBox(task, entry.partId);
   return html + '</div>';
 }
-// S129: a task on Next week. Its menu is the one on This Week (her ask 2026-12-28, S176): Done and the timer do it early, for that day's turn.
+// S129: a task on Next week. Its menu is the one on This Week (her ask 2026-12-28, S177): Done and the timer do it early, for that day's turn.
 function previewLine(entry, date) {
   const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who].filter(Boolean).join(' · ');
   const key = `p:${entry.taskId}:${entry.partId || ''}:${date}`, isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
@@ -371,7 +371,7 @@ function entrySkip(id) {
   // A task strictly linked to this one (mop with sweep, O9) is skipped with it; skipping the linked task leaves the main one.
   if (commitChange('Not this week', d => { const e = findEntry(d, id); if (isRepeating(entryTask(d, e))) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); skipLinked(d, id); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
 }
-// Done and Not next week on Next week (S176); line as in previewMove. The line leaves the page, so a message says so, with Undo.
+// Done and Not next week on Next week (S177); line as in previewMove. The line leaves the page, so a message says so, with Undo.
 function previewFinish(line) {
   const [taskId, partId, date] = line.split(':'), name = entryName(appData, { taskId, partId: partId || null });
   openEntry = null; if (previewDone(taskId, partId, date)) showUndoToast(`${name}: done`);
