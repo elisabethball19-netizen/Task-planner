@@ -106,7 +106,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       for (const [name, [o, change]] of Object.entries(sets)) for (const ahead of [false, true]) {
         const d = { ...emptyData(), settings: { setupDone: true } }; d.tasks = [makeTask({ id: 'x', name: 'x', minutes: 10, every: 1, unit: 'week', lastDone: '2026-12-10', ...o })]; ensureWeek(d, today);
         for (let i = 0; i < 2; i++) { const id = markDone(d, 'x', null, false, today); d.week.entries.push(newEntry({ taskId: 'x', day: 6, done: true, doneDate: today, doneLogId: id, ...(ahead && isRepeating(d.tasks[0]) ? { ahead: true, forDate: '2026-12-29' } : {}) })); }
-        change(d); d.tasks[0].changedAt = Date.UTC(2026, 11, 28, 4); appData = clone(d); writeData(appData); const next = f(previewNextWeek(appData, today).entries.map(e => [e.taskId, e.day])), a = f(appData); loadData();
+        change(d); d.tasks[0].changedAt = Date.UTC(2026, 11, 28, 4); appData = normalizeData(clone(d)); appData.tasks = clone(d.tasks); appData.doneLog = clone(d.doneLog); writeData(appData); const next = f(previewNextWeek(appData, today).entries.map(e => [e.taskId, e.day])), a = f(appData); loadData();
         if (f(appData) !== a || f(previewNextWeek(appData, today).entries.map(e => [e.taskId, e.day])) !== next) out.push(`${name}, ahead ${ahead}: last done ${findTask('x').lastDone}`);
       }
       localStorage.setItem(STORAGE_PREFIX + DATA_KEY, was); loadData(); renderView(); return out; });
