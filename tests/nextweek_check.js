@@ -121,7 +121,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // Edit from next week
     await card(2).locator('.plan-task-name', { hasText: 'recycling' }).click();
     const acts = await card(2).locator('.task-action').allTextContents();
-    ok(acts.map(x => x.trim()).join() === 'Reschedule,Edit task', `${T}: a tap shows Reschedule and Edit task (${acts})`);
+    ok(acts.map(x => x.trim()).join() === 'Edit task,Reschedule', `${T}: a tap shows Reschedule and Edit task (${acts})`);
     await card(2).scrollIntoViewIfNeeded(); await p.mouse.wheel(0, 250); await p.waitForTimeout(100);
     await p.screenshot({ path: `${shots}/${T}-s138-menu.png` });
     await card(2).locator('[data-action=edit-entry]').click();
