@@ -5,7 +5,7 @@
 
    Event shape (data.events):
    { id, kind ('busy' | 'trip' | 'company'), name, date ('YYYY-MM-DD'; first day of the first time),
-     start, end (appointments, kind 'busy' since before S174: 'HH:MM', or null for All day and for older ones saved with only a length),
+     start, end (appointments, kind 'busy' since before S175: 'HH:MM', or null for All day and for older ones saved with only a length),
      endDate (trips and company: last day of the first time), repeat ('none' | 'week' | 'month' | 'year'; O15, older
      ones have yearly: true instead), repeatUntil (last day a repeat may start, or null), busy (appointments: minutes, worked out from start and end, or 'day' = All day),
      done (trips and company: { 'prep:<prep id>' (first time) or
@@ -135,7 +135,7 @@ function prepAround(data, event, date) {
   if (!eventPrepList(data, event).some(isAfterJob)) return out;
   return [...startsBetween(event, addDays(date, -spanDays(event) - AFTER_MAX - REMINDER_WAIT_DAYS), addDays(date, -1)).flatMap(s => prepItems(data, event, s).filter(x => isAfterJob(x.prep))), ...out];
 }
-// S174: a day's plans in order: trips, company and All day first, then appointments by their start time.
+// S175: a day's plans in order: trips, company and All day first, then appointments by their start time.
 function eventStart(event) { return event.kind === 'busy' && event.start || ''; }
 function eventsOn(data, date) { return (data.events || []).filter(e => occursOn(e, date)).sort((a, b) => eventStart(a).localeCompare(eventStart(b))); }
 function busyMinutes(event) { return event.busy === 'day' ? Infinity : Number(event.busy) || 0; }
@@ -431,7 +431,7 @@ function keepCandidates(data, keep) {
 }
 const keepSwitch = (t, keep) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-keep="${t.id}"${keep.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}${t.kind === 'always' ? ' <small class="keep-note">Every day</small>' : ''}</span></label>`;
 
-/* New or edit: name, kind (one tap), date or dates, Repeat, then the times (appointments, S174) or the prep list and
+/* New or edit: name, kind (one tap), date or dates, Repeat, then the times (appointments, S175) or the prep list and
    the Keep doing list (trips and company). The two lists are the same for every trip (or every visit); changes
    to them are saved with the event, in one Undo step. */
 // prefill (O19 Copy to a new trip): { name, days } for a new one. after gets the saved id.
@@ -439,7 +439,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
   const draft = event ? { ...event, endDate: event.endDate || event.date, repeat: repeatOf(event), repeatUntil: event.repeatUntil || null, extraPrep: (event.extraPrep || []).map(p => ({ ...p })) }
     : { kind, name: prefill?.name || '', date, endDate: prefill?.days > 1 ? addDays(date, prefill.days - 1) : date, repeat: 'none', repeatUntil: null, guests: null, extraPrep: [] };
   draft.guestsRaw = Number.isInteger(draft.guests) && draft.guests > 0 ? String(draft.guests) : '';
-  /* S174 (her idea 2026-12-28): appointments took over from busy days. The time a day loses is worked out from start and end.
+  /* S175 (her idea 2026-12-28): appointments took over from busy days. The time a day loses is worked out from start and end.
      An older busy day has a length and no times; it keeps that length until she picks times or All day. */
   draft.start = draft.start || ''; draft.end = draft.end || ''; draft.allDay = event?.kind === 'busy' && event.busy === 'day';
   const oldLength = event?.kind === 'busy' && !event.start && event.busy !== 'day' ? Number(event.busy) || 0 : 0;

@@ -1,4 +1,4 @@
-/* S174: appointments took over from busy days (kind 'busy' with start and end). Times, length, All day, order in the day list,
+/* S175: appointments took over from busy days (kind 'busy' with start and end). Times, length, All day, order in the day list,
    older busy days, repeat, cancel, Back, Undo, reload, Smorgas Board's calendar, print, Today app. Fixed clock (Wed 2026-12-16).
    Run from the repo root: node tests/appointment_check.js */
 const { chromium } = require('playwright');
