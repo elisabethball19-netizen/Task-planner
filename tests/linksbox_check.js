@@ -31,11 +31,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await open('w', 'h'); ok(await box().count() === 1 && await rows() === '', `${N}: an opened card has an empty Links box with a +`);
     // From washing: folding follows it, the day after, for this step.
     await box().locator('[data-link-act=add]').click(); await wait();
-    ok(await top().locator('[data-link-who=other]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-link-who=this]').isDisabled(), `${N}: washing has set days, so the other task follows`);
-    ok((await top().locator('[data-field=link-part]').textContent()).trim() === 'Household laundry', `${N}: the link is for this card's step`);
-    await top().locator('[data-field=link]').click(); await wait(); ok((await top().locator('.choice-option').allTextContents()).join('|') === 'Fold laundry|Change all of the towels in the upstairs and downstairs bathrooms|Wash bedding', `${N}: only Roughly tasks can follow, no daily or one-time ones`);
-    await top().locator('.choice-option').first().click(); await wait(); await top().locator('[data-field=link-days]').fill('1');
-    ok(await top().locator('[data-link-summary]').textContent() === 'Fold laundry is scheduled the day after Household laundry', `${N}: the sentence says which one follows (${await top().locator('[data-link-summary]').textContent()})`);
+    ok(await top().locator('[data-link-who]').count() === 0 && await top().locator('.radio-pick[data-link-kind=goes]').getAttribute('aria-pressed') === 'true' && await top().locator('.week-nudge[data-link-before]').count() === 2, `${N}: radio circles for Goes with / Keep apart, buttons for after / before, no 'Which one follows' (S186)`);
+        await top().locator('[data-field=link]').click(); await wait(); ok((await top().locator('.choice-option').allTextContents()).join('|') === 'Fold laundry|Change all of the towels in the upstairs and downstairs bathrooms|Wash bedding', `${N}: only Roughly tasks can follow, no daily or one-time ones`);
+    await top().locator('.choice-option').first().click(); await wait(); ok((await top().locator('[data-field=link-part]').textContent()).trim() === 'Household laundry', `${N}: the link is for this card's step`); await top().locator('[data-field=link-days]').fill('1'); await top().locator('[data-link-before="1"]').click();
+    ok(await top().locator('[data-link-summary]').textContent() === 'Household laundry is scheduled the day before Fold laundry', `${N}: from washing: the day before folding (${await top().locator('[data-link-summary]').textContent()})`);
     await p.screenshot({ path: `${shots}/${N}-lb-dialog-360.png` }); await save();
     ok(await st() === '[["f",{"taskId":"w","partId":"h","roughly":false,"days":1,"before":false},0]]' && await days('f') === '3', `${N}: saved on folding, planned the day after at once (${await st()} ${await days('f')})`);
     ok(await rows() === 'Fold laundry / The day after this step', `${N}: washing shows it (${await rows()})`);
@@ -43,11 +42,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await open('f'); ok(await rows() === 'Wash laundry: Household laundry / The day before', `${N}: folding shows it from its side (${await rows()})`);
     // Edit from folding: two days, and washing follows along
     await box().locator('[data-link-act=toggle]').click(); await wait(); await p.evaluate(() => document.querySelector('.links-box').scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${shots}/${N}-lb-week-360.png` });
-    await box().locator('[data-link-act=edit]').click(); await wait(); ok(await top().locator('[data-link-who=this]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-field=link-days]').inputValue() === '1', `${N}: Edit link opens it from this side`);
+    await box().locator('[data-link-act=edit]').click(); await wait(); ok(await top().locator('[data-link-before="0"]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-field=link-days]').inputValue() === '1', `${N}: Edit link opens it from this side`);
     await top().locator('[data-field=link-days]').fill('2'); await save(); await open('w', 'h'); ok(await rows() === 'Fold laundry / 2 days after this step' && await days('f') === '4', `${N}: changed from folding, washing shows the same link (${await rows()} ${await days('f')})`);
     // A second one, roughly before, for all steps; and Keep apart
     await box().locator('[data-link-act=add]').click(); await wait(); await pick('Change all'); await top().locator('[data-field=link-part]').click(); await wait(); await top().locator('.choice-option', { hasText: 'All steps' }).click(); await wait();
-    await top().locator('.switch-option', { hasText: 'Roughly' }).click(); await top().locator('[data-link-before="1"]').click(); await save();
+    await top().locator('.switch-option', { hasText: 'Roughly' }).click(); await save();
     await box().locator('[data-link-act=add]').click(); await wait(); await top().locator('[data-link-kind=apart]').click(); await top().locator('[data-field=link]').click(); await wait(); await top().locator('.choice-option', { hasText: 'Wash bedding' }).click(); await top().locator('[aria-label="Use these"]').click(); await wait(); await save();
     const three = 'Fold laundry / 2 days after this step | Change all of the towels in the upstairs and downstairs bathrooms / The same day or up to 2 days before | Wash bedding / Never the same day as this step';
     ok(await rows() === three, `${N}: three links on one card (${await rows()})`); await p.evaluate(() => document.querySelector('.links-box').scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${shots}/${N}-lb-three-360.png` });
@@ -58,12 +57,12 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await box().locator('[data-link-act=toggle]').click(); await wait(); await box().locator('[data-link-act=remove]').click(); await wait(); ok(await rows() === '' && !(await st()).includes('partId":null') && await p.locator('.undo-toast').count() === 0, `${N}: the X removes it on both, with no message`);
     await p.evaluate(() => scrollTo(0, 0)); await p.click('#undo'); await wait(); ok(await st() === full, `${N}: Undo brings it back`); await p.evaluate(() => loadData()); ok(await st() === full, `${N}: a reload keeps them`);
     // Refusals: already goes with another; same day and kept apart; Back changes nothing
-    await open('b'); await box().locator('[data-link-act=add]').click(); await wait(); await top().locator('[data-link-who=other]').click(); await pick('Fold laundry'); await save();
-    ok((await top().textContent()).includes('Fold laundry already goes with Wash laundry: Household laundry. Change that link first.'), `${N}: a task follows only one`);
-    await top().locator('[data-link-who=this]').click(); await pick('Household'); await save(); ok((await top().textContent()).includes('both on the same day as'), `${N}: the same day and kept apart is refused`);
+    await p.evaluate(() => { commitChange('z', d => { d.tasks.find(t => t.id === 'f').link = { taskId: 't', roughly: false, days: 0, before: false }; }); }); await open('w', 'h'); await box().locator('[data-link-act=add]').click(); await wait(); await pick('Fold laundry'); await save();
+    ok((await top().textContent()).includes('Fold laundry already goes with Change all of the towels in the upstairs and downstairs bathrooms. Change that link first.'), `${N}: a task follows only one`); await p.goBack(); await wait(); await p.evaluate(() => undoChange()); ok(await st() === full, `${N}: and nothing changed`);
+    await open('b'); await box().locator('[data-link-act=add]').click(); await wait(); await pick('Household'); await save(); ok((await top().textContent()).includes('both on the same day as'), `${N}: the same day and kept apart is refused`);
     await p.goBack(); await wait(); ok(await st() === full && await p.locator('.form-dialog').count() === 0, `${N}: Back leaves all as it was`);
     // No circles: folding follows washing, so nothing makes washing follow folding; fold's list for 'other' leaves out washing.
-    await open('f'); await box().locator('[data-link-act=add]').click(); await wait(); ok(await top().locator('[data-link-who=this]').isDisabled(), `${N}: folding already follows one task, so here the other one follows`);
+    await open('f'); await box().locator('[data-link-act=add]').click(); await wait(); 
     await top().locator('[data-field=link]').click(); await wait(); ok(!(await top().locator('.choice-option').allTextContents()).includes('Wash laundry'), `${N}: no circles`); await p.goBack(); await wait(); await p.goBack(); await wait();
     // Edit task shows the same links and edits the other task's side too
     await p.evaluate(() => openTaskDialog(findTask('w'))); await wait(); const lines = () => top().locator('[data-links] .prep-line').allTextContents();
@@ -76,8 +75,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { openTaskDialog(findTask('w')); }); await wait(); await top().locator('[data-action=edit-part]').first().click(); await wait(); await top().locator('[aria-label^="Delete"],[aria-label^="Remove"]').first().click(); await wait(); await top().locator('[aria-label=Save]').click(); await wait();
     ok(JSON.parse(await st()).map(x => x[0] + (x[1].partId || '') + (x[2] ? 'a' : '')).join() === 'f,t', `${N}: a deleted step (${await st()})`); await p.evaluate(() => undoChange()); ok(await st() === full, `${N}: Undo brings the step's links back`);
     // New task: linked before it's saved
-    await p.evaluate(() => openTaskDialog(null)); await wait(); await top().locator('[data-field=name]').fill('Iron shirts'); await top().locator('[data-action=add-link]').click(); await wait(); await top().locator('[data-link-who=other]').click(); await pick('Wash bedding'); await save();
-    ok((await lines()).join() === 'Wash bedding is the same day as this', `${N}: a new task can have links`); await top().locator('[aria-label=Save]').click(); await wait(); ok(await p.evaluate(() => findTask('b').link?.taskId === appData.tasks.find(t => t.name === 'Iron shirts').id), `${N}: and they save with it`);
+    await p.evaluate(() => openTaskDialog(null)); await wait(); await top().locator('[data-field=name]').fill('Iron shirts'); await top().locator('[data-action=add-link]').click(); await wait(); await pick('Wash bedding'); await top().locator('[data-field=link-days]').fill('1'); await top().locator('[data-link-before="1"]').click(); await save();
+    ok((await lines()).join() === 'Wash bedding is the day after this', `${N}: a new task can have links`); await top().locator('[aria-label=Save]').click(); await wait(); ok(await p.evaluate(() => findTask('b').link?.taskId === appData.tasks.find(t => t.name === 'Iron shirts').id), `${N}: and they save with it`);
     // Other places: Tasks, Next week, Today; no box on daily and one-time tasks
     await p.evaluate(() => { undoStack = []; showView('tasks'); document.querySelector('[data-tab=groups]')?.click(); setGroupOpen(`bucket:${rhythmBucket(findTask('f'))}`, true); openTaskRow = 'f'; renderView(); }); await wait(); ok(await rows() === 'Wash laundry: Household laundry / 2 days before', `${N}: on the Tasks page (${await rows()})`); await p.locator('.links-box').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-lb-tasks-360.png` });
     await p.evaluate(() => { showView('week'); showWeek(1); const l = [...document.querySelectorAll('.plan-task[data-line^="p:w:h"]')][0]; openEntry = l.dataset.line; renderView(); }); ok((await rows()).startsWith('Fold laundry / 2 days after this step'), `${N}: on Next week`);
@@ -100,6 +99,28 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { const t = findTask('w'); openTaskDialog(t); }); await wait(); ok((await top().locator('[data-links] .prep-line.link-paused').allTextContents()).join().includes('Wash bedding'), `${N}: crossed out in Edit task too`); await p.goBack(); await wait();
     await open('w', 'h'); ok(await struck() === '001', `${N}: and on washing's card`); await toggle(2); await act('resume'); ok(await st() === before && await rules() === 1 && await days('b') !== '2', `${N}: resumed, bedding moves off that day at once (${await days('b')})`);
     await p.evaluate(() => undoChange()); ok(await rules() === 0 && await days('b') === '2', `${N}: Undo pauses it again`); await p.evaluate(() => redoChange());
+    // S186: every saved link opens from both tasks and saves unchanged; new ones land on the right task, whichever side is said.
+    const bad = await p.evaluate(async () => {
+      const out = [], T = (id, f = {}) => makeTask({ id, name: 'M ' + id, minutes: 5, parts: [{ id: id + '1', name: 'Step ' + id }], ...f }), keep = appData.tasks, top = () => [...document.querySelectorAll('.form-dialog')].pop();
+      const go = (me, opts, act) => { let got = null; const dlg = openLinkDialog({ me, rows: linkRows(appData, me), canFollow: me.kind === 'turn', onSave: r => { got = r; return true; }, ...opts }); act?.(top()); const text = top().querySelector('[data-link-summary]').textContent; top().querySelector('[aria-label="Save link"]').click(); return { got, text }; };
+      const gap = () => new Promise(r => setTimeout(r, 60));
+      for (const partId of [null, 'x1']) for (const roughly of [false, true]) for (const days of [0, 1, 3]) for (const before of days || roughly ? [false, true] : [false]) for (const kind of ['turn', 'pinned']) {
+        const x = T('x', kind === 'pinned' ? { kind, days: [2], pinnedDay: 2 } : {}), y = T('y'); y.link = { taskId: 'x', ...(partId ? { partId } : {}), roughly, days, before }; appData.tasks = [x, y];
+        for (const [me, seen] of [[x, !before], [y, before]]) { const was = linkRows(appData, me), r = go(me, { rows: was, row: was[0] }, d => { if ((days || roughly) && (d.querySelector('[data-link-before="1"]').getAttribute('aria-pressed') === 'true') !== seen) out.push(['side', me.id, partId, roughly, days, before]); }); await gap(); if (!r.got || linkRowsKey(r.got) !== linkRowsKey(was)) out.push(['changed', me.id, partId, roughly, days, before, kind, r.got && linkRowsKey(r.got)]); }
+      }
+      // New from x: [x's kind, y's kind, x's step, before] -> who keeps the link and its side, a day apart.
+      for (const [kx, ky, part, before, want] of [['turn', 'turn', null, false, 'x after y'], ['turn', 'turn', null, true, 'y after x'], ['pinned', 'turn', null, false, 'y before x'], ['pinned', 'turn', null, true, 'y after x'], ['turn', 'pinned', null, true, 'x before y'], ['turn', 'pinned', 'x1', false, 'x after y'], ['turn', 'turn', 'x1', false, 'y before x1'], ['turn', 'turn', 'x1', true, 'y after x1']]) {
+        const mk = (id, kind) => T(id, kind === 'pinned' ? { kind, days: [2], pinnedDay: 2 } : {}); appData.tasks = [mk('x', kx), mk('y', ky)];
+        let got = null; openLinkDialog({ me: appData.tasks[0], rows: [], part, canFollow: kx === 'turn', onSave: r => { got = r; return true; } }); top().querySelector('[data-field=link]').click(); await gap();
+        const o = [...top().querySelectorAll('.choice-option')].find(o => o.textContent.trim() === 'M y'); o.click(); await new Promise(r => setTimeout(r, 200));
+        const d = top(), n = d.querySelector('[data-field=link-days]'); n.value = '1'; n.dispatchEvent(new Event('input', { bubbles: true })); if (before) d.querySelector('[data-link-before="1"]').click();
+        const text = d.querySelector('[data-link-summary]').textContent; d.querySelector('[aria-label="Save link"]').click(); await gap();
+        const r = got?.[0], is = r && (r.kind === 'lead' ? `x ${r.before ? 'before' : 'after'} y` : `y ${r.before ? 'before' : 'after'} ${r.part || 'x'}`), says = `${part && want[0] === 'y' ? 'Step x is scheduled' : 'Scheduled'} the day ${before ? 'before' : 'after'} M y`;
+        if (is !== want || text !== says) out.push([kx, ky, part, before, is, text]);
+      }
+      appData.tasks = keep; return out;
+    });
+    ok(!bad.length, `${N}: every kind of saved link opens from both tasks and saves unchanged ${JSON.stringify(bad.slice(0, 4))}`);
     // Hold a link to edit it; the row's own task editor stays closed
     await open('f'); const r = await box().locator('.link-row-name').boundingBox(); await p.mouse.move(r.x + 20, r.y + 8); await p.mouse.down(); await p.waitForTimeout(900); await p.clock.runFor?.(0).catch(() => {}); await p.mouse.up(); await p.waitForTimeout(250); ok(await p.locator('.form-dialog-title').last().textContent().catch(() => '') === 'Edit link', `${N}: holding a link opens Edit link`);
     const wide = await p.evaluate(() => document.documentElement.scrollWidth); ok(wide <= 360, `${N}: nothing sticks out at 360px (${wide})`); ok(!errors.length, `${N}: no page errors ${errors.join(' | ')}`); await ctx.close();

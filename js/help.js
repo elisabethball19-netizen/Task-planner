@@ -45,7 +45,7 @@ const HELP_PAGES = [
       ['shuffle', 'Re-plan', 'Plan the rest of the week again. Tasks you’ve done stay as they are.'],
       ['print', 'Print', 'Print this week or next week for a paper planner, or save it as a PDF. Pick a list, a grid or a half page. With Smorgas Board, your meals can be on it too.'],
       ['week', 'Plan ahead', 'Open the calendar to add appointments, trips, company and tasks with a date.']]],
-    ['This week and Next week', 'Tap Next week to see what’s coming. It’s a preview: the app plans next week when it starts, so tasks can still change. Tap a task there to reschedule or edit it.'],
+    ['This week and Next week', 'Tap Next week to see what’s coming. It’s a preview: the app plans next week when it starts, so tasks can still change. Tap a task there for the same options as This Week. Done marks it done today, ahead of its day.'],
     ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
     ['Tap a task', 'Tap a task to see these options:', [

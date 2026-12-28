@@ -30,7 +30,7 @@ const LONG = 'Orthodontist check-up for both kids and pick up the new retainers 
       d.events.push(touch({ id: 'old', kind: 'busy', name: 'CT scan', date: '2026-12-16', endDate: null, repeat: 'none', repeatUntil: null, busy: 120, guests: null, extraPrep: [], done: {} })); }); renderView(); });
     // Errors, then the end follows the start
     await add();
-    ok((await top().locator('.kind-choices').first().innerText()).replace(/\s+/g, ' ') === 'Appointment Trip Company', `${T}: Busy day is now Appointment`);
+    ok((await top().locator('.radio-picks').first().innerText()).replace(/\s+/g, ' ') === 'Appointment Trip Company', `${T}: Busy day is now Appointment`);
     await f('name').fill('Dentist'); await save();
     ok(await p.locator('.form-dialog').count() === 1 && (await top().innerText()).includes('Pick when it starts and ends, or turn on All day.') && !await ev('Dentist'), `${T}: no times: it says so and saves nothing`);
     await f('start').fill('14:00'); ok(await f('end').inputValue() === '15:00' && (await top().locator('[data-time-hint]').innerText()) === 'Takes 1 hour.', `${T}: the end starts an hour later`);

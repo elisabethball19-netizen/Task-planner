@@ -101,8 +101,8 @@ function handleLinksClick(event) {
 }
 
 /* ---------- Link task ---------- */
-/* The link in its own small window (her ask 2026-12-19, like Add to-do). Goes with: the other task, which of the two follows the
-   other (S172), Roughly, [N] days after/before (at 0 the sentence reads 'the same day as') and one sentence. Keep apart (S165)
+/* The link in its own small window (her ask 2026-12-19, like Add to-do). Goes with: the other task,
+   Roughly, [N] days after/before (at 0 the sentence reads 'the same day as') and one sentence. Keep apart (S165)
    names tasks, or single steps, that never share a day with this one: as many as she ticks (S166). When this task has steps, a
    last field picks which one the link is for. Nothing is saved here: onSave gets the task's new rows.
    me: the task, or its draft in Edit task; rows: all its links; row: the one being edited; part: the step whose card it was opened
@@ -110,26 +110,41 @@ function handleLinksClick(event) {
 function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, onSave }) {
   const rest = rows.filter(r => r !== row), thisOk = canFollow && !rest.some(r => r.kind === 'lead'), asPick = v => { const [other, otherPart] = v.split('|'); return { other, otherPart: otherPart || null }; };
   const valueOf = r => r.other + (r.otherPart ? `|${r.otherPart}` : ''), nameOf = v => linkRowName(appData, asPick(v));
-  let who = row?.kind === 'follow' || !thisOk ? 'other' : 'this', goes = row && row.kind !== 'apart' ? valueOf(row) : '', picks = row?.kind === 'apart' ? [valueOf(row)] : [], myPart = (row ? row.part : part) || '';
+  let goes = row && row.kind !== 'apart' ? valueOf(row) : '', picks = row?.kind === 'apart' ? [valueOf(row)] : [], myPart = (row ? row.part : part) || '';
   const lead = rest.find(r => r.kind === 'lead'), meNow = { ...me, link: lead ? linkOf(lead, lead.other) : undefined };
   const others = () => appData.tasks.filter(t => t.id !== me.id && (!t.paused || t.id === row?.other) && t.kind !== 'always' && isRepeating(t));
   const withSteps = list => list.flatMap(t => [{ value: t.id, label: t.name }, ...t.parts.map(p => ({ value: `${t.id}|${p.id}`, label: `${t.name}: ${p.name}` }))]);
   const taken = () => rest.filter(r => r.kind === 'apart' && (r.part || '') === myPart).map(valueOf);
   // Whole tasks and their steps (S167); a task that follows is always the whole task. None that would go round in a circle.
-  const choices = apart => apart ? withSteps(others()) : who === 'this' ? withSteps(others().filter(t => !linksBackTo(appData, t, me.id) && !rest.some(r => r.kind === 'follow' && r.other === t.id)))
-    : others().filter(t => t.kind === 'turn' && !linksBackTo(appData, meNow, t.id) && !rest.some(r => r.kind === 'follow' && r.other === t.id)).map(t => ({ value: t.id, label: t.name }));
+  const free = t => !rest.some(r => r.kind === 'follow' && r.other === t.id), taskOf = v => findTask(asPick(v).other);
+  const meFollows = v => thisOk && !linksBackTo(appData, taskOf(v), me.id) && free(taskOf(v));
+  const otherFollows = v => !asPick(v).otherPart && taskOf(v).kind === 'turn' && !linksBackTo(appData, meNow, taskOf(v).id) && free(taskOf(v));
+  const choices = apart => withSteps(others()).filter(c => apart || meFollows(c.value) || otherFollows(c.value));
+  /* Which of the two the link is saved on, the one that follows (S186: 'Which one follows the other?' is gone, her note 2026-12-28).
+     after / before is this task's side, and the earlier task sets the date: 'after' = this one follows, 'before' = the other does.
+     A saved link stays on the task that has it. The step of this task is only for the other one following it; a task with set
+     days, or one that already follows another, can't follow, so then the other way round. */
+  const follower = l => {
+    if (!goes || !findTask(asPick(goes).other)) return 'this';
+    const mine = meFollows(goes), theirs = otherFollows(goes), o = taskOf(goes), led = theirs && !(row?.kind === 'follow' && row.other === o.id) && linkMain(appData, o);
+    if (myPart && theirs) return 'other';
+    if (row?.other === o.id && (row.kind === 'lead' ? mine : row.kind === 'follow' && theirs)) return row.kind === 'lead' ? 'this' : 'other';
+    if (!mine || !theirs) return mine ? 'this' : 'other';
+    return l.before && (l.days || l.roughly) && !(led && led.id !== me.id) ? 'other' : 'this';
+  };
+  // At 'the same day' a link has no side: it opens on after.
+  const isBefore = row && row.kind !== 'apart' && (row.days > 0 || row.roughly) && (row.kind === 'lead') === !!row.before;
   let read = null;
   const dialog = openFormDialog({
     title: row ? 'Edit link' : 'Link task', saveLabel: 'Save link', deleteLabel: 'Remove link',
     build: body => {
       body.classList.add('cal-dialog');
-      const two = (attr, list, on, off = null) => list.map(([k, t]) => `<button type="button" class="week-nudge" ${attr}="${k}" aria-pressed="${k === on}"${k === off ? ' disabled' : ''}>${t}</button>`).join('');
-      body.innerHTML = `<div class="quick-choices link-choices" role="group" aria-label="Kind of link">${two('data-link-kind', [['goes', 'Goes with'], ['apart', 'Keep apart']], row?.kind === 'apart' ? 'apart' : 'goes')}</div>
+      const two = (cls, attr, list, on) => list.map(([k, t]) => `<button type="button" class="${cls}" ${attr}="${k}" aria-pressed="${k === on}">${t}</button>`).join('');
+      body.innerHTML = `<div class="radio-picks two-up" role="group" aria-label="Kind of link">${two('radio-pick', 'data-link-kind', [['goes', 'Goes with'], ['apart', 'Keep apart']], row?.kind === 'apart' ? 'apart' : 'goes')}</div>
         ${pickerButton('link', '', '', 'Linked task')}
-        <div class="field" data-goes-only><span class="field-label">Which one follows the other?</span><div class="quick-choices link-choices" role="group" aria-label="Which one follows the other?">${two('data-link-who', [['this', 'This task'], ['other', 'The other task']], who, thisOk ? null : 'this')}</div></div>
         <div data-goes-only><label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${row?.roughly ? ' checked' : ''}><span>Roughly</span></label></div>
         <div class="field-row link-days-row" data-goes-only><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${row?.days || 0}">
-          <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${two('data-link-before', [['0', 'after'], ['1', 'before']], row?.before ? '1' : '0')}</div></div>
+          <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${two('week-nudge', 'data-link-before', [['0', 'after'], ['1', 'before']], isBefore ? '1' : '0')}</div></div>
         <div class="field" data-my-step><span class="field-label">Which step of ${escapeHtml(me.name || 'this task')}?</span>${pickerButton('link-part', '', '', 'Which step')}</div>
         <p class="sched-summary" data-link-summary role="status"></p>`;
       const $ = sel => body.querySelector(sel), picker = $('[data-field=link]'), on = sel => $(sel).getAttribute('aria-pressed') === 'true', isApart = () => on('[data-link-kind=apart]');
@@ -141,24 +156,23 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
         picker.querySelector('.field-picker-text').textContent = text; picker.classList.toggle('picker-empty', !list.length); // muted like a placeholder (her note 2026-12-19)
         picker.setAttribute('aria-label', `${l.apart ? 'Keep apart from' : 'Linked task'}${list.length ? `: ${text}` : ''}`);
         body.querySelectorAll('[data-goes-only]').forEach(el => { el.hidden = !!l.apart; });
-        $('[data-my-step]').hidden = !me.parts.length || (!l.apart && who === 'this');
+        $('[data-my-step]').hidden = !me.parts.length || (!l.apart && !(goes && otherFollows(goes)));
         const p = $('[data-field=link-part]'); p.querySelector('.field-picker-text').textContent = step || 'All steps'; p.setAttribute('aria-label', `Which step: ${step || 'All steps'}`);
         // 'days after / before' always shows, also at 0 or empty; the sentence says 'the same day as' (her note 2026-12-19, 15:40).
         $('[data-link-word]').textContent = l.days === 1 ? 'day' : 'days';
         // Her wording (2026-12-19): one short sentence, 'Scheduled the day after Wash laundry'.
         $('[data-link-summary]').textContent = !list.length ? '' : l.apart ? `${step ? `${step} is never` : 'Never'} on the same day as ${orList(picks.map(nameOf))}`
-          : who === 'this' ? `Scheduled ${linkText(l, nameOf(goes))}` : `${nameOf(goes)} is scheduled ${linkText(l, step || me.name || 'this task')}`;
+          : `${step && follower(l) === 'other' ? `${step} is scheduled` : 'Scheduled'} ${linkText(l, nameOf(goes))}`;
       };
       // Goes with takes one task or step: several, or one that doesn't fit there, are taken off.
       const keepGoes = () => { if (goes && !choices(false).some(c => c.value === goes)) { const whole = asPick(goes).other; goes = choices(false).some(c => c.value === whole) ? whole : ''; } };
       body.addEventListener('click', event => {
-        const kind = event.target.closest('[data-link-kind]'), side = event.target.closest('[data-link-before]'), w = event.target.closest('[data-link-who]');
+        const kind = event.target.closest('[data-link-kind]'), side = event.target.closest('[data-link-before]');
         if (kind) {
           const was = isApart(); press('data-link-kind', kind);
           if (isApart() && !was) { if (goes && !picks.length && !taken().includes(goes)) picks = [goes]; } else if (!isApart() && was) { goes = picks.length === 1 ? picks[0] : ''; keepGoes(); }
           dialog.showError(''); refresh(); return;
         }
-        if (w) { press('data-link-who', w); who = w.dataset.linkWho; keepGoes(); dialog.showError(''); refresh(); return; }
         if (side) { press('data-link-before', side); refresh(); return; }
         if (event.target.closest('[data-field=link-part]')) { openChoiceDialog({ title: 'Which step', choices: [{ value: '', label: 'All steps' }, ...me.parts.map(p => ({ value: p.id, label: p.name }))], value: myPart, onPick: v => { myPart = v; picks = picks.filter(x => !taken().includes(x)); dialog.showError(''); refresh(); } }); return; }
         if (event.target.closest('[data-field=link]')) {
@@ -184,7 +198,8 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       if (!goes || !findTask(l.other)) throw Error('Pick the task to link to.');
       const n = Number(dialog.panel.querySelector('[data-field=link-days]').value);
       if (!Number.isInteger(n) || n < 0 || n > 60) throw Error('Days must be a whole number from 0 to 60.');
-      const next = { kind: who === 'this' ? 'lead' : 'follow', other: l.other, otherPart: l.otherPart, part: who === 'this' ? null : myPart || null, roughly: l.roughly, days: n, before: (n > 0 || l.roughly) && l.before };
+      const who = follower(l), before = who === 'this' ? l.before : !l.before;   // the link keeps the follower's side
+      const next = { kind: who === 'this' ? 'lead' : 'follow', other: l.other, otherPart: l.otherPart, part: who === 'this' ? null : myPart || null, roughly: l.roughly, days: n, before: (n > 0 || l.roughly) && before };
       const o = findTask(l.other), theirs = who === 'other' && !(row?.kind === 'follow' && row.other === o.id) && linkMain(appData, o);
       if (theirs && theirs.id !== me.id) throw Error(`${o.name} already goes with ${linkName(appData, o.link)}. Change that link first.`);
       if (rest.some(x => x.kind === 'apart' && sameDay(next, x))) throw clash(next);

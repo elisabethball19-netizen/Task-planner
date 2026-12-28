@@ -198,7 +198,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead} or up to 2 days before`, `${T}: Roughly with 0 days before says so`);
     if (T === 'index') { await top().locator('.form-dialog-error').evaluate(e => { e.textContent = ''; }); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/link-before-360.png` }); }
     await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(80);
-    ok(JSON.stringify(await linkLine()) === JSON.stringify([`The same day as ${lead} or up to 2 days before`]) && await top().locator('[data-action=add-link]').isVisible(), `${T}: the link shows as one line like a to-do, the + stays for Keep apart (S165) (${await linkLine()})`);
+    ok(JSON.stringify(await linkLine()) === JSON.stringify([`${lead} is the same day as this or up to 2 days after`]) && await top().locator('[data-action=add-link]').isVisible(), `${T}: the link shows as one line like a to-do, the + stays for Keep apart (S165) (${await linkLine()})`);
     await top().locator('[data-links] .prep-line').click();
     ok(await top().locator('.form-dialog-title').textContent() === 'Edit link' && await top().locator('[data-field=link-roughly]').isChecked() && await top().locator('[data-link-before="1"]').getAttribute('aria-pressed') === 'true', `${T}: tapping the line opens Edit link with its values`);
     await top().locator('[aria-label="Remove link"]').click(); await p.waitForTimeout(80);

@@ -200,7 +200,7 @@ function openSupplyDialog(supply = null) {
       body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Supply name" placeholder="Supply name" value="${escapeHtml(supply?.name || '')}">
         <div class="field"><span class="field-label">Task that uses it</span>${pickerButton('ask-task', draft.taskId, linked?.name || 'No task', 'Task that uses it')}</div>
         <div class="field" data-ask-when><span class="field-label">Ask if it’s running low</span>
-          <div class="quick-choices link-choices" role="group" aria-label="When to ask">${[['before', 'Before it’s due'], ['after', 'After it’s done']].map(([k, text]) => `<button type="button" class="week-nudge" data-ask-mode="${k}">${text}</button>`).join('')}</div>
+          <div class="radio-picks two-up" role="group" aria-label="When to ask">${[['before', 'Before it’s due'], ['after', 'After it’s done']].map(([k, text]) => `<button type="button" class="radio-pick" data-ask-mode="${k}">${text}</button>`).join('')}</div>
           <div class="field-row"><input type="number" class="field-input field-number" data-field="ask-number" inputmode="numeric" min="1" aria-label="Number"><span class="field-word" data-ask-word></span></div>
           <p class="sched-summary" data-ask-summary role="status"></p></div>`;
       const q = s => body.querySelector(s), number = q('[data-field=ask-number]'), picker = q('[data-field=ask-task]');
