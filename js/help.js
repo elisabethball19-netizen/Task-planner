@@ -60,7 +60,7 @@ const HELP_PAGES = [
     ['Tap a task', 'Under How often, tap a task to see these options:', [
       ['edit', 'Edit task', 'Permanently change the task.'],
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
-      ['check', 'Done today', 'Mark it done today.'],
+      ['check', 'Done today', 'Mark it done today. The button then says Not done, which takes it back.'],
       ['week', 'Schedule', 'Put a one-time task on any day.'],
       ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.']]],
     ['Steps', 'If a task has steps, they show on its card. Tick the ones you did today, even if they weren’t planned. The rest still get planned.'],

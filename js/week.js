@@ -629,7 +629,21 @@ function showPocket(minutes) {
 // Done today from Task Groups, planned or not; a planned entry this week is ticked too.
 function doneFromLibrary(taskId) {
   const task = findTask(taskId), today = todayString();
-  if (commitChange('Done', d => { markTaskDoneToday(d, taskId, today); })) showUndoToast(`${task.name} done`);
+  if (task) commitChange('Done', d => { markTaskDoneToday(d, taskId, today); });   // no message: the button turns into Not done (S178)
+}
+// Not done on an opened card on Tasks (S178): every done mark of today goes, and the last-done date from before comes back.
+function notDoneFromLibrary(taskId) {
+  const today = todayString();
+  commitChange('Not done', d => {
+    const t = d.tasks.find(x => x.id === taskId);
+    for (const p of t.parts) if (p.lastDone === today) setStepDone(d, taskId, p.id, false, today);
+    while (!t.parts.length && t.lastDone === today) {
+      const log = [...d.doneLog].reverse().find(l => l.taskId === taskId && !l.partId && l.date === today);
+      if (!log) { touch(t).lastDone = null; break; }   // a date typed under Last done
+      const line = d.week?.entries.find(e => e.doneLogId === log.id);
+      markUndone(d, log.id); if (line) reopenEntry(d, line);
+    }
+  });
 }
 
 /* ---------- taps ---------- */

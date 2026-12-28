@@ -168,11 +168,11 @@ function taskRow(task, showGroup = false) {
       : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') && taskMinutes(task) ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}</div>` : ''}`;
   if (isOpen) {
     html += taskNoteHtml(task);
-    const boxes = stepsBox(task) + linksBox(task), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
+    const isDone = taskLastDone(task) === todayString(), boxes = stepsBox(task) + linksBox(task), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>
-      ${!task.paused ? `<button type="button" class="task-action" data-action="done-today">${icon('check')}<span>Done today</span></button>` : ''}
+      ${!task.paused ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
       ${!task.paused && !isRepeating(task) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : !task.paused && laterDate(appData, task) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : ''}
       <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button></div>${boxes}`;
   }
@@ -667,6 +667,7 @@ function handleLibraryClick(event) {
     case 'resume': setTaskPaused(taskId, false); break;
     case 'schedule': if (task) scheduleTask(taskId); break;
     case 'done-today': if (task) doneFromLibrary(taskId); break;
+    case 'not-done-today': if (task) notDoneFromLibrary(taskId); break;
     default: return false;
   }
   return true;
