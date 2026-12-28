@@ -376,7 +376,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         ${MORE_STEPS_TAGS()}
         <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>`;
       // Which of the two switches the picked schedule has (S137): both are on every repeating task (S146, her ask
-      // 2026-12-27; the company one on Every day tasks too since S174, where Keep doing in the Company list shows it as well). The trip one
+      // 2026-12-27; the company one on Every day tasks too since S175, where Keep doing in the Company list shows it as well). The trip one
       // follows the schedule's default, on for Roughly without Must get done, until she sets it by hand.
       let tripsByHand = draft.noTrips !== undefined;
       const tripsStart = () => mode() === 'turn' && !body.querySelector('[data-field=must-do]').checked;
