@@ -509,6 +509,7 @@ function openQuickAdd(preset = {}) {
   const dialog = openFormDialog({
     title: 'Quick add', saveLabel: 'Add task',
     build: body => {
+      body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard, both tabs (S158)
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
       const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = pickedWho(body, draft); draft.more = body.querySelector('[data-more]').open; } };
       const showMore = () => { readMore(); body.querySelector('[data-more-set]').textContent = [helperName(appData, draft), draft.notes.trim() && 'Notes', stepsText(draft.parts), tagNames.join(', ')].filter(Boolean).join(' · ');

@@ -410,7 +410,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
-      if (task) body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard here (S139, js/dialogs.js)
+      body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard here (S139, S158, js/dialogs.js)
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
