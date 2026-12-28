@@ -164,11 +164,13 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // S145: Add tasks on the list: type new ones (Enter), pick ones she has, all in one Undo step
     {
       const pick = () => top().locator('[data-action-input=tdl-pick]'), n = () => p.evaluate(() => [appData.tasks.length, appData.todoLists[0].taskIds.length].join());
-      const was = await n(), [tasks0, list0] = was.split(',').map(Number), save = () => top().locator('[aria-label="Add to list"]').click();
+      const was = await n(), [tasks0, list0] = was.split(',').map(Number), save = () => top().locator('[aria-label="Save list"]').click();
       await p.click('[data-action=tdl-add-tasks]'); await p.waitForTimeout(60);
-      ok(await top().locator('.tl-row', { hasText: 'Mop floors' }).count() === 0 && await top().locator('.tl-row').count() > 5, `${T}: Add tasks shows her tasks, without the ones on the list`);
+      ok(await top().locator('.tl-row', { hasText: 'Mop floors' }).locator('[role=switch]').isChecked() && await top().locator('[role=switch]:checked').count() === list0 && await top().locator('.pick-check').count() === 0 && await top().locator('.tl-row').count() > 5, `${T}: Add tasks shows her tasks with switches, on for the ones on the list`);
+      const gap = await top().locator('.form-dialog-body').evaluate(b => { b.scrollTop = 130; const i = b.querySelector('input').getBoundingClientRect(), y0 = b.getBoundingClientRect().top; const bad = []; for (let y = y0 + .5; y < i.top; y++) for (const x of [i.left + 4, i.left + 60, i.right - 4]) if (document.elementFromPoint(x, y)?.closest('.tl-row')) bad.push(y); const r = { bad: bad.length, top: i.top - y0, scrolled: b.scrollTop }; b.scrollTop = 0; r.rest = b.querySelector('input').getBoundingClientRect().top - y0; return r; });
+      ok(gap.bad === 0 && gap.scrolled === 130 && gap.top === gap.rest, `${T}: no row shows above the box while scrolling, and the box stays put (${JSON.stringify(gap)})`);
       await p.screenshot({ path: `${shots}/${T}-listpick-360.png` });
-      await save(); ok((await top().locator('.form-dialog-error').textContent()).includes('Type a task'), `${T}: nothing typed or picked is refused`);
+      await save(); await p.waitForTimeout(80); ok(await p.locator('.form-dialog').count() === 0 && await n() === was, `${T}: the check with nothing changed just closes`); await p.click('[data-action=tdl-add-tasks]'); await p.waitForTimeout(60);
       const h = () => top().locator('.form-dialog-panel').evaluate(e => e.offsetHeight), h0 = await h();
       await pick().fill('Call the <b>plumber</b>'); ok(await top().locator('[data-new]').textContent() === 'Add “Call the <b>plumber</b>” as a new task' && await h() === h0, `${T}: typing offers a new task, text kept as typed, window keeps its height`);
       await pick().press('Enter'); await pick().fill('Post office'); await top().locator('[data-new]').click();
@@ -188,6 +190,13 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       ok(await n() === `${tasks0 + 1},${list0 + 1}`, `${T}: words left in the box are added by the check`);
       await p.click('[data-action=tdl-add-tasks]'); await pick().fill('clean the OVEN'); await save(); await p.waitForTimeout(150);
       ok(await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: a name she already has uses that task, not a copy`);
+      await p.locator('.tdl-item', { hasText: 'Mop floors' }).locator('.restock-name').click(); await p.click('[data-action=tdl-add-tasks]');
+      await top().locator('.tl-row', { hasText: 'Mop floors' }).click(); await save(); await p.waitForTimeout(150);
+      ok(await n() === `${tasks0 + 1},${list0 + 1}` && (await p.textContent('.undo-toast')).includes('1 task taken off') && await p.evaluate(() => { const l = appData.todoLists[0], t = appData.tasks.find(x => x.name === 'Mop floors'); return !l.taskIds.includes(t.id) && !l.ticks[t.id] && !!taskLastDone(t); }), `${T}: switching one off takes it and its tick off the list, the task and its done date stay`);
+      await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(80); ok(await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: Undo puts it back`);
+      const order = () => p.evaluate(() => appData.todoLists[0].taskIds.join()), o0 = await order();
+      await p.click('[data-action=tdl-add-tasks]'); const mop = top().locator('.tl-row', { hasText: 'Mop floors' }); await mop.click(); await mop.click(); await save(); await p.waitForTimeout(80);
+      ok(await order() === o0, `${T}: off and on again keeps its place`);
       await p.click('[data-action=tdl-add-tasks]'); await pick().fill('Nope'); await p.goBack(); await p.waitForTimeout(100);
       ok(await p.locator('.form-dialog').count() === 0 && await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: Back adds nothing`);
       await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(80);
@@ -197,6 +206,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       ok(await p.locator('.form-dialog').count() === 1 && await top().locator('[data-field=name]').inputValue() === 'Errands', `${T}: Back from Add tasks returns to the new list`);
       await top().locator('[data-action=tdl-draft-add]').click(); await pick().fill('Bank'); await pick().press('Enter'); await save(); await p.waitForTimeout(100);
       ok(await top().locator('.part-row').textContent() === 'Bank' && await p.evaluate(() => !appData.tasks.some(t => t.name === 'Bank')), `${T}: a new task waits until the list is saved`);
+      await top().locator('[data-action=tdl-draft-add]').click(); await p.waitForTimeout(50); const bank = top().locator('.tl-row', { hasText: 'Bank' });
+      ok(await bank.locator('[role=switch]').isChecked(), `${T}: Add tasks in the new list shows what it has, switched on`); await bank.click(); await save(); await p.waitForTimeout(80);
+      ok(await top().locator('.part-row').count() === 0, `${T}: switching it off takes it off the new list`);
+      await top().locator('[data-action=tdl-draft-add]').click(); await pick().fill('Bank'); await save(); await p.waitForTimeout(80);
       await p.screenshot({ path: `${shots}/${T}-newlist-360.png` });
       await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150);
       const errands = p.locator('.tdl-card', { hasText: 'Errands' });

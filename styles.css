@@ -488,12 +488,12 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .restock-item.done .restock-name,.tdl-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
 .tdl-item .days-task-min{margin-left:auto;padding-top:0;align-self:center}
 .tdl-card>.add-part{margin:2px 0 0}
-.tdl-pick-top{position:sticky;top:0;z-index:1;background:#fff}   /* the box stays in sight while the tasks scroll (S145) */
+.tdl-pick-top{position:sticky;top:-3px;z-index:1;margin-top:-3px;padding-top:3px;background:#fff}   /* the box stays in sight while the tasks scroll (S145); it covers the window's 3px top padding, so no row shows above it (S148) */
 .form-dialog-panel:has(>.form-dialog-body>.tdl-pick-top){height:calc(100dvh - 36px)}   /* keeps its height while typing narrows the tasks */
 .form-dialog-body:has(>.tdl-pick-top){flex:1 1 auto}
 .tdl-pick-list{display:flex;flex-direction:column}
-.tdl-pick-list .tl-row{padding:0 6px;cursor:pointer}
-.tdl-pick-list .selected{box-shadow:none}
+.tdl-pick-list .tl-row{padding:0;cursor:pointer}
+.tdl-pick-list .preference-switch{margin-top:6px}
 .tdl-new span{overflow-wrap:anywhere;min-width:0;text-align:left}
 .tdl-edit-name{flex:1;min-width:0;font-size:calc(15px * var(--text-factor,1));overflow-wrap:anywhere}
 .weekday-chips{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}

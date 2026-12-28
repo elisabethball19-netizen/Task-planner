@@ -299,56 +299,47 @@ function openAddToList() {
   } });
 }
 /* Add tasks to a list (S145, her ask 2026-12-27 4:08 PM): one box that finds her tasks and adds new ones. Enter or the
-   'as a new task' line takes what was typed; circles pick tasks she already has. taken = what is on the list already.
-   onAdd gets [task id or { name } for a new one]; a new one becomes a one-time task without a date (`addListItems`). */
-function openTaskPicker({ title, taken, onAdd }) {
-  const today = todayString(), picked = [], same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const nameOf = item => typeof item === 'string' ? findTask(item)?.name || '' : item.name;
-  let typed = '', used = false;   // used: something was picked from this search, so the words left in the box aren't a new task
-  const rows = () => taskListRows(appData, today, { sort: 'az', status: typed ? 'all' : 'active', q: typed }).filter(t => !taken.includes(t.id) && (isRepeating(t) || !taskLastDone(t)));
-  const onList = () => taken.some(i => same(nameOf(i), typed)), isNew = () => picked.some(i => typeof i !== 'string' && same(i.name, typed));
-  const match = () => rows().find(t => same(t.name, typed));
-  // Takes the typed words: the task of that name if there is one, otherwise a new task.
-  const take = () => {
-    if (!typed) return;
-    if (onList()) throw Error(`${typed} is already on this list.`);
-    const t = match(), item = t ? t.id : { name: typed };
-    if (t ? !picked.includes(t.id) : !isNew()) picked.push(item);
-  };
+   'as a new task' line takes what was typed. Every task has a switch, on = on this list, as on a trip's Master list
+   (S148, her ask 2026-12-27 5:17 PM); switching one off takes it off the list.
+   onList, and what onSave gets, are in list order: [task id, or { name } for a new one, made by `listItemIds`]. */
+function openTaskPicker({ title, onList, onSave }) {
+  const today = todayString(), start = [...onList], items = [...onList], on = new Set(onList), same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  let typed = '', used = false;   // used: a switch was tapped in this search, so the words left in the box aren't a new task
+  // Paused tasks show only in a search, finished one-time tasks not at all, unless they are on the list.
+  const rows = () => taskListRows(appData, today, { sort: 'az', status: 'all', q: typed }).filter(t => start.includes(t.id) || ((typed || !t.paused) && (isRepeating(t) || !taskLastDone(t))));
+  const fresh = () => items.filter(i => typeof i !== 'string');
+  // What the typed words name already: a new task in this window, one on the list, or one she has.
+  const match = () => { const f = fresh().find(i => same(i.name, typed)); if (f) return f; const named = rows().filter(t => same(t.name, typed)); return (named.find(t => on.has(t.id)) || named[0])?.id; };
+  const set = (item, yes) => { if (yes) { if (!items.includes(item)) items.push(item); on.add(item); } else on.delete(item); };
   const dialog = openFormDialog({
-    title, saveLabel: 'Add to list',
+    title, saveLabel: 'Save list',
     build: body => {
-      body.innerHTML = `<div class="tdl-pick-top">${searchLine('tdl-pick', '', 'Type a task, or pick below')}</div><div class="tdl-pick-list"></div>`;
+      body.innerHTML = `<div class="tdl-pick-top">${searchLine('tdl-pick', '', 'Type a task, or turn one on')}</div><div class="tdl-pick-list"></div>`;
       const input = body.querySelector('input'); input.enterKeyHint = 'done';
       const list = body.querySelector('.tdl-pick-list');
-      const row = (attr, on, name, meta) => `<label class="tl-row${on ? ' selected' : ''}"><input type="checkbox" class="pick-check tl-check" ${attr}${on ? ' checked' : ''}><span class="tl-name"><span class="tl-title">${escapeHtml(name)}</span><span class="tl-meta">${escapeHtml(meta)}</span></span></label>`;
+      const row = (attr, isOn, name, meta) => `<label class="tl-row"><input type="checkbox" class="preference-switch" role="switch" ${attr}${isOn ? ' checked' : ''} aria-label="On this list: ${escapeHtml(name)}"><span class="tl-name"><span class="tl-title">${escapeHtml(name)}</span><span class="tl-meta">${escapeHtml(meta)}</span></span></label>`;
       const draw = () => {
-        const found = rows(), offer = typed && !onList() && !isNew() && !match();
-        list.innerHTML = `${offer ? `<button type="button" class="add-part tdl-new" data-new>${icon('plus')}<span>Add “${escapeHtml(typed)}” as a new task</span></button>` : ''}
-          ${typed && onList() ? `<p class="field-hint">${escapeHtml(typed)} is already on this list.</p>` : ''}
-          ${picked.map((item, i) => typeof item === 'string' ? '' : row(`data-new-index="${i}"`, true, item.name, 'New task')).join('')}
-          ${found.map(t => row(`data-pick="${t.id}"`, picked.includes(t.id), t.name, [isRepeating(t) ? scheduleText(t) : 'One-time', t.paused ? 'Paused' : ''].filter(Boolean).join(' · '))).join('')}`;
+        list.innerHTML = `${typed && !match() ? `<button type="button" class="add-part tdl-new" data-new>${icon('plus')}<span>Add “${escapeHtml(typed)}” as a new task</span></button>` : ''}
+          ${items.map((item, i) => typeof item === 'string' ? '' : row(`data-new-index="${i}"`, on.has(item), item.name, 'New task')).join('')}
+          ${rows().map(t => row(`data-pick="${t.id}"`, on.has(t.id), t.name, [isRepeating(t) ? scheduleText(t) : 'One-time', t.paused ? 'Paused' : ''].filter(Boolean).join(' · '))).join('')}`;
       };
-      const takeTyped = () => { try { take(); } catch (e) { dialog.showError(e.message); return; } typed = ''; input.value = ''; draw(); body.scrollTop = 0; };
+      const takeTyped = () => {
+        if (!typed) return;
+        const found = match(); if (found && on.has(found)) { dialog.showError(`${typed} is already on this list.`); return; }
+        set(found || { name: typed }, true); typed = ''; input.value = ''; draw(); body.scrollTop = 0;
+      };
       input.addEventListener('input', () => { typed = input.value.trim().replace(/\s+/g, ' '); used = false; draw(); dialog.showError(''); });
       input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (used) input.blur(); else takeTyped(); } });
       // The keyboard stays up while she adds one after another.
       list.addEventListener('pointerdown', e => { if (e.target.closest('[data-new]')) e.preventDefault(); });
       list.addEventListener('mousedown', e => { if (e.target.closest('[data-new]')) e.preventDefault(); });
       list.addEventListener('click', e => { if (e.target.closest('[data-new]')) takeTyped(); });
-      list.addEventListener('change', e => {
-        const c = e.target;
-        if (c.dataset.newIndex) { picked.splice(Number(c.dataset.newIndex), 1); draw(); return; }
-        const id = c.dataset.pick; used = true;
-        if (c.checked) picked.push(id); else picked.splice(picked.indexOf(id), 1);
-        c.closest('.tl-row').classList.toggle('selected', c.checked);
-      });
+      list.addEventListener('change', e => { const c = e.target; used = true; set(c.dataset.newIndex ? items[Number(c.dataset.newIndex)] : c.dataset.pick, c.checked); });
       draw();
     },
     onSave: () => {
-      if (typed && !used) take();
-      if (!picked.length) throw Error('Type a task or pick one.');
-      return onAdd(picked);
+      if (typed && !used) set(match() || { name: typed }, true);
+      return onSave(items.filter(i => on.has(i)));
     }
   });
   return dialog;
@@ -357,11 +348,19 @@ function openTaskPicker({ title, taken, onAdd }) {
 function listItemIds(d, items) {
   return items.map(i => typeof i === 'string' ? i : addOneTimeTask(d, todayString(), { name: i.name, minutes: typedMinutes('', []), dueDate: null }).id);
 }
+// Puts tasks on a list in place of what was there; a task taken off loses its tick (inside a commitChange draft).
+function setListTasks(l, ids) {
+  const ticks = { ...(l.ticks || {}) }; for (const k of Object.keys(ticks)) if (!ids.includes(k)) delete ticks[k];
+  touch(Object.assign(l, { taskIds: ids, ticks }));
+}
 function openAddTasksToList(listId) {
   const list = appData.todoLists.find(x => x.id === listId); if (!list) return;
-  openTaskPicker({ title: `Add to ${list.name}`, taken: listTasks(appData, list).map(t => t.id), onAdd: items => {
-    const ok = commitChange('Add to list', d => { const l = d.todoLists.find(x => x.id === listId); l.taskIds.push(...listItemIds(d, items)); touch(l); });
-    if (ok) afterDialogClosed(() => showUndoToast(`${items.length === 1 ? '1 task' : `${items.length} tasks`} added to ${list.name}`));
+  const was = listTasks(appData, list).map(t => t.id);
+  openTaskPicker({ title: `Add to ${list.name}`, onList: was, onSave: items => {
+    const added = items.filter(i => !was.includes(i)).length, off = was.filter(i => !items.includes(i)).length, count = n => n === 1 ? '1 task' : `${n} tasks`;
+    if (!added && !off) return true;
+    const ok = commitChange('Change list', d => setListTasks(d.todoLists.find(x => x.id === listId), listItemIds(d, items)));
+    if (ok) afterDialogClosed(() => showUndoToast(!off ? `${count(added)} added to ${list.name}` : !added ? `${count(off)} taken off ${list.name}` : `${list.name}: ${added} added, ${off} taken off`));
     return ok;
   } });
 }
@@ -380,7 +379,7 @@ function openListNameDialog(list, taskIds = []) {
       };
       body.addEventListener('click', e => {
         const b = e.target.closest('[data-action=tdl-remove]'); if (b) { draft.splice(Number(b.closest('.part-row').dataset.index), 1); draw(); }
-        if (e.target.closest('[data-action=tdl-draft-add]')) openTaskPicker({ title: 'Add tasks', taken: draft, onAdd: items => { draft.push(...items); draw(); return true; } });
+        if (e.target.closest('[data-action=tdl-draft-add]')) openTaskPicker({ title: 'Add tasks', onList: draft.filter(i => typeof i !== 'string' || findTask(i)), onSave: items => { draft.splice(0, draft.length, ...items); draw(); return true; } });
       });
       draw();
     },
@@ -392,7 +391,7 @@ function openListNameDialog(list, taskIds = []) {
       const ok = commitChange(list ? 'Edit list' : 'New list', d => {
         if (!Array.isArray(d.todoLists)) d.todoLists = [];
         const ids = listItemIds(d, draft);
-        if (list) { const l = d.todoLists.find(x => x.id === id); const ticks = { ...(l.ticks || {}) }; for (const k of Object.keys(ticks)) if (!ids.includes(k)) delete ticks[k]; touch(Object.assign(l, { name, taskIds: ids, ticks })); }
+        if (list) { const l = d.todoLists.find(x => x.id === id); l.name = name; setListTasks(l, ids); }
         else d.todoLists.push(touch({ id, name, taskIds: ids, ticks: {} }));
       });
       if (ok && !list) { taskSelection.clear(); renderView(); afterDialogClosed(() => showUndoToast(libraryTab() === 'lists' ? `${name} saved` : `${name} saved in To-do lists`)); }
