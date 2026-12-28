@@ -79,25 +79,26 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
       commitChange('y', d => { d.week.entries = d.week.entries.filter(e => e.taskId !== 'b'); d.week.entries.push(newEntry({ taskId: 'b', day: 3 })); }); undoStack = []; showView('tasks'); }, LONG);
     const top = () => p.locator('.form-dialog').last(), wait = () => p.waitForTimeout(150), edit = async id => { await p.evaluate(id => openTaskDialog(findTask(id)), id); await wait(); };
     const lines = () => top().locator('[data-links] .prep-line').allTextContents(), st = () => p.evaluate(() => JSON.stringify([findTask('b').apart || null, findTask('w').apart || null, appData.week.entries.filter(e => e.taskId === 'b').map(e => e.day)]));
+    const pick = async (...names) => { for (const n of names) await top().locator('.choice-option', { hasText: n }).click(); await top().locator('[aria-label="Use these"]').click(); await wait(); };
     const start = await st(); await edit('b'); await top().locator('[data-action=add-link]').click(); await wait();
     ok(await top().locator('[data-link-kind=goes]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-field=link-days]').isVisible(), `${N}: Link task opens on Goes with`);
     await p.screenshot({ path: `${shots}/${N}-apart-goes-360.png` });
     await top().locator('[data-link-kind=apart]').click(); ok(!(await top().locator('[data-field=link-days]').isVisible()) && !(await top().locator('[data-field=link-roughly]').isVisible()), `${N}: Keep apart hides Roughly and the days`);
-    await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await top().textContent()).includes('Pick the task to keep apart.'), `${N}: a task has to be picked`);
+    await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await top().textContent()).includes('Pick the tasks to keep apart.'), `${N}: a task has to be picked`);
     await top().locator('[data-field=link]').click(); await wait(); const opts = await top().locator('.choice-option').allTextContents();
     ok(opts.join('|') === 'Wash laundry|Wash laundry: Household laundry|Wash laundry: Kids laundry', `${N}: whole tasks and their steps, no daily ones (${opts.join('|')})`);
     await p.screenshot({ path: `${shots}/${N}-apart-pick-360.png` });
-    await top().locator('.choice-option', { hasText: 'Household' }).click(); await wait();
+    await pick('Household');
     const say = 'Never on the same day as Wash laundry: Household laundry'; ok(await top().locator('[data-link-summary]').textContent() === say, `${N}: ${say}`);
     ok(await top().locator('.form-dialog-error').textContent() === '', `${N}: picking a task clears the message`);
     await p.screenshot({ path: `${shots}/${N}-apart-link-360.png` });
     await top().locator('[data-link-kind=goes]').click(); ok((await top().locator('[data-field=link]').textContent()).trim() === 'Wash laundry', `${N}: back on Goes with, the step becomes its task`);
-    await top().locator('[data-link-kind=apart]').click(); await top().locator('[data-field=link]').click(); await wait(); await top().locator('.choice-option', { hasText: 'Household' }).click(); await wait();
+    await top().locator('[data-link-kind=apart]').click();
     await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await lines()).join() === say && await top().locator('[data-action=add-link]').isVisible(), `${N}: the line shows in the editor, + stays`);
     await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-apart-editor-360.png` });
-    // The same one again is refused.
-    await top().locator('[data-action=add-link]').click(); await wait(); await top().locator('[data-link-kind=apart]').click(); await top().locator('[data-field=link]').click(); await wait(); await top().locator('.choice-option', { hasText: 'Household' }).click(); await wait();
-    await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await top().textContent()).includes('These are kept apart already.'), `${N}: the same one twice is refused`);
+    // Kept apart already: muted in the list.
+    await top().locator('[data-action=add-link]').click(); await wait(); await top().locator('[data-link-kind=apart]').click(); await top().locator('[data-field=link]').click(); await wait();
+    ok((await top().locator('.pick-check:disabled').evaluateAll(l => l.map(i => i.value))).join() === 'w|house', `${N}: what is kept apart already is muted`); await p.goBack(); await wait();
     await p.goBack(); await wait(); ok(await st() === start, `${N}: nothing changes until the task is saved`);
     ok((await lines()).length === 1, `${N}: Back closes only the link window`);
     // A second one, strict same day with the same task clashes.
@@ -117,6 +118,25 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     if ((await p.locator('.form-dialog').count()) > 1) ok(false, `${N}: Remove link closes the window`);
     ok(!(await lines()).length, `${N}: Remove link takes the line off`); await top().locator('[aria-label=Save]').click(); await wait(); ok(JSON.parse(await st()).slice(0, 2).join() === ',', `${N}: removed from here, it's off both tasks`);
     await p.evaluate(() => undoChange()); ok(await st() === JSON.stringify(saved), `${N}: Undo brings it back`);
+    // S166: several at once
+    await p.evaluate(() => { commitChange('more', d => { d.tasks.push(makeTask({ id: 'm', name: 'Mop floors', lastDone: '2026-12-14' }), makeTask({ id: 'v', name: 'Vacuum the whole upstairs hallway and all of the stairs', lastDone: '2026-12-14' })); }); });
+    await edit('b'); await top().locator('[data-action=add-link]').click(); await wait(); await top().locator('[data-link-kind=apart]').click(); ok((await top().locator('[data-field=link]').textContent()).trim() === 'Pick tasks', `${N}: Keep apart asks for tasks`);
+    await top().locator('[data-field=link]').click(); await wait(); for (const n of ['Mop', 'Vacuum', 'Kids']) await top().locator('.choice-option', { hasText: n }).click();
+    await p.screenshot({ path: `${shots}/${N}-apart-many-pick-360.png` });
+    await top().locator('.choice-option').first().click(); ok(await top().locator('.choice-option', { hasText: 'Kids' }).locator('input').isDisabled(), `${N}: a picked task covers its steps`); await top().locator('.choice-option').first().click();
+    ok(!(await top().locator('.choice-option', { hasText: 'Kids' }).locator('input').isDisabled()), `${N}: taken off, its steps can be picked again`);
+    await top().locator('[data-action-input=choice-search]').fill('mop'); ok(await top().locator('.choice-option:visible').count() === 1, `${N}: search narrows the list`); await top().locator('[data-action-input=choice-search]').fill('');
+    await p.goBack(); await wait(); ok((await top().locator('[data-field=link]').textContent()).trim() === 'Pick tasks', `${N}: Back drops the ticks`);
+    await top().locator('[data-field=link]').click(); await wait(); await pick('Mop', 'Vacuum', 'Kids');
+    const many = 'Never on the same day as Wash laundry: Kids laundry, Mop floors or Vacuum the whole upstairs hallway and all of the stairs';
+    ok(await top().locator('[data-link-summary]').textContent() === many, `${N}: the sentence names them all (${await top().locator('[data-link-summary]').textContent()})`); ok(!(await top().locator('[data-field=link].picker-empty').count()), `${N}: picked tasks aren't muted`); await p.screenshot({ path: `${shots}/${N}-apart-many-link-360.png` });
+    await top().locator('[data-link-kind=goes]').click(); ok((await top().locator('[data-field=link]').textContent()).trim() === 'Pick a task', `${N}: Goes with takes one task`); await top().locator('[data-link-kind=apart]').click(); ok(await top().locator('[data-link-summary]').textContent() === many, `${N}: back on Keep apart, all three are still there`);
+    await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await lines()).length === 4, `${N}: one line each (${(await lines()).length})`); await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-apart-many-editor-360.png` });
+    // Editing one line can add more; the line itself stays.
+    await top().locator('[data-action=edit-apart]', { hasText: 'Mop' }).click(); await wait(); await top().locator('[data-field=link]').click(); await wait(); ok(await top().locator('.choice-option', { hasText: 'Mop' }).locator('input').isChecked() && await top().locator('.pick-check:disabled').count() === 3, `${N}: its own is ticked, the other three are muted`); await pick('Mop'); 
+    ok((await top().textContent()).includes('Pick tasks'), `${N}: nothing ticked shows Pick tasks`); await p.goBack(); await wait();
+    await top().locator('[aria-label=Save]').click(); await wait(); const four = await p.evaluate(() => findTask('b').apart.map(x => x.taskId + (x.partId || '')).join()); ok(four === 'whouse,wkids,m,v', `${N}: all saved together (${four})`);
+    await p.evaluate(() => { undoChange(); }); ok(await st() === JSON.stringify(saved), `${N}: one Undo takes all three back`);
     // Set days and daily
     await edit('b'); await top().locator('[data-sched-mode=days]').click(); await wait(); ok(await top().locator('[data-link-field]').isVisible(), `${N}: Set days tasks can be kept apart`);
     await p.evaluate(() => document.querySelectorAll('[data-set-day][aria-pressed=false]').forEach(b => b.click())); ok(!(await top().locator('[data-link-field]').isVisible()), `${N}: a task on every day has no links`);
