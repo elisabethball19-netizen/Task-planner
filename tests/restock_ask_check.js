@@ -69,11 +69,11 @@ const LONG = 'Unscented extra-gentle laundry detergent for the sensitive-skin wa
     ok(await when(F + 't.lastDone=null', '2026-12-23') === 1, `${T}: a never-done task counts as due`);
     const plan = c => p.evaluate(c => { const d = clone(appData), t = d.tasks.find(x => x.id === 'filter'); new Function('d', 't', c)(d, t); return nextTurn(d, t, '2026-12-23'); }, c);
     ok(await plan("d.week.entries=d.week.entries.filter(e=>e.taskId!=='filter');d.week.entries.push(newEntry({taskId:'filter',day:4}))") === '2026-12-25' && await plan("d.week.entries.filter(e=>e.taskId==='filter').forEach(e=>e.skipped=true)") >= '2026-12-28', `${T}: follows this week's plan, then next week's preview`);
-    // S143: a Roughly task the trip keeps off, or missed on a past day, isn't 'due today'
+    // S144: a Roughly task the trip keeps off, or missed on a past day, isn't 'due today'
     const away = (from, to, entry) => p.evaluate(([from, to, entry]) => { const d = clone(appData), t = d.tasks.find(x => x.id === 'filter'); t.lastDone = '2026-06-01'; d.week.entries = d.week.entries.filter(e => e.taskId !== 'filter'); if (entry !== null) d.week.entries.push(newEntry({ taskId: 'filter', day: entry }));
       if (from) d.events.push(touch({ id: 'tr', kind: 'trip', name: 'Idaho', date: from, endDate: to, repeat: 'none', repeatUntil: null, extraPrep: [], done: {} })); return [nextTurn(d, t, '2026-12-23'), supplyQuestions(d, '2026-12-23').filter(x => x.supply.id === 'sf').map(x => x.why).join()].join(' '); }, [from, to, entry]);
     const cases = [await away('2026-12-21', '2026-12-27', null), await away('2026-12-21', '2026-12-27', 1), await away(null, null, 1), await away('2026-12-21', '2027-01-10', null)];
-    ok(cases.every(x => !x.includes('due today')) && cases.slice(0, 3).every(x => x >= '2026-12-28' && x < '2027-01-04') && cases[3].startsWith('2027-01-11'), `${T}: S143: not 'due today' when it can't be planned today (${cases.join(' | ')})`);
+    ok(cases.every(x => !x.includes('due today')) && cases.slice(0, 3).every(x => x >= '2026-12-28' && x < '2027-01-04') && cases[3].startsWith('2027-01-11'), `${T}: S144: not 'due today' when it can't be planned today (${cases.join(' | ')})`);
     // on Today
     await p.clock.setFixedTime(new Date('2026-12-28T10:00:00')); await p.reload();
     const q = id => p.locator(`.restock-ask[data-supply-id=${id}]`);

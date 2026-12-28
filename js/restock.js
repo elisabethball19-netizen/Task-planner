@@ -45,7 +45,7 @@ function supplyUses(data, supply, task) {
 }
 // The date of the task's next turn: where this week's plan has it, or next week's preview (a Roughly task can be planned
 // some weeks before its rhythm is up), else by its schedule. Null when it has none (paused, out of season). Never a day the
-// app wouldn't put it on (S143): a Roughly task missed on a past day, or kept off by a trip, isn't due today, and one in
+// app wouldn't put it on (S144): a Roughly task missed on a past day, or kept off by a trip, isn't due today, and one in
 // neither this week's plan nor next week's comes after those.
 function nextTurn(data, task, today, preview = data.week ? previewNextWeek(data, today) : null) {
   if (task.paused) return null;

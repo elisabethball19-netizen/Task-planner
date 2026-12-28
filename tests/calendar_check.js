@@ -119,7 +119,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.eased === 2 && r.stay === 'Done one,Often,Once,Pinned' && r.movedTo && r.pastUntouched, `a busy day moves only tasks that can move, to days from today on (${r.eased}: ${r.stay})`);
     ok(r.old, 'older saved data gets an empty calendar');
     ok(r.trip.onTrip === 1 && !r.trip.fri && !r.trip.often.split(',').some(d => d >= 3 && d <= 5), `on trip days only the set-day task is planned (S137): no spread tasks, no frequent turns (${JSON.stringify(r.trip)})`);
-    ok(r.tripEvery === 'true,true,false', `Every day tasks show on trip days, unless kept off trips (S143) (${r.tripEvery})`);
+    ok(r.tripEvery === 'true,true,false', `Every day tasks show on trip days, unless kept off trips (S144) (${r.tripEvery})`);
     ok(r.prep === '2026-12-03,2026-12-10,2026-12-14,2026-12-16', `starter trip prep lands 14, 7, 3 and 1 days before (${r.prep})`);
     ok(r.prepWait === 'trip-car,trip-mail,trip-laundry,trip-pack' && r.prepWaitAfter === 0, `prep not ticked waits on Today until the trip starts (${r.prepWait})`);
     ok(r.prepLoad === 60 && r.prepLoadDone === 0, `a prep task's minutes count on its day until it's ticked (${r.prepLoad}, ${r.prepLoadDone})`);
@@ -305,7 +305,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await p.evaluate(() => appData.events.find(e => e.id === 'co').done['prep:c1']) === '2026-12-16', `${T}: ticking a prep task marks it done`);
     await p.click('#undo'); await p.waitForTimeout(80);
     ok(!(await p.evaluate(() => appData.events.find(e => e.id === 'co').done['prep:c1'])), `${T}: Undo unticks it`);
-    // A trip today: daily tasks still show (S143)
+    // A trip today: daily tasks still show (S144)
     await p.evaluate(() => commitChange('Add plan', d => { d.events = d.events.filter(e => e.id !== 'co'); d.events.push(touch({ id: 'tt', kind: 'trip', name: 'Day trip', date: '2026-12-16', endDate: '2026-12-16', done: {} })); }));
     ok(await p.locator('.days-open').first().locator('.days-daily, .days-meal').count() > 0 && await p.locator('.days-open').first().locator('.days-busy', { hasText: 'Day trip' }).count() === 1, `${T}: on a trip day Today still has the daily tasks`);
     await p.evaluate(() => commitChange('Delete plan', d => { d.events = d.events.filter(e => e.id !== 'tt'); }));

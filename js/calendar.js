@@ -217,7 +217,7 @@ function eventTag(event) {
   return `Busy · ${busyText(event).toLowerCase()}${again}`;
 }
 const KIND_LABEL = { busy: 'Busy', trip: 'Trip', company: 'Company' };
-// Every day tasks shown on a day: on a trip day like any other (S143, her ask 2026-12-27) unless the task has 'Don’t
+// Every day tasks shown on a day: on a trip day like any other (S144, her ask 2026-12-27) unless the task has 'Don’t
 // schedule during trips'; only her picked ones while company is here.
 function everyDayFilter(data, date) {
   const away = isTripDay(data, date), keep = rangeOn(data, date, 'company') ? new Set(prepListFor(data, 'company').keep) : null;
