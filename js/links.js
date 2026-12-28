@@ -120,7 +120,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
   const meFollows = v => thisOk && !linksBackTo(appData, taskOf(v), me.id) && free(taskOf(v));
   const otherFollows = v => !asPick(v).otherPart && taskOf(v).kind === 'turn' && !linksBackTo(appData, meNow, taskOf(v).id) && free(taskOf(v));
   const choices = apart => withSteps(others()).filter(c => apart || meFollows(c.value) || otherFollows(c.value));
-  /* Which of the two the link is saved on, the one that follows (S184: 'Which one follows the other?' is gone, her note 2026-12-28).
+  /* Which of the two the link is saved on, the one that follows (S186: 'Which one follows the other?' is gone, her note 2026-12-28).
      after / before is this task's side, and the earlier task sets the date: 'after' = this one follows, 'before' = the other does.
      A saved link stays on the task that has it. The step of this task is only for the other one following it; a task with set
      days, or one that already follows another, can't follow, so then the other way round. */

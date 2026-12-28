@@ -243,7 +243,7 @@ input.preference-switch:checked::after{left:17px}
 /* Every picked button looks the same: Scale-style green with a light shadow (her note 2026-12-19, UI rule 50) */
 .week-nudge[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
 .week-nudge:disabled{opacity:.45;cursor:default}
-/* One of a few choices that stays picked (S184, her ask 2026-12-28): radio circles, like .choice-option's. A plain button (.week-nudge) is for something that happens on one tap. */
+/* One of a few choices that stays picked (S186, her ask 2026-12-28): radio circles, like .choice-option's. A plain button (.week-nudge) is for something that happens on one tap. */
 .radio-picks{display:flex;flex-wrap:wrap;gap:0 18px}
 .radio-picks.two-up{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 .radio-picks.one-line{justify-content:space-between;gap:0 8px}
