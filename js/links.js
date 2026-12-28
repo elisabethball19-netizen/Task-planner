@@ -73,9 +73,16 @@ function linksBox(task, partId = null) {
 }
 // The same places as on a task card: Edit task and Pause on top, Done today under them (her asks 2026-12-28 1:31 PM).
 // Pause is the linked task's own, like on its card (her note 1:52 PM); a paused task's links are gray and crossed out.
+// Whether the linked task, or the one step the link names, is done today.
+function linkedDone(r, other) { const today = todayString(), part = r.otherPart && other.parts.find(p => p.id === r.otherPart); return part ? stepIsDone(other, part, today) : taskLastDone(other) === today; }
+function setLinkedDone(r, done) {
+  if (r.otherPart) commitChange(done ? 'Done' : 'Not done', d => setStepDone(d, r.other, r.otherPart, done, todayString()));
+  else if (done) doneFromLibrary(r.other); else notDoneFromLibrary(r.other);
+}
 function linkButtons(r, other) {
   const b = (act, ic, text) => `<button type="button" class="task-action" data-link-act="${act}">${icon(ic)}<span>${text}</span></button>`;
-  return b('open', 'edit', 'Edit task') + (other.paused ? b('resume', 'resume', 'Resume') : b('pause', 'pause', 'Pause')) + b('edit', 'link', 'Edit link');
+  return b('open', 'edit', 'Edit task') + (other.paused ? b('resume', 'resume', 'Resume') : b('pause', 'pause', 'Pause'))
+    + (linkedDone(r, other) ? b('not-done', 'undo', 'Not done') : other.paused ? '' : b('done', 'check', 'Done today')) + b('edit', 'link', 'Edit link');
 }
 // S191: whether a row's link is one this week couldn't keep, because the task that follows keeps to an earlier link.
 function rowMissed(data, r, task) {
@@ -108,6 +115,7 @@ function handleLinksClick(event) {
     case 'toggle': { const id = `${x.task.id}|${x.part || ''}|${x.key}`; openLinkRow = openLinkRow === id ? null : id; renderView(); break; }
     case 'add': case 'edit': editBoxLink(button); break;
     case 'pause': case 'resume': if (x.row) setTaskPaused(x.row.other, button.dataset.linkAct === 'pause'); break;
+    case 'done': case 'not-done': if (x.row) setLinkedDone(x.row, button.dataset.linkAct === 'done'); break;   // no message, like on a task card
     case 'open': if (x.row) openTaskDialog(findTask(x.row.other)); break;
     case 'remove': if (x.row) { openLinkRow = null; commitLinks('Remove link', x.task.id, x.rows, x.rows.filter(r => r !== x.row)); } break;   // no message, her note 2026-12-28; the Undo arrow takes it back
   }
