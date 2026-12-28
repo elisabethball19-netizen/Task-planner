@@ -67,6 +67,7 @@ function normalizeData(data) {
   out.tasks = out.tasks.map(t => t ? pinnedToDates(t) : t);
   // O9 v47: links became { taskId, roughly, days, before } (v46 had mode 'needs' / 'with' and next).
   out.tasks = out.tasks.map(t => !t?.link?.mode ? t : { ...t, link: { taskId: t.link.taskId, roughly: t.link.mode === 'with', days: t.link.next ? 1 : 0, before: false } });
+  out.tasks = out.tasks.map(t => { if (!t || t.apart === undefined || Array.isArray(t.apart)) return t; const { apart, ...rest } = t; return rest; });   // S165: only a list is read
   // Groups became tags (her ask 2026-12-22): each task keeps its group as its first tag, and its group's weekly switch
   // becomes task.repeats. groupId and the groups' weekly switch stay as they were, so the change can be undone.
   const oldGroups = new Map(out.groups.filter(g => g && typeof g === 'object').map(g => [g.id, g]));

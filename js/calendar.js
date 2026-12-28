@@ -252,9 +252,11 @@ function comeBack(data, week, today) {
 }
 function bringBackFromTrips(data, today) {
   const week = data.week; if (!week) return;
+  const was = apartStamp(week);
   for (const e of comeBack(data, week, today)) { e.skipped = false; delete e.away; touch(e); }
   // A 'Must get done' task the trip left no day for gets its spot now.
   for (const t of data.tasks) if (mustDo(t) && !week.entries.some(e => e.taskId === t.id && !e.skipped)) placeMustDo(data, t, today);
+  settleApart(data, today, was);
 }
 /* After a busy day is added in the current week, planned tasks on it move to lighter days, biggest first,
    while that evens things out. Set-day tasks, scheduled one-time tasks, done ones and tasks that come up more
@@ -263,7 +265,7 @@ function easeBusyDays(data, today) {
   const week = data.week; if (!week) return 0;
   const todayIdx = daysBetween(week.weekStart, today); if (todayIdx > 6) return 0;
   bringBackFromTrips(data, today);
-  const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= todayIdx), dateOf = d => addDays(week.weekStart, d);
+  const was = apartStamp(week), days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= todayIdx), dateOf = d => addDays(week.weekStart, d);
   const live = week.entries.filter(e => !e.done && !e.skipped && entryTask(data, e));
   const load = Array(7).fill(0);
   days.forEach(d => { const b = busyMinutesOn(data, dateOf(d)); load[d] = (b === Infinity ? 1e9 : b) + dailyLoad(data, dateOf(d)); });
@@ -297,6 +299,7 @@ function easeBusyDays(data, today) {
       load[d] -= m; load[best] += m; moveEntry(data, e.id, best, today); moved++;
     }
   }
+  settleApart(data, today, was);
   return moved;
 }
 

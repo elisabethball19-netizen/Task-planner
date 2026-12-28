@@ -32,7 +32,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await edit('Mop floors'); await p.waitForTimeout(80);
     ok(await box('[data-more]').count() === 0 && !(await top().innerText()).includes('More options') && await order() === 'Task|How long does it take you?|Schedule|How often|When|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Edit task shows everything, Active months above Notes (${await order()})`);
     await p.screenshot({ path: `${shots}/${T}-edit-flat-360.png` }); await box('.month-chips').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-2-360.png` }); await box('[data-keep-off]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-3-360.png` });
-    await box('[data-sched-mode=interval]').click(); ok(await order() === 'Task|How long does it take you?|Schedule|Date|Repeat|Ends|Active months|Notes|Who does it?|Steps|Tags', `${T}: Exact date: Ends right after Repeat (${await order()})`); await box('[data-sched-mode=turn]').click();
+    await box('[data-sched-mode=interval]').click(); ok(await order() === 'Task|How long does it take you?|Schedule|Date|Repeat|Ends|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Exact date: Ends right after Repeat (${await order()})`); await box('[data-sched-mode=turn]').click();
     await box('[data-field=notes]').fill('  Blue bottle under the sink\nOnly on tile  ');
     await save();
     ok((await task('Mop floors')).notes === 'Blue bottle under the sink\nOnly on tile', `${T}: the note saves, trimmed`);

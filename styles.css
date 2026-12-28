@@ -170,6 +170,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .field-input[hidden]{display:none}
 .field-input:focus{outline:2px solid var(--sage);outline-offset:-1px}
 .field-row{display:flex;align-items:center;gap:8px}
+.field-row[hidden]{display:none}
 .field-row .field-picker{flex:1;min-width:0}
 .field-number{width:76px;flex:0 0 76px}
 .field>.field-number{flex:none;align-self:flex-start}

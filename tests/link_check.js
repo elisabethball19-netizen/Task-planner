@@ -165,7 +165,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead} or up to 2 days before`, `${T}: Roughly with 0 days before says so`);
     if (T === 'index') { await top().locator('.form-dialog-error').evaluate(e => { e.textContent = ''; }); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/link-before-360.png` }); }
     await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(80);
-    ok(JSON.stringify(await linkLine()) === JSON.stringify([`The same day as ${lead} or up to 2 days before`]) && !(await top().locator('[data-action=add-link]').isVisible()), `${T}: the link shows as one line like a to-do, the + hides (${await linkLine()})`);
+    ok(JSON.stringify(await linkLine()) === JSON.stringify([`The same day as ${lead} or up to 2 days before`]) && await top().locator('[data-action=add-link]').isVisible(), `${T}: the link shows as one line like a to-do, the + stays for Keep apart (S165) (${await linkLine()})`);
     await top().locator('[data-links] .prep-line').click();
     ok(await top().locator('.form-dialog-title').textContent() === 'Edit link' && await top().locator('[data-field=link-roughly]').isChecked() && await top().locator('[data-link-before="1"]').getAttribute('aria-pressed') === 'true', `${T}: tapping the line opens Edit link with its values`);
     await top().locator('[aria-label="Remove link"]').click(); await p.waitForTimeout(80);
@@ -177,7 +177,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(JSON.stringify(await linkLine()) === JSON.stringify([`The day after ${lead}`]) && await p.locator('.form-dialog').count() === 1, `${T}: Back closes only the link window and keeps the old link`);
     await top().locator('[data-link-field]').scrollIntoViewIfNeeded();
     await p.screenshot({ path: `${shots}/${T}-link-editor-360.png` });
-    await top().locator('[data-sched-mode=days]').click(); ok(!(await top().locator('[data-link-field]').isVisible()), `${T}: links are only for Roughly tasks`);
+    await top().locator('[data-sched-mode=days]').click(); ok(!(await linkLine()).length, `${T}: Goes with is only for Roughly tasks`);
     await top().locator('[data-sched-mode=turn]').click();
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     const link = await p.evaluate(n => JSON.stringify((({ roughly, days, before }) => ({ roughly, days, before }))(appData.tasks.find(t => t.name === n).link)), mopName);

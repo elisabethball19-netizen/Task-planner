@@ -23,7 +23,9 @@
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
        1 day after wash, feed starter 1 day before bread); it waits for it. roughly true = keeps its own rhythm, but goes
        near the linked day when both are in the week, never on the wrong side of the main task: 0 days before = the same
-       day or up to 2 days before (towels, then laundry), 0 days after = the reverse (S138). changedAt }
+       day or up to 2 days before (towels, then laundry), 0 days after = the reverse (S138),
+     apart (S165, missing = none): [{ taskId, partId, part }] never on the same day as that task (partId: only that step);
+       part = only this step of the task itself. Kept on one of the two tasks, it counts for both (apartRules in js/plan.js). changedAt }
    tags (her ask 2026-12-22: groups became tags, for filtering and search only, never shown on rows): [ids in data.groups],
    repeats (false = a one-time task: no rhythm, days or months; was the group's weekly switch),
    groupId (the group it was in before tags: kept, unused, so older versions and backups still read it).
@@ -119,6 +121,14 @@ function linkText(link, leaderName) {
   if (link.roughly) return n ? `about ${n === 1 ? '1 day' : `${n} days`} ${side} ${leaderName}` : `the same day as ${leaderName} or up to 2 days ${side}`;
   return !n ? `the same day as ${leaderName}` : n === 1 ? `the day ${side} ${leaderName}` : `${n} days ${side} ${leaderName}`;
 }
+/* The Keep apart lines a task's editor shows (S165): its own, and the ones kept on other tasks that name it (from = that task). */
+function apartLines(data, task) {
+  const real = x => { const t = data.tasks.find(t => t.id === x.taskId); return t && t.id !== task.id && (!x.partId || t.parts.some(p => p.id === x.partId)) && (!x.part || task.parts.some(p => p.id === x.part)); };
+  return [...(task.apart || []).map(x => ({ taskId: x.taskId, partId: x.partId || null, part: x.part || null, from: null })),
+    ...data.tasks.flatMap(t => t.id === task.id ? [] : (t.apart || []).filter(x => x.taskId === task.id).map(x => ({ taskId: t.id, partId: x.part || null, part: x.partId || null, from: t.id })))].filter(real);
+}
+function apartName(data, x) { const t = data.tasks.find(t => t.id === x.taskId), p = x.partId && t.parts.find(p => p.id === x.partId); return p ? `${t.name}: ${p.name}` : t.name; }
+function apartText(data, x, task) { const p = x.part && task.parts.find(p => p.id === x.part); return `${p ? `${p.name} is never` : 'Never'} on the same day as ${apartName(data, x)}`; }
 // Throws a plain-language Error when a task cannot be saved.
 function validateTask(task, groups) {
   if (!String(task.name || '').trim()) throw Error('Give the task a name.');
