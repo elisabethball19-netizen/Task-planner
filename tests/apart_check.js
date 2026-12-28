@@ -92,7 +92,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     const say = 'Never on the same day as Wash laundry: Household laundry'; ok(await top().locator('[data-link-summary]').textContent() === say, `${N}: ${say}`);
     ok(await top().locator('.form-dialog-error').textContent() === '', `${N}: picking a task clears the message`);
     await p.screenshot({ path: `${shots}/${N}-apart-link-360.png` });
-    await top().locator('[data-link-kind=goes]').click(); ok((await top().locator('[data-field=link]').textContent()).trim() === 'Wash laundry', `${N}: back on Goes with, the step becomes its task`);
+    await top().locator('[data-link-kind=goes]').click(); ok((await top().locator('[data-field=link]').textContent()).trim() === 'Wash laundry: Household laundry', `${N}: back on Goes with, the step stays picked (S167)`);
     await top().locator('[data-link-kind=apart]').click();
     await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await lines()).join() === say && await top().locator('[data-action=add-link]').isVisible(), `${N}: the line shows in the editor, + stays`);
     await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-apart-editor-360.png` });

@@ -94,8 +94,24 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       out.now = { added: save(rag, sameDay), dayAfter: save(rag, { roughly: false, days: 1 }), moved: save(rag, sameDay, { line: { day: 6 } }), nearStays: save(rag, beforeR, { line: { day: 2 } }), wrongSide: ['1', '2', '3^'].includes(save(rag, beforeR, { line: { day: 5 } })), after: ['3', '4', '5'].includes(save(rag, afterR, { line: { day: 1 } })),
         fresh: save(rag, sameDay, { more: { lastDone: '2026-12-14' } }), notThisWeek: save(rag, sameDay, { line: { day: 4, skipped: true } }), noLead: save(rag, sameDay, { lead: { ...wash, kind: 'turn', every: 8, days: undefined, pinnedDay: null, lastDone: '2026-12-14' }, line: { day: 5 } }), past: save(rag, { roughly: false, days: 3, before: true }, { line: { day: 5 } }),
         steps: save(rag, sameDay, { more: { parts: [{ id: 'a', name: 'a', lastDone: null }, { id: 'b', name: 'b', lastDone: null }] } }), must: save(rag, sameDay, { more: { mustDo: true }, line: { day: 5 } }), full: save(rag, sameDay, { extra: Array.from({ length: 6 }, (_, i) => T('Old' + i, { minutes: 90, lastDone: '2026-09-01' })) }) };
+      // S167: a link to one step. Household on Tuesday and Austin on Friday: folding follows its own step.
+      { const MON = '2026-12-14', st = (link, f = {}) => { const d = clone({ ...emptyData(), tasks: [T('w', { id: 'w', name: 'w', every: 1, parts: [{ id: 'h', name: 'Household', lastDone: '2026-12-01' }, { id: 'a', name: 'Austin', lastDone: '2026-12-01' }] }), T('f', { id: 'f', name: 'f', lastDone: '2026-12-01' })] });
+          d.week = { ...makeWeekPlan(d, MON), entries: [newEntry({ taskId: 'w', partId: 'a', day: 1 }), newEntry({ taskId: 'w', partId: 'h', day: 4 })] }; d.tasks[1].link = { taskId: 'w', ...link }; Object.assign(d.tasks[1], f); placeLinked(d, d.tasks[1], MON); return d; };
+        const at = d => d.week.entries.filter(e => e.taskId === 'f').map(e => e.day + (e.linkedTo ? '>' + d.week.entries.find(x => x.id === e.linkedTo).partId : '')).join();
+        const h = { partId: 'h', roughly: false, days: 1, before: false };
+        out.step = [at(st(h)), at(st({ ...h, partId: 'a' })), at(st({ ...h, before: true })), at(st({ roughly: false, days: 1, before: false }))].join(); out.stepGone = at(st({ ...h, partId: 'zz' }));
+        out.stepRoughly = at(st({ partId: 'h', roughly: true, days: 0, before: true })); const mv = st(h); moveEntry(mv, mv.week.entries.find(e => e.partId === 'a').id, 3, MON); const first = at(mv); moveEntry(mv, mv.week.entries.find(e => e.partId === 'h').id, 2, MON); out.stepMove = first + ',' + at(mv);
+        // Both steps on one day, and only one due: a new week follows the right line or waits.
+        const nw = (parts, link) => { const d = clone({ ...emptyData(), tasks: [T('w', { id: 'w', name: 'w', kind: 'pinned', days: [2], pinnedDay: 2, parts }), T('f', { id: 'f', name: 'f', lastDone: '2026-12-01', link: { taskId: 'w', ...link } })] }); d.week = makeWeekPlan(d, MON); return d; };
+        const both = [{ id: 'h', name: 'H', lastDone: '2026-12-01' }, { id: 'a', name: 'A', lastDone: '2026-12-01' }]; out.stepWeek = [at(nw(both, h)), at(nw(both, { ...h, partId: 'a' }))].join();
+        const late = clone({ ...emptyData(), tasks: [T('w', { id: 'w', name: 'w', every: 4, parts: [{ id: 'h', name: 'H', lastDone: '2026-12-13' }, { id: 'a', name: 'A', lastDone: '2026-10-01' }] }), T('f', { id: 'f', name: 'f', lastDone: '2026-12-01', link: { taskId: 'w', ...h } })] }); late.week = makeWeekPlan(late, MON);
+        out.stepNotDue = [late.week.entries.some(e => e.partId === 'a'), late.week.entries.some(e => e.partId === 'h'), at(late)].join();
+        const sd = nw(both, { ...h, partId: 'a' }); sd.tasks[0].days = [4]; sd.tasks[0].pinnedDay = 4; placeSetDates(sd, sd.tasks[0], MON); out.stepSetDays = at(sd);
+        out.stepText = linkText(sd.tasks[1].link, linkName(sd, sd.tasks[1].link)); }
       return out;
     });
+    const wantStep = { step: '5>h,2>a,3>h,2>a', stepGone: '2>a', stepRoughly: null, stepMove: '5>h,3>h', stepWeek: '3>h,3>a', stepNotDue: 'true,false,', stepSetDays: '5>a', stepText: 'the day after w: A' };
+    for (const k in wantStep) ok(k === 'stepRoughly' ? ['2', '3', '4'].includes(r[k]) : r[k] === wantStep[k], `S167: ${k} (${r[k]})`);
     ok(r.full.every(x => x === '2'), `S164: every day full, or only the wash day ticked: folding still goes the day after Wednesday's wash in next week's plan (${r.full})`);
     ok(r.fullOff === '4' && r.fullSide === '3', `S164: never on a day off (${r.fullOff}); a ticked day further on, on the right side, comes before one that isn't ticked (${r.fullSide})`);
     ok(r.missedLead === '5', `S164: a wash missed earlier this week doesn't pull folding along (${r.missedLead})`);
@@ -128,6 +144,23 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(100); ok(await on() === '|false', `${T}: S162: nothing changes until the task is saved`);
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150); ok(await on() === '3|true', `${T}: S162: saved, towels are on Thursday with the wash (${await on()})`);
     await p.evaluate(() => undoChange()); ok(await on() === '|false', `${T}: S162: one Undo takes the link and the day back`); await p.evaluate(() => { redoChange(); loadData(); }); ok(await on() === '3|true' && !errors.length, `${T}: S162: Redo and a reload keep both ${errors}`);
+    await ctx.close();
+  }
+  // S167 in the app: Goes with lists the steps, saves one, shows it, keeps it on a reload and one Undo takes it back.
+  for (const page of ['index.html', 'test.html']) {
+    const T = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/${page}`);
+    await p.evaluate(() => { commitChange('x', d => { d.settings.setupDone = true; d.tasks.push(makeTask({ id: 'w', name: 'Wash laundry', lastDone: '2026-12-01', parts: [{ id: 'h', name: 'Household laundry', lastDone: '2026-12-01' }, { id: 'a', name: 'Everything from the two upstairs bedrooms', lastDone: '2026-12-01' }] }), makeTask({ id: 'f', name: 'Fold laundry', lastDone: '2026-12-01' })); }); refreshWeek();
+      commitChange('y', d => { d.week.entries = [newEntry({ taskId: 'w', partId: 'h', day: 1 }), newEntry({ taskId: 'w', partId: 'a', day: 4 })]; }); undoStack = []; showView('tasks'); openTaskDialog(findTask('f')); });
+    const top = () => p.locator('.form-dialog').last(), wait = () => p.waitForTimeout(150), st = () => p.evaluate(() => JSON.stringify(findTask('f').link || null) + appData.week.entries.filter(e => e.taskId === 'f').map(e => e.day).join());
+    await top().locator('[data-action=add-link]').click(); await wait(); await top().locator('[data-field=link]').click(); await wait();
+    ok((await top().locator('.choice-option').allTextContents()).join('|') === 'Wash laundry|Wash laundry: Household laundry|Wash laundry: Everything from the two upstairs bedrooms', `${T}: S167: Goes with lists tasks and their steps`); await p.screenshot({ path: `${shots}/${T}-step-pick-360.png` });
+    await top().locator('.choice-option').last().click(); await wait(); await top().locator('[data-field=link-days]').fill('1'); const say = 'the day after Wash laundry: Everything from the two upstairs bedrooms';
+    ok(await top().locator('[data-link-summary]').textContent() === `Scheduled ${say}`, `${T}: S167: the sentence names the step`); await p.screenshot({ path: `${shots}/${T}-step-link-360.png` });
+    await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await top().locator('[data-links] .prep-line').textContent()).toLowerCase() === say.toLowerCase(), `${T}: S167: and so does the line`); await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-step-editor-360.png` });
+    await top().locator('[data-action=edit-link]').click(); await wait(); ok((await top().locator('[data-field=link]').textContent()).trim().endsWith('bedrooms'), `${T}: S167: opened again, the step is still picked`); await top().locator('[aria-label="Save link"]').click(); await wait();
+    await top().locator('[aria-label=Save]').click(); await wait(); const saved = await st(); ok(saved === '{"taskId":"w","partId":"a","roughly":false,"days":1,"before":false}5', `${T}: S167: saved, folding is the day after that step (${saved})`);
+    await p.evaluate(() => undoChange()); ok(await st() === 'null', `${T}: S167: one Undo takes it back`); await p.evaluate(() => { redoChange(); loadData(); }); ok(await st() === saved && !errors.length, `${T}: S167: Redo and a reload keep it ${errors}`);
     await ctx.close();
   }
   for (const page of ['index.html', 'test.html']) {

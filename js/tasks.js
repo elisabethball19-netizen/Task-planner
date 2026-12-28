@@ -19,7 +19,7 @@
      onWeekday ('interval' in months or years, her ask 2026-12-27: 'nth' = on startDate's weekday of the month, like the
        first Friday; 'last' = on the last one; missing = on the same date),
      dueDate (one-time tasks: 'YYYY-MM-DD' to plan it on, or null = no date), paused (true = in Paused),
-     link (O9, her design 2026-12-19; missing = none): { taskId, roughly, days, before }: goes `days` days after (or
+     link (O9, her design 2026-12-19; missing = none): { taskId, partId (S167, missing = the whole task), roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
        1 day after wash, feed starter 1 day before bread); it waits for it. roughly true = keeps its own rhythm, but goes
        near the linked day when both are in the week, never on the wrong side of the main task: 0 days before = the same
@@ -106,6 +106,11 @@ function linkLeader(data, task) {
   if (!l || l.id === task.id || l.kind === 'always' || linksBackTo(data, l, task.id)) return null;
   return isRepeating(l) ? l : null;
 }
+// The step of the main task a link follows (S167, her ask 2026-12-28), null = the whole task, also once that step is deleted.
+function linkStep(data, link) { return link?.partId && data.tasks.find(t => t.id === link.taskId)?.parts.some(p => p.id === link.partId) ? link.partId : null; }
+// Whether a line (or a task and step picked for the week) is what the link follows.
+function linkFollows(data, link, x) { const step = linkStep(data, link); return x.taskId === link.taskId && (!step || !x.partId || x.partId === step); }
+function linkName(data, link) { return apartName(data, { taskId: link.taskId, partId: linkStep(data, link) }); }
 // Whether following a task's links ends up at this id: a circle has no main task, so nobody waits for anybody.
 function linksBackTo(data, task, id) {
   for (const seen = new Set(); task?.link?.taskId && !seen.has(task.id);) {

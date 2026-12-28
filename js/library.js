@@ -134,7 +134,7 @@ function openGroupsList() {
 // 'The same day as Sweep floors' / 'The day after Wash laundry' / 'Within a day or two of Wash laundry' on the task's line (O9).
 function linkNote(task) {
   const l = linkLeader(appData, task); if (!l) return '';
-  const t = linkText(task.link, l.name);
+  const t = linkText(task.link, linkName(appData, task.link));
   return ` · <span class="tl-bit">${escapeHtml(t[0].toUpperCase() + t.slice(1))}</span>`;
 }
 /* Weekday pills (her go 2026-12-21, like the day pills on Meal Groups cards): the days from today through the sixth day after it
@@ -253,15 +253,15 @@ function openLinkDialog(link, selfId, onSave, onDelete = null, goes = true, take
   let dialog_read = null, picks = link?.apart ? [link.taskId + (link.partId ? `|${link.partId}` : '')] : [];
   const names = values => values.map(v => apartName(appData, asPick(v))), asPick = v => { const [taskId, partId] = v.split('|'); return { taskId, partId: partId || null }; };
   const others = () => appData.tasks.filter(t => t.id !== selfId && !t.paused && t.kind !== 'always' && isRepeating(t));
-  const choices = apart => apart ? others().flatMap(t => [{ value: t.id, label: t.name }, ...t.parts.map(p => ({ value: `${t.id}|${p.id}`, label: `${t.name}: ${p.name}` }))])
-    : others().filter(t => !linksBackTo(appData, t, selfId)).map(t => ({ value: t.id, label: t.name }));
+  // Whole tasks and their steps, for both kinds (Goes with since S167).
+  const choices = apart => others().filter(t => apart || !linksBackTo(appData, t, selfId)).flatMap(t => [{ value: t.id, label: t.name }, ...t.parts.map(p => ({ value: `${t.id}|${p.id}`, label: `${t.name}: ${p.name}` }))]);
   const dialog = openFormDialog({
     title: link ? 'Edit link' : 'Link task', saveLabel: 'Save link', deleteLabel: 'Remove link',
     build: body => {
       body.classList.add('cal-dialog');
       const leader = link && findTask(link.taskId), startApart = link ? !!link.apart : !goes;
       body.innerHTML = `<div class="quick-choices link-choices" role="group" aria-label="Kind of link">${[['goes', 'Goes with'], ['apart', 'Keep apart']].map(([k, t]) => `<button type="button" class="week-nudge" data-link-kind="${k}" aria-pressed="${(k === 'apart') === startApart}"${k === 'goes' && !goes ? ' disabled' : ''}>${t}</button>`).join('')}</div>
-        ${pickerButton('link', leader && !link.apart ? leader.id : '', leader ? apartName(appData, link) : 'Pick a task', 'Linked task')}
+        ${pickerButton('link', leader && !link.apart ? leader.id + (linkStep(appData, link) ? `|${link.partId}` : '') : '', leader ? linkName(appData, link) : 'Pick a task', 'Linked task')}
         <div data-goes-only><label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${link?.roughly ? ' checked' : ''}><span>Roughly</span></label></div>
         <div class="field-row link-days-row" data-goes-only><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${Math.max(0, link?.days || 0)}">
           <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${[['0', 'after'], ['1', 'before']].map(([k, t]) => `<button type="button" class="week-nudge" data-link-before="${k}" aria-pressed="${String(link?.before ? 1 : 0) === k}">${t}</button>`).join('')}</div></div>
@@ -269,9 +269,10 @@ function openLinkDialog(link, selfId, onSave, onDelete = null, goes = true, take
       const picker = body.querySelector('[data-field=link]'), isApart = () => body.querySelector('[data-link-kind=apart]').getAttribute('aria-pressed') === 'true';
       const setTask = (value, text) => { picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text; picker.classList.toggle('picker-empty', !value); picker.setAttribute('aria-label', value ? `Linked task: ${text}` : 'Linked task'); };
       if (!leader) picker.classList.add('picker-empty'); // 'Pick a task' muted like a placeholder (her note 2026-12-19)
+      const goesPick = () => { const { taskId, partId } = asPick(picker.dataset.value); return partId ? { taskId, partId } : { taskId }; };
       const showPicks = () => { setTask('', picks.length ? names(picks).join(', ') : 'Pick tasks'); picker.classList.toggle('picker-empty', !picks.length); picker.setAttribute('aria-label', picks.length ? `Keep apart from: ${names(picks).join(', ')}` : 'Keep apart from'); };
       const read = () => { return isApart() ? { apart: true, picks: picks.map(asPick) }
-        : { taskId: picker.dataset.value, roughly: body.querySelector('[data-field=link-roughly]').checked,
+        : { ...goesPick(), roughly: body.querySelector('[data-field=link-roughly]').checked,
           days: Math.max(0, Math.floor(Number(body.querySelector('[data-field=link-days]').value) || 0)), before: body.querySelector('[data-link-before="1"]').getAttribute('aria-pressed') === 'true' }; };
       const refresh = () => {
         const l = read(), leader = l.taskId && findTask(l.taskId);
@@ -279,15 +280,15 @@ function openLinkDialog(link, selfId, onSave, onDelete = null, goes = true, take
         // 'days after / before' always shows, also at 0 or empty; the sentence says 'the same day as' (her note 2026-12-19, 15:40).
         body.querySelector('[data-link-word]').textContent = l.days === 1 ? 'day' : 'days';
         // Her wording (2026-12-19): one short sentence, 'Scheduled the day after Wash laundry'.
-        body.querySelector('[data-link-summary]').textContent = l.apart ? (picks.length ? `Never on the same day as ${orList(names(picks))}` : '') : !leader ? '' : `Scheduled ${linkText(l, leader.name)}`;
+        body.querySelector('[data-link-summary]').textContent = l.apart ? (picks.length ? `Never on the same day as ${orList(names(picks))}` : '') : !leader ? '' : `Scheduled ${linkText(l, linkName(appData, l))}`;
       };
       body.addEventListener('click', event => {
         const kind = event.target.closest('[data-link-kind]');
         if (kind) {
           body.querySelectorAll('[data-link-kind]').forEach(b => b.setAttribute('aria-pressed', String(b === kind)));
-          // Goes with takes one whole task: a single picked step becomes its task; several, or one that can't be followed, are taken off.
+          // Goes with takes one task or step: several, or one that can't be followed, are taken off.
           if (isApart()) { if (picker.dataset.value && !picks.length && !taken.includes(picker.dataset.value)) picks = [picker.dataset.value]; showPicks(); }
-          else { const c = picks.length === 1 && choices(false).find(c => c.value === asPick(picks[0]).taskId); setTask(c ? c.value : '', c ? c.label : 'Pick a task'); }
+          else { const c = picks.length === 1 && choices(false).find(c => c.value === picks[0]); setTask(c ? c.value : '', c ? c.label : 'Pick a task'); }
           dialog.showError(''); refresh(); return;
         }
         const side = event.target.closest('[data-link-before]');
@@ -549,7 +550,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           // one line per link in the sentence's words ('A few days after Clean the microwave', her note 2026-12-19); a tap opens it in its own small window.
           body.querySelector('[data-link-field]').hidden = mode() === 'days' && circles('set-day').length >= 6;
           const leader = mode() === 'turn' && linkDraft && findTask(linkDraft.taskId);
-          body.querySelector('[data-links]').innerHTML = (leader ? `<button type="button" class="prep-line" data-action="edit-link">${escapeHtml(capitalize(linkText(linkDraft, leader.name)))}</button>` : '')
+          body.querySelector('[data-links]').innerHTML = (leader ? `<button type="button" class="prep-line" data-action="edit-link">${escapeHtml(capitalize(linkText(linkDraft, linkName(appData, linkDraft))))}</button>` : '')
             + apartDraft.map((x, i) => `<button type="button" class="prep-line" data-action="edit-apart" data-index="${i}">${escapeHtml(apartText(appData, x, draft))}</button>`).join('');
         }
         if (!tripsByHand) body.querySelector('[data-field=noTrips]').checked = tripsStart();
@@ -604,7 +605,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           openLinkDialog(old ? { ...old, apart: true } : act === 'edit-link' ? linkDraft : null, draft.id, link => {
             const goesWith = link.apart ? act !== 'edit-link' && mode() === 'turn' && hasLink && linkDraft : link, rest = apartDraft.filter(x => x !== old);
             const next = link.apart ? link.picks.map(x => old && x.taskId === old.taskId && x.partId === old.partId ? old : { ...x, part: old?.part || null, from: null }) : [];
-            if (goesWith && !goesWith.roughly && !goesWith.days && (link.apart ? next : rest).some(x => x.taskId === goesWith.taskId)) throw Error(`It can’t be both on the same day as ${findTask(goesWith.taskId).name} and kept apart from it.`);
+            if (goesWith && !goesWith.roughly && !goesWith.days && (link.apart ? next : rest).some(x => x.taskId === goesWith.taskId && (!x.partId || !goesWith.partId || x.partId === goesWith.partId))) throw Error(`It can’t be both on the same day as ${linkName(appData, goesWith)} and kept apart from it.`);
             const at = old ? apartDraft.indexOf(old) : apartDraft.length; drop(); if (link.apart) apartDraft.splice(at, 0, ...next); else linkDraft = link;
             refresh();
           }, () => { drop(); refresh(); }, mode() === 'turn' && (act === 'edit-link' || !hasLink),
