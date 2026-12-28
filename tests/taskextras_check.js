@@ -27,7 +27,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const edit = name => p.evaluate(n => { openTaskDialog(appData.tasks.find(t => t.name === n)); }, name);
     const save = async () => { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120); };
 
-    // ---- Everything in view (S154, her ask 2026-12-27): no More options fold; Active months above Notes
+    // ---- Everything in view (S155, her ask 2026-12-27): no More options fold; Active months above Notes
     const order = () => top().evaluate(d => [...d.querySelectorAll('.field-label')].filter(e => e.offsetParent).map(e => e.firstChild.textContent.trim()).join('|'));
     await edit('Mop floors'); await p.waitForTimeout(80);
     ok(await box('[data-more]').count() === 0 && !(await top().innerText()).includes('More options') && await order() === 'Task|How long does it take you?|Schedule|How often|When|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Edit task shows everything, Active months above Notes (${await order()})`);

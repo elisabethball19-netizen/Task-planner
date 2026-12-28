@@ -949,7 +949,7 @@ body.trip-selecting .quick-add-fab{display:none}
 #test-banner~#topQuickBar{top:var(--test-banner-height,0px);transform:translate(-50%,calc(-110% - var(--test-banner-height,0px)))}
 #test-banner~#topQuickBar.show{transform:translate(-50%,0)}
 
-/* Quick add > More options (her go 2026-12-23; not in Edit task since S154): Notes, months, links, steps and tags fold away; the closed row says what is set. */
+/* Quick add > More options (her go 2026-12-23; not in Edit task since S155): Notes, months, links, steps and tags fold away; the closed row says what is set. */
 .more-options{border-top:1px solid #dedede;padding-top:4px}
 .more-options>summary{display:flex;align-items:center;gap:10px;min-height:44px;list-style:none;cursor:pointer}
 .more-options>summary::-webkit-details-marker{display:none}

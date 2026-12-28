@@ -345,7 +345,7 @@ function pickDoer(picker, after) {
   } });
 }
 // The closed More options line at the bottom of Quick add (her yes 2026-12-23; Edit task and New task show everything since
-// S154, her ask 2026-12-27), and the two fields every task window has.
+// S155, her ask 2026-12-27), and the two fields every task window has.
 const MORE_OPTIONS_HEAD = `<details class="more-options" data-more><summary><span class="field-label">More options</span><span class="more-options-set" data-more-set></span>${icon('chevronDown').replace('<svg', '<svg class="more-options-chev"')}</summary>`;
 function moreNotesWho(draft) {
   return `<label class="field"><span class="field-label">Notes</span><textarea class="field-input field-notes" data-field="notes" rows="2" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(draft.notes || '')}</textarea></label>
