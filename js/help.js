@@ -61,8 +61,8 @@ const HELP_PAGES = [
       ['edit', 'Edit task', 'Permanently change the task.'],
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
       ['check', 'Done today', 'Mark it done today.'],
-      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. A repeating task keeps its other days.'],
-      ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.']]],
+      ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.'],
+      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. A repeating task keeps its other days.']]],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
     ['All tasks', 'One list of all your tasks, with these buttons at the top:', [
