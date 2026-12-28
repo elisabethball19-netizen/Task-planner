@@ -257,6 +257,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('#selectionBar [data-action=tl-resume]').count() === 1, `${T}: with only paused tasks ticked the bar offers Resume`);
     await p.click('[data-action=tl-resume]'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.tasks.filter(t => t.paused).length) === 0, `${T}: Resume from the bar`);
+    ok(await p.textContent('.undo-toast span') === await p.evaluate(() => `2 tasks ${movedToText(appData.tasks.filter(t => ['Clean the oven', 'Wash pillows'].includes(t.name)))}`), `${T}: its message says where they went (S163)`);
+    ok(await p.evaluate(() => { const w = { every: 1, unit: 'week' }, m = { every: 1, unit: 'month' }, t = f => makeTask({ id: 'x', name: 'X', repeats: true, ...f });
+      return movedToText([t(w), t(w)]) === 'moved to Weekly' && movedToText([t(m), t(w), t(w)]) === 'moved: 2 to Weekly, 1 to Monthly' && movedToText([t({ repeats: false })]) === 'moved to One-time' && movedToText([t({ every: 2, unit: 'week' })]) === 'moved to Every few weeks'; }), `${T}: one section, several, one-time and every 2 weeks read right`);
     await p.click('[data-action=tl-filter]'); await p.waitForTimeout(80);
     const before = await p.evaluate(() => appData.tasks.length);
     await row(LONG).locator('.tl-check').check(); await p.click('[data-action=tl-delete]'); await p.waitForTimeout(80);

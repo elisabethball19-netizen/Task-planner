@@ -284,6 +284,11 @@ function rhythmBucket(task) {
   const days = (Number(task.every) || 1) * ({ day: 1, week: 7, month: 30, year: 365 }[task.unit] || 7);
   return days <= 1 ? 'daily' : days <= 4 ? 'fewweek' : days <= 10 ? 'weekly' : days <= 27 ? 'fewweeks' : days <= 45 ? 'monthly' : days <= 200 ? 'fewyear' : 'yearly';
 }
+// 'moved to Weekly': which section resumed tasks went to, for the message (her ask and wording 2026-12-28, S163). Several sections: 'moved: 2 to Weekly, 1 to Monthly'.
+function movedToText(tasks) {
+  const found = RHYTHM_BUCKETS.map(([key, name]) => [name, tasks.filter(t => rhythmBucket(t) === key).length]).filter(([, n]) => n);
+  return found.length === 1 ? `moved to ${found[0][0]}` : `moved: ${found.map(([name, n]) => `${n} to ${name}`).join(', ')}`;
+}
 function groupTasks(data, tagId) { return data.tasks.filter(t => (t.tags || []).includes(tagId)); }   // the tasks with a tag
 
 /* Starter tasks (draft defaults from docs/handoff/01-app-vision.txt; she edits freely). */

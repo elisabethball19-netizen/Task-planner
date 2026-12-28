@@ -194,7 +194,7 @@ function findGroup(id) { return appData.groups.find(g => g.id === id); }
 function setTaskPaused(id, paused) {
   const task = findTask(id); if (!task) return;
   if (commitChange(paused ? 'Pause task' : 'Resume task', d => { const t = touch(Object.assign(d.tasks.find(x => x.id === id), { paused })); if (!paused) placeResumed(d, t, todayString()); })) {
-    showUndoToast(`${task.name} ${paused ? 'paused' : 'resumed'}`);
+    showUndoToast(`${task.name} ${paused ? 'paused' : movedToText([task])}`);
   }
 }
 

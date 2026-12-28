@@ -327,6 +327,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.textContent(`.task-row[data-task-id="${vac}"] [data-action=resume]`) === 'Resume', `${T}: a paused task offers Resume`);
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=resume]`);
     ok(!(await p.evaluate(v => appData.tasks.find(t => t.id === v).paused, vac)) && await p.locator('.paused-card').count() === 0 && await p.locator('.group-card.open').count() === 0 && await p.locator(`${floors} .group-count`).textContent() === ` (${inBucket})`, `${T}: Resume puts it back in its section and the Paused card goes (opening Paused had closed the others)`);
+    ok(await p.textContent('.undo-toast span') === `Vacuum the main floor moved to ${await p.evaluate(k => RHYTHM_BUCKETS.find(b => b[0] === k)[1], vb)}`, `${T}: the message says which section it went back to (S163)`);
     await p.click(`${floors} [data-action=toggle-group]`);
     await p.reload(); await p.click('#bottomNav [data-view=tasks]').catch(() => {});
     ok(await p.locator(`${floors} .task-row`).count() === inBucket && await p.locator(`${floors}.open`).count() === 1, `${T}: an open section stays open after a reload`);

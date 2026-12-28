@@ -418,7 +418,7 @@ function batchDone() {
 function batchPause(paused) {
   const ids = [...taskSelection].filter(id => findTask(id));
   if (commitChange(paused ? 'Pause tasks' : 'Resume tasks', d => { d.tasks.filter(t => ids.includes(t.id) && !!t.paused !== paused).forEach(t => { touch(Object.assign(t, { paused })); if (!paused) placeResumed(d, t, todayString()); }); })) {
-    taskSelection.clear(); renderView(); showUndoToast(`${ids.length === 1 ? '1 task' : `${ids.length} tasks`} ${paused ? 'paused' : 'resumed'}`);
+    taskSelection.clear(); renderView(); showUndoToast(`${ids.length === 1 ? '1 task' : `${ids.length} tasks`} ${paused ? 'paused' : movedToText(ids.map(findTask))}`);
   }
 }
 function batchDelete() {

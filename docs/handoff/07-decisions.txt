@@ -251,3 +251,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-27 (her picture circling More options in Quick add) S160: no More options fold anywhere; Quick add shows everything too. WHY: she doesn't like the options being hidden.
 - 2026-12-27 8:46 PM (her note) S161: one-time and paused tasks stay out of the weekly time numbers, and the text says so. Claude's choice: the suggestion keeps a fifth extra, now only for missed days (with one missed day a week, a tenth extra makes twice as many tasks late).
 - 2026-12-28 8:17 AM (her ask) S162: linking a task to one on the schedule plans it right away. WHY: she had to wait for the next plan or tap Re-plan to see it. Claude's choice: only the linked task moves, not the rest of the week.
+- 2026-12-28 8:21 AM (her ask and wording) S163: resuming a task says 'moved to Weekly' (its section), not 'resumed'. WHY: she couldn't remember which section it belonged to and had to hunt for it.
