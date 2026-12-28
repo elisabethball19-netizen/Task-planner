@@ -76,8 +76,19 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       const loose = T('Loose', { lastDone: '2026-12-01', link: { taskId: bread.id, roughly: true, days: 2, before: true } });
       const dl = { ...emptyData(), groups: [g], tasks: [{ ...bread, days: [4], pinnedDay: 4 }, loose] };
       out.loose = makeWeekPlan(dl, '2026-12-14').entries.filter(e => nm(dl, e) === 'Loose').map(e => e.day).join();
+      // S162: a link saved while the main task is on this week. Tuesday is the fixed today; wash on Thursday (3).
+      const TUE = '2026-12-15', wash3 = { ...wash, days: [3], pinnedDay: 3 };
+      const save = (task, link, { lead = wash3, line = null, extra = [], more = {} } = {}) => { const d = clone({ ...emptyData(), groups: [g], tasks: [lead, { ...task, ...more }, ...extra] }); d.week = makeWeekPlan(d, TUE); d.week.entries = d.week.entries.filter(e => e.taskId !== task.id); if (line !== null) d.week.entries.push(newEntry({ taskId: task.id, ...line }));
+        const x = d.tasks.find(t => t.id === task.id), others = () => d.week.entries.filter(e => e.taskId !== task.id).map(e => e.taskId + e.day).sort().join(), was = others(); x.link = { taskId: lead.id, ...link }; placeLinked(d, x, TUE);
+        return d.week.entries.filter(e => e.taskId === task.id && !e.done).map(e => e.day + (e.skipped ? 's' : '') + (e.linkedTo ? '>' : '')).join() + (others() === was ? '' : ' OTHERS MOVED') + (d.week.entries.map(e => nm(d, e)).join().includes('Rag,Wash') ? '^' : ''); };
+      const rag = T('Rag', { lastDone: '2026-12-01' }), sameDay = { roughly: false, days: 0 }, beforeR = { roughly: true, days: 0, before: true }, afterR = { roughly: true, days: 0, before: false };
+      out.now = { added: save(rag, sameDay), dayAfter: save(rag, { roughly: false, days: 1 }), moved: save(rag, sameDay, { line: { day: 6 } }), nearStays: save(rag, beforeR, { line: { day: 2 } }), wrongSide: ['1', '2', '3^'].includes(save(rag, beforeR, { line: { day: 5 } })), after: ['3', '4', '5'].includes(save(rag, afterR, { line: { day: 1 } })),
+        fresh: save(rag, sameDay, { more: { lastDone: '2026-12-14' } }), notThisWeek: save(rag, sameDay, { line: { day: 4, skipped: true } }), noLead: save(rag, sameDay, { lead: { ...wash, kind: 'turn', every: 8, days: undefined, pinnedDay: null, lastDone: '2026-12-14' }, line: { day: 5 } }), past: save(rag, { roughly: false, days: 3, before: true }, { line: { day: 5 } }),
+        steps: save(rag, sameDay, { more: { parts: [{ id: 'a', name: 'a', lastDone: null }, { id: 'b', name: 'b', lastDone: null }] } }), must: save(rag, sameDay, { more: { mustDo: true }, line: { day: 5 } }), full: save(rag, sameDay, { extra: Array.from({ length: 6 }, (_, i) => T('Old' + i, { minutes: 90, lastDone: '2026-09-01' })) }) };
       return out;
     });
+    const want = { added: '3>', dayAfter: '4>', moved: '3>', nearStays: '2', wrongSide: true, after: true, fresh: '', notThisWeek: '4s', noLead: '5', past: '5', steps: '3>,3>', must: '3>', full: '3>' };
+    for (const k in want) ok(r.now[k] === want[k], `S162: linking now, ${k} (${r.now[k]})`);
     ok(r.starter === 'Bread@0,Starter@6', `a before-link crosses into the week before: starter on Sunday for next Monday's bread (${r.starter})`);
     ok(r.starterThu === 'Bread@4,Starter@3>', `1 day before a Thursday main task lands on Wednesday (${r.starterThu})`);
     ok(r.foldMon === 'Wash@6,Fold@0', `an after-link crosses into the next week: fold on Monday for last Sunday's wash (${r.foldMon})`);
@@ -93,6 +104,19 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(!r.noSweep.includes('Mop') && r.alone === '1,false', `with no sweeping planned, mopping waits; towels still go on their own, folding waits for washing (${r.noSweep} / ${r.alone})`);
     ok(r.towelsFresh === false && r.freshMop === false, 'a linked task that is far from due is not pulled in');
     ok(r.leader === 'Sweep,,', 'linkLeader: the main task, nothing for a missing task or a link to itself');
+  }
+  // S162 in the app: Edit task > Link task > save puts the task on this week, one Undo takes both back, a reload keeps it.
+  for (const page of ['index.html', 'test.html']) {
+    const T = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+    await p.clock.setFixedTime(new Date('2026-12-15T09:00:00')); await p.goto(`${base}/${page}`);
+    await p.evaluate(() => { commitChange('x', d => { d.settings.setupDone = true; d.tasks.push(makeTask({ id: 'w', name: 'Wash laundry', kind: 'pinned', days: [3], pinnedDay: 3, lastDone: '2026-12-10' }), makeTask({ id: 'c', name: 'Change towels', lastDone: '2026-12-09' })); }); refreshWeek(); commitChange('y', d => { d.week.entries = d.week.entries.filter(e => e.taskId !== 'c'); }); openTaskDialog(findTask('c')); });
+    const top = () => p.locator('.form-dialog').last(), on = () => p.evaluate(() => appData.week.entries.filter(e => e.taskId === 'c').map(e => e.day).join() + '|' + !!findTask('c').link);
+    ok(await on() === '|false', `${T}: S162: towels aren't on the week yet`);
+    await top().locator('[data-action=add-link]').click(); await top().locator('[data-field=link]').click(); await top().locator('.choice-option', { hasText: 'Wash laundry' }).click(); await p.waitForTimeout(150);
+    await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(100); ok(await on() === '|false', `${T}: S162: nothing changes until the task is saved`);
+    await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150); ok(await on() === '3|true', `${T}: S162: saved, towels are on Thursday with the wash (${await on()})`);
+    await p.evaluate(() => undoChange()); ok(await on() === '|false', `${T}: S162: one Undo takes the link and the day back`); await p.evaluate(() => { redoChange(); loadData(); }); ok(await on() === '3|true' && !errors.length, `${T}: S162: Redo and a reload keep both ${errors}`);
+    await ctx.close();
   }
   for (const page of ['index.html', 'test.html']) {
     const T = page.replace('.html', '');

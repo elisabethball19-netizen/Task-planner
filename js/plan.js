@@ -213,8 +213,9 @@ function keepTurn(week, entry) { if (!entry.forDate) entry.forDate = addDays(wee
 
 /* Fills days startDay..6 of the week. keep: entries that stay as they are (done ones, scheduled one-time
    tasks); their minutes come off the budget and their tasks are not planned twice.
-   nudge: Busy week / Light week, already in budget; her own day times (ownTimes) need it too. */
-function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
+   nudge: Busy week / Light week, already in budget; her own day times (ownTimes) need it too.
+   byLink: a Set that gets the new lines placed by their link (placeLinked). */
+function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, byLink = null) {
   const kept = new Map(); for (const e of keep) {
     // Moved here from an earlier week and still waiting for a later one: a task with set turns keeps its other turns meanwhile.
     if (e.moveTo && e.forDate > addDays(weekStart, 6)) continue;   // a turn of the week after, moved from Next week: this week's own stays (S142)
@@ -461,11 +462,10 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
     // Roughly (her wording 2026-12-19): within a day or two of the linked day, on the lightest of those days, never on
     // the wrong side of the main task (a 'before' task comes before it, an 'after' task after it; with 0 days the main
     // task's own day counts too, S138, her note 2026-12-27).
-    const rightSide = (d, lead) => link.before ? (shift ? d < lead : d <= lead) : (shift ? d > lead : d >= lead);
     if (c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) {
       const near = [];
       for (const t of targetsAll(leaderDays(link.taskId), shift, leader, weekStart)) for (let d = t.day - 2; d <= t.day + 2; d++) {
-        if (!placeable(d, c.task) || !fits(c.task, d) || (!mustDo(c.task) && !hasRoom(c, d)) || !rightSide(d, t.lead === null ? t.day - shift : t.lead)) continue;
+        if (!placeable(d, c.task) || !fits(c.task, d) || (!mustDo(c.task) && !hasRoom(c, d)) || !linkSide(link, d, t.day - shift)) continue;
         near.push({ d, gap: Math.abs(d - t.day), lead: t.lead });
       }
       if (near.length) {
@@ -497,6 +497,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
   const isLinked = m => m.x.after !== undefined;
   const out = made.filter(m => !isLinked(m)).map(m => m.e);
   for (const { x, e } of made.filter(isLinked)) {
+    byLink?.add(e);
     const lead = x.after && [...out, ...keep].find(o => o.taskId === x.after.taskId && o.day === x.after.day && !o.skipped);
     if (lead && !x.after.soft) e.linkedTo = lead.id;
     // A Roughly 'before' task goes above its main task, so on the same day it still comes first (S138).
@@ -506,6 +507,34 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
     if (at >= 0) { let i = at + 1; while (out[i]?.linkedTo === lead.id || (out[i] && out[i].day === lead.day && linkLeaderId(data, out[i]) === lead.taskId)) i++; out.splice(i, 0, e); } else out.push(e);
   }
   return out;
+}
+// Whether a day is on the side of the main task's day that a Roughly link asks for (S138).
+function linkSide(link, d, lead) { return link.before ? (link.days ? d < lead : d <= lead) : (link.days ? d > lead : d >= lead); }
+/* A link was just saved (S162, her ask 2026-12-28): when its main task is on this week's plan, the linked task goes where the
+   link says at once, if it's due by the usual rules (fillWeek) and not done this week. Its line moves there; without a line it gets one. A Roughly
+   one already near its main task stays. Not this week, a later date she picked and a waiting missed one stay as they are, and
+   so does a line the link has no day for this week. Other tasks keep their days. */
+function placeLinked(d, task, today) {
+  if (d.week) for (const e of d.week.entries) if (e.taskId === task.id && !e.done && e.linkedTo) delete touch(e).linkedTo;   // it no longer goes along with an earlier main task
+  if (!linkLeader(d, task) || task.paused || task.kind !== 'turn') return;
+  ensureWeek(d, today);
+  const week = d.week, first = daysBetween(week.weekStart, today), link = task.link, mine = e => e.taskId === task.id && !e.done && !e.skipped && !e.late;
+  const open = week.entries.filter(e => mine(e) && e.day >= first), rest = week.entries.filter(e => !mine(e)), on = new Set(rest.map(e => e.taskId)), byLink = new Set();
+  const near = { ...d, tasks: d.tasks.filter(t => t.id === task.id || on.has(t.id) || (t.id === link.taskId && FIXED_KINDS.includes(t.kind))) };
+  const fresh = fillWeek(near, week.weekStart, first, week.budget, rest, week.nudge, byLink).filter(e => e.taskId === task.id && byLink.has(e));
+  const leads = rest.filter(e => e.taskId === link.taskId && !e.skipped), shift = (link.before ? -1 : 1) * (link.days || 0);
+  const nearBy = day => link.roughly && targetsAll(leads.map(e => e.day), shift, d.tasks.find(t => t.id === link.taskId), week.weekStart).some(t => Math.abs(day - t.day) <= 2 && linkSide(link, day, t.day - shift));
+  for (const f of fresh) {
+    const had = open.filter(e => (e.partId || null) === (f.partId || null));
+    // A new line only when it wasn't done this week already.
+    if (!had.length && rhythmDays(task) >= 7 && ((f.partId && task.parts.find(p => p.id === f.partId)) || task).lastDone >= week.weekStart) continue;
+    if (had.length > 1 || (had.length && nearBy(had[0].day))) continue;   // comes several times this week, or is fine where it is
+    const e = had[0] || f;
+    if (had.length) { moveEntry(d, e.id, f.day, today); delete e.picked; if (f.linkedTo) e.linkedTo = f.linkedTo; touch(e); week.entries.splice(week.entries.indexOf(e), 1); }
+    // Listed next to its main task, like in fillWeek.
+    const at = week.entries.findIndex(x => x.taskId === link.taskId && x.day === e.day && !x.skipped);
+    if (at < 0) week.entries.push(e); else week.entries.splice(link.before ? at : at + 1, 0, e);
+  }
 }
 // Linked days for a Roughly link, before the window is applied: this week's main-task days shifted, and the
 // week next door's fixed ones (lead null). Days may fall outside 0-6 here; the caller keeps the placeable ones.
