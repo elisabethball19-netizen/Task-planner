@@ -367,7 +367,7 @@ const KIND_CHOICES = [['busy', 'Busy day'], ['trip', 'Trip'], ['company', 'Compa
 // Her wording 2026-12-19 10:20-10:22; each one is a closable tip.
 const KIND_HINTS = {
   busy: 'Fewer tasks will be planned on your busy day.',
-  trip: 'Most Roughly tasks stay off your plan while you’re away. Each task has a switch for this in its More options. Your packing list and prep jobs are under the suitcase.',
+  trip: 'Most Roughly tasks stay off your plan while you’re away. Each task has a switch for this in Edit task. Your packing list and prep jobs are under the suitcase.',
   company: 'While company’s here, the only scheduled tasks will be the ones you pick. Schedule your company prep tasks below.'
 };
 const KIND_PLACEHOLDER = { busy: 'What’s on, like Piano lessons', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };

@@ -17,7 +17,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const browser = await chromium.launch();
   // Words the help uses for things on screen: each must still be in the app's own files (not help.js).
   const app = fs.readdirSync(`${root}/js`).filter(f => f !== 'help.js').map(f => fs.readFileSync(`${root}/js/${f}`, 'utf8')).join('\n');
-  const words = ['I have a few minutes', 'Spread these out', 'Coming up', 'Meal prep', 'Repeats', 'Busy week', 'Light week', 'Create packing list', 'Daily tasks', 'How often', 'Last done', 'Resume', 'Roughly', 'Set days', 'Exact date', 'More options', 'All tasks', 'To-do list', 'To buy', 'Reset all', 'Master list', 'Trip prep', 'People', 'Master lists', 'Display', 'Backups'];
+  const words = ['I have a few minutes', 'Spread these out', 'Coming up', 'Meal prep', 'Repeats', 'Busy week', 'Light week', 'Create packing list', 'Daily tasks', 'How often', 'Last done', 'Resume', 'Roughly', 'Set days', 'Exact date', 'More options', 'Quick add', 'All tasks', 'To-do list', 'To buy', 'Reset all', 'Master list', 'Trip prep', 'People', 'Master lists', 'Display', 'Backups'];
   const help = fs.readFileSync(`${root}/js/help.js`, 'utf8');
   for (const w of words) ok(app.includes(w) && help.includes(w), `'${w}' is in the help and in the app`);
   await Promise.all(['index.html', 'test.html'].map(async page => {

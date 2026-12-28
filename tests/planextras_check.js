@@ -83,7 +83,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.goto(`${base}/${page}`); await p.click('[data-action=starter]'); await p.waitForTimeout(80);
     const top = () => p.locator('.form-dialog').last(), box = sel => top().locator(sel);
     const save = async () => { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150); };
-    const edit = name => p.evaluate(n => { openTaskDialog(appData.tasks.find(t => t.name === n)); document.querySelector('details[data-more]').open = true; }, name);
+    const edit = name => p.evaluate(n => { openTaskDialog(appData.tasks.find(t => t.name === n)); }, name);
     const task = name => p.evaluate(n => appData.tasks.find(t => t.name === n), name);
     // ---- Coming up
     await p.click('[data-view=today]');

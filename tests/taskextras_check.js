@@ -27,34 +27,28 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const edit = name => p.evaluate(n => { openTaskDialog(appData.tasks.find(t => t.name === n)); }, name);
     const save = async () => { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120); };
 
-    // ---- More options
+    // ---- Everything in view (S154, her ask 2026-12-27): no More options fold; Active months above Notes
+    const order = () => top().evaluate(d => [...d.querySelectorAll('.field-label')].filter(e => e.offsetParent).map(e => e.firstChild.textContent.trim()).join('|'));
     await edit('Mop floors'); await p.waitForTimeout(80);
-    ok(!(await box('[data-more]').evaluate(d => d.open)) && await box('[data-field=name]').isVisible() && await box('[data-sched-mode=turn]').isVisible() && !(await box('.month-chips').isVisible()) && !(await box('[data-parts]').isVisible()), `${T}: More options starts closed; name, minutes, Repeats and Schedule stay in view`);
-    ok((await box('[data-more-set]').textContent()) === '3 steps · Floors', `${T}: the closed row says what is set (${await box('[data-more-set]').textContent()})`);
-    await p.screenshot({ path: `${shots}/${T}-more-closed-360.png` });
-    const h0 = (await box('.form-dialog-panel').boundingBox()).height;
-    await box('[data-more] summary').click(); await p.waitForTimeout(500);
-    ok(await box('.month-chips').isVisible() && await box('[data-field=notes]').isVisible(), `${T}: it opens to notes, months, links, steps and tags`);
-    await p.screenshot({ path: `${shots}/${T}-more-open-360.png` });
-    await box('[data-more] summary').click(); await p.waitForTimeout(200);
-    ok((await box('.form-dialog-panel').boundingBox()).height >= h0 - 1, `${T}: folding it keeps the window's height`);
-    await box('[data-more] summary').click(); await box('[data-field=notes]').fill('  Blue bottle under the sink\nOnly on tile  ');
-    ok((await box('[data-more-set]').textContent()).startsWith('Notes · 3 steps'), `${T}: a typed note shows in the summary`);
+    ok(await box('[data-more]').count() === 0 && !(await top().innerText()).includes('More options') && await order() === 'Task|How long does it take you?|Schedule|How often|When|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Edit task shows everything, Active months above Notes (${await order()})`);
+    await p.screenshot({ path: `${shots}/${T}-edit-flat-360.png` }); await box('.month-chips').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-2-360.png` }); await box('[data-keep-off]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-3-360.png` });
+    await box('[data-sched-mode=interval]').click(); ok(await order() === 'Task|How long does it take you?|Schedule|Date|Repeat|Ends|Active months|Notes|Who does it?|Steps|Tags', `${T}: Exact date: Ends right after Repeat (${await order()})`); await box('[data-sched-mode=turn]').click();
+    await box('[data-field=notes]').fill('  Blue bottle under the sink\nOnly on tile  ');
     await save();
     ok((await task('Mop floors')).notes === 'Blue bottle under the sink\nOnly on tile', `${T}: the note saves, trimmed`);
     await p.click('#undo'); ok(!('notes' in await task('Mop floors')), `${T}: Undo takes it away`);
     await p.click('#redo'); ok(!!(await task('Mop floors')).notes, `${T}: Redo brings it back`);
-    await edit('Mop floors'); await box('[data-more] summary').click(); await box('[data-field=notes]').fill('changed'); await p.goBack(); await p.waitForTimeout(100);
+    await edit('Mop floors'); await box('[data-field=notes]').fill('changed'); await p.goBack(); await p.waitForTimeout(100);
     ok((await task('Mop floors')).notes.startsWith('Blue'), `${T}: Back leaves the note as it was`);
-    await edit('Mop floors'); await save(); ok(!(await p.locator('.form-dialog').count()) && (await task('Mop floors')).parts.length === 3, `${T}: saving with More options closed keeps steps and note`);
-    // No month picked: the window opens the fold and says why
-    await edit('Clean the gutters'); await box('[data-more] summary').click();
+    await edit('Mop floors'); await save(); ok(!(await p.locator('.form-dialog').count()) && (await task('Mop floors')).parts.length === 3, `${T}: saving untouched keeps steps and note`);
+    // No month picked: the window says why and shows the months
+    await edit('Clean the gutters');
     for (const m of [4, 5, 10, 11]) await box(`[data-month="${m}"]`).click();
-    await box('[data-more] summary').click(); await top().locator('[data-dialog-act=save]').click();
-    ok(await box('[data-more]').evaluate(d => d.open) && (await box('.form-dialog-error').textContent()).includes('month'), `${T}: a problem inside More options opens it`);
+    await box('[data-tags-field]').scrollIntoViewIfNeeded(); await top().locator('[data-dialog-act=save]').click();
+    ok(await box('.month-chips').evaluate(e => { const r = e.getBoundingClientRect(), b = e.closest('.form-dialog-body').getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }) && (await box('.form-dialog-error').textContent()).includes('month'), `${T}: no month picked: it says so and shows the months`);
     await p.goBack(); await p.waitForTimeout(80);
     // One-time task: no months or links in it
-    await edit('Pack for a trip'); await box('[data-more] summary').click();
+    await edit('Pack for a trip');
     ok(!(await box('.month-chips').isVisible()) && await box('[data-field=notes]').isVisible() && await box('[data-parts]').count() === 1, `${T}: a one-time task has notes, steps and tags only`);
     await p.goBack(); await p.waitForTimeout(80);
 
@@ -132,7 +126,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const got = () => p.evaluate(() => { const t = appData.tasks.find(t => t.name === 'Paint outside doors'); return t && { m: t.minutes, r: t.repeats, parts: t.parts.map(p => [p.minutes, p.lastDone, !!p.id]), tags: taskTags(appData, t).map(g => g.name) }; });
     ok(JSON.stringify(await got()) === JSON.stringify({ m: 75, r: false, parts: [[30, null, true], [45, null, true]], tags: ['Floors', 'Outside jobs'] }), `${T}: they save with the task (${JSON.stringify(await got())})`);
     await p.evaluate(() => undoChange()); await w(); ok(!(await got()) && (await p.evaluate(() => appData.groups.length)) === tags0, `${T}: one Undo takes back the task and its new tag`); await p.evaluate(() => redoChange()); await w(); ok((await got())?.tags.length === 2, `${T}: Redo brings both back`);
-    await edit('Paint outside doors'); await w(); ok(await sum() === line, `${T}: Edit task shows the same`); await tap('[data-dialog-act=cancel]');
+    await edit('Paint outside doors'); await w(); ok(await f('[data-parts] .prep-line').count() === 2 && await f('[data-tags] .recipe-tag-chip').count() === 2, `${T}: Edit task shows the same`); await tap('[data-dialog-act=cancel]');
     await p.evaluate(() => openQuickAdd()); await w(); ok(await sum() === '', `${T}: the next Quick add starts empty`); await tap('[data-more] summary'); await tap('[data-action=add-part]'); await p.goBack(); await w(); ok(await f('[data-more]').count() === 1, `${T}: Back closes only the step window`); await p.goBack(); await w(); ok(!(await p.locator('.form-dialog').count()), `${T}: and again closes Quick add`); }
     // S128: How long is optional for every task; a number outside 0 to 600 is still refused
     { const f = x => p.locator('.form-dialog').last().locator(x), w = () => p.waitForTimeout(150), m = n => p.evaluate(n => appData.tasks.find(t => t.name === n)?.minutes, n), saveIt = async () => { await f('[data-dialog-act=save]').click(); await w(); }, err = () => f('.form-dialog-error').textContent();
@@ -150,7 +144,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await f('[data-field=repeat]').click(); await w(); ok(await f('[data-field=minutes]').inputValue() === '0', `${T}: 0 stays with Repeats on`); await f('[data-field=repeat]').click(); await w(); ok(await f('[data-field=minutes]').inputValue() === '0', `${T}: and off again`); await saveIt(); ok(await m(milk) === 0, `${T}: Quick add saves 0 minutes`);
     const row = p.locator('.days-task', { hasText: milk }).first(); ok(await row.count() === 1 && await row.locator('.days-task-min').count() === 0, `${T}: on Today without minutes`); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/${T}-zero-today-360.png` });
     await p.evaluate(() => showView('week')); await w(); ok(!(await p.locator('.plan-task').allInnerTexts()).some(t => /(^|\D)0 min/.test(t)), `${T}: nor on This Week`); await p.screenshot({ path: `${shots}/${T}-zero-week-360.png`, fullPage: true });
-    await edit(milk); await w(); ok(await f('[data-field=minutes]').inputValue() === '0', `${T}: Edit task shows the 0`); await f('[data-more] summary').click(); await w();
+    await edit(milk); await w(); ok(await f('[data-field=minutes]').inputValue() === '0', `${T}: Edit task shows the 0`);
     for (const n of ['Text', 'Call']) { await f('[data-action=add-part]').click(); await w(); await f('[data-step=name]').fill(n); await f('[data-step=minutes]').fill('0'); await saveIt(); } ok(await f('[data-field=minutes]').inputValue() === '0', `${T}: steps of 0 add up to 0`); await saveIt(); ok(await m(milk) === 0 && !(await p.locator('.form-dialog').count()), `${T}: and save`);
     await p.evaluate(n => { taskSelection.add(appData.tasks.find(t => t.name === n).id); openBatchEdit(); }, 'Plain one'); await w(); await f('[data-field=minutes]').fill('0'); await saveIt(); ok(await m('Plain one') === 0, `${T}: 0 works when editing several`); await p.evaluate(() => { taskSelection.clear(); showView('today'); }); await w(); }
     // S127: 'Who does it?' turned off in Settings > Display: gone everywhere, names kept, every task counts as hers
@@ -163,7 +157,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const off = await st(); ok(off.who === 'kid' && off.helper === '' && off.rows > on.rows, `${T}: off hides the name but keeps it, and a Who filter lets go`);
     await p.evaluate(() => openTaskListFilter()); await w(); ok(!(await p.locator('.form-dialog').last().innerText()).includes('Who does it'), `${T}: not in the filter`); await p.goBack(); await w();
     await p.evaluate(id => { taskSelection.add(id); openBatchEdit(); }, id); await w(); ok(await f('[data-field=who]').count() === 0 && await f('[data-field=minutes]').count() === 1, `${T}: not in editing several tasks`); await f('[data-field=minutes]').fill('22'); await f('[data-dialog-act=save]').click(); await w(); await p.evaluate(() => { taskSelection.clear(); renderView(); });
-    await p.evaluate(id => openTaskDialog(findTask(id)), id); await w(); await f('[data-more] summary').click(); await p.waitForTimeout(400); ok(await f('[data-field=who]').count() === 0 && !(await f('[data-more-set]').textContent()).includes('Barth'), `${T}: not in Edit task`); await f('[data-field=notes]').fill('Green bin'); await f('[data-dialog-act=save]').click(); await w();
+    await p.evaluate(id => openTaskDialog(findTask(id)), id); await w(); ok(await f('[data-field=who]').count() === 0 && !(await f('.form-dialog-body').innerText()).includes('Barth'), `${T}: not in Edit task`); await f('[data-field=notes]').fill('Green bin'); await f('[data-dialog-act=save]').click(); await w();
     ok(await p.evaluate(id => { const t = findTask(id); return t.who === 'kid' && t.notes === 'Green bin' && t.minutes === 22; }, id), `${T}: editing keeps the hidden name`);
     await p.evaluate(() => openQuickAdd()); await w(); await f('[data-field=name]').fill('Sweep the porch'); await f('[data-more] summary').click(); await p.waitForTimeout(400); ok(await f('[data-field=who]').count() === 0 && await f('[data-field=notes]').isVisible(), `${T}: not in Quick add`); await p.screenshot({ path: `${shots}/${T}-quickadd-nowho-360.png` });
     await f('[data-field=repeat]').click(); await w(); ok(await f('[data-field=who]').count() === 0, `${T}: nor with Repeats on`); await f('[data-field=repeat]').click(); await w(); await f('[data-dialog-act=save]').click(); await w(); ok(await p.evaluate(() => { const t = appData.tasks.at(-1); return t.name === 'Sweep the porch' && !t.who; }), `${T}: Quick add saves without it`);
