@@ -173,7 +173,8 @@ function taskRow(task, showGroup = false) {
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>
       ${!task.paused ? `<button type="button" class="task-action" data-action="done-today">${icon('check')}<span>Done today</span></button>` : ''}
-      ${!task.paused && !isRepeating(task) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : !task.paused && laterDate(appData, task) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : ''}</div>${links}`;
+      ${!task.paused && !isRepeating(task) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : !task.paused && laterDate(appData, task) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : ''}
+      <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button></div>${links}`;
   }
   return html + '</div>';
 }
@@ -661,6 +662,7 @@ function handleLibraryClick(event) {
     case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; renderView(); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
+    case 'delete-task': deleteTask(taskId); break;
     case 'pause': setTaskPaused(taskId, true); break;
     case 'resume': setTaskPaused(taskId, false); break;
     case 'schedule': if (task) scheduleTask(taskId); break;
