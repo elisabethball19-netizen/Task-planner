@@ -390,6 +390,7 @@ function pickDay(title, value, onPick) {
   const more = document.createElement('button'); more.type = 'button'; more.className = 'choice-option choice-more'; more.dataset.pickDate = ''; more.innerHTML = `${icon('week')}<span>Pick a date</span>`;
   more.addEventListener('click', () => swapDialog(dialog, () => openDatePicker(at, onPick, today)));
   dialog.panel.querySelector('.choice-list').append(more);
+  return dialog;
 }
 function dayToast(name, date) { showUndoToast(`${name}: ${date === todayString() ? 'today' : longDateText(date)}`); }
 function entryMove(id) {
@@ -513,19 +514,27 @@ function replan() {
   const today = todayString(); openEntry = null;
   if (commitChange('Re-plan', d => { d.week = replanWeek(d, d.week, today); })) showUndoToast('Days left re-planned');
 }
-// Schedule on the Tasks page: puts a one-time task on any day, or moves it there. A repeating task has it only while a turn
-// of it waits for a later date (Reschedule), to change that date.
+/* Schedule / Reschedule on the Tasks page. A one-time task goes on any day. A repeating one (S179, her asks 2026-12-28) moves
+   the day it's coming up on, and only that one; with several (the pills on its row) it asks which. With none it is put on the day she picks. */
 function scheduleTask(taskId) {
   const today = todayString(); refreshWeek();
-  const task = findTask(taskId), again = isRepeating(task), now = again ? laterDate(appData, task) : oneTimeDate(appData, task);
-  if (again && !now) return;
-  pickDay(again ? 'Reschedule to' : 'Schedule for', now, date => {
-    if (date !== now && commitChange('Schedule task', d => {
-      ensureWeek(d, today);
-      if (!again) { setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today); return; }
-      for (const e of d.week.entries.filter(x => x.taskId === taskId && x.moveTo === now)) rescheduleEntry(d, e.id, date, today);
-    })) dayToast(task.name, date);
+  const task = findTask(taskId), save = (label, date, change) => { if (commitChange(label, d => { ensureWeek(d, today); change(d); })) dayToast(task.name, date); };
+  if (!isRepeating(task)) {
+    const now = oneTimeDate(appData, task);
+    pickDay('Schedule for', now, date => { if (date !== now) save('Schedule task', date, d => setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today)); });
+    return;
+  }
+  const turns = comingTurns(appData, task, today), dayName = date => date === today ? `Today (${longDateText(date)})` : longDateText(date);
+  if (!turns.length) { pickDay('Schedule for', null, date => save('Schedule task', date, d => scheduleTurn(d, taskId, date, today))); return; }
+  const move = turn => pickDay('Reschedule to', turn.date, date => {
+    if (date === turn.date) return;
+    if (turns.some(t => t.date === date && t.parts.some(p => turn.parts.includes(p)))) throw Error('It’s already on that day. Pick another day.');
+    save('Move task', date, d => moveTurn(d, taskId, turn, date, today));
   });
+  if (turns.length === 1) { move(turns[0]); return; }
+  const stepsOf = t => task.parts.length ? `: ${task.parts.filter(p => t.parts.includes(p.id)).map(p => p.name).join(', ')}` : '';
+  const dialog = openChoiceDialog({ title: 'Which day should move?', value: null, choices: turns.map(t => ({ value: t.date, label: dayName(t.date) + stepsOf(t) })),
+    onPick: date => { swapDialog(dialog, () => move(turns.find(t => t.date === date))); } });
 }
 
 // Done on an earlier day (backdating), from Today's task menu: yesterday back to a week ago.

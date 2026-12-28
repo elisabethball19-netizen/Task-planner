@@ -9,6 +9,7 @@
                  prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups),
                  moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), drop (left out of next week, S180: it lands there as Not this week on that date), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
+                 added (she put it on that day with Schedule on the Tasks page, so it isn't one the app planned),
                  ahead (ticked from next week's preview), away (left out for a trip), forDate (the date of the turn it stands for, once it was moved or carried off it),
                  missed (dates that went by with it on their card and not done, S171), changedAt }],
      changedAt }
@@ -677,11 +678,59 @@ function rescheduleEntry(data, id, date, today) {
     touch(e);
   }
 }
+/* Schedule and Reschedule on the Tasks page (S179, her asks 2026-12-28): the days a repeating task is coming up on, the same
+   ones its pills show: [{ date, ids (its lines, also ones waiting for a later date), soon (steps, or null for a whole task, that are
+   there only in the preview of next week so far), parts (both) }]. */
+function comingTurns(data, task, today) {
+  const week = data.week, out = new Map(); if (!week || task.paused) return [];
+  const put = (date, e, id) => { if (!out.has(date)) out.set(date, { date, ids: [], soon: [], parts: [] }); const t = out.get(date); if (t.parts.includes(e.partId || null) && !id) return; id ? t.ids.push(id) : t.soon.push(e.partId || null); t.parts.push(e.partId || null); };
+  for (const e of week.entries) {
+    if (e.taskId !== task.id || e.done || e.drop) continue;   // drop: left out on Next week (S180)
+    const date = e.moveTo || addDays(week.weekStart, e.day);
+    if (e.moveTo ? !moveSettled(data, e) : !e.skipped && date >= today) put(date, e, e.id);
+  }
+  const next = previewNextWeek(data, today), last = addDays(today, 6);
+  for (const e of next.entries) { const date = addDays(next.weekStart, e.day); if (e.taskId === task.id && !e.skipped && date <= last) put(date, e); }
+  return [...out.values()].sort((a, b) => a.date < b.date ? -1 : 1);
+}
+// Moves everything the task has on one of those days to another date.
+function moveTurn(data, taskId, turn, date, today) {
+  for (const partId of turn.soon) reschedulePreview(data, taskId, partId, turn.date, date, today);
+  for (const id of turn.ids) {
+    // One moved earlier onto a day the task falls on anyway stands for that day's turn too, or it would still show there afterwards.
+    const e = data.week.entries.find(x => x.id === id); if (e.moveTo === turn.date && e.forDate < today) e.forDate = turn.date;
+    rescheduleEntry(data, id, date, today);
+  }
+}
+/* Puts a repeating task that has no day coming up on a date she picks, also outside its months or before it's due. One she
+   missed on a past day this week moves there. Otherwise it gets a line (each step its own), and so do the tasks strictly
+   linked to it, keeping their gap, unless they have a day already. A later date waits like Reschedule: a Roughly task isn't planned before it. */
+function scheduleTurn(data, taskId, date, today) {
+  ensureWeek(data, today);
+  const week = data.week, todayIdx = daysBetween(week.weekStart, today), open = id => week.entries.filter(e => e.taskId === id && !e.done && !e.drop && (e.moveTo ? !moveSettled(data, e) : !e.skipped));
+  const missed = open(taskId).filter(e => !e.moveTo && e.day < todayIdx);
+  if (missed.length) { for (const e of missed) rescheduleEntry(data, e.id, date, today); return; }
+  const add = (task, partId, on, linkedTo) => {
+    const day = daysBetween(week.weekStart, on), later = day > 6;
+    // forDate: a task that comes several times a week, or on set days, keeps its other turns; any other waits for this one.
+    const e = newEntry({ taskId: task.id, partId, day: later ? 0 : day, forDate: later && !manyTurns(task) ? today : on, picked: true, added: true, ...(linkedTo ? { linkedTo } : {}) });
+    if (later) Object.assign(e, { skipped: true, moveTo: on, movedOn: movedSince(data, e, today) });
+    week.entries.push(e); return e;
+  };
+  const steps = t => t.parts.length ? t.parts.map(p => p.id) : [null], task = data.tasks.find(t => t.id === taskId);
+  const made = steps(task).map(partId => ({ e: add(task, partId, date), date })), seen = new Set([taskId]);
+  for (const m of made) for (const t of data.tasks) {
+    const link = t.link; if (seen.has(t.id) || !link || link.roughly || t.paused || t.kind !== 'turn' || !isRepeating(t) || !linkLeader(data, t) || !linkFollows(data, link, m.e) || open(t.id).length) continue;
+    seen.add(t.id);
+    const on = addDays(m.date, (link.before ? -1 : 1) * (link.days || 0)); if (on < today) continue;
+    for (const partId of steps(t)) made.push({ e: add(t, partId, on, m.e.id), date: on });
+  }
+}
 /* From when doing the task means this moved turn is done too: today, but for a turn of next week whose task also has a turn
    in this week (still open or done), only from next week on. */
 function movedSince(data, entry, today) {
-  const week = data.week, next = addDays(week.weekStart, 7), task = data.tasks.find(t => t.id === entry.taskId); if (!(entry.forDate >= next)) return today;
-  const last = ((entry.partId && task.parts.find(p => p.id === entry.partId)) || task).lastDone;
+  const week = data.week, next = addDays(week.weekStart, 7), task = data.tasks.find(t => t.id === entry.taskId); const last = ((entry.partId && task.parts.find(p => p.id === entry.partId)) || task).lastDone;
+  if (!(entry.forDate >= next)) return last === today ? addDays(today, 1) : today;   // already done today, then planned again: only a later time counts
   const mine = week.entries.some(e => e !== entry && e.taskId === entry.taskId && (!e.partId || e.partId === entry.partId) && (e.done || (!e.skipped && !e.moveTo)));
   return mine || last >= week.weekStart || task.kind === 'pinned' || rhythmDays(task) < 7 ? next : today;
 }
@@ -787,7 +836,7 @@ function replanWeek(data, week, today, nudge = week.nudge) {
   const base = Math.round(usualBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
   // 'Not this week' sticks through a re-plan, and so does a carried-over task still waiting (D20: it stays until done).
   // A day she picked with Reschedule stays too (a task that comes every few days is simply spread again).
-  const chosen = e => { const t = e.picked && entryTask(data, e); return !!t && (FIXED_KINDS.includes(t.kind) || rhythmDays(t) >= 7); };
+  const chosen = e => { const t = e.picked && entryTask(data, e); return !!t && (e.added || FIXED_KINDS.includes(t.kind) || rhythmDays(t) >= 7); };
   const keep = week.entries.filter(e => e.done || e.oneTime || e.skipped || chosen(e) || e.day < todayIdx || (e.late && carriesOver(data, e)));
   // A missed Roughly task (D20) stays on its past day but can be picked again.
   const missed = e => !e.done && !e.skipped && e.day < todayIdx && !carriesOver(data, e);
