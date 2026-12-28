@@ -608,7 +608,7 @@ function renderTripJobs(main, t) {
   main.innerHTML = html; main._tips = null;
   if (!picking) dismissibleTip(main, main.querySelector('[data-organize-tip]'), 'trip-jobs-master'); { const i = main.querySelector('.tip-restore'); if (i) main.querySelector('.trip-title-row').append(i); }
 }
-const PREP_GROUPS = [['far', 'More than a week before', x => x.days > 7], ['week', 'The week before', x => x.days >= 2 && x.days <= 7], ['before', 'The day before', x => x.days === 1], ['day', 'The day you leave', x => x.days === 0], ['after', 'After returning', x => x.days < 0]];   // after: S154;   // split (her note 2026-12-22 3:30 PM)
+const PREP_GROUPS = [['far', 'More than a week before', x => x.days > 7], ['week', 'The week before', x => x.days >= 2 && x.days <= 7], ['before', 'The day before', x => x.days === 1], ['day', 'The day you leave', x => x.days === 0], ['after', 'After returning', x => x.days < 0]];   // after: S156;   // split (her note 2026-12-22 3:30 PM)
 /* Her note 2026-12-22 2:55 PM: the job's minutes beside its name (like task rows), no chevron; a tap on the name in Master list opens
    the job window (edit, delete). */
 // The + on Prep: a new job for the master list (it shows on this trip); its group opens so she sees it.

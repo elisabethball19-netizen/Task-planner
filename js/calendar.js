@@ -10,7 +10,7 @@
      done (trips and company: { 'prep:<prep id>' (first time) or
      'prep:<prep id>@<start>' (later times): day ticked }),
      extraPrep (trips: [{ id, name, minutes, daysBefore }] added for this trip only, e.g. Arrange cover),
-     A job for after a trip (S154) has daysAfter: 0 = the last day of the trip, n = days after it (daysBefore is 0 then);
+     A job for after a trip (S156) has daysAfter: 0 = the last day of the trip, n = days after it (daysBefore is 0 then);
      read its day through prepDays, prepDate and prepWhenText.
      prepOver (trips, v91: { <master prep id>: { name, minutes, daysBefore } changed for this trip, or { hidden: true } }), changedAt }
    Prep lists (data.prepLists, one record per kind, her answers 2026-12-18 23:12-23:15):
@@ -25,15 +25,15 @@ const BUSY_CHOICES = [[60, '1 hour'], [120, '2 hours'], [240, '4 hours'], ['day'
 const REPEAT_CHOICES = [['none', 'Doesn’t repeat'], ['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']];
 const REMINDER_WAIT_DAYS = 7;   // how far back something missed is still brought to today when there is no earlier week plan
 const PREP_LOOKAHEAD = 91;   // prep tasks are at most 90 days before
-const AFTER_MAX = 30;   // after returning: at most this many days after the trip (S154)
+const AFTER_MAX = 30;   // after returning: at most this many days after the trip (S156)
 const COMPANY_LOAD = 120;   // a company day counts as this many minutes already taken (lighter, not empty)
 const RANGE_KINDS = ['trip', 'company'];
-// The After returning jobs everyone starts with (S154, her three examples).
+// The After returning jobs everyone starts with (S156, her three examples).
 function afterJobs() {
   return [{ id: 'trip-water-heater', name: 'Turn on the water heater', minutes: 5, daysBefore: 0, daysAfter: 0 }, { id: 'trip-plants', name: 'Water the plants', minutes: 10, daysBefore: 0, daysAfter: 0 },
     { id: 'trip-unpack', name: 'Unpack', minutes: 30, daysBefore: 0, daysAfter: 0 }];
 }
-// A trip list saved before S154 gets them once; settings.afterJobs remembers it, so ones she deletes stay gone. Used by normalizeData.
+// A trip list saved before S156 gets them once; settings.afterJobs remembers it, so ones she deletes stay gone. Used by normalizeData.
 function addAfterJobs(data) {
   if (data.settings.afterJobs) return;
   data.settings = { ...data.settings, afterJobs: true };
@@ -626,7 +626,7 @@ function offerCover(eventId, after) {
   return true;
 }
 
-/* When a trip job is done (S154): Before you leave or After returning, then how many days (rule 85: the choice first). Shared by
+/* When a trip job is done (S156): Before you leave or After returning, then how many days (rule 85: the choice first). Shared by
    the prep task window and Trip prep's bulk edit, where side is '' while the picked jobs differ. Company jobs are always before. */
 const BEFORE_ERROR = 'Days before is a whole number from 0 to 90.', AFTER_ERROR = `Days after is a whole number from 0 to ${AFTER_MAX}.`;
 function prepWhenField(choice, side) {

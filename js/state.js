@@ -72,7 +72,7 @@ function normalizeData(data) {
   const oldGroups = new Map(out.groups.filter(g => g && typeof g === 'object').map(g => [g.id, g]));
   out.tasks = out.tasks.map(t => !t || typeof t !== 'object' || (Array.isArray(t.tags) && typeof t.repeats === 'boolean') ? t
     : { ...t, tags: Array.isArray(t.tags) ? t.tags : oldGroups.has(t.groupId) ? [t.groupId] : [], repeats: typeof t.repeats === 'boolean' ? t.repeats : !!oldGroups.get(t.groupId) && oldGroups.get(t.groupId).weekly !== false });
-  addAfterJobs(out);   // S154, js/calendar.js
+  addAfterJobs(out);   // S156, js/calendar.js
   remindersToTasks(out, localDateString());   // reminders became tasks (2026-12-23), js/plan.js
   try { tidyAheadTicks(out, localDateString()); } catch (_) {}   // S152, js/plan.js
   out.version = DATA_VERSION;
