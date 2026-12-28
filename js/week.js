@@ -42,12 +42,15 @@ function entryLine(entry) {
   if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
   return html + '</div>';
 }
-// S129: a task on Next week. It is only a preview (nothing is saved yet), so there is nothing to mark done or move: a tap opens the task, like a Daily tasks row.
+// S129: a task on Next week. It is only a preview, so there is nothing to mark done; its menu has Reschedule (S142) and Edit task.
 function previewLine(entry, date) {
   const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who].filter(Boolean).join(' · ');
-  return `<div class="plan-task" data-line="${escapeHtml(`p:${entry.taskId}:${entry.partId || ''}:${date}`)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="edit-daily" data-task-id="${entry.taskId}">
-    ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${escapeHtml(entryName(appData, entry))}</span>
-    ${entryMeta(entry, task)}</button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
+  const key = `p:${entry.taskId}:${entry.partId || ''}:${date}`, isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
+  return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
+    ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${safe}</span>
+    ${entryMeta(entry, task)}</button>
+    <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
+    ${isOpen ? taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${actionButtons(ENTRY_ACTIONS.filter(a => a[0] !== 'skip'))}</div>` : ''}</div>`;
 }
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
@@ -110,7 +113,7 @@ function renderWeek(main) {
   const nudge = appData.week.nudge, weeks = needsWelcome() ? '' : weekSelector();
   if (preview) {
     main.innerHTML = head + weeks + `<div class="week-bar"><span class="week-planned">Preview: ${lowerFirst(weekPlannedText({ ...appData, week: preview }))}</span></div>`
-      + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so these tasks can still change.</p>'
+      + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so tasks can still change. A day you pick stays.</p>'
       + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>` + dailyTasksCard(today);
     dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove();
     return;
@@ -274,11 +277,12 @@ function renderToday(main) {
 
 /* ---------- changes ---------- */
 // Marks a task or step done today; returns the done-log id. Used inside commitChange.
-function markDone(d, taskId, partId, everyDay, today, late = false) {
+// turn: the date of the turn it was done for; kept only for one of next week's, so next week doesn't plan it again (S142).
+function markDone(d, taskId, partId, everyDay, today, late = false, turn = null) {
   const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
   // A task with steps done as a whole (a one-time task's line, an Every day task) marks every step.
   const steps = part ? [] : task.parts, prevParts = steps.length ? Object.fromEntries(steps.map(p => [p.id, p.lastDone])) : null;
-  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}), ...(prevParts ? { prevParts } : {}) });
+  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}), ...(turn && d.week && turn > addDays(d.week.weekStart, 6) ? { forDate: turn } : {}), ...(prevParts ? { prevParts } : {}) });
   // A backdated done never makes the last-done date older.
   if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
   steps.forEach(p => { if (!p.lastDone || today >= p.lastDone) { p.lastDone = today; touch(p); } });
@@ -299,7 +303,7 @@ function findEntry(d, id) { return d.week?.entries.find(e => e.id === id); }
 function entryDone(id) {
   const name = entryName(appData, findEntry(appData, id)), today = todayString();
   openEntry = null;
-  commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today, e.late); e.done = true; e.doneDate = today; touch(e); });
+  commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today, e.late, e.forDate); e.done = true; e.doneDate = today; touch(e); });
 }
 // O10: ticking a task from next week's preview does it today: it joins today's list as done.
 // date: the day it was planned for, so a task on set days isn't asked again for that day.
@@ -354,6 +358,14 @@ function entryMove(id) {
     openEntry = null;
     // Tasks strictly linked to this one move with it, keeping their gap in days (O9).
     if (date !== from && commitChange('Move task', d => rescheduleEntry(d, id, date, today)) && date > addDays(appData.week.weekStart, 6)) dayToast(name, date);
+  });
+}
+// Reschedule on Next week: line = 'taskId:partId:shown date'.
+function previewMove(line) {
+  const [taskId, partId, shown] = line.split(':'), today = todayString(), name = entryName(appData, { taskId, partId: partId || null });
+  pickDay('Reschedule to', shown, date => {
+    openEntry = null;
+    if (date !== shown && commitChange('Move task', d => reschedulePreview(d, taskId, partId || null, shown, date, today))) dayToast(name, date);
   });
 }
 function spreadOut() {
@@ -435,7 +447,7 @@ function entryDoneEarlier(id) {
     return { value: date, label: k === 1 ? 'Yesterday' : `${WEEKDAYS[(d.getDay() + 6) % 7]}, ${MONTHS[d.getMonth()]} ${d.getDate()}` }; });
   openChoiceDialog({ title: 'Done on', choices, value: choices[0].value, onPick: date => {
     openEntry = null;
-    commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late); e.done = true; e.doneDate = date; touch(e); });
+    commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); });
   } });
 }
 
@@ -516,13 +528,13 @@ function handleWeekClick(event) {
   const [kind, id] = [line.slice(0, 1), line.slice(2)];
   switch (action) {
     case 'toggle-line': openEntry = openEntry === line ? null : line; renderView(); break;
-    case 'move': entryMove(id); break;
+    case 'move': kind === 'p' ? previewMove(id) : entryMove(id); break;
     case 'earlier': entryDoneEarlier(id); break;
     case 'pocket': openPocket(); break;
     case 'skip': entrySkip(id); break;
     case 'done': entryDone(id); break;
     case 'timer': startTimer(id); break;
-    case 'edit-entry': { if (kind === 'd') { if (findTask(id)) openTaskDialog(findTask(id)); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
+    case 'edit-entry': { if (kind === 'd' || kind === 'p') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
     case 'not-done': entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;

@@ -357,8 +357,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       const e = appData.week.entries.find(x => !x.done && !x.skipped && x.day >= ti && !isEveryDayTask(appData.tasks.find(t => t.id === x.taskId)));
       if (!e) return 'no entry';
       const t = appData.tasks.find(x => x.id === e.taskId), want = e.day === ti ? 'Today' : WEEKDAYS[weekdayOf(addDays(appData.week.weekStart, e.day))].slice(0, 3);
-      const before = plannedDays(t).length, html = dayPills(t);
-      e.done = true; const after = plannedDays(t).length - before; e.done = false;
+      const before = plannedDates(t).length, html = dayPills(t);
+      e.done = true; const after = plannedDates(t).length - before; e.done = false;
       const daily = appData.tasks.filter(isEveryDayTask).every(x => dayPills(x) === '');
       return html.includes(`>${want}</span>`) && after === -1 && daily ? 'ok' : `${html} ${after} ${daily}`;
     });

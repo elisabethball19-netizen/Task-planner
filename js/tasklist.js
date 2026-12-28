@@ -53,7 +53,7 @@ function markTaskDoneToday(d, taskId, today) {
   const whole = !t.parts.length || isEveryDayTask(t) || open.some(x => !x.partId);
   for (const partId of whole ? [null] : t.parts.map(p => p.id)) {
     const e = open.find(x => (x.partId || null) === partId);
-    const logId = markDone(d, taskId, partId, isEveryDayTask(t), today, e?.late); logIds.push(logId);
+    const logId = markDone(d, taskId, partId, isEveryDayTask(t), today, e?.late, e?.forDate); logIds.push(logId);
     if (e) touch(Object.assign(e, { done: true, doneDate: today, doneLogId: logId }));
   }
   return logIds;

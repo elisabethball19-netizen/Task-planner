@@ -137,19 +137,26 @@ function linkNote(task) {
   const t = linkText(task.link, l.name);
   return ` · <span class="tl-bit">${escapeHtml(t[0].toUpperCase() + t.slice(1))}</span>`;
 }
-/* Weekday pills (her go 2026-12-21, like the day pills on Meal Groups cards): the days still ahead this week that the
-   task is planned on and not done ('Today' for today), in that day's colour. Every day tasks get none. */
-function plannedDays(task) {
-  const week = appData.week; if (!week || isEveryDayTask(task)) return [];
-  const todayIdx = daysBetween(week.weekStart, localDateString());
+/* Weekday pills (her go 2026-12-21, like the day pills on Meal Groups cards): the days from today through the sixth day after it
+   that the task is planned on and not done ('Today' for today), in that day's colour. Days past this week's end come from
+   next week's preview, so once a day is over its pill moves on to next week's (her ask 2026-12-27, S141). Every day tasks get none. */
+const PILL_DAYS = 7;
+let pillPreview;   // next week's preview, worked out once for a whole list of rows
+function nextWeekForPills(today) {
+  if (pillPreview === undefined) { pillPreview = previewNextWeek(appData, today); queueMicrotask(() => { pillPreview = undefined; }); }
+  return pillPreview;
+}
+function plannedDates(task) {
+  const week = appData.week, today = localDateString(); if (!week || task.paused || isEveryDayTask(task)) return [];
+  const todayIdx = daysBetween(week.weekStart, today), last = addDays(today, PILL_DAYS - 1);
   if (todayIdx < 0 || todayIdx > 6) return [];
-  return [...new Set(week.entries.filter(e => e.taskId === task.id && !e.done && !e.skipped && e.day >= todayIdx).map(e => e.day))].sort((a, b) => a - b);
+  const datesOf = w => (w?.entries || []).filter(e => e.taskId === task.id && !e.done && !e.skipped).map(e => addDays(w.weekStart, e.day));
+  return [...new Set([...datesOf(week), ...(todayIdx ? datesOf(nextWeekForPills(today)) : [])])].filter(d => d >= today && d <= last).sort();
 }
 function dayPills(task) {
-  // A date after this week shows as that date, like the planned dates on Meal Rotation's Meal Groups (v1106).
-  const days = plannedDays(task), later = laterDate(appData, task); if (!days.length && !later) return '';
-  const today = daysBetween(appData.week.weekStart, localDateString());
-  return `<span class="task-day-pills">${days.map(d => { const wd = weekdayOf(addDays(appData.week.weekStart, d)); return `<span class="task-day-pill day-${wd}">${d === today ? 'Today' : WEEKDAYS[wd].slice(0, 3)}</span>`; }).join(' ')}${later ? ` <span class="task-day-pill day-${weekdayOf(later)}">${MONTHS[parseDate(later).getMonth()]} ${parseDate(later).getDate()}</span>` : ''}</span>`;
+  // A date after those seven days shows as that date, like the planned dates on Meal Rotation's Meal Groups (v1106).
+  const today = localDateString(), days = plannedDates(task), set = laterDate(appData, task), later = set > addDays(today, PILL_DAYS - 1) ? set : null; if (!days.length && !later) return '';
+  return `<span class="task-day-pills">${days.map(d => `<span class="task-day-pill day-${weekdayOf(d)}">${d === today ? 'Today' : WEEKDAYS[weekdayOf(d)].slice(0, 3)}</span>`).join(' ')}${later ? ` <span class="task-day-pill day-${weekdayOf(later)}">${MONTHS[parseDate(later).getMonth()]} ${parseDate(later).getDate()}</span>` : ''}</span>`;
 }
 // A task's note, shown wherever the task is open (her go 2026-12-23).
 function taskNoteHtml(task) { return task?.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ''; }

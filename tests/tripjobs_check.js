@@ -81,7 +81,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await title() === 'Master list' && await pop('[data-trip-prep-on]').count() === 0 && await pop('.pack-fold-count').allInnerTexts().then(x => x.join()) === '1 of 1 on,2 of 2 on,1 of 2 on,1 of 1 on', `${tag}: the pop-up lists every job, sections closed`);
     await p.click('#tripPop [data-trip-setfold=before]'); await wait(); await pop('[data-trip-prep-on=gone]').click(); await wait();
     ok(!(await here('gone')).hidden && (await master('gone')).off, `${tag}: a switch is for this trip only`);
-    ok(await p.locator('#tripPop [data-master-list]').count() === 0, `${tag}: no Before each trip link here (S141); it is in Settings > Master lists`);
+    ok(await p.locator('#tripPop [data-master-list]').count() === 0, `${tag}: no Before each trip link here (S143); it is in Settings > Master lists`);
     ok(await p.locator('#tripPop .trip-title-row [aria-label^="Hide "]').count() === 0, `${tag}: no eye on the Master list (S120)`);
     await p.fill('#tripPop [data-action-input=trip-org-search]', 'mail'); await wait(); ok(await pop('.org-item').count() === 1 && (await pop('.org-item').innerText()).includes('Hold the mail'), `${tag}: search finds a job`); await p.fill('#tripPop [data-action-input=trip-org-search]', ''); await wait();
     await p.click('[data-trip-action=org-select]'); await wait(); await pop('[data-org-pick=late]').check(); await wait(); await p.click('#tripPop [data-trip-setfold=week]'); await wait(); 
