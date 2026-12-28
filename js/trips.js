@@ -598,7 +598,6 @@ function renderTripJobs(main, t) {
       body: `<div class="org-body"><div class="trip-set-items org-items">${items.map(x => prepRowHtml(x, tick)).join('')}</div></div>` });
   }
   if (!all.length) html += '<p class="cal-none">No jobs yet. Tap + to add one.</p>'; else if (sq && !shown.length) html += '<p class="cal-none">No jobs match.</p>';
-  html += `<button type="button" class="text-link" data-master-list="trip">Before each trip, for all trips (${prepListFor(appData, t.event.kind).prep.length})</button>`;
   if (picked.size) {
     const b = (a, ic, text) => `<button type="button" class="sel-action" data-trip-action="${a}" aria-label="${text}">${icon(ic)}<span>${text}</span></button>`;
     html += `<section class="pack-sel-bar trip-sel-bar" aria-label="Selected jobs">${b('job-bulk-edit', 'edit', 'Edit')}${b('job-bulk-delete', 'trash', 'Delete')}</section>`;
