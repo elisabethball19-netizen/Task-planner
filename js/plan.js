@@ -1232,7 +1232,7 @@ function entryName(data, entry) {
 }
 // The day's visible entries, in the order they were planned.
 function dayEntries(data, day) { return (data.week?.entries || []).filter(e => e.day === day && !e.skipped && entryTask(data, e)); }
-/* S183: everything done on a date, planned for it or not, each once: this week's lines ticked that day, whatever day they
+/* S184: everything done on a date, planned for it or not, each once: this week's lines ticked that day, whatever day they
    were planned for, then done marks with no line on the week (Done today on Tasks). Daily tasks have their own card. A mark
    with no line comes as a line that isn't saved, with logId. A task done as a whole covers its steps. */
 function doneOnDate(data, date) {
@@ -1246,7 +1246,7 @@ function doneOnDate(data, date) {
 function jobsDoneOn(data, date) {
   return (data.events || []).filter(isRange).flatMap(event => prepAround(data, event, date).filter(x => x.done && x.doneOn === date).map(x => ({ ...x, event })));
 }
-/* S171, S183: how a past day went: all that was done that day, of that and what was planned for it but left undone, with the
+/* S171, S184: how a past day went: all that was done that day, of that and what was planned for it but left undone, with the
    minutes of the done ones. An undone task moves on to today, so a day also counts those that left it (entry.missed; forDate
    for ones carried before v266). A task done before its day counts only on the day it was done. */
 function dayResult(data, day) {

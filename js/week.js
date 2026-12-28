@@ -107,7 +107,7 @@ function dayCard(day, today, preview = null) {
     return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
   }
   // S170: what is done moves under a closed Completed line at the bottom of its day (next week's preview has nothing done).
-  // S183: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
+  // S184: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
   const isDone = e => day < 7 && e.done, plans = calendarItemsFor(appData, date, today).filter(x => x.date === date);
   const lines = entries.filter(e => !isDone(e)).map(e => day > 6 ? previewLine(e, date) : entryLine(e)).join(''), events = plans.filter(x => !x.done).map(eventLine).join('');
   const done = [...jobsDoneOn(appData, date).map(eventLine), ...doneOnDate(appData, date).map(entryLine)];
@@ -353,7 +353,7 @@ function previewDone(taskId, partId, date) {
     d.week.entries.push(newEntry({ ...ahead, ahead: true, taskId, partId, day: dayIndex(today, firstWeekday(d)), done: true, doneDate: today, doneLogId: logId }));
   });
 }
-// S183: a done mark with no line on the week (Done today on Tasks).
+// S184: a done mark with no line on the week (Done today on Tasks).
 function logNotDone(id) { openEntry = null; commitChange('Not done', d => markUndone(d, id)); }
 function entryNotDone(id) {
   openEntry = null;
