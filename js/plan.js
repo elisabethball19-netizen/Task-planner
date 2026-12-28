@@ -771,8 +771,8 @@ function skipPreview(data, taskId, partId, shown, today) {
     if (!moved.length || !e.forDate) week.entries.push(newEntry({ taskId: e.taskId, partId: e.partId, day: e.day, forDate: on, skipped: true, moveTo: on, movedOn: today, drop: true }));
   }
 }
-// A turn left out on its own day; one that had been moved there still holds the turn it came from (makeWeekPlan).
-function ownDrop(e) { return !!e.drop && e.forDate === e.moveTo; }
+// A turn the app planned, left out on its own day. One she had put there (Reschedule, Schedule) still holds its place in the plan (makeWeekPlan).
+function ownDrop(e) { return !!e.drop && !e.picked && e.forDate === e.moveTo; }
 // Whether a line set aside for later is no longer needed: its task was done in the meantime. For a task with set turns,
 // doing another of its turns doesn't count.
 function moveSettled(data, e) {

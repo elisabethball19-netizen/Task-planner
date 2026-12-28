@@ -88,6 +88,21 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       }
       // Moved to a day in next week first, then left out there; and one left out isn't offered as moved or shown on the calendar.
       const d = fresh(kinds.pinned); reschedulePreview(d, 'x', null, '2026-12-23', '2026-12-25', T0); skipPreview(d, 'x', null, '2026-12-25', T0); const w = lines(previewNextWeek(d, T0)); if (w.some(l => l.startsWith('x'))) out.push('moved then left out ' + w); if (laterDate(d, d.tasks[0])) out.push('still says moved');
+      // One she put there with Schedule on Tasks (S179): only that line goes, and scheduling it there again brings it back.
+      const put = (d, on) => { const turns = comingTurns(d, d.tasks[0], T0); if (turns.some(t => t.date === on)) return; turns.length ? moveTurn(d, 'x', turns.at(-1), on, T0) : scheduleTurn(d, 'x', on, T0); };
+      const rest = (d, on) => { const w = previewNextWeek(d, T0), e = w.entries.find(x => x.taskId === 'x' && !x.skipped && addDays(M, x.day) === on), gone = e ? [e, ...linkedEntries(w, e.id)].map(x => `${x.taskId}@${x.day}`) : []; return lines(w).filter(l => !gone.includes(l)); };
+      for (const k of ['pinned', 'weekly', 'every2', 'every3', 'must', 'monthly', 'dated']) for (const on of ['2026-12-23', '2026-12-26']) {
+        const s = fresh(kinds[k]); put(s, on); const was2 = lines(previewNextWeek(s, T0)), mark = `x@${daysBetween(M, on)}`; if (!was2.includes(mark)) { out.push(`${k} scheduled ${on}: ${was2}`); continue; }
+        const want2 = rest(s, on); skipPreview(s, 'x', null, on, T0); const now2 = lines(previewNextWeek(s, T0)); if (now2.join() !== want2.join()) out.push(`${k} scheduled ${on}, left out: ${was2} -> ${now2}`);
+        if (comingTurns(s, s.tasks[0], T0).some(t => t.date === on)) out.push(`${k} ${on} still has a pill`);
+        put(s, on); if (!lines(previewNextWeek(s, T0)).includes(mark)) out.push(`${k} ${on} did not come back`);
+      }
+      // Moved away and back to its own day, then left out: the task's other turns that week stay.
+      for (const k of ['pinned', 'two', 'weekly', 'every2', 'every3', 'must', 'dated', 'dated3']) for (const x of previewNextWeek(fresh(kinds[k]), T0).entries.filter(e => e.taskId === 'x' && !e.skipped)) {
+        const s = fresh(kinds[k]), on = addDays(M, x.day), far = '2026-12-27'; if (on === far) continue; reschedulePreview(s, 'x', null, on, far, T0); reschedulePreview(s, 'x', null, far, on, T0);
+        const was3 = lines(previewNextWeek(s, T0)); if (!was3.includes(`x@${x.day}`)) { out.push(`${k} ${on} moved back: ${was3}`); continue; }
+        const want3 = rest(s, on); skipPreview(s, 'x', null, on, T0); const now3 = lines(previewNextWeek(s, T0)); if (now3.join() !== want3.join()) out.push(`${k} ${on} moved back, left out: ${was3} -> ${now3}`);
+      }
       const c = fresh(kinds.dated); skipPreview(c, 'x', null, '2026-12-23', T0); if (taskDatesBetween(c, c.tasks[0], M, '2027-01-10').join() !== '2027-01-06') out.push('calendar ' + taskDatesBetween(c, c.tasks[0], M, '2027-01-10'));
       return out; });
     ok(!left.length, `Not next week: 11 kinds of task, with and without own day times, through Re-plan and two new weeks; the timer too${left.slice(0, 12).map(x => '\n   ' + x).join('')}`);
