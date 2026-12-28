@@ -1,19 +1,19 @@
 /* Links between tasks (O9, S165-S167) as she sees them from either task (S172, her idea 2026-12-28): the Links box on an opened
    task card, copied from the Sides box on Meal Rotation's meal card (serving.js, .serving-sides-box), the same links in Edit
    task, and the Link task window. A row is one link seen from one task:
-     { kind, other, otherPart, part, roughly, days, before, from, paused }
+     { kind, other, otherPart, part, roughly, days, before, from }
      kind 'lead' = this task goes along with other; 'follow' = other goes along with this one; 'apart' = never on the same day.
      otherPart / part = only that step of the other task / of this one (null = the whole task). days and before are the follower's.
-     from (apart) = the task that keeps it, when that is the other one. paused (S183) = kept, gray and crossed out, but not planned by.
+     from (apart) = the task that keeps it, when that is the other one.
    The links themselves stay where they were: task.link on the follower, task.apart on one of the two (js/tasks.js). */
 function linkRows(data, task) {
-  const step = (t, id) => id && t.parts.some(p => p.id === id) ? id : null, timing = l => ({ roughly: !!l.roughly, days: Math.max(0, l.days || 0), before: !!l.before, paused: !!l.paused });
+  const step = (t, id) => id && t.parts.some(p => p.id === id) ? id : null, timing = l => ({ roughly: !!l.roughly, days: Math.max(0, l.days || 0), before: !!l.before });
   const lead = task.kind === 'turn' && task.link && data.tasks.find(t => t.id === task.link.taskId && t.id !== task.id);
   return [...(lead ? [{ kind: 'lead', other: lead.id, otherPart: step(lead, task.link.partId), part: null, ...timing(task.link) }] : []),
     ...data.tasks.filter(t => t.id !== task.id && t.link?.taskId === task.id && t.kind === 'turn' && isRepeating(t)).map(t => ({ kind: 'follow', other: t.id, otherPart: null, part: step(task, t.link.partId), ...timing(t.link) })),
-    ...apartLines(data, task).map(x => ({ kind: 'apart', other: x.taskId, otherPart: x.partId, part: x.part, from: x.from, paused: x.paused }))];
+    ...apartLines(data, task).map(x => ({ kind: 'apart', other: x.taskId, otherPart: x.partId, part: x.part, from: x.from }))];
 }
-function linkOf(row, taskId) { const partId = row.kind === 'lead' ? row.otherPart : row.part; return { taskId, ...(partId ? { partId } : {}), roughly: row.roughly, days: row.days, before: row.before, ...(row.paused ? { paused: true } : {}) }; }
+function linkOf(row, taskId) { const partId = row.kind === 'lead' ? row.otherPart : row.part; return { taskId, ...(partId ? { partId } : {}), roughly: row.roughly, days: row.days, before: row.before }; }
 function linkRowName(data, row) { return apartName(data, { taskId: row.other, partId: row.otherPart }); }
 function partName(task, id) { return task.parts.find(p => p.id === id)?.name || ''; }
 /* The small line under a link's name: when that task is, seen from the card it is on ('The day after' on washing, 'The day before' on
@@ -30,7 +30,7 @@ function linkLine(data, row, task) {
   if (row.kind === 'apart') return apartText(data, { taskId: row.other, partId: row.otherPart, part: row.part }, task);
   return row.kind === 'lead' ? capitalize(linkText(row, linkRowName(data, row))) : `${linkRowName(data, row)} is ${linkText(row, row.part ? partName(task, row.part) : 'this')}`;
 }
-const linkRowKey = r => JSON.stringify([r.kind, r.other, r.otherPart || null, r.part || null, !!r.roughly, r.days || 0, !!r.before, !!r.paused]);
+const linkRowKey = r => JSON.stringify([r.kind, r.other, r.otherPart || null, r.part || null, !!r.roughly, r.days || 0, !!r.before]);
 function linkRowsKey(rows) { return rows.map(linkRowKey).join(); }
 /* Puts a task's links as `rows` says, inside a commitChange draft. was: its rows before, so only what changed is written,
    on whichever task keeps it, and only those tasks are planned anew. */
@@ -42,12 +42,11 @@ function saveLinkRows(d, t, was, rows, today) {
   for (const r of fresh) { const f = r.kind === 'lead' ? t : r.kind === 'follow' ? find(r.other) : null; if (f) { f.link = linkOf(r, r.kind === 'lead' ? r.other : t.id); moved.add(f); } }
   const apart = [gone, fresh].some(l => l.some(r => r.kind === 'apart'));
   if (apart) {
-    const own = rows.filter(r => r.kind === 'apart' && !r.from).map(r => ({ taskId: r.other, partId: r.otherPart || null, part: r.part || null, ...(r.paused ? { paused: true } : {}) }));
+    const own = rows.filter(r => r.kind === 'apart' && !r.from).map(r => ({ taskId: r.other, partId: r.otherPart || null, part: r.part || null }));
     if (own.length) t.apart = own; else delete t.apart;
     for (const o of d.tasks) if (o !== t && (o.apart || []).some(x => x.taskId === t.id)) {
-      const rowOf = x => rows.find(r => r.kind === 'apart' && r.from === o.id && (r.otherPart || null) === (x.part || null) && (r.part || null) === (x.partId || null));
-      const left = o.apart.filter(x => x.taskId !== t.id || rowOf(x)).map(x => { const r = x.taskId === t.id && rowOf(x); if (!r || !!r.paused === !!x.paused) return x; const { paused, ...rest } = x; return r.paused ? { ...rest, paused: true } : rest; });
-      if (left.length !== o.apart.length || left.some((x, i) => x !== o.apart[i])) { if (left.length) o.apart = left; else delete o.apart; touch(o); }
+      const left = o.apart.filter(x => x.taskId !== t.id || rows.some(r => r.kind === 'apart' && r.from === o.id && (r.otherPart || null) === (x.part || null) && (r.part || null) === (x.partId || null)));
+      if (left.length !== o.apart.length) { if (left.length) o.apart = left; else delete o.apart; touch(o); }
     }
   }
   touch(t); moved.forEach(touch);
@@ -63,19 +62,15 @@ function linksBox(task, partId = null) {
   const rows = linkRows(appData, task).filter(r => !partId || !r.part || r.part === partId);
   return `<div class="links-box" data-links-task="${escapeHtml(task.id)}" data-links-part="${escapeHtml(partId || '')}"><div class="links-head"><strong>Links</strong><button type="button" class="iconbtn links-add" data-link-act="add" title="Link task" aria-label="Link a task to ${escapeHtml(task.name)}">${icon('plus')}</button></div>${rows.map(r => {
     const key = linkRowKey(r), isOpen = openLinkRow === `${task.id}|${partId || ''}|${key}`, name = escapeHtml(linkRowName(appData, r)), other = findTask(r.other);
-    return `<div class="link-row${isOpen ? ' open' : ''}${r.paused ? ' link-paused' : ''}" data-link-row="${escapeHtml(key)}"><div class="link-row-head"><button type="button" class="link-row-toggle" data-link-act="toggle" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${name}</span><small>${escapeHtml(linkWhen(r, task, partId))}${r.paused ? ' · Paused' : ''}${other.paused ? ' · Task paused' : ''}</small></span></button>${isOpen ? `<button type="button" class="iconbtn link-row-remove" data-link-act="remove" title="Remove link" aria-label="Remove link to ${name}">${icon('close')}</button>` : ''}</div>
+    return `<div class="link-row${isOpen ? ' open' : ''}${other.paused ? ' link-paused' : ''}" data-link-row="${escapeHtml(key)}"><div class="link-row-head"><button type="button" class="link-row-toggle" data-link-act="toggle" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${name}</span><small>${escapeHtml(linkWhen(r, task, partId))}${other.paused ? ' · Paused' : ''}</small></span></button>${isOpen ? `<button type="button" class="iconbtn link-row-remove" data-link-act="remove" title="Remove link" aria-label="Remove link to ${name}">${icon('close')}</button>` : ''}</div>
       ${isOpen ? `<div class="task-actions link-row-actions">${linkButtons(r, other)}</div>` : ''}</div>`;
   }).join('')}</div>`;
 }
 // The same places as on a task card: Edit task and Pause on top, Done today under them (her asks 2026-12-28 1:31 PM).
+// Pause is the linked task's own, like on its card (her note 1:52 PM); a paused task's links are gray and crossed out.
 function linkButtons(r, other) {
   const b = (act, ic, text) => `<button type="button" class="task-action" data-link-act="${act}">${icon(ic)}<span>${text}</span></button>`;
-  return b('open', 'edit', 'Edit task') + (r.paused ? b('resume', 'resume', 'Resume link') : b('pause', 'pause', 'Pause link')) + b('edit', 'link', 'Edit link');
-}
-function setLinkPaused(x, paused) {
-  const next = { ...x.row, paused };
-  openLinkRow = `${x.task.id}|${x.part || ''}|${linkRowKey(next)}`;   // stays open
-  commitLinks(paused ? 'Pause link' : 'Resume link', x.task.id, x.rows, x.rows.map(r => r === x.row ? next : r));
+  return b('open', 'edit', 'Edit task') + (other.paused ? b('resume', 'resume', 'Resume') : b('pause', 'pause', 'Pause')) + b('edit', 'link', 'Edit link');
 }
 function commitLinks(label, taskId, was, rows) { return commitChange(label, d => saveLinkRows(d, d.tasks.find(t => t.id === taskId), was, rows, todayString())); }
 function linkInBox(el) {
@@ -93,7 +88,7 @@ function handleLinksClick(event) {
   switch (button.dataset.linkAct) {
     case 'toggle': { const id = `${x.task.id}|${x.part || ''}|${x.key}`; openLinkRow = openLinkRow === id ? null : id; renderView(); break; }
     case 'add': case 'edit': editBoxLink(button); break;
-    case 'pause': case 'resume': if (x.row) setLinkPaused(x, button.dataset.linkAct === 'pause'); break;
+    case 'pause': case 'resume': if (x.row) setTaskPaused(x.row.other, button.dataset.linkAct === 'pause'); break;
     case 'open': if (x.row) openTaskDialog(findTask(x.row.other)); break;
     case 'remove': if (x.row) { openLinkRow = null; commitLinks('Remove link', x.task.id, x.rows, x.rows.filter(r => r !== x.row)); } break;   // no message, her note 2026-12-28; the Undo arrow takes it back
   }
@@ -171,13 +166,13 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       body.addEventListener('input', refresh); body.addEventListener('change', refresh); refresh();
     },
     onSave: () => {
-      const l = read(), at = row ? rows.indexOf(row) : rows.length, keep = r => row?.paused ? { ...r, paused: true } : r, put = list => { const next = [...rest]; next.splice(at, 0, ...list.map(keep)); return onSave(next); };
+      const l = read(), at = row ? rows.indexOf(row) : rows.length, put = list => { const next = [...rest]; next.splice(at, 0, ...list); return onSave(next); };
       const overlap = (a, b) => !a || !b || a === b, sameDay = (g, x) => !g.roughly && !g.days && g.other === x.other && overlap(g.otherPart, x.otherPart) && overlap(g.kind === 'lead' ? null : g.part, x.part);
       const clash = g => Error(`It can’t be both on the same day as ${linkRowName(appData, g)} and kept apart from it.`);
       if (l.apart) {
         if (!picks.length) throw Error('Pick the tasks to keep apart.');
         // One left as it was stays on the task that keeps it.
-        const list = picks.map(v => ({ kind: 'apart', ...asPick(v), part: myPart || null, from: null })).map(keep).map(r => row && linkRowKey(r) === linkRowKey(row) ? row : r);
+        const list = picks.map(v => ({ kind: 'apart', ...asPick(v), part: myPart || null, from: null })).map(r => row && linkRowKey(r) === linkRowKey(row) ? row : r);
         const bad = rest.find(g => g.kind !== 'apart' && list.some(x => sameDay(g, x))); if (bad) throw clash(bad);
         return put(list);
       }
@@ -185,7 +180,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       const n = Number(dialog.panel.querySelector('[data-field=link-days]').value);
       if (!Number.isInteger(n) || n < 0 || n > 60) throw Error('Days must be a whole number from 0 to 60.');
       const next = { kind: who === 'this' ? 'lead' : 'follow', other: l.other, otherPart: l.otherPart, part: who === 'this' ? null : myPart || null, roughly: l.roughly, days: n, before: (n > 0 || l.roughly) && l.before };
-      const o = findTask(l.other), theirs = who === 'other' && !(row?.kind === 'follow' && row.other === o.id) && linkMain(appData, o);
+      const o = findTask(l.other), theirs = who === 'other' && !(row?.kind === 'follow' && row.other === o.id) && linkLeader(appData, o);
       if (theirs && theirs.id !== me.id) throw Error(`${o.name} already goes with ${linkName(appData, o.link)}. Change that link first.`);
       if (rest.some(x => x.kind === 'apart' && sameDay(next, x))) throw clash(next);
       return put([next]);

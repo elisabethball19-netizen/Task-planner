@@ -441,7 +441,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           // O9: Goes with is for Roughly tasks, Keep apart (S165) for any that isn't daily. Shown like Meal Rotation's To-dos (her ask 2026-12-19): a + by the heading,
           // one line per link in the sentence's words ('A few days after Clean the microwave', her note 2026-12-19); a tap opens it in its own small window.
           body.querySelector('[data-link-field]').hidden = mode() === 'days' && circles('set-day').length >= 6;
-          body.querySelector('[data-links]').innerHTML = linkDraft.map((r, i) => r.kind === 'lead' && mode() !== 'turn' ? '' : `<button type="button" class="prep-line${r.paused ? ' link-paused' : ''}" data-action="edit-link" data-index="${i}">${escapeHtml(linkLine(appData, r, draft))}</button>`).join('');
+          body.querySelector('[data-links]').innerHTML = linkDraft.map((r, i) => r.kind === 'lead' && mode() !== 'turn' ? '' : `<button type="button" class="prep-line${findTask(r.other)?.paused ? ' link-paused' : ''}" data-action="edit-link" data-index="${i}">${escapeHtml(linkLine(appData, r, draft))}</button>`).join('');
         }
         if (!tripsByHand) body.querySelector('[data-field=noTrips]').checked = tripsStart();
         body.querySelector('[data-keep-off]').hidden = !keepOffShown();
