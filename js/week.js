@@ -480,8 +480,8 @@ function openDayKind(day) {
       const current = dayKindOn(appData, date);
       body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
         `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
-        <div class="quick-choices" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
-          `<button type="button" class="week-nudge" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;
+        <div class="radio-picks day-repeat" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
+          `<button type="button" class="radio-pick" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;
       body.addEventListener('click', e => { const b = e.target.closest('[data-day-repeat]'); if (!b) return; repeat = b.dataset.dayRepeat; body.querySelectorAll('[data-day-repeat]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     },
     onSave: () => {

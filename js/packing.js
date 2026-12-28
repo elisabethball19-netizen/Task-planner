@@ -182,7 +182,7 @@ function seasonHint(season, unset) {
 }
 function seasonHtml(season, heading, unset = '') {
   const picked = itemMonths(season), lit = season.weather == null ? [] : picked.length ? picked : WEATHER_MONTHS[season.weather];
-  return `<div class="field" data-season>${heading}<div class="quick-choices kind-choices pack-weather">${PACK_WEATHER.map(([v, t]) => `<button type="button" class="week-nudge" data-weather="${v}" aria-pressed="${!picked.length && season.weather === v}">${t}</button>`).join('')}</div>
+  return `<div class="field" data-season>${heading}<div class="radio-picks">${PACK_WEATHER.map(([v, t]) => `<button type="button" class="radio-pick" data-weather="${v}" aria-pressed="${!picked.length && season.weather === v}">${t}</button>`).join('')}</div>
     <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-pack-month="${i + 1}" aria-pressed="${lit.includes(i + 1)}">${m}</button>`).join('')}</div><p class="field-hint">${escapeHtml(seasonHint(season, unset))}</p></div>`;
 }
 // A tap in the field: the new season, shown in place, or null when the tap was somewhere else. clear: a second tap on the picked weather (or the last month off) goes back to nothing picked.
@@ -1111,7 +1111,7 @@ function openPackBulkEdit(ids, after = null, trip = null) {
   const people = peopleList(appData);
   const WHO = [['everyone', 'Everyone'], ['shared', 'Shared'], ...PEOPLE_GROUPS.map(g => ['@' + g.id, g.name])];
   let body;
-  const btns = (field, list) => `<div class="quick-choices kind-choices">${list.map(([v, t]) => `<button type="button" class="week-nudge" data-bulk-field="${field}" data-v="${escapeHtml(String(v))}" aria-pressed="${String(draft[field]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div>`;
+  const btns = (field, list) => `<div class="radio-picks two-up">${list.map(([v, t]) => `<button type="button" class="radio-pick" data-bulk-field="${field}" data-v="${escapeHtml(String(v))}" aria-pressed="${String(draft[field]) === String(v)}">${escapeHtml(t)}</button>`).join('')}</div>`;
   const draw = () => {
     const n = items().length;
     body.innerHTML = `<p class="field-hint">${escapeHtml(`${n === 1 ? '1 item' : `${n} items`}. Only what you pick changes; the rest stays as each item has it.`)}</p>

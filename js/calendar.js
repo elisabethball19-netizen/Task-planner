@@ -502,23 +502,22 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         const range = isRange(draft), name = draft.name;
         if (event) panel.querySelector('.form-dialog-title').textContent = KIND_TITLE[draft.kind];
         let html = `<input type="text" class="field-input" data-field="name" aria-label="Name" placeholder="${KIND_PLACEHOLDER[draft.kind]}" value="${escapeHtml(name)}">
-          <div class="field">${sectionHead('Kind')}<div class="quick-choices kind-choices">${KIND_CHOICES.map(([k, t]) => `<button type="button" class="week-nudge" data-kind="${k}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
+          <div class="field">${sectionHead('Kind')}<div class="radio-picks stacked" role="group" aria-label="Kind">${KIND_CHOICES.map(([k, t]) => `<button type="button" class="radio-pick" data-kind="${k}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
             <p class="field-hint" data-kind-tip>${KIND_HINTS[draft.kind]}</p></div>`;
-        html += range
-          ? `<div class="field">${sectionHead('Dates')}${dateButton('dates', draft.date, 'Dates', datesText(draft.date, draft.endDate))}</div>`
-          : `<div class="field">${sectionHead('Date')}${dateButton('date', draft.date, 'Date')}</div>`;
-        const repeatHtml = `<div class="field">${sectionHead('Repeat')}<div class="quick-choices kind-choices">${REPEAT_CHOICES.map(([k, t]) => `<button type="button" class="week-nudge" data-repeat="${k}" aria-pressed="${draft.repeat === k}">${t}</button>`).join('')}</div>
+        // The date and an appointment's times are one section, When (S181, her note 2026-12-28).
+        html += `<div class="field">${sectionHead('When')}${range ? dateButton('dates', draft.date, 'Dates', datesText(draft.date, draft.endDate)) : dateButton('date', draft.date, 'Date')}`;
+        const repeatHtml = `<div class="field">${sectionHead('Repeat')}<div class="radio-picks two-up" role="group" aria-label="Repeat">${REPEAT_CHOICES.map(([k, t]) => `<button type="button" class="radio-pick" data-repeat="${k}" aria-pressed="${draft.repeat === k}">${t}</button>`).join('')}</div>
           ${(() => { // Ends always shows, muted and off when it doesn't repeat, so nothing jumps (her note 2026-12-19)
             const off = draft.repeat === 'none', dis = off ? ' disabled' : '';
-            return `<p class="field-hint">${escapeHtml(off ? 'Happens once.' : repeatLine())}</p>
-            <div class="cal-ends${off ? ' off' : ''}"><span class="field-word">Ends</span><div class="quick-choices"><button type="button" class="week-nudge" data-ends="never" aria-pressed="${!off && draft.ends === 'never'}"${dis}>Never</button><button type="button" class="week-nudge" data-ends="date" aria-pressed="${!off && draft.ends === 'date'}"${dis}>On a date</button></div></div>
+            return `<p class="field-hint">${escapeHtml(off ? 'Happens once.' : repeatLine())}</p></div>
+            <div class="field cal-ends${off ? ' off' : ''}">${sectionHead('Ends')}<div class="radio-picks" role="group" aria-label="Ends"><button type="button" class="radio-pick" data-ends="never" aria-pressed="${!off && draft.ends === 'never'}"${dis}>Never</button><button type="button" class="radio-pick" data-ends="date" aria-pressed="${!off && draft.ends === 'date'}"${dis}>On a date</button></div>
             ${!off && draft.ends === 'date' ? dateButton('repeatUntil', draft.repeatUntil || draft.date, 'Last time') : ''}`; })()}</div>`;
         if (draft.kind === 'busy') {
           const box = (field, label) => `<label class="time-box"><span class="field-word">${label}</span><input type="time" class="field-input" data-field="${field}" value="${draft[field]}"${draft.allDay ? ' disabled' : ''}></label>`;
-          html += `<div class="field">${sectionHead('Time')}<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="allDay"${draft.allDay ? ' checked' : ''}><span>All day</span></label>
-            <div class="time-boxes${draft.allDay ? ' off' : ''}">${box('start', 'Starts')}${box('end', 'Ends')}</div><p class="field-hint" data-time-hint>${escapeHtml(timeHint())}</p></div>`;
+          html += `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="allDay"${draft.allDay ? ' checked' : ''}><span>All day</span></label>
+            <div class="time-boxes${draft.allDay ? ' off' : ''}">${box('start', 'Starts')}${box('end', 'Ends')}</div><p class="field-hint" data-time-hint>${escapeHtml(timeHint())}</p>`;
         }
-        html += repeatHtml;
+        html += '</div>' + repeatHtml;
         if (draft.kind === 'trip' && draft.pack && typeof tripFiltersHtml === 'function') html += tripFiltersHtml(draft, event);
         if (range) {
           // O20: how many guests, so Meal Rotation can offer to scale dinner (optional).
@@ -684,7 +683,7 @@ function prepWhenField(choice, side) {
   const hint = () => side === 'after' ? '0 is the day you get back.' : '0 is the day you leave.';
   return {
     side: () => side,
-    html: value => `${choice ? `<div class="field">${sectionHead('When')}<div class="quick-choices kind-choices">${[['before', 'Before you leave'], ['after', 'After returning']].map(([k, t]) => `<button type="button" class="week-nudge" data-prep-side="${k}" aria-pressed="${side === k}">${t}</button>`).join('')}</div>` : ''}
+    html: value => `${choice ? `<div class="field">${sectionHead('When')}<div class="radio-picks one-line" role="group" aria-label="When">${[['before', 'Before you leave'], ['after', 'After returning']].map(([k, t]) => `<button type="button" class="radio-pick" data-prep-side="${k}" aria-pressed="${side === k}">${t}</button>`).join('')}</div>` : ''}
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="${side === 'after' ? AFTER_MAX : 90}" aria-label="${label()}" placeholder="–" value="${value ?? ''}"><span class="field-word" data-prep-word>${word()}</span></div>${choice ? `<p class="field-hint" data-prep-day-hint${side ? '' : ' hidden'}>${hint()}</p></div>` : ''}`,
     wire: body => {
       const box = body.querySelector('[data-prep=days]');

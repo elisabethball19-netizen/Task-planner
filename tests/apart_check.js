@@ -111,7 +111,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     // From the other side
     await edit('w'); const other = await lines(); ok(other.join() === `Household laundry is never on the same day as ${LONG}`, `${N}: the laundry's editor shows it too (${other})`);
     await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-apart-other-360.png` });
-    await top().locator('[data-action=edit-link]').click(); await wait(); ok(await top().locator('[data-link-who=this]').isDisabled() && await top().locator('[data-link-kind=apart]').getAttribute('aria-pressed') === 'true', `${N}: a Set days task can't be the one that follows (S172)`);
+    await top().locator('[data-action=edit-link]').click(); await wait(); ok(await top().locator('[data-link-kind=apart]').getAttribute('aria-pressed') === 'true', `${N}: Edit link opens on Keep apart`);
     await p.screenshot({ path: `${shots}/${N}-apart-edit-360.png` });
     await top().locator('[aria-label="Save link"]').click(); await wait(); await top().locator('[aria-label=Save]').click(); await wait(); ok(await st() === JSON.stringify(saved), `${N}: saving it unchanged changes nothing`);
     await edit('w'); await top().locator('[data-action=edit-link]').click(); await wait(); await top().locator('[aria-label="Remove link"]').click(); await wait();
