@@ -1001,12 +1001,17 @@ function previewNextWeek(data, today) {
 /* Ticks under Coming up from before S152 (2026-12-27) didn't say which turn they were for, so a task that comes every week
    or more often stayed on its day there and got ticked again and again. Ticks of one task on one day become one, and what
    is left stands for its next turn. It runs on loaded data and backups; a tick that knows its turn is never touched. */
+const TICKS_FIXED_AT = Date.UTC(2026, 11, 28, 3);   // v250 went out just before
 function tidyAheadTicks(data, today) {
-  // Unticking one of several ticks of a day took the last-done date away though another tick still stood ('Not done yet'
-  // beside a check, her picture 2026-12-27; S153). Such a tick says it was done before on its own day: it gets the date back.
-  for (const l of data.doneLog) {
-    const task = !l.everyDay && l.date && l.prevLastDone === l.date && data.tasks.find(t => t.id === l.taskId), target = task && (l.partId ? task.parts.find(p => p.id === l.partId) : task);
-    if (target && (target.lastDone || '') < l.date) { touch(l).prevLastDone = target.lastDone; touch(target).lastDone = l.date; touch(task); }
+  // Before S153, unticking one of several ticks of a day took the last-done date away though another tick still stood ('Not
+  // done yet' beside a check, her picture 2026-12-27). Such a tick says it was done before on its own day: it gets the date
+  // back. Only repeating tasks ticked under Coming up, and only what was last changed before the fix: later on, an earlier
+  // date is her own choice (Last done, or a one-time task set to be done again) and opening the app never changes it (S155).
+  const before = r => r.changedAt < TICKS_FIXED_AT;
+  for (const e of data.week?.entries || []) {
+    const task = e.ahead && e.done && data.tasks.find(t => t.id === e.taskId), log = task && isRepeating(task) && data.doneLog.find(l => l.id === e.doneLogId);
+    const target = log && log.prevLastDone === log.date && (log.partId ? task.parts.find(p => p.id === log.partId) : task);
+    if (target && before(log) && before(target) && (target.lastDone || '') < log.date) { touch(log).prevLastDone = target.lastDone; touch(target).lastDone = log.date; touch(task); }
   }
   const week = data.week, first = new Map(), turns = new Map(); if (!week) return;
   const old = week.entries.filter(e => { const t = data.tasks.find(x => x.id === e.taskId); return e.ahead && e.done && !e.forDate && t && t.kind === 'turn' && isRepeating(t); });
