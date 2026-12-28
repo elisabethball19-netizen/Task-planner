@@ -36,14 +36,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const ALL = 'Winter trip,Camping,Road trip,Snow trip';
 
     // Quick add: Every trip and the kinds
-    await p.click('#quickAdd'); await wait(); await f('[data-field=name]').fill('Flashlight'); await f('[data-more] summary').click(); await wait(400);
+    await p.click('#quickAdd'); await wait(); await f('[data-field=name]').fill('Flashlight');
     ok(await on('[data-new-kind]') === '0000', `${tag}: no trip type is on to start (S98)`);
     await f('[data-new-always]').check(); ok(await on('[data-new-kind]') === '1111', `${tag}: Every trip switches every kind on`);
     await p.screenshot({ path: `${shots}/${tag}-s89-kinds.png` });
     await f('[data-new-always]').uncheck(); ok(await on('[data-new-kind]') === '0000', `${tag}: switched off again, her own picks come back`);
     await f('[data-new-always]').check(); await f('[data-new-kind=k1]').uncheck();
     ok(await on('[data-new-kind]') === '1011' && !await f('[data-new-always]').isChecked(), `${tag}: one kind off takes Every trip off and leaves the others on`);
-    await f('[data-new-always]').check(); ok(await f('[data-more-set]').textContent() === 'Every trip', `${tag}: the closed line just says Every trip`);
+    await f('[data-new-always]').check(); ok(await on('[data-new-kind]') === '1111', `${tag}: Every trip again switches them all back on`);
     // How many: Per trip or Per day with one box (S104)
     const box = '[data-field=many]', per = v => `[data-per=${v}]`, hintT = () => f('[data-many-hint],[data-count-hint]').innerText(), inRow = v => f(`.many-row:has(${per(v)}) ${box}`).count();
     ok(await f(per(false)).isChecked() && await f(box).inputValue() === '1' && await f('.many-row').count() === 2 && (await f('.many-list').innerText()).replace(/\s+/g, ' ').trim() === 'Per trip Per day' && await f('.many-step').count() === 0 && await hintT() === '1 on this trip.', `${tag}: How many is Per trip over Per day, starting at 1 Per trip, no - and + (S104)`);

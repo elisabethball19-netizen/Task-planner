@@ -264,39 +264,38 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       for (const [key, name] of packKeys) { const b = p.locator(`.pack-fold-toggle[data-trip-fold="${key}"]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); await p.waitForTimeout(80); ok(await quick() === name, `${tag}: Quick add on Pack starts in the open section (${name})`); }
       await p.click('#view [data-trip-nav=organize]'); await p.waitForTimeout(150);
       if (was && !await p.locator(`.org-card.open[data-org-card="${was}"]`).count()) await card(was); }
-    // S87: More options when adding: trip kinds (this trip's on), how many, who, weather; closed to start, guesses until she picks
-    { const q = p.locator('.form-dialog').last(), f = s => q.locator(s), set = () => f('[data-more-set]').textContent(), item = n => p.evaluate(n => { const i = appData.packItems.find(i => i.name === n); return i && { daily: i.daily, who: i.who, weather: i.weather || '', always: !!i.always, kinds: appData.tripTypes.filter(t => t.itemIds.includes(i.id)).map(t => t.name).join() }; }, n);
+    // S87: the options when adding: trip kinds (this trip's on), how many, who, weather; all in view (S158), guesses until she picks
+    { const q = p.locator('.form-dialog').last(), f = s => q.locator(s), item = n => p.evaluate(n => { const i = appData.packItems.find(i => i.name === n); return i && { daily: i.daily, who: i.who, weather: i.weather || '', always: !!i.always, kinds: appData.tripTypes.filter(t => t.itemIds.includes(i.id)).map(t => t.name).join() }; }, n);
       const save = async () => { await f('[data-dialog-act=save]').click(); await p.waitForTimeout(200); }, undo = async () => { await p.evaluate(() => undoChange()); await p.waitForTimeout(100); };
       await p.evaluate(long => commitChange('kind', d => { d.tripTypes.push(touch({ id: 'k9', name: long, itemIds: [], learnedFrom: null, notes: [] })); }), LONG_TRIP);
       const base = await p.evaluate(() => JSON.stringify([appData.packItems, appData.tripTypes, appData.events]));
       await p.click('#quickAdd'); await p.waitForTimeout(150);
-      ok(!await f('[data-more]').evaluate(d => d.open) && await set() === '', `${tag}: More options starts closed with no trip type picked (S98)`);
-      await f('[data-field=name]').fill('Wool socks'); ok((await set()).includes('1 per day'), `${tag}: the guess follows the name (${await set()})`);
+      ok(await f('details').count() === 0 && await f('[data-new-kind=k1]').isVisible() && await f('[data-new-kind]:checked').count() === 0, `${tag}: the options show at once, with no trip type picked (S98, S158)`);
+      await f('[data-field=name]').fill('Wool socks'); ok(await f('[data-per=true]').isChecked(), `${tag}: the guess follows the name, 1 per day`);
       await f('[data-field=name]').fill('Bear spray'); await p.screenshot({ path: `${shots}/${tag}-s87-closed.png` });
-      await f('[data-more] summary').click(); await p.waitForTimeout(500);
       ok(!await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-per=false]').isChecked(), `${tag}: no trip type is on, Per trip`);
       await p.screenshot({ path: `${shots}/${tag}-s87-open.png` });
       await f('[data-new-kind=k9]').check(); await f('[data-per=true]').click(); await f('[data-who-person=p2]').check(); await f('[data-weather=warm]').click();
       await p.waitForTimeout(100); await p.screenshot({ path: `${shots}/${tag}-s87-open2.png` });
       ok(await q.locator('.form-dialog-body').evaluate(b => b.scrollWidth <= b.clientWidth + 1), `${tag}: nothing pokes out sideways with a long kind name`);
       await f('.library-tab[data-mode=task]').click(); await f('.library-tab[data-mode=pack]').click(); await p.waitForTimeout(80);
-      ok(await f('[data-more]').evaluate(d => d.open) && await f('[data-new-kind=k9]').isChecked() && await f('[data-who-person=p2]').isChecked(), `${tag}: switching tabs keeps the picks`);
+      ok(await f('[data-new-kind=k9]').isChecked() && await f('[data-who-person=p2]').isChecked(), `${tag}: switching tabs keeps the picks`);
       await save();
       const b = await item('Bear spray');
       ok(b && b.daily && b.who.join() === 'p2' && b.weather === 'warm' && b.kinds === LONG_TRIP, `${tag}: all four save with the item, and the trip's kind stays off (${JSON.stringify(b)})`);
       ok(await p.evaluate(() => { const i = appData.packItems.find(i => i.name === 'Bear spray').id; return Object.values(appData.events.find(e => e.id === 'tA').packing)[0].items.some(x => x.itemId === i); }), `${tag}: and it is on this trip`);
       await undo(); ok(await p.evaluate(() => JSON.stringify([appData.packItems, appData.tripTypes, appData.events])) === base, `${tag}: one Undo takes it all back`);
-      await p.click('#quickAdd'); await p.waitForTimeout(150); await f('[data-field=name]').fill('Bear spray'); await f('[data-more] summary').click(); await f('[data-new-always]').check(); await p.goBack(); await p.waitForTimeout(150);
+      await p.click('#quickAdd'); await p.waitForTimeout(150); await f('[data-field=name]').fill('Bear spray'); await f('[data-new-always]').check(); await p.goBack(); await p.waitForTimeout(150);
       ok(await p.evaluate(() => JSON.stringify([appData.packItems, appData.tripTypes, appData.events])) === base, `${tag}: Back saves nothing`);
       await p.click('#quickAdd'); await p.waitForTimeout(150); await f('[data-field=name]').fill('Bear spray'); await save();
       const u = await item('Bear spray'); ok(u.kinds === '' && !u.daily && !u.who.length && !u.weather && !u.always, `${tag}: untouched, an item is added just as before (${JSON.stringify(u)})`); await undo();
-      await p.click('#quickAdd'); await p.waitForTimeout(150); await f('[data-field=name]').fill('socks'); ok(await f('[data-new-more]').isHidden(), `${tag}: an item already on the master list has no More options`); await p.goBack(); await p.waitForTimeout(150);
+      await p.click('#quickAdd'); await p.waitForTimeout(150); await f('[data-field=name]').fill('socks'); ok(await f('[data-new-more]').isHidden(), `${tag}: an item already on the master list has no options for a new one`); await p.goBack(); await p.waitForTimeout(150);
       await p.click('#quickAdd'); await p.waitForTimeout(150); await p.fill('.form-dialog [data-field=name]', 'Bear spray');
-      await f('[data-more] summary').click(); await f('[data-new-always]').check(); await f('[data-weather=cold]').click(); await save();
+      await f('[data-new-always]').check(); await f('[data-weather=cold]').click(); await save();
       { const c = await item('Bear spray'); ok(c?.always && c.weather === 'cold' && c.kinds === `Camping,${LONG_TRIP}`, `${tag}: Every trip and Cold save too (${JSON.stringify(c)})`); await undo(); }
       // The master list's Add items: for each new line; its Weather buttons did nothing before
       await p.evaluate(() => openPackItemDialog(null, null, renderView, null, 'k1')); await p.waitForTimeout(150);
-      await f('[data-field=names]').fill('Flip flops\nLantern\nSocks'); await f('[data-more] summary').click(); await p.waitForTimeout(400); await p.screenshot({ path: `${shots}/${tag}-s87-master.png` });
+      await f('[data-field=names]').fill('Flip flops\nLantern\nSocks'); await p.screenshot({ path: `${shots}/${tag}-s87-master.png` });
       await f('[data-weather=warm]').click(); await f('[data-new-kind=k9]').check(); const socks = await item('Socks'); await save();
       const l = await item('Lantern'), fl = await item('Flip flops');
       ok(l.weather === 'warm' && fl.weather === 'warm' && l.kinds.includes('Camping') && l.kinds.includes(LONG_TRIP) && JSON.stringify(await item('Socks')) === JSON.stringify(socks), `${tag}: Add items gives every new line the picks and leaves Socks alone`); await undo();

@@ -78,7 +78,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await tap('w'); await tap('w'); ok(await say() === '', `${tag}: nor one the weather leaves off`);
     await tap('e'); ok(await say() === '', `${tag}: switching on something Road trip already has asks nothing`); await tap('e'); ok(await say() === '', `${tag}: and back off is no change`);
 
-    const add = async (n, pick) => { await p.click('#quickAdd'); await wait(); await f('[data-field=name]').fill(n); if (pick) { await f('[data-more] summary').click(); await wait(400); await f(`[data-new-kind=${pick}]`).check(); } await save(); };
+    const add = async (n, pick) => { await p.click('#quickAdd'); await wait(); await f('[data-field=name]').fill(n); if (pick) { await f(`[data-new-kind=${pick}]`).check(); } await save(); };
     // The bar and its pill
     await tap('c'); await tap('x'); ok(await say() === 'Update Road trip? 1 item added', `${tag}: only what was added counts`); await add('Hammock');
     const box = async s => p.locator(s).boundingBox(), clear = async () => { const b = await box('#typeBar'), plus = await box('#quickAdd'), nav = await box('#tripPop .form-dialog-actions'); return b.x + b.width <= plus.x && b.y + b.height <= nav.y && b.x >= 0; };
@@ -103,7 +103,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // New items: this trip and the master list, not the type; the type when picked
 
     await add('Cooler'); const h = await p.evaluate(() => appData.packItems.find(i => i.name === 'Cooler')?.id); ok(h && (await list()).items.some(x => x.itemId === h) && await type() === 'acew' && (await say()).startsWith('Update Road trip?'), `${tag}: a new item goes on the trip and the master list; the bar offers the type`); await undo();
-    await add('Cooler', 'k1'); ok(await p.evaluate(() => { const i = appData.packItems.find(i => i.name === 'Cooler').id; return appData.tripTypes[0].itemIds.includes(i); }) && !(await say()).includes('Cooler') && await say() === '', `${tag}: with Road trip picked under More options it joins at once, nothing to ask`); await undo();
+    await add('Cooler', 'k1'); ok(await p.evaluate(() => { const i = appData.packItems.find(i => i.name === 'Cooler').id; return appData.tripTypes[0].itemIds.includes(i); }) && !(await say()).includes('Cooler') && await say() === '', `${tag}: with Road trip picked it joins at once, nothing to ask`); await undo();
     ok(await p.evaluate(() => JSON.stringify([appData.tripTypes, appData.events.slice(1)])) === rest, `${tag}: other trips and types are exactly as they were`);
 
     // The trip type's own list is one tap away

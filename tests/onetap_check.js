@@ -68,7 +68,7 @@ const LONG = 'Wipe down the kitchen cabinets, the pantry shelves and the top of 
     ok(c1 && t1 === 'weeks' && (await top().locator('[data-field=unit]').innerText()).trim() === 'Keep' && await windows() === 1 && await saved() === kept, `${T}: batch edit's pickers fill in with one tap, the window stays and nothing is saved yet`); await p.goBack(); await wait();
 
     // The task window: Who does it, Add a person goes straight on and the new person is picked; Link to a task with search
-    await p.evaluate(() => openTaskDialog(findTask('b'))); await wait(); await top().locator('details.more-options').evaluate(d => { d.open = true; });
+    await p.evaluate(() => openTaskDialog(findTask('b'))); await wait();
     await top().locator('[data-field=who]').click(); await wait(); await row('Austin').click(); await wait(); const who = (await top().locator('[data-field=who]').innerText()).trim();
     await top().locator('[data-field=who]').click(); await wait(); await row('Add a person').click(); await p.waitForTimeout(250); const person = await windows() === 2 && !(await top().locator('.choice-list').count());
     await top().locator('[data-field=name], input[type=text]').first().fill('Grandma'); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(250);

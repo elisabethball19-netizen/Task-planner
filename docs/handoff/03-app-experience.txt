@@ -15,7 +15,7 @@ TODAY
 - Today's tasks with tick boxes: Daily tasks, Planned tasks, Meal prep (to-dos from Smorgas Board, ticked in both apps, D10). An eye hides done tasks; a setting moves them to the bottom.
 - Coming up: the next six days as colored date squares; a tap opens one day, its bar in the day's color (S72, S74, S131).
 - 'I have a few minutes' suggests a task that fits (O5, S57). Spread these out shows when missed tasks pile up (S69).
-- The + on every page is Quick add; More options holds notes, steps, tags and Who does it (S6, S73, S126).
+- The + on every page is Quick add, with notes, steps, tags and Who does it (S6, S73, S126).
 
 THIS WEEK
 - Day cards the app fills by what is most due and the time budget: 2 hours a week to start, then the last 4 weeks. Busy week / Light week; a tap on a date marks a day Busy, Light or Don't schedule anything (O4, O17). Re-plan, Print (O22).

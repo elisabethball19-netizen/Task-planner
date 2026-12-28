@@ -486,7 +486,7 @@ function handleTaskListInput(event) {
 
 /* Quick add (her ask 2026-12-19): a one-time task from any page, by the + at the bottom right (like Meal Rotation's
    corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It is a one-time task
-   (repeats: false). Notes, who, steps and tags are in More options (S73, S126). A date in this week puts it on that
+   (repeats: false). It has notes, who, steps and tags too (S73, S126). A date in this week puts it on that
    day's card; a later date is planned when that week comes (task.dueDate). */
 function openQuickAdd(preset = {}) {
   const today = todayString();
@@ -502,7 +502,7 @@ function openQuickAdd(preset = {}) {
   const here = preset.trip && appData.events.find(e => e.id === preset.trip.eventId);
   if (here) { const pick = trips.find(x => x.event.id === here.id && x.start === preset.trip.start); trips = pick ? [pick, ...trips.filter(x => x !== pick)] : [{ event: here, start: preset.trip.start }, ...trips].slice(0, 4); }
   draft.trip = trips[0] || null; draft.sectionId = preset.section !== undefined ? preset.section : trips.length ? packSections(appData)[0]?.id || null : null;   // section: the one open on the trip's page (S85)
-  const packOpts = trips.length ? packNewOptions() : null; let redrawPack = null;   // S87: More options for a new packing item
+  const packOpts = trips.length ? packNewOptions() : null; let redrawPack = null;   // S87: the options for a new packing item
   // One date box (her yes 2026-12-22, replacing the Today / Tomorrow / Pick a date / No date radios): starts on Today,
   // a tap opens the calendar, the x beside it means No date. Today and Tomorrow are said in words.
   const whenText = () => ({ today: 'Today', tomorrow: 'Tomorrow', date: eventDateText(draft.date), none: 'No date' })[draft.when];
@@ -510,9 +510,8 @@ function openQuickAdd(preset = {}) {
     title: 'Quick add', saveLabel: 'Add task',
     build: body => {
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
-      const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = pickedWho(body, draft); draft.more = body.querySelector('[data-more]').open; } };
-      const showMore = () => { readMore(); body.querySelector('[data-more-set]').textContent = [helperName(appData, draft), draft.notes.trim() && 'Notes', stepsText(draft.parts), tagNames.join(', ')].filter(Boolean).join(' · ');
-        showStepMinutes(body, draft.parts); };
+      const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = pickedWho(body, draft); } };
+      const showMore = () => { readMore(); showStepMinutes(body, draft.parts); };
       const renderStepsTags = wireStepsTags(body, draft, tagNames, showMore);
       const draw = () => {
         readMore();
@@ -533,9 +532,8 @@ function openQuickAdd(preset = {}) {
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
             ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
-          ${MORE_OPTIONS_HEAD}<div class="more-options-body">${moreNotesWho(draft)}${MORE_STEPS_TAGS()}</div></details>`;
-        if (draft.more) Object.assign(body.querySelector('[data-more]'), { open: true, stay: true });   // stay: open again after a redraw, without scrolling to it
-        wireMoreOptions(body); renderStepsTags();
+          ${moreNotesWho(draft)}${MORE_STEPS_TAGS()}`;
+        wireTaskTips(body); renderStepsTags();
       };
       body.addEventListener('input', e => {
         if (e.target.matches('[data-field=notes]')) showMore();

@@ -773,8 +773,9 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
     build: b => {
       body = b; b.classList.add('cal-dialog');
       b.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Find or add an item" placeholder="Find or add an item" value="${escapeHtml(prefill)}">
+        <div class="keep-list" data-picks></div>
         <div class="field" data-new-row><span class="field-label">Section for the new item</span>${pickerButton('section', sectionId, packSectionName(appData, sectionId), 'Section')}</div>
-        <div data-new-more></div><div class="keep-list" data-picks></div>`;
+        <div data-new-more></div>`;
       redrawNew = wirePackNewOptions(b.querySelector('[data-new-more]'), opts, () => ({ names: [b.querySelector('[data-field=name]').value.trim()], date: start, trip: { eventId, start } }), true);
       b.addEventListener('input', e => { if (e.target.matches('[data-field=name]')) drawList(); });
       b.addEventListener('change', e => { const k = e.target.closest('[data-pick]'); if (k) k.checked ? picked.add(k.dataset.pick) : picked.delete(k.dataset.pick); });
@@ -1208,11 +1209,11 @@ function whoSwitchesHtml(who, date = todayString()) {
 }
 // 'Update master list' (her ask 2026-12-20 21:26): a tick box right under the name box, in the trip's item and prep windows.
 function updateMasterBox(on) { return `<label class="pack-update-master"><input type="checkbox" class="done-check" data-field="to-master"${on ? ' checked' : ''}><span>Update master list</span></label>`; }
-/* S87 (her ask 2026-12-27 'there should be other options when adding a packing item, like trip types'): More options in
-   every window that makes a new item (Quick add, Add to packing list, the master list's Add items), closed to start.
+/* S87 (her ask 2026-12-27 'there should be other options when adding a packing item, like trip types'): the options in
+   every window that makes a new item (Quick add, Add to packing list, the master list's Add items), all showing (S158).
    o = packNewOptions(): what she changed; anything untouched keeps the app's own guess (daily and weather from the
    name, shared, the type the master list shows; from a trip no type, the bar on its Master list page asks). ctx() = { names: [..], typeId, date, trip { eventId, start } }. */
-function packNewOptions() { return { daily: null, qty: null, season: null, who: new Set(), kinds: new Map(), always: false, open: false, toMaster: true }; }
+function packNewOptions() { return { daily: null, qty: null, season: null, who: new Set(), kinds: new Map(), always: false, toMaster: true }; }
 // The item names in a typed or pasted list, without its headings and [who] tags.
 function packPlainNames(text) { return text.split('\n').map(s => s.trim()).filter(s => s && !/^#/.test(s) && !/^[^:\[]{1,40}:$/.test(s)).map(s => s.replace(/^[-*•]\s+/, '').replace(/\s*\[[^\]]*\]$/, '')); }
 // Every trip means every kind (her ask 2026-12-27); her own picks are kept under it, so switching it off brings them back.
@@ -1227,29 +1228,23 @@ function syncKindSwitches(root, always, on) {
 // tripSwitch: adding from a trip, Add to master list sits on top, on each time; off keeps the item on this trip only, so what
 // only matters for later trips (kinds, weather) goes away.
 function wirePackNewOptions(host, o, ctx, tripSwitch = false) {
-  host.innerHTML = `${tripSwitch ? `<label class="switch-option pack-to-master"><input type="checkbox" class="preference-switch" role="switch" data-new-master${o.toMaster ? ' checked' : ''}><span>Add to master list</span></label>` : ''}${MORE_OPTIONS_HEAD}<div class="more-options-body"></div></details>`;
-  const more = host.querySelector('[data-more]'), inner = host.querySelector('.more-options-body');
+  host.innerHTML = `${tripSwitch ? `<label class="switch-option pack-to-master"><input type="checkbox" class="preference-switch" role="switch" data-new-master${o.toMaster ? ' checked' : ''}><span>Add to master list</span></label>` : ''}<div class="pack-new-body"></div>`;
+  const inner = host.querySelector('.pack-new-body');
   const values = () => { const { names, typeId } = ctx(); return { typeId, daily: o.daily ?? packNewGuess(names, guessDaily), season: o.season ?? { weather: packNewGuess(names, n => weatherFromName(n) || ''), months: [] } }; };
-  const summary = () => {
-    const v = values(), who = peopleList(appData).filter(p => o.who.has(p.id)).map(p => p.name);
-    host.querySelector('[data-more-set]').textContent = [...(!o.toMaster ? [] : o.always ? ['Every trip'] : appData.tripTypes.filter(t => packNewKindOn(o, t.id, v.typeId)).map(t => t.name)), v.daily ? `${o.qty || 1} per day` : o.qty > 1 && `${o.qty} per trip`, who.join(', '), o.toMaster && seasonText(v.season)].filter(Boolean).join(' · ');
-  };
   const draw = () => {
     const v = values(), sw = (attr, on, text) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" ${attr}${on ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`;
     inner.innerHTML = `${!o.toMaster ? '' : `<div class="field"><span class="field-label">Trip types</span><div class="keep-list pack-kind-cols">${sw('data-new-always', o.always, 'Every trip')}${appData.tripTypes.map(t => sw(`data-new-kind="${t.id}"`, packNewKindOn(o, t.id, v.typeId), t.name)).join('')}</div></div>`}
       <div class="field"><span class="field-label">Who is it for?</span><p class="field-hint" data-who-tip>If everyone shares it, like the tent, leave everyone off.</p>${peopleList(appData).length ? whoSwitchesHtml(o.who, ctx().date) : '<div class="keep-list"><p class="cal-none">Add your family in Settings > People to pack for each person.</p></div>'}</div>
       <div class="field" data-many-field><span class="field-label">${escapeHtml(howManyTitle(o.who))}</span>${howManyHtml(v.daily, o.qty)}<p class="field-hint" data-many-hint>${escapeHtml(manyHint(v.daily, o.qty, ctx().trip))}</p></div>
       ${!o.toMaster ? '' : seasonHtml(v.season, '<span class="field-label">Weather</span>', 'Guessed from each name.')}`;
-    dismissibleTip(host.closest('.form-dialog-panel'), inner.querySelector('[data-who-tip]'), 'pack-who'); summary();
+    dismissibleTip(host.closest('.form-dialog-panel'), inner.querySelector('[data-who-tip]'), 'pack-who');
   };
   host.querySelector('[data-new-master]')?.addEventListener('change', e => { o.toMaster = e.target.checked; draw(); });
-  if (o.open) Object.assign(more, { open: true, stay: true });
-  more.addEventListener('toggle', () => { o.open = more.open; });
   inner.addEventListener('click', e => {
     const sn = seasonTap(e, values().season, { unset: 'Guessed from each name.' }); if (!sn) return;
-    o.season = sn; summary();
+    o.season = sn;
   });
-  const many = e => { const r = howManyEvent(e, true); if (!r) return; Object.assign(o, { daily: r.daily, qty: r.qty }); inner.querySelector('[data-many-hint]').textContent = manyHint(o.daily, o.qty, ctx().trip); summary(); };
+  const many = e => { const r = howManyEvent(e, true); if (!r) return; Object.assign(o, { daily: r.daily, qty: r.qty }); inner.querySelector('[data-many-hint]').textContent = manyHint(o.daily, o.qty, ctx().trip); };
   inner.addEventListener('input', many);
   inner.addEventListener('change', e => {
     many(e);
@@ -1258,9 +1253,8 @@ function wirePackNewOptions(host, o, ctx, tripSwitch = false) {
     else if (w) { w.checked ? o.who.add(w.dataset.whoPerson) : o.who.delete(w.dataset.whoPerson); syncHowManyTitle(inner, o.who); }
     else if (t.matches('[data-new-always]')) o.always = t.checked;
     syncKindSwitches(inner, o.always, id => packNewKindOn(o, id, values().typeId));
-    summary();
   });
-  draw(); wireMoreOptions(host.closest('.form-dialog-body'));
+  draw();
   return draw;
 }
 // On a draft, right after addPackItems: gives the items just made what she picked. Items already on the master list stay as they are.
@@ -1416,7 +1410,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
               const had = new Set(d.packItems.map(i => i.id));
               const got = addPackItems(d, batch.map(b => b.name), sec), kindOn = packNewKindOn(opts, addKind, addKind);
               got.forEach(id => { if (kindOn) kindIds.add(id); if (!had.has(id)) fresh.add(id); });
-              applyPackNewOptions(d, got, opts, null, addKind);   // More options; the kind the list shows is added below, with its trips
+              applyPackNewOptions(d, got, opts, null, addKind);   // her picks; the kind the list shows is added below, with its trips
               for (const b of batch) {
                 const it = b.who && findPackItemByName(d, b.name), who = it && packTagWho(d, b.who);
                 if (who && JSON.stringify(who) !== JSON.stringify(it.who)) { touch(Object.assign(it, { who })); if (!fresh.has(it.id)) updated++; }

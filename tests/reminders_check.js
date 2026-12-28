@@ -83,10 +83,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // repeating: Repeats switch carries the date
     await box('[data-date="2026-12-17"]').click(); await box('[data-action=add-dated-task]').click(); await box('[data-field=name]').fill('Pay the water bill'); await box('[data-field=repeat]').click(); await wait();
     ok(await box('[data-sched-mode=interval]').getAttribute('aria-pressed') === 'true' && (await box('[data-sched-summary]').innerText()) === 'Every month on the 17th, starting Dec 17', `${T}: Repeats makes it an Exact date task from that day`);
-    await box('[data-more] summary').click(); await wait(); ok(await box('[data-field=until]').isHidden(), `${T}: Ends starts at Never`);
+    ok(await box('[data-field=until]').isHidden(), `${T}: Ends starts at Never`);
     await box('[data-task-ends=date]').click(); await box('[data-field=until]').click(); await wait(); await box('[data-cal=prev]').click(); await box('[data-date="2027-11-30"]').click(); await save();
     ok((await box('[data-field=until]').innerText()).trim() === 'Tue, Nov 30, 2027', `${T}: a last date can be picked`); await p.screenshot({ path: `${shots}/${T}-ends-360.png` });
-    await box('[data-more] summary').click(); ok((await box('[data-more-set]').innerText()).includes('Ends Nov 30, 2027'), `${T}: More options says when it ends`);
     await save(); const bill = await task('Pay the water bill'); ok(bill.until === '2027-11-30' && bill.startDate === '2026-12-17' && await days('Pay the water bill') === '3', `${T}: it saves and is on this week at once`);
     await box('[data-cal=next]').click(); ok(await box('[data-date="2027-01-17"]').evaluate(b => b.classList.contains('has-event')), `${T}: next month's date is underlined`); await box('[data-cal=prev]').click(); await box('[data-date="2026-12-18"]').click();
     await p.screenshot({ path: `${shots}/${T}-planahead-tasks-360.png` });

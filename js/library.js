@@ -344,9 +344,7 @@ function pickDoer(picker, after) {
     afterDialogClosed(() => openPersonDialog(null, () => { const p = peopleList(appData).find(x => !had.has(x.id)); if (p) set(doerValue(p.id)); }));
   } });
 }
-// The closed More options line at the bottom of Quick add (her yes 2026-12-23; Edit task and New task show everything since
-// S155, her ask 2026-12-27), and the two fields every task window has.
-const MORE_OPTIONS_HEAD = `<details class="more-options" data-more><summary><span class="field-label">More options</span><span class="more-options-set" data-more-set></span>${icon('chevronDown').replace('<svg', '<svg class="more-options-chev"')}</summary>`;
+// Notes and Who does it, in every task window. Every field shows: no More options fold (S155, S158, her asks 2026-12-27).
 function moreNotesWho(draft) {
   return `<label class="field"><span class="field-label">Notes</span><textarea class="field-input field-notes" data-field="notes" rows="2" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(draft.notes || '')}</textarea></label>
         ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', doerValue(draft.who), doerText(draft.who), 'Who does it?')}<p class="field-hint" data-who-hint>Someone else’s tasks don’t use up your weekly time.</p></div>` : ''}`;
@@ -390,11 +388,8 @@ function showStepMinutes(body, parts, note = '') {
   body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : note || (parts.length ? '(whole task)' : '');
 }
 const stepsText = parts => parts.length ? (parts.length === 1 ? '1 step' : `${parts.length} steps`) : '';
-function wireMoreOptions(body) {
-  // Folding never makes the window smaller than it was (UI rule 64); opening it brings its first field into view.
-  const more = body.querySelector('[data-more]'), panelEl = body.closest('.form-dialog-panel');
-  if (more) more.querySelector('summary').addEventListener('click', () => { const h = panelEl.offsetHeight; panelEl.style.minHeight = `min(${h}px, 100%)`; body.style.flex = '1 1 auto'; });
-  if (more) more.addEventListener('toggle', () => { if (more.stay) more.stay = false; else if (more.open) more.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+function wireTaskTips(body) {
+  const panelEl = body.closest('.form-dialog-panel');
   dismissibleTip(panelEl, body.querySelector('[data-who-hint]'), 'task-who');
   dismissibleTip(panelEl, body.querySelector('[data-tags-hint]'), 'task-tags');
   dismissibleTip(panelEl, body.querySelector('[data-steps-hint]'), 'task-steps');
@@ -431,7 +426,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <div class="field" data-once-only><span class="field-label">When</span><div class="field-row">
           <button type="button" class="field-input field-picker" data-field="due" data-value="${oneTimeDate(appData, draft) || ''}"><span class="field-picker-text"></span>${icon('week')}</button>
           <button type="button" class="iconbtn when-clear" data-due-clear title="No date" aria-label="No date">${icon('close')}</button></div></div>
-        ${quick ? `${MORE_OPTIONS_HEAD}<div class="more-options-body">` : ''}
         <div class="field" data-weekly-only data-sched="interval"><span class="field-label">Ends</span><div class="quick-choices">${[['never', 'Never'], ['date', 'On a date']].map(([k, t]) => `<button type="button" class="week-nudge" data-task-ends="${k}" aria-pressed="${(k === 'date') === !!draft.until}">${t}</button>`).join('')}</div>
           <button type="button" class="field-input field-picker" data-field="until" data-value="${draft.until || ''}"><span class="field-picker-text"></span>${icon('week')}</button></div>
         <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
@@ -439,8 +433,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         ${moreNotesWho(draft)}
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
         ${MORE_STEPS_TAGS()}
-        <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>
-        ${quick ? '</div></details>' : ''}`;
+        <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>`;
       // Which of the two switches the picked schedule has (S137): an Every day task has only the trip one (company has its own
       // rule, the Company list's Keep doing). The trip switch is on every repeating task (S146, her ask 2026-12-27) and
       // follows the schedule's default, on for Roughly without Must get done, until she sets it by hand.
@@ -513,14 +506,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (!tripsByHand) body.querySelector('[data-field=noTrips]').checked = tripsStart();
         body.querySelectorAll('[data-keep-off-row]').forEach(el => { el.hidden = !keepOffShown(el.dataset.keepOffRow); });
         body.querySelector('[data-keep-off]').hidden = !keepOffShown('noTrips') && !keepOffShown('noCompany');
-        if (quick) body.querySelector('[data-more-set]').textContent = moreSummary(weekly);
-      };
-      // What is set inside More options, said on its closed row so nothing hides there (her go 2026-12-23).
-      const moreSummary = weekly => {
-        const m = months(), leader = weekly && mode() === 'turn' && linkDraft && findTask(linkDraft.taskId);
-        return [helperName(appData, { who: pickedWho(body, draft) }), body.querySelector('[data-field=notes]').value.trim() && 'Notes', weekly && mode() === 'interval' && body.querySelector('[data-field=until]').dataset.value && `Ends ${friendlyDate(body.querySelector('[data-field=until]').dataset.value)}`,
-          weekly && m.length < 12 && (monthsText(m) || 'No months'), leader && capitalize(linkText(linkDraft, leader.name)),
-          stepsText(draft.parts), tagNames.join(', '), keepOffShown('noTrips') && keepOffOn('noTrips') !== tripsStart() && (tripsStart() ? 'Also on trips' : 'Not on trips'), keepOffOn('noCompany') && 'Not with company'].filter(Boolean).join(' · ');
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
@@ -571,7 +556,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.addEventListener('change', refresh);
       body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes],[data-field=notes]')) refresh(); });
       wireStepsTags(body, draft, tagNames, refresh)();
-      wireMoreOptions(body);
+      wireTaskTips(body);
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
       readForm = () => {
         draft.name = body.querySelector('[data-field=name]').value.trim();
@@ -606,7 +591,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             const until = body.querySelector('[data-field=until]').dataset.value; if (until) draft.until = until;
             const on = onWeekdayOf({ ...draft, onWeekday }); if (on) draft.onWeekday = on; }
         }
-        if (!m.length && weeklyGroup) { if (quick) body.querySelector('[data-more]').open = true; else body.querySelector('.month-chips').scrollIntoView({ block: 'center' }); throw Error('Pick at least one month.'); }
+        if (!m.length && weeklyGroup) { body.querySelector('.month-chips').scrollIntoView({ block: 'center' }); throw Error('Pick at least one month.'); }
         draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));
         if (draft.parts.length && draft.parts.every(p => p.minutes !== null)) draft.minutes = taskMinutes(draft);
       };
