@@ -382,36 +382,55 @@ function previewMove(line) {
     if (date !== shown && commitChange('Move task', d => reschedulePreview(d, taskId, partId || null, shown, date, today))) dayToast(name, date);
   });
 }
-// She picks what leaves today (S168); beside each picked task is the day it would go to.
+// She picks what leaves today (S168). Beside each picked task is the day it would go to; a tap on it chooses another (S169).
 function spreadOut() {
   const today = todayString(), rows = spreadChoices(appData, today), picked = new Set(); openEntry = null;
-  const fits = new Set(rows.filter(e => spreadPlan(appData, today, [e.id])[0].date).map(e => e.id));
+  let chosen = {};   // the days that stay put: { entry id: date }
+  const plan = () => new Map(spreadPlan(appData, today, [...picked], chosen).map(x => [x.id, x.date]));
+  const nameOf = id => entryName(appData, rows.find(e => e.id === id));
   const small = e => {
     const along = linkedEntries(appData.week, e.id).filter(x => !x.skipped).map(x => entryName(appData, x)), m = entryMinutes(appData, e);
-    return [!fits.has(e.id) && 'No free day in the next three', m && displaySetting('showMinutes') && minutesText(m), helperName(appData, entryTask(appData, e)), along.length && `Goes with it: ${along.join(', ')}`].filter(Boolean).join(' · ');
+    return [!spreadPlan(appData, today, [e.id])[0].date && 'No free day in the next three', m && displaySetting('showMinutes') && minutesText(m), helperName(appData, entryTask(appData, e)), along.length && `Goes with it: ${along.join(', ')}`].filter(Boolean).join(' · ');
   };
-  const dialog = openFormDialog({
+  const dayText = date => date <= addDays(today, 6) ? SHORT_DAYS[weekdayOf(date)] : parseDate(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  let dialog = null; dialog = openFormDialog({
     title: 'Which tasks should move?', label: 'Spread these out', saveLabel: 'Move these',
     build: body => {
       body.innerHTML = `<div class="choice-list spread-list" role="group" aria-label="Which tasks should move?">${rows.map(e =>
-        `<label class="choice-option${fits.has(e.id) ? '' : ' is-off'}"><input type="checkbox" class="pick-check" value="${escapeHtml(e.id)}"${fits.has(e.id) ? '' : ' disabled'}><span>${escapeHtml(entryName(appData, e))}<small>${escapeHtml(small(e))}</small></span><span class="spread-day" aria-live="polite"></span></label>`).join('')}</div>`;
+        `<label class="choice-option"><input type="checkbox" class="pick-check" value="${escapeHtml(e.id)}"><span>${escapeHtml(entryName(appData, e))}<small>${escapeHtml(small(e))}</small></span><span class="spread-spot"><button type="button" class="spread-day" data-spread-day="${escapeHtml(e.id)}" hidden></button></span></label>`).join('')}</div>`;
+      const paint = () => {
+        const days = plan();
+        body.querySelectorAll('.pick-check').forEach(i => {
+          const row = i.closest('label'), day = row.querySelector('.spread-day'), date = days.get(i.value);
+          i.checked = picked.has(i.value); row.classList.toggle('selected', i.checked); day.hidden = !i.checked;
+          day.textContent = date ? dayText(date) : 'Day?'; day.setAttribute('aria-label', `${nameOf(i.value)}: ${date ? `${longDateText(date)}, change day` : 'choose a day'}`);
+        });
+        dialog?.showError('');
+      };
       body.addEventListener('change', event => {
         const box = event.target; if (!box.matches('.pick-check')) return;
-        if (box.checked) picked.add(box.value); else picked.delete(box.value);
-        const plan = new Map(spreadPlan(appData, today, [...picked]).map(x => [x.id, x.date]));
-        body.querySelectorAll('.pick-check').forEach(i => {
-          const row = i.closest('label'), date = plan.get(i.value); row.classList.toggle('selected', i.checked);
-          row.querySelector('.spread-day').textContent = !i.checked ? '' : date ? SHORT_DAYS[weekdayOf(date)] : 'Stays';
+        if (box.checked) picked.add(box.value); else { picked.delete(box.value); delete chosen[box.value]; }
+        paint();
+      });
+      body.addEventListener('click', event => {
+        const id = event.target.closest('[data-spread-day]')?.dataset.spreadDay; if (!id) return;
+        event.preventDefault();
+        const now = plan();
+        pickDay('Move to', now.get(id), date => {
+          // The days already showing stay as they are; only later picks are placed around this one.
+          if (date !== now.get(id)) chosen = { ...Object.fromEntries([...now].filter(([, d]) => d)), [id]: date };
+          if (date === today) { picked.delete(id); delete chosen[id]; }
+          paint();
         });
-        dialog.showError('');
       });
     },
     onSave: () => {
       if (!picked.size) throw Error('Pick the tasks to move.');
-      let moved = 0;
-      if (!spreadPlan(appData, today, [...picked]).some(x => x.date)) throw Error('No free day in the next three.');
-      if (!commitChange('Spread out', d => { moved = spreadToday(d, today, [...picked]); })) return false;
-      showUndoToast(`${moved === 1 ? '1 task' : `${moved} tasks`} moved to the next few days`);
+      const days = plan(), none = [...days].find(([, date]) => !date); let moved = 0;
+      if (none) throw Error(`Choose a day for ${nameOf(none[0])}.`);
+      const name = nameOf([...picked][0]), dates = [...days.values()];
+      if (!commitChange('Spread out', d => { moved = spreadToday(d, today, [...picked], chosen); })) return false;
+      if (moved === 1) dayToast(name, dates[0]); else showUndoToast(`${moved} tasks moved${dates.every(date => date <= addDays(today, SPREAD_AHEAD)) ? ' to the next few days' : ''}`);
     }
   });
 }
