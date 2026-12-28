@@ -5,8 +5,9 @@
 
    Event shape (data.events):
    { id, kind ('busy' | 'trip' | 'company'), name, date ('YYYY-MM-DD'; first day of the first time),
+     start, end (appointments, kind 'busy' since before S175: 'HH:MM', or null for All day and for older ones saved with only a length),
      endDate (trips and company: last day of the first time), repeat ('none' | 'week' | 'month' | 'year'; O15, older
-     ones have yearly: true instead), repeatUntil (last day a repeat may start, or null), busy (busy days: minutes or 'day'),
+     ones have yearly: true instead), repeatUntil (last day a repeat may start, or null), busy (appointments: minutes, worked out from start and end, or 'day' = All day),
      done (trips and company: { 'prep:<prep id>' (first time) or
      'prep:<prep id>@<start>' (later times): day ticked }),
      extraPrep (trips: [{ id, name, minutes, daysBefore }] added for this trip only, e.g. Arrange cover),
@@ -18,10 +19,9 @@
      keep: [task ids] (company: tasks that never move off those days; an Every day task there goes by its own noCompany, read
      the list through keepSet, S176; trip: tasks that can't wait
      while she's away, offered as an Arrange cover task when she adds a trip), changedAt }
-   Busy days count as already full when tasks are spread over the week, so fewer land there (All day: none).
+   Appointments (kind 'busy') count as already full when tasks are spread over the week, so fewer land there (All day: none).
    Trip days: see keptOff in js/plan.js and everyDayFilter below; company days are lighter. Prep tasks show on their day (days before the start); one not ticked waits on Today until the start.
    The plain functions come first; the dialogs follow. */
-const BUSY_CHOICES = [[60, '1 hour'], [120, '2 hours'], [240, '4 hours'], ['day', 'All day']];
 const REPEAT_CHOICES = [['none', 'Doesn’t repeat'], ['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']];
 const REMINDER_WAIT_DAYS = 7;   // how far back something missed is still brought to today when there is no earlier week plan
 const PREP_LOOKAHEAD = 91;   // prep tasks are at most 90 days before
@@ -135,7 +135,9 @@ function prepAround(data, event, date) {
   if (!eventPrepList(data, event).some(isAfterJob)) return out;
   return [...startsBetween(event, addDays(date, -spanDays(event) - AFTER_MAX - REMINDER_WAIT_DAYS), addDays(date, -1)).flatMap(s => prepItems(data, event, s).filter(x => isAfterJob(x.prep))), ...out];
 }
-function eventsOn(data, date) { return (data.events || []).filter(e => occursOn(e, date)); }
+// S175: a day's plans in order: trips, company and All day first, then appointments by their start time.
+function eventStart(event) { return event.kind === 'busy' && event.start || ''; }
+function eventsOn(data, date) { return (data.events || []).filter(e => occursOn(e, date)).sort((a, b) => eventStart(a).localeCompare(eventStart(b))); }
 function busyMinutes(event) { return event.busy === 'day' ? Infinity : Number(event.busy) || 0; }
 // Minutes a day is already taken: busy events (All day = Infinity), a trip (Infinity), company, and prep tasks due that day.
 // Her answer 2026-12-21: every day of a visit counts as COMPANY_LOAD (2 hours) taken, and company prep tasks due that day
@@ -200,7 +202,7 @@ function nextOccurrence(event, from) {
 }
 function upcomingEvents(data, from, limit = 12) {
   return (data.events || []).map(e => ({ event: e, date: nextOccurrence(e, from) })).filter(x => x.date)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.event.name.localeCompare(b.event.name)).slice(0, limit);
+    .sort((a, b) => a.date.localeCompare(b.date) || eventStart(a.event).localeCompare(eventStart(b.event)) || a.event.name.localeCompare(b.event.name)).slice(0, limit);
 }
 /* What a day card shows from the calendar: prep tasks (tick rows) and busy days, trips and company (plain lines).
    On Today, prep tasks not ticked wait until the start (nothing is counted); After returning ones wait a week. */
@@ -217,16 +219,25 @@ function calendarItemsFor(data, date, today) {
       }
     }
   }
-  return out.sort((a, b) => (a.busy ? 0 : 1) - (b.busy ? 0 : 1) || a.date.localeCompare(b.date));
+  return out.sort((a, b) => (a.busy ? 0 : 1) - (b.busy ? 0 : 1) || a.date.localeCompare(b.date) || (a.busy && b.busy ? eventStart(a.event).localeCompare(eventStart(b.event)) : 0));
 }
 function hoursText(minutes) {
   const h = Math.floor(minutes / 60), m = minutes % 60;
   if (!h) return `${m} min`;
   return m ? `${h} h ${m} min` : h === 1 ? '1 hour' : `${h} hours`;
 }
+function clockMinutes(time) { const [h, m] = time.split(':').map(Number); return h * 60 + m; }
+function clockTime(minutes) { return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`; }
+// '2–3:30 PM', '11 AM–1 PM': short, so it fits beside a name on Today.
+function timesText(start, end) {
+  const part = t => { const n = clockMinutes(t), h = Math.floor(n / 60) % 12 || 12, m = n % 60; return m ? `${h}:${String(m).padStart(2, '0')}` : String(h); };
+  const half = t => clockMinutes(t) < 720 ? 'AM' : 'PM';
+  return `${part(start)}${half(start) === half(end) ? '' : ` ${half(start)}`}–${part(end)} ${half(end)}`;
+}
 function busyText(event) {
   if (event.kind === 'trip') return 'Away';
   if (event.kind === 'company') return 'Company';
+  if (event.start && event.end) return timesText(event.start, event.end);
   return event.busy === 'day' ? 'All day' : `About ${hoursText(Number(event.busy) || 0)}`;
 }
 function repeatText(event) {
@@ -236,9 +247,9 @@ function repeatText(event) {
 function eventTag(event) {
   const again = repeatText(event) ? ` · ${repeatText(event)}` : '';
   if (isRange(event)) { const n = rangeDays(event); return `${event.kind === 'trip' ? 'Trip' : 'Company'} · ${n === 1 ? '1 day' : `${n} days`}${again}`; }
-  return `Busy · ${busyText(event).toLowerCase()}${again}`;
+  return `Appointment · ${busyText(event)}${again}`;
 }
-const KIND_LABEL = { busy: 'Busy', trip: 'Trip', company: 'Company' };
+const KIND_LABEL = { busy: 'Appointment', trip: 'Trip', company: 'Company' };
 // Every day tasks shown on a day: on a trip day like any other (S144, her ask 2026-12-27) unless the task has 'Don’t
 // schedule during trips'; the same with company and 'Don’t schedule during company' (S176, her ask 2026-12-28).
 function everyDayFilter(data, date) {
@@ -378,16 +389,16 @@ function openPlanAhead(start = todayString()) {
   // Tasks with a date (one-time or Exact date, so reminders too) sit between the calendar's plans; a tap opens the task.
   const taskRow = (t, date, showDate) => `<button type="button" class="cal-event" data-plan-task="${t.id}">
       ${showDate ? `<span class="cal-event-date">${escapeHtml(eventDateText(date))}</span>` : ''}<span class="cal-event-name">${escapeHtml(t.name)}</span><span class="cal-event-tag">${escapeHtml(['Task', isRepeating(t) ? rhythmText(t).replace(/^E/, 'e') : '', helperName(appData, t)].filter(Boolean).join(' · '))}</span></button>`;
-  const upcoming = today => [...upcomingEvents(appData, today).map(x => ({ date: x.date, name: x.event.name, html: () => row(x.event, x.date, true) })),
-    ...appData.tasks.map(t => ({ t, date: taskDatesBetween(appData, t, today, addDays(today, 800))[0] })).filter(x => x.date).map(({ t, date }) => ({ date, name: t.name, html: () => taskRow(t, date, true) }))]
-    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name)).slice(0, COMING_ROWS);
+  const upcoming = today => [...upcomingEvents(appData, today).map(x => ({ date: x.date, at: eventStart(x.event), name: x.event.name, html: () => row(x.event, x.date, true) })),
+    ...appData.tasks.map(t => ({ t, date: taskDatesBetween(appData, t, today, addDays(today, 800))[0] })).filter(x => x.date).map(({ t, date }) => ({ date, at: '~', name: t.name, html: () => taskRow(t, date, true) }))]
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0) || a.name.localeCompare(b.name)).slice(0, COMING_ROWS);
   const draw = () => {
     const today = todayString(), on = eventsOn(appData, state.selected), tasks = tasksOn(state.selected), coming = upcoming(today);
     drawMonth(body.querySelector('[data-month]'), state);
     body.querySelector('[data-day-plans]').innerHTML = `<p class="days-group-label">${escapeHtml(state.selected === today ? 'Today' : eventDateText(state.selected))}</p>
       ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasks.map(t => taskRow(t, state.selected, false)).join('') || '<p class="cal-none">Nothing on this day.</p>'}
       <button type="button" class="add-part" data-action="add-dated-task">${icon('plus')}<span>Add a task</span></button>
-      <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add a busy day, trip or company</span></button>`;
+      <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add an appointment, trip or company</span></button>`;
     body.querySelector('[data-coming]').innerHTML = coming.length ? `<p class="days-group-label">Coming up</p>${coming.map(x => x.html()).join('')}` : '';
   };
   const dialog = openFormDialog({
@@ -412,15 +423,15 @@ function openPlanAhead(start = todayString()) {
   return dialog;
 }
 
-const KIND_CHOICES = [['busy', 'Busy day'], ['trip', 'Trip'], ['company', 'Company']];
+const KIND_CHOICES = [['busy', 'Appointment'], ['trip', 'Trip'], ['company', 'Company']];
 // Her wording 2026-12-19 10:20-10:22; each one is a closable tip.
 const KIND_HINTS = {
-  busy: 'Fewer tasks will be planned on your busy day.',
+  busy: 'Fewer tasks will be planned that day, based on how long it takes.',
   trip: 'Most Roughly tasks stay off your plan while you’re away. Each task has a switch for this in Edit task. Your packing list and prep jobs are under the suitcase.',
   company: 'Fewer tasks will be planned while company’s here. Daily tasks stay on unless you switch them off. Schedule your company prep tasks below.'
 };
-const KIND_PLACEHOLDER = { busy: 'What’s on, like Piano lessons', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };
-const KIND_TITLE = { busy: 'Edit busy day', trip: 'Edit trip', company: 'Edit company visit' };
+const KIND_PLACEHOLDER = { busy: 'What’s on, like Dentist', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };
+const KIND_TITLE = { busy: 'Edit appointment', trip: 'Edit trip', company: 'Edit company visit' };
 const KEEP_TITLE = { trip: 'Can’t wait while you’re away', company: 'Keep doing while company’s here' };
 const KEEP_HINT = { trip: 'When you add a trip, you’ll be asked whether to add a task to arrange cover for these.', company: 'Daily tasks stay on unless you switch them off. Switch on any other task that should never move off those days.' };
 const KEEP_SHORTLIST = 5;
@@ -446,16 +457,18 @@ function keepCandidates(data, keep, kind) {
 }
 const keepSwitch = (t, keep) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-keep="${t.id}"${keep.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}${t.kind === 'always' ? ' <small class="keep-note">Every day</small>' : ''}</span></label>`;
 
-/* New or edit: name, kind (one tap), date or dates, Repeat, then how busy (busy days) or the prep list and
+/* New or edit: name, kind (one tap), date or dates, Repeat, then the times (appointments, S175) or the prep list and
    the Keep doing list (trips and company). The two lists are the same for every trip (or every visit); changes
    to them are saved with the event, in one Undo step. */
 // prefill (O19 Copy to a new trip): { name, days } for a new one. after gets the saved id.
 function openEventDialog(event, date, after = null, kind = 'busy', prefill = null) {
   const draft = event ? { ...event, endDate: event.endDate || event.date, repeat: repeatOf(event), repeatUntil: event.repeatUntil || null, extraPrep: (event.extraPrep || []).map(p => ({ ...p })) }
-    : { kind, name: prefill?.name || '', date, endDate: prefill?.days > 1 ? addDays(date, prefill.days - 1) : date, repeat: 'none', repeatUntil: null, busy: 120, guests: null, extraPrep: [] };
+    : { kind, name: prefill?.name || '', date, endDate: prefill?.days > 1 ? addDays(date, prefill.days - 1) : date, repeat: 'none', repeatUntil: null, guests: null, extraPrep: [] };
   draft.guestsRaw = Number.isInteger(draft.guests) && draft.guests > 0 ? String(draft.guests) : '';
-  if (draft.kind !== 'busy') draft.busy = 120;
-  draft.busyUnit = draft.busy !== 'day' && draft.busy % 60 ? 'minutes' : 'hours';
+  /* S175 (her idea 2026-12-28): appointments took over from busy days. The time a day loses is worked out from start and end.
+     An older busy day has a length and no times; it keeps that length until she picks times or All day. */
+  draft.start = draft.start || ''; draft.end = draft.end || ''; draft.allDay = event?.kind === 'busy' && event.busy === 'day';
+  const oldLength = event?.kind === 'busy' && !event.start && event.busy !== 'day' ? Number(event.busy) || 0 : 0;
   draft.ends = draft.repeatUntil ? 'date' : 'never';
   // Trip details (her design 2026-12-21): date = the time of the trip opened (a repeating trip has a list for each).
   const packStart = event?.kind === 'trip' ? (date && occurrenceOn(event, date) === date ? date : typeof tripStartFor === 'function' ? tripStartFor(event, todayString()) : event.date) : null;
@@ -464,15 +477,17 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
   const listDraft = kind => lists[kind] || (lists[kind] = (l => ({ prep: l.prep.map(p => ({ ...p })), ...keepDraft(kind), changed: false }))(prepListFor(appData, kind)));
   const dateButton = (field, value, label, text = eventDateText(value)) => `<button type="button" class="field-input field-picker" data-field="${field}" aria-label="${label}: ${escapeHtml(text)}"><span class="field-picker-text">${escapeHtml(text)}</span>${icon('week')}</button>`;
   let body;
-  const busyBox = () => draft.busy === 'day' ? '' : String(draft.busyUnit === 'hours' ? +(draft.busy / 60).toFixed(2) : draft.busy);
-  const readBusy = () => {
-    const box = draft.kind === 'busy' && body.querySelector('[data-field=busy-other]'); if (!box) return;
-    const raw = box.value.trim(), v = Number(raw);
-    if (raw !== '' && v > 0) { draft.busy = Math.round(draft.busyUnit === 'hours' ? v * 60 : v); draft.busyRaw = raw; }
-    else if (draft.busy !== 'day') draft.busyRaw = raw;
+  const length = () => draft.start && draft.end ? clockMinutes(draft.end) - clockMinutes(draft.start) : 0;
+  const timeHint = () => draft.allDay ? 'Tasks that can move go to other days.' : length() > 0 ? `Takes ${hoursText(length())}.` : draft.start && draft.end ? 'The end has to be after the start.' : oldLength ? `Takes about ${hoursText(oldLength)}. Pick the times to show when it is.` : 'Pick when it starts and ends.';
+  // Moving the start keeps the length (an hour the first time), so she only changes the end when it differs.
+  const setTime = (field, value) => {
+    const long = length() > 0 ? length() : 0, first = !draft.end;
+    draft[field] = value;
+    if (field === 'start' && value && (long || first)) draft.end = clockTime(Math.min(1439, clockMinutes(value) + (long || oldLength || 60)));
+    const box = body.querySelector('[data-field=end]'); if (field === 'start' && box) box.value = draft.end;
+    body.querySelector('[data-time-hint]').textContent = timeHint();
   };
-  const syncBusy = () => body.querySelectorAll('[data-busy]').forEach(b => b.setAttribute('aria-pressed', String(String(draft.busy) === b.dataset.busy)));
-  const keepName = () => { const n = body.querySelector('[data-field=name]'); if (n) draft.name = n.value; const g = body.querySelector('[data-field=guests]'); if (g) draft.guestsRaw = g.value.trim(); readBusy(); };
+  const keepName = () => { const n = body.querySelector('[data-field=name]'); if (n) draft.name = n.value; const g = body.querySelector('[data-field=guests]'); if (g) draft.guestsRaw = g.value.trim(); };
   const dialog = openFormDialog({
     title: event ? KIND_TITLE[event.kind] : 'Add to the calendar', deleteLabel: 'Delete',
     build: b => {
@@ -493,13 +508,14 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
             return `<p class="field-hint">${escapeHtml(off ? 'Happens once.' : repeatLine())}</p>
             <div class="cal-ends${off ? ' off' : ''}"><span class="field-word">Ends</span><div class="quick-choices"><button type="button" class="week-nudge" data-ends="never" aria-pressed="${!off && draft.ends === 'never'}"${dis}>Never</button><button type="button" class="week-nudge" data-ends="date" aria-pressed="${!off && draft.ends === 'date'}"${dis}>On a date</button></div></div>
             ${!off && draft.ends === 'date' ? dateButton('repeatUntil', draft.repeatUntil || draft.date, 'Last time') : ''}`; })()}</div>`;
-        if (draft.kind !== 'busy') html += repeatHtml;
-        if (draft.kind === 'trip' && draft.pack && typeof tripFiltersHtml === 'function') html += tripFiltersHtml(draft, event);
         if (draft.kind === 'busy') {
-          html += `<div class="field">${sectionHead('How busy')}<div class="busy-grid">${BUSY_CHOICES.map(([v, t]) => `<button type="button" class="busy-option" data-busy="${v}" aria-pressed="${String(draft.busy) === String(v)}">${t}</button>`).join('')}</div>
-            <div class="busy-other"><span class="field-word">Other</span><input type="number" class="field-input field-number" data-field="busy-other" inputmode="decimal" min="0" step="any" aria-label="Other amount" value="${draft.busyRaw !== undefined && draft.busy !== 'day' ? escapeHtml(draft.busyRaw) : busyBox()}">
-            <div class="segmented" role="group" aria-label="Unit">${[['hours', 'Hours'], ['minutes', 'Minutes']].map(([u, t]) => `<button type="button" data-busy-unit="${u}" aria-pressed="${draft.busyUnit === u}">${t}</button>`).join('')}</div></div></div>` + repeatHtml;
-        } else if (range) {
+          const box = (field, label) => `<label class="time-box"><span class="field-word">${label}</span><input type="time" class="field-input" data-field="${field}" value="${draft[field]}"${draft.allDay ? ' disabled' : ''}></label>`;
+          html += `<div class="field">${sectionHead('Time')}<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="allDay"${draft.allDay ? ' checked' : ''}><span>All day</span></label>
+            <div class="time-boxes${draft.allDay ? ' off' : ''}">${box('start', 'Starts')}${box('end', 'Ends')}</div><p class="field-hint" data-time-hint>${escapeHtml(timeHint())}</p></div>`;
+        }
+        html += repeatHtml;
+        if (draft.kind === 'trip' && draft.pack && typeof tripFiltersHtml === 'function') html += tripFiltersHtml(draft, event);
+        if (range) {
           // O20: how many guests, so Meal Rotation can offer to scale dinner (optional).
           if (draft.kind === 'company') html += `<div class="field">${sectionHead('How many guests')}<div class="prep-numbers"><input type="number" class="field-input field-number" data-field="guests" inputmode="numeric" min="1" max="50" aria-label="How many guests" placeholder="–" value="${escapeHtml(draft.guestsRaw)}"><span class="field-word">guests (optional)</span></div></div>`;
           const l = listDraft(draft.kind); syncKeep(l, draft.kind);
@@ -525,15 +541,13 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
       b.addEventListener('click', e => {
         const t = e.target;
         if (draft.kind === 'trip' && draft.pack && typeof tripFilterClick === 'function' && t.closest('[data-pack-filter]')) { keepName(); tripFilterClick(t, draft, draw); return; }
-        const kind = t.closest('[data-kind]'), rep = t.closest('[data-repeat]'), ends = t.closest('[data-ends]'), busy = t.closest('[data-busy]'), unit = t.closest('[data-busy-unit]');
+        const kind = t.closest('[data-kind]'), rep = t.closest('[data-repeat]'), ends = t.closest('[data-ends]');
         const dateField = t.closest('[data-field=date],[data-field=dates],[data-field=repeatUntil]'), prepLine = t.closest('[data-prep-index],[data-extra-index]'), action = t.closest('[data-action]')?.dataset.action;
-        if (!(kind || rep || ends || busy || unit || dateField || prepLine || action)) return;
+        if (!(kind || rep || ends || dateField || prepLine || action)) return;
         keepName();
         if (kind) { draft.kind = kind.dataset.kind; if (draft.endDate < draft.date) draft.endDate = draft.date; draw(); }
         else if (rep) { draft.repeat = rep.dataset.repeat; draw(); }
         else if (ends) { draft.ends = ends.dataset.ends; if (draft.ends === 'date' && !draft.repeatUntil) draft.repeatUntil = draft.repeat === 'week' ? addDays(draft.date, 7 * 12) : addDays(draft.date, 365); draw(); }
-        else if (busy) { draft.busy = busy.dataset.busy === 'day' ? 'day' : Number(busy.dataset.busy); if (draft.busy !== 'day') draft.busyUnit = 'hours'; delete draft.busyRaw; draw(); }
-        else if (unit) { draft.busyUnit = unit.dataset.busyUnit; if (draft.busy === 'day') draft.busy = draft.busyUnit === 'hours' ? 120 : 30; delete draft.busyRaw; draw(); }
         else if (dateField?.dataset.field === 'dates') {
           openDatesPicker(draft.date, draft.endDate, (from, to) => {
             draft.date = from; draft.endDate = to;
@@ -563,29 +577,29 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         }
       });
       b.addEventListener('change', e => {
+        if (e.target.matches('[data-field=allDay]')) { keepName(); draft.allDay = e.target.checked; draw(); body.querySelector('[data-field=allDay]').focus({ preventScroll: true }); return; }
         const k = e.target.closest('[data-keep]'); if (!k) return;
         const l = listDraft(draft.kind); k.checked ? l.keep.add(k.dataset.keep) : l.keep.delete(k.dataset.keep); l.changed = true;
       });
       b.addEventListener('held', () => { keepName(); draw(); });   // a task edited by a hold (js/hold.js)
-      b.addEventListener('input', e => { if (e.target.matches('[data-field=busy-other]')) { readBusy(); syncBusy(); } });
+      b.addEventListener('input', e => { if (e.target.matches('[data-field=start],[data-field=end]')) setTime(e.target.dataset.field, e.target.value); });
       draw();
     },
     onSave: () => {
       keepName();
       const name = draft.name.trim(), today = todayString(), range = isRange(draft), repeat = draft.repeat;
-      if (!name) throw Error({ busy: 'Give it a name, like Piano lessons.', trip: 'Give the trip a name, like Lake Tahoe.', company: 'Say who’s coming, like Grandma.' }[draft.kind]);
+      if (!name) throw Error({ busy: 'Give it a name, like Dentist.', trip: 'Give the trip a name, like Lake Tahoe.', company: 'Say who’s coming, like Grandma.' }[draft.kind]);
       if (!event && repeat === 'none' && (range ? draft.endDate : draft.date) < today) throw Error('Pick a day from today on.');
-      if (draft.kind === 'busy' && draft.busy !== 'day') {
-        const raw = body.querySelector('[data-field=busy-other]').value.trim();
-        if (raw === '' || !(Number(raw) > 0) || !(draft.busy >= 5 && draft.busy <= 960)) throw Error('Pick how busy, or type an amount from 5 minutes to 16 hours.');
-      }
+      const appt = draft.kind === 'busy', timed = appt && !draft.allDay && !(oldLength && !draft.start && !draft.end);
+      if (timed && !(draft.start && draft.end)) throw Error('Pick when it starts and ends, or turn on All day.');
+      if (timed && length() <= 0) throw Error('The end has to be after the start.');
       const guests = draft.kind === 'company' && draft.guestsRaw !== '' ? Number(draft.guestsRaw) : null;
       if (guests !== null && !(Number.isInteger(guests) && guests >= 1 && guests <= 50)) throw Error('Guests goes from 1 to 50, or leave it empty.');
       if (range && repeat === 'week' && rangeDays(draft) > 7) throw Error('A trip that repeats every week can be up to 7 days long.');
       if (range && repeat === 'month' && rangeDays(draft) > 28) throw Error('One that repeats every month can be up to 28 days long.');
       const until = repeat !== 'none' && draft.ends === 'date' ? draft.repeatUntil : null;
       if (until && until < draft.date) throw Error('The last time can’t be before the first.');
-      const fields = { kind: draft.kind, name, date: draft.date, repeat, repeatUntil: until, endDate: range ? draft.endDate : null, busy: draft.kind === 'busy' ? draft.busy : null, guests };
+      const fields = { kind: draft.kind, name, date: draft.date, repeat, repeatUntil: until, endDate: range ? draft.endDate : null, start: timed ? draft.start : null, end: timed ? draft.end : null, busy: !appt ? null : draft.allDay ? 'day' : timed ? length() : oldLength, guests };
       let moved = 0, savedId = event?.id, packed = null;
       const ok = commitChange(event ? 'Edit plan' : 'Add plan', d => {
         if (!Array.isArray(d.events)) d.events = [];

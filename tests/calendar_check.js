@@ -105,7 +105,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     });
     ok(r.weekly === 'true,true,false,true,false,false', `a weekly busy day repeats on its weekday until its end date (${r.weekly})`);
     ok(r.weeklyNext === '2026-12-24,', `next time of a weekly one, none after it ends (${r.weeklyNext})`);
-    ok(r.weeklyBusy === 60 && r.tag === 'Busy · about 1 hour · every Thursday', `a weekly busy day takes its time each week (${r.weeklyBusy}, ${r.tag})`);
+    ok(r.weeklyBusy === 60 && r.tag === 'Appointment · About 1 hour · every Thursday', `a weekly busy day takes its time each week (${r.weeklyBusy}, ${r.tag})`);
     ok(r.monthly === 'true,true,true,false', `a monthly one on the 31st falls on the last day of shorter months (${r.monthly})`);
     ok(r.yearlyTrip === 'true,true,false,false', `a yearly trip repeats its whole range (${r.yearlyTrip})`);
     ok(r.yearlyPrep === '2027-07-09:false' && r.yearlyKey === Array(4).fill('2027-07-10:false').join(), `each year's trip gets its own prep ticks (${r.yearlyPrep}, ${r.yearlyKey})`);
@@ -153,7 +153,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a name is needed`);
     await top().locator('[data-field=name]').fill(LONG);
-    await top().locator('[data-busy="60"]').click();
+    await top().locator('[data-field=start]').fill('14:00');
     ok((await top().locator('.field-hint', { hasText: 'Happens once.' }).count()) === 1 && await top().locator('[data-ends][disabled]').count() === 2 && await top().locator('[data-ends][aria-pressed=true]').count() === 0, `${T}: Ends shows muted and off when it doesn't repeat`);
     const h0 = await top().locator('.form-dialog-body').evaluate(b => b.scrollHeight);
     await top().locator('[data-repeat=year]').click();
@@ -170,15 +170,9 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const before = await p.evaluate(() => appData.week.entries.filter(e => e.day === 2 && !e.done).length);
     await top().locator('[data-action=add-event]').click();
     await top().locator('[data-kind=busy]').click();
-    ok(await top().locator('[data-busy]').count() === 4 && await top().locator('[data-repeat]').count() === 4 && await top().locator('[data-busy="120"]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-field=busy-other]').inputValue() === '2', `${T}: Busy day offers how busy (2 hours to start, Other shows 2) and Repeat`);
-    ok(await top().locator('.tip-x').count() === 1 && (await top().locator('[data-kind-tip]').textContent()).startsWith('Fewer tasks will be planned on your busy day'), `${T}: the busy-day tip uses her wording and can be closed`);
-    await top().locator('[data-field=busy-other]').fill('90'); await top().locator('[data-busy-unit=minutes]').click();
-    ok(await top().locator('[data-busy][aria-pressed=true]').count() === 0 || true, `${T}: typing an amount`);
-    await top().locator('[data-field=busy-other]').fill('60');
-    ok(await top().locator('[data-busy="60"]').getAttribute('aria-pressed') === 'true', `${T}: typing 60 minutes lights up 1 hour`);
-    await top().locator('[data-field=busy-other]').fill('1.5'); await top().locator('[data-busy-unit=hours]').click();
-    ok(await top().locator('[data-busy][aria-pressed=true]').count() === 0, `${T}: 1.5 hours is an Other amount, no quick button lit`);
-    await top().locator('[data-field=name]').fill('Doctor appointment'); await top().locator('[data-busy=day]').click();
+    ok(await top().locator('[data-field=start]').count() === 1 && await top().locator('[data-repeat]').count() === 4 && !await top().locator('[data-field=allDay]').isChecked(), `${T}: Appointment offers start, end, All day and Repeat`);
+    ok(await top().locator('.tip-x').count() === 1 && (await top().locator('[data-kind-tip]').textContent()).startsWith('Fewer tasks will be planned that day'), `${T}: the appointment tip can be closed`);
+    await top().locator('[data-field=name]').fill('Doctor appointment'); await top().locator('[data-field=allDay]').click();
     await p.screenshot({ path: `${shots}/${T}-o11-busy-editor-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150);
     const after = await p.evaluate(() => appData.week.entries.filter(e => e.day === 2 && !e.done && !e.skipped).length);
@@ -188,7 +182,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await p.locator('.form-dialog').count() === 0, `${T}: Back closes Plan ahead`);
     // This Week lines
     const card = n => p.locator(`.day-card[data-day="${n}"]`);
-    ok((await card(2).locator('.plan-event .plan-task-group').textContent()) === 'Busy · All day' && (await card(4).locator('.plan-event .plan-task-title').textContent()) === LONG, `${T}: This Week shows both on their cards`);
+    ok((await card(2).locator('.plan-event .plan-task-group').textContent()) === 'Appointment · All day' && (await card(4).locator('.plan-event .plan-task-title').textContent()) === LONG, `${T}: This Week shows both on their cards`);
     await p.screenshot({ path: `${shots}/${T}-o11-week-360.png`, fullPage: true });
     // Undo takes the busy day and the moves back together
     await p.click('#undo'); await p.waitForTimeout(80);
@@ -202,12 +196,12 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     // Edit and delete from This Week
     await p.click('#bottomNav [data-view=week]');
     await card(2).locator('[data-action=edit-event]', { hasText: 'Doctor' }).click();
-    ok(await top().getAttribute('aria-label') === 'Edit busy day' && await top().locator('[data-busy=day]').getAttribute('aria-pressed') === 'true', `${T}: tapping it on This Week opens it`);
+    ok(await top().getAttribute('aria-label') === 'Edit appointment' && await top().locator('[data-field=allDay]').isChecked(), `${T}: tapping it on This Week opens it`);
     await top().locator('[data-kind=company]').click();
     ok((await top().locator('.form-dialog-title').textContent()) === 'Edit company visit', `${T}: the title follows the kind picked`);
     await top().locator('[data-kind=busy]').click();
-    await top().locator('[data-busy="60"]').click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
-    ok(await p.evaluate(() => appData.events.find(e => e.kind === 'busy').busy) === 60, `${T}: how busy can be changed`);
+    await top().locator('[data-field=allDay]').click(); await top().locator('[data-field=start]').fill('10:00'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(await p.evaluate(() => appData.events.find(e => e.kind === 'busy').busy) === 60, `${T}: All day can become an hour`);
     await card(2).locator('[data-action=edit-event]', { hasText: 'Doctor' }).click(); await top().locator('[aria-label=Delete]').click(); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.events.some(e => e.name === 'Doctor appointment')) === false && (await p.textContent('.undo-toast')).includes('deleted'), `${T}: Delete removes it, with Undo`);
     // Cancel changes nothing
