@@ -504,7 +504,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         let html = `<input type="text" class="field-input" data-field="name" aria-label="Name" placeholder="${KIND_PLACEHOLDER[draft.kind]}" value="${escapeHtml(name)}">
           <div class="field">${sectionHead('Kind')}<div class="radio-picks stacked" role="group" aria-label="Kind">${KIND_CHOICES.map(([k, t]) => `<button type="button" class="radio-pick" data-kind="${k}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
             <p class="field-hint" data-kind-tip>${KIND_HINTS[draft.kind]}</p></div>`;
-        // The date and an appointment's times are one section, When (S181, her note 2026-12-28).
+        // The date and an appointment's times are one section, When (S183, her note 2026-12-28).
         html += `<div class="field">${sectionHead('When')}${range ? dateButton('dates', draft.date, 'Dates', datesText(draft.date, draft.endDate)) : dateButton('date', draft.date, 'Date')}`;
         const repeatHtml = `<div class="field">${sectionHead('Repeat')}<div class="radio-picks two-up" role="group" aria-label="Repeat">${REPEAT_CHOICES.map(([k, t]) => `<button type="button" class="radio-pick" data-repeat="${k}" aria-pressed="${draft.repeat === k}">${t}</button>`).join('')}</div>
           ${(() => { // Ends always shows, muted and off when it doesn't repeat, so nothing jumps (her note 2026-12-19)
