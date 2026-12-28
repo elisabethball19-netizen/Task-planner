@@ -88,6 +88,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       }
       // Moved to a day in next week first, then left out there; and one left out isn't offered as moved or shown on the calendar.
       const d = fresh(kinds.pinned); reschedulePreview(d, 'x', null, '2026-12-23', '2026-12-25', T0); skipPreview(d, 'x', null, '2026-12-25', T0); const w = lines(previewNextWeek(d, T0)); if (w.some(l => l.startsWith('x'))) out.push('moved then left out ' + w); if (laterDate(d, d.tasks[0])) out.push('still says moved');
+      // A task still moves when one linked to it was deleted after the week was planned.
+      const gone1 = fresh(kinds.pinned), lead = newEntry({ taskId: 'x', day: 2 }); gone1.week.entries = [lead, newEntry({ taskId: 'deleted', day: 2, linkedTo: lead.id })];
+      try { rescheduleEntry(gone1, lead.id, '2026-12-18', T0); if (gone1.week.entries[0].day !== daysBetween(gone1.week.weekStart, '2026-12-18')) out.push('deleted link: did not move'); } catch (e) { out.push('deleted link: ' + e.message); }
       // One she put there with Schedule on Tasks (S179): only that line goes, and scheduling it there again brings it back.
       const put = (d, on) => { const turns = comingTurns(d, d.tasks[0], T0); if (turns.some(t => t.date === on)) return; turns.length ? moveTurn(d, 'x', turns.at(-1), on, T0) : scheduleTurn(d, 'x', on, T0); };
       const rest = (d, on) => { const w = previewNextWeek(d, T0), e = w.entries.find(x => x.taskId === 'x' && !x.skipped && addDays(M, x.day) === on), gone = e ? [e, ...linkedEntries(w, e.id)].map(x => `${x.taskId}@${x.day}`) : []; return lines(w).filter(l => !gone.includes(l)); };

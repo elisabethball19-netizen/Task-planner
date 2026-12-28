@@ -667,7 +667,7 @@ function rescheduleEntry(data, id, date, today) {
   const week = data.week, entry = week.entries.find(e => e.id === id), task = data.tasks.find(t => t.id === entry.taskId), was = entry.moveTo || addDays(week.weekStart, entry.day);
   if (date === was) return;
   if (!isRepeating(task)) { if (!entry.moveTo && date <= addDays(week.weekStart, 6)) moveEntry(data, id, daysBetween(week.weekStart, date), today); else setOneTimeDate(data, task, date, today); return; }
-  const shift = daysBetween(was, date), group = [entry, ...linkedEntries(week, id).filter(e => !e.skipped)];
+  const shift = daysBetween(was, date), group = [entry, ...linkedEntries(week, id).filter(e => !e.skipped && entryTask(data, e))];   // not the line of a task she deleted since
   for (const e of group) {
     const from = e.moveTo || addDays(week.weekStart, e.day), moved = addDays(from, shift), to = moved < today ? today : moved, day = daysBetween(week.weekStart, to), t = data.tasks.find(x => x.id === e.taskId);
     if (!e.moveTo) keepTurn(week, e);
