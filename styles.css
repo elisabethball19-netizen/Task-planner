@@ -368,7 +368,7 @@ input.preference-switch:checked::after{left:17px}
 .day-time-name input[type=radio]{width:18px;height:18px;min-width:18px;margin:0;flex:0 0 18px;accent-color:#327453}
 #dayTimesSlot .switch-option+p.week-start-note,#dayTimesSlot .week-start-note{margin:8px 0 2px}
 .day-time-row{display:grid;grid-template-columns:calc(24px + 100px * var(--text-factor,1)) minmax(0,1fr);gap:4px;align-items:center;padding:3px 0;border-bottom:1px solid #e1e1e1}
-.day-time-name .task-day-pill{font-size:calc(14px * var(--text-factor,1));font-weight:600}
+.day-time-name strong{font-size:calc(14px * var(--text-factor,1));font-weight:600}   /* plain, like Meal Rotation's Weekly schedule: no weekday colors in Settings (her ask 2026-12-27) */
 .day-time-row .field-picker{background:#fff;padding:7px 8px;font-size:calc(14px * var(--text-factor,1))}
 .day-time-total{margin:8px 0 4px;font-size:calc(14px * var(--text-factor,1));font-weight:600}
 .day-time-need{margin:0 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4}
@@ -488,6 +488,8 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .restock-item.done .restock-name,.tdl-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
 .tdl-item .days-task-min{margin-left:auto;padding-top:0;align-self:center}
 .tdl-card>.add-part{margin:2px 0 0}
+.row-dragging{opacity:.35}   /* hold and drag, the look of Meal Rotation's Shopping List (S150) */
+.row-drag-ghost{z-index:12000;box-sizing:border-box;margin:0;padding-left:6px;padding-right:6px;border:0;border-radius:8px;outline:1px solid #9bacc5;background:#eef3ef;box-shadow:0 3px 12px #0003;pointer-events:none}
 .tdl-pick-top{position:sticky;top:-3px;z-index:1;margin-top:-3px;padding-top:3px;background:#fff}   /* the box stays in sight while the tasks scroll (S145); it covers the window's 3px top padding, so no row shows above it (S148) */
 .form-dialog-panel:has(>.form-dialog-body>.tdl-pick-top){height:calc(100dvh - 36px)}   /* keeps its height while typing narrows the tasks */
 .form-dialog-body:has(>.tdl-pick-top){flex:1 1 auto}

@@ -45,7 +45,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const count = () => p.evaluate(() => ({ g: appData.groups.length, t: appData.tasks.length }));
     // The app's own choice list replaces the phone's pop-up lists: open it, tap a row, check.
     const top = () => p.locator('.form-dialog').last();
-    const pick = async (field, label) => { await p.click(`.form-dialog [data-field=${field}]`); await top().locator(`.choice-option:has(span:text-is("${label}"))`).click(); await top().locator('[aria-label=Save]').click(); };
+    const pick = async (field, label) => { await p.click(`.form-dialog [data-field=${field}]`); await top().locator(`.choice-option:has(span:text-is("${label}"))`).click(); await p.waitForTimeout(120); };
     // First run
     ok(await p.isVisible('.welcome-card'), `${T}: Today shows the first-run card`);
     await p.click('[data-action=start-empty]');

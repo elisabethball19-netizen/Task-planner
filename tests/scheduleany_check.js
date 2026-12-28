@@ -96,13 +96,13 @@ const LONG = 'Call the piano tuner about the old upright in the homeschool room 
     // Reschedule a repeating task from This Week to next week and to a far date
     await p.click('#bottomNav [data-view=week]'); const e = await p.evaluate(() => { const x = appData.week.entries.find(y => !y.done && !y.skipped && isRepeating(entryTask(appData, y)) && !y.partId); return x && { name: entryName(appData, x), id: x.id }; });
     const line = p.locator('.day-cards .plan-task', { has: p.locator(`.plan-task-title:text-is("${e.name}")`) }).first();
-    await line.locator('.plan-task-toggle').click(); await line.locator('[data-action=move]').click(); await wait(); await top().locator('.choice-option', { hasText: 'Friday, Jan 1' }).click(); await save();
+    await line.locator('.plan-task-toggle').click(); await line.locator('[data-action=move]').click(); await wait(); await top().locator('.choice-option', { hasText: 'Friday, Jan 1' }).click(); await p.waitForTimeout(120);
     ok(await p.evaluate(id => appData.week.entries.find(x => x.id === id).moveTo, e.id) === '2027-01-01' && await toast() === `${e.name}: Friday, Jan 1`, `${T}: Reschedule reaches next week`);
     await p.click('#bottomNav [data-view=today]'); await p.click('.coming-square[data-date="2027-01-01"]'); ok((await p.locator('.coming-day .days-task-name').allTextContents()).some(x => x.trim() === e.name), `${T}: Coming up shows it on that day`);
     ok(await p.evaluate(id => { const w = previewNextWeek(appData, todayString()), x = appData.week.entries.find(y => y.id === id); return w.entries.filter(y => y.taskId === x.taskId && !y.skipped).map(y => addDays(w.weekStart, y.day)).join(); }, e.id) === '2027-01-01', `${T}: next week's plan has it once, on that day`);
     await p.click('#bottomNav [data-view=tasks]'); await p.evaluate(n => { openTaskRow = appData.tasks.find(t => t.name === n).id; const b = rhythmBucket(appData.tasks.find(t => t.name === n)); setGroupOpen('bucket:' + b, true); renderView(); }, e.name).catch(x => ok(false, x.message)); await wait();
     const r2 = p.locator('.task-row.open'); ok(await r2.locator('[data-action=schedule]').textContent() === 'Reschedule' && await r2.locator('.task-day-pill').last().textContent() === 'Fri', `${T}: on Tasks it shows its day (Fri, within seven days) and can be rescheduled (${await r2.locator(".task-day-pill").allTextContents()})`);
-    await r2.locator('[data-action=schedule]').click(); await wait(); await top().locator('.choice-option', { hasText: 'Monday, Dec 28' }).click(); await save();
+    await r2.locator('[data-action=schedule]').click(); await wait(); await top().locator('.choice-option', { hasText: 'Monday, Dec 28' }).click(); await p.waitForTimeout(120);
     ok(await p.evaluate(id => { const x = appData.week.entries.find(y => y.id === id); return !x.skipped && !x.moveTo && addDays(appData.week.weekStart, x.day); }, e.id) === '2026-12-28', `${T}: and brought back to this week`);
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !errors.length, `${T}: no sideways scroll, no errors (${errors.join()})`);
     await ctx.close();

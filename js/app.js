@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v245';
+const APP_VERSION = 'v247';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -287,7 +287,7 @@ function keepUpHtml(own) {
 }
 function renderDayTimes() {
   const slot = document.getElementById('dayTimesSlot'); if (!slot) return;
-  const dayRows = times => `<p class="field-hint setting-hint week-start-note" id="weekStartNote">Tap a day’s circle to start your week on that day.</p><div class="day-times" role="radiogroup" aria-labelledby="weekStartNote">${WEEKDAYS.map((name, wd) => `<div class="day-time-row"><label class="day-time-name"><input type="radio" name="firstWeekday" value="${wd}" aria-label="Start the week on ${name}"><span class="task-day-pill day-${wd}">${name}</span></label>${times ? pickerButton('dayTime', times[wd], dayTimeText(times[wd]), name).replace('<button', `<button data-weekday="${wd}"`) : ''}</div>`).join('')}</div>`;
+  const dayRows = times => `<p class="field-hint setting-hint week-start-note" id="weekStartNote">Tap a day’s circle to start your week on that day.</p><div class="day-times" role="radiogroup" aria-labelledby="weekStartNote">${WEEKDAYS.map((name, wd) => `<div class="day-time-row"><label class="day-time-name"><input type="radio" name="firstWeekday" value="${wd}" aria-label="Start the week on ${name}"><strong>${name}</strong></label>${times ? pickerButton('dayTime', times[wd], dayTimeText(times[wd]), name).replace('<button', `<button data-weekday="${wd}"`) : ''}</div>`).join('')}</div>`;
   const own = ownTimes(appData), first = firstWeekday(appData), usual = learnedBudget(appData, weekStartOf(todayString(), first));
   const need = weeklyNeed(appData, todayString()).total, dailies = weeklyNeed(appData, todayString(), true).daily, sum = own?.reduce((a, b) => a + b, 0), real = own && Math.round(own.reduce((n, m, wd) => n + m * weekdayWeight(appData, wd), 0) / 5) * 5;
   const html = `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="ownDayTimes"${own ? ' checked' : ''}><span>Set my own time for each day</span></label>`
@@ -309,7 +309,7 @@ function setDayTimes(on, change = null) {
 }
 function pickDayTime(wd) {
   const now = ownTimes(appData)[wd], list = [...new Set([...DAY_TIME_CHOICES, now])].sort((a, b) => a - b);
-  openChoiceDialog({ title: WEEKDAYS[wd], choices: list.map(value => ({ value, label: dayTimeText(value) })), value: now, oneTap: true, onPick: value => { if (Number(value) !== now) setDayTimes(true, { [wd]: Number(value) }); } });
+  openChoiceDialog({ title: WEEKDAYS[wd], choices: list.map(value => ({ value, label: dayTimeText(value) })), value: now, onPick: value => { if (Number(value) !== now) setDayTimes(true, { [wd]: Number(value) }); } });
 }
 document.getElementById('topActions').addEventListener('change', event => {
   const key = event.target.dataset?.setting;

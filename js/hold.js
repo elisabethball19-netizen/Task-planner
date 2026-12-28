@@ -51,7 +51,7 @@ function holdPackRow(row) {
 }
 // [the item, what a hold on it opens]. The first match around the finger wins. TAP rows already open their window with a tap.
 const HOLD_ITEMS = [
-  ['.task-row[data-task-id],.tl-row[data-task-id],.tdl-item[data-task-id],.daily-card-row[data-task-id]', row => holdTask(row.dataset.taskId)],
+  ['.task-row[data-task-id],.tl-row[data-task-id],.daily-card-row[data-task-id]', row => holdTask(row.dataset.taskId)],
   ['.plan-task[data-line],.days-task[data-line]', holdLine],
   ['.plan-event', row => { const b = row.querySelector('[data-event-id]'); return b ? holdEvent(b.dataset.eventId, b.dataset.start) : null; }],
   ['.supply-item,.restock-item[data-supply-id],.restock-ask', row => { const s = findSupply(row.dataset.supplyId); return s ? () => openSupplyDialog(s) : null; }],
@@ -104,6 +104,68 @@ function holdFind(target) {
   }, true);
   window.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   document.addEventListener('contextmenu', e => { if (press) e.preventDefault(); }, true);
+}
+/* Hold and drag rows, copied from Meal Rotation's Shopping List (installGroceryDragging in its grocery.js): the same hold, lifted
+   row and scrolling near the edges (S150). It does the whole hold for its rows, so they are not in HOLD_ITEMS: a tap still taps,
+   a swipe still scrolls, holding and letting go calls hold, holding and moving drags. root must be new on every draw.
+   pick(target) = { row, still? } or null (still: this row only opens, it doesn't move); place(d) follows the finger (d.top and
+   d.bottom = the lifted row's edges); drop(d) keeps the new place, cancel(d) puts it back. */
+function installRowDragging(root, { pick, place, drop, cancel, hold }) {
+  let g = null, quiet = 0;
+  const finish = ok => {
+    if (!g) return; const d = g; g = null;
+    clearTimeout(d.timer); cancelAnimationFrame(d.frame); d.events.abort(); d.row.classList.remove('hold-held');
+    if (d.id === 'mouse' && d.phase !== 'wait') quiet = Date.now() + 400;
+    if (d.phase === 'drag') { d.ghost.remove(); d.row.classList.remove('row-dragging'); if (ok && d.row.isConnected) drop(d); else cancel(d); }
+    else if (d.phase === 'held' && ok && d.row.isConnected) hold(d);
+  };
+  const lift = () => {
+    const d = g, box = d.row.getBoundingClientRect(); d.phase = 'drag';
+    d.offset = Math.max(8, Math.min(box.height - 8, d.startY - box.top));
+    const ghost = d.ghost = d.row.cloneNode(true); d.row.classList.remove('hold-held'); d.row.classList.add('row-dragging');
+    ghost.classList.remove('hold-held'); ghost.classList.add('row-drag-ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+    ghost.style.cssText = `position:fixed;left:${box.left - 6}px;top:${box.top}px;width:${box.width + 12}px;height:${box.height}px`; document.body.append(ghost);
+    let last = 0;
+    const frame = now => {
+      if (g !== d) return; if (!d.row.isConnected) { finish(false); return; }
+      const part = Math.min(40, last ? now - last : 16.7) / 16.7; last = now;
+      const bottom = document.getElementById('bottomNav')?.getBoundingClientRect().top || innerHeight, speed = d.y < 65 ? -Math.min(14, (65 - d.y) / 3) : d.y > bottom - 65 ? Math.min(14, (d.y - bottom + 65) / 3) : 0;
+      if (speed) window.scrollBy({ top: speed * part, behavior: 'instant' });
+      const top = Math.max(4, Math.min(innerHeight - box.height - 4, d.y - d.offset)); ghost.style.top = `${top}px`; d.top = d.y - d.offset; d.bottom = d.top + box.height;
+      place(d); d.frame = requestAnimationFrame(frame);
+    };
+    d.frame = requestAnimationFrame(frame);
+  };
+  const move = (x, y, e) => {
+    const d = g; if (!d) return;
+    if (d.phase === 'wait') { d.nowX = x; d.nowY = y; if (Math.hypot(x - d.x, y - d.startY) > HOLD_MOVE) finish(false); return; }
+    if (e.cancelable === false && d.id !== 'mouse') { finish(false); return; }
+    e.preventDefault(); d.y = y;
+    if (d.phase === 'held' && Math.hypot(x - d.x, y - d.startY) > (d.still ? HOLD_MOVE : 8)) { if (d.still) finish(false); else lift(); }
+  };
+  const begin = (target, x, y, id) => {
+    finish(false); const found = pick(target); if (!found) return;
+    const d = g = { ...found, x, startY: y, y, nowX: x, nowY: y, id, phase: 'wait', events: new AbortController() }, signal = d.events.signal, from = scrollY;
+    d.timer = setTimeout(() => {
+      if (g !== d) return; if (Math.abs(scrollY - from) > 3 || !d.row.isConnected) { finish(false); return; }
+      d.phase = 'held'; d.x = d.nowX; d.startY = d.y = d.nowY; d.row.classList.add('hold-held'); navigator.vibrate?.(15);
+    }, holdMs());
+    for (const type of ['blur', 'resize', 'popstate']) window.addEventListener(type, () => finish(false), { signal });
+    document.addEventListener('visibilitychange', () => finish(false), { signal });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } }, { capture: true, signal });
+    if (id !== 'mouse') return;
+    document.addEventListener('pointermove', e => move(e.clientX, e.clientY, e), { capture: true, signal });
+    document.addEventListener('pointerup', () => finish(true), { capture: true, signal });
+    document.addEventListener('pointercancel', () => finish(false), { capture: true, signal });
+  };
+  const touch = e => [...e.changedTouches].find(t => t.identifier === g?.id);
+  root.addEventListener('touchstart', e => { if (e.touches.length !== 1) { finish(false); return; } const t = e.changedTouches[0]; begin(e.target, t.clientX, t.clientY, t.identifier); }, { passive: true });
+  root.addEventListener('touchmove', e => { const t = touch(e); if (t) move(t.clientX, t.clientY, e); }, { passive: false });
+  root.addEventListener('touchend', e => { if (!touch(e)) return; if (g.phase !== 'wait' && e.cancelable) e.preventDefault(); finish(true); }, { passive: false });
+  root.addEventListener('touchcancel', () => finish(false));
+  root.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' && e.button === 0) begin(e.target, e.clientX, e.clientY, 'mouse'); });
+  root.addEventListener('click', e => { if (Date.now() < quiet) { quiet = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  root.addEventListener('contextmenu', e => { if (g) e.preventDefault(); });
 }
 // Settings > Display > General > Hold time has a spot to try it; nothing opens (S95, the same as Meal Rotation's holdTryBox).
 const HOLD_TRY = 'Hold here to try it';

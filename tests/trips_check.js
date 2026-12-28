@@ -420,7 +420,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     const has = id => p.evaluate(id => packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.some(x => x.itemId === id), id);
     await p.click('.form-dialog >> nth=-1 >> [data-field=pack-weather]'); await p.waitForTimeout(120);
     ok((await p.locator('.choice-option').allInnerTexts()).join('|') === 'Cold (guessed from the dates)|Warm|Cold and warm', `${tag}: Weather is a dropdown: Cold (guessed), Warm, Cold and warm`);
-    await p.locator('.choice-option', { hasText: 'Warm' }).first().click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(150);
+    await p.locator('.choice-option', { hasText: 'Warm' }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(150);
     ok((await p.locator('.form-dialog >> nth=-1 >> [data-field=pack-weather]').innerText()).trim() === 'Warm' && !(await has('iW')), `${tag}: the pick shows; nothing changes until the trip is saved`);
     await p.click('.form-dialog >> nth=-1 >> [data-field=pack-who]'); await p.waitForTimeout(150);
     await p.click('.form-dialog >> nth=-1 >> [data-going=p3]'); await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(150);
@@ -435,7 +435,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // A packed item stays when its weather no longer fits
     await p.evaluate(() => commitChange('pack snow pants', d => { const l = packListDraft(d, 'tA', '2026-12-18').list; l.items.find(x => x.itemId === 'iC').got = 1; }));
     await p.locator('.form-dialog [data-coming] .cal-event', { hasText: 'Idaho' }).click(); await p.waitForTimeout(200);
-    await p.click('.form-dialog >> nth=-1 >> [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Warm' }).first().click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(150);
+    await p.click('.form-dialog >> nth=-1 >> [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Warm' }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(150);
     await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(250);
     ok(await has('iC') && await has('iW'), `${tag}: packed Snow pants stay on when the weather turns warm`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(120);
@@ -464,7 +464,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('.form-dialog >> nth=-1 >> [data-field=pack-from]'); await p.waitForTimeout(150);
     const froms = await p.locator('.choice-option').allInnerTexts();
     ok(froms[0] === 'Don’t copy' && froms.some(x => x.startsWith('Yellowstone · ') && x.includes('2026')) && froms.some(x => x.startsWith('Idaho')), `${tag}: Start from lists past and coming trips that have a list (${froms.join(' / ')})`);
-    await p.locator('.choice-option', { hasText: 'Yellowstone' }).first().click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(150);
+    await p.locator('.choice-option', { hasText: 'Yellowstone' }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(150);
     ok((await p.locator('.form-dialog >> nth=-1 >> [data-field=pack-kind]').innerText()).includes('Camping') && (await p.locator('.form-dialog >> nth=-1 >> [data-field=pack-who]').innerText()).includes('Elisabeth, Austin'), `${tag}: its choices fill in the ones below`);
     await p.screenshot({ path: `${shots}/${tag}-o19-10-new-trip-from.png` });
     const n0 = await p.evaluate(() => appData.events.length);
@@ -551,7 +551,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.evaluate(() => new Set(appData.packItems.map(i => packNameKey(i.name))).size === appData.packItems.length && appData.packItems.every(i => !i.sectionId || packSections(appData).some(s => s.id === i.sectionId))), `${tag}: no doubles, every item in a real section`);
     await p.evaluate(() => commitChange('t', d => d.events.push(touch({ id: 'tt', kind: 'trip', name: 'Beach week', date: '2027-07-10', endDate: '2027-07-14', repeat: 'none', done: {}, extraPrep: [] }), touch({ id: 'tn', kind: 'trip', name: 'Overnight', date: '2027-01-10', endDate: '2027-01-11', repeat: 'none', done: {}, extraPrep: [] }))));
     await p.evaluate(() => openEventDialog(appData.events.find(e => e.id === 'tt'), '2027-07-10')); await p.waitForTimeout(120);
-    await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.waitForTimeout(120); await p.waitForTimeout(120);
     ok((await p.locator('.form-dialog [data-field=pack-weather]').innerText()).includes('Warm (guessed'), `${tag}: a July trip guesses Warm`);
     await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(300);
     const bw = await p.evaluate(() => packList(appData.events.find(e => e.id === 'tt'), '2027-07-10').items.map(x => x.name));
@@ -560,8 +560,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.evaluate(() => openEventDialog(appData.events.find(e => e.id === 'tn'), '2027-01-10')); await p.waitForTimeout(120);
     await p.click('.form-dialog [data-field=pack-who]').catch(() => {});
     if (await p.locator('.form-dialog').count() > 1) await p.goBack(); await p.waitForTimeout(100);
-    await p.click('.form-dialog [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Cold (guessed' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
-    await p.click('.form-dialog [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Cold and warm' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Cold (guessed' }).click(); await p.waitForTimeout(120); await p.waitForTimeout(120);
+    await p.click('.form-dialog [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Cold and warm' }).click(); await p.waitForTimeout(120); await p.waitForTimeout(120);
     await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(300);
     const ov = await p.evaluate(() => packList(appData.events.find(e => e.id === 'tn'), '2027-01-10')?.items.map(x => x.name) || []);
     ok(ov.includes('Toothbrush') && ov.includes('Warm coat') && ov.includes('Shorts') && !ov.includes('Swimsuit'), `${tag}: a trip with no kind gets the Every trip items (${ov.length})`);
@@ -588,15 +588,14 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(150);
     const opts = await p.locator('.choice-option').allInnerTexts();
     ok(opts.join() === 'Beach,Business,camping,International,Road trip,Snow trip,Visiting family,Visiting Nelsons,Weekend away', `${tag}: the Trip kind list has her kinds and the starter kinds she hasn't got, A to Z (${opts.join(' / ')})`);
-    await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.waitForTimeout(120); await p.waitForTimeout(120);
     // Tapping the picked kind again clears it
     await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(150);
     await p.locator('.choice-option', { hasText: 'Beach' }).click();
-    const cleared = !(await p.locator('.choice-option', { hasText: 'Beach' }).locator('input').isChecked());
-    await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
-    ok(cleared && await p.locator('.form-dialog').count() === 1 && (await p.locator('.form-dialog [data-field=pack-kind]').innerText()).trim() === 'Choose a type', `${tag}: tapping the picked kind again clears it; the box says Choose a kind`);
+    await p.waitForTimeout(120);
+    ok(await p.locator('.form-dialog').count() === 1 && (await p.locator('.form-dialog [data-field=pack-kind]').innerText()).trim() === 'Choose a type', `${tag}: tapping the picked kind again clears it; the box says Choose a kind`);
     await p.click('.form-dialog [data-field=pack-kind]'); await p.waitForTimeout(150);
-    await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.click('.form-dialog:has(.choice-list) [data-dialog-act=save]'); await p.waitForTimeout(120);
+    await p.locator('.choice-option', { hasText: 'Beach' }).click(); await p.waitForTimeout(120); await p.waitForTimeout(120);
     ok((await p.locator('.form-dialog [data-field=pack-kind]').innerText()).includes('Beach') && await p.locator('.form-dialog [data-pack-filter=edit-kind]').count() === 0, `${tag}: Beach shows as picked (no pencil until it's saved)`);
     const u0 = await p.evaluate(() => undoStack.length);
     await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(300);

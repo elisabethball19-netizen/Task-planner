@@ -198,7 +198,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-action=add-items]').click();
     ok(await top().getAttribute('aria-label') === 'Add to packing list', `${T}: + opens Add to packing list`);
     await top().locator('[data-field=name]').fill(LONG_ITEM);
-    await top().locator('[data-field=section]').click(); await top().locator('.choice-option', { hasText: 'Clothes' }).click(); await top().locator('[aria-label=Save]').click();
+    await top().locator('[data-field=section]').click(); await top().locator('.choice-option', { hasText: 'Clothes' }).click(); await p.waitForTimeout(120);
     await top().locator('[aria-label=Add]').click(); await p.waitForTimeout(80);
     ok(await top().locator('.pack-item').count() === 1 && (await top().locator('.pack-section').first().textContent()) === 'Clothes', `${T}: a typed item is added to the trip and the master list, in its section`);
     // Master list: add several at once, set an amount

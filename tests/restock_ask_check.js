@@ -35,7 +35,7 @@ const LONG = 'Unscented extra-gentle laundry detergent for the sensitive-skin wa
     const asks = day => p.evaluate(day => supplyQuestions(day ? { ...appData, week: null } : appData, day || todayString()).map(x => x.supply.id + ':' + x.why).join('|'), day);   // a given day: by schedule alone, no plan
     const top = () => p.locator('.form-dialog').last(), save = async () => { await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(90); };
     const go = v => p.click(`#bottomNav [data-view=${v}]`), edit = async id => { await go('restock'); await p.locator(`.supply-item[data-supply-id=${id}] .supply-name`).click(); await p.waitForTimeout(40); };
-    const pick = async name => { await top().locator('[data-field=ask-task]').click(); await p.waitForTimeout(40); await p.locator('.choice-option', { hasText: name }).first().click(); await save(); };
+    const pick = async name => { await top().locator('[data-field=ask-task]').click(); await p.waitForTimeout(40); await p.locator('.choice-option', { hasText: name }).first().click(); await p.waitForTimeout(120); };
     ok(await asks() === '', `${T}: nothing asked without a link`);
     // linking
     await edit('sf'); ok(!await top().locator('[data-ask-when]').isVisible() && (await top().locator('[data-field=ask-task]').innerText()).trim() === 'No task', `${T}: Edit supply starts with No task and no more questions`);
@@ -120,7 +120,7 @@ const LONG = 'Unscented extra-gentle laundry detergent for the sensitive-skin wa
       for (let i = 0; i < 200; i++) { d.doneLog.push({ id: 'l' + i, taskId: 'dish', partId: null, date: addDays('2027-01-01', i), minutes: 5, everyDay: true, changedAt: 1000 + i }); for (let k = 0; k < 7; k++) d.doneLog.push({ id: `o${i}-${k}`, taskId: 'wash', partId: null, date: addDays('2027-01-01', i), minutes: 5, everyDay: true, changedAt: 1000 + i }); }
       trimDoneLog(d); return [supplyUses(d, d.supplies.find(s => s.id === 'sp'), d.tasks.find(t => t.id === 'dish')), d.doneLog.length]; });
     ok(kept[0] === 200 && kept[1] < 1200, `${T}: 200 counted days survive the log's limit (${kept})`);
-    await edit('sp'); await top().locator('[data-field=ask-task]').click(); await p.waitForTimeout(40); await p.locator('.choice-option', { hasText: 'No task' }).click(); await save(); await save(); ok(!('ask' in await sup('sp')), `${T}: No task removes the link`);
+    await edit('sp'); await top().locator('[data-field=ask-task]').click(); await p.waitForTimeout(40); await p.locator('.choice-option', { hasText: 'No task' }).click(); await p.waitForTimeout(120); await save(); ok(!('ask' in await sup('sp')), `${T}: No task removes the link`);
     const long = await p.evaluate(() => { const b = JSON.parse(JSON.stringify(appData)); validateData(normalizeData(b)); return b.supplies.find(s => s.id === 'sf').ask.taskId; }); ok(long === 'filter', `${T}: the link is part of the saved data and its backup`);
     // the Today app
     await p.evaluate(() => commitChange('x', d => { const s = d.supplies.find(x => x.id === 'sf'); delete s.boughtOn; s.ask.answered = null; d.tasks.find(t => t.id === 'filter').lastDone = '2026-10-01'; }));
