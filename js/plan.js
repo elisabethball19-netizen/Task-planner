@@ -4,7 +4,7 @@
    Week plan shape (data.week):
    { id, weekStart ('YYYY-MM-DD', the first day of the week: Monday unless settings.weekStartDay says otherwise, O8),
      startDay (0 = the week's first day; the first day the plan covers),
-     budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'),
+     budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'), spreadOn (the day Spread these out was last used),
      entries: [{ id, taskId, partId (null for a whole task), day (0-6 counted from weekStart, not a weekday), done, doneDate, doneLogId,
                  prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups),
                  moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
@@ -693,7 +693,7 @@ function moveSettled(data, e) {
   if (e.doneBy && data.doneLog.some(l => l.id === e.doneBy)) return true;   // ticked under Coming up (S152); ticking another of its turns there doesn't settle this one
   const last = lastBeforeAhead(data, e.taskId, e.partId, ((e.partId && task.parts.find(p => p.id === e.partId)) || task).lastDone, addDays(data.week?.weekStart || '9999-01-01', 7));
   if (!last || last < (e.movedOn || e.moveTo)) return false;
-  if (!e.picked || !e.forDate || !isRepeating(task) || !manyTurns(task)) return true;   // no forDate: set aside by Spread these out, then moved again (S165)
+  if (!e.picked || !e.forDate || !isRepeating(task) || !manyTurns(task)) return true;   // no forDate: set aside by Spread these out, then moved again, before v264 (S165)
   // Another of its turns since then, before or after the moved one, is what was done.
   const since = addDays(e.forDate, 1);
   return FIXED_KINDS.includes(task.kind) && !fixedDates(task, e.movedOn && e.movedOn < since ? e.movedOn : since, last).some(x => x !== e.forDate);
@@ -801,48 +801,51 @@ function carryIntoWeek(data, oldWeek, week, today) {
   }
 }
 
-/* 'Spread these out' on Today (her go 2026-12-23): missed tasks that moved to today (entry.carried) go across today and
-   the next three days, biggest first, each on the emptiest day for its kind; never onto a day off, a trip or company day the task stays off, or a day
-   that already has the same task. Today's own tasks and other people's stay. A day in next week can't hold an entry yet,
-   so that one is set aside this week (skipped, with moveTo = its date and movedOn = today) and lands when that week is
-   made (landMoved); until then Today's Coming up shows it through the preview. */
+/* 'Spread these out' on Today (her go 2026-12-23): offered when missed tasks (entry.carried) have piled up. She picks which
+   of today's tasks go (her ask 2026-12-28, S168); the rest stay. The picked ones go on the next three days, biggest first,
+   each on the emptiest day for its kind; never onto a day off, a trip or company day the task stays off, or a day that
+   already has the same task. They move like Reschedule (rescheduleEntry), with the tasks strictly linked to them. */
 const SPREAD_AHEAD = 3, SPREAD_MIN = 3;
-function spreadPlan(data, today) {
-  const week = data.week; if (!week) return [];
+function openToday(data, today) {
+  const week = data.week, todayIdx = week ? daysBetween(week.weekStart, today) : 0;
+  return week ? week.entries.filter(e => e.day === todayIdx && !e.done && !e.skipped && entryTask(data, e)) : [];
+}
+// The lines she can pick from: a task that goes along with another one on today isn't a line of its own.
+function spreadChoices(data, today) { const open = openToday(data, today); return open.filter(e => !(e.linkedTo && open.some(x => x.id === e.linkedTo))); }
+// Where the picked lines (ids) would go: [{ id, date }], date null = none of the next three days suits it, so it stays.
+function spreadPlan(data, today, ids) {
+  const week = data.week, picks = spreadChoices(data, today).filter(e => ids.includes(e.id)); if (!picks.length) return [];
   const todayIdx = daysBetween(week.weekStart, today), own = e => !taskHelper(data, entryTask(data, e));
-  const open = week.entries.filter(e => e.day === todayIdx && !e.done && !e.skipped && entryTask(data, e) && own(e) && entryMinutes(data, e));   // a 0-minute task doesn't crowd today
-  const pile = open.filter(e => e.carried && !(e.linkedTo && open.some(x => x.id === e.linkedTo)));
-  if (open.length < SPREAD_MIN || pile.length < 2) return [];
   const preview = todayIdx + SPREAD_AHEAD > 6 ? previewNextWeek(data, today) : null, days = [];
-  for (let k = 0; k <= SPREAD_AHEAD; k++) {
+  for (let k = 1; k <= SPREAD_AHEAD; k++) {
     const date = addDays(today, k), day = todayIdx + k, w = dayWeight(data, date);
-    if (k && !w) continue;
-    const there = (day <= 6 ? week.entries.filter(e => e.day === day && !e.skipped && !pile.includes(e)) : preview.entries.filter(e => e.day === day - 7)).filter(e => entryTask(data, e));
-    days.push({ k, day, date, w: w || 0.5, there, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date, false) + dailyLoad(data, date) + there.filter(own).reduce((n, e) => n + entryMinutes(data, e), 0) });
+    if (!w) continue;
+    const there = (day <= 6 ? week.entries.filter(e => e.day === day && !e.skipped) : preview.entries.filter(e => e.day === day - 7 && !e.skipped)).filter(e => entryTask(data, e));
+    days.push({ day, date, w, there, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date, false) + dailyLoad(data, date) + there.filter(own).reduce((n, e) => n + entryMinutes(data, e), 0) });
   }
   const rules = apartRules(data);
-  return pile.map(e => ({ e, m: entryMinutes(data, e) })).sort((a, b) => b.m - a.m).map(({ e, m }) => {
+  return picks.map(e => ({ e, m: own(e) ? entryMinutes(data, e) : 0 })).sort((a, b) => b.m - a.m).map(({ e, m }) => {
     const key = `${e.taskId}:${e.partId || ''}`;
     // A 'Must get done' task stays in this week, on its picked days.
-    const task = entryTask(data, e), may = d => !d.k || (!d.there.some(x => apartClash(rules, x, e)) && !keptOff(data, task, d.date) && (!mustDo(task) || (d.day <= 6 && allowedOn(task, weekdayOf(d.date)))));
-    const best = days.filter(d => !d.has.has(key) && may(d)).reduce((a, b) => !a || (b.load + m) / b.w < (a.load + m) / a.w ? b : a, null) || days[0];
-    best.load += m; best.there.push(e); return { id: e.id, date: best.date, k: best.k };
+    const task = entryTask(data, e), may = d => !d.has.has(key) && !d.there.some(x => apartClash(rules, x, e)) && !keptOff(data, task, d.date) && (!mustDo(task) || (d.day <= 6 && allowedOn(task, weekdayOf(d.date))));
+    const best = days.filter(may).reduce((a, b) => !a || (b.load + m) / b.w < (a.load + m) / a.w ? b : a, null);
+    if (best) { best.load += m; best.there.push(e); }
+    return { id: e.id, date: best ? best.date : null };
   });
 }
-function canSpread(data, today) { return spreadPlan(data, today).some(x => x.k > 0); }
+// Offered until she has used it that day (week.spreadOn), so what she left on today isn't asked about again.
+function canSpread(data, today) {
+  if (!data.week || data.week.spreadOn === today) return false;
+  const open = openToday(data, today).filter(e => !taskHelper(data, entryTask(data, e)) && entryMinutes(data, e));   // a 0-minute task doesn't crowd today
+  if (open.length < SPREAD_MIN || open.filter(e => e.carried && !(e.linkedTo && open.some(x => x.id === e.linkedTo))).length < 2) return false;
+  return spreadChoices(data, today).some(e => spreadPlan(data, today, [e.id])[0].date);
+}
 // Inside a commitChange draft. Returns how many left today.
-function spreadToday(data, today) {
-  const week = data.week, todayIdx = daysBetween(week.weekStart, today); let moved = 0;
-  for (const { id, date, k } of spreadPlan(data, today)) {
-    const e = week.entries.find(x => x.id === id);
-    for (const x of [e, ...linkedEntries(week, id).filter(l => l.day === todayIdx && !l.skipped)]) {
-      keepTurn(week, x);
-      if (todayIdx + k <= 6) x.day = todayIdx + k; else Object.assign(x, { skipped: true, moveTo: date, movedOn: today });
-      x.carried = false; x.changedAt = Date.now();
-    }
-    if (k) moved++;
-  }
-  return moved;
+function spreadToday(data, today, ids) {
+  const plan = spreadPlan(data, today, ids).filter(x => x.date);
+  for (const { id, date } of plan) if (data.week.entries.some(e => e.id === id)) rescheduleEntry(data, id, date, today);
+  if (plan.length) data.week.spreadOn = today;
+  return plan.length;
 }
 /* 'Not this week' on a one-time task (agreed 2026-12-25): it comes back on the first day of the next week, by the same
    setting aside. A repeating task just waits for its next turn. */

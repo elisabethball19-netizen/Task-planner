@@ -14,7 +14,7 @@ DATA AND BACKUPS (O2, phone-confirmed 2026-12-18)
 TODAY
 - Today's tasks with tick boxes: Daily tasks, Planned tasks, Meal prep (to-dos from Smorgas Board, ticked in both apps, D10). An eye hides done tasks; a setting moves them to the bottom.
 - Coming up: the next six days as colored date squares; a tap opens one day, its bar in the day's color (S72, S74, S131).
-- 'I have a few minutes' suggests a task that fits (O5, S57). Spread these out shows when missed tasks pile up (S69).
+- 'I have a few minutes' suggests a task that fits (O5, S57). Spread these out shows when missed tasks pile up (S69); she picks which ones move to the next three days (S168).
 - The + on every page is Quick add, with notes, steps, tags and Who does it (S6, S73, S126).
 
 THIS WEEK

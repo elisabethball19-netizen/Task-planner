@@ -123,7 +123,7 @@ const randomWeek = ({ seed, steps }) => {
       for (const p of t.parts.length ? t.parts : [{ id: null, lastDone: t.lastDone }]) {
         if ((p.lastDone && p.lastDone >= w.weekStart) || appData.doneLog.some(l => l.taskId === t.id && (l.partId || null) === p.id && l.forDate >= w.weekStart) || w.entries.some(e => e.taskId === t.id && (!e.partId || e.partId === p.id))) continue;
         for (let d = ti; d < 7; d++) { const date = addDays(w.weekStart, d); if (!keptOff(appData, t, date) && allowedOn(t, weekdayOf(date)) && inSeason(t, date)) { fail(`must-do missing ${t.id} ${strip(t)}`); break; } } } }
-    const before = JSON.stringify(appData); previewNextWeek(appData, t0); pocketOptions(appData, t0, 30); supplyQuestions(appData, t0); spreadPlan(appData, t0); rhythmSuggestion(appData, t0); if (JSON.stringify(appData) !== before) fail('plain function changed data');
+    const before = JSON.stringify(appData); previewNextWeek(appData, t0); pocketOptions(appData, t0, 30); supplyQuestions(appData, t0); spreadPlan(appData, t0, spreadChoices(appData, t0).map(e => e.id)); rhythmSuggestion(appData, t0); if (JSON.stringify(appData) !== before) fail('plain function changed data');
   };
   const open = () => appData.week.entries.filter(e => !e.done && !e.skipped && entryTask(appData, e) && e.day >= todayIndex(T()));
   refreshWeek(); renderView(); checks('start');
@@ -150,7 +150,11 @@ const randomWeek = ({ seed, steps }) => {
         const late = appData.doneLog[appData.doneLog.length - 1].forDate < nx.weekStart;
         if (late ? now.includes(key(e) + '@' + e.day) : (seed % 2 && apartRules(appData).length ? now.includes(key(e) + '@' + e.day) || want.some(k => !now.some(x => x.split('@')[0] === k.split('@')[0])) : now.join() !== want.join())) fail(`Coming up tick ${key(e)}@${e.day}: ${was} -> ${now} ` + task);
         if (C(.5)) { entryNotDone(appData.week.entries[appData.week.entries.length - 1].id); if (list().join() !== was.join()) fail(`Coming up untick ${key(e)}@${e.day}: ${was} -> ${list()} ` + task); } },
-      spread: () => { if (canSpread(appData, T())) { const c = open().filter(e => e.carried).map(key); spreadOut(); for (const x of c) if (!appData.week.entries.some(e => key(e) === x && (!e.skipped || e.moveTo))) fail('spread lost ' + x); } },
+      // S168: only the picked ones leave today, and nothing is lost.
+      spread: () => { if (!canSpread(appData, T())) return; const all = spreadChoices(appData, T()), ids = all.filter(() => C(.6)).map(e => e.id), now = todayIndex(T()), plan = spreadPlan(appData, T(), ids), goes = plan.filter(x => x.date).map(x => x.id), c = open().map(key);
+        const stay = all.filter(e => !goes.includes(e.id)).map(e => e.id); commitChange('Spread out', d => { spreadToday(d, T(), ids); });
+        for (const x of c) if (!appData.week.entries.some(e => key(e) === x && (!e.skipped || e.moveTo)) && !(findTask(x.split(':')[0])?.dueDate > T())) fail('spread lost ' + x);
+        for (const id of stay) if (appData.week.entries.find(e => e.id === id)?.day !== now) fail('spread moved one she left ' + id); for (const id of goes) if (appData.week.entries.some(e => e.id === id && !e.skipped && e.day === now)) fail('spread left a picked one ' + id); },
       event: () => { const e = ev(P(['busy', 'trip', 'company'])); commitChange('Add plan', d => { d.events.push(e); easeBusyDays(d, T()); }); if (e.kind === 'trip') for (const x of open()) { const t = entryTask(appData, x), date = addDays(appData.week.weekStart, x.day); if (date >= e.date && date <= e.endDate && FIXED_KINDS.includes(t.kind) && keptOff(appData, t, date) && !x.oneTime && !x.late) fail('fixed still on trip ' + key(x)); } },
       delevent: () => { const e = P(appData.events); if (e) commitChange('Delete plan', d => { d.events = d.events.filter(x => x.id !== e.id); bringBackFromTrips(d, T()); }); },
       add: () => { const t = mkTask(n++); commitChange('Add task', d => { if (!isRepeating(t)) { const x = addOneTimeTask(d, T(), { name: t.name, minutes: t.minutes, dueDate: t.dueDate && t.dueDate >= T() ? t.dueDate : null }); } else { d.tasks.push(t); if (setDatesKey(t)) placeSetDates(d, t, T()); placeMustDo(d, t, T()); } }); },

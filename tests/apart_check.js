@@ -61,7 +61,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
       ensureWeek(hand, '2026-12-15'); easeBusyDays(hand, '2026-12-15'); out.hand = day(hand.week, 'bed');
       // Spread these out never suggests the closed day.
       const sp = D([laundry(), ...[1, 2, 3, 4, 5, 6].map(i => T('s' + i, { minutes: 30, apart: apart('wash') }))]); sp.week = { ...makeWeekPlan(sp, MON), entries: [newEntry({ taskId: 'wash', day: 2 }), ...[1, 2, 3, 4, 5, 6].map(i => newEntry({ taskId: 's' + i, day: 0, carried: true }))] };
-      const spread = spreadPlan(sp, MON); out.spread = JSON.stringify(spread).includes('2026-12-15') && !JSON.stringify(spread).includes('2026-12-16');
+      const spread = spreadPlan(sp, MON, spreadChoices(sp, MON).map(e => e.id)); out.spread = JSON.stringify(spread).includes('2026-12-15') && !JSON.stringify(spread).includes('2026-12-16');
       // Unreadable apart lists do no harm; a backup keeps good ones.
       out.bad = JSON.stringify(normalizeData(D([{ ...T('a'), apart: 'x' }, { ...T('b'), apart: apart('a') }])).tasks.map(t => t.apart));
       return out;

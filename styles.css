@@ -978,6 +978,8 @@ body.trip-selecting .quick-add-fab{display:none}
 /* 'Spread these out' sits by the Planned tasks heading; the How often suggestion uses the running-low question's look. */
 .days-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
 .days-group-head .days-group-label{padding-top:0}
+.spread-list .choice-option>span:not(.spread-day){flex:1;min-width:0}
+.spread-day{flex:none;width:calc(40px * var(--text-factor,1));text-align:right;font-size:calc(14px * var(--text-factor,1));line-height:22px;color:var(--nav-current)}   /* its own spot, so names never re-wrap when picked */
 .rhythm-ask{padding:10px 12px 12px}
 /* Who does it: a small green name after the task (UI rule 20). */
 .who-note{font-size:calc(12px * var(--text-factor,1));color:var(--nav-current);white-space:nowrap}
