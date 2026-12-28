@@ -76,6 +76,15 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       const loose = T('Loose', { lastDone: '2026-12-01', link: { taskId: bread.id, roughly: true, days: 2, before: true } });
       const dl = { ...emptyData(), groups: [g], tasks: [{ ...bread, days: [4], pinnedDay: 4 }, loose] };
       out.loose = makeWeekPlan(dl, '2026-12-14').entries.filter(e => nm(dl, e) === 'Loose').map(e => e.day).join();
+      // S164 (her week, 2026-12-28): Monday is the last day of a Tuesday week, wash in two steps on Wednesday, each day already full.
+      const full = (fold, set) => { const mk = (id, minutes, f) => T(id, { id, minutes, lastDone: null, ...f }), d = { ...emptyData(), groups: [g], tasks: [mk('w', 0, { kind: 'pinned', days: [2], pinnedDay: 2, parts: [{ id: 'h', name: 'Household', minutes: 10, lastDone: null }, { id: 'a', name: 'Austin', minutes: 5, lastDone: null }] }),
+          ...Array.from({ length: 24 }, (_, i) => mk('j' + i, 10)), mk('f', 20, { link: { taskId: 'w', roughly: true, days: 1, before: false }, ...fold })] };
+        d.settings.weekStartDay = 1; Object.assign(d.settings, set); d.week = makeWeekPlan(d, '2026-12-28'); return previewNextWeek(d, '2026-12-28').entries.filter(e => e.taskId === 'f').map(e => e.day).join(); };
+      const times = { dayTimes: { on: true, minutes: Array(7).fill(30) } };
+      out.full = [full({}, times), full({ days: [2] }, times), full({ days: [2] }, {}), full({ days: [1, 2] }, {})];
+      out.fullOff = full({}, { ...times, dayKinds: { weekly: { 3: 'off', 4: 'off' }, dates: {} } }); out.fullSide = full({ days: [2, 4] }, times);
+      { const d = clone({ ...emptyData(), groups: [g], tasks: [wash, T('Rag', { id: 'rag', lastDone: '2026-12-01' })] }); d.week = makeWeekPlan(d, '2026-12-14'); d.tasks[0].kind = 'turn'; d.week.entries = d.week.entries.filter(e => e.taskId === wash.id); d.week.entries.push(newEntry({ taskId: 'rag', day: 5 }));
+        d.tasks[1].link = { taskId: wash.id, roughly: true, days: 1, before: false }; placeLinked(d, d.tasks[1], '2026-12-16'); out.missedLead = d.week.entries.filter(e => e.taskId === 'rag').map(e => e.day).join(); }
       // S162: a link saved while the main task is on this week. Tuesday is the fixed today; wash on Thursday (3).
       const TUE = '2026-12-15', wash3 = { ...wash, days: [3], pinnedDay: 3 };
       const save = (task, link, { lead = wash3, line = null, extra = [], more = {} } = {}) => { const d = clone({ ...emptyData(), groups: [g], tasks: [lead, { ...task, ...more }, ...extra] }); d.week = makeWeekPlan(d, TUE); d.week.entries = d.week.entries.filter(e => e.taskId !== task.id); if (line !== null) d.week.entries.push(newEntry({ taskId: task.id, ...line }));
@@ -87,6 +96,9 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
         steps: save(rag, sameDay, { more: { parts: [{ id: 'a', name: 'a', lastDone: null }, { id: 'b', name: 'b', lastDone: null }] } }), must: save(rag, sameDay, { more: { mustDo: true }, line: { day: 5 } }), full: save(rag, sameDay, { extra: Array.from({ length: 6 }, (_, i) => T('Old' + i, { minutes: 90, lastDone: '2026-09-01' })) }) };
       return out;
     });
+    ok(r.full.every(x => x === '2'), `S164: every day full, or only the wash day ticked: folding still goes the day after Wednesday's wash in next week's plan (${r.full})`);
+    ok(r.fullOff === '4' && r.fullSide === '3', `S164: never on a day off (${r.fullOff}); a ticked day further on, on the right side, comes before one that isn't ticked (${r.fullSide})`);
+    ok(r.missedLead === '5', `S164: a wash missed earlier this week doesn't pull folding along (${r.missedLead})`);
     const want = { added: '3>', dayAfter: '4>', moved: '3>', nearStays: '2', wrongSide: true, after: true, fresh: '', notThisWeek: '4s', noLead: '5', past: '5', steps: '3>,3>', must: '3>', full: '3>' };
     for (const k in want) ok(r.now[k] === want[k], `S162: linking now, ${k} (${r.now[k]})`);
     ok(r.starter === 'Bread@0,Starter@6', `a before-link crosses into the week before: starter on Sunday for next Monday's bread (${r.starter})`);
