@@ -1,14 +1,35 @@
-# Task Planner
-A calm household task app, companion to Meal Rotation. Tasks come up by rhythm and last-done date and fit the time you actually have.
+# Smorgas Chored and Smorgas Today (task-planner)
+A calm household task app and its small companion page. Tasks come up by rhythm and last-done date and fit the time you actually have. Both go with [Smorgas Board](https://github.com/elisabethball19-netizen/meal-rotation), a meal planner.
 
-Status: app shell (O1), data layer (O2) and task library (O3). Start with [CLAUDE.md](CLAUDE.md) and [docs/handoff/01-app-vision.txt](docs/handoff/01-app-vision.txt).
+On screen the apps are **Smorgas Chored** and **Smorgas Today** (since 2026-12-27). This repository, the web addresses, storage and backups keep the names Task Planner and Today.
+
+- Smorgas Chored: https://elisabethball19-netizen.github.io/Task-planner/ (capital T)
+- Smorgas Today: https://elisabethball19-netizen.github.io/Task-planner/today/
+
+Status: built and in daily use. The live version is `SHELL_VERSION` in `service-worker.js`.
+
+## What it does
+- **Today**: today's tasks with tick boxes, meal prep to-dos from Smorgas Board, the next six days, and "I have a few minutes".
+- **This Week**: the app plans the week by what is most due and the time there is; busy, light and free days; a preview of next week; printing.
+- **Tasks**: every task by how often, one sortable list, reusable to-do lists, tags, linked tasks, steps and a timer.
+- **Plan ahead**: trips, company, busy days and tasks with a date.
+- **Pack**: packing lists and trip prep, in the bottom bar while a trip is near.
+- **Restock**: household supplies to buy, shared with Smorgas Board's Shopping List.
+
+## Documents
+Start with [CLAUDE.md](CLAUDE.md) (working rules and where the code is).
+- [What the app does now](docs/handoff/03-app-experience.txt)
+- [Open work, by number](docs/handoff/04-remaining-work.txt)
+- [Goals and agreed design](docs/handoff/01-app-vision.txt), [look-and-feel rules](docs/handoff/06-ui-rules.txt), [decisions](docs/handoff/07-decisions.txt)
+- [App store release plan](https://github.com/elisabethball19-netizen/meal-rotation/blob/main/docs/handoff/10-release-plan.txt) for all three apps, in the meal-rotation repository
 
 ## Files
-- `index.html` the app; `test.html` the test version: same files, its own storage (`taskPlannerTest:` keys) and its own install icon.
-- `styles.css` all styling; named colors at the top, copied from Meal Rotation.
-- `js/storage.js` the one door for saved data (`taskPlanner:` keys). `js/state.js` the data document, safe saves and Undo/Redo. `js/backup.js` backup save and restore. `js/dialogs.js` message dialog, form dialog and Undo toast. `js/tasks.js` task and group data, wording and starter tasks. `js/library.js` the Task Groups screen and its dialogs. `js/plan.js` week planning (ranking, time budget, spreading; plain functions). `js/week.js` the Today and This Week day cards. `js/restock.js` supplies and the Restock List. `js/icons.js` line icons copied from Meal Rotation. `js/app.js` top bar, settings, bottom nav and screens.
-- `today/` the Today app (her ask 2026-12-19): a separate installable read-only page with today's meal (from Meal Rotation's hand-off) and Today's to-dos with tick boxes. It loads this app's `js/` files and `styles.css`; its own `today.js`, `today.css`, manifests, icons and service worker. `today/test.html` uses the test data.
-- `pwa.js`, `service-worker.js`, `manifest*.webmanifest`, `icons/` installable app and offline support. Bump `SHELL_VERSION` in `service-worker.js` on every change to app files.
+- `index.html` the app; `test.html` the test version: the same files with its own storage (`taskPlannerTest:` keys), a test banner and its own install icon.
+- `today/` Smorgas Today, a separate installable app that loads this app's `js/` files; `today/test.html` uses the test data.
+- `js/` one file per subject; each says at the top what it holds. `js/storage.js` is the one door for saved data, `js/state.js` holds the data, safe saves and Undo/Redo.
+- `styles.css` all styling, with named colors at the top.
+- `pwa.js`, `service-worker.js`, `manifest*.webmanifest`, `icons/` installing and offline use. Bump `SHELL_VERSION` in `service-worker.js` and `APP_VERSION` in `js/app.js` together on every change to app files.
+- `scripts/make_icons.py` makes the icons of all three apps.
 
 ## Checks
-No build. Serve the folder (`python3 -m http.server`) and open `index.html` or `test.html`. Browser checks: `node tests/shell_check.js`, `node tests/data_check.js` and `node tests/library_check.js`, `node tests/week_check.js`, `node tests/pocket_check.js`, `node tests/restock_check.js`, `node tests/weekstart_check.js`, `node tests/mealtodos_check.js`, `node tests/calendar_check.js`, `node tests/today_check.js` (needs Playwright, which is preinstalled in Claude cloud sessions).
+No build. Serve the folder (`python3 -m http.server`) and open `index.html` or `test.html`. The browser checks are `tests/*_check.js`, each run on its own, for example `node tests/shell_check.js`; CLAUDE.md says what each one covers. They need Playwright, which is preinstalled in Claude cloud sessions.

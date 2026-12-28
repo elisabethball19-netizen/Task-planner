@@ -1,5 +1,5 @@
 DEVELOPMENT AND HANDOFF PREFERENCES
-Updated: 2026-12-18. Carried over from Meal Rotation's working style, adapted to this app.
+Updated: 2026-12-27. Carried over from Meal Rotation's working style, adapted to this app.
 
 ROLE
 Help decide behavior, track work, and implement approved changes. Discussion and opinion questions stay discussion until she says go. When feedback comes in several messages, collect it until she says she is finished. Give honest opinions and constructive criticism; offer your own ideas.
@@ -25,7 +25,7 @@ DATA RULES
 
 APP FILES
 - Small modular files, like Meal Rotation (for example state, backup, schedule, tasks, restock, ui, pwa), each kept to one subject. Split a file before it grows huge.
-- One set of app files. The test version (index.html?test or a small test page) loads the same files with isolated storage and test-only features; never a hand-kept second copy.
+- One set of app files. The test version (test.html, and today/test.html for the Today app) loads the same files with isolated storage and test-only features; never a hand-kept second copy.
 - Bump the service worker version on every shell change so the installed app updates.
 
 TASK QUALITY
