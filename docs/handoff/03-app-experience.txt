@@ -19,7 +19,7 @@ TODAY
 
 THIS WEEK
 - Day cards the app fills by what is most due and the time budget: 2 hours a week to start, then the last 4 weeks. Busy week / Light week; a tap on a date marks a day Busy, Light or Don't schedule anything (O4, O17). Re-plan, Print (O22).
-- What is done moves under a closed Completed line at the bottom of its day (S169). A past day shows '3 of 5 tasks completed • 35 minutes' (S170).
+- What is done moves under a closed Completed line at the bottom of its day (S170). A past day shows '3 of 5 tasks completed • 35 minutes' (S171).
 - This week / Next week: next week is a preview, nothing is saved by looking (S129).
 - Reschedule goes to any date; for a repeating task only that turn moves (S130). Not this week leaves it out.
 - Undone Set days, Exact date and one-time tasks wait on the list until done; Roughly tasks are planned again later (D20).

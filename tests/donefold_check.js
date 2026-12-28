@@ -1,4 +1,4 @@
-/* Logic checks for S169: on This Week, what is done sits under a closed Completed line at the bottom of its day.
+/* Logic checks for S170: on This Week, what is done sits under a closed Completed line at the bottom of its day.
    Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/donefold_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -52,7 +52,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     await p.evaluate(() => { commitChange('Company', d => { d.events.push(touch({ id: 'co', kind: 'company', name: 'Grandma', date: '2026-12-15', endDate: '2026-12-16', done: {} })); d.prepLists = [touch({ id: 'cl', kind: 'company', prep: [{ id: 'c1', name: 'Make the beds', minutes: 10, daysBefore: 1 }], keep: [] })]; }); renderView(); });
     const before = await card(0).innerText(); await p.evaluate(() => { const x = calendarItems('2026-12-14', '2026-12-14').find(i => !i.busy); setPrepDone(x.key.slice(2), true); }); await wait();
     ok(before.includes('Make the beds') && !(await card(0).innerText()).includes('Make the beds') && (await head(0).innerText()).includes('3') && (await card(1).innerText()).includes('Grandma'), `${T}: a done prep job goes under Completed, the visit stays`);
-    // S170: a day gone by shows the count and time of what was done; undone tasks move on but still count for it.
+    // S171: a day gone by shows the count and time of what was done; undone tasks move on but still count for it.
     const past = async (n, date) => { if (date) { await p.clock.setFixedTime(new Date(`${date}T09:00:00`)); await p.reload(); await p.click('#bottomNav [data-view=week]'); await wait(); } return (await card(n).locator('.past-day-line').allInnerTexts()).join('|'); };
     ok(await past(0, '2026-12-15') === '3 of 4 tasks completed • 30 minutes' && await head(0).count() === 0, `${T}: a past day shows count and minutes (${await past(0)})`);
     await p.screenshot({ path: `${shots}/${T}-donefold-past-360.png` });

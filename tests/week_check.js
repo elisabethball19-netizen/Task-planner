@@ -161,7 +161,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.day-cards .done-check').count() === 0, `${T}: This Week has no tick boxes`);
     await lineOf(first.name).locator('[data-action=done]').click();
     const t1 = await p.evaluate(id => appData.tasks.find(t => t.id === id), first.taskId);
-    ok(await lineOf(first.name).count() === 0 && (await p.locator('.day-card[data-day="2"] .day-done-head').innerText()).replace(/\s+/g, ' ').trim() === 'Completed 1', `${T}: a done task moves under a closed Completed line on its day (S169)`);
+    ok(await lineOf(first.name).count() === 0 && (await p.locator('.day-card[data-day="2"] .day-done-head').innerText()).replace(/\s+/g, ' ').trim() === 'Completed 1', `${T}: a done task moves under a closed Completed line on its day (S170)`);
     await p.click('.day-done-head');
     ok(t1.lastDone === '2026-12-16' && await p.evaluate(() => appData.doneLog.length) === 1 && await lineOf(first.name).locator('.plan-task-check').count() === 1, `${T}: Done sets last done to today, logs it and shows a check`);
     ok(!(await lineOf(first.name).locator('.task-actions').count()), `${T}: the menu closes after Done`);

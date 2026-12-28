@@ -108,7 +108,7 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 2026-12-21 Backing out of Edit group or New group lands back in Edit groups (v117, both apps). WHY: her ask.
 2026-12-21 9:57 AM (her time) Cold / Warm weather tags on packing items, trip weather guessed from the dates (Nov-Mar cold, May-Sep warm, Apr/Oct both), changeable on the Trip tab; mismatched items start off (O19, v119). WHY: a winter trip needs no swimsuit; kinds alone would split one list by season.
 2026-12-21 9:58 AM (her time) Packing tab section headings use the grocery list's pencil + all on/off switch instead of Add all (O19, v119).
-2026-12-21 11:50 AM (her time) Trip kinds are picked from a dropdown, with Edit <kind> under it (O19, v121). WHY: kinds will pile up; buttons take room.
+2026-12-21 11:50 AM (her time) Trip kinds are picked from a dropdown, with Edit <kind> under it (O19, v122). WHY: kinds will pile up; buttons take room.
 2026-12-21 11:54 AM (her time) Any trip can be copied to a new trip from its Trip tab (O19, v122). WHY: reuse a similar trip instead of setting one up again.
 2026-12-21 12:17-12:19 PM (her time) 'Not on <trip>' + On this trip switch in a master item opened from a trip; press and hold packs all of an item on the trip page (closable tip); one section open at a time on the trip pages (O19, v123).
 2026-12-21 12:46-12:54 PM (her time) Trip kind: pencil on the heading line, + at the top right of the kind list; Before you leave tab renamed Prep (O19, v124).
@@ -257,5 +257,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-28 10:36 AM (her note) S166: Keep apart picks several tasks in one go. WHY: adding them one by one felt wrong. Claude's choice: Goes with stays one task, since each has its own days before or after.
 - 2026-12-28 10:39 AM (her ask) S167: before and after links can follow one step of a task, like Keep apart. WHY: a task's steps can be on different days, so 'the day after Wash laundry' could mean the wrong one.
 - 2026-12-28 11:09 AM (her ask) S168: Spread these out lets her pick which tasks move. WHY: some of them she wants left on today. Claude's choices: nothing is picked at the start, all of today's planned tasks can be picked (not only missed ones), a picked task always leaves today, and the app picks the day and shows it.
-- 2026-12-28 11:16 AM (her ask) S169: on This Week, done tasks move under a closed Completed section in their day. Claude's choices: today and later days only (Today keeps its own done setting), and it closes again when she leaves the page.
-- 2026-12-28 11:25 AM (her ask) S170: a past day shows how many of its tasks were completed and their minutes, not the names. Claude's choice: a day with nothing completed shows no '0 of 5' (rule 28).
+- 2026-12-28 11:16 AM (her ask) S170: on This Week, done tasks move under a closed Completed section in their day. Claude's choices: today and later days only (Today keeps its own done setting), and it closes again when she leaves the page.
+- 2026-12-28 11:25 AM (her ask) S171: a past day shows how many of its tasks were completed and their minutes, not the names. Claude's choice: a day with nothing completed shows no '0 of 5' (rule 28).

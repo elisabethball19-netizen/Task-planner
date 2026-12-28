@@ -10,7 +10,7 @@
                  moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  ahead (ticked from next week's preview), away (left out for a trip), forDate (the date of the turn it stands for, once it was moved or carried off it),
-                 missed (dates that went by with it on their card and not done, S170), changedAt }],
+                 missed (dates that went by with it on their card and not done, S171), changedAt }],
      changedAt }
    Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
    Done log (data.doneLog): [{ id, taskId, partId, date, minutes, everyDay, late (true = done after its day),
@@ -1179,8 +1179,8 @@ function entryName(data, entry) {
 }
 // The day's visible entries, in the order they were planned.
 function dayEntries(data, day) { return (data.week?.entries || []).filter(e => e.day === day && !e.skipped && entryTask(data, e)); }
-/* S170: how a past day went: tasks done of all that were on its card, and the minutes of the done ones. An undone task moves
-   on to today, so a day also counts those that left it undone (entry.missed; forDate for ones carried before v265). A
+/* S171: how a past day went: tasks done of all that were on its card, and the minutes of the done ones. An undone task moves
+   on to today, so a day also counts those that left it undone (entry.missed; forDate for ones carried before v266). A
    trip's or visit's jobs for that day count too, as on its card. */
 function dayResult(data, day) {
   const date = addDays(data.week.weekStart, day), key = e => `${e.taskId}|${e.partId || ''}`;

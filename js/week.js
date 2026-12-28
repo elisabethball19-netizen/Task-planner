@@ -4,7 +4,7 @@
 // S129: the week This Week shows, 0 = this week, 1 = next week's preview (Meal Rotation's rotationWeekOffset). Leaving the page goes back to this week.
 let weekOffset = 0;
 let openEntry = null;   // the task line showing its actions ('e:<entryId>'); 'd:<taskId>' marks an Every day task's tick box
-let openDone = new Set();   // S169: dates whose Completed section is open on This Week; all closed again after another page
+let openDone = new Set();   // S170: dates whose Completed section is open on This Week; all closed again after another page
 
 function todayString() { return localDateString(); }
 
@@ -96,11 +96,11 @@ function dayCard(day, today, preview = null) {
     /* Her ask 2026-12-26 10:45 PM: a past day still says it was a trip day (and a visit, the same way), on one short line. */
     const away = calendarItemsFor(appData, date, today).filter(x => x.busy && (x.event.kind === 'trip' || x.event.kind === 'company'))
       .map(x => `<p class="past-day-line past-event-line"><span class="past-event-kind">${escapeHtml(KIND_LABEL[x.event.kind])}</span> ${escapeHtml(x.event.name)}</p>`).join('');
-    // S170 (her ask 2026-12-28): the count and time, not the names. A day with nothing done keeps its dash.
+    // S171 (her ask 2026-12-28): the count and time, not the names. A day with nothing done keeps its dash.
     const doneLine = done ? `<p class="past-day-line past-day-count">${done} of ${total} ${total === 1 ? 'task' : 'tasks'} completed${minutes && displaySetting('showMinutes') ? ` • ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : ''}</p>` : away ? '' : '<p class="past-day-line"><span class="day-empty">—</span></p>';
     return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
   }
-  // S169: what is done moves under a closed Completed line at the bottom of its day (next week's preview has nothing done).
+  // S170: what is done moves under a closed Completed line at the bottom of its day (next week's preview has nothing done).
   const isDone = e => day < 7 && e.done, plans = calendarItemsFor(appData, date, today).filter(x => x.date === date);
   const lines = entries.filter(e => !isDone(e)).map(e => day > 6 ? previewLine(e, date) : entryLine(e)).join(''), events = plans.filter(x => !x.done).map(eventLine).join('');
   const done = [...plans.filter(x => x.done).map(eventLine), ...entries.filter(isDone).map(entryLine)];
