@@ -7,7 +7,7 @@
      budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'),
      entries: [{ id, taskId, partId (null for a whole task), day (0-6 counted from weekStart, not a weekday), done, doneDate, doneLogId,
                  prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups),
-                 moveTo (set aside until this later date: skipped until landMoved puts it on its week), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
+                 moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  ahead (ticked from next week's preview), away (left out for a trip), forDate (the date of the turn it stands for, once it was moved or carried off it), changedAt }],
      changedAt }
@@ -60,13 +60,13 @@ function planCandidates(data, weekStart, startDay) {
 // Minutes she finished in each of the last 4 weeks (Every day tasks left out). A week first planned
 // mid-week is scaled up to a full week; a week where she finished everything planned counts at least its
 // budget, so the budget can grow. Weeks with nothing finished (not used, away) count as the starting
-// value, so a slow start or a week off does not shrink the plan.
+// value, so a slow start or a week off does not shrink the plan. A turn done ahead counts in the week it was for.
 function learnedBudget(data, weekStart) {
   let total = 0;
   for (let i = 1; i <= LEARN_WEEKS; i++) {
     const start = addDays(weekStart, -7 * i), end = addDays(start, 6);
     const history = data.weekHistory.find(h => h.weekStart === start);
-    const finished = data.doneLog.filter(d => !d.everyDay && !d.who && d.date >= start && d.date <= end).reduce((n, d) => n + d.minutes, 0);
+    const finished = data.doneLog.filter(d => !d.everyDay && !d.who && (d.forDate || d.date) >= start && (d.forDate || d.date) <= end).reduce((n, d) => n + d.minutes, 0);
     const scaled = finished * 7 / (7 - (history?.startDay || 0));
     total += !finished ? START_BUDGET : history?.allDone ? Math.max(scaled, history.budget) : scaled;
   }
@@ -197,6 +197,14 @@ function exactDateOpen(data, task, partId, lastDone, date) {
 
 // Ticked ahead of time from next week's preview (log.forDate, previewDone in js/week.js).
 function turnDoneAhead(data, task, partId, date) { return data.doneLog.some(l => l.forDate === date && l.taskId === task.id && (l.partId || null) === (partId || null)); }
+// When a task or step was last done, not counting turns done ahead for a date from `from` on.
+function lastBeforeAhead(data, taskId, partId, last, from) {
+  if (!last) return last;
+  const logs = data.doneLog.filter(l => l.date === last && l.taskId === taskId && (l.partId || null) === (partId || null));
+  if (!logs.length || logs.some(l => !(l.forDate >= from) || l.prevLastDone === undefined)) return last;   // done for itself that day too
+  const before = logs.map(l => l.prevLastDone).sort((a, b) => (a || '') < (b || '') ? -1 : 1)[0];
+  return before === last ? last : lastBeforeAhead(data, taskId, partId, before, from);
+}
 // Remembers which turn a line stands for before it leaves that day, so a re-plan neither loses nor repeats a turn.
 function keepTurn(week, entry) { if (!entry.forDate) entry.forDate = addDays(week.weekStart, entry.day); }
 
@@ -247,6 +255,8 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
     dailies.forEach((m, d) => { load[d] += m; });
     incomingLoad(data, weekStart, startDay).forEach((m, d) => { load[d] += m; });
     for (const t of data.tasks) if (dueThisWeek(t)) load[daysBetween(weekStart, t.dueDate)] += taskHelper(data, t) ? 0 : taskMinutes(t);
+    // One done ahead keeps its room, so the others stay on their days (S151).
+    for (const t of data.tasks) if (!isRepeating(t) && !taskHelper(data, t)) { const l = data.doneLog.find(x => x.taskId === t.id && x.forDate >= dateAt(startDay) && x.forDate <= dateAt(6)); if (l) load[daysBetween(weekStart, l.forDate)] += taskMinutes(t); }
   }
   // Whether a task may go on a day: there is room, or it is longer than any of its days can ever take
   // beside their set-day tasks, and this is the best of them with nothing else picked for it yet (so it isn't left out forever).
@@ -256,10 +266,35 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
   // The days with room; for a 'Must get done' task all its days when none has any.
   const roomy = (c, days) => { const free = days.filter(d => hasRoom(c, d)); return free.length || !mustDo(c.task) ? free : days; };
   const take = (c, day) => { load[day] += c.minutes; if (c.minutes) picked[day]++; };
-  // A Roughly task whose turn of this week was already done in the week before (moved there from Next week, S142).
-  const doneAhead = c => !(FIXED_KINDS.includes(c.task.kind) || rhythmDays(c.task) < 7) && data.doneLog.some(l => l.forDate >= weekStart && l.forDate <= dateAt(6) && l.taskId === c.task.id && (l.partId || null) === (c.partId || null));
+  /* Turns of this week already done ahead: ticked under Coming up, or moved to the week before and done there (S142, S151).
+     They are still given their day like any other, then left out at the very end (undoneTurns), so ticking one never makes
+     another task jump to that day, and a task linked to it keeps its day. */
+  // (Not the tick of a moved line: that line is in keep and holds the turn itself.)
+  const aheadOf = c => data.doneLog.filter(l => l.forDate >= weekStart && l.forDate <= dateAt(6) && l.taskId === c.task.id && (l.partId || null) === (c.partId || null) && !keep.some(e => e.doneBy === l.id && e.forDate === l.forDate));
+  const aheadDays = c => [...new Set(aheadOf(c).map(l => daysBetween(weekStart, l.forDate)))].sort((a, b) => a - b);
+  const onceAWeek = c => !FIXED_KINDS.includes(c.task.kind) && Math.floor(7 / rhythmDays(c.task)) <= 1;
+  const doneAhead = c => onceAWeek(c) && aheadDays(c).length > 0 && !aheadDays(c).some(d => d >= startDay);
+  // How due a task was before its turn was done ahead, so its place among the others stays the same.
+  const asBefore = c => {
+    const last = lastBeforeAhead(data, c.task.id, c.partId, c.lastDone, dateAt(startDay));
+    return last === c.lastDone ? c : { ...c, lastDone: last, rank: rankOn(c.task, last, dateAt(6)) };
+  };
+  // Leaves out the turns done ahead: a Roughly task gives up the nearest turn for each (all of them when it comes once a week).
+  const undoneTurns = list => {
+    const out = new Set();
+    for (const c of new Set(list.filter(x => !x.oneTime).map(x => x.c))) {
+      const ahead = aheadDays(c), mine = list.filter(x => x.c === c && x.day >= 0);
+      for (const a of ahead) {
+        if (FIXED_KINDS.includes(c.task.kind)) { mine.filter(x => x.day === a).forEach(x => out.add(x)); continue; }
+        if (onceAWeek(c)) { mine.forEach(x => out.add(x)); continue; }
+        const near = mine.filter(x => !out.has(x)).sort((x, y) => Math.abs(x.day - a) - Math.abs(y.day - a) || x.day - y.day)[0];
+        if (near && (a >= startDay || Math.abs(near.day - a) <= rhythmDays(c.task) / 2)) out.add(near);
+      }
+    }
+    return list.filter(x => !out.has(x));
+  };
   const chosen = [], linked = [];
-  const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
+  const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).map(asBefore).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
     .map((c, i) => { const helper = !!taskHelper(data, c.task); return { ...c, i, helper, own: c.minutes, minutes: helper ? 0 : c.minutes }; })
     // 'Must get done' tasks first, so the others make room. Then most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
     // With her own day times, tasks that keep their day go before all of them, so the rest fit around them.
@@ -312,7 +347,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
       const turns = pinnedDays(c.task).map(wd => dateAt(offsetOfWeekday(weekStart, wd)));
       for (const date of turns) {
         const day = daysBetween(weekStart, date);
-        if (day < startDay || keptOff(data, c.task, date) || !inSeason(c.task, date) || turnTaken(c, date, turns) || turnDoneAhead(data, c.task, c.partId, date)) continue;
+        if (day < startDay || keptOff(data, c.task, date) || !inSeason(c.task, date) || turnTaken(c, date, turns)) continue;
         chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes; fixedLoad[day] += c.minutes;
       }
       continue;
@@ -322,7 +357,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
       // One done early (within half its rhythm before the date) is left out; nothing on a trip day.
       const turns = intervalDates(c.task, weekStart, dateAt(6));
       for (const date of turns.filter(d => d >= dateAt(startDay))) {
-        if (!exactDateOpen(data, c.task, c.partId, c.lastDone, date) || turnTaken(c, date, turns)) continue;
+        if ((!exactDateOpen(data, c.task, c.partId, c.lastDone, date) && !(turnDoneAhead(data, c.task, c.partId, date) && !keptOff(data, c.task, date) && inSeason(c.task, date))) || turnTaken(c, date, turns)) continue;
         const day = daysBetween(weekStart, date);
         chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes; fixedLoad[day] += c.minutes;
       }
@@ -448,7 +483,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
   }
   // Tasks planned together also sit together on the day's card.
   const inOrder = [];
-  for (const x of chosen) {
+  for (const x of undoneTurns(chosen)) {
     const k = bunchKey.get(x.c.task.id), at = k ? inOrder.map(o => o.day === x.day && bunchKey.get(o.c.task.id) === k).lastIndexOf(true) : -1;
     if (at >= 0) inOrder.splice(at + 1, 0, x); else inOrder.push(x);
   }
@@ -563,7 +598,8 @@ function reschedulePreview(data, taskId, partId, shown, date, today) {
 // doing another of its turns doesn't count.
 function moveSettled(data, e) {
   const task = data.tasks.find(t => t.id === e.taskId); if (!task) return true;
-  const last = ((e.partId && task.parts.find(p => p.id === e.partId)) || task).lastDone;
+  if (e.doneBy && data.doneLog.some(l => l.id === e.doneBy)) return true;   // ticked under Coming up (S151); ticking another of its turns there doesn't settle this one
+  const last = lastBeforeAhead(data, e.taskId, e.partId, ((e.partId && task.parts.find(p => p.id === e.partId)) || task).lastDone, addDays(data.week?.weekStart || '9999-01-01', 7));
   if (!last || last < (e.movedOn || e.moveTo)) return false;
   if (!e.picked || !isRepeating(task) || !manyTurns(task)) return true;
   // Another of its turns since then, before or after the moved one, is what was done.
@@ -606,7 +642,9 @@ function makeWeekPlan(data, today, nudge = null) {
   const budget = Math.round(usualBudget(data, weekStart) * (NUDGE[nudge] || 1));
   // A turn of this new week that was moved to a day in the old one and is still open carries over (carryIntoWeek), so its own day stays free.
   const early = data.week?.weekStart < weekStart ? data.week.entries.filter(e => !e.moveTo && !e.skipped && !e.done && e.forDate >= weekStart && carriesOver(data, e)).map(e => ({ ...e, skipped: true, moveTo: e.forDate })) : [];
-  return { id: newId(), weekStart, startDay, budget, nudge, entries: fillWeek(data, weekStart, startDay, budget, [...waitingMoves(data), ...early], nudge), changedAt: Date.now() };
+  // A moved line ticked under Coming up still holds its own turn, so that turn doesn't come back.
+  const ticked = (data.week?.entries || []).filter(e => e.moveTo && data.doneLog.some(l => l.id === e.doneBy));
+  return { id: newId(), weekStart, startDay, budget, nudge, entries: fillWeek(data, weekStart, startDay, budget, [...waitingMoves(data), ...ticked, ...early], nudge), changedAt: Date.now() };
 }
 
 // Re-plan the days still ahead (today on): done entries and scheduled one-time tasks stay.
@@ -951,12 +989,31 @@ function previewNextWeek(data, today) {
     if (e.done || e.skipped || addDays(week.weekStart, e.day) < today) continue;
     const task = copy.tasks.find(t => t.id === e.taskId); if (!task) continue;
     const target = (e.partId && task.parts.find(p => p.id === e.partId)) || task, date = addDays(week.weekStart, e.day);
-    if (e.forDate > addDays(week.weekStart, 6)) copy.doneLog.push({ id: newId(), taskId: e.taskId, partId: e.partId || null, date, forDate: e.forDate, minutes: 0 });   // next week's turn, done early
+    copy.doneLog.push({ id: newId(), taskId: e.taskId, partId: e.partId || null, date, ...(e.forDate > addDays(week.weekStart, 6) ? { forDate: e.forDate } : {}), prevLastDone: target.lastDone, minutes: 0 });   // forDate: next week's turn, done early
     for (const t of target === task ? [task, ...task.parts] : [target]) if (!t.lastDone || date > t.lastDone) t.lastDone = date;
   }
   const next = makeWeekPlan(copy, addDays(week.weekStart, 7));
   landMoved(copy, week.entries, next, next.weekStart);
   return next;
+}
+
+/* Ticks under Coming up from before S151 (2026-12-27) didn't say which turn they were for, so a task that comes every week
+   or more often stayed on its day there and got ticked again and again. Ticks of one task on one day become one, and what
+   is left stands for its next turn. It runs on loaded data and backups; a tick that knows its turn is never touched. */
+function tidyAheadTicks(data, today) {
+  const week = data.week, first = new Map(), turns = new Map(); if (!week) return;
+  const old = week.entries.filter(e => { const t = data.tasks.find(x => x.id === e.taskId); return e.ahead && e.done && !e.forDate && t && t.kind === 'turn' && isRepeating(t); });
+  if (!old.length) return;
+  const preview = previewNextWeek(data, today), key = e => `${e.taskId}:${e.partId || ''}`, gone = new Set();
+  for (const e of old) {
+    const k = key(e), same = `${k}:${e.doneDate}`;
+    if (first.has(same)) { gone.add(e); data.doneLog = data.doneLog.filter(l => l.id !== e.doneLogId); continue; }
+    first.set(same, e);
+    if (!turns.has(k)) turns.set(k, addDays(preview.weekStart, Math.min(6, ...preview.entries.filter(x => key(x) === k).map(x => x.day))));
+    touch(e).forDate = turns.get(k);
+    const log = data.doneLog.find(l => l.id === e.doneLogId); if (log) touch(log).forDate = e.forDate;
+  }
+  week.entries = week.entries.filter(e => !gone.has(e));
 }
 
 /* D10: the meal to-dos for one day card, from Meal Rotation's hand-off (shape agreed 2026-12-18:

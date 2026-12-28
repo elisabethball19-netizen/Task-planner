@@ -309,14 +309,18 @@ function entryDone(id) {
   commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today, e.late, e.forDate); e.done = true; e.doneDate = today; touch(e); });
 }
 // O10: ticking a task from next week's preview does it today: it joins today's list as done.
-// date: the day it was planned for, so a task on set days isn't asked again for that day.
+// date: the day it was planned for, so that turn isn't planned again (every kind of task since S151).
 function previewDone(taskId, partId, date) {
   const today = todayString(); partId = partId || null;
   if (!findTask(taskId)) return;
   commitChange('Done', d => {
     ensureWeek(d, today);
-    const logId = markDone(d, taskId, partId, false, today), ahead = date && FIXED_KINDS.includes(d.tasks.find(t => t.id === taskId).kind) ? { forDate: date } : {};
+    // A line moved to that day stands for its own turn (forDate) and is settled by this tick.
+    const mine = e => e.taskId === taskId && (e.partId || null) === partId, next = date && previewNextWeek(d, today);
+    const line = next && next.entries.find(e => mine(e) && !e.skipped && addDays(next.weekStart, e.day) === date), moved = d.week.entries.filter(e => mine(e) && e.moveTo && e.moveTo === date);
+    const logId = markDone(d, taskId, partId, false, today, !!line?.late), ahead = date ? { forDate: line?.forDate || date } : {};
     Object.assign(d.doneLog.find(l => l.id === logId), ahead);
+    moved.forEach(e => { touch(e).doneBy = logId; });
     d.week.entries.push(newEntry({ ...ahead, ahead: true, taskId, partId, day: dayIndex(today, firstWeekday(d)), done: true, doneDate: today, doneLogId: logId }));
   });
 }
