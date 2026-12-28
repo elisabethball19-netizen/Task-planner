@@ -17,7 +17,7 @@ function printWeekData(offset, { daily = true, meals = true, layout = 'list' } =
     return {
       name: WEEKDAYS[weekdayOf(date)], date: short(date),
       meals: mine.filter(m => m.date === date).map(m => ({ label: tabs ? String(m.plan || '') : '', name: String(m.name), sides: Array.isArray(m.sides) ? m.sides.map(String) : [] })),
-      events: cal.filter(x => x.busy).map(x => (x.event.kind === 'trip' ? 'Away: ' : x.event.kind === 'company' ? 'Company: ' : '') + x.event.name),
+      events: cal.filter(x => x.busy).map(x => (x.event.kind === 'trip' ? 'Away: ' : x.event.kind === 'company' ? 'Company: ' : x.event.start ? `${busyText(x.event)} ` : '') + x.event.name),
       tasks: [...cal.filter(x => x.prep).map(x => ({ text: `${x.prep.name} (${x.event.name})`, note: note(Number(x.prep.minutes) || 0), done: x.done })),
         ...(displaySetting('showMealTodos') ? plan.todos.filter(t => t.due === date).map(t => ({ text: String(t.text), done: !!t.done })) : []),
         ...entries.filter(e => e.day === day && !e.skipped && entryTask(appData, e)).map(e => ({ text: entryName(appData, e), note: note(entryMinutes(appData, e), helperName(appData, entryTask(appData, e))), done: !!e.done }))]
