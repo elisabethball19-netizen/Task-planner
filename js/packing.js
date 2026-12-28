@@ -630,14 +630,14 @@ function openPackingList(eventId, start = null, after = null) {
     const title = body.closest('.form-dialog-panel')?.querySelector('.form-dialog-title'); if (title) title.textContent = event.name;
     // Before you leave: each prep task with a switch (on = it shows on her to-do list for this trip; her ask 2026-12-20
     // 21:14), its name opens it to change; the section folds (her ask 21:13), folded to start.
-    const preps = eventPrepAll(appData, event).map(x => ({ ...x, date: addDays(start, -Math.max(0, Number(x.prep.daysBefore) || 0)), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] })).sort((a, b) => a.date.localeCompare(b.date));
+    const preps = eventPrepAll(appData, event).map(x => ({ ...x, date: prepDate(event, x.prep, start), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] })).sort((a, b) => a.date.localeCompare(b.date));
     const onCount = preps.filter(x => !x.hidden).length;
     let html = `<p class="pack-trip-dates">${escapeHtml(packDateText(event, start))}</p>
       <button type="button" class="add-part pack-edit-trip" data-action="edit-trip">${icon('edit')}<span>Edit trip: name, dates, repeat</span></button>
       <div class="field"><div class="cal-section-head pack-prep-head"><button type="button" class="pack-prep-toggle" data-action="fold-preps" aria-expanded="${prepsOpen}"><span class="cal-section-title">Before you leave</span><span class="pack-prep-count">${escapeHtml(`${onCount} of ${preps.length} on`)}</span></button>
         <span class="pack-head-tools"><button type="button" class="iconbtn cal-head-add" data-action="add-trip-prep" title="Add prep task" aria-label="Add prep task">${icon('plus')}</button><button type="button" class="iconbtn pack-prep-chevron" data-action="fold-preps" aria-expanded="${prepsOpen}" aria-label="${prepsOpen ? 'Fold' : 'Show'} Before you leave">${icon(prepsOpen ? 'chevronUp' : 'chevronDown')}</button></span></div>
       ${prepsOpen ? `<div class="pack-preps keep-list">${preps.map(x => {
-        const note = [eventDateText(x.date), daysBeforeText(Number(x.prep.daysBefore) || 0), x.prep.minutes ? `${x.prep.minutes} min` : '', x.done ? 'done' : '', x.changed ? 'this trip' : ''].filter(Boolean).join(' · ');
+        const note = [eventDateText(x.date), prepWhenText(x.prep), x.prep.minutes ? `${x.prep.minutes} min` : '', x.done ? 'done' : '', x.changed ? 'this trip' : ''].filter(Boolean).join(' · ');
         return `<div class="switch-option pack-prep${x.hidden ? ' is-off' : ''}"><input type="checkbox" class="preference-switch" role="switch" data-prep-on="${escapeHtml(x.prep.id)}"${x.hidden ? '' : ' checked'} aria-label="On my to-do list: ${escapeHtml(x.prep.name)}"><button type="button" class="pack-prep-name" data-prep-edit="${escapeHtml(x.prep.id)}" aria-label="Edit ${escapeHtml(x.prep.name)}"><span class="restock-name">${escapeHtml(x.prep.name)}</span><small class="keep-note pack-prep-when">${escapeHtml(note)}</small></button></div>`; }).join('')
         || '<p class="cal-none">No prep tasks yet. Tap + to add one.</p>'}</div>` : ''}</div>
       ${people.length ? `<button type="button" class="prep-line pack-going" data-action="who-going">${escapeHtml(`Who’s going: ${goingText}`)}</button>`
@@ -831,28 +831,31 @@ function clearPrepOver(ev, id) {
 }
 /* Several jobs at once, picked on Trip prep's Master list (S117): when and minutes; an empty box keeps what each job has. */
 function openPrepBulkEdit(eventId, ids, after = null) {
+  const sides = new Set(eventPrepAll(appData, appData.events.find(e => e.id === eventId)).filter(x => ids.includes(x.prep.id)).map(x => isAfterJob(x.prep) ? 'after' : 'before'));
+  const was = sides.size === 1 ? [...sides][0] : '', when = prepWhenField(true, was);
   const dialog = openFormDialog({
     title: ids.length === 1 ? 'Edit 1 job' : `Edit ${ids.length} jobs`,
     build: body => {
       body.classList.add('cal-dialog');
       body.innerHTML = `<p class="field-hint">Leave a box empty and each job keeps its own.</p>
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" placeholder="–"><span class="field-word">days before</span></div>
+        ${when.html(null)}
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes" placeholder="–"><span class="field-word">minutes</span></div>
         <label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master" checked><span>Update master list</span></label>`;
+      when.wire(body);
     },
     onSave: () => {
       const q = k => dialog.panel.querySelector(`[data-prep=${k}]`), days = q('days').value.trim(), min = q('minutes').value.trim(), toMaster = q('to-master').checked, next = {};
-      if (days !== '') { next.daysBefore = Number(days); if (!Number.isInteger(next.daysBefore) || next.daysBefore < 0 || next.daysBefore > 90) throw Error('Days before is a whole number from 0 to 90.'); }
       if (min !== '') { next.minutes = Number(min); if (!Number.isInteger(next.minutes) || next.minutes < 0 || next.minutes > 600) throw Error('Minutes go from 0 to 600.'); }
-      if (!Object.keys(next).length) return true;
+      const nextFor = p => ({ ...when.read(days, p), ...next });   // the day depends on whether the job is before or after
+      if (!eventPrepAll(appData, appData.events.find(e => e.id === eventId)).some(x => ids.includes(x.prep.id) && Object.keys(nextFor(x.prep)).length)) return true;
       const ok = commitChange(`Edit ${ids.length} jobs`, d => {
         const ev = d.events.find(x => x.id === eventId); if (!ev) return;
         const now = new Map(eventPrepAll(d, ev).map(x => [x.prep.id, x])), master = ids.filter(id => now.get(id) && !now.get(id).extra);
-        if (ev.extraPrep?.some(p => ids.includes(p.id))) ev.extraPrep = ev.extraPrep.map(p => ids.includes(p.id) ? { ...p, ...next } : p);
+        if (ev.extraPrep?.some(p => ids.includes(p.id))) ev.extraPrep = ev.extraPrep.map(p => ids.includes(p.id) ? { ...p, ...nextFor(p) } : p);
         // Only the picked fields move to the master list; a job's other changes stay with this trip.
-        if (toMaster) { editPrepMaster(d, ev.kind, l => l.forEach((p, i) => { if (master.includes(p.id)) l[i] = { ...p, ...next }; }));
-          for (const id of master) if (ev.prepOver?.[id]) { const cur = { ...ev.prepOver[id] }; Object.keys(next).forEach(k => delete cur[k]); const o = { ...ev.prepOver }; if (Object.keys(cur).length) o[id] = cur; else delete o[id]; ev.prepOver = o; } }
-        else for (const id of master) ev.prepOver = { ...(ev.prepOver || {}), [id]: { ...(ev.prepOver?.[id] || {}), ...next } };
+        if (toMaster) { editPrepMaster(d, ev.kind, l => l.forEach((p, i) => { if (master.includes(p.id)) l[i] = { ...p, ...nextFor(now.get(p.id).prep) }; }));
+          for (const id of master) if (ev.prepOver?.[id]) { const cur = { ...ev.prepOver[id] }; Object.keys(nextFor(now.get(id).prep)).forEach(k => delete cur[k]); const o = { ...ev.prepOver }; if (Object.keys(cur).length) o[id] = cur; else delete o[id]; ev.prepOver = o; } }
+        else for (const id of master) ev.prepOver = { ...(ev.prepOver || {}), [id]: { ...(ev.prepOver?.[id] || {}), ...nextFor(now.get(id).prep) } };
         touch(ev);
       });
       if (ok) { after?.(); afterDialogClosed(() => showUndoToast(`${ids.length === 1 ? '1 job' : `${ids.length} jobs`} changed`)); }
@@ -871,7 +874,7 @@ function deletePrepJobs(eventId, ids) {
   });
 }
 /* opts.master (Trip prep and its Master list): the Update master list box shows, on each time (off for a job only this trip has), as in
-   Edit item on Pack (S117). On, adding, editing and deleting save to the Before each trip master list; off, they are for this trip. */
+   Edit item on Pack (S117). On, adding, editing and deleting save to the Trip prep master list; off, they are for this trip. */
 function openTripPrepDialog(eventId, prepId, after = null, opts = {}) {
   const event = appData.events.find(e => e.id === eventId); if (!event) return null;
   const item = prepId ? eventPrepAll(appData, event).find(x => x.prep.id === prepId)?.prep : null; if (prepId && !item) return null;
@@ -885,7 +888,7 @@ function openTripPrepDialog(eventId, prepId, after = null, opts = {}) {
     });
     return save('Edit prep task', (d, ev) => {
       if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l[i] = { ...l[i], ...next }; }); clearPrepOver(ev, prepId); }
-      else { const base = prepListFor(d, 'trip').prep.find(p => p.id === prepId) || {}, same = ['name', 'daysBefore', 'minutes'].every(k => (base[k] ?? null) === (next[k] ?? null));
+      else { const base = prepListFor(d, 'trip').prep.find(p => p.id === prepId) || {}, same = ['name', 'daysBefore', 'daysAfter', 'minutes'].every(k => (base[k] ?? null) === (next[k] ?? null));
         const hid = ev.prepOver?.[prepId] && 'hidden' in ev.prepOver[prepId] ? { hidden: !!ev.prepOver[prepId].hidden } : {};
         if (same) clearPrepOver(ev, prepId); else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...next, ...hid } }; }
     });
@@ -897,7 +900,7 @@ function openTripPrepDialog(eventId, prepId, after = null, opts = {}) {
     });
     if (ok) afterDialogClosed(() => showUndoToast(isExtra ? `${item.name} removed` : toMaster ? `${item.name} removed from every trip` : `${item.name} switched off for this trip`));
     return ok;
-  } : null, item ? 'Edit prep task' : 'Add prep task', true, opts.master ? !isExtra : null);
+  } : null, item ? 'Edit prep task' : 'Add prep task', true, opts.master ? !isExtra : null, !!opts.after);
 }
 
 // How many for this trip only (her answer 5b): the trip's own window for the item (S104: one How many everywhere).

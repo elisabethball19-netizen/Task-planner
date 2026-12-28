@@ -120,7 +120,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.old, 'older saved data gets an empty calendar');
     ok(r.trip.onTrip === 1 && !r.trip.fri && !r.trip.often.split(',').some(d => d >= 3 && d <= 5), `on trip days only the set-day task is planned (S137): no spread tasks, no frequent turns (${JSON.stringify(r.trip)})`);
     ok(r.tripEvery === 'true,true,false', `Every day tasks show on trip days, unless kept off trips (S144) (${r.tripEvery})`);
-    ok(r.prep === '2026-12-03,2026-12-10,2026-12-14,2026-12-16', `starter trip prep lands 14, 7, 3 and 1 days before (${r.prep})`);
+    ok(r.prep === '2026-12-03,2026-12-10,2026-12-14,2026-12-16,2026-12-19,2026-12-19,2026-12-19', `starter trip prep lands 14, 7, 3 and 1 days before, After returning on the last day (${r.prep})`);
     ok(r.prepWait === 'trip-car,trip-mail,trip-laundry,trip-pack' && r.prepWaitAfter === 0, `prep not ticked waits on Today until the trip starts (${r.prepWait})`);
     ok(r.prepLoad === 60 && r.prepLoadDone === 0, `a prep task's minutes count on its day until it's ticked (${r.prepLoad}, ${r.prepLoadDone})`);
     ok(r.company.after < r.company.before || r.company.before === 0, `company days get fewer tasks (${JSON.stringify(r.company)})`);

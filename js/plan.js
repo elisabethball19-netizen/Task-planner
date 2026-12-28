@@ -156,7 +156,7 @@ function incomingLoad(data, weekStart, startDay) {
 
 /* Trips and company (S137, her rules 2026-12-27; before, nothing at all was planned on a trip day): Set days, Exact date,
    one-time and 'Must get done' tasks treat a trip day like any other day, for planning and for carrying over. Any other
-   Roughly task stays off trips. Each repeating task has its own switches in More options: 'Don’t schedule during trips'
+   Roughly task stays off trips. Each repeating task has its own switches at the bottom of Edit task: 'Don’t schedule during trips'
    (task.noTrips, set only by hand; missing = the default, on for Roughly without Must get done, S146) and '… company' (task.noCompany): a turn on such a day is left out, not saved for later
    (a 'Must get done' one goes on another day that week if there is one). Every day tasks: everyDayFilter. */
 function offTrips(task) { return task.noTrips ?? (task.kind === 'turn' && isRepeating(task) && !mustDo(task)); }

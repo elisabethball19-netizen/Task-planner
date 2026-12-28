@@ -59,7 +59,7 @@ function eventLine(item) {
   // O6: the trip's Pack task opens its packing list instead of the trip.
   const pack = item.prep && e.kind === 'trip' && typeof openPackingList === 'function' && isPackPrep(item.prep);
   return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" ${pack ? 'data-action="open-packing"' : 'data-action="edit-event"'}${item.start ? ` data-start="${item.start}"` : ''} data-event-id="${e.id}">
-    <span class="plan-task-group">${escapeHtml([item.prep ? 'Prep' : KIND_LABEL[e.kind], note].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
+    <span class="plan-task-group">${escapeHtml([item.prep ? (isAfterJob(item.prep) ? 'After trip' : 'Prep') : KIND_LABEL[e.kind], note].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
     </button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
 }
 // Minutes sit on a small line over the name ('10 MIN'; was 'KITCHEN · 10 MIN' before tags, S16), so a task is two lines.

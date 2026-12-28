@@ -914,7 +914,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .recipe-tag-dialog-field{margin:8px 0 10px}
 .recipe-tag-suggestions{max-height:40vh;overflow-y:auto;margin:0 0 6px}
 .when-clear{flex:0 0 40px;width:40px;height:40px;margin-right:-6px;color:#555}
-.when-clear[hidden],.more-options .switch-option[hidden]{display:none}
+.when-clear[hidden],.task-editor .switch-option[hidden]{display:none}
 .when-clear svg{width:20px;height:20px}   /* matches Meal Rotation v925 remove-side x (.inline-side-trash: 20px) in the calendar icon's dark grey #555 (her asks 2026-12-23) */   /* Quick add date box: x = No date (her yes 2026-12-22), sized like .part-row x */
 
 /* A closable tip on a page sits in Meal Rotation's soft green tip box (.onboarding-hint); inside a window it stays plain in both apps. */
@@ -949,7 +949,7 @@ body.trip-selecting .quick-add-fab{display:none}
 #test-banner~#topQuickBar{top:var(--test-banner-height,0px);transform:translate(-50%,calc(-110% - var(--test-banner-height,0px)))}
 #test-banner~#topQuickBar.show{transform:translate(-50%,0)}
 
-/* Edit task > More options (her go 2026-12-23): Notes, months, links, steps and tags fold away; the closed row says what is set. */
+/* Quick add > More options (her go 2026-12-23; not in Edit task since S155): Notes, months, links, steps and tags fold away; the closed row says what is set. */
 .more-options{border-top:1px solid #dedede;padding-top:4px}
 .more-options>summary{display:flex;align-items:center;gap:10px;min-height:44px;list-style:none;cursor:pointer}
 .more-options>summary::-webkit-details-marker{display:none}

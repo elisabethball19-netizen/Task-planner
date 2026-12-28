@@ -561,7 +561,7 @@ function orgKeep(t, id) {
    any time however early (the same tick as on Today and This Week, setPrepDone in js/calendar.js); one 'when' section open at a time.
    Which jobs are on is chosen in its own Master list, a pop-up like Pack's (tab 'jobs'). */
 function tripJobs({ event, start }) {
-  return eventPrepAll(appData, event).map(x => { const days = Math.max(0, Number(x.prep.daysBefore) || 0); return { ...x, id: x.prep.id, name: x.prep.name, on: !x.hidden, days, date: addDays(start, -days), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] }; })
+  return eventPrepAll(appData, event).map(x => { const days = prepDays(x.prep); return { ...x, id: x.prep.id, name: x.prep.name, on: !x.hidden, days, date: prepDate(event, x.prep, start), done: !!event.done?.[prepDoneKey(event, x.prep.id, start)] }; })
     .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 function jobMinutes(x) { return x.prep.minutes && displaySetting('showMinutes') ? `<span class="plan-task-minutes">${x.prep.minutes} min</span>` : ''; }
@@ -571,7 +571,8 @@ function renderTripPrep(main, t) {
   if (jobs.length) html += '<p class="field-hint" data-prep-tip>Check off a job any time, even weeks early, and it won’t come up on Today. Hold its name to edit it.</p>';
   if (!jobs.length) html += `<p class="empty-note">No jobs for this trip yet.</p><button type="button" class="welcome-primary" data-trip-nav="jobs">Choose jobs from your master list</button>`;
   else html += tripSummaryHtml(n === jobs.length ? 'All done' : `${n} of ${jobs.length} done`, 'prep', n > 0, 'jobs');
-  if (!tripScreen.beforeSet && jobs.length) { tripScreen.beforeSet = true; const first = (PREP_GROUPS.find(([, , test]) => jobs.some(x => test(x) && !x.done)) || PREP_GROUPS.find(([, , test]) => jobs.some(test)))[0]; tripScreen.beforeFolded = new Set(PREP_GROUPS.map(g => g[0]).filter(k => k !== first)); }
+  if (!tripScreen.beforeSet && jobs.length) { tripScreen.beforeSet = true; const back = tripEndOf(t.event, t.start) <= todayString() && jobs.some(x => x.days < 0 && !x.done) && PREP_GROUPS.find(g => g[0] === 'after');   // home again: After returning opens
+    const first = (back || PREP_GROUPS.find(([, , test]) => jobs.some(x => test(x) && !x.done)) || PREP_GROUPS.find(([, , test]) => jobs.some(test)))[0]; tripScreen.beforeFolded = new Set(PREP_GROUPS.map(g => g[0]).filter(k => k !== first)); }
   for (const [key, name, test] of PREP_GROUPS) {
     const items = jobs.filter(test); if (!items.length) continue;
     const left = items.filter(x => !x.done).length;
@@ -589,7 +590,7 @@ function renderTripJobs(main, t) {
   const tools = pickToggleHtml(picking, 'data-trip-action="org-select"');
   let html = tripTitle(picking ? `${picked.size} selected` : 'Master list', tools, `${t.event.name} · Trip prep`);
   html += picking ? `<p class="field-hint org-pick-hint">${tripScreen.setOpen.size ? 'Pick jobs to edit.' : 'Open a section and pick jobs to edit.'}</p>`
-    : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which jobs you want to do before ${t.event.name}.`)}</p>`;
+    : `<p class="field-hint" data-organize-tip>${escapeHtml(`Select which jobs you want to do before and after ${t.event.name}.`)}</p>`;
   html += searchLine('trip-org-search', tripScreen.search, 'Search jobs');
   const shown = searchSections(PREP_GROUPS.map(([key, name, test]) => ({ key, name, items: all.filter(test) })).filter(s => s.items.length), sq, x => packNameKey(x.name).includes(sq));
   for (const { key, name, items, named } of shown) {
@@ -607,18 +608,19 @@ function renderTripJobs(main, t) {
   main.innerHTML = html; main._tips = null;
   if (!picking) dismissibleTip(main, main.querySelector('[data-organize-tip]'), 'trip-jobs-master'); { const i = main.querySelector('.tip-restore'); if (i) main.querySelector('.trip-title-row').append(i); }
 }
-const PREP_GROUPS = [['far', 'More than a week before', x => x.days > 7], ['week', 'The week before', x => x.days >= 2 && x.days <= 7], ['before', 'The day before', x => x.days === 1], ['day', 'The day you leave', x => x.days === 0]];   // split (her note 2026-12-22 3:30 PM)
+const PREP_GROUPS = [['far', 'More than a week before', x => x.days > 7], ['week', 'The week before', x => x.days >= 2 && x.days <= 7], ['before', 'The day before', x => x.days === 1], ['day', 'The day you leave', x => x.days === 0], ['after', 'After returning', x => x.days < 0]];   // after: S156;   // split (her note 2026-12-22 3:30 PM)
 /* Her note 2026-12-22 2:55 PM: the job's minutes beside its name (like task rows), no chevron; a tap on the name in Master list opens
    the job window (edit, delete). */
 // The + on Prep: a new job for the master list (it shows on this trip); its group opens so she sees it.
 function tripAddPrep(t) {
   const before = new Set(prepListFor(appData, t.event.kind).prep.map(p => p.id));
+  const afterOpen = !!document.querySelector(`${tripPop() ? '#tripPop [data-trip-setfold=after]' : '#view [data-trip-beforefold=after]'}[aria-expanded=true]`);   // added while After returning is open: it starts as one
   return openTripPrepDialog(t.event.id, null, () => {
     const job = prepListFor(appData, t.event.kind).prep.find(p => !before.has(p.id));
     if (!job) { renderView(); return; }
-    { const d = Math.max(0, Number(job.daysBefore) || 0), g = PREP_GROUPS.find(([, , test]) => test({ days: d }))?.[0]; tripScreen.beforeFolded = new Set(PREP_GROUPS.map(x => x[0]).filter(k => k !== g)); tripScreen.setOpen = new Set([g]); }
+    { const d = prepDays(job), g = PREP_GROUPS.find(([, , test]) => test({ days: d }))?.[0]; tripScreen.beforeFolded = new Set(PREP_GROUPS.map(x => x[0]).filter(k => k !== g)); tripScreen.setOpen = new Set([g]); }
     renderView();
-  }, { master: true });
+  }, { master: true, after: afterOpen });
 }
 function prepRowHtml(x, tick = false) {
   const id = escapeHtml(x.id), nm = escapeHtml(x.name), pk = tripScreen.picked.has(x.id);
@@ -637,7 +639,7 @@ function renderTripNotes(main, { event, start }) {
    some are on; mixed -> all on, on -> all off, off -> back to the mix it had). */
 function prepGroupAll(t, key) {
   const grp = PREP_GROUPS.find(g => g[0] === key); if (!grp) return;
-  const items = eventPrepAll(appData, t.event).map(x => ({ ...x, days: Math.max(0, Number(x.prep.daysBefore) || 0) })).filter(grp[2]).sort((a, b) => a.prep.name.localeCompare(b.prep.name));
+  const items = eventPrepAll(appData, t.event).map(x => ({ ...x, days: prepDays(x.prep) })).filter(grp[2]).sort((a, b) => a.prep.name.localeCompare(b.prep.name));
   const ids = items.map(x => x.prep.id), st = items.map(x => !x.hidden), n = st.filter(Boolean).length, pos = st.length && n === st.length ? 'on' : n === 0 ? 'off' : 'mixed';
   const sk = `prep:${key}`, store = tripScreen.tri[sk] || (tripScreen.tri[sk] = { v: null, ids: '', after: '' });
   if (store.v && (store.after !== JSON.stringify(st) || store.ids !== JSON.stringify(ids))) store.v = null;
@@ -816,11 +818,11 @@ function handleTripsClick(event) {
   const pm = el('[data-trip-prep-master]');
   if (pm && t) { const id = pm.dataset.tripPrepMaster, x = eventPrepAll(appData, t.event).find(y => y.prep.id === id); if (!x) return true; const on = !x.hidden;
     const mp = prepListFor(appData, t.event.kind).prep.find(p => p.id === id), flip = !x.extra && mp && tripScreen.flipped.has(id) && !!mp.off !== x.hidden;
-    const fields = { name: x.prep.name, daysBefore: x.prep.daysBefore, minutes: x.prep.minutes ?? null };
+    const fields = { name: x.prep.name, daysBefore: x.prep.daysBefore, daysAfter: x.prep.daysAfter ?? null, minutes: x.prep.minutes ?? null };
     if (commitChange(x.changed ? 'Prep task saved to the master list' : on ? 'Prep task on in the master list' : 'Prep task off in the master list', d => {
       const ev = d.events.find(e => e.id === t.event.id); if (!ev) return;
       if (x.extra) {
-        // A job added just for this trip joins Before each trip (starting off if it's off here); it stays on this trip as a master job.
+        // A job added just for this trip joins the Trip prep master list (starting off if it's off here); it stays on this trip as a master job.
         const nid = newId(); editPrepMaster(d, ev.kind, l => l.push(x.hidden ? { id: nid, ...fields, off: true } : { id: nid, ...fields }));
         ev.extraPrep = (ev.extraPrep || []).filter(p => p.id !== id);
         const k = prepDoneKey(ev, id, t.start), k2 = prepDoneKey(ev, nid, t.start); if (ev.done?.[k]) { ev.done = { ...ev.done, [k2]: ev.done[k] }; delete ev.done[k]; }

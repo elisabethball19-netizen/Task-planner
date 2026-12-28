@@ -217,7 +217,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await top().locator('[data-field=names]').fill('## Before each trip\nWater plants (1 day before, 10 min)\nTurn down the water heater (same day, 5 min)\nWithdraw money\nPack (2 days before)\n## Gear\nCamping chairs');
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(120);
     const prep = await p.evaluate(() => prepListFor(appData, 'trip').prep.map(x => `${x.name}:${x.daysBefore}:${x.minutes}`).join());
-    ok(prep.endsWith('Pack:1:60,Water plants:1:10,Turn down the water heater:0:5,Withdraw money:1:null') && await p.evaluate(() => appData.packItems.some(i => i.name === 'Camping chairs')) && (await p.textContent('.undo-toast')).includes('3 prep tasks'), `${T}: '## Before each trip' lines join the trip prep list (days and minutes read, repeats skipped) (${prep})`);
+    ok(prep.endsWith('Unpack:0:30,Water plants:1:10,Turn down the water heater:0:5,Withdraw money:1:null') && await p.evaluate(() => appData.packItems.some(i => i.name === 'Camping chairs')) && (await p.textContent('.undo-toast')).includes('3 prep tasks'), `${T}: '## Before each trip' lines join the trip prep list (days and minutes read, repeats skipped) (${prep})`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.packItems.length === 4 && appData.packSections.length === 6), `${T}: one Undo takes the whole paste back`);
