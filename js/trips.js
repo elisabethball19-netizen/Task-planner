@@ -346,6 +346,7 @@ function tripFilterClick(target, draft, redraw) {
   if (f === 'pack-from') {
     const choices = tripCopyChoices(draft);
     openChoiceDialog({ title: 'Start from another trip', search: choices.length > 8, value: p.from ? `${p.from.eventId}|${p.from.start}` : '', choices: [{ value: '', label: 'Don’t copy' }, ...choices], onPick: v => {
+      if (v === (p.from ? `${p.from.eventId}|${p.from.start}` : '')) return;   // the same trip again keeps what she changed since
       if (!v) { p.from = null; redraw(); return; }
       const [eventId, start] = v.split('|'), l = packList(tripOf(eventId), start);
       // Its choices fill in the ones below; she can still change them.

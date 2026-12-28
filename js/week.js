@@ -349,7 +349,7 @@ function longDateText(date) { const d = parseDate(date), y = date.slice(0, 4); r
 function pickDay(title, value, onPick) {
   const today = todayString(), dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)), at = value && value >= today ? value : today;
   if (!dates.includes(at)) dates.push(at);
-  const dialog = openChoiceDialog({ title, value: at, onPick, choices: dates.map(d => ({ value: d, label: d === today ? `Today (${longDateText(d)})` : longDateText(d) })) });
+  const dialog = openChoiceDialog({ title, value: value && value >= today ? value : null, onPick, choices: dates.map(d => ({ value: d, label: d === today ? `Today (${longDateText(d)})` : longDateText(d) })) });
   const more = document.createElement('button'); more.type = 'button'; more.className = 'choice-option choice-more'; more.dataset.pickDate = ''; more.innerHTML = `${icon('week')}<span>Pick a date</span>`;
   more.addEventListener('click', () => swapDialog(dialog, () => openDatePicker(at, onPick, today)));
   dialog.panel.querySelector('.choice-list').append(more);
@@ -360,7 +360,7 @@ function entryMove(id) {
   pickDay('Reschedule to', from, date => {
     openEntry = null;
     // Tasks strictly linked to this one move with it, keeping their gap in days (O9).
-    if (date !== from && commitChange('Move task', d => rescheduleEntry(d, id, date, today)) && date > addDays(appData.week.weekStart, 6)) dayToast(name, date);
+    if (date !== from && commitChange('Move task', d => rescheduleEntry(d, id, date, today))) dayToast(name, date);
   });
 }
 // Reschedule on Next week: line = 'taskId:partId:shown date'.
@@ -435,7 +435,7 @@ function scheduleTask(taskId) {
   const task = findTask(taskId), again = isRepeating(task), now = again ? laterDate(appData, task) : oneTimeDate(appData, task);
   if (again && !now) return;
   pickDay(again ? 'Reschedule to' : 'Schedule for', now, date => {
-    if (commitChange('Schedule task', d => {
+    if (date !== now && commitChange('Schedule task', d => {
       ensureWeek(d, today);
       if (!again) { setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today); return; }
       for (const e of d.week.entries.filter(x => x.taskId === taskId && x.moveTo === now)) rescheduleEntry(d, e.id, date, today);
@@ -448,9 +448,9 @@ function entryDoneEarlier(id) {
   const today = todayString();
   const choices = [1, 2, 3, 4, 5, 6].map(k => { const date = addDays(today, -k), d = parseDate(date);
     return { value: date, label: k === 1 ? 'Yesterday' : `${WEEKDAYS[(d.getDay() + 6) % 7]}, ${MONTHS[d.getMonth()]} ${d.getDate()}` }; });
-  openChoiceDialog({ title: 'Done on', choices, value: choices[0].value, onPick: date => {
-    openEntry = null;
-    commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); });
+  openChoiceDialog({ title: 'Done on', choices, value: null, onPick: date => {
+    const name = entryName(appData, findEntry(appData, id)); openEntry = null;
+    if (commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); })) showUndoToast(`${name}: done ${choices.find(c => c.value === date).label.replace('Yesterday', 'yesterday')}`);
   } });
 }
 

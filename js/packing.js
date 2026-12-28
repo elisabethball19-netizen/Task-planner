@@ -1125,7 +1125,7 @@ function openPackBulkEdit(ids, after = null, trip = null) {
         const per = e.target.closest('[data-per]');   // a second tap on the picked choice unpicks it (a first tap comes here before its change)
         if (per && draft.daily === (per.dataset.per === 'true')) { Object.assign(draft, { daily: undefined, qty: undefined }); setTimeout(draw, 0); return; }
         if (f) { const k = f.dataset.bulkField, v = f.dataset.v; draft[k] = String(draft[k]) === String(v) ? undefined : v; draw(); return; }
-        if (e.target.closest('[data-field=bulk-section]')) openChoiceDialog({ title: 'Section', value: draft.sectionId ?? '', choices: [...packSections(appData).map(s => ({ value: s.id, label: s.name })), { value: '', label: 'Other' }], onPick: v => { draft.sectionId = v || null; draw(); } });
+        if (e.target.closest('[data-field=bulk-section]')) openChoiceDialog({ title: 'Section', value: draft.sectionId === undefined ? null : draft.sectionId || '', choices: [...packSections(appData).map(s => ({ value: s.id, label: s.name })), { value: '', label: 'Other' }], onPick: v => { draft.sectionId = v || null; draw(); } });
       });
       const many = e => { const r = howManyEvent(e, true); if (r && r.daily != null) Object.assign(draft, { daily: r.daily, qty: r.qty }); };
       b.addEventListener('input', many); b.addEventListener('change', many);

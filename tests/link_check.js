@@ -114,7 +114,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().locator('[data-field=link].picker-empty').count() === 1 && await p.evaluate(() => document.querySelector('[data-links]').closest('.field').querySelector('.field-label').textContent) === 'Linked tasks', `${T}: 'Pick a task' is muted; the heading reads Linked tasks`);
     await top().locator('[aria-label="Save link"]').click(); ok((await top().locator('.form-dialog-error').textContent()) === 'Pick the task to link to.', `${T}: saving with no task picked is refused`);
     await top().locator('[data-field=link]').click();
-    ok(!(await top().locator('.choice-option', { hasText: 'Nothing' }).count()), `${T}: the task list has no 'Nothing' choice`); await top().locator('.choice-option', { hasText: lead }).first().click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    ok(!(await top().locator('.choice-option', { hasText: 'Nothing' }).count()), `${T}: the task list has no 'Nothing' choice`); await top().locator('.choice-option', { hasText: lead }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     ok(!(await top().locator('[data-field=link-roughly]').isChecked()) && await top().locator('[data-field=link-days]').inputValue() === '0' && await top().locator('[data-link-side]').isVisible() && (await top().locator('[data-link-word]').textContent()) === 'days'
       && (await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead}`, `${T}: picking a task: Roughly off, 'days after / before' still shown at 0, the sentence says 'the same day as'`);
     await top().locator('[data-field=link-days]').fill('1');
@@ -134,7 +134,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().locator('.form-dialog-title').textContent() === 'Edit link' && await top().locator('[data-field=link-roughly]').isChecked() && await top().locator('[data-link-before="1"]').getAttribute('aria-pressed') === 'true', `${T}: tapping the line opens Edit link with its values`);
     await top().locator('[aria-label="Remove link"]').click(); await p.waitForTimeout(80);
     ok(await top().locator('[data-action=add-link]').isVisible() && !(await linkLine()).length, `${T}: Remove link takes it off, back to the +`);
-    await top().locator('[data-action=add-link]').click(); await top().locator('[data-field=link]').click(); await top().locator('.choice-option', { hasText: lead }).first().click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    await top().locator('[data-action=add-link]').click(); await top().locator('[data-field=link]').click(); await top().locator('.choice-option', { hasText: lead }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     await top().locator('[data-field=link-days]').fill('1'); await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(80);
     ok(JSON.stringify(await linkLine()) === JSON.stringify([`The day after ${lead}`]), `${T}: strict link line (${await linkLine()})`);
     await top().locator('[data-links] .prep-line').click(); await top().locator('[data-field=link-days]').fill('5'); await p.goBack(); await p.waitForTimeout(100);
@@ -165,10 +165,10 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const leadName = await p.evaluate(() => appData.tasks.find(t => t.id === appData.week.entries[0].taskId).name);
     const lineOf = name => p.locator(`.plan-task:has(.plan-task-title:text-is("${name}"))`);
     await lineOf(leadName).locator('.plan-task-toggle').click(); await lineOf(leadName).locator('[data-action=move]').click();
-    await top().locator('.choice-option').filter({ hasText: /Fri/ }).click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    await top().locator('.choice-option').filter({ hasText: /Fri/ }).click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     ok(await days() === 'S4,M4', `${T}: moving the main task moves the one that needs it (${await days()})`);
     await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=move]').click();
-    await top().locator('.choice-option').filter({ hasText: /Sat/ }).click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
+    await top().locator('.choice-option').filter({ hasText: /Sat/ }).click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     ok(await days() === 'S4,M5', `${T}: moving the follower leaves the main task (${await days()})`);
     await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=skip]').click(); await p.waitForTimeout(80);
     ok(await days() === 'S4,M5x', `${T}: skipping the follower leaves the main task (${await days()})`);

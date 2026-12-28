@@ -1,4 +1,4 @@
-/* S149: hold and drag a task to another place on its to-do list (js/hold.js installRowDragging, js/tasklist.js installListDragging),
+/* S150: hold and drag a task to another place on its to-do list (js/hold.js installRowDragging, js/tasklist.js installListDragging),
    with real touches: both ways, one Undo, ticks kept, tap, hold and swipe still work, search, long lists, mouse, both pages.
    Run from the repo root: node tests/listdrag_check.js */
 const { chromium } = require('playwright');

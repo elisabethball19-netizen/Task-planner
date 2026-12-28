@@ -106,7 +106,7 @@ function holdFind(target) {
   document.addEventListener('contextmenu', e => { if (press) e.preventDefault(); }, true);
 }
 /* Hold and drag rows, copied from Meal Rotation's Shopping List (installGroceryDragging in its grocery.js): the same hold, lifted
-   row and scrolling near the edges (S149). It does the whole hold for its rows, so they are not in HOLD_ITEMS: a tap still taps,
+   row and scrolling near the edges (S150). It does the whole hold for its rows, so they are not in HOLD_ITEMS: a tap still taps,
    a swipe still scrolls, holding and letting go calls hold, holding and moving drags. root must be new on every draw.
    pick(target) = { row, still? } or null (still: this row only opens, it doesn't move); place(d) follows the finger (d.top and
    d.bottom = the lifted row's edges); drop(d) keeps the new place, cancel(d) puts it back. */

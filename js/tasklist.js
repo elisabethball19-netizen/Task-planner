@@ -178,7 +178,7 @@ function todoListCard(list, only = null) {
     ${sub ? `<p class="tdl-sub">${sub}</p>` : ''}
     ${isOpen ? `${folds && tools ? `<div class="tdl-tools">${tools}</div>` : ''}${rows || '<p class="restock-empty">No tasks on this list.</p>'}${only ? '' : `<button type="button" class="add-part" data-action="tdl-add-tasks" aria-label="Add tasks to ${name}">${icon('plus')}<span>Add tasks</span></button>`}` : ''}</section>`;
 }
-/* Hold and drag a task to another place on its list (S149, her ask 2026-12-27 5:18 PM); hold and let go opens its edit window.
+/* Hold and drag a task to another place on its list (S150, her ask 2026-12-27 5:18 PM); hold and let go opens its edit window.
    During a search only some of a list shows, so rows stay where they are then. */
 function installListDragging(results) {
   if (!results) return;
@@ -319,7 +319,7 @@ function openAddToList() {
   const picked = [...taskSelection].filter(id => findTask(id)); if (!picked.length) return;
   const lists = appData.todoLists || [];
   if (!lists.length) { openListNameDialog(null, picked); return; }
-  openChoiceDialog({ title: 'Add to which list?', choices: [...lists.map(l => ({ value: l.id, label: l.name })), { value: '', label: 'New list…' }], value: lists[0].id, onPick: id => {
+  openChoiceDialog({ title: 'Add to which list?', choices: [...lists.map(l => ({ value: l.id, label: l.name })), { value: '', label: 'New list…' }], value: null, onPick: id => {
     if (!id) { afterDialogClosed(() => openListNameDialog(null, picked)); return; }
     const list = lists.find(l => l.id === id), added = picked.filter(t => !list.taskIds.includes(t));
     if (commitChange('Add to list', d => { const l = d.todoLists.find(x => x.id === id); l.taskIds.push(...added); touch(l); })) {
