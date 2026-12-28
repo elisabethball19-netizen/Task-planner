@@ -76,7 +76,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       d6.prepLists[0].prep = [{ id: 'cp1', name: 'Clean guest room', minutes: 45, daysBefore: 0 }];
       out.companyPrep2 = busyMinutesOn(d6, '2026-12-19');
       d6.prepLists[0].prep = [];
-      out.companyEvery = [everyDayFilter(d6, '2026-12-20')(d6.tasks[0]), everyDayFilter(d6, '2026-12-20')(d6.tasks[1])].join();
+      out.companyEvery = [{}, { noCompany: true }].map(o => everyDayFilter(d6, '2026-12-20')(T('Daily', { kind: 'always', ...o }))).join();
       d6.week = { id: 'w6', weekStart: '2026-12-14', startDay: 0, budget: 300, nudge: null, changedAt: 1, entries: [newEntry({ taskId: d6.tasks[0].id, day: 6 }), newEntry({ taskId: d6.tasks[1].id, day: 6 })] };
       easeBusyDays(d6, '2026-12-16');
       out.companyKeep = d6.week.entries.map(e => e.day).join();
@@ -126,7 +126,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.company.after < r.company.before || r.company.before === 0, `company days get fewer tasks (${JSON.stringify(r.company)})`);
     ok(r.companyLoad === '120,120', `every day of a visit counts 2 hours taken (${r.companyLoad})`);
     ok(r.companyPrep2 === 120 && r.companyPrep === 145, `company prep due that day counts within the 2 hours, more prep counts as itself (${r.companyPrep2}, ${r.companyPrep})`);
-    ok(r.companyEvery === 'true,false', 'while company is here only the picked Every day tasks show');
+    ok(r.companyEvery === 'true,false', 'while company is here Every day tasks show, unless they have Don’t schedule during company (S176)');
     ok(r.companyKeep.startsWith('6,') && !r.companyKeep.endsWith(',6'), `a kept task stays on a company day, others move (${r.companyKeep})`);
     ok(r.tripEase === '2,2,true', `a trip added mid-week moves floating tasks off and leaves a set-day task for next time (${r.tripEase})`);
 
@@ -288,11 +288,12 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     // Company today and tomorrow: Today shows only the picked daily tasks, lighter plan
     await p.evaluate(() => commitChange('Add plan', d => {
       d.events.push(touch({ id: 'co', kind: 'company', name: 'Grandma and Grandpa', date: '2026-12-16', endDate: '2026-12-17', done: {} }));
-      d.prepLists.push(touch({ id: 'cl', kind: 'company', prep: [{ id: 'c1', name: 'Prepare the guest room', minutes: 30, daysBefore: 0 }], keep: [d.tasks.find(t => t.name === 'Dishes and kitchen reset').id] }));
+      d.prepLists.push(touch({ id: 'cl', kind: 'company', prep: [{ id: 'c1', name: 'Prepare the guest room', minutes: 30, daysBefore: 0 }], keep: [] }));
+      d.tasks.forEach(t => { if (t.kind === 'always' && t.name !== 'Dishes and kitchen reset') touch(Object.assign(t, { noCompany: true })); });
     }));
     await p.click('#bottomNav [data-view=today]');
     const tc = p.locator('.days-open').first();
-    ok((await tc.locator('.days-daily .days-task-name').allTextContents()).join() === 'Dishes and kitchen reset' && await tc.locator('.days-meal .days-task', { hasText: 'Dinner prep' }).count() === 0, `${T}: with company here, Today shows only the daily tasks she picked`);
+    ok((await tc.locator('.days-daily .days-task-name').allTextContents()).join() === 'Dishes and kitchen reset' && await tc.locator('.days-meal .days-task', { hasText: 'Dinner prep' }).count() === 0, `${T}: with company here, Today leaves out the daily tasks with Don’t schedule during company`);
     ok(await tc.locator('.days-calendar .days-busy', { hasText: 'Grandma' }).count() === 1 && await tc.locator('.days-calendar .days-task', { hasText: 'Prepare the guest room' }).count() === 0 && await tc.locator('.days-planned .days-task', { hasText: 'Prepare the guest room (Grandma and Grandpa)' }).locator('.done-check').count() === 1, `${T}: the visit shows under Calendar, its prep task under Planned tasks`);
     await p.screenshot({ path: `${shots}/${T}-o12-today-company-360.png` });
     await tc.locator('.days-task', { hasText: 'Prepare the guest room' }).locator('.days-task-name').click(); await p.waitForTimeout(80);

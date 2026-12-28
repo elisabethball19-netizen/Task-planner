@@ -139,9 +139,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await save(); ok(await task() === 'pinned,false,true,true', `${file}: saved for Set days (${await task()})`);
     await edit(); await p.locator('[data-sched-mode=turn]').last().click(); await save(); ok(await task() === 'turn,false,true,true', `${file}: back to Roughly keeps both (${await task()})`);
     await p.evaluate(() => { undoChange(); }); ok(await task() === 'pinned,false,true,true', `${file}: Undo`);
-    // S144: an Every day task on a trip day: on Today, off with its own switch; the company one isn't offered.
+    // S144: an Every day task on a trip day: on Today, off with its own switch; the company one is there too since S176.
     await edit(); await p.locator('[data-sched-mode=days]').last().click(); for (let i = 0; i < 7; i++) { const b = p.locator('.form-dialog').last().locator(`[data-set-day="${i}"]`); if (await b.getAttribute('aria-pressed') === 'false') await b.click(); }
-    ok(await row('noTrips').isVisible() && !(await row('noCompany').isVisible()), `${file}: every day: only the trip switch`);
+    ok(await row('noTrips').isVisible() && await row('noCompany').isVisible(), `${file}: every day: both switches (S176)`); if (await row('noCompany').isChecked()) await row('noCompany').click();
     if (await row('noTrips').isChecked()) await row('noTrips').click(); await row('noTrips').scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.screenshot({ path: `${shots}/daily-keepoff-${width}.png` }); await save();
     await p.evaluate(() => { commitChange('trip', d => { d.events.push(touch({ id: 'tr', kind: 'trip', name: 'Lake Tahoe', date: '2026-12-15', endDate: '2026-12-17', repeat: 'none', repeatUntil: null, busy: null, guests: null, extraPrep: [], done: {} })); }); showView('today'); }); await p.waitForTimeout(300);
     const shown = () => p.locator('#main, main').first().innerText().then(t => t.includes(name));
