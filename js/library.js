@@ -18,7 +18,7 @@ function welcomeCard() {
 }
 function needsWelcome() { return !appData.settings.setupDone && !appData.groups.length && !appData.tasks.length; }
 
-/* S185 (her note 2026-12-28: 'the screen jumps'): a task keeps its place while she looks at the list. The lists sort by the
+/* S187 (her note 2026-12-28: 'the screen jumps'): a task keeps its place while she looks at the list. The lists sort by the
    last-done dates each task had when the page (or tab) was opened; a new order comes the next time, or when she picks a sort. */
 const heldDates = { key: '', byTask: new Map() };
 function holdOrder(key) { if (heldDates.key !== key) { heldDates.key = key; heldDates.byTask.clear(); } }

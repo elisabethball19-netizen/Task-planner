@@ -51,7 +51,7 @@ function markTaskDoneToday(d, taskId, today) {
   const open = (d.week?.entries || []).filter(x => x.taskId === taskId && !x.done && !x.skipped).sort((a, b) => a.day - b.day);
   // A one-time task's line stands for all its steps, and an Every day task is ticked as a whole on Today.
   const whole = !t.parts.length || isEveryDayTask(t) || open.some(x => !x.partId);
-  // Steps already ticked (S183) aren't marked a second time.
+  // Steps already ticked (S185) aren't marked a second time.
   const left = t.parts.filter(p => !stepIsDone(t, p, today));
   for (const partId of whole ? [null] : (left.length ? left : t.parts).map(p => p.id)) {
     const e = open.find(x => (x.partId || null) === partId);
@@ -72,7 +72,7 @@ function unmarkTaskDone(d, logIds) {
 const TASK_LIST_VIEW_KEY = 'ui:taskListView', LIBRARY_TAB_KEY = 'ui:libraryTab';
 const taskSelection = new Set();
 let taskSearch = '';   // the search box on All tasks (screen state, cleared when the app restarts)
-function currentListView() { return { ...taskListView(), q: taskSearch, as: heldTask }; }   // as: rows stay in place while the page is open (S185)
+function currentListView() { return { ...taskListView(), q: taskSearch, as: heldTask }; }   // as: rows stay in place while the page is open (S187)
 function taskListView() { const v = appStorage.read(TASK_LIST_VIEW_KEY, {}); return { ...TASK_LIST_DEFAULTS, ...(v && typeof v === 'object' ? v : {}), ...(showsWho(appData) ? {} : { who: 'all' }) }; }
 function libraryTab() { const t = appStorage.read(LIBRARY_TAB_KEY, 'groups'); return ['groups', 'all', 'lists'].includes(t) ? t : 'groups'; }
 function libraryTabs(tab) {

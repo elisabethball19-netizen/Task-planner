@@ -1,4 +1,4 @@
-/* Logic checks for S183: the Steps box on an opened task card (Tasks, and one-time and daily lines on Today and This Week):
+/* Logic checks for S185: the Steps box on an opened task card (Tasks, and one-time and daily lines on Today and This Week):
    ticking one step by itself, planned or not, taking it back, Undo, and the whole task after its steps. Fixed clock
    (Mon 2026-12-14). Run from the repo root: node tests/stepsbox_check.js */
 const { chromium } = require('playwright');
@@ -43,7 +43,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => undoChange()); ok(await all() === was, `${N}: Undo`); await p.evaluate(() => redoChange()); ok(await last('k') === '14,-', `${N}: Redo`);
     await p.locator('[data-action=done-today]').click(); await wait(); ok(await logs('k') === 'a:5,b:5', `${N}: Done today marks only what's left (${await logs('k')})`);
     await tick(1); ok(await last('k') === '14,-' && await logs('k') === 'a:5', `${N}: unticking takes one back`); await tick(0); ok(await last('k') === '-,-' && await logs('k') === '', `${N}: and the other`);
-    // S184: Done today turns into Not done, no message
+    // S186: Done today turns into Not done, no message
     const btn = () => p.locator('.task-row.open .task-action', { hasText: /^(Done today|Not done)$/ }), press = async () => { await btn().click(); await wait(); }, toast = () => p.locator('.undo-toast:visible, .app-toast:visible, [class*=toast]:visible').count();
     ok(await btn().textContent() === 'Done today', `${N}: starts as Done today`); await press(); ok(await btn().textContent() === 'Not done' && await toast() === 0 && await last('k') === '14,14', `${N}: then says Not done, no message`); await p.screenshot({ path: `${shots}/${N}-sb-notdone-360.png` });
     await tick(1); ok(await last('k') === '14,-' && await btn().textContent() === 'Done today', `${N}: her fix: whole task done, the sink taken back`); await press(); await press(); ok(await last('k') === '-,-' && await logs('k') === '' && await btn().textContent() === 'Done today', `${N}: Not done brings back Never`);
@@ -76,7 +76,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { showView('week'); }); await p.evaluate(() => { openEntry = 'e:' + appData.week.entries.find(e => e.partId === 'b').id; renderView(); }); ok(await box().count() === 0, `${N}: none on a step's own line`);
     await lib('k'); was = await all(); await box().scrollIntoViewIfNeeded(); const r = await box().locator('.step-row').nth(1).boundingBox(); await p.mouse.move(r.x + 60, r.y + 12); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(250);
     ok((await p.locator('.form-dialog-title').last().textContent().catch(() => '')) === 'Edit task' && await all() === was, `${N}: holding a step edits the task and ticks nothing`);
-    // S185: a task stays in its place when marked done; the new order comes when the page is opened again
+    // S187: a task stays in its place when marked done; the new order comes when the page is opened again
     await p.goBack(); await wait();
     await p.evaluate(() => { saveQuietly(d => { for (const n of ['A', 'B', 'C']) d.tasks.push(makeTask({ id: 'q' + n, name: 'Q ' + n, every: 2, unit: 'week', minutes: 5 })); }); showView('today'); }); await lib('qA');
     const names = sel => p.evaluate(sel => [...document.querySelectorAll(sel)].map(x => x.dataset.taskId).filter(x => /^q/.test(x)).join(), sel);
