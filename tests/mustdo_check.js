@@ -39,6 +39,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const kinds = [logs({ days: [1] }), T('set', { kind: 'pinned', days: [1], pinnedDay: 1 }), T('date', { kind: 'interval', startDate: '2026-12-16' }), T('plain', {}), T('often', { every: 2, unit: 'day' })];
       const away = (from, to, skipTrips) => { const d = doc(kinds.map(k => ({ ...k, noTrips: skipTrips })), { events: [trip(from, to)] }), w = makeWeekPlan(d, MON); return kinds.map(k => on(w, k.id)).join('|'); };
       out.trip = away('2026-12-14', '2026-12-20'); out.tripSkip = away('2026-12-14', '2026-12-20', true); out.tripPart = away('2026-12-14', '2026-12-18');
+      // S146: a plain Roughly task with the switch turned off by hand is planned on a trip like at home, also when a trip is added later.
+      const allow = doc([T('plain', { noTrips: false, days: [1, 2] }), T('often', { every: 2, unit: 'day', noTrips: false }), T('home', { days: [1, 2] })], { events: [trip('2026-12-14', '2026-12-20')] }); allow.week = makeWeekPlan(allow, MON);
+      out.allow = [on(allow, 'plain') !== '', on(allow, 'often').split(',').length > 1, on(allow, 'home')].join();
+      const later = doc([T('plain', { noTrips: false, days: [1] })]); later.week = makeWeekPlan(later, MON); later.events.push(trip('2026-12-14', '2026-12-16')); easeBusyDays(later, MON); out.allow += '|' + on(later, 'plain');
+      later.tasks[0].noTrips = undefined; clearKeptOff(later, later.tasks[0], MON); out.allow += '|' + on(later, 'plain');
       const c = doc([T('set', { kind: 'pinned', days: [1], pinnedDay: 1 })], { events: [trip('2026-12-14', '2026-12-22')] }); c.week = makeWeekPlan(c, MON);
       out.carry = ['2026-12-16', '2026-12-20', '2026-12-21', '2026-12-22'].map(x => { ensureWeek(c, x); return on(c, 'set'); }).join('|');
       c.week.entries.forEach(e => { e.skipped = true; }); c.week = replanWeek(c, c.week, '2026-12-22'); out.dismissed = on(c, 'set'); ensureWeek(c, '2026-12-28'); out.next = on(c, 'set');
@@ -92,6 +97,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(/^1\/\/1 2\/\/2 1\/[456]\/[456]\|1\/\/1 2\/\/2 1\/[456]\/[456]$/.test(r.toggle), `the switches take a set day or exact date off trip or company days and put it back; a must-do one goes on another day (${r.toggle})`);
     ok(r.company === '|5', `with company: a Roughly task with the switch stays off those days (${r.company})`);
     ok(r.steps === 2 && r.often.split(',').length === 2, `each step gets a spot; every 3 days comes twice (${r.steps}, ${r.often})`);
+    ok(r.allow === 'true,true,|1|', `S146: Roughly with the trip switch off is planned on a trip and stays when one is added; on again, it leaves (${r.allow})`);
     ok(r.sat === '5' && r.satReplan === '5' && r.sun === '6', `missed on Friday: Saturday, also after Re-plan, then Sunday (${r.sat}, ${r.satReplan}, ${r.sun})`);
     ok(r.newWeek === '0' && r.newReplan === '0' && r.newTue === '1', `into the new week once, moving on each day (${r.newWeek}, ${r.newReplan}, ${r.newTue})`);
     ok(r.plain !== '2', `without the switch a missed one stays on its day (${r.plain})`);
@@ -123,11 +129,16 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const row = k => p.locator(`[data-field=${k}]`).last(), task = () => p.evaluate(n => { const t = appData.tasks.find(x => x.name === n); return [t.kind, !!t.mustDo, !!t.noTrips, !!t.noCompany].join(); }, name), save = async () => { await p.locator('.form-dialog-panel button[aria-label^=Save]:visible').last().click(); await p.waitForTimeout(400); };
     const edit = async () => { await p.evaluate(n => openTaskDialog(appData.tasks.find(x => x.name === n)), name); await p.waitForTimeout(300); await p.locator('[data-more] summary').last().click(); await p.waitForTimeout(400); };
     await edit(); ok(await row('noTrips').isVisible() && await row('noCompany').isVisible() && !(await row('noTrips').isChecked()) && !(await row('noCompany').isChecked()), `${file}: both switches in More options, off`);
-    await box.click(); ok(!(await row('noTrips').isVisible()) && await row('noCompany').isVisible(), `${file}: Roughly without Must get done: only the company one`);
+    await box.click(); ok(await row('noTrips').isVisible() && await row('noTrips').isChecked() && await row('noCompany').isVisible(), `${file}: S146: Roughly without Must get done has it too, on to start`);
+    const more = () => p.locator('[data-more-set]').last().textContent(); ok(!/trips/.test(await more()), `${file}: the default isn't listed on the closed line`); await row('noTrips').scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.screenshot({ path: `${shots}/roughly-trips-${width}.png` });
+    await box.click(); ok(!(await row('noTrips').isChecked()), `${file}: Must get done turns it off`); await box.click(); ok(await row('noTrips').isChecked(), `${file}: and back on without it`);
+    await row('noTrips').click(); ok((await more()).includes('Also on trips'), `${file}: turned off on Roughly, the closed line says so`); await box.click(); await box.click(); ok(!(await row('noTrips').isChecked()), `${file}: set by hand, it stays`);
+    await save(); const raw = () => p.evaluate(n => String(appData.tasks.find(x => x.name === n).noTrips), name); ok(await raw() === 'false', `${file}: saved as off (${await raw()})`);
+    await p.evaluate(() => loadData()); await edit(); ok(!(await row('noTrips').isChecked()), `${file}: still off when opened again`); await row('noTrips').click(); await save(); ok(await raw() === 'undefined', `${file}: on again is the default (${await raw()})`); await edit();
     await p.locator('[data-sched-mode=days]').last().click(); await row('noTrips').click(); await row('noCompany').click(); await row('noCompany').scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/keepoff-${width}.png` });
     await p.locator('[data-more] summary').last().click(); await p.waitForTimeout(400); ok((await p.locator('[data-more-set]').last().textContent()).endsWith('Not on trips · Not with company'), `${file}: the closed line says so`); await p.screenshot({ path: `${shots}/keepoff-closed-${width}.png` });
     await save(); ok(await task() === 'pinned,false,true,true', `${file}: saved for Set days (${await task()})`);
-    await edit(); await p.locator('[data-sched-mode=turn]').last().click(); await save(); ok(await task() === 'turn,false,false,true', `${file}: back to Roughly drops the trip one (${await task()})`);
+    await edit(); await p.locator('[data-sched-mode=turn]').last().click(); await save(); ok(await task() === 'turn,false,true,true', `${file}: back to Roughly keeps both (${await task()})`);
     await p.evaluate(() => { undoChange(); }); ok(await task() === 'pinned,false,true,true', `${file}: Undo`);
     // S144: an Every day task on a trip day: on Today, off with its own switch; the company one isn't offered.
     await edit(); await p.locator('[data-sched-mode=days]').last().click(); for (let i = 0; i < 7; i++) { const b = p.locator('.form-dialog').last().locator(`[data-set-day="${i}"]`); if (await b.getAttribute('aria-pressed') === 'false') await b.click(); }

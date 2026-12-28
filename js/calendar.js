@@ -221,7 +221,7 @@ const KIND_LABEL = { busy: 'Busy', trip: 'Trip', company: 'Company' };
 // schedule during trips'; only her picked ones while company is here.
 function everyDayFilter(data, date) {
   const away = isTripDay(data, date), keep = rangeOn(data, date, 'company') ? new Set(prepListFor(data, 'company').keep) : null;
-  return t => !(away && t.noTrips) && (!keep || keep.has(t.id));
+  return t => !(away && offTrips(t)) && (!keep || keep.has(t.id));
 }
 
 // Tasks left out for a trip (away) come back when the trip is deleted or no longer covers their day.
@@ -367,7 +367,7 @@ const KIND_CHOICES = [['busy', 'Busy day'], ['trip', 'Trip'], ['company', 'Compa
 // Her wording 2026-12-19 10:20-10:22; each one is a closable tip.
 const KIND_HINTS = {
   busy: 'Fewer tasks will be planned on your busy day.',
-  trip: 'Roughly tasks stay off your plan while you’re away, unless they must get done. Your packing list and prep jobs are under the suitcase.',
+  trip: 'Most Roughly tasks stay off your plan while you’re away. Each task has a switch for this in its More options. Your packing list and prep jobs are under the suitcase.',
   company: 'While company’s here, the only scheduled tasks will be the ones you pick. Schedule your company prep tasks below.'
 };
 const KIND_PLACEHOLDER = { busy: 'What’s on, like Piano lessons', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };

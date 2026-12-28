@@ -121,11 +121,12 @@ function incomingLoad(data, weekStart, startDay) {
 
 /* Trips and company (S137, her rules 2026-12-27; before, nothing at all was planned on a trip day): Set days, Exact date,
    one-time and 'Must get done' tasks treat a trip day like any other day, for planning and for carrying over. Any other
-   Roughly task is never planned on one. Each task has its own switches in More options, off at first: 'Don’t schedule
-   during trips' (task.noTrips) and '… company' (task.noCompany): a turn on such a day is left out, not saved for later
+   Roughly task stays off trips. Each repeating task has its own switches in More options: 'Don’t schedule during trips'
+   (task.noTrips, set only by hand; missing = the default, on for Roughly without Must get done, S146) and '… company' (task.noCompany): a turn on such a day is left out, not saved for later
    (a 'Must get done' one goes on another day that week if there is one). Every day tasks: everyDayFilter. */
+function offTrips(task) { return task.noTrips ?? (task.kind === 'turn' && isRepeating(task) && !mustDo(task)); }
 function keptOff(data, task, date) {
-  if (isTripDay(data, date) && (task.noTrips || (isRepeating(task) && !FIXED_KINDS.includes(task.kind) && !mustDo(task)))) return true;
+  if (offTrips(task) && isTripDay(data, date)) return true;
   return !!task.noCompany && !!rangeOn(data, date, 'company');
 }
 // A day the app may pick for a Roughly task: not a day off or a trip day, one of its weekdays, in its months.
@@ -136,7 +137,7 @@ function dayFits(data, task, date) { return dayWeight(data, date) > 0 && !keptOf
    A missed one moves to today until it's done, also onto a day that isn't picked (her answer the same day). Turned on or
    changed, it shows in this week right away; Not this week still leaves it out. */
 // What decides where a 'Must get done' task goes ('' for any other): when it changes, the task gets its spot this week.
-function mustDoKey(t) { return mustDo(t) ? JSON.stringify([t.every, t.unit, t.days || [], t.months, t.link || null, !!t.noTrips, !!t.noCompany, t.parts.map(p => p.id)]) : ''; }
+function mustDoKey(t) { return mustDo(t) ? JSON.stringify([t.every, t.unit, t.days || [], t.months, t.link || null, offTrips(t), !!t.noCompany, t.parts.map(p => p.id)]) : ''; }
 function placeMustDo(d, task, today) { if (mustDo(task)) addTurns(d, task, today); }
 // Adds the turns a task is missing on the days left of this week; lines already there stay as they are.
 function addTurns(d, task, today) {
@@ -784,7 +785,7 @@ function setOneTimeDate(d, task, date, today) {
 // What decides a Set days or Exact date task's days ('' for any other task): when it changes, its days this week are placed anew.
 function setDatesKey(t) {
   if (!isRepeating(t)) return '';
-  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, onWeekdayOf(t), t.until, !!t.noTrips, !!t.noCompany, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), !!t.noTrips, !!t.noCompany, t.months.join()].join('|') : '';
+  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, onWeekdayOf(t), t.until, offTrips(t), !!t.noCompany, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), offTrips(t), !!t.noCompany, t.months.join()].join('|') : '';
 }
 /* A new or changed Set days or Exact date task shows in this week right away (inside a commitChange draft; Set days since
    2026-12-25); one waiting from an earlier date stays. A task strictly linked to it goes along to the new day. */
