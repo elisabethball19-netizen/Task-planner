@@ -139,7 +139,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => appData.todoLists.length === 1 && appData.todoLists[0].taskIds.length === 3) && await p.locator('#selectionBar').count() === 0, `${T}: the list saves with the 3 tasks and the ticks clear`);
     // Adding more goes to a picked list, without doubles
     await row('Change towels').locator('.tl-check').check(); await row('Mop floors').locator('.tl-check').check();
-    await p.click('[data-action=tl-to-list]'); await top().locator('.choice-option', { hasText: 'Saturday helper' }).click(); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150);
+    await p.click('[data-action=tl-to-list]'); await top().locator('.choice-option', { hasText: 'Saturday helper' }).click(); await p.waitForTimeout(120); await p.waitForTimeout(150);
     ok(await p.evaluate(() => appData.todoLists[0].taskIds.length) === 4 && (await p.textContent('.undo-toast')).includes('1 task added'), `${T}: adding to an existing list skips tasks already on it`);
     // Lists tab
     await p.click('[data-tab=lists]');
@@ -288,7 +288,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok((await top().locator('.form-dialog-error').textContent()) === 'Pick the days for this task.', `${T}: at least one day is needed`);
     await top().locator('[data-sched-mode=interval]').click();
     ok(await top().locator('[data-field=start]').isVisible() && await top().locator('[data-field=every]').isVisible() && !(await top().locator('[data-set-day="0"]').isVisible()), `${T}: Schedule intervals shows How often and a first date`);
-    await top().locator('[data-field=every]').fill('2'); await top().locator('[data-field=unit]').click(); await top().locator('.choice-option', { hasText: 'Weeks' }).click(); await top().locator('[aria-label=Save]').click();
+    await top().locator('[data-field=every]').fill('2'); await top().locator('[data-field=unit]').click(); await top().locator('.choice-option', { hasText: 'Weeks' }).click(); await p.waitForTimeout(120);
     await top().locator('[data-field=start]').click(); await top().locator('.cal-day[data-date="2026-12-18"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
     ok((await top().locator('[data-field=start] .field-picker-text').textContent()) === 'Fri, Dec 18', `${T}: the first date can be picked`);
     await p.screenshot({ path: `${shots}/${T}-editor-schedule-interval-360.png` });

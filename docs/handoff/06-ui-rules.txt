@@ -28,7 +28,7 @@ RULES
 18. Content under a section heading is indented beneath it, never further left than the heading.
 19. A list row shows its action icons only once opened; a state worth seeing while closed is a small dark-gray filled icon at the far right, nothing when off; tapping it undoes the state at once (Undo toast) without opening the row.
 20. Mark a row with a small note (green text), not an outline or border; leave out labels that repeat what the row's color already says.
-21. A list of choices inside a dialog selects on tap (soft drop shadow) and the check carries it out.
+21. A window that asks for one pick from a list acts on one tap: it picks, closes and has no check; the X and Back change nothing, only what is really set now shows as picked, and what changes at once shows an Undo message. A window that asks more than one thing (Busy / Light day) keeps its check. [her yes 2026-12-27, S149]
 22. Bottom-sheet menus are flush-left rows with thin dividers, slightly indented, never outlined buttons; a long list may slide its top controls away on scroll down and bring them back on the first scroll up.
 23. When a row's text wraps, its right-hand icons sit level with the FIRST line.
 24. Within one page, section dividers are all or none, and spacing between sections is the same everywhere.
@@ -37,7 +37,7 @@ RULES
 27. Mute only what cannot be used right now; a control that can still be tapped never looks muted.
 28. Calm tone: no overdue counts, red warnings, streaks or "late" wording anywhere. [concept, 2026-12-18]
 29. App icons are made from Meal Rotation's own icon images (same ring and frame, only the centre changes), never redrawn. [her O1 phone test 2026-12-18: the redrawn ring looked different]
-30. Never use the phone's own pop-up list (native select): a choice opens the app's choice list dialog (radio rows, check and X). [her O3 phone test 2026-12-18]
+30. Never use the phone's own pop-up list (native select): a choice opens the app's choice list dialog (radio rows and X, rule 21). [her O3 phone test 2026-12-18]
 31. Dialogs open with nothing focused, so the keyboard stays down until she taps a box; only adding a new row (like Add step) puts the cursor in it. [her O3 phone test 2026-12-18]
 32. Explanatory hints in dialogs are closable tips like Meal Rotation's: a small X hides them and an (i) in the dialog corner brings them back. [her v5 check 2026-12-18]
 33. Field labels ask plain questions in her words ("How long does it take you?", "When should it be scheduled?"), not one-word data names. [her v5 check 2026-12-18]

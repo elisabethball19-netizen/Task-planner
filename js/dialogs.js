@@ -153,12 +153,13 @@ function afterDialogClosed(fn) {
   else setTimeout(fn, 0);
 }
 
-/* Choice list in place of the phone's own pop-up list (Meal Rotation's meal-dialog-radio-choices):
-   a dialog of radio rows; tapping a row selects it and the check carries it out (UI rule 21). */
-// allowNone: tapping the picked choice again clears it, and saving with nothing picked calls onPick('') (Trip kind, her ask 2026-12-21 4:28 PM: no 'No kind' row).
-function openChoiceDialog({ title, choices, value, onPick, search = false, allowNone = false, oneTap = false }) {
+/* Choice list in place of the phone's own pop-up list (Meal Rotation's meal-dialog-radio-choices): a dialog of radio rows.
+   One tap picks and closes, no check (S149, her yes 2026-12-27 5:10 PM); a tap on the row already picked keeps it; the X,
+   Back and a tap outside change nothing. value: only what is really set now, never a guess, since its row shows as picked. */
+// allowNone: tapping the picked choice again clears it, calling onPick('') (Trip kind, her ask 2026-12-21 4:28 PM: no 'No kind' row).
+function openChoiceDialog({ title, choices, value, onPick, search = false, allowNone = false }) {
   const dialog = openFormDialog({
-    title, noSave: oneTap,
+    title, noSave: true,
     build: body => {
       // search: the app's search bar (searchLine in js/library.js) above the list; it hides choices that don't match (her ask 2026-12-20).
       body.innerHTML = `${search ? searchLine('choice-search', '') : ''}<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(c =>
@@ -168,19 +169,15 @@ function openChoiceDialog({ title, choices, value, onPick, search = false, allow
         body.querySelectorAll('.choice-option').forEach(o => { const hit = !q || o.textContent.toLowerCase().includes(q); o.hidden = !hit; shown += hit; });
         body.querySelector('.choice-none').hidden = shown > 0;
       });
-      // oneTap: a tap picks and closes, like the sort sheets (her ask 2026-12-27 4:22 PM); a tap on the one already picked just closes.
-      if (oneTap) {
-        body.addEventListener('change', e => { if (e.target.name !== 'choice') return; onPick(choices.find(c => String(c.value) === e.target.value).value); dialog.close(); });
-        body.querySelector('input[name=choice]:checked')?.closest('label').addEventListener('click', e => { if (e.target.checked) dialog.close(); });
-      }
-      if (allowNone) body.querySelectorAll('input[name=choice]').forEach(r => {
-        r.closest('label').addEventListener('pointerdown', () => { r._was = r.checked; });
-        r.addEventListener('click', () => { if (r._was) r.checked = false; r._was = false; });
-      });
-    },
-    onSave: () => {
-      const picked = dialog.panel.querySelector('input[name=choice]:checked'); if (!picked) { if (allowNone) onPick(''); return; }
-      onPick(choices.find(c => String(c.value) === picked.value).value);
+      const pick = input => {
+        if (dialog.picked) return; dialog.picked = true;
+        try { onPick(allowNone && String(value) === input.value ? '' : choices.find(c => String(c.value) === input.value).value); dialog.close(); }
+        catch (e) { dialog.picked = false; dialog.showError(e.message); }
+      };
+      // On a keyboard the arrows only move through the rows; Enter or Space picks.
+      let arrows = false;
+      body.addEventListener('keydown', e => { if (e.target.name !== 'choice') return; if (e.key.startsWith('Arrow')) { arrows = true; setTimeout(() => { arrows = false; }, 0); } else if (e.key === 'Enter') { e.preventDefault(); pick(e.target); } });
+      body.addEventListener('click', e => { if (e.target.name === 'choice' && !arrows) pick(e.target); });
     }
   });
   return dialog;

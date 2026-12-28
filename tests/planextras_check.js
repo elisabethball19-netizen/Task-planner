@@ -121,7 +121,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // ---- Who does it
     await edit('Vacuum the main floor');
     ok((await box('[data-field=who]').innerText()).trim() === 'Me', `${T}: Who does it starts at Me`);
-    await box('[data-field=who]').click(); await box('text=Add a person…').click(); await save(); await p.waitForTimeout(100);
+    await box('[data-field=who]').click(); await box('text=Add a person…').click(); await p.waitForTimeout(100);
     await box('[data-field=name]').fill('Bartholomew-Alexander'); await save();
     ok((await box('[data-field=who]').innerText()).trim() === 'Bartholomew-Alexander', `${T}: a new person can be added on the way and is picked`);
     await p.screenshot({ path: `${shots}/${T}-who-editor-360.png` });
@@ -134,7 +134,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await box('[data-filter=who]', { hasText: 'x' }).last().click(); await box('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
     ok(await p.locator('.tl-row').count() === 1 && (await p.locator('.tl-count').textContent()).includes('Bartholomew') && (await p.locator('.tl-meta').textContent()).startsWith('Bartholomew'), `${T}: All tasks filters by person`);
     await p.screenshot({ path: `${shots}/${T}-who-filter-360.png` }); await p.click('[data-action=tl-filter]');
-    await p.locator('.tl-row', { hasText: 'Clean the oven' }).locator('.tl-check').check(); await p.click('[data-action=tl-batch-edit]'); await box('[data-field=who]').click(); await box('text=Bartholomew').click(); await save(); await save();
+    await p.locator('.tl-row', { hasText: 'Clean the oven' }).locator('.tl-check').check(); await p.click('[data-action=tl-batch-edit]'); await box('[data-field=who]').click(); await box('text=Bartholomew').click(); await p.waitForTimeout(120); await save();
     ok((await task('Clean the oven')).who === pid, `${T}: batch edit sets who`);
     await p.evaluate(id => { openPersonDialog(findPerson(appData, id)); }, pid); await box('[data-field=me]').check(); await save();
     ok(await p.evaluate(() => appData.tasks.every(t => !taskHelper(appData, t))), `${T}: 'This is me' makes that person's tasks hers`);

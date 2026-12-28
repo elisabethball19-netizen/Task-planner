@@ -30,7 +30,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(!(await p.isChecked('#ownDayTimes')) && !(await p.locator('.day-time-row .field-picker').count()) && await p.locator('.day-time-row [name=firstWeekday]').count() === 7 && (await p.textContent('#dayTimesSlot')).includes('about 2 hours for the whole week'), `${T}: off at first (the days and their circles, no times), and says what the app goes by`);
     await p.screenshot({ path: `${shots}/${T}-daytimes-off-360.png` });
     await p.click('#ownDayTimes'); await p.waitForTimeout(100);
-    ok((await times()).on && (await times()).minutes.join() === '30,30,30,30,30,15,15' && await p.locator('.day-time-row .field-picker').count() === 7, `${T}: turning it on starts at times that keep up`);
+    ok((await times()).on && (await times()).minutes.join() === '30,30,30,30,30,15,15' && await p.locator('.day-time-row .field-picker').count() === 7 && !(await p.locator('#dayTimesSlot .task-day-pill').count()), `${T}: turning it on starts at times that keep up`);
     await pick(5, '1½ hours'); await pick(2, 'No tasks'); await pick(0, '1 hour');
     ok((await times()).minutes.join() === '60,30,0,30,30,90,15' && (await p.textContent('.day-time-total')) === '4¼ hours a week', `${T}: each day's time is picked and the week adds up (${await p.textContent('.day-time-total')})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: nothing pokes out at 360px`);
