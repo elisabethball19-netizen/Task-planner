@@ -1,4 +1,4 @@
-/* Logic checks for S177: the Steps box on an opened task card (Tasks, and one-time and daily lines on Today and This Week):
+/* Logic checks for S180: the Steps box on an opened task card (Tasks, and one-time and daily lines on Today and This Week):
    ticking one step by itself, planned or not, taking it back, Undo, and the whole task after its steps. Fixed clock
    (Mon 2026-12-14). Run from the repo root: node tests/stepsbox_check.js */
 const { chromium } = require('playwright');
@@ -43,7 +43,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => undoChange()); ok(await all() === was, `${N}: Undo`); await p.evaluate(() => redoChange()); ok(await last('k') === '14,-', `${N}: Redo`);
     await p.locator('[data-action=done-today]').click(); await wait(); ok(await logs('k') === 'a:5,b:5', `${N}: Done today marks only what's left (${await logs('k')})`);
     await tick(1); ok(await last('k') === '14,-' && await logs('k') === 'a:5', `${N}: unticking takes one back`); await tick(0); ok(await last('k') === '-,-' && await logs('k') === '', `${N}: and the other`);
-    // S178: Done today turns into Not done, no message
+    // S181: Done today turns into Not done, no message
     const btn = () => p.locator('.task-row.open .task-action', { hasText: /^(Done today|Not done)$/ }), press = async () => { await btn().click(); await wait(); }, toast = () => p.locator('.undo-toast:visible, .app-toast:visible, [class*=toast]:visible').count();
     ok(await btn().textContent() === 'Done today', `${N}: starts as Done today`); await press(); ok(await btn().textContent() === 'Not done' && await toast() === 0 && await last('k') === '14,14', `${N}: then says Not done, no message`); await p.screenshot({ path: `${shots}/${N}-sb-notdone-360.png` });
     await tick(1); ok(await last('k') === '14,-' && await btn().textContent() === 'Done today', `${N}: her fix: whole task done, the sink taken back`); await press(); await press(); ok(await last('k') === '-,-' && await logs('k') === '' && await btn().textContent() === 'Done today', `${N}: Not done brings back Never`);

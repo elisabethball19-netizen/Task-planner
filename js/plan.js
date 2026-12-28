@@ -1196,7 +1196,7 @@ function dayResult(data, day) {
   const minutes = done.reduce((n, e) => n + entryDoneMinutes(data, e), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
   return { done: done.length + jobsDone.length, total: here.length + gone.length + jobs.length, minutes };
 }
-// A line finished step by step (S177) points at its last step's log, so it counts its own minutes.
+// A line finished step by step (S180) points at its last step's log, so it counts its own minutes.
 function entryDoneMinutes(data, e) { const log = data.doneLog.find(l => l.id === e.doneLogId); return log && (e.partId || !log.partId) ? log.minutes : entryMinutes(data, e); }
 function plannedMinutes(data) { return (data.week?.entries || []).filter(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0); }
 // Every day tasks for Today, with whether each is done today.

@@ -301,7 +301,7 @@ function markDone(d, taskId, partId, everyDay, today, late = false, turn = null)
   const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
   // A task with steps done as a whole (a one-time task's line, an Every day task) marks every step.
   const steps = part ? [] : task.parts, prevParts = steps.length ? Object.fromEntries(steps.map(p => [p.id, p.lastDone])) : null;
-  const stepsLeft = steps.filter(p => !stepIsDone(task, p, today));   // steps ticked before (S177) have their minutes in their own logs
+  const stepsLeft = steps.filter(p => !stepIsDone(task, p, today));   // steps ticked before (S180) have their minutes in their own logs
   const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : stepsLeft.length && stepsLeft.length < steps.length ? stepsLeft.reduce((n, p) => n + partMinutes(task, p), 0) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}), ...(turn && d.week && turn > addDays(d.week.weekStart, 6) ? { forDate: turn } : {}), ...(prevParts ? { prevParts } : {}) });
   // A backdated done never makes the last-done date older.
   if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
@@ -361,7 +361,7 @@ function reopenEntry(d, e) {
   if (e.ahead || twin || (task && isRepeating(task) && isEveryDayTask(task))) { d.week.entries = d.week.entries.filter(x => x !== e); if (task && (!isRepeating(task) || (mustDo(task) && !d.week.entries.some(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null))))) placeResumed(d, task, todayString()); return; }
   Object.assign(e, { done: false, doneDate: null, doneLogId: null }); touch(e);
 }
-/* ---------- the Steps box on an opened card (S177, her ask 2026-12-28) ----------
+/* ---------- the Steps box on an opened card (S180, her ask 2026-12-28) ----------
    Each step of a split task is ticked by itself, planned or not. On Tasks, and on lines that stand for the whole task
    (one-time and Every day tasks); a repeating task's steps have their own lines on Today and This Week. */
 function stepsBox(task) {
@@ -629,9 +629,9 @@ function showPocket(minutes) {
 // Done today from Task Groups, planned or not; a planned entry this week is ticked too.
 function doneFromLibrary(taskId) {
   const task = findTask(taskId), today = todayString();
-  if (task) commitChange('Done', d => { markTaskDoneToday(d, taskId, today); });   // no message: the button turns into Not done (S178)
+  if (task) commitChange('Done', d => { markTaskDoneToday(d, taskId, today); });   // no message: the button turns into Not done (S181)
 }
-// Not done on an opened card on Tasks (S178): every done mark of today goes, and the last-done date from before comes back.
+// Not done on an opened card on Tasks (S181): every done mark of today goes, and the last-done date from before comes back.
 function notDoneFromLibrary(taskId) {
   const today = todayString();
   commitChange('Not done', d => {
