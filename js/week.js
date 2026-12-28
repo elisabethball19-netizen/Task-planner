@@ -296,6 +296,13 @@ function markDone(d, taskId, partId, everyDay, today, late = false, turn = null)
 function markUndone(d, logId) {
   const log = d.doneLog.find(l => l.id === logId); if (!log) return;
   const task = d.tasks.find(t => t.id === log.taskId), part = task && log.partId && task.parts.find(p => p.id === log.partId), target = part || task;
+  // Done twice that day: the other done still counts, and takes over the date from before (S153).
+  const twin = d.doneLog.filter(l => l !== log && l.taskId === log.taskId && (l.partId || null) === (log.partId || null) && l.date === log.date);
+  if (twin.length) {
+    const heir = twin.find(l => l.prevLastDone === log.date);
+    if (heir && log.prevLastDone !== log.date) { heir.prevLastDone = log.prevLastDone; if (log.prevParts) heir.prevParts = log.prevParts; touch(heir); }
+    d.doneLog = d.doneLog.filter(l => l !== log); return;
+  }
   if (target && target.lastDone === log.date) { target.lastDone = log.prevLastDone; touch(target); touch(task); }
   if (task && log.prevParts) task.parts.forEach(p => { if (p.id in log.prevParts && p.lastDone === log.date) { p.lastDone = log.prevParts[p.id]; touch(p); } });
   d.doneLog = d.doneLog.filter(l => l.id !== logId);

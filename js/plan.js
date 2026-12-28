@@ -1002,6 +1002,12 @@ function previewNextWeek(data, today) {
    or more often stayed on its day there and got ticked again and again. Ticks of one task on one day become one, and what
    is left stands for its next turn. It runs on loaded data and backups; a tick that knows its turn is never touched. */
 function tidyAheadTicks(data, today) {
+  // Unticking one of several ticks of a day took the last-done date away though another tick still stood ('Not done yet'
+  // beside a check, her picture 2026-12-27; S153). Such a tick says it was done before on its own day: it gets the date back.
+  for (const l of data.doneLog) {
+    const task = !l.everyDay && l.date && l.prevLastDone === l.date && data.tasks.find(t => t.id === l.taskId), target = task && (l.partId ? task.parts.find(p => p.id === l.partId) : task);
+    if (target && (target.lastDone || '') < l.date) { touch(l).prevLastDone = target.lastDone; touch(target).lastDone = l.date; touch(task); }
+  }
   const week = data.week, first = new Map(), turns = new Map(); if (!week) return;
   const old = week.entries.filter(e => { const t = data.tasks.find(x => x.id === e.taskId); return e.ahead && e.done && !e.forDate && t && t.kind === 'turn' && isRepeating(t); });
   if (!old.length) return;

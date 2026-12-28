@@ -83,6 +83,22 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(s.prev === Array(4).fill('2026-12-18').join() && s.last.startsWith('2026-12-27,2026-12-27,2026-12-27,2026-12-18'), `${T}: last done stays, and the day before it is remembered`);
     ok(!/pics|groc/.test(s.next) && !/plants@1/.test(s.next) && /plants@4/.test(s.next) && /bath@1/.test(s.next), `${T}: they are off Tuesday, later turns and other tasks stay (${s.next})`);
     ok(await p.evaluate(raw => { const a = normalizeData(JSON.parse(raw)), b = normalizeData(clone(a)), f = x => JSON.stringify(x, (k, v) => k === 'changedAt' ? undefined : v); return f(a) === f(b) && a.doneLog.length === 4; }, seed), `${T}: tidying again, or restoring a backup from before, gives the same`);
+    // S153: one of several ticks unticked by the older version: checked, but 'Not done yet'. Saved before v249, or already tidied by it.
+    const torn = await p.evaluate(raw => { const out = [], today = todayString(), was = localStorage.getItem(STORAGE_PREFIX + DATA_KEY);
+      for (const v249 of [false, true]) for (const count of [2, 3]) {
+        const d = { ...emptyData(), settings: { setupDone: true } }; d.tasks = [makeTask({ id: 'plants', name: 'Water plants', minutes: 10, every: 3, unit: 'day', days: [1, 4], lastDone: null })]; ensureWeek(d, today);
+        for (let i = 0; i < count; i++) { const logId = markDone(d, 'plants', null, false, today); d.week.entries.push(newEntry({ ahead: true, taskId: 'plants', day: 6, done: true, doneDate: today, doneLogId: logId })); }
+        const gone = d.week.entries.find(e => e.doneLogId === d.doneLog[0].id); d.week.entries = d.week.entries.filter(e => e !== gone); d.doneLog.shift(); d.tasks[0].lastDone = null;   // the old untick
+        if (v249) { const e = d.week.entries.find(x => x.ahead); d.week.entries = [e, ...d.week.entries.filter(x => !x.ahead)]; d.doneLog = d.doneLog.slice(0, 1); e.forDate = d.doneLog[0].forDate = '2026-12-29'; }
+        appData = normalizeData(d); const e = appData.week.entries.filter(x => x.ahead), next = () => previewNextWeek(appData, today).entries.map(x => x.day).join();
+        if (e.length !== 1 || appData.doneLog.length !== 1 || findTask('plants').lastDone !== today || appData.doneLog[0].prevLastDone !== null || next() !== '4') out.push([v249, count, e.length, findTask('plants').lastDone, next()].join(' '));
+        entryNotDone(e[0].id); if (findTask('plants').lastDone !== null || next() !== '1,4') out.push('untick ' + findTask('plants').lastDone + ' ' + next());
+      }
+      // Now: two dones on one day, unticked in either order.
+      for (const order of [[0, 1], [1, 0]]) { const d = { ...emptyData(), tasks: [makeTask({ id: 'x', name: 'x', lastDone: '2026-12-01' })] }, ids = [0, 1].map(() => markDone(d, 'x', null, false, today));
+        markUndone(d, ids[order[0]]); if (d.tasks[0].lastDone !== today) out.push('first untick'); markUndone(d, ids[order[1]]); if (d.tasks[0].lastDone !== '2026-12-01') out.push('second untick ' + d.tasks[0].lastDone); }
+      localStorage.setItem(STORAGE_PREFIX + DATA_KEY, was); loadData(); undoStack = []; renderView(); return out; });
+    ok(!torn.length, `${T}: a checked task always has its last-done date, also after unticking one of two ticks ${torn.join(' | ')}`);
     // The taps themselves on the page.
     await p.click('#bottomNav [data-view=today]');
     ok(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Delete pictures' }).count() === 1, `${T}: Today shows Delete pictures once, crossed off`);
