@@ -41,7 +41,7 @@ function entryLine(entry) {
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
   if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
-  if (isOpen) html += linksBox(task, entry.partId);
+  if (isOpen) html += (entry.partId ? '' : stepsBox(task)) + linksBox(task, entry.partId);
   return html + '</div>';
 }
 // S129: a task on Next week. It is only a preview, so there is nothing to mark done; its menu has Reschedule (S142) and Edit task.
@@ -187,8 +187,8 @@ function todayRow(item, day) {
   const showsMin = !!minutes && displaySetting('showMinutes');
   html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
-  // An Every day task has a menu only for its note (note rows: just the note and Edit task).
-  if (isOpen) html += `${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}${item.noteOnly || !item.taskId ? '' : linksBox(findTask(item.taskId), item.partId)}</div>`;
+  // An Every day task has a menu only for its note and its steps (such rows: just those and Edit task).
+  if (isOpen) html += `${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}${item.partId ? '' : stepsBox(findTask(item.taskId))}${item.noteOnly || !item.taskId ? '' : linksBox(findTask(item.taskId), item.partId)}</div>`;
   return html;
 }
 const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (screen state, not undoable)
@@ -236,7 +236,7 @@ function plannedItems(day) {
 }
 // Every day tasks as rows, for Today here and in the Today app.
 function everyDayItems(today) {
-  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: taskLastDone(t) === today, minutes: taskMinutes(t), actions: !!t.notes, noteOnly: true, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
+  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: taskLastDone(t) === today, minutes: taskMinutes(t), actions: !!t.notes || t.parts.length > 0, noteOnly: true, taskId: t.id, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
 }
 let comingDay = null;       // the day open below the Coming up squares (none each time the app opens, her yes 2026-12-23)
 let comingHeight = 0;       // room kept below the squares so they stay put when a shorter day opens or the day closes
@@ -301,7 +301,8 @@ function markDone(d, taskId, partId, everyDay, today, late = false, turn = null)
   const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
   // A task with steps done as a whole (a one-time task's line, an Every day task) marks every step.
   const steps = part ? [] : task.parts, prevParts = steps.length ? Object.fromEntries(steps.map(p => [p.id, p.lastDone])) : null;
-  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}), ...(turn && d.week && turn > addDays(d.week.weekStart, 6) ? { forDate: turn } : {}), ...(prevParts ? { prevParts } : {}) });
+  const stepsLeft = steps.filter(p => !stepIsDone(task, p, today));   // steps ticked before (S176) have their minutes in their own logs
+  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : stepsLeft.length && stepsLeft.length < steps.length ? stepsLeft.reduce((n, p) => n + partMinutes(task, p), 0) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}), ...(turn && d.week && turn > addDays(d.week.weekStart, 6) ? { forDate: turn } : {}), ...(prevParts ? { prevParts } : {}) });
   // A backdated done never makes the last-done date older.
   if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
   steps.forEach(p => { if (!p.lastDone || today >= p.lastDone) { p.lastDone = today; touch(p); } });
@@ -349,12 +350,56 @@ function previewDone(taskId, partId, date) {
 }
 function entryNotDone(id) {
   openEntry = null;
-  commitChange('Not done', d => { const e = findEntry(d, id), task = d.tasks.find(t => t.id === e.taskId); markUndone(d, e.doneLogId);
-    // Ticked from Coming up: it goes back to its own day there. An Every day task has no line on the week's plan,
-    // and a re-plan may already have put the same task on that day.
-    const twin = d.week.entries.some(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.day === e.day && !x.done && !x.skipped);
-    if (e.ahead || twin || (task && isRepeating(task) && isEveryDayTask(task))) { d.week.entries = d.week.entries.filter(x => x !== e); if (task && (!isRepeating(task) || (mustDo(task) && !d.week.entries.some(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null))))) placeResumed(d, task, todayString()); return; }
-    Object.assign(e, { done: false, doneDate: null, doneLogId: null }); touch(e); });
+  commitChange('Not done', d => { const e = findEntry(d, id); markUndone(d, e.doneLogId); reopenEntry(d, e); });
+}
+// A done line is open again. Used inside commitChange, after its done mark was taken back.
+function reopenEntry(d, e) {
+  const task = d.tasks.find(t => t.id === e.taskId);
+  // Ticked from Coming up: it goes back to its own day there. An Every day task has no line on the week's plan,
+  // and a re-plan may already have put the same task on that day.
+  const twin = d.week.entries.some(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.day === e.day && !x.done && !x.skipped);
+  if (e.ahead || twin || (task && isRepeating(task) && isEveryDayTask(task))) { d.week.entries = d.week.entries.filter(x => x !== e); if (task && (!isRepeating(task) || (mustDo(task) && !d.week.entries.some(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null))))) placeResumed(d, task, todayString()); return; }
+  Object.assign(e, { done: false, doneDate: null, doneLogId: null }); touch(e);
+}
+/* ---------- the Steps box on an opened card (S176, her ask 2026-12-28) ----------
+   Each step of a split task is ticked by itself, planned or not. On Tasks, and on lines that stand for the whole task
+   (one-time and Every day tasks); a repeating task's steps have their own lines on Today and This Week. */
+function stepsBox(task) {
+  if (!task?.parts.length || task.paused) return '';
+  const today = todayString();
+  return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}"><div class="links-head"><strong>Steps</strong></div>${task.parts.map(p => {
+    const done = stepIsDone(task, p, today), when = !p.lastDone ? 'Not done yet' : p.lastDone === today ? 'Done today' : `Last done ${friendlyDate(p.lastDone, parseDate(today))}`;
+    return `<label class="step-row${done ? ' done' : ''}"><input type="checkbox" class="done-check" data-step-tick="${escapeHtml(p.id)}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(p.name)}"><span class="link-row-text"><span class="link-row-name">${escapeHtml(p.name)}</span><small>${[displaySetting('showMinutes') ? minutesText(partMinutes(task, p)) : '', when].filter(Boolean).join(' · ')}</small></span></label>`;
+  }).join('')}</div>`;
+}
+// Ticks or unticks one step. Used inside commitChange.
+function setStepDone(d, taskId, partId, on, today) {
+  const t = d.tasks.find(x => x.id === taskId), p = t?.parts.find(x => x.id === partId); if (!p || stepIsDone(t, p, today) === on) return;
+  const lines = () => (d.week?.entries || []).filter(e => e.taskId === taskId), daily = isEveryDayTask(t);
+  if (on) {
+    const open = lines().filter(e => !e.done && !e.skipped).sort((a, b) => a.day - b.day), own = open.find(e => e.partId === partId), whole = open.find(e => !e.partId);
+    const logId = markDone(d, taskId, partId, daily, today, (own || whole)?.late, own?.forDate);
+    // The last step finishes a line that stands for the whole task.
+    const e = own || (t.parts.every(x => stepIsDone(t, x, today)) ? whole : null);
+    if (e) touch(Object.assign(e, { done: true, doneDate: today, doneLogId: logId }));
+    return;
+  }
+  while (stepIsDone(t, p, today)) {
+    const log = [...d.doneLog].reverse().find(l => l.taskId === taskId && l.date === p.lastDone && (l.partId ? l.partId === partId : l.prevParts));
+    if (!log) { touch(p).lastDone = null; touch(t); break; }   // a date typed under Last done
+    // Done as a whole: the other steps stay done, each with its own mark.
+    const line = lines().find(e => e.doneLogId === log.id), were = t.parts.filter(x => x !== p && x.lastDone === log.date);
+    markUndone(d, log.id); if (line) reopenEntry(d, line);
+    for (const x of were) if (x.lastDone !== log.date) markDone(d, taskId, x.id, daily, log.date);
+  }
+  lines().filter(e => !e.partId && e.done).forEach(e => reopenEntry(d, e));
+}
+function handleStepsChange(event) {
+  const box = event.target.closest('[data-step-tick]'); if (!box) return false;
+  const taskId = box.closest('[data-steps-task]').dataset.stepsTask, stepId = box.dataset.stepTick, on = box.checked, today = todayString();
+  if (on && findTask(taskId)?.parts.every(p => p.id === stepId || stepIsDone(findTask(taskId), p, today))) openEntry = null;   // the whole line is done, so it closes like any other
+  if (!commitChange(on ? 'Done' : 'Not done', d => setStepDone(d, taskId, stepId, on, today))) renderView();
+  return true;
 }
 function everyDayDone(taskId) {
   const task = findTask(taskId), today = todayString();

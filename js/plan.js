@@ -1193,9 +1193,11 @@ function dayResult(data, day) {
   const gone = data.week.entries.filter(e => e.day !== day && left(e) && entryTask(data, e) && !seen.has(key(e)) && seen.add(key(e)));
   const done = [...here.filter(e => e.done), ...gone.filter(e => e.done && e.doneDate <= date)];
   const jobs = calendarItemsFor(data, date, date).filter(x => x.prep && x.date === date), jobsDone = jobs.filter(x => x.done && x.doneOn <= date);
-  const minutes = done.reduce((n, e) => n + (data.doneLog.find(l => l.id === e.doneLogId)?.minutes ?? entryMinutes(data, e)), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
+  const minutes = done.reduce((n, e) => n + entryDoneMinutes(data, e), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
   return { done: done.length + jobsDone.length, total: here.length + gone.length + jobs.length, minutes };
 }
+// A line finished step by step (S176) points at its last step's log, so it counts its own minutes.
+function entryDoneMinutes(data, e) { const log = data.doneLog.find(l => l.id === e.doneLogId); return log && (e.partId || !log.partId) ? log.minutes : entryMinutes(data, e); }
 function plannedMinutes(data) { return (data.week?.entries || []).filter(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0); }
 // Every day tasks for Today, with whether each is done today.
 function everyDayTasks(data, today) {

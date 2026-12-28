@@ -63,6 +63,7 @@ const HELP_PAGES = [
       ['check', 'Done today', 'Mark it done today.'],
       ['week', 'Schedule', 'Put a one-time task on any day.'],
       ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.']]],
+    ['Steps', 'If a task has steps, they show on its card. Tick the ones you did today, even if they weren’t planned. The rest still get planned.'],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
     ['All tasks', 'One list of all your tasks, with these buttons at the top:', [
