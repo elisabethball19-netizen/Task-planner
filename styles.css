@@ -243,6 +243,19 @@ input.preference-switch:checked::after{left:17px}
 /* Every picked button looks the same: Scale-style green with a light shadow (her note 2026-12-19, UI rule 50) */
 .week-nudge[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
 .week-nudge:disabled{opacity:.45;cursor:default}
+/* One of a few choices that stays picked (S186, her ask 2026-12-28): radio circles, like .choice-option's. A plain button (.week-nudge) is for something that happens on one tap. */
+.radio-picks{display:flex;flex-wrap:wrap;gap:0 18px}
+.radio-picks.two-up{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.radio-picks.one-line{justify-content:space-between;gap:0 8px}
+.radio-picks.one-line .radio-pick{gap:6px;min-height:34px;padding:6px 0}   /* Add prep task still fits whole above the keyboard */
+.radio-picks.stacked{flex-direction:column;flex-wrap:nowrap}
+.radio-pick{display:flex;align-items:flex-start;gap:8px;min-width:0;min-height:40px;padding:9px 0;border:0;background:none;color:var(--text);font:inherit;font-size:calc(15px * var(--text-factor,1));line-height:22px;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.radio-pick::before{content:'';flex:0 0 18px;height:18px;margin-top:2px;box-sizing:border-box;border:1.5px solid #767676;border-radius:50%;background:#fff}
+.radio-pick[aria-pressed=true]::before{border:2px solid var(--sage-active);background:var(--sage-active);box-shadow:inset 0 0 0 2.5px #fff}
+.day-repeat{margin-top:4px;padding-top:4px;border-top:1px solid #e6e8eb}   /* under .choice-list, so its rows match that list's */
+.day-repeat .radio-pick{gap:10px;font-size:calc(16px * var(--text-factor,1))}
+.day-repeat .radio-pick::before{flex-basis:20px;height:20px;margin-top:1px}
+.radio-pick:disabled{opacity:.45;cursor:default}
 .day-cards{padding:0 0 5px}
 .day-card{display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:9px;align-items:stretch;margin:0 0 6px;padding:2px 9px 2px 0;border-radius:8px;color:var(--text)}
 .day-0{background:var(--day-0)}.day-1{background:var(--day-1)}.day-2{background:var(--day-2)}.day-3{background:var(--day-3)}.day-4{background:var(--day-4)}.day-5{background:var(--day-5)}.day-6{background:var(--day-6)}
@@ -421,7 +434,6 @@ input.preference-switch:checked::after{left:17px}
 .days-busy-icon{flex:0 0 22px;height:22px;margin-top:5px;color:#555}
 .days-busy-icon svg{display:block;width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 /* O12: trip and company dates side by side; the prep list rows wrap their numbers under the name */
-.kind-choices{display:grid;grid-template-columns:1fr 1fr}
 .prep-list{gap:10px}
 .keep-list{display:flex;flex-direction:column}
 .keep-note{color:var(--text-secondary);font-size:calc(12px * var(--text-factor,1));margin-left:4px}
@@ -529,8 +541,7 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .prep-line{display:block;width:100%;min-height:40px;padding:8px 0 8px 14px;border:0;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));line-height:1.35;color:#333;cursor:pointer;overflow-wrap:anywhere}
 .prep-numbers{display:flex;align-items:center;gap:10px}
 .text-link{align-self:flex-start;min-height:40px;padding:4px 0;border:0;background:none;font:inherit;font-size:calc(14px * var(--text-factor,1));color:#3a424b;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.cal-ends{display:flex;align-items:center;gap:12px;margin-top:4px}
-.cal-ends.off .field-word{color:var(--text-secondary)}
+.cal-ends.off .cal-section-title{color:var(--text-secondary)}
 /* How busy: Meal Rotation's Scale row (equal buttons, picked one green) and an Other box with unit buttons like its Edit to-do */
 .time-boxes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .time-box{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -1014,7 +1025,6 @@ body.trip-selecting .quick-add-fab{display:none}
 .task-row,.tl-row,.tdl-item,.daily-card-row,.plan-task,.days-task,.supply-item,.restock-item,.restock-ask,.tdl-head,.pocket-item,.timer-bar,.trip-title-row,.org-item,.org-card>.group-header,.pack-fold-head,.pack-hub-trip,.pack-sel-row,.pack-pick,.pack-prep,.trip-prep,.cal-event,.prep-line,.trip-note,.group-pick-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .hold-held{background:rgba(63,122,92,.13)!important;border-radius:8px;box-shadow:0 0 0 4px rgba(63,122,92,.13)}
 .timer-bar.hold-held{background:#e4ede8!important}   /* it floats over the page: no see-through */
-.cal-dialog .pack-weather,[data-new-more] .pack-weather{grid-template-columns:repeat(3,1fr)}
 /* S104: How many everywhere: Per trip over Per day, the two-digit box after the picked one. Rows keep their height as it moves. */
 .many-row{display:flex;align-items:center;gap:14px;height:calc(44px * var(--text-factor,1))}
 .many-row .radio-option{min-height:44px}

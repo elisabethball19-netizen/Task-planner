@@ -263,7 +263,7 @@ function openBatchEdit() {
           <div class="field"><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" placeholder="–" aria-label="How many" value="${draft.every}">
             ${pickerButton('unit', draft.unit ?? '', draft.unit ? draft.unit + 's' : 'Keep', 'Days, weeks, months or years')}</div></div>
           ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', draft.who === null ? 'keep' : draft.who, draft.who === null ? 'Keep as is' : doerText(draft.who), 'Who does it?')}</div>` : ''}
-          <div class="field"><span class="field-label">Schedule</span><div class="quick-choices">${kinds.map(([k, t]) => `<button type="button" class="week-nudge" data-kind="${k ?? ''}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
+          <div class="field"><span class="field-label">Schedule</span><div class="radio-picks">${kinds.map(([k, t]) => `<button type="button" class="radio-pick" data-kind="${k ?? ''}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
             ${draft.kind === 'pinned' ? pickerButton('day', draft.pinnedDay, WEEKDAYS[draft.pinnedDay], 'Day') : ''}</div>`;
       };
       const keep = () => { draft.minutes = body.querySelector('[data-field=minutes]').value.trim(); draft.every = body.querySelector('[data-field=every]').value.trim(); };
@@ -522,7 +522,7 @@ function openQuickAdd(preset = {}) {
         if (draft.mode === 'pack') {
           const known = findPackItemByName(appData, name);
           body.innerHTML = modes + `<label class="field"><span class="field-label">Item</span><input type="text" class="field-input" data-field="name" aria-label="What to pack" placeholder="What to pack, like Bug spray" value="${escapeHtml(name)}"></label>
-            ${trips.length === 1 ? `<p class="field-hint">${escapeHtml(`For ${trips[0].event.name}, ${eventDateText(trips[0].start)}`)}</p>` : `<div class="field"><span class="field-label">Which trip?</span><div class="quick-choices">${trips.map(x => `<button type="button" class="week-nudge" data-trip="${x.event.id}|${x.start}" aria-pressed="${draft.trip.event.id === x.event.id && draft.trip.start === x.start}">${escapeHtml(`${x.event.name} · ${eventDateText(x.start)}`)}</button>`).join('')}</div></div>`}
+            ${trips.length === 1 ? `<p class="field-hint">${escapeHtml(`For ${trips[0].event.name}, ${eventDateText(trips[0].start)}`)}</p>` : `<div class="field"><span class="field-label">Which trip?</span><div class="radio-picks">${trips.map(x => `<button type="button" class="radio-pick" data-trip="${x.event.id}|${x.start}" aria-pressed="${draft.trip.event.id === x.event.id && draft.trip.start === x.start}">${escapeHtml(`${x.event.name} · ${eventDateText(x.start)}`)}</button>`).join('')}</div></div>`}
             <div class="field" data-pack-section${known ? ' hidden' : ''}><span class="field-label">Section</span>${pickerButton('section', draft.sectionId || '', packSectionName(appData, draft.sectionId), 'Section')}</div><div data-new-more${known ? ' hidden' : ''}></div>`;
           redrawPack = wirePackNewOptions(body.querySelector('[data-new-more]'), packOpts, () => ({ names: [body.querySelector('[data-field=name]').value.trim()], date: draft.trip.start, trip: { eventId: draft.trip.event.id, start: draft.trip.start } }), true);
           return;
