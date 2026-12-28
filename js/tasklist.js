@@ -32,9 +32,9 @@ function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
     && (v.kind === 'all' || taskKindKey(data, t) === v.kind)
     && (v.who === 'all' || (v.who === 'me' ? !taskHelper(data, t) : !data.people.some(p => p.id === v.who && !p.me) || t.who === v.who)));
   const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-  const last = t => taskLastDone(t) || '';
+  const seen = new Map(rows.map(t => [t, v.as ? v.as(t) : t])), last = t => taskLastDone(seen.get(t)) || '';
   const sorts = {
-    next: (a, b) => upNextRank(data, b, today) - upNextRank(data, a, today) || name(a, b),
+    next: (a, b) => upNextRank(data, seen.get(b), today) - upNextRank(data, seen.get(a), today) || name(a, b),
     last: (a, b) => last(a).localeCompare(last(b)) || name(a, b),
     az: name,
     short: (a, b) => taskMinutes(a) - taskMinutes(b) || name(a, b),
@@ -51,7 +51,9 @@ function markTaskDoneToday(d, taskId, today) {
   const open = (d.week?.entries || []).filter(x => x.taskId === taskId && !x.done && !x.skipped).sort((a, b) => a.day - b.day);
   // A one-time task's line stands for all its steps, and an Every day task is ticked as a whole on Today.
   const whole = !t.parts.length || isEveryDayTask(t) || open.some(x => !x.partId);
-  for (const partId of whole ? [null] : t.parts.map(p => p.id)) {
+  // Steps already ticked (S187) aren't marked a second time.
+  const left = t.parts.filter(p => !stepIsDone(t, p, today));
+  for (const partId of whole ? [null] : (left.length ? left : t.parts).map(p => p.id)) {
     const e = open.find(x => (x.partId || null) === partId);
     const logId = markDone(d, taskId, partId, isEveryDayTask(t), today, e?.late, e?.forDate); logIds.push(logId);
     if (e) touch(Object.assign(e, { done: true, doneDate: today, doneLogId: logId }));
@@ -70,7 +72,7 @@ function unmarkTaskDone(d, logIds) {
 const TASK_LIST_VIEW_KEY = 'ui:taskListView', LIBRARY_TAB_KEY = 'ui:libraryTab';
 const taskSelection = new Set();
 let taskSearch = '';   // the search box on All tasks (screen state, cleared when the app restarts)
-function currentListView() { return { ...taskListView(), q: taskSearch }; }
+function currentListView() { return { ...taskListView(), q: taskSearch, as: heldTask }; }   // as: rows stay in place while the page is open (S189)
 function taskListView() { const v = appStorage.read(TASK_LIST_VIEW_KEY, {}); return { ...TASK_LIST_DEFAULTS, ...(v && typeof v === 'object' ? v : {}), ...(showsWho(appData) ? {} : { who: 'all' }) }; }
 function libraryTab() { const t = appStorage.read(LIBRARY_TAB_KEY, 'groups'); return ['groups', 'all', 'lists'].includes(t) ? t : 'groups'; }
 function libraryTabs(tab) {

@@ -1071,3 +1071,6 @@ body.trip-selecting .quick-add-fab{display:none}
 .link-paused .link-row-text small{color:#8a9297}
 .link-row-remove svg{width:20px;height:20px}
 .link-row-actions.task-actions{margin:0;padding:0 0 4px 23px}
+/* S187: the Steps box, same look; a tap anywhere on a row ticks it, done rows look like Today's. */
+.step-row{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:5px 0;box-sizing:border-box;cursor:pointer}
+.step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}

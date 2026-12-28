@@ -1337,8 +1337,13 @@ function dayResult(data, day) {
   const onCard = e => e.day === day || (e.missed || []).includes(date) || (!!e.carried && e.forDate === date && e.day > day);
   const left = data.week.entries.filter(e => (e.day !== day || !e.skipped) && onCard(e) && !(e.done && e.doneDate <= date) && entryTask(data, e) && !seen.has(key(e)) && seen.add(key(e)));
   const jobsDone = jobsDoneOn(data, date), jobsLeft = calendarItemsFor(data, date, date).filter(x => x.prep && x.date === date && !(x.done && x.doneOn <= date));
-  const minutes = done.reduce((n, e) => n + (data.doneLog.find(l => l.id === e.doneLogId)?.minutes ?? entryMinutes(data, e)), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
+  const minutes = done.reduce((n, e) => n + entryDoneMinutes(data, e), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
   return { done: done.length + jobsDone.length, total: done.length + left.length + jobsDone.length + jobsLeft.length, minutes };
+}
+// A line that stands for a whole task counts what was logged for it that day: steps ticked one by one have a log each (S187).
+function entryDoneMinutes(data, e) {
+  const logs = data.doneLog.filter(l => l.id === e.doneLogId || (!e.partId && l.partId && !l.everyDay && l.taskId === e.taskId && l.date === e.doneDate));
+  return logs.length ? logs.reduce((n, l) => n + l.minutes, 0) : entryMinutes(data, e);
 }
 function plannedMinutes(data) { return (data.week?.entries || []).filter(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0); }
 // Every day tasks for Today, with whether each is done today.
