@@ -5,12 +5,12 @@
      kind 'lead' = this task goes along with other; 'follow' = other goes along with this one; 'apart' = never on the same day.
      otherPart / part = only that step of the other task / of this one (null = the whole task). days and before are the follower's.
      from (apart) = the task that keeps it, when that is the other one.
-   The links themselves stay where they were: task.link on the follower, task.apart on one of the two (js/tasks.js). */
+   The links themselves stay where they were: task.link and task.moreLinks on the follower (a task may follow several, S191), task.apart on one of the two (js/tasks.js). */
 function linkRows(data, task) {
   const step = (t, id) => id && t.parts.some(p => p.id === id) ? id : null, timing = l => ({ roughly: !!l.roughly, days: Math.max(0, l.days || 0), before: !!l.before });
-  const lead = task.kind === 'turn' && task.link && data.tasks.find(t => t.id === task.link.taskId && t.id !== task.id);
-  return [...(lead ? [{ kind: 'lead', other: lead.id, otherPart: step(lead, task.link.partId), part: null, ...timing(task.link) }] : []),
-    ...data.tasks.filter(t => t.id !== task.id && t.link?.taskId === task.id && t.kind === 'turn' && isRepeating(t)).map(t => ({ kind: 'follow', other: t.id, otherPart: null, part: step(task, t.link.partId), ...timing(t.link) })),
+  const leads = task.kind === 'turn' ? taskLinks(task).map(l => [l, data.tasks.find(t => t.id === l.taskId && t.id !== task.id)]).filter(x => x[1]) : [];
+  return [...leads.map(([l, lead]) => ({ kind: 'lead', other: lead.id, otherPart: step(lead, l.partId), part: null, ...timing(l) })),
+    ...data.tasks.filter(t => t.id !== task.id && t.kind === 'turn' && isRepeating(t)).flatMap(t => taskLinks(t).filter(l => l.taskId === task.id).map(l => ({ kind: 'follow', other: t.id, otherPart: null, part: step(task, l.partId), ...timing(l) }))),
     ...apartLines(data, task).map(x => ({ kind: 'apart', other: x.taskId, otherPart: x.partId, part: x.part, from: x.from }))];
 }
 function linkOf(row, taskId) { const partId = row.kind === 'lead' ? row.otherPart : row.part; return { taskId, ...(partId ? { partId } : {}), roughly: row.roughly, days: row.days, before: row.before }; }
@@ -38,8 +38,13 @@ function saveLinkRows(d, t, was, rows, today) {
   if (linkRowsKey(was) === linkRowsKey(rows)) return;
   const had = new Set(was.map(linkRowKey)), has = new Set(rows.map(linkRowKey)), gone = was.filter(r => !has.has(linkRowKey(r))), fresh = rows.filter(r => !had.has(linkRowKey(r))), moved = new Set();
   const find = id => d.tasks.find(x => x.id === id);
-  for (const r of gone) { const f = r.kind === 'lead' ? t : r.kind === 'follow' ? find(r.other) : null; if (f) { delete f.link; moved.add(f); } }
-  for (const r of fresh) { const f = r.kind === 'lead' ? t : r.kind === 'follow' ? find(r.other) : null; if (f) { f.link = linkOf(r, r.kind === 'lead' ? r.other : t.id); moved.add(f); } }
+  if ([...gone, ...fresh].some(r => r.kind === 'lead')) { setTaskLinks(t, rows.filter(r => r.kind === 'lead').map(r => linkOf(r, r.other))); moved.add(t); }
+  // On a task that follows this one: a changed link keeps its place among that task's links, a new one goes last.
+  for (const id of new Set([...gone, ...fresh].filter(r => r.kind === 'follow').map(r => r.other))) {
+    const f = find(id); if (!f) continue;
+    const r = rows.find(x => x.kind === 'follow' && x.other === id), links = taskLinks(f), i = links.findIndex(l => l.taskId === t.id);
+    links.splice(i < 0 ? links.length : i, i < 0 ? 0 : 1, ...(r ? [linkOf(r, t.id)] : [])); setTaskLinks(f, links); moved.add(f);
+  }
   const apart = [gone, fresh].some(l => l.some(r => r.kind === 'apart'));
   if (apart) {
     const own = rows.filter(r => r.kind === 'apart' && !r.from).map(r => ({ taskId: r.other, partId: r.otherPart || null, part: r.part || null }));
@@ -62,7 +67,7 @@ function linksBox(task, partId = null) {
   const rows = linkRows(appData, task).filter(r => !partId || !r.part || r.part === partId);
   return `<div class="links-box" data-links-task="${escapeHtml(task.id)}" data-links-part="${escapeHtml(partId || '')}"><div class="links-head"><strong>Links</strong><button type="button" class="iconbtn links-add" data-link-act="add" title="Link task" aria-label="Link a task to ${escapeHtml(task.name)}">${icon('plus')}</button></div>${rows.map(r => {
     const key = linkRowKey(r), isOpen = openLinkRow === `${task.id}|${partId || ''}|${key}`, name = escapeHtml(linkRowName(appData, r)), other = findTask(r.other);
-    return `<div class="link-row${isOpen ? ' open' : ''}${other.paused ? ' link-paused' : ''}" data-link-row="${escapeHtml(key)}"><div class="link-row-head"><button type="button" class="link-row-toggle" data-link-act="toggle" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${name}</span><small>${escapeHtml(linkWhen(r, task, partId))}${other.paused ? ' · Paused' : ''}</small></span></button>${isOpen ? `<button type="button" class="iconbtn link-row-remove" data-link-act="remove" title="Remove link" aria-label="Remove link to ${name}">${icon('close')}</button>` : ''}</div>
+    return `<div class="link-row${isOpen ? ' open' : ''}${other.paused ? ' link-paused' : ''}" data-link-row="${escapeHtml(key)}"><div class="link-row-head"><button type="button" class="link-row-toggle" data-link-act="toggle" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${name}</span><small>${escapeHtml(linkWhen(r, task, partId))}${other.paused ? ' · Paused' : rowMissed(appData, r, task) ? ' · Doesn’t fit this week' : ''}</small></span></button>${isOpen ? `<button type="button" class="iconbtn link-row-remove" data-link-act="remove" title="Remove link" aria-label="Remove link to ${name}">${icon('close')}</button>` : ''}</div>
       ${isOpen ? `<div class="task-actions link-row-actions">${linkButtons(r, other)}</div>` : ''}</div>`;
   }).join('')}</div>`;
 }
@@ -72,7 +77,21 @@ function linkButtons(r, other) {
   const b = (act, ic, text) => `<button type="button" class="task-action" data-link-act="${act}">${icon(ic)}<span>${text}</span></button>`;
   return b('open', 'edit', 'Edit task') + (other.paused ? b('resume', 'resume', 'Resume') : b('pause', 'pause', 'Pause')) + b('edit', 'link', 'Edit link');
 }
-function commitLinks(label, taskId, was, rows) { return commitChange(label, d => saveLinkRows(d, d.tasks.find(t => t.id === taskId), was, rows, todayString())); }
+// S191: whether a row's link is one this week couldn't keep, because the task that follows keeps to an earlier link.
+function rowMissed(data, r, task) {
+  if (r.kind === 'apart') return false;
+  const f = r.kind === 'lead' ? task : data.tasks.find(t => t.id === r.other), l = taskLinks(f).find(l => l.taskId === (r.kind === 'lead' ? r.other : task.id));
+  return !!l && linkMissed(data, f, l);
+}
+// Runs a save and says so when it left a task with a link that doesn't fit this week (the first made wins).
+function tellMissedLinks(save) {
+  const list = () => appData.tasks.flatMap(t => taskLinks(t).length < 2 ? [] : activeLinks(appData, t).filter(l => linkMissed(appData, t, l)).map(l => ({ t, key: `${t.id}|${l.taskId}` })));
+  const was = new Set(list().map(x => x.key)), done = save(); if (!done) return done;
+  const miss = list().find(x => !was.has(x.key));
+  if (miss) { const kept = activeLinks(appData, miss.t).find(l => !linkMissed(appData, miss.t, l) && !linkMain(appData, miss.t, l).paused); afterDialogClosed(() => showUndoToast(`No day this week fits all of ${miss.t.name}’s links${kept ? `, so it stays with ${linkName(appData, kept)}` : ''}.`)); }
+  return done;
+}
+function commitLinks(label, taskId, was, rows) { return tellMissedLinks(() => commitChange(label, d => saveLinkRows(d, d.tasks.find(t => t.id === taskId), was, rows, todayString()))); }
 function linkInBox(el) {
   const box = el.closest('.links-box'), task = findTask(box?.dataset.linksTask); if (!task) return null;
   const rows = linkRows(appData, task), key = el.closest('.link-row')?.dataset.linkRow;
@@ -101,31 +120,31 @@ function handleLinksClick(event) {
    names tasks, or single steps, that never share a day with this one: as many as she ticks (S166). When this task has steps, a
    last field picks which one the link is for. Nothing is saved here: onSave gets the task's new rows.
    me: the task, or its draft in Edit task; rows: all its links; row: the one being edited; part: the step whose card it was opened
-   from; canFollow: only a Roughly task can follow another, and only one. */
+   from; canFollow: only a Roughly task can follow others. */
 function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, onSave }) {
-  const rest = rows.filter(r => r !== row), thisOk = canFollow && !rest.some(r => r.kind === 'lead'), asPick = v => { const [other, otherPart] = v.split('|'); return { other, otherPart: otherPart || null }; };
+  const rest = rows.filter(r => r !== row), asPick = v => { const [other, otherPart] = v.split('|'); return { other, otherPart: otherPart || null }; };
   const valueOf = r => r.other + (r.otherPart ? `|${r.otherPart}` : ''), nameOf = v => linkRowName(appData, asPick(v));
   let goes = row && row.kind !== 'apart' ? valueOf(row) : '', picks = row?.kind === 'apart' ? [valueOf(row)] : [], myPart = (row ? row.part : part) || '';
-  const lead = rest.find(r => r.kind === 'lead'), meNow = { ...me, link: lead ? linkOf(lead, lead.other) : undefined };
+  const meNow = setTaskLinks({ ...me }, rest.filter(r => r.kind === 'lead').map(r => linkOf(r, r.other)));
   const others = () => appData.tasks.filter(t => t.id !== me.id && (!t.paused || t.id === row?.other) && t.kind !== 'always' && isRepeating(t));
   const withSteps = list => list.flatMap(t => [{ value: t.id, label: t.name }, ...t.parts.map(p => ({ value: `${t.id}|${p.id}`, label: `${t.name}: ${p.name}` }))]);
   const taken = () => rest.filter(r => r.kind === 'apart' && (r.part || '') === myPart).map(valueOf);
   // Whole tasks and their steps (S167); a task that follows is always the whole task. None that would go round in a circle.
-  const free = t => !rest.some(r => r.kind === 'follow' && r.other === t.id), taskOf = v => findTask(asPick(v).other);
-  const meFollows = v => thisOk && !linksBackTo(appData, taskOf(v), me.id) && free(taskOf(v));
+  const free = t => !rest.some(r => r.kind !== 'apart' && r.other === t.id), taskOf = v => findTask(asPick(v).other);
+  const meFollows = v => canFollow && !linksBackTo(appData, taskOf(v), me.id) && free(taskOf(v));
   const otherFollows = v => !asPick(v).otherPart && taskOf(v).kind === 'turn' && !linksBackTo(appData, meNow, taskOf(v).id) && free(taskOf(v));
   const choices = apart => withSteps(others()).filter(c => apart || meFollows(c.value) || otherFollows(c.value));
   /* Which of the two the link is saved on, the one that follows (S186: 'Which one follows the other?' is gone, her note 2026-12-28).
      after / before is this task's side, and the earlier task sets the date: 'after' = this one follows, 'before' = the other does.
      A saved link stays on the task that has it. The step of this task is only for the other one following it; a task with set
-     days, or one that already follows another, can't follow, so then the other way round. */
+     days, can't follow, so then the other way round. */
   const follower = l => {
     if (!goes || !findTask(asPick(goes).other)) return 'this';
-    const mine = meFollows(goes), theirs = otherFollows(goes), o = taskOf(goes), led = theirs && !(row?.kind === 'follow' && row.other === o.id) && linkLeader(appData, o);
+    const mine = meFollows(goes), theirs = otherFollows(goes), o = taskOf(goes);
     if (myPart && theirs) return 'other';
     if (row?.other === o.id && (row.kind === 'lead' ? mine : row.kind === 'follow' && theirs)) return row.kind === 'lead' ? 'this' : 'other';
     if (!mine || !theirs) return mine ? 'this' : 'other';
-    return l.before && (l.days || l.roughly) && !(led && led.id !== me.id) ? 'other' : 'this';
+    return l.before && (l.days || l.roughly) ? 'other' : 'this';
   };
   // At 'the same day' a link has no side: it opens on after.
   const isBefore = row && row.kind !== 'apart' && (row.days > 0 || row.roughly) && (row.kind === 'lead') === !!row.before;
@@ -195,8 +214,6 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       if (!Number.isInteger(n) || n < 0 || n > 60) throw Error('Days must be a whole number from 0 to 60.');
       const who = follower(l), before = who === 'this' ? l.before : !l.before;   // the link keeps the follower's side
       const next = { kind: who === 'this' ? 'lead' : 'follow', other: l.other, otherPart: l.otherPart, part: who === 'this' ? null : myPart || null, roughly: l.roughly, days: n, before: (n > 0 || l.roughly) && before };
-      const o = findTask(l.other), theirs = who === 'other' && !(row?.kind === 'follow' && row.other === o.id) && linkLeader(appData, o);
-      if (theirs && theirs.id !== me.id) throw Error(`${o.name} already goes with ${linkName(appData, o.link)}. Change that link first.`);
       if (rest.some(x => x.kind === 'apart' && sameDay(next, x))) throw clash(next);
       return put([next]);
     },

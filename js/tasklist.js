@@ -297,7 +297,7 @@ function openBatchEdit() {
         const copy = { ...clone(t), ...changes };
         if (draft.groupId && !(copy.tags || []).includes(draft.groupId)) copy.tags = [...(copy.tags || []), draft.groupId];   // batch edit adds a tag (since tags, 2026-12-22)
         if (changes.minutes !== undefined && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
-        if (copy.kind !== 'turn') { delete copy.link; delete copy.mustDo; }   // links are for Roughly tasks, as in Edit task
+        if (copy.kind !== 'turn') { setTaskLinks(copy, []); delete copy.mustDo; }   // links are for Roughly tasks, as in Edit task
         if (!['month', 'year'].includes(copy.unit)) delete copy.onWeekday;
         // 'Every 2 weeks' for a task on one set day gives it dates; one on several days keeps its days every week.
         if (copy.kind === 'pinned' && (changes.every || changes.unit)) {

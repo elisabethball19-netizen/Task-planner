@@ -510,10 +510,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (weeklyGroup && m0 === 'turn' && body.querySelector('[data-field=must-do]').checked) draft.mustDo = true; else delete draft.mustDo;
         if (weeklyGroup && tripsByHand) draft.noTrips = body.querySelector('[data-field=noTrips]').checked; else delete draft.noTrips;
         if (keepOffOn('noCompany')) draft.noCompany = true; else delete draft.noCompany;
-        delete draft.link;
-        if (weeklyGroup && m0 === 'turn') {
-          if (linkDraft && findTask(linkDraft.taskId)) draft.link = { ...linkDraft };
-        }
+        if (!weeklyGroup || m0 !== 'turn') setTaskLinks(draft, []);   // only Roughly tasks follow others; the links are saved by saveLinkRows
         if (weeklyGroup) {
           delete draft.days; delete draft.startDate; delete draft.until; delete draft.evenAway; delete draft.onWeekday; draft.pinnedDay = null;
           if (m0 === 'turn') {
@@ -553,9 +550,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         draft.parts.forEach(p => { if (old.get(p.id) !== JSON.stringify(p)) touch(p); });
         if (JSON.stringify(draft) === before && !dueMoved && !linksChanged) return true;
         if (draft.every !== task.every || draft.unit !== task.unit) draft.rhythmSince = todayString();   // her own choice: suggestions start counting over
-        return commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = withTags(d); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); });
+        return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = withTags(d); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); }));
       }
-      if (!commitChange('Add task', d => { const t = withTags(d); d.tasks.push(t); d.settings.setupDone = true; place(d, t); })) return false;
+      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = withTags(d); d.tasks.push(t); d.settings.setupDone = true; place(d, t); }))) return false;
       setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); renderView();
     },
     onDelete: task ? () => deleteTask(task.id) : null

@@ -101,23 +101,28 @@ function tagIdsFor(draft, names) {
 
 // The task a task is linked to, if it still exists as a weekly, not-daily task (otherwise the link is ignored).
 // A paused main task keeps the link: a 'needs' task then waits, a 'with' task goes on its own.
-function linkLeader(data, task) {
-  const l = task.link?.taskId && data.tasks.find(t => t.id === task.link.taskId);
+/* A task may follow several others (S191, her yes 2026-12-28): task.link is the one made first, task.moreLinks the rest in order. */
+function taskLinks(task) { return [task?.link, ...(task?.moreLinks || [])].filter(l => l?.taskId); }
+function setTaskLinks(task, links) { delete task.link; delete task.moreLinks; if (links.length) task.link = links[0]; if (links.length > 1) task.moreLinks = links.slice(1); return task; }
+// The task a link names, or null when it can't be followed (gone, daily, one-time, or a circle).
+function linkMain(data, task, link = task.link) {
+  const l = link?.taskId && data.tasks.find(t => t.id === link.taskId);
   if (!l || l.id === task.id || l.kind === 'always' || linksBackTo(data, l, task.id)) return null;
   return isRepeating(l) ? l : null;
 }
+// The links planning goes by, first made first.
+function activeLinks(data, task) { return taskLinks(task).filter(l => linkMain(data, task, l)); }
+function linkLeader(data, task) { const link = activeLinks(data, task)[0]; return link ? linkMain(data, task, link) : null; }
 // The step of the main task a link follows (S167, her ask 2026-12-28), null = the whole task, also once that step is deleted.
 function linkStep(data, link) { return link?.partId && data.tasks.find(t => t.id === link.taskId)?.parts.some(p => p.id === link.partId) ? link.partId : null; }
 // Whether a line (or a task and step picked for the week) is what the link follows.
 function linkFollows(data, link, x) { const step = linkStep(data, link); return x.taskId === link.taskId && (!step || !x.partId || x.partId === step); }
 function linkName(data, link) { return apartName(data, { taskId: link.taskId, partId: linkStep(data, link) }); }
 // Whether following a task's links ends up at this id: a circle has no main task, so nobody waits for anybody.
-function linksBackTo(data, task, id) {
-  for (const seen = new Set(); task?.link?.taskId && !seen.has(task.id);) {
-    if (task.link.taskId === id) return true;
-    seen.add(task.id); const next = task.link.taskId; task = data.tasks.find(t => t.id === next);
-  }
-  return false;
+function linksBackTo(data, task, id, seen = new Set()) {
+  if (!task || seen.has(task.id)) return false;
+  seen.add(task.id);
+  return taskLinks(task).some(l => l.taskId === id || linksBackTo(data, data.tasks.find(t => t.id === l.taskId), id, seen));
 }
 // Her wording (2026-12-19): 'the same day as Sweep floors', 'the day after Wash laundry', '3 days before Make bread';
 // Roughly (clearer since S138): 'the same day as Wash laundry or up to 2 days before', 'about 3 days before Make bread'.

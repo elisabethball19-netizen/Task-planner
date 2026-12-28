@@ -56,9 +56,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // Remove from the other side, Undo, reload
     await box().locator('[data-link-act=toggle]').click(); await wait(); await box().locator('[data-link-act=remove]').click(); await wait(); ok(await rows() === '' && !(await st()).includes('partId":null') && await p.locator('.undo-toast').count() === 0, `${N}: the X removes it on both, with no message`);
     await p.evaluate(() => scrollTo(0, 0)); await p.click('#undo'); await wait(); ok(await st() === full, `${N}: Undo brings it back`); await p.evaluate(() => loadData()); ok(await st() === full, `${N}: a reload keeps them`);
-    // Refusals: already goes with another; same day and kept apart; Back changes nothing
-    await p.evaluate(() => { commitChange('z', d => { d.tasks.find(t => t.id === 'f').link = { taskId: 't', roughly: false, days: 0, before: false }; }); }); await open('w', 'h'); await box().locator('[data-link-act=add]').click(); await wait(); await pick('Fold laundry'); await save();
-    ok((await top().textContent()).includes('Fold laundry already goes with Change all of the towels in the upstairs and downstairs bathrooms. Change that link first.'), `${N}: a task follows only one`); await p.goBack(); await wait(); await p.evaluate(() => undoChange()); ok(await st() === full, `${N}: and nothing changed`);
+    // Folding may follow the towels too (S191). Refusals: same day and kept apart; Back changes nothing
+    await p.evaluate(() => { commitChange('z', d => { d.tasks.find(t => t.id === 'f').link = { taskId: 't', roughly: false, days: 0, before: false }; }); }); ok(await p.evaluate(() => linkRows(appData, findTask('f')).length) === 1, `${N}: the first link is swapped for the check`); await p.evaluate(() => undoChange()); ok(await st() === full, `${N}: and nothing changed`);
     await open('b'); await box().locator('[data-link-act=add]').click(); await wait(); await pick('Household'); await save(); ok((await top().textContent()).includes('both on the same day as'), `${N}: the same day and kept apart is refused`);
     await p.goBack(); await wait(); ok(await st() === full && await p.locator('.form-dialog').count() === 0, `${N}: Back leaves all as it was`);
     // No circles: folding follows washing, so nothing makes washing follow folding; fold's list for 'other' leaves out washing.
