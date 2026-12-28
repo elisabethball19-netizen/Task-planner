@@ -18,12 +18,23 @@ function welcomeCard() {
 }
 function needsWelcome() { return !appData.settings.setupDone && !appData.groups.length && !appData.tasks.length; }
 
+/* S183 (her note 2026-12-28: 'the screen jumps'): a task keeps its place while she looks at the list. The lists sort by the
+   last-done dates each task had when the page (or tab) was opened; a new order comes the next time, or when she picks a sort. */
+const heldDates = { key: '', byTask: new Map() };
+function holdOrder(key) { if (heldDates.key !== key) { heldDates.key = key; heldDates.byTask.clear(); } }
+function heldTask(task) {
+  if (!heldDates.byTask.has(task.id)) heldDates.byTask.set(task.id, { lastDone: task.lastDone, parts: new Map(task.parts.map(p => [p.id, p.lastDone])) });
+  const was = heldDates.byTask.get(task.id);
+  return { ...task, lastDone: was.lastDone, parts: task.parts.map(p => was.parts.has(p.id) ? { ...p, lastDone: was.parts.get(p.id) } : p) };
+}
 function renderLibrary(main) {
+  if (main.dataset.view !== 'tasks') heldDates.key = '';
   // No pencil here since v151: Edit tags is in Settings > Master lists (her ask 2026-12-22).
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Tasks</h2></div>`;
   if (needsWelcome()) { main.innerHTML = head + welcomeCard(); return; }
   // Her ask 2026-12-19: All tasks and To-do lists sit beside Groups (js/tasklist.js).
   const tab = libraryTab();
+  holdOrder(`${tab}|${todayString()}|${tab === 'all' ? currentListView().sort : ''}`);
   if (tab === 'all') { renderTaskList(main, tab); return; }
   if (tab === 'lists') { renderTodoLists(main, tab); return; }
   // Search box at the top (her ask 2026-12-19, S22), the same box as All tasks.
@@ -90,7 +101,7 @@ function pausedCard(isOpen, tasks) {
   let html = `<section class="group-card paused-card${isOpen ? ' open' : ''}" data-group-id="${PAUSED_CARD}">
     <div class="group-header"><button type="button" class="group-title" data-action="toggle-group" aria-expanded="${isOpen}">
       <strong><span class="group-name">Paused</span><span class="group-count"> (${tasks.length})</span></strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks).map(t => taskRow(t, true)).join('')}</div></div>`;
+  if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks, heldTask).map(t => taskRow(t, true)).join('')}</div></div>`;
   return html + '</section>';
 }
 // A how-often section: title and count, a + that starts a task with that rhythm, and its tasks.
@@ -100,7 +111,7 @@ function bucketCard(key, label, isOpen, tasks) {
       <strong><span class="group-name">${label}</span><span class="group-count"> (${tasks.length})</span></strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>`;
   if (isOpen) html += `<button type="button" class="iconbtn group-edit" data-action="add-bucket" title="Add task" aria-label="Add a ${escapeHtml(label.toLowerCase())} task">${icon('plus')}</button>`;
   html += '</div>';
-  if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks).map(t => taskRow(t, true)).join('')}</div></div>`;
+  if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks, heldTask).map(t => taskRow(t, true)).join('')}</div></div>`;
   return html + '</section>';
 }
 // Edit tags (was Edit groups; her ask 2026-12-22: groups became tags). Opened from Settings > Master lists > Tags. Every tag
@@ -173,7 +184,7 @@ function taskRow(task, showGroup = false) {
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>
       ${!task.paused ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
-      ${!task.paused && !isRepeating(task) ? `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>` : !task.paused && laterDate(appData, task) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : ''}
+      ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}
       <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button></div>${boxes}`;
   }
   return html + '</div>';

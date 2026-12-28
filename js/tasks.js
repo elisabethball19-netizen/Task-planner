@@ -243,10 +243,10 @@ function taskLastDone(task) {
   if (!task.parts.length) return task.lastDone;
   if (task.parts.some(p => !p.lastDone)) return null;
   const days = task.parts.map(p => p.lastDone).sort();
-  return isRepeating(task) ? days[0] : days[days.length - 1];   // a one-time task was done the day its last step was (S180)
+  return isRepeating(task) ? days[0] : days[days.length - 1];   // a one-time task was done the day its last step was (S181)
 }
 
-// A step counts as done: today for a repeating task (S180), any day for a one-time task.
+// A step counts as done: today for a repeating task (S181), any day for a one-time task.
 function stepIsDone(task, part, today) { return isRepeating(task) ? part.lastDone === today : !!part.lastDone; }
 
 function rhythmText(task) {
@@ -282,8 +282,9 @@ function taskSummary(task, weekly = true) {
 }
 
 // Least recently done first, never done at the top; a task just done drops to the bottom (her wish 2026-12-18).
-function sortByLastDone(tasks) {
-  return tasks.map((task, i) => ({ task, i, done: taskLastDone(task) || '' }))
+// as: the task as the list saw it when it was opened (heldTask in js/library.js).
+function sortByLastDone(tasks, as = t => t) {
+  return tasks.map((task, i) => ({ task, i, done: taskLastDone(as(task)) || '' }))
     .sort((a, b) => a.done < b.done ? -1 : a.done > b.done ? 1 : a.i - b.i).map(x => x.task);
 }
 // Every day tasks about a meal (Dinner prep, Lunch boxes...) sit under Meal prep on Today, no setting

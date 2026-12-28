@@ -88,7 +88,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { const s = readSet(OPEN_GROUPS_KEY); RHYTHM_BUCKETS.forEach(([k]) => s.add('bucket:' + k)); writeSet(OPEN_GROUPS_KEY, s); renderView(); });
     const deep = await p.evaluate(() => appData.tasks.find(x => x.name === 'Deep clean carpets').id);
     await p.click(`.task-row[data-task-id="${deep}"] .task-toggle`); await p.click(`.task-row[data-task-id="${deep}"] [data-action=done-today]`);
-    ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).lastDone, deep) === '2026-12-16' && await p.textContent('.undo-toast span') === 'Deep clean carpets done', `${T}: Done today from Tasks, unplanned`);
+    ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).lastDone, deep) === '2026-12-16' && await p.textContent(`.task-row[data-task-id="${deep}"] [data-action=not-done-today]`) === 'Not done', `${T}: Done today from Tasks, unplanned`);
     const mop = await p.evaluate(() => appData.tasks.find(x => x.name === 'Mop floors').id);
     await p.click(`.task-row[data-task-id="${mop}"] .task-toggle`); await p.click(`.task-row[data-task-id="${mop}"] [data-action=done-today]`);
     ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === '2026-12-16'), mop) && await p.evaluate(i => appData.week.entries.filter(e => e.taskId === i && !e.skipped).every(e => e.done), mop), `${T}: a split task done from Tasks marks every step, and ticks its planned steps`);
