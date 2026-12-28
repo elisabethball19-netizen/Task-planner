@@ -146,6 +146,7 @@ function renderTodoLists(main, tab) {
   const body = lists.length ? searchLine('tdl-search', listSearch, 'Search lists') + `<div class="tdl-results">${todoListResults()}</div>`
     : `<p class="empty-note">No lists yet. Make as many as you like, for example one for errands and one for someone who helps clean.</p>`;
   main.innerHTML = head + libraryTabs(tab) + body + `<button type="button" class="add-part" data-action="tdl-add">${icon('plus')}<span>New list</span></button>`;
+  installListDragging(main.querySelector('.tdl-results'));
   renderSelectionBar();
 }
 // With more than one list, each list folds (her ask 2026-12-19, S20): the name row is the toggle, with the
@@ -176,6 +177,35 @@ function todoListCard(list, only = null) {
   return `<section class="tdl-card${folds ? ' folds' : ''}${isOpen ? ' open' : ''}" data-list-id="${list.id}"><div class="tdl-head">${title}${folds ? '' : tools}</div>
     ${sub ? `<p class="tdl-sub">${sub}</p>` : ''}
     ${isOpen ? `${folds && tools ? `<div class="tdl-tools">${tools}</div>` : ''}${rows || '<p class="restock-empty">No tasks on this list.</p>'}${only ? '' : `<button type="button" class="add-part" data-action="tdl-add-tasks" aria-label="Add tasks to ${name}">${icon('plus')}<span>Add tasks</span></button>`}` : ''}</section>`;
+}
+/* Hold and drag a task to another place on its list (S149, her ask 2026-12-27 5:18 PM); hold and let go opens its edit window.
+   During a search only some of a list shows, so rows stay where they are then. */
+function installListDragging(results) {
+  if (!results) return;
+  const items = card => [...card.querySelectorAll('.tdl-item')];
+  installRowDragging(results, {
+    pick: target => { const row = target.closest('.tdl-item'), card = row?.closest('.tdl-card'); return row && { row, card, next: row.nextSibling, still: !!listSearch.trim() || items(card).length < 2 }; },
+    place: d => {
+      // It passes a neighbour once its edge is over that one's middle, so rows of any height go back the way they came.
+      const middle = r => { const box = r.getBoundingClientRect(); return box.top + box.height / 2; }, list = items(d.card), from = list.indexOf(d.row);
+      let to = from; while (to < list.length - 1 && d.bottom > middle(list[to + 1])) to++;
+      if (to === from) while (to > 0 && d.top < middle(list[to - 1])) to--;
+      if (to !== from) d.card.insertBefore(d.row, to > from ? list[to].nextSibling : list[to]);
+    },
+    drop: d => {
+      const listId = d.card.dataset.listId, ids = moveListTask(appData.todoLists.find(l => l.id === listId)?.taskIds || [], items(d.card).map(r => r.dataset.taskId), d.row.dataset.taskId);
+      if (ids.join() === appData.todoLists.find(l => l.id === listId)?.taskIds.join()) return;
+      if (!commitChange('Reorder list', dr => { touch(Object.assign(dr.todoLists.find(l => l.id === listId), { taskIds: ids })); })) renderView();
+    },
+    cancel: d => { if (d.card.contains(d.next) || !d.next) d.card.insertBefore(d.row, d.next); },
+    hold: d => holdTask(d.row.dataset.taskId)?.()
+  });
+}
+// The list's ids with one moved to where it now stands among the shown ones; ids not on screen keep their places.
+function moveListTask(ids, shown, moved) {
+  const next = ids.filter(id => id !== moved), at = shown.indexOf(moved);
+  next.splice(at > 0 ? next.indexOf(shown[at - 1]) + 1 : shown.length > 1 ? next.indexOf(shown[1]) : 0, 0, moved);
+  return next;
 }
 // Select all on a list: every unticked task is marked done today, in one Undo step.
 function tickWholeList(listId) {

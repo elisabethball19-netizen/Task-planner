@@ -73,7 +73,7 @@ const HELP_PAGES = [
       ['check', 'Done', 'Mark them done today.'],
       ['pause', 'Pause', 'Keep them, but stop planning them.'],
       ['trash', 'Delete', 'Delete them all.']]],
-    ['To-do lists', 'Lists you can use again and again, like one for errands and one for a helper. Tap New list to make one. Tap Add tasks on a list to type new tasks or turn on ones you have. Turn one off to take it off the list.'],
+    ['To-do lists', 'Lists you can use again and again, like one for errands and one for a helper. Tap New list to make one. Tap Add tasks on a list to type new tasks or turn on ones you have. Turn one off to take it off the list. Hold a task and drag it to change the order.'],
     ['When a task gets planned', 'When you edit a repeating task, choose one. Roughly: the app picks a good day. In a full week it can wait, unless you turn on Must get done. Set days: the same weekdays every week. Exact date: it starts on a date you pick and repeats from there. Every month can mean the same date, like the 1st, or the same weekday, like the first Friday.'],
     ['More options', 'When you add or edit a task, open More options to add notes, who does it, steps, tags, the months you need it or a linked task. You can also keep a repeating task off your trips, or off days with company. Roughly tasks start with Don’t schedule during trips on, unless they must get done.']
   ] },

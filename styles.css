@@ -488,6 +488,8 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .restock-item.done .restock-name,.tdl-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
 .tdl-item .days-task-min{margin-left:auto;padding-top:0;align-self:center}
 .tdl-card>.add-part{margin:2px 0 0}
+.row-dragging{opacity:.35}   /* hold and drag, the look of Meal Rotation's Shopping List (S149) */
+.row-drag-ghost{z-index:12000;box-sizing:border-box;margin:0;padding-left:6px;padding-right:6px;border:0;border-radius:8px;outline:1px solid #9bacc5;background:#eef3ef;box-shadow:0 3px 12px #0003;pointer-events:none}
 .tdl-pick-top{position:sticky;top:-3px;z-index:1;margin-top:-3px;padding-top:3px;background:#fff}   /* the box stays in sight while the tasks scroll (S145); it covers the window's 3px top padding, so no row shows above it (S148) */
 .form-dialog-panel:has(>.form-dialog-body>.tdl-pick-top){height:calc(100dvh - 36px)}   /* keeps its height while typing narrows the tasks */
 .form-dialog-body:has(>.tdl-pick-top){flex:1 1 auto}
