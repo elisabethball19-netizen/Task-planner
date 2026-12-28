@@ -50,7 +50,7 @@ const HELP_PAGES = [
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
     ['Tap a task', 'Tap a task to see these options:', [
       ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.timer, HELP_TASK_ROWS.move, HELP_TASK_ROWS.skip, HELP_TASK_ROWS.edit]],
-    ['How much gets planned', 'The app starts with about 2 hours a week. Then it goes by how much you finished in the last 4 weeks.'],
+    ['How much gets planned', 'The app starts with about 2 hours for the whole week. Then it goes by how much you finished in the last 4 weeks. To choose the time yourself for each day, open Settings, then This Week. The app only plans tasks that are due, so a day can have time left.'],
     ['Hold to edit', 'On any page, hold an item, then let go, to edit it. To change how long you hold, open Settings, then Display.'],
     ['Daily tasks', 'Tasks you do every day are listed under the week. Tap one to edit it, or tap {plus} to add one.']
   ] },
@@ -107,7 +107,7 @@ const HELP_PAGES = [
       ['check', 'Save settings', 'Keep your changes.'],
       ['close', 'Cancel settings', 'Undo the changes you just made.']]],
     ['Today', 'Move done tasks to the bottom of the list.'],
-    ['This Week', 'Choose which day your week starts on.'],
+    ['This Week', 'Choose which day your week starts on, and how much time you want to spend on tasks each day.'],
     ['People', 'Add your family, so you can choose who does a task and pack for each person.'],
     ['Master lists', 'Change your full packing list, the jobs to do before trips and company, and your tags. A tag like Upstairs can also plan its tasks on the same day: tap the tag and turn on Plan these tasks together.'],
     ['Display', 'Change the text size, what shows on your tasks and when Pack shows in the bottom bar.'],

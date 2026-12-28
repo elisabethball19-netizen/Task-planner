@@ -102,6 +102,9 @@ function dayCard(day, today, preview = null) {
   return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines || (events || kindLine ? '' : '<p class="day-empty">Nothing planned</p>')}</div></section>`;
 }
 
+// O24: a day with time open looks unfinished, so a closable tip says why (her note 2026-12-27 3:40 PM).
+const timeLeftTip = (week, today) => timeLeftOver(appData, week, today) ? '<p class="field-hint" data-time-left>Some days have time left. The app only plans tasks that are due and fit that day.</p>' : '';
+function wireTimeLeftTip(main) { const el = main.querySelector('[data-time-left]'); if (!el) return; dismissibleTip(main, el, 'week-time-left'); main.querySelector('.tip-restore')?.remove(); }
 function renderWeek(main) {
   refreshWeek();
   if (main.dataset.view !== 'week') weekOffset = 0;   // coming from another page
@@ -113,17 +116,17 @@ function renderWeek(main) {
   const nudge = appData.week.nudge, weeks = needsWelcome() ? '' : weekSelector();
   if (preview) {
     main.innerHTML = head + weeks + `<div class="week-bar"><span class="week-planned">Preview: ${lowerFirst(weekPlannedText({ ...appData, week: preview }))}</span></div>`
-      + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so tasks can still change. A day you pick stays.</p>'
+      + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so tasks can still change. A day you pick stays.</p>' + timeLeftTip(preview, today)
       + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>` + dailyTasksCard(today);
-    dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove();
+    dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main);
     return;
   }
   const bar = `<div class="week-bar"><span class="week-planned">${weekPlannedText(appData)}</span>
     <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + weeks + bar + rhythmAskHtml() + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
-  dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove();
+  main.innerHTML = head + weeks + bar + rhythmAskHtml() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main);
 }
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
 // This week / Next week, Meal Rotation's weekSelector (ui.js; .week-selector in styles.css): two radios on one line under the title.
