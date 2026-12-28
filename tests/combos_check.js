@@ -141,7 +141,9 @@ const randomWeek = ({ seed, steps }) => {
         // S151: the ticked line leaves its day at once and every other line stays where it is; unticking brings it back.
         const on = addDays(nx.weekStart, e.day), list = () => previewNextWeek(appData, T()).entries.filter(x => !x.skipped && entryTask(appData, x)).map(x => key(x) + '@' + x.day).sort(), was = list(), task = strip(findTask(e.taskId));
         previewDone(e.taskId, e.partId || '', on); const now = list(), want = [...was]; want.splice(want.indexOf(key(e) + '@' + e.day), 1);
-        if (now.join() !== want.join()) fail(`Coming up tick ${key(e)}@${e.day}: ${was} -> ${now} ` + task);
+        // A late turn of this week that was moved there counts in this week's minutes, which can change how much next week gets.
+        const late = appData.doneLog[appData.doneLog.length - 1].forDate < nx.weekStart;
+        if (late ? now.includes(key(e) + '@' + e.day) : now.join() !== want.join()) fail(`Coming up tick ${key(e)}@${e.day}: ${was} -> ${now} ` + task);
         if (C(.5)) { entryNotDone(appData.week.entries[appData.week.entries.length - 1].id); if (list().join() !== was.join()) fail(`Coming up untick ${key(e)}@${e.day}: ${was} -> ${list()} ` + task); } },
       spread: () => { if (canSpread(appData, T())) { const c = open().filter(e => e.carried).map(key); spreadOut(); for (const x of c) if (!appData.week.entries.some(e => key(e) === x && (!e.skipped || e.moveTo))) fail('spread lost ' + x); } },
       event: () => { const e = ev(P(['busy', 'trip', 'company'])); commitChange('Add plan', d => { d.events.push(e); easeBusyDays(d, T()); }); if (e.kind === 'trip') for (const x of open()) { const t = entryTask(appData, x), date = addDays(appData.week.weekStart, x.day); if (date >= e.date && date <= e.endDate && FIXED_KINDS.includes(t.kind) && keptOff(appData, t, date) && !x.oneTime && !x.late) fail('fixed still on trip ' + key(x)); } },

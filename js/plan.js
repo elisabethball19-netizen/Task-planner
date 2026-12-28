@@ -304,7 +304,8 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
      then the lightest. Busy days only when no other day works. Those that can't be there gather on a next day the same
      way, and one left alone is spread like any other task. It never changes which tasks are due. */
   const fixedMates = [...keep.filter(e => !e.skipped && !e.done && e.day >= startDay).map(e => ({ task: entryTask(data, e), day: e.day })),
-    ...data.tasks.filter(t => !t.paused && t.dueDate && !isRepeating(t) && !taskLastDone(t) && !keep.some(e => e.taskId === t.id)).map(t => ({ task: t, day: daysBetween(weekStart, t.dueDate) }))].filter(m => m.task);
+    ...data.tasks.filter(t => !t.paused && t.dueDate && !isRepeating(t) && !taskLastDone(t) && !keep.some(e => e.taskId === t.id)).map(t => ({ task: t, day: daysBetween(weekStart, t.dueDate) })),
+    ...data.doneLog.filter(l => l.forDate >= dateAt(startDay) && l.forDate <= dateAt(6)).map(l => ({ task: data.tasks.find(t => t.id === l.taskId && !isRepeating(t)), day: daysBetween(weekStart, l.forDate) }))].filter(m => m.task);
   const bunchKey = new Map(data.tasks.map(t => [t.id, togetherKey(data, t)]));
   const matesOn = (key, day) => !key ? 0 : fixedMates.filter(m => m.day === day && bunchKey.get(m.task.id) === key).length + chosen.filter(x => x.day === day && bunchKey.get(x.c.task.id) === key).length;
   const calm = d => dayKindOn(data, dateAt(d)) !== 'busy' && !busyMinutesOn(data, dateAt(d));
