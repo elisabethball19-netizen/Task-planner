@@ -1,4 +1,4 @@
-/* Logic checks for S151: a task of next week ticked under Coming up on Today leaves its day at once, for every kind of task,
+/* Logic checks for S152: a task of next week ticked under Coming up on Today leaves its day at once, for every kind of task,
    stays off the real week, can be unticked, and the double ticks made before the fix are tidied once.
    Both app files, fixed clock. Run from the repo root: node tests/aheadtick_check.js */
 const { chromium } = require('playwright');
@@ -89,7 +89,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('.coming-square[data-date="2026-12-29"]');
     const names = () => p.locator('.coming-day .days-task').allTextContents().then(l => l.map(x => x.replace(/\s+/g, ' ').trim()));
     ok((await names()).length === 1 && /bathroom/.test((await names())[0]), `${T}: Tuesday lists only what is left (${await names()})`);
-    await p.screenshot({ path: `${shots}/${T}-s151.png`, fullPage: true });
+    await p.screenshot({ path: `${shots}/${T}-s152.png`, fullPage: true });
     await p.locator('.coming-day .days-task input, .coming-day .days-task [role=checkbox], .coming-day .days-task button').first().click();
     ok(!(await names()).some(x => /bathroom/.test(x)) && await p.evaluate(() => findTask('bath').lastDone) === '2026-12-27', `${T}: a tap takes it off Tuesday at once`);
     await p.reload(); await p.click('.coming-square[data-date="2026-12-29"]'); ok(!(await names()).some(x => /bathroom/.test(x)), `${T}: still off after opening the app again`);

@@ -138,7 +138,7 @@ const randomWeek = ({ seed, steps }) => {
         if (to < at.weekStart && !appData.week.entries.some(x => key(x) === key(e) && !x.skipped && addDays(appData.week.weekStart, x.day) === to)) fail(`not in this week ${key(e)} ${to}`); },
       replan: () => { const dn = appData.week.entries.filter(e => e.done).length, late = open().filter(e => e.late && carriesOver(appData, e)).map(key); replan(); if (appData.week.entries.filter(e => e.done).length !== dn) fail('done lost'); for (const l of late) if (!open().some(e => key(e) === l)) fail('waiting task lost by re-plan ' + l); const a = open().map(e => key(e) + e.day).sort().join(); replan(); const b = open().map(e => key(e) + e.day).sort().join(); if (a !== b) fail('re-plan twice differs\n' + a + '\n' + b); },
       nudge: () => setNudge(P(['busy', 'light'])), prevdone: () => { const nx = previewNextWeek(appData, T()), e = nx && P(nx.entries.filter(e => entryTask(appData, e))); if (!e) return;
-        // S151: the ticked line leaves its day at once and every other line stays where it is; unticking brings it back.
+        // S152: the ticked line leaves its day at once and every other line stays where it is; unticking brings it back.
         const on = addDays(nx.weekStart, e.day), list = () => previewNextWeek(appData, T()).entries.filter(x => !x.skipped && entryTask(appData, x)).map(x => key(x) + '@' + x.day).sort(), was = list(), task = strip(findTask(e.taskId));
         previewDone(e.taskId, e.partId || '', on); const now = list(), want = [...was]; want.splice(want.indexOf(key(e) + '@' + e.day), 1);
         // A late turn of this week that was moved there counts in this week's minutes, which can change how much next week gets.

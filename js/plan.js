@@ -255,7 +255,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
     dailies.forEach((m, d) => { load[d] += m; });
     incomingLoad(data, weekStart, startDay).forEach((m, d) => { load[d] += m; });
     for (const t of data.tasks) if (dueThisWeek(t)) load[daysBetween(weekStart, t.dueDate)] += taskHelper(data, t) ? 0 : taskMinutes(t);
-    // One done ahead keeps its room, so the others stay on their days (S151).
+    // One done ahead keeps its room, so the others stay on their days (S152).
     for (const t of data.tasks) if (!isRepeating(t) && !taskHelper(data, t)) { const l = data.doneLog.find(x => x.taskId === t.id && x.forDate >= dateAt(startDay) && x.forDate <= dateAt(6)); if (l) load[daysBetween(weekStart, l.forDate)] += taskMinutes(t); }
   }
   // Whether a task may go on a day: there is room, or it is longer than any of its days can ever take
@@ -266,7 +266,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
   // The days with room; for a 'Must get done' task all its days when none has any.
   const roomy = (c, days) => { const free = days.filter(d => hasRoom(c, d)); return free.length || !mustDo(c.task) ? free : days; };
   const take = (c, day) => { load[day] += c.minutes; if (c.minutes) picked[day]++; };
-  /* Turns of this week already done ahead: ticked under Coming up, or moved to the week before and done there (S142, S151).
+  /* Turns of this week already done ahead: ticked under Coming up, or moved to the week before and done there (S142, S152).
      They are still given their day like any other, then left out at the very end (undoneTurns), so ticking one never makes
      another task jump to that day, and a task linked to it keeps its day. */
   // (Not the tick of a moved line: that line is in keep and holds the turn itself.)
@@ -599,7 +599,7 @@ function reschedulePreview(data, taskId, partId, shown, date, today) {
 // doing another of its turns doesn't count.
 function moveSettled(data, e) {
   const task = data.tasks.find(t => t.id === e.taskId); if (!task) return true;
-  if (e.doneBy && data.doneLog.some(l => l.id === e.doneBy)) return true;   // ticked under Coming up (S151); ticking another of its turns there doesn't settle this one
+  if (e.doneBy && data.doneLog.some(l => l.id === e.doneBy)) return true;   // ticked under Coming up (S152); ticking another of its turns there doesn't settle this one
   const last = lastBeforeAhead(data, e.taskId, e.partId, ((e.partId && task.parts.find(p => p.id === e.partId)) || task).lastDone, addDays(data.week?.weekStart || '9999-01-01', 7));
   if (!last || last < (e.movedOn || e.moveTo)) return false;
   if (!e.picked || !isRepeating(task) || !manyTurns(task)) return true;
@@ -998,7 +998,7 @@ function previewNextWeek(data, today) {
   return next;
 }
 
-/* Ticks under Coming up from before S151 (2026-12-27) didn't say which turn they were for, so a task that comes every week
+/* Ticks under Coming up from before S152 (2026-12-27) didn't say which turn they were for, so a task that comes every week
    or more often stayed on its day there and got ticked again and again. Ticks of one task on one day become one, and what
    is left stands for its next turn. It runs on loaded data and backups; a tick that knows its turn is never touched. */
 function tidyAheadTicks(data, today) {

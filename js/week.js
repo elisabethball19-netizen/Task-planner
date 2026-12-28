@@ -309,7 +309,7 @@ function entryDone(id) {
   commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today, e.late, e.forDate); e.done = true; e.doneDate = today; touch(e); });
 }
 // O10: ticking a task from next week's preview does it today: it joins today's list as done.
-// date: the day it was planned for, so that turn isn't planned again (every kind of task since S151).
+// date: the day it was planned for, so that turn isn't planned again (every kind of task since S152).
 function previewDone(taskId, partId, date) {
   const today = todayString(); partId = partId || null;
   if (!findTask(taskId)) return;

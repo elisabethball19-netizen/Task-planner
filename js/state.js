@@ -73,7 +73,7 @@ function normalizeData(data) {
   out.tasks = out.tasks.map(t => !t || typeof t !== 'object' || (Array.isArray(t.tags) && typeof t.repeats === 'boolean') ? t
     : { ...t, tags: Array.isArray(t.tags) ? t.tags : oldGroups.has(t.groupId) ? [t.groupId] : [], repeats: typeof t.repeats === 'boolean' ? t.repeats : !!oldGroups.get(t.groupId) && oldGroups.get(t.groupId).weekly !== false });
   remindersToTasks(out, localDateString());   // reminders became tasks (2026-12-23), js/plan.js
-  try { tidyAheadTicks(out, localDateString()); } catch (_) {}   // S151, js/plan.js
+  try { tidyAheadTicks(out, localDateString()); } catch (_) {}   // S152, js/plan.js
   out.version = DATA_VERSION;
   return out;
 }
