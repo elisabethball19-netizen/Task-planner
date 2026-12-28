@@ -44,17 +44,21 @@ function supplyUses(data, supply, task) {
   return task.parts.length ? Math.min(...task.parts.map(p => days(log.filter(l => !l.partId || l.partId === p.id)))) : days(log);
 }
 // The date of the task's next turn: where this week's plan has it, or next week's preview (a Roughly task can be planned
-// some weeks before its rhythm is up), else by its schedule. Null when it has none (paused, out of season).
+// some weeks before its rhythm is up), else by its schedule. Null when it has none (paused, out of season). Never a day the
+// app wouldn't put it on (S143): a Roughly task missed on a past day, or kept off by a trip, isn't due today, and one in
+// neither this week's plan nor next week's comes after those.
 function nextTurn(data, task, today, preview = data.week ? previewNextWeek(data, today) : null) {
   if (task.paused) return null;
-  const last = taskLastDone(task), planned = (data.week?.entries || []).filter(e => e.taskId === task.id && !e.done && !e.skipped).map(e => addDays(data.week.weekStart, e.day)).sort()[0];
+  const last = taskLastDone(task), planned = (data.week?.entries || []).filter(e => e.taskId === task.id && !e.done && !e.skipped && (addDays(data.week.weekStart, e.day) >= today || carriesOver(data, e))).map(e => addDays(data.week.weekStart, e.day)).sort()[0];
   if (planned) return planned < today ? today : planned;
   const ahead = (preview?.entries || []).filter(e => e.taskId === task.id).map(e => addDays(preview.weekStart, e.day)).sort()[0];
   if (ahead) return ahead;
   let date = null;
-  if (task.kind === 'pinned') { for (let i = 0; i < 7 && !date; i++) { const d = addDays(today, i); if (pinnedDays(task).includes(weekdayOf(d)) && !(last && last >= d)) date = d; } }
-  else if (task.kind === 'interval') date = intervalDates(task, today, addDays(today, Math.ceil(rhythmDays(task)) * 2 + 31)).find(d => !(last && daysBetween(last, d) < rhythmDays(task) / 2)) || null;
-  else { date = last ? addDays(last, Math.round(rhythmDays(task))) : today; if (date < today) date = today; }
+  if (task.kind === 'pinned') { for (let i = 0; i < 7 && !date; i++) { const d = addDays(today, i); if (pinnedDays(task).includes(weekdayOf(d)) && !(last && last >= d) && !keptOff(data, task, d)) date = d; } }
+  else if (task.kind === 'interval') date = intervalDates(task, today, addDays(today, Math.ceil(rhythmDays(task)) * 2 + 31)).find(d => !(last && daysBetween(last, d) < rhythmDays(task) / 2) && !keptOff(data, task, d)) || null;
+  else { date = last ? addDays(last, Math.round(rhythmDays(task))) : today; if (date < today) date = today;
+    const open = data.week ? addDays(data.week.weekStart, 14) : today; if (date < open) date = open;
+    for (let i = 0; i < 60 && (keptOff(data, task, date) || !allowedOn(task, weekdayOf(date))); i++) date = addDays(date, 1); }
   return date && taskActiveIn(task, [parseDate(date).getMonth() + 1]) ? date : null;
 }
 // The supplies Today asks about, with why. Not one already on To buy, already answered, or bought since the task was last done.

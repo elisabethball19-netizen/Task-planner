@@ -56,7 +56,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       d5.events = [{ id: 'trip', kind: 'trip', name: 'Lake Tahoe', date: '2026-12-17', endDate: '2026-12-19', done: {}, changedAt: 1 }];
       const w5 = makeWeekPlan(d5, '2026-12-14'), nm = e => d5.tasks.find(t => t.id === e.taskId).name;
       out.trip = { onTrip: w5.entries.filter(e => e.day >= 3 && e.day <= 5).length, fri: !w5.entries.some(e => nm(e) === 'Fri job' && e.day === 4), often: w5.entries.filter(e => nm(e) === 'Every 2 days').map(e => e.day).join() };
-      out.tripEvery = [everyDayFilter(d5, '2026-12-18')(d5.tasks[12]), everyDayFilter(d5, '2026-12-16')(d5.tasks[12])].join();
+      out.tripEvery = [everyDayFilter(d5, '2026-12-18')(d5.tasks[12]), everyDayFilter(d5, '2026-12-16')(d5.tasks[12]), everyDayFilter(d5, '2026-12-18')({ ...d5.tasks[12], noTrips: true })].join();
       out.prep = prepItems(d5, d5.events[0]).map(x => x.date).join();
       out.prepWait = calendarItemsFor(d5, '2026-12-16', '2026-12-16').filter(x => x.prep).map(x => x.prep.id).join();
       out.prepWaitAfter = calendarItemsFor(d5, '2026-12-18', '2026-12-18').filter(x => x.prep).length;
@@ -119,7 +119,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.eased === 2 && r.stay === 'Done one,Often,Once,Pinned' && r.movedTo && r.pastUntouched, `a busy day moves only tasks that can move, to days from today on (${r.eased}: ${r.stay})`);
     ok(r.old, 'older saved data gets an empty calendar');
     ok(r.trip.onTrip === 1 && !r.trip.fri && !r.trip.often.split(',').some(d => d >= 3 && d <= 5), `on trip days only the set-day task is planned (S137): no spread tasks, no frequent turns (${JSON.stringify(r.trip)})`);
-    ok(r.tripEvery === 'false,true', 'Every day tasks are off on trip days');
+    ok(r.tripEvery === 'true,true,false', `Every day tasks show on trip days, unless kept off trips (S143) (${r.tripEvery})`);
     ok(r.prep === '2026-12-03,2026-12-10,2026-12-14,2026-12-16', `starter trip prep lands 14, 7, 3 and 1 days before (${r.prep})`);
     ok(r.prepWait === 'trip-car,trip-mail,trip-laundry,trip-pack' && r.prepWaitAfter === 0, `prep not ticked waits on Today until the trip starts (${r.prepWait})`);
     ok(r.prepLoad === 60 && r.prepLoadDone === 0, `a prep task's minutes count on its day until it's ticked (${r.prepLoad}, ${r.prepLoadDone})`);
@@ -305,9 +305,9 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await p.evaluate(() => appData.events.find(e => e.id === 'co').done['prep:c1']) === '2026-12-16', `${T}: ticking a prep task marks it done`);
     await p.click('#undo'); await p.waitForTimeout(80);
     ok(!(await p.evaluate(() => appData.events.find(e => e.id === 'co').done['prep:c1'])), `${T}: Undo unticks it`);
-    // A trip today: no daily tasks
+    // A trip today: daily tasks still show (S143)
     await p.evaluate(() => commitChange('Add plan', d => { d.events = d.events.filter(e => e.id !== 'co'); d.events.push(touch({ id: 'tt', kind: 'trip', name: 'Day trip', date: '2026-12-16', endDate: '2026-12-16', done: {} })); }));
-    ok(await p.locator('.days-open').first().locator('.days-daily, .days-meal').count() === 0 && await p.locator('.days-open').first().locator('.days-busy', { hasText: 'Day trip' }).count() === 1, `${T}: on a trip day Today has no daily tasks`);
+    ok(await p.locator('.days-open').first().locator('.days-daily, .days-meal').count() > 0 && await p.locator('.days-open').first().locator('.days-busy', { hasText: 'Day trip' }).count() === 1, `${T}: on a trip day Today still has the daily tasks`);
     await p.evaluate(() => commitChange('Delete plan', d => { d.events = d.events.filter(e => e.id !== 'tt'); }));
     await p.click('#bottomNav [data-view=week]');
     await p.screenshot({ path: `${shots}/${T}-o12-week-360.png`, fullPage: true });

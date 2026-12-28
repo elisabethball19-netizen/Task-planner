@@ -442,8 +442,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>
         </div></details>`;
       // Which of the two switches the picked schedule has (S137): a Roughly task without Must get done is never planned on a
-      // trip anyway, and an Every day one has its own rules (the Company list's Keep doing).
-      const keepOffShown = k => body.querySelector('[data-field=repeat]').checked && !(mode() === 'days' && circles('set-day').length >= 6) && (k === 'noCompany' || mode() !== 'turn' || body.querySelector('[data-field=must-do]').checked);
+      // trip anyway, and an Every day one has only the trip switch (company has its own rule, the Company list's Keep doing).
+      const keepOffShown = k => body.querySelector('[data-field=repeat]').checked && (k === 'noCompany' ? !(mode() === 'days' && circles('set-day').length >= 6) : mode() !== 'turn' || body.querySelector('[data-field=must-do]').checked);
       const keepOffOn = k => keepOffShown(k) && body.querySelector(`[data-field=${k}]`).checked;
       const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
@@ -507,7 +507,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           body.querySelector('[data-action=add-link]').hidden = !!leader;
         }
         body.querySelectorAll('[data-keep-off-row]').forEach(el => { el.hidden = !keepOffShown(el.dataset.keepOffRow); });
-        body.querySelector('[data-keep-off]').hidden = !keepOffShown('noCompany');
+        body.querySelector('[data-keep-off]').hidden = !keepOffShown('noTrips') && !keepOffShown('noCompany');
         body.querySelector('[data-more-set]').textContent = moreSummary(weekly);
       };
       // What is set inside More options, said on its closed row so nothing hides there (her go 2026-12-23).

@@ -805,13 +805,13 @@ function changeWeekStart(data, today) {
 }
 
 /* O10: Today always shows 7 days. Days past this week's end come from this preview: next week's plan as it
-   would be made if every task still planned this week gets done on its day. Nothing is saved; the real plan
+   would be made if every task still planned this week gets done on its day; one missed on a past day is due again. Nothing is saved; the real plan
    is made when the week starts. Returns null when there is no week yet. */
 function previewNextWeek(data, today) {
   if (!data.week) return null;
   const copy = JSON.parse(JSON.stringify(data)), week = copy.week;
   for (const e of week.entries) {
-    if (e.done || e.skipped) continue;
+    if (e.done || e.skipped || addDays(week.weekStart, e.day) < today) continue;
     const task = copy.tasks.find(t => t.id === e.taskId); if (!task) continue;
     const target = (e.partId && task.parts.find(p => p.id === e.partId)) || task, date = addDays(week.weekStart, e.day);
     if (e.forDate > addDays(week.weekStart, 6)) copy.doneLog.push({ id: newId(), taskId: e.taskId, partId: e.partId || null, date, forDate: e.forDate, minutes: 0 });   // next week's turn, done early
