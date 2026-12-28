@@ -67,6 +67,30 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       return out;
     });
     ok(!bad.length, `Reschedule from Next week: 7 kinds of task to 4 dates, through re-plans and new weeks, links, steps, calendar${bad.map(x => '\n   ' + x).join('')}`);
+    // S174: Not next week, and the timer from Next week, for every kind of task.
+    const left = await p.evaluate(() => { const T0 = '2026-12-16', M = '2026-12-21', out = [], lines = w => w.entries.filter(e => !e.skipped && !e.done).map(e => `${e.taskId}@${e.day}`).sort();
+      const kinds = { pinned: { kind: 'pinned', days: [2], pinnedDay: 2 }, two: { kind: 'pinned', days: [0, 3], pinnedDay: 0 }, weekly: {}, every2: { every: 2, unit: 'day' }, every3: { every: 3, unit: 'day' }, every5: { every: 5, unit: 'day' }, must: { mustDo: true }, monthly: { unit: 'month', lastDone: '2026-12-01' }, dated: { kind: 'interval', every: 2, startDate: '2026-12-23' }, dated3: { kind: 'interval', every: 3, unit: 'day', startDate: '2026-12-22' }, once: { repeats: false, dueDate: '2026-12-23', lastDone: null } };
+      const fresh = (k, own) => { const d = { ...emptyData(), settings: { setupDone: true, ...(own ? { dayTimes: { on: true, minutes: [60, 60, 60, 60, 60, 60, 60], daily: false } } : {}) } }; d.tasks = [makeTask({ id: 'x', name: 'x', minutes: 10, kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-10', ...k }), makeTask({ id: 'y', name: 'after', minutes: 5, every: 1, unit: 'week', link: { taskId: 'x', roughly: false, days: 0, before: false } }), ...['p', 'q'].map((id, i) => makeTask({ id, name: id, minutes: 20 + i, every: 1, unit: 'week', lastDone: '2026-12-09' }))]; ensureWeek(d, T0); return d; };
+      const finish = (d, on) => d.week.entries.forEach(e => { if (!e.done && !e.skipped) { const day = addDays(d.week.weekStart, e.day); e.doneLogId = markDone(d, e.taskId, e.partId, false, day, e.late, e.forDate); e.done = true; e.doneDate = day; } });
+      for (const own of [false, true]) for (const [name, k] of Object.entries(kinds)) {
+        const d = fresh(k, own), pv = previewNextWeek(d, T0), x = pv.entries.filter(e => e.taskId === 'x').sort((a, b) => a.day - b.day)[0], tag = (own ? 'own times, ' : '') + name; if (!x) { if (!own) out.push(`${tag}: not in the preview`); continue; }
+        const was = lines(pv), gone = [`x@${x.day}`, ...(isRepeating(d.tasks[0]) ? linkedEntries(pv, x.id).map(e => `${e.taskId}@${e.day}`) : [])], last = d.tasks[0].lastDone;
+        const tick = clone(d); skipPreview(d, 'x', null, addDays(M, x.day), T0); const want = was.filter(l => !gone.includes(l)), now = lines(previewNextWeek(d, T0));
+        if (isRepeating(d.tasks[0]) ? now.join() !== want.join() : now.some(l => l.startsWith('x'))) out.push(`${tag}: ${was} without ${gone} -> ${now}`); if (d.tasks[0].lastDone !== last) out.push(`${tag}: last done changed`);
+        const re = clone(d); re.week = replanWeek(re, re.week, T0); if (lines(previewNextWeek(re, T0)).includes(gone[0])) out.push(`${tag}: back after Re-plan this week`);
+        finish(d); ensureWeek(d, M); if (lines(d.week).includes(gone[0]) || (isRepeating(d.tasks[0]) && lines(d.week).join() !== now.join())) out.push(`${tag}: real week ${lines(d.week)}, shown ${now}`);
+        d.week = replanWeek(d, d.week, M); if (lines(d.week).includes(gone[0])) out.push(`${tag}: back after Re-plan ${lines(d.week)}`);
+        finish(d); ensureWeek(d, '2026-12-28'); if (!lines(d.week).some(l => l.startsWith('x@')) && !['dated'].includes(name)) out.push(`${tag}: not back the week after ${lines(d.week)}`);
+        if (name === 'once' && !lines(d.week).includes('x@0')) out.push(`${tag}: not on the Monday after`);
+        // The timer, stopped only after that week began: that turn's own line is done, nothing doubles.
+        const at = addDays(M, x.day); finish(tick); tick.timer = { entryId: null, taskId: 'x', partId: null, forDate: at, startedAt: Date.now() - 6e5, pausedMs: 0, pausedAt: null }; ensureWeek(tick, M); appData = tick; const day = todayString; todayString = () => M; const n = appData.doneLog.length, rows = appData.week.entries.length; stopTimer(); todayString = day;
+        if (appData.doneLog.length !== n + 1 || appData.week.entries.length !== rows || !appData.week.entries.some(e => e.taskId === 'x' && e.done && e.day === x.day)) out.push(`${tag}: timer over the new week`);
+      }
+      // Moved to a day in next week first, then left out there; and one left out isn't offered as moved or shown on the calendar.
+      const d = fresh(kinds.pinned); reschedulePreview(d, 'x', null, '2026-12-23', '2026-12-25', T0); skipPreview(d, 'x', null, '2026-12-25', T0); const w = lines(previewNextWeek(d, T0)); if (w.some(l => l.startsWith('x'))) out.push('moved then left out ' + w); if (laterDate(d, d.tasks[0])) out.push('still says moved');
+      const c = fresh(kinds.dated); skipPreview(c, 'x', null, '2026-12-23', T0); if (taskDatesBetween(c, c.tasks[0], M, '2027-01-10').join() !== '2027-01-06') out.push('calendar ' + taskDatesBetween(c, c.tasks[0], M, '2027-01-10'));
+      return out; });
+    ok(!left.length, `Not next week: 11 kinds of task, with and without own day times, through Re-plan and two new weeks; the timer too${left.slice(0, 12).map(x => '\n   ' + x).join('')}`);
     // S141: weekday pills on Tasks, seven days from today, the days in next week from the preview.
     await p.clock.setFixedTime(new Date('2026-12-17T10:00:00'));   // Thursday
     const pills = await p.evaluate(() => {
@@ -121,13 +145,31 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // Edit from next week
     await card(2).locator('.plan-task-name', { hasText: 'recycling' }).click();
     const acts = await card(2).locator('.task-action').allTextContents();
-    ok(acts.map(x => x.trim()).join() === 'Reschedule,Edit task', `${T}: a tap shows Reschedule and Edit task (${acts})`);
+    ok(acts.map(x => x.trim()).join() === 'Done,Start timer,Reschedule,Not next week,Edit task', `${T}: a tap shows the options of This Week (${acts})`);
     await card(2).scrollIntoViewIfNeeded(); await p.mouse.wheel(0, 250); await p.waitForTimeout(100);
     await p.screenshot({ path: `${shots}/${T}-s138-menu.png` });
     await card(2).locator('[data-action=edit-entry]').click();
     ok(await p.locator('.form-dialog').count() === 1 && await p.locator('.form-dialog input').first().inputValue() === 'Take the recycling and the garden bins out to the curb', `${T}: Edit task opens it`);
     await p.goBack(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 0 && await title() === 'Next Week’s Tasks', `${T}: Back closes it and stays on Next week`);
+    // S174: Done, Start timer and Not next week, by their buttons.
+    const raw = await saved(), act = async a => { await card(2).locator(`[data-action=${a}]`).click(); await p.waitForTimeout(60); }, on = () => card(2).textContent(), said = () => p.evaluate(() => [...document.querySelectorAll('[class*=toast]')].map(x => x.textContent).join('|'));
+    const openIt = async () => { if (!await card(2).locator('.plan-task.open').count()) await card(2).locator('.plan-task-name', { hasText: 'recycling' }).click(); };
+    await openIt(); await act('done');
+    ok(!(await on()).includes('recycling') && /curb: done/.test(await said()) && await title() === 'Next Week’s Tasks' && await p.evaluate(() => findTask('bins').lastDone === '2026-12-16' && appData.doneLog.some(l => l.taskId === 'bins' && l.forDate === '2026-12-23')), `${T}: Done takes it off Wednesday the 23rd, done today, and says so`);
+    await p.screenshot({ path: `${shots}/${T}-s174-done.png` });
+    await p.locator('[class*=toast] button', { hasText: 'Undo' }).click(); await p.waitForTimeout(80);
+    ok((await on()).includes('recycling') && await p.evaluate(() => findTask('bins').lastDone) === null, `${T}: Undo in the message puts it back`);
+    await openIt(); await act('skip');
+    ok(!(await on()).includes('recycling') && /curb: not next week/.test(await said()) && await p.evaluate(raw => findTask('bins').lastDone === null && JSON.stringify(appData.week.entries.filter(e => !e.drop)) === JSON.stringify(JSON.parse(raw).week.entries), raw), `${T}: Not next week takes it off next week; this week stays as it was`);
+    await p.reload(); await p.click('#bottomNav [data-view=week]'); await pick('Next week'); ok(!(await on()).includes('recycling'), `${T}: still left out after opening the app again`);
+    await p.evaluate(raw => { appStorage.write(DATA_KEY, JSON.parse(raw)); loadData(); undoStack = []; renderView(); }, raw);
+    await openIt(); await act('timer');
+    ok(await p.isVisible('#timerBar') && (await p.textContent('#timerBar')).includes('recycling') && (await on()).includes('recycling'), `${T}: Start timer runs the clock, the task stays until it's done`);
+    await openIt(); ok(await card(2).locator('[data-action=timer]').isDisabled(), `${T}: one timer at a time`);
+    await p.clock.setFixedTime(new Date('2026-12-16T10:12:00')); await p.click('#timerBar [data-timer=stop]'); await p.waitForTimeout(80);
+    ok(!(await on()).includes('recycling') && await p.locator('#timerBar').count() === 0 && await p.evaluate(() => { const l = appData.doneLog.find(l => l.taskId === 'bins'); return l.forDate === '2026-12-23' && l.minutes === 12 && findTask('bins').minutes === 12; }), `${T}: the check mark takes off next week's turn, with its 12 minutes`);
+    await p.clock.setFixedTime(new Date('2026-12-16T10:00:00')); await p.evaluate(raw => { appStorage.write(DATA_KEY, JSON.parse(raw)); loadData(); undoStack = []; openEntry = null; renderView(); }, raw); await openIt();
     // Reschedule from next week
     const weekWas = await p.evaluate(() => JSON.stringify(appData.week.entries)), shows = n => card(n).textContent();
     await card(2).locator('[data-action=move]').click();
