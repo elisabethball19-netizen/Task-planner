@@ -79,7 +79,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await box('[data-action=add-dated-task]').click(); await wait();
     ok(await top().getAttribute('aria-label') === 'Quick add' && (await box('[data-when-box]').innerText()).trim() === 'Fri, Dec 18', `${T}: Add a task opens Quick add on that day`);
     await box('[data-field=name]').fill(LONG); await save();
-    ok(await days(LONG) === '4' && await box('[data-day-plans] [data-plan-task]').count() === 1 && await box('[data-coming] [data-plan-task]').count() === 1 && await box('[data-date="2026-12-18"]').evaluate(b => b.classList.contains('has-event')), `${T}: it's on its day, in Plan ahead and in Coming up`);
+    ok(await days(LONG) === '4' && await box('[data-day-plans] [data-plan-task]').count() === 1 && await box('[data-coming] [data-plan-task]').count() === 0 && await box('[data-date="2026-12-18"]').evaluate(b => b.classList.contains('has-event')), `${T}: it's on its day and in Plan ahead, not in Coming up there (S178)`);
     // repeating: Repeats switch carries the date
     await box('[data-date="2026-12-17"]').click(); await box('[data-action=add-dated-task]').click(); await box('[data-field=name]').fill('Pay the water bill'); await box('[data-field=repeat]').click(); await wait();
     ok(await box('[data-sched-mode=interval]').getAttribute('aria-pressed') === 'true' && (await box('[data-sched-summary]').innerText()) === 'Every month on the 17th, starting Dec 17', `${T}: Repeats makes it an Exact date task from that day`);
@@ -95,7 +95,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await box('[data-field=due]').click(); await wait(); await box('[data-date="2026-12-19"]').click(); await save(); await save();
     ok(await days(LONG) === '5' && (await task(LONG)).dueDate === '2026-12-19', `${T}: a new date moves it`);
     await p.evaluate(n => openTaskDialog(appData.tasks.find(t => t.name === n)), LONG); await box('[data-field=due]').click(); await wait(); await box('[data-cal=next]').click(); await box('[data-date="2027-01-08"]').click(); await save(); await save();
-    ok(await days(LONG) === '' && (await box('[data-coming]').innerText()).includes('Jan 8'), `${T}: a date after this week waits for its week and shows in Coming up`);
+    ok(await days(LONG) === '' && !(await box('[data-coming]').innerText()).includes('Jan 8'), `${T}: a date after this week waits for its week`);
     await p.evaluate(n => openTaskDialog(appData.tasks.find(t => t.name === n)), LONG); await box('[data-due-clear]').click(); ok((await box('[data-field=due]').innerText()).trim() === 'No date' && await box('[data-due-clear]').isHidden(), `${T}: the x takes the date off`); await save();
     ok((await task(LONG)).dueDate === null, `${T}: no date saves`); await p.evaluate(() => undoChange()); ok((await task(LONG)).dueDate === '2027-01-08', `${T}: Undo puts it back`);
     // Exact date changed or ended this week

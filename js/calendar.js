@@ -159,13 +159,21 @@ function busyMinutesOn(data, date, trips = true) {
    { app:'task-planner', version:1, writtenAt, today, from, to, days: { 'YYYY-MM-DD': {
        trip: { id, name, start, end },                 // away: Meal Rotation leaves the day empty and the rotation waits
        company: { id, name, start, end, guests },      // guests: a number, or null when not filled in
-       busy: [names of busy-day plans on that day],    // a 'Busy' plan in Plan ahead
+       busy: [names of appointments that get in the way of dinner],    // see busyForDinner (S177)
+       plans: [names of all that day's appointments, by time],   // only when some aren't in busy; Meal Rotation prints them
        dayKind: 'busy' | 'light' | 'off' } },          // This Week's day kind (left out when normal)
      household: number of people in Settings > People (0 when none), so Meal Rotation can scale dinner for guests,
      packingFood: [item names in the master packing list's food section(s)] (Meal Rotation copies them once into its
        Trip groceries list, her pick 2026-12-20 4:39 PM: copy once, then the two lists are separate),
      tripFood: { '<trip occurrence id>': [food items switched on for that trip and not fully packed] } (v135) }
    No 'busy' or 'dayKind' on a day she's away. */
+// S177 (her yes 2026-12-28 1:07 PM): only an appointment that gets in the way of making dinner is busy in Smorgas Board: one between
+// 4 and 7 PM, one of 3 hours or more, All day, or an older one with no times yet.
+const DINNER_FROM = 960, DINNER_TO = 1140, LONG_APPOINTMENT = 180;
+function busyForDinner(event) {
+  if (!event.start || !event.end) return true;
+  return busyMinutes(event) >= LONG_APPOINTMENT || (clockMinutes(event.end) > DINNER_FROM && clockMinutes(event.start) < DINNER_TO);
+}
 const HANDOFF_BACK = 7, HANDOFF_AHEAD = 63;
 function calendarHandoff(data, today) {
   const from = addDays(today, -HANDOFF_BACK), to = addDays(today, HANDOFF_AHEAD), days = {};
@@ -176,8 +184,9 @@ function calendarHandoff(data, today) {
     if (trip) day.trip = occ(trip, date);
     if (company) day.company = { ...occ(company, date), guests: Number.isInteger(company.guests) && company.guests > 0 ? company.guests : null };
     if (!trip) {
-      const busy = on.filter(e => e.kind === 'busy').map(e => e.name);
+      const appts = on.filter(e => e.kind === 'busy'), busy = appts.filter(busyForDinner).map(e => e.name);
       if (busy.length) day.busy = busy;
+      if (busy.length < appts.length) day.plans = appts.map(e => e.name);
       const kind = dayKindOn(data, date);
       if (kind !== 'normal') day.dayKind = kind;
     }
@@ -362,20 +371,16 @@ function openPlanAhead(start = todayString()) {
     const ev = `<button type="button" class="cal-event" data-event-id="${e.id}" data-start="${s}">
       ${showDate ? `<span class="cal-event-date">${escapeHtml(when(e, date))}</span>` : ''}<span class="cal-event-name">${escapeHtml(e.name)}</span><span class="cal-event-tag">${escapeHtml(eventTag(e))}</span></button>`;
     return e.kind === 'trip' && typeof openTripPage === 'function' ? `<div class="cal-event-wrap">${ev}<button type="button" class="iconbtn cal-event-pack" data-pack-trip="${e.id}" data-start="${s}" title="${escapeHtml(`Packing for ${e.name}`)}" aria-label="${escapeHtml(`Packing for ${e.name}`)}">${icon('suitcase')}</button></div>` : ev; };
-  // Tasks with a date (one-time or Exact date, so reminders too) sit between the calendar's plans; a tap opens the task.
-  const taskRow = (t, date, showDate) => `<button type="button" class="cal-event" data-plan-task="${t.id}">
-      ${showDate ? `<span class="cal-event-date">${escapeHtml(eventDateText(date))}</span>` : ''}<span class="cal-event-name">${escapeHtml(t.name)}</span><span class="cal-event-tag">${escapeHtml(['Task', isRepeating(t) ? rhythmText(t).replace(/^E/, 'e') : '', helperName(appData, t)].filter(Boolean).join(' · '))}</span></button>`;
-  const upcoming = today => [...upcomingEvents(appData, today).map(x => ({ date: x.date, at: eventStart(x.event), name: x.event.name, html: () => row(x.event, x.date, true) })),
-    ...appData.tasks.map(t => ({ t, date: taskDatesBetween(appData, t, today, addDays(today, 800))[0] })).filter(x => x.date).map(({ t, date }) => ({ date, at: '~', name: t.name, html: () => taskRow(t, date, true) }))]
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0) || a.name.localeCompare(b.name)).slice(0, COMING_ROWS);
+  // Tasks with a date (one-time or Exact date, so reminders too) show under the picked day, after its plans; a tap opens the task.
+  const taskRow = t => `<button type="button" class="cal-event" data-plan-task="${t.id}"><span class="cal-event-name">${escapeHtml(t.name)}</span><span class="cal-event-tag">${escapeHtml(['Task', isRepeating(t) ? rhythmText(t).replace(/^E/, 'e') : '', helperName(appData, t)].filter(Boolean).join(' · '))}</span></button>`;
   const draw = () => {
-    const today = todayString(), on = eventsOn(appData, state.selected), tasks = tasksOn(state.selected), coming = upcoming(today);
+    const today = todayString(), on = eventsOn(appData, state.selected), tasks = tasksOn(state.selected), coming = upcomingEvents(appData, today, COMING_ROWS);   // no tasks here (her ask 2026-12-28, S178); they show on their day
     drawMonth(body.querySelector('[data-month]'), state);
     body.querySelector('[data-day-plans]').innerHTML = `<p class="days-group-label">${escapeHtml(state.selected === today ? 'Today' : eventDateText(state.selected))}</p>
-      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasks.map(t => taskRow(t, state.selected, false)).join('') || '<p class="cal-none">Nothing on this day.</p>'}
+      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasks.map(t => taskRow(t)).join('') || '<p class="cal-none">Nothing on this day.</p>'}
       <button type="button" class="add-part" data-action="add-dated-task">${icon('plus')}<span>Add a task</span></button>
       <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add an appointment, trip or company</span></button>`;
-    body.querySelector('[data-coming]').innerHTML = coming.length ? `<p class="days-group-label">Coming up</p>${coming.map(x => x.html()).join('')}` : '';
+    body.querySelector('[data-coming]').innerHTML = coming.length ? `<p class="days-group-label">Coming up</p>${coming.map(x => row(x.event, x.date, true)).join('')}` : '';
   };
   const dialog = openFormDialog({
     title: 'Plan ahead', noSave: true, refresh: () => draw(),
