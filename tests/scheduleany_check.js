@@ -25,7 +25,7 @@ const LONG = 'Call the piano tuner about the old upright in the homeschool room 
       const open = (d, t) => d.week.entries.filter(e => e.taskId === t.id && !e.done && !e.skipped).map(e => addDays(d.week.weekStart, e.day)).sort().join();
       const waits = (d, t) => d.week.entries.filter(e => e.taskId === t.id && e.moveTo).map(e => e.moveTo).join();
       const live = (d, t) => d.week.entries.find(e => e.taskId === t.id && !e.done && !e.skipped);
-      const done = (d, e, date) => { e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late); e.done = true; e.doneDate = date; };
+      const done = (d, e, date) => { e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; };
       const seen = (d, t, from, to) => { const all = []; for (let x = from; x <= to; x = addDays(x, 1)) { ensureWeek(d, x); if (on(d, t, x)) { all.push(x.slice(5)); done(d, d.week.entries.find(e => e.taskId === t.id && !e.skipped && !e.done && addDays(d.week.weekStart, e.day) === x) || {}, x); } } return all.join(); };
       const guard = fn => { try { return fn(); } catch (e) { return 'ERR ' + e.message; } };
       // one-time, far away
@@ -56,6 +56,17 @@ const LONG = 'Call the piano tuner about the old upright in the homeschool room 
       { const t = T('Pause'), d = mk([t]); rescheduleEntry(d, live(d, t).id, '2026-12-23', W); d.tasks = []; ensureWeek(d, '2026-12-21'); out.gone = d.week.entries.length; }
       { const t = T('Few', { minutes: 5 }), d = mk([t]); rescheduleEntry(d, live(d, t).id, '2027-01-14', W); out.pocket = pocketOptions(d, W, 15).length; }
       { const t = T('Often', { every: 2, unit: 'day' }), d = mk([t]); const n = d.week.entries.length; rescheduleEntry(d, live(d, t).id, '2026-12-30', W); ensureWeek(d, '2026-12-21'); const m = d.week.entries.filter(e => !e.skipped).length; ensureWeek(d, '2026-12-28'); out.often = [n > 1, m > 1, on(d, t, '2026-12-30')].join(); }
+      // S179: Schedule on the Tasks page for repeating tasks
+      const sched = (d, t, date, today = W) => scheduleTurn(d, t.id, date, today), days = (d, t, today = W) => comingTurns(d, t, today).map(x => x.date.slice(5)).join();
+      { const t = T('Berries', { every: 3, unit: 'day', months: [5, 6, 7, 8, 9, 10], lastDone: null }), d = mk([t]); out.sSeason = `${days(d, t)}|`; sched(d, t, '2026-12-18'); d.week = replanWeek(d, d.week, W, 'busy'); out.sSeason += `${open(d, t)}|${days(d, t)}`; ensureWeek(d, '2026-12-21'); out.sSeason += `|${open(d, t)}`; }
+      { const t = T('Fresh', { lastDone: '2026-12-16' }), d = mk([t]); out.sFresh0 = open(d, t); sched(d, t, '2027-01-07'); out.sFresh = `${waits(d, t)}|${laterDate(d, t)}`; out.sFresh += `|${guard(() => seen(d, t, '2026-12-17', '2027-01-10'))}`; }
+      { const t = T('Doneearly', { every: 1, unit: 'month', lastDone: '2026-12-14' }), d = mk([t]); sched(d, t, '2027-01-07'); markDone(d, t.id, null, false, '2026-12-20'); out.sEarly = String(laterDate(d, t)); }
+      { const t = T('Bill2', { kind: 'interval', every: 1, unit: 'month', startDate: '2026-10-25', lastDone: '2026-11-25' }), d = mk([t]); out.sBill = `${days(d, t)}|`; sched(d, t, '2026-12-29'); out.sBill += guard(() => seen(d, t, W, '2027-01-31')); }
+      { const t = T('Groceries', { kind: 'pinned', days: [2, 3], lastDone: null }), d = mk([t]); out.sSet0 = days(d, t); moveTurn(d, t.id, comingTurns(d, t, W)[1], '2026-12-19', W); out.sSet = `${days(d, t)}|${JSON.stringify(d.tasks[0].days)}|${guard(() => seen(d, t, W, '2026-12-27'))}`; }
+      { const t = T('NextSet', { kind: 'pinned', days: [0], lastDone: '2026-12-14' }), d = mk([t]); out.sPrev0 = days(d, t); moveTurn(d, t.id, comingTurns(d, t, W)[0], '2026-12-18', W); out.sPrev = `${days(d, t)}|${guard(() => seen(d, t, W, '2026-12-31'))}`; }
+      { const t = T('Rooms', { every: 1, unit: 'month', parts: [{ name: 'a', lastDone: W }, { name: 'b', lastDone: W }] }), d = mk([t]); sched(d, t, '2026-12-24'); out.sSteps = `${waits(d, t)}|`; moveTurn(d, t.id, comingTurns(d, t, W)[0], '2026-12-17', W); out.sSteps += open(d, t); }
+      { const a = T('Wash', { lastDone: W }), b = T('Fold', { lastDone: W, link: { taskId: a.id, roughly: false, days: 1, before: false } }), d = mk([a, b]); sched(d, a, '2026-12-18'); out.sLink = `${open(d, a)}|${open(d, b)}`; moveTurn(d, a.id, comingTurns(d, a, W)[0], '2026-12-29', W); out.sLink += `|${waits(d, a)}|${waits(d, b)}`; }
+      { const t = T('Missed', { lastDone: '2026-12-01' }), d = mk([t], '2026-12-14'); d.week.entries[0].day = 0; ensureWeek(d, W); const k = d.week.entries.length; scheduleTurn(d, t.id, '2026-12-18', W); out.sMissed = `${k}|${d.week.entries.length}|${open(d, t)}`; }
       return out;
     });
     const eq = (k, want, msg) => ok(r[k] === want, `${msg} (${r[k]})`);
@@ -70,6 +81,15 @@ const LONG = 'Call the piano tuner about the old upright in the homeschool room 
     ok(r.linkOk, 'linked tasks planned'); eq('link', '2026-12-28|2026-12-29||2026-12-28|2026-12-29', 'a strictly linked task goes along, gap kept');
     eq('back', '2026-12-23|', 'it can be brought back to an earlier day'); eq('hold', '2026-12-19', 'a day picked this week stays through Re-plan'); eq('start', '|2027-01-14', 'changing the week start keeps it waiting');
     eq('gone', 0, 'a deleted task leaves nothing'); eq('pocket', 0, 'not offered by I have a few minutes before its date'); eq('often', 'true,true,1', 'every 2 days: only that turn moves');
+    eq('sSeason', '|2026-12-18|12-18|', 'S179: a task out of its months goes on the picked day, stays through Re-plan, and that once');
+    eq('sFresh0', '', 'S179: a task done today has no day'); eq('sFresh', '2027-01-07|2027-01-07|01-07', 'S179: scheduled weeks on right after doing it, it comes that day, once');
+    eq('sEarly', 'null', 'S179: done before its picked date, it does not come again');
+    eq('sBill', '|12-25,12-29,01-25', 'S179: Exact date: the extra day and its own dates');
+    eq('sSet0', '12-16,12-17', 'S179: Set days: both coming days are offered'); eq('sSet', '12-16,12-19|[2,3]|12-16,12-19,12-23,12-24', 'S179: only the chosen one moves, its set days stay');
+    eq('sPrev0', '12-21', "S179: next week's turn is offered"); eq('sPrev', '12-18|12-18,12-28', "S179: next week's turn moves to this week, once");
+    eq('sSteps', '2026-12-24,2026-12-24|2026-12-17,2026-12-17', 'S179: all steps on a day go together');
+    eq('sLink', '2026-12-18|2026-12-19|2026-12-29|2026-12-30', 'S179: a strictly linked task goes along, then moves along');
+    eq('sMissed', '1|1|2026-12-18', 'S179: a missed one moves instead of doubling');
     await p.close();
   }
   await Promise.all(['index.html', 'test.html'].map(async page => {
@@ -104,6 +124,25 @@ const LONG = 'Call the piano tuner about the old upright in the homeschool room 
     const r2 = p.locator('.task-row.open'); ok(await r2.locator('[data-action=schedule]').textContent() === 'Reschedule' && await r2.locator('.task-day-pill').last().textContent() === 'Fri', `${T}: on Tasks it shows its day (Fri, within seven days) and can be rescheduled (${await r2.locator(".task-day-pill").allTextContents()})`);
     await r2.locator('[data-action=schedule]').click(); await wait(); await top().locator('.choice-option', { hasText: 'Monday, Dec 28' }).click(); await p.waitForTimeout(120);
     ok(await p.evaluate(id => { const x = appData.week.entries.find(y => y.id === id); return !x.skipped && !x.moveTo && addDays(appData.week.weekStart, x.day); }, e.id) === '2026-12-28', `${T}: and brought back to this week`);
+    // S179: Schedule on every task that isn't daily
+    const ids = await p.evaluate(n => { const id = {}; commitChange('x', d => { const add = (k, f) => { const t = makeTask({ name: k, minutes: 15, ...f }); d.tasks.push(t); id[k] = t.id; return t; };
+      placeSetDates(d, add('Groceries', { name: n + ' again', kind: 'pinned', days: [0, 1] }), '2026-12-27'); add('Berries', { every: 3, unit: 'day', months: [5, 6, 7, 8, 9, 10] }); add('Kids', { kind: 'always' }); add('Off', { every: 2, unit: 'month', paused: true }); }); return id; }, LONG);
+    const openRow = async id => { await p.evaluate(i => { openTaskRow = i; const t = findTask(i); setGroupOpen(t.paused ? 'paused' : 'bucket:' + rhythmBucket(t), true); renderView(); }, id); await wait(); return p.locator(`.task-row[data-task-id="${id}"]`); };
+    const missing = await p.evaluate(() => appData.tasks.filter(t => !t.paused && !(isRepeating(t) && isEveryDayTask(t))).filter(t => { openTaskRow = t.id; return !taskRow(t).includes('data-action="schedule"'); }).map(t => t.name));
+    ok(!missing.length, `${T}: every task that isn't daily has Schedule or Reschedule (${missing})`);
+    ok(await (await openRow(ids.Kids)).locator('[data-action=schedule]').count() === 0, `${T}: a daily task has none`);
+    let r3 = await openRow(ids.Berries); await p.waitForTimeout(100); ok(await r3.locator('[data-action=schedule]').textContent() === 'Schedule', `${T}: out of its months it says Schedule`);
+    await r3.locator('[data-action=schedule]').click(); await wait(); ok(await top().locator('.form-dialog-title').textContent() === 'Schedule for' && await top().locator('input:checked').count() === 0, `${T}: nothing is picked yet`);
+    await top().locator('.choice-option', { hasText: 'Wednesday, Dec 30' }).click(); await wait(150); ok(await r3.locator('.task-day-pill').allTextContents().then(x => x.join()) === 'Wed' && await r3.locator('[data-action=schedule]').textContent() === 'Reschedule', `${T}: then it has its pill and says Reschedule`);
+    r3 = await openRow(ids.Groceries); const pills = async () => (await r3.locator('.task-day-pill').allTextContents()).join();
+    ok(await pills() === 'Mon,Tue', `${T}: two days coming up (${await pills()})`); await r3.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-any-4-card.png` });
+    await r3.locator('[data-action=schedule]').click(); await wait(); ok(await top().locator('.form-dialog-title').textContent() === 'Which day should move?' && (await top().locator('.choice-option span').allTextContents()).join('|') === 'Monday, Dec 28|Tuesday, Dec 29', `${T}: with two it asks which`); await p.screenshot({ path: `${shots}/${T}-any-5-which.png` });
+    await top().locator('.choice-option', { hasText: 'Tuesday' }).click(); await wait(); ok(await p.locator('.form-dialog').count() === 1 && await top().locator('.choice-option:has(input:checked)').textContent() === 'Tuesday, Dec 29', `${T}: then the day list, on that day`); await p.screenshot({ path: `${shots}/${T}-any-6-to.png` });
+    await p.goBack(); await wait(); ok(await p.locator('.form-dialog').count() === 0 && await pills() === 'Mon,Tue' && await p.locator('#bottomNav [data-view=tasks][aria-current=page]').count() === 1, `${T}: Back leaves everything as it was`);
+    const go = async (from, to) => { await r3.locator('[data-action=schedule]').click(); await wait(); await top().locator('.choice-option', { hasText: from }).click(); await wait(); await top().locator('.choice-option', { hasText: to }).click(); await wait(150); };
+    await go('Tuesday', 'Monday'); ok(await top().locator('.form-dialog-error').textContent() === 'It’s already on that day. Pick another day.', `${T}: not twice on one day`); await p.goBack(); await wait();
+    await go('Tuesday', 'Thursday'); ok(await pills() === 'Mon,Thu' && await p.evaluate(i => findTask(i).days.join(), ids.Groceries) === '0,1', `${T}: only that day moves, set days unchanged (${await pills()})`);
+    await p.click('#undo'); await wait(); ok(await pills() === 'Mon,Tue', `${T}: Undo puts it back`);
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) && !errors.length, `${T}: no sideways scroll, no errors (${errors.join()})`);
     await ctx.close();
   }));
