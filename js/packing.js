@@ -1210,7 +1210,7 @@ function whoSwitchesHtml(who, date = todayString()) {
 // 'Update master list' (her ask 2026-12-20 21:26): a tick box right under the name box, in the trip's item and prep windows.
 function updateMasterBox(on) { return `<label class="pack-update-master"><input type="checkbox" class="done-check" data-field="to-master"${on ? ' checked' : ''}><span>Update master list</span></label>`; }
 /* S87 (her ask 2026-12-27 'there should be other options when adding a packing item, like trip types'): the options in
-   every window that makes a new item (Quick add, Add to packing list, the master list's Add items), all showing (S158).
+   every window that makes a new item (Quick add, Add to packing list, the master list's Add items), all showing (S160).
    o = packNewOptions(): what she changed; anything untouched keeps the app's own guess (daily and weather from the
    name, shared, the type the master list shows; from a trip no type, the bar on its Master list page asks). ctx() = { names: [..], typeId, date, trip { eventId, start } }. */
 function packNewOptions() { return { daily: null, qty: null, season: null, who: new Set(), kinds: new Map(), always: false, toMaster: true }; }

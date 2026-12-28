@@ -264,13 +264,13 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
       for (const [key, name] of packKeys) { const b = p.locator(`.pack-fold-toggle[data-trip-fold="${key}"]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); await p.waitForTimeout(80); ok(await quick() === name, `${tag}: Quick add on Pack starts in the open section (${name})`); }
       await p.click('#view [data-trip-nav=organize]'); await p.waitForTimeout(150);
       if (was && !await p.locator(`.org-card.open[data-org-card="${was}"]`).count()) await card(was); }
-    // S87: the options when adding: trip kinds (this trip's on), how many, who, weather; all in view (S158), guesses until she picks
+    // S87: the options when adding: trip kinds (this trip's on), how many, who, weather; all in view (S160), guesses until she picks
     { const q = p.locator('.form-dialog').last(), f = s => q.locator(s), item = n => p.evaluate(n => { const i = appData.packItems.find(i => i.name === n); return i && { daily: i.daily, who: i.who, weather: i.weather || '', always: !!i.always, kinds: appData.tripTypes.filter(t => t.itemIds.includes(i.id)).map(t => t.name).join() }; }, n);
       const save = async () => { await f('[data-dialog-act=save]').click(); await p.waitForTimeout(200); }, undo = async () => { await p.evaluate(() => undoChange()); await p.waitForTimeout(100); };
       await p.evaluate(long => commitChange('kind', d => { d.tripTypes.push(touch({ id: 'k9', name: long, itemIds: [], learnedFrom: null, notes: [] })); }), LONG_TRIP);
       const base = await p.evaluate(() => JSON.stringify([appData.packItems, appData.tripTypes, appData.events]));
       await p.click('#quickAdd'); await p.waitForTimeout(150);
-      ok(await f('details').count() === 0 && await f('[data-new-kind=k1]').isVisible() && await f('[data-new-kind]:checked').count() === 0, `${tag}: the options show at once, with no trip type picked (S98, S158)`);
+      ok(await f('details').count() === 0 && await f('[data-new-kind=k1]').isVisible() && await f('[data-new-kind]:checked').count() === 0, `${tag}: the options show at once, with no trip type picked (S98, S160)`);
       await f('[data-field=name]').fill('Wool socks'); ok(await f('[data-per=true]').isChecked(), `${tag}: the guess follows the name, 1 per day`);
       await f('[data-field=name]').fill('Bear spray'); await p.screenshot({ path: `${shots}/${tag}-s87-closed.png` });
       ok(!await f('[data-new-kind=k1]').isChecked() && !await f('[data-new-kind=k9]').isChecked() && await f('[data-per=false]').isChecked(), `${tag}: no trip type is on, Per trip`);

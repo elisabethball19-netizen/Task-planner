@@ -246,4 +246,6 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-27 5:37 PM (her ask) S151: deleting a to-do list asks first, and keeps Undo. To-do lists only; the 2026-12-23 rule (delete at once with Undo) stands everywhere else.
 - 2026-12-27 5:51 PM (her ask) S156: Trip prep gets an After returning section (water heater, plants, unpack). Claude's choices: due on the trip's last day, waits on Today for a week; her three examples are added to the list once; the master list in Settings is called Trip prep, since it now holds jobs for after a trip too.
 - 2026-12-27 6:02 PM (her ask) S155: no More options fold in Edit task; Active months sit above Notes. WHY: she doesn't like the options being hidden. Replaces her 2026-12-23 yes to the fold there.
-- 2026-12-27 (her picture circling More options in Quick add) S158: no More options fold anywhere; Quick add shows everything too. WHY: she doesn't like the options being hidden.
+- 2026-12-27 6:21 PM (her ask) S158: Quick add's check above the keyboard closes only the keyboard, like Edit task. WHY: it closed the window before she was ready.
+- 2026-12-27 6:22 PM (her note) S159: pressing in a text box shows no green shade around it. WHY: it lit up the heading while she was only selecting a word.
+- 2026-12-27 (her picture circling More options in Quick add) S160: no More options fold anywhere; Quick add shows everything too. WHY: she doesn't like the options being hidden.

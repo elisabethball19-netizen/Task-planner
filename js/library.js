@@ -344,7 +344,7 @@ function pickDoer(picker, after) {
     afterDialogClosed(() => openPersonDialog(null, () => { const p = peopleList(appData).find(x => !had.has(x.id)); if (p) set(doerValue(p.id)); }));
   } });
 }
-// Notes and Who does it, in every task window. Every field shows: no More options fold (S155, S158, her asks 2026-12-27).
+// Notes and Who does it, in every task window. Every field shows: no More options fold (S155, S160, her asks 2026-12-27).
 function moreNotesWho(draft) {
   return `<label class="field"><span class="field-label">Notes</span><textarea class="field-input field-notes" data-field="notes" rows="2" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(draft.notes || '')}</textarea></label>
         ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', doerValue(draft.who), doerText(draft.who), 'Who does it?')}<p class="field-hint" data-who-hint>Someone else’s tasks don’t use up your weekly time.</p></div>` : ''}`;
@@ -405,7 +405,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
-      if (task) body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard here (S139, js/dialogs.js)
+      body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard here (S139, S158, js/dialogs.js)
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
