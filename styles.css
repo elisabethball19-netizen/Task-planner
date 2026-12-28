@@ -532,14 +532,10 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .cal-ends{display:flex;align-items:center;gap:12px;margin-top:4px}
 .cal-ends.off .field-word{color:var(--text-secondary)}
 /* How busy: Meal Rotation's Scale row (equal buttons, picked one green) and an Other box with unit buttons like its Edit to-do */
-.busy-grid{display:flex;gap:6px}
-.busy-option{flex:1 1 0;min-width:0;min-height:44px;padding:8px 0;border:1px solid #d3d9df;border-radius:7px;background:#f1f1f1;color:#242424;font:inherit;font-size:calc(15px * var(--text-factor,1));text-align:center;cursor:pointer}
-.busy-option[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;font-weight:600}
-.busy-other{display:flex;align-items:center;gap:10px;margin-top:6px}
-.busy-other .field-number{width:72px;flex:0 0 72px}
-.segmented{display:flex;gap:3px;padding:2px}
-.segmented button{min-height:38px;padding:6px 10px;border:1px solid #e2e2e2;border-radius:5px;background:#fafafa;color:#626262;font:inherit;font-size:calc(14px * var(--text-factor,1));font-weight:400}
-.segmented button[aria-pressed=true]{background:#e9f4ee;border-color:#3f7a5c;box-shadow:0 1px 3px #0002;color:#242424;font-weight:600}
+.time-boxes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.time-box{display:flex;flex-direction:column;gap:3px;min-width:0}
+.time-box .field-input{min-width:0}
+.time-boxes.off{opacity:.55}
 /* Day circles in the task editor's Schedule (D14), copied from Meal Rotation's onboarding 'Which nights do you cook?'
    (.example-night-chip in .onboarding-cook-days): picked days filled with their day colour, the rest struck through. */
 .day-circles{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:4px}

@@ -75,7 +75,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const task = n => p.evaluate(n => appData.tasks.find(t => t.name === n), n), days = n => p.evaluate(n => appData.week.entries.filter(e => entryName(appData, e) === n && !e.done && !e.skipped).map(e => e.day).join(), n);
     // ---- Plan ahead
     await p.click('[data-view=week]'); await p.click('[data-action=plan-ahead]'); await box('[data-date="2026-12-18"]').click();
-    ok((await box('[data-day-plans] .add-part').allInnerTexts()).map(x => x.trim()).join('|') === 'Add a task|Add a busy day, trip or company', `${T}: a day offers a task, or a busy day, trip or company`);
+    ok((await box('[data-day-plans] .add-part').allInnerTexts()).map(x => x.trim()).join('|') === 'Add a task|Add an appointment, trip or company', `${T}: a day offers a task, or an appointment, trip or company`);
     await box('[data-action=add-dated-task]').click(); await wait();
     ok(await top().getAttribute('aria-label') === 'Quick add' && (await box('[data-when-box]').innerText()).trim() === 'Fri, Dec 18', `${T}: Add a task opens Quick add on that day`);
     await box('[data-field=name]').fill(LONG); await save();

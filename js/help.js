@@ -24,7 +24,7 @@ const HELP_PAGES = [
     ['I have a few minutes', 'Tap it and say how long you have. The app suggests a task that fits, and the check mark {check} adds it to today.', null, 'resume'],
     ['Hide done tasks', 'Tap the eye to hide what you’ve ticked off. Tap it again to show it.', null, 'show'],
     ['Tasks you didn’t get to', 'A task with a set day or date stays on Today until it’s done, and so does one marked Must get done. Other tasks get planned again later. If a few pile up, tap Spread these out and pick the ones to move. Tap the day beside a task to choose another. The rest stay on today.'],
-    ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or a busy day.'],
+    ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or an appointment.'],
     ['Meal prep', 'To-dos from Smorgas Board show here if you use it on this phone. Tick one here and it’s ticked there too.'],
     ['Add a task', 'Tap the + in the bottom corner. Turn on Repeats if you’ll do the task again and again.', null, 'plus'],
     ['The top bar', '', [
@@ -44,7 +44,7 @@ const HELP_PAGES = [
     ['At the top', '', [
       ['shuffle', 'Re-plan', 'Plan the rest of the week again. Tasks you’ve done stay as they are.'],
       ['print', 'Print', 'Print this week or next week for a paper planner, or save it as a PDF. Pick a list, a grid or a half page. With Smorgas Board, your meals can be on it too.'],
-      ['week', 'Plan ahead', 'Open the calendar to add trips, company, busy days and tasks with a date.']]],
+      ['week', 'Plan ahead', 'Open the calendar to add appointments, trips, company and tasks with a date.']]],
     ['This week and Next week', 'Tap Next week to see what’s coming. It’s a preview: the app plans next week when it starts, so tasks can still change. Tap a task there for the same options as This Week. Done marks it done today, ahead of its day.'],
     ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
