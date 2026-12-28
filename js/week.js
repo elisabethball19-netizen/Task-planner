@@ -142,7 +142,7 @@ function showWeek(offset) {
    A tap on a row opens the task; + adds a new Every day task. */
 function dailyTasksCard(today) {
   const tasks = everyDayTasks(appData, today);
-  const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="plan-task-minutes">${taskMinutes(t)} min</span>` : ''}</button>`).join('');
+  const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}${helperName(appData, t) ? ` <span class="who-note">${escapeHtml(helperName(appData, t))}</span>` : ''}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="plan-task-minutes">${taskMinutes(t)} min</span>` : ''}</button>`).join('');
   return `<section class="daily-card" aria-label="Daily tasks"><div class="daily-card-head"><strong>Daily tasks</strong>
     <button type="button" class="iconbtn" data-action="add-daily" title="Add a daily task" aria-label="Add a daily task">${icon('plus')}</button></div>
     ${rows || '<p class="daily-card-empty">No daily tasks yet.</p>'}</section>`;

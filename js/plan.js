@@ -102,20 +102,23 @@ function dayLimit(data, date, nudge = null) { return ownTimes(data) ? 60 * dayWe
 /* How much time the week needs to keep up (S147, her ask 2026-12-27): every repeating task's minutes spread over how often it
    comes up, for the tasks that count toward her time (not paused, ended or someone else's; daily ones only when she counts them). A task with active months
    counts only in those months, where all its turns have to fit. pinned: the part on set weekdays, daily tasks included,
-   which goes on its day whatever the time there. daily: the daily tasks' share of the total. */
+   which goes on its day whatever the time there. daily: the daily tasks' share of the total.
+   others: the tasks that would count, but someone else does them (S161: Settings names them, so a number that looks low explains itself). */
 function weeklyNeed(data, today, withDaily = countsDaily(data)) {
-  const month = parseDate(today).getMonth() + 1, pinned = Array(7).fill(0); let total = 0, daily = 0;
+  const month = parseDate(today).getMonth() + 1, pinned = Array(7).fill(0), others = []; let total = 0, daily = 0;
   for (const task of data.tasks) {
     const minutes = taskMinutes(task);
-    if (!minutes || task.paused || !isRepeating(task) || (isEveryDayTask(task) && !withDaily) || taskHelper(data, task) || !taskActiveIn(task, [month]) || (task.kind === 'interval' && task.until && task.until < today)) continue;
+    if (!minutes || task.paused || !isRepeating(task) || !taskActiveIn(task, [month]) || (task.kind === 'interval' && task.until && task.until < today)) continue;
+    if (taskHelper(data, task)) { others.push(task); continue; }
+    if (isEveryDayTask(task) && !withDaily) continue;
     if (isEveryDayTask(task)) { taskDays(task).forEach(d => { pinned[d] += minutes; total += minutes; daily += minutes; }); continue; }
     if (task.kind === 'pinned') { pinnedDays(task).forEach(d => { pinned[d] += minutes; total += minutes; }); continue; }
     const season = task.months.length ? task.months.length * RHYTHM_DAYS.month : Infinity, times = 7 / Math.min(rhythmDays(task), season);
     total += minutes * (task.kind === 'turn' ? Math.min(times, taskDays(task).length) : times);
   }
-  return { total, pinned, daily };
+  return { total, pinned, daily, others };
 }
-const KEEP_UP_ROOM = 1.2;   // a fifth more, for one-time tasks and missed days
+const KEEP_UP_ROOM = 1.2;   // a fifth more, for days she misses (with one missed day a week, twice as many tasks come late at a tenth more)
 const roundUp = (minutes, step) => Math.ceil(minutes / step - 1e-6) * step;
 function suggestedWeek(need) { const m = need.daily + (need.total - need.daily) * KEEP_UP_ROOM; return roundUp(m, m > 60 ? 30 : 15); }
 // What seven day times really give in a usual week: Busy and Light weekdays counted, and what still happens on a day with no time.

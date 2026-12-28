@@ -32,7 +32,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('#ownDayTimes'); await p.waitForTimeout(100);
     ok((await times()).on && (await times()).minutes.join() === '30,30,30,30,30,15,15' && await p.locator('.day-time-row .field-picker').count() === 7 && !(await p.locator('#dayTimesSlot .task-day-pill').count()), `${T}: turning it on starts at times that keep up`);
     await pick(5, '1½ hours'); await pick(2, 'No tasks'); await pick(0, '1 hour');
-    ok((await times()).minutes.join() === '60,30,0,30,30,90,15' && (await p.textContent('.day-time-total')) === '4¼ hours a week', `${T}: each day's time is picked and the week adds up (${await p.textContent('.day-time-total')})`);
+    ok((await times()).minutes.join() === '60,30,0,30,30,90,15' && (await p.textContent('.day-time-total')) === 'Your times add up to 4¼ hours a week', `${T}: each day's time is picked and the week adds up (${await p.textContent('.day-time-total')})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: nothing pokes out at 360px`);
     await p.locator('#dayTimesSlot').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-daytimes-on-360.png`, fullPage: true });
     ok(await p.evaluate(() => !appData.week.entries.some(e => e.day === 2 && !e.skipped && !FIXED_KINDS.includes(entryTask(appData, e).kind) && !e.linkedTo)), `${T}: the days left are planned again, with nothing on a No tasks day`);
@@ -65,13 +65,29 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { commitChange('x', d => { d.settings.dayTimes = { on: true, minutes: [15, 15, 0, 15, 15, 15, 15] }; }); });
     await open();
     const says = () => p.textContent('.day-time-need');
-    ok((await says()) === 'Your repeating tasks need about 2½ hours a week. These times are about 1 hour short, so some tasks will wait longer than you set.', `${T}: says how much the repeating tasks need and how far short the times are`);
+    ok((await says()) === 'Your repeating tasks need about 2½ hours a week, not counting daily, one-time or paused tasks. These times are about 1 hour short, so some tasks will wait longer than you set.', `${T}: says how much the repeating tasks need and how far short the times are`);
     await p.click('#suggestDayTimes'); await p.waitForTimeout(80);
     ok((await times()).minutes.join() === '30,30,0,30,30,30,30' && (await says()).includes('These times keep up') && !(await p.locator('#suggestDayTimes').count()), `${T}: Use suggested times fills the days and keeps the No tasks day`);
     await p.click('#countDaily'); await p.waitForTimeout(80);
-    ok((await times()).daily === true && (await says()).startsWith('Your daily and repeating tasks need about 9½ hours a week. These times are about') && await p.isVisible('#suggestDayTimes'), `${T}: daily tasks counted: the need grows and the times fall short (${await says()})`);
+    ok((await times()).daily === true && (await says()).startsWith('Your daily and repeating tasks need about 9½ hours a week, not counting one-time or paused tasks. These times are about') && await p.isVisible('#suggestDayTimes'), `${T}: daily tasks counted: the need grows and the times fall short (${await says()})`);
     await p.click('#suggestDayTimes'); await p.waitForTimeout(80);
     ok((await says()).includes('These times keep up') && (await times()).daily === true && (await p.textContent('.week-planned')).endsWith('with daily tasks'), `${T}: suggested times with daily tasks (${(await times()).minutes.join()}; ${await p.textContent('.week-planned')})`);
+    // S161: paused, one-time and finished one-time tasks never move a number; whose task it is does, and says so
+    const block = () => p.evaluate(() => { const s = document.getElementById('dayTimesSlot'); return s.textContent; }), was = await block();
+    await p.evaluate(() => commitChange('x', d => d.tasks.push(makeTask({ id: 'x1', name: 'Paused weekly', repeats: true, minutes: 300, paused: true }), makeTask({ id: 'x2', name: 'Paused daily', repeats: true, kind: 'always', every: 1, unit: 'day', minutes: 90, paused: true }),
+      makeTask({ id: 'x3', name: 'Paint', repeats: false, minutes: 400 }), makeTask({ id: 'x4', name: 'Dated', repeats: false, minutes: 200, dueDate: todayString() }), makeTask({ id: 'x5', name: 'Finished', repeats: false, minutes: 200, lastDone: todayString() }), makeTask({ id: 'x6', name: 'Paused one-time', repeats: false, minutes: 200, paused: true })))); await p.waitForTimeout(80);
+    ok(await block() === was, `${T}: paused, one-time and finished one-time tasks change nothing here, daily tasks counted`); await p.click('#countDaily'); await p.waitForTimeout(80); const wasOff = await block();
+    await p.evaluate(() => commitChange('x', d => { d.tasks = d.tasks.filter(t => !/^x\d$/.test(t.id)); })); await p.waitForTimeout(80); ok(await block() === wasOff && wasOff.includes('not counting daily, one-time or paused tasks'), `${T}: nor with daily tasks not counted`);
+    ok(wasOff.includes('Your daily tasks take 1 hour a day, about 7 hours a week.'), `${T}: daily tasks are given a day and a week`);
+    const own = await p.evaluate(() => appData.tasks.filter(t => t.kind === 'always').map(t => t.name)), dinner = own.find(n => n.startsWith('Dinner'));
+    await p.evaluate(n => commitChange('x', d => { d.people = [{ id: 'eli', name: 'Elisabeth', changedAt: 1 }]; d.tasks.filter(t => t.name === n || t.name === 'Mop floors').forEach(t => { t.who = 'eli'; }); }), dinner); await p.waitForTimeout(80);
+    const low = await block(); await p.locator('.day-time-others').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-daytimes-others-360.png` });
+    ok(low.includes('30 minutes a day, about 3½ hours a week') && low.includes(`Not counted, because Elisabeth does them: `) && low.includes(dinner) && low.includes('Mop floors'), `${T}: tasks set to a person are left out, and named`);
+    await p.click('[data-this-is-me=eli]'); await p.waitForTimeout(100); ok(await block() === wasOff && await p.evaluate(() => appData.people[0].me === true) && await p.isVisible('.undo-toast'), `${T}: 'Elisabeth is me' counts them again, everywhere`);
+    await p.click('#undo'); await p.waitForTimeout(80); ok(await block() === low, `${T}: Undo puts it back`);
+    await p.evaluate(() => commitChange('x', d => { d.people.push({ id: 'aus', name: 'Austin', me: true, changedAt: 1 }); })); await p.waitForTimeout(80); ok((await block()).includes('because Elisabeth does them') && !(await p.locator('[data-this-is-me]').count()), `${T}: no such button once someone is marked as you`);
+    await p.evaluate(() => commitChange('x', d => { d.settings.showWho = false; })); await p.waitForTimeout(80); ok(await block() === wasOff, `${T}: with 'Who does it?' hidden in Settings every task counts`);
+    await p.evaluate(() => commitChange('x', d => { d.people = []; d.tasks.forEach(t => { delete t.who; }); delete d.settings.showWho; })); await p.click('#countDaily'); await p.waitForTimeout(80);
     await pick(0, '8 hours'); ok((await says()).includes('is enough to keep up, so some days may have time left'), `${T}: more than enough says so`);
     await p.click('#countDaily'); await p.waitForTimeout(80); ok(!(await times()).daily, `${T}: and off again`);
     await p.click('#settingsDone'); await p.waitForTimeout(80);

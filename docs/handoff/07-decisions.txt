@@ -249,3 +249,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-27 6:21 PM (her ask) S158: Quick add's check above the keyboard closes only the keyboard, like Edit task. WHY: it closed the window before she was ready.
 - 2026-12-27 6:22 PM (her note) S159: pressing in a text box shows no green shade around it. WHY: it lit up the heading while she was only selecting a word.
 - 2026-12-27 (her picture circling More options in Quick add) S160: no More options fold anywhere; Quick add shows everything too. WHY: she doesn't like the options being hidden.
+- 2026-12-27 8:46 PM (her note) S161: one-time and paused tasks stay out of the weekly time numbers, and the text says so. Claude's choice: the suggestion keeps a fifth extra, now only for missed days (with one missed day a week, a tenth extra makes twice as many tasks late).

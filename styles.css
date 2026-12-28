@@ -372,6 +372,8 @@ input.preference-switch:checked::after{left:17px}
 .day-time-row .field-picker{background:#fff;padding:7px 8px;font-size:calc(14px * var(--text-factor,1))}
 .day-time-total{margin:8px 0 4px;font-size:calc(14px * var(--text-factor,1));font-weight:600}
 .day-time-need{margin:0 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4}
+.day-time-others{margin:0 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4}
+.day-time-others p{margin:0 0 6px;overflow-wrap:anywhere}
 .settings-panel .day-time-fill{min-height:40px;margin:0 0 10px}
 #dayTimesSlot .switch-option+.setting-hint{margin:-4px 0 4px 56px}
 /* O10 phone test: a closed day's list wraps to two lines; an open day's header shows only its weekday. */

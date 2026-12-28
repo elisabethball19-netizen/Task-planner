@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v256';
+const APP_VERSION = 'v257';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -222,6 +222,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'saveBackup') saveBackup();
   else if (button.id === 'restoreBackup') chooseBackupFile();
   else if (button.id === 'suggestDayTimes') setDayTimes(true, suggestedTimes(appData, weeklyNeed(appData, todayString()), ownTimes(appData)));
+  else if (button.dataset.thisIsMe) setThisIsMe(button.dataset.thisIsMe);
   else if (button.dataset.field === 'dayTime') pickDayTime(Number(button.dataset.weekday));
   else if (button.dataset.masterList) openMasterList(button.dataset.masterList);
 });
@@ -271,31 +272,45 @@ function timeText(minutes) {
   if (rest % 15) return `${whole} hour${whole > 1 ? 's' : ''} ${rest} minutes`;
   return `${whole}${['', '¼', '½', '¾'][rest / 15]} hour${minutes > 60 ? 's' : ''}`;
 }
+const minuteText = minutes => minutes === 1 ? '1 minute' : timeText(minutes);
 const dayTimeText = minutes => minutes ? timeText(minutes) : 'No tasks';
 /* S147: whether the picked times keep up with the repeating tasks (weeklyNeed in js/plan.js), and a button that fills in
    times that do. */
 const aboutMinutes = m => Math.max(15, Math.round(m / (m > 120 ? 30 : 15)) * (m > 120 ? 30 : 15));
+// What the number counts, said out loud: she read it as including one-time and paused tasks (her note 2026-12-27, S161).
+const needText = (need, minutes) => `Your ${need.daily ? 'daily and ' : ''}repeating tasks need about ${timeText(minutes)} a week, not counting ${need.daily ? '' : 'daily, '}one-time or paused tasks.`;
+/* Tasks left out because someone else does them, by person. While nobody in People is marked 'This is me', she may have picked
+   her own name under Who does it?, which the app can't tell from someone else's: a button by each name says so. */
+function othersHtml(others) {
+  const known = peopleList(appData).some(p => p.me), by = new Map(); others.forEach(t => by.set(t.who, [...(by.get(t.who) || []), t.name]));
+  return [...by].map(([id, names]) => { const who = escapeHtml(findPerson(appData, id).name), list = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+    return `<div class="day-time-others"><p>Not counted, because ${who} does ${names.length === 1 ? 'it' : 'them'}: ${escapeHtml(list.join(', ').replace(/, ([^,]*)$/, ' and $1'))}.</p>${known ? '' : `<button type="button" class="day-time-fill" data-this-is-me="${escapeHtml(id)}">${who} is me</button>`}</div>`; }).join('');
+}
+function setThisIsMe(id) {
+  const name = findPerson(appData, id)?.name;
+  if (name && commitChange('This is me', d => { d.people.forEach(p => { if (p.id === id) { p.me = true; touch(p); } }); if (ownTimes(d)) replanFromToday(d); })) showUndoToast(`${name} is you, so those tasks count now`);
+}
 function keepUpHtml(own) {
   const need = weeklyNeed(appData, todayString()); if (!need.total) return '';
   const needs = aboutMinutes(need.total), goal = suggestedWeek(need), give = dayTimesGive(appData, own, need), short = roundUp(needs - give, 15);
   const says = short > 0 ? `These times are about ${timeText(short)} short, so some tasks will wait longer than you set.`
-    : give < goal ? 'These times just cover them, with little room for one-time tasks or missed days.'
+    : give < goal ? 'These times just cover them, with little room for days you miss.'
     : give >= goal + 60 ? `About ${timeText(goal)} is enough to keep up, so some days may have time left.`
-    : 'These times keep up, with some room for one-time tasks and missed days.';
-  return `<p class="day-time-need">Your ${need.daily ? 'daily and ' : ''}repeating tasks need about ${timeText(needs)} a week. ${says}</p>`
+    : 'These times keep up, with some room for days you miss.';
+  return `<p class="day-time-need">${needText(need, needs)} ${says}</p>`
     + (give < goal ? `<button type="button" class="day-time-fill" id="suggestDayTimes">Use suggested times (${timeText(suggestedTimes(appData, need, own).reduce((a, b) => a + b, 0))} a week)</button>` : '');
 }
 function renderDayTimes() {
   const slot = document.getElementById('dayTimesSlot'); if (!slot) return;
   const dayRows = times => `<p class="field-hint setting-hint week-start-note" id="weekStartNote">Tap a day’s circle to start your week on that day.</p><div class="day-times" role="radiogroup" aria-labelledby="weekStartNote">${WEEKDAYS.map((name, wd) => `<div class="day-time-row"><label class="day-time-name"><input type="radio" name="firstWeekday" value="${wd}" aria-label="Start the week on ${name}"><strong>${name}</strong></label>${times ? pickerButton('dayTime', times[wd], dayTimeText(times[wd]), name).replace('<button', `<button data-weekday="${wd}"`) : ''}</div>`).join('')}</div>`;
   const own = ownTimes(appData), first = firstWeekday(appData), usual = learnedBudget(appData, weekStartOf(todayString(), first));
-  const need = weeklyNeed(appData, todayString()).total, dailies = weeklyNeed(appData, todayString(), true).daily, sum = own?.reduce((a, b) => a + b, 0), real = own && Math.round(own.reduce((n, m, wd) => n + m * weekdayWeight(appData, wd), 0) / 5) * 5;
+  const needs = weeklyNeed(appData, todayString()), need = needs.total, withDaily = weeklyNeed(appData, todayString(), true), dailies = withDaily.daily, eachDay = [0, 1, 2, 3, 4, 5, 6].map(wd => appData.tasks.filter(t => isEveryDayTask(t) && isRepeating(t) && !t.paused && !taskHelper(appData, t) && taskDays(t).includes(wd) && inSeason(t, todayString())).reduce((n, t) => n + taskMinutes(t), 0)), sum = own?.reduce((a, b) => a + b, 0), real = own && Math.round(own.reduce((n, m, wd) => n + m * weekdayWeight(appData, wd), 0) / 5) * 5;
   const html = `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="ownDayTimes"${own ? ' checked' : ''}><span>Set my own time for each day</span></label>`
     + (own ? `${dayRows(own)}
-      ${dailies ? `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="countDaily"${countsDaily(appData) ? ' checked' : ''}><span>Count daily tasks toward this time</span></label><p class="field-hint setting-hint">Your daily tasks take about ${timeText(aboutMinutes(dailies))} a week.</p>` : ''}
-      <p class="day-time-total">${own.some(Boolean) ? `${timeText(sum)} a week${real !== sum ? `, or ${timeText(real)} with your Busy and Light days` : ''}` : 'No tasks planned by the app'}</p>${keepUpHtml(own)}
+      ${dailies ? `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="countDaily"${countsDaily(appData) ? ' checked' : ''}><span>Count daily tasks toward this time</span></label><p class="field-hint setting-hint">Your daily tasks take ${eachDay.every(m => m === eachDay[0]) ? `${minuteText(eachDay[0])} a day, about ${timeText(aboutMinutes(dailies))} a week` : `about ${timeText(aboutMinutes(dailies))} a week`}.</p>` : ''}
+      <p class="day-time-total">${own.some(Boolean) ? `Your times add up to ${timeText(sum)} a week${real !== sum ? `, or ${timeText(real)} with your Busy and Light days` : ''}` : 'No tasks planned by the app'}</p>${keepUpHtml(own)}${othersHtml(needs.others)}
       <p class="field-hint setting-hint">Tasks with a set day or date always show, even when a day is full.</p>`
-      : `<p class="field-hint setting-hint">When this is off, the app goes by how much you finished in the last 4 weeks. Right now that’s ${lowerFirst(plannedText(usual)).replace(' planned', '')} for the whole week, not each day.${need ? ` Your repeating tasks need about ${timeText(aboutMinutes(need))} a week.` : ''}</p>${dayRows(null)}`);
+      : `<p class="field-hint setting-hint">When this is off, the app goes by how much you finished in the last 4 weeks. Right now that’s ${lowerFirst(plannedText(usual)).replace(' planned', '')} for the whole week, not each day.${need ? ` ${needText(needs, aboutMinutes(need))}` : ''}</p>${othersHtml(needs.others)}${dayRows(null)}`);
   if (slot._html !== html) { slot._html = html; slot.innerHTML = html; }
   { const daily = document.getElementById('countDaily'); if (daily) daily.checked = countsDaily(appData); }
   slot.querySelectorAll('[name=firstWeekday]').forEach(r => { r.checked = Number(r.value) === first; });
