@@ -1,4 +1,4 @@
-/* Logic checks for S170: on This Week, what is done sits under a closed Completed line at the bottom of its day; S182: whatever was done that day, planned for it or not.
+/* Logic checks for S170: on This Week, what is done sits under a closed Completed line at the bottom of its day; S183: whatever was done that day, planned for it or not.
    Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/donefold_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -45,7 +45,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     await p.click('#undo'); await wait(); ok((await head(0).innerText()).includes('3'), `${T}: Undo puts it under Completed again`);
     await p.click('#redo'); await wait(); ok((await head(0).innerText()).includes('2'), `${T}: Redo works`);
     await head(0).click(); await wait(); ok((await names(0)).join() === LONG, `${T}: a second tap closes it`);
-    // S182: planned for Wednesday, done today: under today's Completed, not on Wednesday.
+    // S183: planned for Wednesday, done today: under today's Completed, not on Wednesday.
     await act(2, 'Vacuum', 'done'); await head(0).click(); await wait();
     ok((await names(0)).includes('Vacuum') && (await names(2)).length === 0 && (await card(2).innerText()).includes('Nothing planned'), `${T}: a task done early shows on the day it was done only`);
     await act(0, 'Vacuum', 'not-done'); ok((await names(2)).join() === 'Vacuum' && !(await names(0)).includes('Vacuum'), `${T}: Not done puts it back on its own day`);

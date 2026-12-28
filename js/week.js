@@ -74,7 +74,12 @@ function entryMeta(entry, task) {
 // Edit opens the task editor from any open task card (her ask 2026-12-19, S23).
 // Not this week uses Meal Rotation's Skip meal icon (her note 2026-12-19, S28).
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task']];
+/* Every opened card has its icons in the same spots (S182, her asks 2026-12-28), two to a row like on the Tasks page (taskRow):
+   Edit task, Start timer / Done (Today: Done earlier), Not this week / Reschedule. Give the list in any order. */
+const ACTION_ORDER = ['edit-entry', 'timer', 'done', 'earlier', 'not-done', 'skip', 'move'];
 function actionButtons(list, onlyEdit = false) {
+  const at = a => ACTION_ORDER.includes(a[0]) ? ACTION_ORDER.indexOf(a[0]) : ACTION_ORDER.length;
+  list = [...list].sort((a, b) => at(a) - at(b));
   // A done task's menu still opens; everything but Edit task is muted (her note 2026-12-19, S27).
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${(onlyEdit && action !== 'edit-entry') || (action === 'timer' && appData.timer) ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
@@ -102,7 +107,7 @@ function dayCard(day, today, preview = null) {
     return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
   }
   // S170: what is done moves under a closed Completed line at the bottom of its day (next week's preview has nothing done).
-  // S182: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
+  // S183: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
   const isDone = e => day < 7 && e.done, plans = calendarItemsFor(appData, date, today).filter(x => x.date === date);
   const lines = entries.filter(e => !isDone(e)).map(e => day > 6 ? previewLine(e, date) : entryLine(e)).join(''), events = plans.filter(x => !x.done).map(eventLine).join('');
   const done = [...jobsDoneOn(appData, date).map(eventLine), ...doneOnDate(appData, date).map(entryLine)];
@@ -348,7 +353,7 @@ function previewDone(taskId, partId, date) {
     d.week.entries.push(newEntry({ ...ahead, ahead: true, taskId, partId, day: dayIndex(today, firstWeekday(d)), done: true, doneDate: today, doneLogId: logId }));
   });
 }
-// S182: a done mark with no line on the week (Done today on Tasks).
+// S183: a done mark with no line on the week (Done today on Tasks).
 function logNotDone(id) { openEntry = null; commitChange('Not done', d => markUndone(d, id)); }
 function entryNotDone(id) {
   openEntry = null;

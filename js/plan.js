@@ -676,7 +676,7 @@ function comingTurns(data, task, today) {
 }
 // Moves everything the task has on one of those days to another date.
 function moveTurn(data, taskId, turn, date, today) {
-  for (const partId of turn.soon) reschedulePreview(data, taskId, partId, turn.date, date, today);
+  if (turn.soon.length) reschedulePreview(data, taskId, turn.soon, turn.date, date, today);
   for (const id of turn.ids) {
     // One moved earlier onto a day the task falls on anyway stands for that day's turn too, or it would still show there afterwards.
     const e = data.week.entries.find(x => x.id === id); if (e.moveTo === turn.date && e.forDate < today) e.forDate = turn.date;
@@ -724,11 +724,12 @@ function reschedulePreview(data, taskId, partId, shown, date, today) {
   if (!isRepeating(task)) { setOneTimeDate(data, touch(task), date, today); return; }
   const waits = x => week.entries.find(e => e.taskId === x.taskId && (e.partId || null) === (x.partId || null) && e.moveTo === addDays(shownWeek, x.day));
   const preview = previewNextWeek(data, today), shownWeek = preview.weekStart, day = daysBetween(shownWeek, shown);
-  const line = preview.entries.find(e => e.taskId === taskId && (e.partId || null) === (partId || null) && e.day === day && !e.skipped); if (!line) return;
+  // partId: one step, or a list of the steps that move together. They are all looked up in the same preview, since it is planned anew after a move.
+  const parts = [].concat(partId || null), lines = preview.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped); if (!lines.length) return;
   const saved = new Map();
-  for (const e of [line, ...linkedEntries(preview, line.id).filter(x => !x.skipped)]) {
+  for (const e of new Set([...lines, ...lines.flatMap(l => linkedEntries(preview, l.id)).filter(x => !x.skipped)])) {
     const on = addDays(shownWeek, e.day), own = waits(e) || newEntry({ taskId: e.taskId, partId: e.partId, day: e.day, forDate: on, skipped: true, moveTo: on, movedOn: today, picked: true });
-    if (e !== line) own.linkedTo = saved.get(e.linkedTo);
+    if (!lines.includes(e)) own.linkedTo = saved.get(e.linkedTo);
     if (!week.entries.includes(own)) week.entries.push(own);
     saved.set(e.id, own.id);
   }
@@ -1231,7 +1232,7 @@ function entryName(data, entry) {
 }
 // The day's visible entries, in the order they were planned.
 function dayEntries(data, day) { return (data.week?.entries || []).filter(e => e.day === day && !e.skipped && entryTask(data, e)); }
-/* S182: everything done on a date, planned for it or not, each once: this week's lines ticked that day, whatever day they
+/* S183: everything done on a date, planned for it or not, each once: this week's lines ticked that day, whatever day they
    were planned for, then done marks with no line on the week (Done today on Tasks). Daily tasks have their own card. A mark
    with no line comes as a line that isn't saved, with logId. A task done as a whole covers its steps. */
 function doneOnDate(data, date) {
@@ -1245,7 +1246,7 @@ function doneOnDate(data, date) {
 function jobsDoneOn(data, date) {
   return (data.events || []).filter(isRange).flatMap(event => prepAround(data, event, date).filter(x => x.done && x.doneOn === date).map(x => ({ ...x, event })));
 }
-/* S171, S182: how a past day went: all that was done that day, of that and what was planned for it but left undone, with the
+/* S171, S183: how a past day went: all that was done that day, of that and what was planned for it but left undone, with the
    minutes of the done ones. An undone task moves on to today, so a day also counts those that left it (entry.missed; forDate
    for ones carried before v266). A task done before its day counts only on the day it was done. */
 function dayResult(data, day) {

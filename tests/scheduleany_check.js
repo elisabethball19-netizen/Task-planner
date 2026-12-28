@@ -65,6 +65,7 @@ const LONG = 'Call the piano tuner about the old upright in the homeschool room 
       { const t = T('Groceries', { kind: 'pinned', days: [2, 3], lastDone: null }), d = mk([t]); out.sSet0 = days(d, t); moveTurn(d, t.id, comingTurns(d, t, W)[1], '2026-12-19', W); out.sSet = `${days(d, t)}|${JSON.stringify(d.tasks[0].days)}|${guard(() => seen(d, t, W, '2026-12-27'))}`; }
       { const t = T('NextSet', { kind: 'pinned', days: [0], lastDone: '2026-12-14' }), d = mk([t]); out.sPrev0 = days(d, t); moveTurn(d, t.id, comingTurns(d, t, W)[0], '2026-12-18', W); out.sPrev = `${days(d, t)}|${guard(() => seen(d, t, W, '2026-12-31'))}`; }
       { const t = T('Rooms', { every: 1, unit: 'month', parts: [{ name: 'a', lastDone: W }, { name: 'b', lastDone: W }] }), d = mk([t]); sched(d, t, '2026-12-24'); out.sSteps = `${waits(d, t)}|`; moveTurn(d, t.id, comingTurns(d, t, W)[0], '2026-12-17', W); out.sSteps += open(d, t); }
+      { const t = T('Soon', { every: 3, unit: 'day', parts: ['a', 'b', 'c'].map(name => ({ name, lastDone: W })) }), d = mk([t], '2026-12-19'), n = comingTurns(d, t, '2026-12-19').find(x => x.soon.length > 1); if (n) moveTurn(d, t.id, n, '2027-01-06', '2026-12-19'); out.sSoon = n ? `${n.soon.length}|${d.week.entries.filter(e => e.moveTo === '2027-01-06').length}` : 'none'; }
       { const a = T('Wash', { lastDone: W }), b = T('Fold', { lastDone: W, link: { taskId: a.id, roughly: false, days: 1, before: false } }), d = mk([a, b]); sched(d, a, '2026-12-18'); out.sLink = `${open(d, a)}|${open(d, b)}`; moveTurn(d, a.id, comingTurns(d, a, W)[0], '2026-12-29', W); out.sLink += `|${waits(d, a)}|${waits(d, b)}`; }
       { const t = T('Missed', { lastDone: '2026-12-01' }), d = mk([t], '2026-12-14'); d.week.entries[0].day = 0; ensureWeek(d, W); const k = d.week.entries.length; scheduleTurn(d, t.id, '2026-12-18', W); out.sMissed = `${k}|${d.week.entries.length}|${open(d, t)}`; }
       return out;
@@ -88,6 +89,7 @@ const LONG = 'Call the piano tuner about the old upright in the homeschool room 
     eq('sSet0', '12-16,12-17', 'S179: Set days: both coming days are offered'); eq('sSet', '12-16,12-19|[2,3]|12-16,12-19,12-23,12-24', 'S179: only the chosen one moves, its set days stay');
     eq('sPrev0', '12-21', "S179: next week's turn is offered"); eq('sPrev', '12-18|12-18,12-28', "S179: next week's turn moves to this week, once");
     eq('sSteps', '2026-12-24,2026-12-24|2026-12-17,2026-12-17', 'S179: all steps on a day go together');
+    ok(/^(2\|2|3\|3)$/.test(r.sSoon), `S179: steps coming up only in next week's preview all move together (${r.sSoon})`);
     eq('sLink', '2026-12-18|2026-12-19|2026-12-29|2026-12-30', 'S179: a strictly linked task goes along, then moves along');
     eq('sMissed', '1|1|2026-12-18', 'S179: a missed one moves instead of doubling');
     await p.close();
