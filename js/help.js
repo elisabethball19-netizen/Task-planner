@@ -89,7 +89,7 @@ const HELP_PAGES = [
     ['Start a list', 'On This Week, tap Plan ahead {week} and add your trip. Under Create packing list, pick the trip type, the weather and who’s going. The app fills in the list.'],
     ['The Pack button', 'Pack shows in the bottom bar from 2 months before a trip until 3 days after it. You can change when it shows in Settings {settings}, under Display. Tap the suitcase at the top to hide it, and again to bring it back.', null, 'suitcase'],
     ['Other trips', 'Tap the trip’s name to switch to another trip, add one, or open a past one to read its list or write notes.', null, 'chevronDown'],
-    ['The tabs', 'Pack is your list to tick off. Trip prep has the jobs to do before you leave. Notes is for what to remember on your next trip of this type.'],
+    ['The tabs', 'Pack is your list to tick off. Trip prep has the jobs to do before you leave and after you get back. Notes is for what to remember on your next trip of this type.'],
     ['On Pack', 'Tap an item when it’s packed. If you need several, each tap counts one. Hold the box to pack them all, or hold the name to edit the item.', [
       ['print', 'Print', 'Print the list, or save it as a PDF. Print one list for everyone, a page for each person, or just one bag.'],
       ['filter', 'Whose bag', 'See one person’s bag at a time.']]],
@@ -99,7 +99,7 @@ const HELP_PAGES = [
     ['Change a section', 'Hold a section’s name to rename or delete it.'],
     ['Hide what’s packed', 'Once you’ve packed something, an eye shows next to Master list. Tap it to hide what’s packed, and tap it again to bring it back. On Trip prep, it hides the jobs that are done.', null, 'show'],
     ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you add items to a trip, a bar offers to add them to its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. Taking an item off a trip never changes the type. To do that, use the links at the bottom of Master list.'],
-    ['On Trip prep', 'Check off a job any time, even weeks early. Until you do, it shows on Today when it’s time. Tap Master list there to choose which jobs this trip needs.'],
+    ['On Trip prep', 'Check off a job any time, even weeks early. Until you do, it shows on Today when it’s time. Jobs under After returning, like Unpack, show from the day you’re back. Tap Master list there to choose which jobs this trip needs.'],
     ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. More options has the trip types, who it’s for, how many, and the weather or months to take it. On Trip prep, the + adds a job.', null, 'plus']
   ] },
   { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [

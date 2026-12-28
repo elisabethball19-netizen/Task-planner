@@ -10,6 +10,8 @@
      done (trips and company: { 'prep:<prep id>' (first time) or
      'prep:<prep id>@<start>' (later times): day ticked }),
      extraPrep (trips: [{ id, name, minutes, daysBefore }] added for this trip only, e.g. Arrange cover),
+     A job for after a trip (S154) has daysAfter: 0 = the last day of the trip, n = days after it (daysBefore is 0 then);
+     read its day through prepDays, prepDate and prepWhenText.
      prepOver (trips, v91: { <master prep id>: { name, minutes, daysBefore } changed for this trip, or { hidden: true } }), changedAt }
    Prep lists (data.prepLists, one record per kind, her answers 2026-12-18 23:12-23:15):
    { id, kind ('trip' | 'company'), prep: [{ id, name, minutes, daysBefore }] (the same every time, editable),
@@ -23,18 +25,34 @@ const BUSY_CHOICES = [[60, '1 hour'], [120, '2 hours'], [240, '4 hours'], ['day'
 const REPEAT_CHOICES = [['none', 'Doesn’t repeat'], ['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']];
 const REMINDER_WAIT_DAYS = 7;   // how far back something missed is still brought to today when there is no earlier week plan
 const PREP_LOOKAHEAD = 91;   // prep tasks are at most 90 days before
+const AFTER_MAX = 30;   // after returning: at most this many days after the trip (S154)
 const COMPANY_LOAD = 120;   // a company day counts as this many minutes already taken (lighter, not empty)
 const RANGE_KINDS = ['trip', 'company'];
+// The After returning jobs everyone starts with (S154, her three examples).
+function afterJobs() {
+  return [{ id: 'trip-water-heater', name: 'Turn on the water heater', minutes: 5, daysBefore: 0, daysAfter: 0 }, { id: 'trip-plants', name: 'Water the plants', minutes: 10, daysBefore: 0, daysAfter: 0 },
+    { id: 'trip-unpack', name: 'Unpack', minutes: 30, daysBefore: 0, daysAfter: 0 }];
+}
+// A trip list saved before S154 gets them once; settings.afterJobs remembers it, so ones she deletes stay gone. Used by normalizeData.
+function addAfterJobs(data) {
+  if (data.settings.afterJobs) return;
+  data.settings = { ...data.settings, afterJobs: true };
+  data.prepLists = data.prepLists.map(l => l?.kind === 'trip' && Array.isArray(l.prep) ? { ...l, prep: [...l.prep, ...afterJobs().filter(j => !l.prep.some(p => p.id === j.id))] } : l);
+}
 // Starter prep lists (fixed ids so ticks stay put); she edits them freely.
 const STARTER_PREP = {
   trip: [{ id: 'trip-car', name: 'Get the car tuned up', minutes: 60, daysBefore: 14 }, { id: 'trip-mail', name: 'Ask someone to take in the mail', minutes: 10, daysBefore: 7 },
-    { id: 'trip-laundry', name: 'Do the laundry for the trip', minutes: 30, daysBefore: 3 }, { id: 'trip-pack', name: 'Pack', minutes: 60, daysBefore: 1 }],
+    { id: 'trip-laundry', name: 'Do the laundry for the trip', minutes: 30, daysBefore: 3 }, { id: 'trip-pack', name: 'Pack', minutes: 60, daysBefore: 1 }, ...afterJobs()],
   company: [{ id: 'company-meals', name: 'Plan the meals', minutes: 20, daysBefore: 4 }, { id: 'company-groceries', name: 'Shop for the visit', minutes: 45, daysBefore: 2 },
     { id: 'company-guest-room', name: 'Prepare the guest room', minutes: 30, daysBefore: 1 }]
 };
 function prepListFor(data, kind) {
   return (data.prepLists || []).find(l => l.kind === kind) || { id: null, kind, prep: STARTER_PREP[kind].map(x => ({ ...x })), keep: [], changedAt: 0 };
 }
+// When a job is: days before the first day, or below 0 for after returning (-1 = the last day of the trip, -2 = the day after it).
+function isAfterJob(p) { return Number.isInteger(p?.daysAfter); }
+function prepDays(p) { return isAfterJob(p) ? -1 - Math.max(0, p.daysAfter) : Math.max(0, Number(p?.daysBefore) || 0); }
+function prepDate(event, p, start = event.date) { return isAfterJob(p) ? addDays(start, spanDays(event) + Math.max(0, p.daysAfter)) : addDays(start, -prepDays(p)); }
 function isRange(event) { return RANGE_KINDS.includes(event.kind); }
 /* One event's prep tasks: the shared list with this event's own changes laid over it (her ask 2026-12-20 16:50: edit
    prep tasks right in the trip window, for this trip only unless saved to the master list), then its own extra ones. */
@@ -109,10 +127,14 @@ function prepDoneKey(event, prepId, start) { return start === event.date ? `prep
 // The prep tasks of one trip or company visit (start = that occurrence's first day), each with its day.
 function prepItems(data, event, start = event.date) {
   const list = eventPrepList(data, event);
-  return list.map(p => { const key = prepDoneKey(event, p.id, start); return { prep: p, start, date: addDays(start, -Math.max(0, Number(p.daysBefore) || 0)), done: !!event.done?.[key], doneOn: event.done?.[key] || null }; });
+  return list.map(p => { const key = prepDoneKey(event, p.id, start); return { prep: p, start, date: prepDate(event, p, start), done: !!event.done?.[key], doneOn: event.done?.[key] || null }; });
 }
-// Prep tasks of every occurrence that starts within the next 91 days of `date`.
-function prepAround(data, event, date) { return startsBetween(event, date, addDays(date, PREP_LOOKAHEAD)).flatMap(s => prepItems(data, event, s)); }
+// Prep tasks of every occurrence that starts within the next 91 days of `date`, and the After returning ones of those already under way or just over.
+function prepAround(data, event, date) {
+  const out = startsBetween(event, date, addDays(date, PREP_LOOKAHEAD)).flatMap(s => prepItems(data, event, s));
+  if (!eventPrepList(data, event).some(isAfterJob)) return out;
+  return [...startsBetween(event, addDays(date, -spanDays(event) - AFTER_MAX - REMINDER_WAIT_DAYS), addDays(date, -1)).flatMap(s => prepItems(data, event, s).filter(x => isAfterJob(x.prep))), ...out];
+}
 function eventsOn(data, date) { return (data.events || []).filter(e => occursOn(e, date)); }
 function busyMinutes(event) { return event.busy === 'day' ? Infinity : Number(event.busy) || 0; }
 // Minutes a day is already taken: busy events (All day = Infinity), a trip (Infinity), company, and prep tasks due that day.
@@ -181,7 +203,7 @@ function upcomingEvents(data, from, limit = 12) {
     .sort((a, b) => a.date.localeCompare(b.date) || a.event.name.localeCompare(b.event.name)).slice(0, limit);
 }
 /* What a day card shows from the calendar: prep tasks (tick rows) and busy days, trips and company (plain lines).
-   On Today, prep tasks not ticked wait until the start (nothing is counted). */
+   On Today, prep tasks not ticked wait until the start (nothing is counted); After returning ones wait a week. */
 function calendarItemsFor(data, date, today) {
   const out = [];
   for (const e of data.events || []) {
@@ -190,7 +212,7 @@ function calendarItemsFor(data, date, today) {
       for (const x of prepAround(data, e, date)) {
         // Done ahead of its day (ticked on Trip prep, S116, her ask 2026-12-27 1:26 PM): crossed off until that evening, then it never shows up again.
         if (x.done && x.doneOn < x.date && x.doneOn !== today) continue;
-        if (x.date === date || (date === today && x.date < today && today <= x.start && (!x.done || x.doneOn === today)))
+        if (x.date === date || (date === today && x.date < today && today <= (isAfterJob(x.prep) ? addDays(x.date, REMINDER_WAIT_DAYS) : x.start) && (!x.done || x.doneOn === today)))
           out.push({ event: e, date: x.date, start: x.start, prep: x.prep, done: x.done });
       }
     }
@@ -375,11 +397,12 @@ const KIND_TITLE = { busy: 'Edit busy day', trip: 'Edit trip', company: 'Edit co
 const KEEP_TITLE = { trip: 'Can’t wait while you’re away', company: 'Keep doing while company’s here' };
 const KEEP_HINT = { trip: 'When you add a trip, you’ll be asked whether to add a task to arrange cover for these.', company: 'Daily tasks that stay on, and other tasks that never move off those days.' };
 const KEEP_SHORTLIST = 5;
-const PREP_LIST_TITLE = { trip: 'Before each trip', company: 'Before company comes' };
+const PREP_LIST_TITLE = { trip: 'Trip prep', company: 'Before company comes' };
 const sectionHead = (title, add) => `<div class="cal-section-head"><span class="cal-section-title">${escapeHtml(title)}</span>${add ? `<button type="button" class="iconbtn cal-head-add" data-action="${add.action}" title="${escapeHtml(add.label)}" aria-label="${escapeHtml(add.label)}">${icon('plus')}</button>` : ''}</div>`;
 const daysBeforeText = n => n === 0 ? 'same day' : n === 1 ? '1 day before' : `${n} days before`;
+function prepWhenText(p) { return !isAfterJob(p) ? daysBeforeText(prepDays(p)) : p.daysAfter === 0 ? 'the day you’re back' : p.daysAfter === 1 ? '1 day after' : `${p.daysAfter} days after`; }
 // Each detail keeps its words together (no '20 / min' break at the end of a line).
-function prepLineText(p, extra) { return [p.name, ...[daysBeforeText(Number(p.daysBefore) || 0), p.minutes ? `${p.minutes} min` : '', extra ? 'this trip only' : '', p.off ? 'off for new trips' : ''].filter(Boolean).map(x => x.replace(/ /g, '\u00a0'))].join(' · '); }
+function prepLineText(p, extra) { return [p.name, ...[prepWhenText(p), p.minutes ? `${p.minutes} min` : '', extra ? 'this trip only' : '', p.off ? 'off for new trips' : ''].filter(Boolean).map(x => x.replace(/ /g, '\u00a0'))].join(' · '); }
 /* S39 (her note 2026-12-20 2:28 PM): the name on its own line, the scheduling on a smaller grey line under it, like the
    Packing hub's trip rows. A hidden ' · ' keeps the row's text the same as prepLineText for screen readers and checks. */
 function prepLineHtml(p, extra) {
@@ -603,10 +626,43 @@ function offerCover(eventId, after) {
   return true;
 }
 
+/* When a trip job is done (S154): Before you leave or After returning, then how many days (rule 85: the choice first). Shared by
+   the prep task window and Trip prep's bulk edit, where side is '' while the picked jobs differ. Company jobs are always before. */
+const BEFORE_ERROR = 'Days before is a whole number from 0 to 90.', AFTER_ERROR = `Days after is a whole number from 0 to ${AFTER_MAX}.`;
+function prepWhenField(choice, side) {
+  let touched = false;
+  const word = () => side === 'after' ? 'days after' : side ? 'days before' : 'days before or after', label = () => word().replace(/^d/, 'D');
+  const hint = () => side === 'after' ? '0 is the day you get back.' : '0 is the day you leave.';
+  return {
+    side: () => side,
+    html: value => `${choice ? `<div class="field">${sectionHead('When')}<div class="quick-choices kind-choices">${[['before', 'Before you leave'], ['after', 'After returning']].map(([k, t]) => `<button type="button" class="week-nudge" data-prep-side="${k}" aria-pressed="${side === k}">${t}</button>`).join('')}</div>` : ''}
+        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="${side === 'after' ? AFTER_MAX : 90}" aria-label="${label()}" placeholder="–" value="${value ?? ''}"><span class="field-word" data-prep-word>${word()}</span></div>${choice ? `<p class="field-hint" data-prep-day-hint${side ? '' : ' hidden'}>${hint()}</p></div>` : ''}`,
+    wire: body => {
+      const box = body.querySelector('[data-prep=days]');
+      box.addEventListener('input', () => { touched = true; });
+      body.addEventListener('click', e => {
+        const b = e.target.closest('[data-prep-side]'); if (!b || b.dataset.prepSide === side) return;
+        side = b.dataset.prepSide;
+        body.querySelectorAll('[data-prep-side]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.prepSide === side)));
+        if (!touched && box.value !== '') box.value = side === 'after' ? '0' : '1';   // a number she typed stays
+        box.max = side === 'after' ? AFTER_MAX : 90; box.setAttribute('aria-label', label()); body.querySelector('[data-prep-word]').textContent = word();
+        const h = body.querySelector('[data-prep-day-hint]'); h.hidden = false; h.textContent = hint();
+      });
+    },
+    // The fields one job (item) gets for the number in the box ('' = it keeps its own, or moves to the usual day of its new side).
+    read: (raw, item) => {
+      const after = side ? side === 'after' : isAfterJob(item), n = raw === '' ? null : Number(raw);
+      if (n !== null && (!Number.isInteger(n) || n < 0 || n > (after ? AFTER_MAX : 90))) throw Error(after ? AFTER_ERROR : BEFORE_ERROR);
+      if (n === null && after === isAfterJob(item)) return {};
+      return after ? { daysBefore: 0, daysAfter: n ?? 0 } : { daysBefore: n ?? 1, daysAfter: null };
+    }
+  };
+}
 /* One prep task of the trip or company list (Meal Rotation's Edit to-do window, S9 2026-12-19): name, days before,
    minutes. Nothing is saved here; the event dialog saves the list with the event. */
 /* masterSwitch (the trip window): an 'Also save to the master list' switch, off; onSave and onDelete get its value. */
-function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, masterSwitch = false, masterBox = null) {   // masterBox: true or false shows the Update master list box that way
+function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, masterSwitch = false, masterBox = null, startAfter = false) {   // startAfter: a new job starts as After returning. masterBox: true or false shows the Update master list box that way
+  const when = prepWhenField(kind === 'trip', isAfterJob(item) || startAfter ? 'after' : 'before');
   const dialog = openFormDialog({
     title: title || (item ? 'Edit prep task' : 'Add prep task'), deleteLabel: 'Delete prep task',
     build: body => {
@@ -615,18 +671,20 @@ function openPrepItemDialog(item, kind, onSave, onDelete = null, title = null, m
       body.innerHTML = `${masterSwitch ? `<div class="field">${sectionHead('Prep task')}` : ''}<input type="text" class="field-input" data-prep="name" aria-label="Prep task" placeholder="${kind === 'trip' ? 'Like Ask a neighbor to water the plants' : 'Like Wash the guest towels'}" value="${escapeHtml(item?.name || '')}">
         ${masterBox == null ? '' : `<label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master"${masterBox ? ' checked' : ''}><span>${item ? 'Update master list' : 'Add to master list'}</span></label>`}
         ${masterSwitch ? '</div>' : ''}
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="days" inputmode="numeric" min="0" max="90" aria-label="Days before" value="${item ? item.daysBefore : 1}"><span class="field-word">days before</span></div>
+        ${when.html(item ? (isAfterJob(item) ? item.daysAfter : item.daysBefore) : startAfter ? 0 : 1)}
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>
 `;
+      when.wire(body);
     },
     onSave: () => {
       const q = k => dialog.panel.querySelector(`[data-prep=${k}]`).value.trim();
-      const name = q('name'), days = Number(q('days')), m = q('minutes'), minutes = m === '' ? null : Number(m);
+      const name = q('name'), m = q('minutes'), minutes = m === '' ? null : Number(m);
       if (!name) throw Error('Give the prep task a name.');
-      if (q('days') === '' || !Number.isInteger(days) || days < 0 || days > 90) throw Error('Days before is a whole number from 0 to 90.');
+      if (q('days') === '') throw Error(when.side() === 'after' ? AFTER_ERROR : BEFORE_ERROR);
+      const day = when.read(q('days'), {});
       if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600)) throw Error('Minutes go from 0 to 600, or leave them empty.');
       const toMaster = !!dialog.panel.querySelector('[data-prep=to-master]')?.checked;
-      return onSave({ name, daysBefore: days, minutes }, toMaster);
+      return onSave({ name, ...day, minutes }, toMaster);
     },
     onDelete: item && onDelete ? () => onDelete(!!dialog.panel.querySelector('[data-prep=to-master]')?.checked) !== false : null
   });
@@ -648,7 +706,7 @@ function openPrepListDialog(kind, after = null) {
   const draw = () => {
     const cands = keepCandidates(appData, l.keep), shown = cands.filter((t, i) => l.keep.has(t.id) || i < KEEP_SHORTLIST);
     const fold = (key, name, count, inner) => masterFold({ key, name, count, open: openSecs.has(key), cls: '', data: `data-prep-sec="${key}"`, tap: `data-prep-fold="${key}"`, body: inner });
-    const jobs = PREP_GROUPS.map(([key, name, test]) => { const mine = l.prep.map((p, i) => ({ p, i, days: Math.max(0, Number(p.daysBefore) || 0) })).filter(test).sort((a, b) => b.days - a.days || a.p.name.localeCompare(b.p.name)); if (!mine.length) return '';
+    const jobs = PREP_GROUPS.map(([key, name, test]) => { const mine = l.prep.map((p, i) => ({ p, i, days: prepDays(p) })).filter(test).sort((a, b) => b.days - a.days || a.p.name.localeCompare(b.p.name)); if (!mine.length) return '';
       return fold(key, key === 'day' && kind === 'company' ? 'The day they arrive' : name, mine.length === 1 ? '1 task' : `${mine.length} tasks`, `<div class="prep-lines pack-fold-items">${mine.map(({ p, i }) => `<button type="button" class="prep-line prep-line-two" data-prep-index="${i}">${prepLineHtml(p)}</button>`).join('')}</div>`); }).join('');
     body.innerHTML = `${jobs || '<p class="cal-none">No prep tasks yet. Tap + to add one.</p>'}
       ${fold('keep', KEEP_TITLE[kind], `${cands.filter(t => l.keep.has(t.id)).length} of ${cands.length} on`, `<div class="pack-fold-items"><p class="field-hint" data-keep-tip>${KEEP_HINT[kind]}</p>
@@ -656,7 +714,7 @@ function openPrepListDialog(kind, after = null) {
       ${cands.length > shown.length ? `<button type="button" class="text-link" data-action="all-keep">See all tasks (${cands.length})</button>` : ''}</div>`)}`;
     const tip = body.querySelector('[data-keep-tip]'); if (tip) dismissibleTip(body.closest('.form-dialog-panel'), tip, `cal-keep-${kind}`); else body.closest('.form-dialog-panel').querySelector('.tip-restore')?.remove();
   };
-  const openFor = p => { const x = { days: Math.max(0, Number(p.daysBefore) || 0) }; openSecs.add(PREP_GROUPS.find(g => g[2](x))[0]); };   // an added or moved task shows
+  const openFor = p => { const x = { days: prepDays(p) }; openSecs.add(PREP_GROUPS.find(g => g[2](x))[0]); };   // an added or moved task shows
   return openFormDialog({
     title: PREP_LIST_TITLE[kind],
     build: b => {

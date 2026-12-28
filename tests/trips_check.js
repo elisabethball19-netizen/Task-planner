@@ -362,7 +362,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(await p.evaluate(id => !prepListFor(appData, 'trip').prep.some(x => x.id === id), cam) && await p.locator('.trip-prep', { hasText: 'Charge the camera' }).count() === 0, `${tag}: Delete takes it out of the master list`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
     // Open the group with the most jobs, so its all on / off switch shows
-    await p.evaluate(() => { const ev = appData.events.find(e => e.id === 'tA'), all = eventPrepAll(appData, ev).map(x => ({ days: Math.max(0, Number(x.prep.daysBefore) || 0) }));
+    await p.evaluate(() => { const ev = appData.events.find(e => e.id === 'tA'), all = eventPrepAll(appData, ev).map(x => ({ days: prepDays(x.prep) }));
       const best = PREP_GROUPS.map(g => [g[0], all.filter(g[2]).length]).sort((a, b) => b[1] - a[1])[0][0]; tripScreen.setOpen = new Set([best]); renderView(); });
     await p.waitForTimeout(100);
     { const card = p.locator('#tripPop .org-card.open'), n = await card.locator('[data-trip-prep-on]').count(); ok(n > 1, `${tag}: a group with ${n} jobs`); {
