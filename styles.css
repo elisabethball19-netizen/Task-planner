@@ -986,8 +986,11 @@ body.trip-selecting .quick-add-fab{display:none}
 /* 'Spread these out' sits by the Planned tasks heading; the How often suggestion uses the running-low question's look. */
 .days-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
 .days-group-head .days-group-label{padding-top:0}
-.spread-list .choice-option>span:not(.spread-day){flex:1;min-width:0}
-.spread-day{flex:none;width:calc(40px * var(--text-factor,1));text-align:right;font-size:calc(14px * var(--text-factor,1));line-height:22px;color:var(--nav-current)}   /* its own spot, so names never re-wrap when picked */
+.spread-list .choice-option>span:not(.spread-spot){flex:1;min-width:0}
+.spread-spot{flex:none;width:calc(58px * var(--text-factor,1))}   /* its own spot, so names never re-wrap when picked */
+.spread-day{position:relative;display:block;width:100%;height:32px;margin:-5px 0;padding:0 2px;border:1px solid #3f7a5c;border-radius:8px;background:#fff;color:var(--nav-current);font:inherit;font-size:calc(14px * var(--text-factor,1));white-space:nowrap;cursor:pointer}   /* a tap chooses another day (S169) */
+.spread-day[hidden]{display:none}
+.spread-day::after{content:'';position:absolute;inset:-6px -8px}
 .rhythm-ask{padding:10px 12px 12px}
 /* Who does it: a small green name after the task (UI rule 20). */
 .who-note{font-size:calc(12px * var(--text-factor,1));color:var(--nav-current);white-space:nowrap}

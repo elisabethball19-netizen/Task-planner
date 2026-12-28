@@ -815,7 +815,8 @@ function openToday(data, today) {
 // The lines she can pick from: a task that goes along with another one on today isn't a line of its own.
 function spreadChoices(data, today) { const open = openToday(data, today); return open.filter(e => !(e.linkedTo && open.some(x => x.id === e.linkedTo))); }
 // Where the picked lines (ids) would go: [{ id, date }], date null = none of the next three days suits it, so it stays.
-function spreadPlan(data, today, ids) {
+// chosen: { id: date } for days she set herself (S169); any later date is fine, and the others are placed around them.
+function spreadPlan(data, today, ids, chosen = {}) {
   const week = data.week, picks = spreadChoices(data, today).filter(e => ids.includes(e.id)); if (!picks.length) return [];
   const todayIdx = daysBetween(week.weekStart, today), own = e => !taskHelper(data, entryTask(data, e));
   const preview = todayIdx + SPREAD_AHEAD > 6 ? previewNextWeek(data, today) : null, days = [];
@@ -826,7 +827,9 @@ function spreadPlan(data, today, ids) {
     days.push({ day, date, w, there, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date, false) + dailyLoad(data, date) + there.filter(own).reduce((n, e) => n + entryMinutes(data, e), 0) });
   }
   const rules = apartRules(data);
+  for (const e of picks) { const d = days.find(x => x.date === chosen[e.id]); if (d) { d.load += own(e) ? entryMinutes(data, e) : 0; d.there.push(e); d.has.add(`${e.taskId}:${e.partId || ''}`); } }
   return picks.map(e => ({ e, m: own(e) ? entryMinutes(data, e) : 0 })).sort((a, b) => b.m - a.m).map(({ e, m }) => {
+    if (chosen[e.id]) return { id: e.id, date: chosen[e.id] };
     const key = `${e.taskId}:${e.partId || ''}`;
     // A 'Must get done' task stays in this week, on its picked days.
     const task = entryTask(data, e), may = d => !d.has.has(key) && !d.there.some(x => apartClash(rules, x, e)) && !keptOff(data, task, d.date) && (!mustDo(task) || (d.day <= 6 && allowedOn(task, weekdayOf(d.date))));
@@ -843,8 +846,8 @@ function canSpread(data, today) {
   return spreadChoices(data, today).some(e => spreadPlan(data, today, [e.id])[0].date);
 }
 // Inside a commitChange draft. Returns how many left today.
-function spreadToday(data, today, ids) {
-  const plan = spreadPlan(data, today, ids).filter(x => x.date);
+function spreadToday(data, today, ids, chosen = {}) {
+  const plan = spreadPlan(data, today, ids, chosen).filter(x => x.date);
   for (const { id, date } of plan) if (data.week.entries.some(e => e.id === id)) rescheduleEntry(data, id, date, today);
   if (plan.length) data.week.spreadOn = today;
   return plan.length;

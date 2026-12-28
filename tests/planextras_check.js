@@ -66,6 +66,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       out.pick = [spreadToday(d9, '2026-12-16', [n9('Missed 1').id, n9('Today own').id]), n9('Missed 1').day > 2, n9('Today own').day > 2, n9('Missed 1').day !== n9('Today own').day, rest() === before9, !canSpread(d9, '2026-12-16'), spreadToday(d9, '2026-12-16', []) === 0].join();
       ensureWeek(d9, '2026-12-17'); out.next = canSpread(d9, '2026-12-17');
       const mv = [n9('Missed 1').day, n9('Today own').day]; d9.week = replanWeek(d9, d9.week, '2026-12-17'); out.replan = mv.join() === [n9('Missed 1').day, n9('Today own').day].join();
+      // A day she sets herself holds, the others are placed around it; any later date works (S169).
+      const d13 = pile(4, '2026-12-16'), i13 = spreadChoices(d13, '2026-12-16').map(e => e.id), c13 = { [i13[0]]: '2026-12-17', [i13[1]]: '2027-01-06' }, p13 = Object.fromEntries(spreadPlan(d13, '2026-12-16', i13, c13).map(x => [x.id, x.date]));
+      out.chosen = [p13[i13[0]] === '2026-12-17', p13[i13[1]] === '2027-01-06', p13[i13[2]] > '2026-12-17', p13[i13[3]] > '2026-12-17', p13[i13[2]] !== p13[i13[3]], spreadToday(d13, '2026-12-16', i13, c13) === 4, d13.week.entries.find(e => e.id === i13[0]).day === 3, d13.week.entries.find(e => e.id === i13[1]).moveTo === '2027-01-06'].join();
       // Nowhere to go: a trip over all three days the tasks stay off.
       const d10 = pile(4, '2026-12-16', [], { events: [{ ...trip, endDate: '2026-12-20' }] }); d10.tasks.forEach(t => { t.noTrips = true; }); const j10 = JSON.stringify(d10); out.none = !canSpread(d10, '2026-12-16') && spreadMissed(d10, '2026-12-16') === 0 && JSON.stringify(d10) === j10;
       // Set day task moved from its own day to a later one still comes back on its next day.
@@ -82,6 +85,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(r.over === 1, 'a full week of hers still plans theirs'); ok(r.pocket, 'I have a few minutes never offers theirs'); ok(r.budget === 120 && r.logWho === 'sam', `their finished minutes don't teach the app her time (${r.budget})`);
     ok(r.meIsHer, "her own card, a deleted person and nobody all count as her");
     ok(r.pick === '2,true,true,true,true,true,true' && r.next && r.replan, `only the picked tasks move and stay moved, the rest stays on today (${r.pick}, ${r.next}, ${r.replan})`);
+    ok(!r.chosen.includes('false'), `a day she sets holds and the rest go around it (${r.chosen})`);
     ok(r.none && r.turn && r.once, `nowhere to go changes nothing, a moved set-day task keeps its next turn, one-time tasks land (${r.none}, ${r.turn}, ${r.once})`);
     ok(r.can && r.moved === 5 && /^23+4+5+$/.test(r.days) && r.own === 2 && !r.again, `Spread moves the picked tasks over the next three days, once (${r.days}, ${r.moved} moved)`);
     ok(!r.two && !r.oneMissed, 'not offered for a short list or one missed task'); ok(r.trip === '5' && !r.off, `never onto a trip day the tasks stay off or a day off (${r.trip})`);
@@ -168,9 +172,19 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.screenshot({ path: `${shots}/${T}-spread-window-360.png` });
     await box('[data-dialog-act=save]').click(); ok((await box('.form-dialog-error').textContent()).includes('Pick the tasks') && await entries() === was, `${T}: the check with nothing picked asks for a pick`);
     const h = await row(0).evaluate(x => x.offsetHeight); await row(0).click(); await row(1).click(); await row(2).click(); await row(2).click();
-    ok(await row(0).evaluate(x => x.offsetHeight) === h && /^(Thu|Fri|Sat)$/.test(await row(0).locator('.spread-day').textContent()) && await row(2).locator('.spread-day').textContent() === '' && await box('.choice-option.selected').count() === 2, `${T}: a picked row shows its day and keeps its height`);
+    ok(await row(0).evaluate(x => x.offsetHeight) === h && /^(Thu|Fri|Sat)$/.test(await row(0).locator('.spread-day').textContent()) && await row(2).locator('.spread-day').isHidden() && await box('.choice-option.selected').count() === 2, `${T}: a picked row shows its day and keeps its height`);
     await p.screenshot({ path: `${shots}/${T}-spread-picked-360.png` });
     const says = await box('.choice-option.selected').evaluateAll(l => l.map(x => [x.querySelector('input').value, x.querySelector('.spread-day').textContent]));
+    // Tap the day to choose another one (S169)
+    const day = n => row(n).locator('.spread-day'), other = await day(1).textContent(), pick = async t => { await box('.choice-option').filter({ hasText: t }).click(); await p.waitForTimeout(80); };
+    await day(0).click(); await p.waitForTimeout(80); ok((await box('.form-dialog-title').textContent()) === 'Move to' && await box('input:checked').count() === 1, `${T}: tapping the day opens the day list with its day marked`);
+    await p.screenshot({ path: `${shots}/${T}-spread-day-360.png` }); await p.goBack(); await p.waitForTimeout(80); ok(await row(0).locator('.pick-check').isChecked() && await day(0).textContent() === says[0][1], `${T}: Back there keeps the task picked and its day`);
+    await day(0).click(); await pick('Monday'); ok(await day(0).textContent() === 'Mon' && await day(1).textContent() === other && await row(0).locator('.pick-check').isChecked(), `${T}: another day shows on the row, the other row stays`);
+    await day(0).click(); await box('[data-pick-date]').click(); await p.waitForTimeout(80); await box('[data-date="2026-12-29"]').click(); await box('[data-dialog-act=save]').click(); await p.waitForTimeout(120); ok(await day(0).textContent() === 'Dec 29', `${T}: a date further off can be picked (${await day(0).textContent()})`);
+    await p.screenshot({ path: `${shots}/${T}-spread-chosen-360.png` });
+    await day(1).click(); await pick('Today'); ok(!await row(1).locator('.pick-check').isChecked() && await day(1).isHidden(), `${T}: choosing Today unpicks it`);
+    await box('[data-dialog-act=save]').click(); await p.waitForTimeout(120); ok((await p.locator('.undo-toast').textContent()).includes('Dec 29') && await p.evaluate(id => appData.week.entries.find(e => e.id === id).moveTo, says[0][0]) === '2026-12-29' && await p.evaluate(() => dayEntries(appData, 2).length) === 4, `${T}: it moves to that date, the rest stay`);
+    await p.locator('.undo-toast .toast-undo').click(); await p.waitForTimeout(80); ok(await entries() === was, `${T}: Undo puts it back`); await p.click('.spread-btn'); await row(0).click();
     await p.goBack(); await p.waitForTimeout(80); ok(await entries() === was && await p.locator('.form-dialog').count() === 0, `${T}: Back changes nothing`);
     await p.click('.spread-btn'); await row(0).click(); await box('[data-dialog-act=cancel]').click(); await p.waitForTimeout(80); ok(await entries() === was, `${T}: X changes nothing`);
     await p.click('.spread-btn'); await row(0).click(); await row(1).click(); await box('[data-dialog-act=save]').click(); await p.waitForTimeout(120);
