@@ -314,7 +314,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('.form-dialog input[type=date]', '2026-12-14'); await save();
     ok(await p.evaluate(v => appData.tasks.find(t => t.id === v).lastDone, vac) === '2026-12-14', `${T}: plain last done saved`);
     const floorsRows = () => p.locator(`${floors} .task-row`).evaluateAll(rows => rows.map(r => r.dataset.taskId));
-    ok((await floorsRows()).at(-1) === vac, `${T}: a task given a date moves to the bottom of Active`);
+    ok((await floorsRows()).at(-1) !== vac, `${T}: a task given a date stays in its place (S185)`); await p.evaluate(() => { const y = scrollY; showView('today', { push: false }); showView('tasks', { push: false }); scrollTo(0, y); });
+    ok((await floorsRows()).at(-1) === vac, `${T}: a task given a date is at the bottom when the page is opened again`);
 
     // Pause, Resume, sections
     await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`); await p.click(`.task-row[data-task-id="${vac}"] [data-action=pause]`);
@@ -341,7 +342,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Delete task on the opened card itself (S174): last in the row, gone at once, the Undo arrow brings it back as it was
     if (!await p.locator(`.task-row[data-task-id="${vac}"].open`).count()) await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`);
     const vacWas = await p.evaluate(v => JSON.stringify(findTask(v)), vac);
-    ok(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).last().textContent() === 'Delete task', `${T}: the opened card ends with Delete task`);
+    ok(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).nth(3).textContent() === 'Delete task' && /^(Res|S)chedule$/.test(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).last().textContent()), `${T}: Delete task is fourth, as on daily tasks, and Schedule comes last (S181)`);
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=delete-task]`);
     ok((await count()).t === before.t - 1 && await p.locator('.form-dialog').count() === 0 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: Delete task on the card deletes it at once with an Undo toast`);
     await p.click('#undo'); ok(await p.evaluate(v => JSON.stringify(findTask(v)), vac) === vacWas, `${T}: Undo brings it back unchanged`);
