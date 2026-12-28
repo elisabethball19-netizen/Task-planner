@@ -14,9 +14,9 @@ const HELP_PAGES = [
   { id: 'today', label: 'Today', intro: 'This page shows what to do today.', items: [
     ['Tick off a task', 'Tap a task when it’s done. Tap it again if it isn’t.'],
     ['More for a task', 'Tap the down arrow {chevronDown} beside a planned task to see these options:', [
-      HELP_TASK_ROWS.timer,
+      HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer,
       ['doneEarlier', 'Done earlier', 'Say which day you did it.'],
-      HELP_TASK_ROWS.move, HELP_TASK_ROWS.skip, HELP_TASK_ROWS.edit]],
+      HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move]],
     ['While the timer runs', 'A bar at the bottom shows the time and these buttons:', [
       ['pause', 'Pause', 'Stop the clock for a bit.'],
       ['check', 'Done', 'Mark the task done. The app learns how long it takes you.'],
@@ -49,7 +49,7 @@ const HELP_PAGES = [
     ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
     ['Tap a task', 'Tap a task to see these options:', [
-      ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.timer, HELP_TASK_ROWS.move, HELP_TASK_ROWS.skip, HELP_TASK_ROWS.edit]],
+      HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer, ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move]],
     ['Completed', 'What you finish moves under Completed at the bottom of its day. Tap Completed to see it. To take a task back, tap it there, then Not done. A day that has gone by shows how many tasks you completed and how long they take.'],
     ['How much gets planned', 'The app starts with about 2 hours for the whole week. Then it goes by how much you finished in the last 4 weeks. To choose the time yourself for each day, open Settings, then This Week. The app only plans tasks that are due, so a day can have time left.'],
     ['Hold to edit', 'On any page, hold an item, then let go, to edit it. To change how long you hold, open Settings, then Display.'],
