@@ -67,7 +67,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       return out;
     });
     ok(!bad.length, `Reschedule from Next week: 7 kinds of task to 4 dates, through re-plans and new weeks, links, steps, calendar${bad.map(x => '\n   ' + x).join('')}`);
-    // S174: Not next week, and the timer from Next week, for every kind of task.
+    // S175: Not next week, and the timer from Next week, for every kind of task.
     const left = await p.evaluate(() => { const T0 = '2026-12-16', M = '2026-12-21', out = [], lines = w => w.entries.filter(e => !e.skipped && !e.done).map(e => `${e.taskId}@${e.day}`).sort();
       const kinds = { pinned: { kind: 'pinned', days: [2], pinnedDay: 2 }, two: { kind: 'pinned', days: [0, 3], pinnedDay: 0 }, weekly: {}, every2: { every: 2, unit: 'day' }, every3: { every: 3, unit: 'day' }, every5: { every: 5, unit: 'day' }, must: { mustDo: true }, monthly: { unit: 'month', lastDone: '2026-12-01' }, dated: { kind: 'interval', every: 2, startDate: '2026-12-23' }, dated3: { kind: 'interval', every: 3, unit: 'day', startDate: '2026-12-22' }, once: { repeats: false, dueDate: '2026-12-23', lastDone: null } };
       const fresh = (k, own) => { const d = { ...emptyData(), settings: { setupDone: true, ...(own ? { dayTimes: { on: true, minutes: [60, 60, 60, 60, 60, 60, 60], daily: false } } : {}) } }; d.tasks = [makeTask({ id: 'x', name: 'x', minutes: 10, kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-10', ...k }), makeTask({ id: 'y', name: 'after', minutes: 5, every: 1, unit: 'week', link: { taskId: 'x', roughly: false, days: 0, before: false } }), ...['p', 'q'].map((id, i) => makeTask({ id, name: id, minutes: 20 + i, every: 1, unit: 'week', lastDone: '2026-12-09' }))]; ensureWeek(d, T0); return d; };
@@ -152,12 +152,12 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await p.locator('.form-dialog').count() === 1 && await p.locator('.form-dialog input').first().inputValue() === 'Take the recycling and the garden bins out to the curb', `${T}: Edit task opens it`);
     await p.goBack(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 0 && await title() === 'Next Week’s Tasks', `${T}: Back closes it and stays on Next week`);
-    // S174: Done, Start timer and Not next week, by their buttons.
+    // S175: Done, Start timer and Not next week, by their buttons.
     const raw = await saved(), act = async a => { await card(2).locator(`[data-action=${a}]`).click(); await p.waitForTimeout(60); }, on = () => card(2).textContent(), said = () => p.evaluate(() => [...document.querySelectorAll('[class*=toast]')].map(x => x.textContent).join('|'));
     const openIt = async () => { if (!await card(2).locator('.plan-task.open').count()) await card(2).locator('.plan-task-name', { hasText: 'recycling' }).click(); };
     await openIt(); await act('done');
     ok(!(await on()).includes('recycling') && /curb: done/.test(await said()) && await title() === 'Next Week’s Tasks' && await p.evaluate(() => findTask('bins').lastDone === '2026-12-16' && appData.doneLog.some(l => l.taskId === 'bins' && l.forDate === '2026-12-23')), `${T}: Done takes it off Wednesday the 23rd, done today, and says so`);
-    await p.screenshot({ path: `${shots}/${T}-s174-done.png` });
+    await p.screenshot({ path: `${shots}/${T}-s175-done.png` });
     await p.locator('[class*=toast] button', { hasText: 'Undo' }).click(); await p.waitForTimeout(80);
     ok((await on()).includes('recycling') && await p.evaluate(() => findTask('bins').lastDone) === null, `${T}: Undo in the message puts it back`);
     await openIt(); await act('skip');
