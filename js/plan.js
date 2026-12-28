@@ -7,7 +7,7 @@
      budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'), spreadOn (the day Spread these out was last used),
      entries: [{ id, taskId, partId (null for a whole task), day (0-6 counted from weekStart, not a weekday), done, doneDate, doneLogId,
                  prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups),
-                 moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), drop (left out of next week, S177: it lands there as Not this week on that date), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
+                 moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), drop (left out of next week, S180: it lands there as Not this week on that date), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  ahead (ticked from next week's preview), away (left out for a trip), forDate (the date of the turn it stands for, once it was moved or carried off it),
                  missed (dates that went by with it on their card and not done, S171), changedAt }],
@@ -151,7 +151,7 @@ function incomingLoad(data, weekStart, startDay) {
   const out = Array(7).fill(0), old = data.week; if (!old || old.weekStart >= weekStart) return out;
   for (const e of old.entries) {
     const task = entryTask(data, e); if (!task || e.done || taskHelper(data, task)) continue;
-    if (e.drop) continue;   // left out of the new week (S177)
+    if (e.drop) continue;   // left out of the new week (S180)
     if (e.moveTo) { const day = daysBetween(weekStart, e.moveTo); if (day <= 6 && !moveSettled(data, e)) out[Math.max(startDay, day)] += entryMinutes(data, e); continue; }
     const last = ((e.partId && task.parts.find(p => p.id === e.partId)) || task).lastDone;
     if (!e.skipped && !mustDo(task) && carriesOver(data, e) && !(last && last >= addDays(old.weekStart, e.day))) out[startDay] += entryMinutes(data, e);
@@ -219,7 +219,7 @@ function aheadLogs(data, weekStart, taskId, partId) {
   const end = addDays(weekStart, 6);
   return data.doneLog.filter(l => l.forDate >= weekStart && l.forDate <= end && l.taskId === taskId && (l.partId || null) === (partId || null) && !(data.week?.entries || []).some(e => e.doneBy === l.id && e.forDate === l.forDate));
 }
-// The days of that week whose turn was done ahead, or left out on Next week (S177).
+// The days of that week whose turn was done ahead, or left out on Next week (S180).
 function turnsAway(data, weekStart, taskId, partId) {
   const end = addDays(weekStart, 6), dropped = (data.week?.entries || []).filter(e => ownDrop(e) && e.moveTo >= weekStart && e.moveTo <= end && e.taskId === taskId && (e.partId || null) === (partId || null)).map(e => e.moveTo);
   return [...new Set([...aheadLogs(data, weekStart, taskId, partId).map(l => l.forDate), ...dropped].map(date => daysBetween(weekStart, date)))].sort((a, b) => a - b);
@@ -706,7 +706,7 @@ function reschedulePreview(data, taskId, partId, shown, date, today) {
   const shift = daysBetween(shown, date), ids = [...saved.values()];
   for (const id of ids) { const e = week.entries.find(x => x.id === id), to = addDays(e.moveTo, shift); rescheduleEntry(data, id, to < today ? today : to, today); }
 }
-/* 'Not next week' from the Next week view (S177): this turn is left out of that week, with the tasks strictly linked to it,
+/* 'Not next week' from the Next week view (S180): this turn is left out of that week, with the tasks strictly linked to it,
    like Not this week. Nothing is planned there yet, so a line of its own remembers it (drop) until the week starts and it
    lands as skipped. A line moved to that day is marked instead. A one-time task comes back the week after. */
 function skipPreview(data, taskId, partId, shown, today) {
@@ -901,7 +901,7 @@ function landMoved(data, entries, week, today) {
   for (const e of [...entries]) {
     if (!e.moveTo) continue;
     const day = daysBetween(week.weekStart, e.moveTo), task = entryTask(data, e); if (day > 6) continue;
-    if (e.drop) {   // left out of this week (S177): it lands as Not this week
+    if (e.drop) {   // left out of this week (S180): it lands as Not this week
       const { moveTo, movedOn, drop, linkedTo, ...rest } = e, own = week.entries.indexOf(e); if (own >= 0) week.entries.splice(own, 1);
       if (task && day >= 0) week.entries.push({ ...rest, id: newId(), day, skipped: true, changedAt: Date.now() });
       continue;

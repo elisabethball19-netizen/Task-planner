@@ -151,7 +151,7 @@ const randomWeek = ({ seed, steps }) => {
         if (late ? now.includes(key(e) + '@' + e.day) : (seed % 2 && apartRules(appData).length ? now.includes(key(e) + '@' + e.day) || want.some(k => !now.some(x => x.split('@')[0] === k.split('@')[0])) : now.join() !== want.join())) fail(`Coming up tick ${key(e)}@${e.day}: ${was} -> ${now} ` + task);
         if (C(.5)) { entryNotDone(appData.week.entries[appData.week.entries.length - 1].id); if (list().join() !== was.join()) fail(`Coming up untick ${key(e)}@${e.day}: ${was} -> ${list()} ` + task); } },
       // S168: only the picked ones leave today, and nothing is lost.
-      // S177: Not next week takes out that line (and what is strictly linked to it); every other line stays.
+      // S180: Not next week takes out that line (and what is strictly linked to it); every other line stays.
       nextskip: () => { const nx = previewNextWeek(appData, T()), e = nx && P(nx.entries.filter(e => !e.skipped && isRepeating(entryTask(appData, e)))); if (!e) return;
         const list = w => w.entries.filter(x => !x.skipped && entryTask(appData, x)).map(x => key(x) + '@' + x.day).sort(), was = list(nx), gone = [e, ...linkedEntries(nx, e.id)].map(x => key(x) + '@' + x.day);
         commitChange('Not next week', d => skipPreview(d, e.taskId, e.partId, addDays(nx.weekStart, e.day), T())); const now = list(previewNextWeek(appData, T())), left = was.filter(x => !gone.includes(x) || now.includes(x));
