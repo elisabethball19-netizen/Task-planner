@@ -46,6 +46,27 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(r.changed && r.after.weekStart === '2026-12-13' && r.after.done[0] === 2 && r.after.oneTime[0] === 4, `changing mid-week keeps done and scheduled tasks on their dates (${JSON.stringify(r.after)})`);
     ok(!r.after.sunOld.includes(7) && r.after.all && r.after.history === 0, 'days past the new week end are dropped and re-planned; no fake history week');
     ok(r.again === false, 'changing to the same start does nothing');
+    // S147: made-up weeks, the start day changed several times and back: dated work keeps its dates, done turns stay.
+    const lost = await p.evaluate(() => {
+      let s = 7; const r = n => (s = (s * 1103515245 + 12345) % 2147483648, (s >> 9) % n); const bad = [], W = '2026-12-14', today = '2026-12-16'; let seen = 0, done = 0;
+      for (let i = 0; i < 400; i++) {
+        const tasks = Array.from({ length: 5 + r(12) }, (_, k) => { const kind = r(3); return makeTask({ id: 't' + k, name: 'T' + k, minutes: 5 + r(40), ...(kind === 0 ? { repeats: false, dueDate: addDays(today, r(12)) } : kind === 1 ? { repeats: true, kind: 'pinned', days: [r(7)], pinnedDay: 0 } : { repeats: true, every: 1 + r(3), unit: 'week', lastDone: addDays(W, -1 - r(40)) }) }); });
+        tasks.forEach(t => { if (t.kind === 'pinned') t.pinnedDay = t.days[0]; });
+        const d = { ...emptyData(), tasks, settings: { weekStartDay: 0 } }; d.week = makeWeekPlan(d, W); ensureWeek(d, today);
+        for (const e of d.week.entries) if (e.day <= 2 && r(2)) { const date = addDays(W, e.day), log = { id: newId(), taskId: e.taskId, partId: e.partId, date, forDate: e.forDate || date, minutes: 5 }; d.doneLog.push(log); d.tasks.find(t => t.id === e.taskId).lastDone = date; Object.assign(e, { done: true, doneDate: date, doneLogId: log.id }); }
+        const shown = () => { const n = previewNextWeek(d, today), all = [...d.week.entries.map(e => [e, d.week.weekStart]), ...n.entries.map(e => [e, n.weekStart])];
+          return { end: addDays(d.week.weekStart, 13), open: all.filter(([e]) => { const t = d.tasks.find(x => x.id === e.taskId); return !e.done && !e.skipped && (!t.repeats || t.kind === 'pinned'); }).map(([e, w]) => `${addDays(w, e.day)} ${e.taskId}`).filter(x => x.slice(0, 10) >= today).sort() }; };
+        const doneNow = () => d.week.entries.filter(e => e.done).map(e => `${addDays(d.week.weekStart, e.day)} ${e.taskId}`).sort().join();
+        const a = shown(), doneBefore = doneNow(); done += doneBefore ? 1 : 0;
+        for (const wd of [r(7), r(7), r(7), 0]) {
+          d.settings.weekStartDay = wd; changeWeekStart(d, today); const b = shown(), end = a.end < b.end ? a.end : b.end, cut = l => l.filter(x => x.slice(0, 10) <= end).join(); seen += a.open.length;
+          if (cut(a.open) !== cut(b.open) && bad.length < 4) bad.push([i, wd, cut(a.open), cut(b.open)]);
+        }
+        if (doneNow() !== doneBefore && bad.length < 4) bad.push([i, 'done', doneBefore, doneNow()]);
+      }
+      return { bad, seen, done };
+    });
+    ok(!lost.bad.length && lost.seen > 1000 && lost.done > 100, `400 made-up weeks: every dated task keeps its day and done turns come back (${JSON.stringify(lost).slice(0, 900)})`);
     await p.context().close();
   }
   for (const page of ['index.html', 'test.html']) {
@@ -60,17 +81,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok((await firstCard().locator('.plan-date strong').textContent()) === 'MON', `${T}: weeks start on Monday by default`);
     const before = await p.evaluate(() => JSON.stringify(appData.week));
     await p.click('#settings'); await p.click('summary:has-text("This Week")');
-    ok((await p.textContent('#weekStartPicker')).trim() === 'Monday', `${T}: Settings > This Week shows Week starts on Monday`);
+    const circle = wd => p.locator(`#dayTimesSlot [name=firstWeekday][value="${wd}"]`), order = async () => (await p.locator('.day-time-name').allTextContents()).map(x => x.trim().slice(0, 3)).join();
+    ok(await circle(0).isChecked() && await order() === 'Mon,Tue,Wed,Thu,Fri,Sat,Sun', `${T}: Settings > This Week lists Monday to Sunday with Monday's circle on`);
     await p.screenshot({ path: `${shots}/${T}-o8-settings-360.png` });
-    await p.click('#weekStartPicker');
-    const top = () => p.locator('.form-dialog').last();
-    ok(await top().locator('.choice-option').count() === 7, `${T}: choice list of the seven days`);
-    await p.goBack(); await p.waitForTimeout(80);
-    ok(await p.locator('.form-dialog').count() === 0 && await p.isVisible('#settingsPanel'), `${T}: Back closes the choice list and leaves Settings open`);
-    await p.click('#weekStartPicker'); await top().locator('.choice-option', { hasText: 'Sunday' }).click();
-    if (await p.locator('.form-dialog').count()) await top().locator('[aria-label=Save]').click();
-    await p.waitForTimeout(80);
-    ok((await p.textContent('#weekStartPicker')).trim() === 'Sunday' && await p.evaluate(() => appData.settings.weekStartDay === 6 && appData.week.weekStart === '2026-12-13'), `${T}: picking Sunday saves it and the week now starts Sunday 13th`);
+    await p.locator('.day-time-name', { hasText: 'Sunday' }).click(); await p.waitForTimeout(80);
+    ok(await circle(6).isChecked() && await order() === 'Mon,Tue,Wed,Thu,Fri,Sat,Sun' && await p.isVisible('#settingsPanel') && await p.evaluate(() => appData.settings.weekStartDay === 6 && appData.week.weekStart === '2026-12-13'), `${T}: one tap on Sunday saves it, the list stays put, and the week now starts Sunday 13th`);
+    await p.click('#settingsCancel'); await p.waitForTimeout(120);
+    ok(await p.evaluate(b => !appData.settings.weekStartDay && JSON.stringify(appData.week) === b, before), `${T}: the X in Settings puts Monday and the week back`);
+    await p.click('#settings'); if (!await circle(6).isVisible()) await p.click('summary:has-text("This Week")'); await circle(6).click(); await p.waitForTimeout(80);
     await p.click('#settingsDone'); await p.waitForTimeout(50);
     const labels = await p.locator('.day-cards .plan-date strong').allTextContents();
     ok(labels.join(',') === 'SUN,MON,TUE,WED,THU,FRI,SAT', `${T}: This Week cards run Sunday to Saturday (${labels})`);

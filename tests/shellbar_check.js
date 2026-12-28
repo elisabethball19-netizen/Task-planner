@@ -29,7 +29,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const s0 = await settings(), steps0 = await p.evaluate(() => undoStack.length);
     const week0 = await p.evaluate(() => JSON.stringify(appData.week));
     await p.click('#settings'); await openGroup('today'); await p.click('#doneToBottom'); await openGroup('week');
-    await p.click('#weekStartPicker'); await p.locator('.form-dialog').last().locator('.choice-option', { hasText: 'Sunday' }).click();
+    await p.locator('#dayTimesSlot [name=firstWeekday][value="6"]').click();
     if (await p.locator('.form-dialog').count()) await p.locator('.form-dialog').last().locator('[aria-label=Save]').click(); await wait(200);
     ok(await p.evaluate(() => appData.settings.doneToBottom === true && appData.settings.weekStartDay === 6), `${T}: two settings changed`);
     await p.click('#settingsCancel'); await wait(200);

@@ -25,14 +25,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.goto(`${base}/${page}`); await p.click('[data-action=starter]'); await p.click('#bottomNav [data-view=week]');
     const times = () => p.evaluate(() => appData.settings.dayTimes), plan = () => p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.taskId, e.partId, e.day])));
     const open = async () => { if (!(await p.isVisible('#settingsPanel'))) await p.click('#settings'); if (!(await p.locator('[data-settings-group=week]').evaluate(d => d.open))) await p.click('[data-settings-group=week] > summary'); };
-    const pick = async (day, text) => { await p.click(`.day-time-row [data-weekday="${day}"]`); await p.locator('.form-dialog .choice-option', { hasText: new RegExp(`^${text}$`) }).click(); await p.click('.form-dialog [aria-label=Save]').catch(() => p.locator('.form-dialog button[aria-label^=Save]').click()); await p.waitForTimeout(100); };
+    const pick = async (day, text) => { await p.click(`.day-time-row [data-weekday="${day}"]`); await p.locator('.form-dialog .choice-option', { hasText: new RegExp(`^${text}$`) }).click(); await p.waitForTimeout(100); };
     const before = await plan(); await open();
-    ok(!(await p.isChecked('#ownDayTimes')) && !(await p.locator('.day-time-row').count()) && (await p.textContent('#dayTimesSlot')).includes('about 2 hours for the whole week'), `${T}: off at first, and says what the app goes by`);
+    ok(!(await p.isChecked('#ownDayTimes')) && !(await p.locator('.day-time-row .field-picker').count()) && await p.locator('.day-time-row [name=firstWeekday]').count() === 7 && (await p.textContent('#dayTimesSlot')).includes('about 2 hours for the whole week'), `${T}: off at first (the days and their circles, no times), and says what the app goes by`);
     await p.screenshot({ path: `${shots}/${T}-daytimes-off-360.png` });
     await p.click('#ownDayTimes'); await p.waitForTimeout(100);
-    ok((await times()).on && (await times()).minutes.join() === '15,15,15,15,15,15,15' && await p.locator('.day-time-row').count() === 7, `${T}: turning it on gives every day an even share`);
+    ok((await times()).on && (await times()).minutes.join() === '30,30,30,30,30,15,15' && await p.locator('.day-time-row .field-picker').count() === 7, `${T}: turning it on starts at times that keep up`);
     await pick(5, '1½ hours'); await pick(2, 'No tasks'); await pick(0, '1 hour');
-    ok((await times()).minutes.join() === '60,15,0,15,15,90,15' && (await p.textContent('.day-time-total')) === '3½ hours a week', `${T}: each day's time is picked and the week adds up (${await p.textContent('.day-time-total')})`);
+    ok((await times()).minutes.join() === '60,30,0,30,30,90,15' && (await p.textContent('.day-time-total')) === '4¼ hours a week', `${T}: each day's time is picked and the week adds up (${await p.textContent('.day-time-total')})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: nothing pokes out at 360px`);
     await p.locator('#dayTimesSlot').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-daytimes-on-360.png`, fullPage: true });
     ok(await p.evaluate(() => !appData.week.entries.some(e => e.day === 2 && !e.skipped && !FIXED_KINDS.includes(entryTask(appData, e).kind) && !e.linkedTo)), `${T}: the days left are planned again, with nothing on a No tasks day`);
@@ -40,13 +40,16 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(!(await times())?.on && await plan() === before, `${T}: the X takes it all back, the plan too`);
     await open(); await p.click('#ownDayTimes'); await pick(0, '2 hours'); await p.click('#settingsDone'); await p.waitForTimeout(150);
     ok((await times()).minutes[0] === 120, `${T}: the check keeps it`);
-    await p.click('#undo'); await p.waitForTimeout(80); ok((await times()).minutes[0] === 15, `${T}: Undo takes back one day`); await p.click('#redo'); await p.waitForTimeout(80);
+    await p.click('#undo'); await p.waitForTimeout(80); ok((await times()).minutes[0] === 30, `${T}: Undo takes back one day`); await p.click('#redo'); await p.waitForTimeout(80);
     await open(); await p.click('#ownDayTimes'); await p.waitForTimeout(80); ok(!(await times()).on && (await times()).minutes[0] === 120, `${T}: off goes back to learning`);
     await p.click('#ownDayTimes'); await p.waitForTimeout(80); ok((await times()).on && (await times()).minutes[0] === 120, `${T}: on again remembers the times`);
-    await p.click('.day-time-row [data-weekday="3"]'); await p.locator('.form-dialog .choice-option', { hasText: '8 hours' }).click(); await p.goBack(); await p.waitForTimeout(120);
-    ok((await times()).minutes[3] === 15 && await p.isVisible('#settingsPanel'), `${T}: Back closes the picker without a change`);
+    await p.click('.day-time-row [data-weekday="3"]'); await p.locator('.form-dialog .choice-option', { hasText: '30 minutes' }).click(); await p.waitForTimeout(120); const same = !(await p.locator('.form-dialog').count()) && (await times()).minutes[3] === 30;
+    await p.click('.day-time-row [data-weekday="3"]'); const noCheck = !(await p.locator('.form-dialog [data-dialog-act=save]').count()); await p.click('.form-dialog [aria-label=Cancel]'); await p.waitForTimeout(120);
+    ok(same && noCheck && (await times()).minutes[3] === 30 && await p.isVisible('#settingsPanel'), `${T}: one tap picks a time (no check); a tap on the same one, or the X, closes without a change`);
+    await p.click('.day-time-row [data-weekday="3"]'); await p.goBack(); await p.waitForTimeout(120);
+    ok((await times()).minutes[3] === 30 && await p.isVisible('#settingsPanel'), `${T}: Back closes the picker without a change`);
     await p.evaluate(() => { commitChange('x', d => { d.settings.weekStartDay = 6; d.settings.textSize = 'extra'; }); }); await p.waitForTimeout(80);
-    ok((await p.locator('.day-time-row').first().textContent()).startsWith('Sunday') && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: rows start on her first day; Extra Large fits`);
+    ok((await p.locator('.day-time-row').first().textContent()).startsWith('Monday') && await p.isChecked('[name=firstWeekday][value="6"]') && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: rows stay Monday to Sunday with her first day's circle on; Extra Large fits`);
     await p.screenshot({ path: `${shots}/${T}-daytimes-extra-360.png`, fullPage: true });
     // Next week's preview goes by the same times, and says why a day isn't full
     await p.click('#settingsDone'); await p.waitForTimeout(100);
@@ -58,6 +61,20 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { commitChange('x', d => { d.settings.dayTimes.on = false; }); }); await p.waitForTimeout(80);
     ok(!(await p.locator('[data-time-left]').count()), `${T}: no such note while it is off`);
     await p.evaluate(() => { commitChange("x", d => { d.settings.dayTimes = { on: true, minutes: [120, 15, 15, 15, 15, 15, 15] }; }); });
+    // S147: what the week needs, the suggested times, and counting daily tasks
+    await p.evaluate(() => { commitChange('x', d => { d.settings.dayTimes = { on: true, minutes: [15, 15, 0, 15, 15, 15, 15] }; }); });
+    await open();
+    const says = () => p.textContent('.day-time-need');
+    ok((await says()) === 'Your repeating tasks need about 2½ hours a week. These times are about 1 hour short, so some tasks will wait longer than you set.', `${T}: says how much the repeating tasks need and how far short the times are`);
+    await p.click('#suggestDayTimes'); await p.waitForTimeout(80);
+    ok((await times()).minutes.join() === '30,30,0,30,30,30,30' && (await says()).includes('These times keep up') && !(await p.locator('#suggestDayTimes').count()), `${T}: Use suggested times fills the days and keeps the No tasks day`);
+    await p.click('#countDaily'); await p.waitForTimeout(80);
+    ok((await times()).daily === true && (await says()).startsWith('Your daily and repeating tasks need about 9½ hours a week. These times are about') && await p.isVisible('#suggestDayTimes'), `${T}: daily tasks counted: the need grows and the times fall short (${await says()})`);
+    await p.click('#suggestDayTimes'); await p.waitForTimeout(80);
+    ok((await says()).includes('These times keep up') && (await times()).daily === true && (await p.textContent('.week-planned')).endsWith('with daily tasks'), `${T}: suggested times with daily tasks (${(await times()).minutes.join()}; ${await p.textContent('.week-planned')})`);
+    await pick(0, '8 hours'); ok((await says()).includes('is enough to keep up, so some days may have time left'), `${T}: more than enough says so`);
+    await p.click('#countDaily'); await p.waitForTimeout(80); ok(!(await times()).daily, `${T}: and off again`);
+    await p.click('#settingsDone'); await p.waitForTimeout(80);
     // The plan itself
     const r = await p.evaluate(() => {
       const out = {}, W = '2026-12-14', mk = (n, more) => Array.from({ length: n }, (_, i) => makeTask({ id: 't' + i, repeats: true, name: 'T' + i, minutes: 10, kind: 'turn', every: 1, unit: 'week', lastDone: '2026-11-01', ...more }));
@@ -96,7 +113,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       // Adding a busy day moves only what other days have time for
       d = data([30, 30, 60, 0, 0, 0, 0], mk(6)); d.week = makeWeekPlan(d, W); d.events = [{ id: 'e', kind: 'busy', name: 'B', date: W, busy: 'day', changedAt: 1 }]; easeBusyDays(d, W); out.ease = per(d, d.week);
       d = data([30, 30, 0, 0, 0, 0, 0], mk(6)); d.week = makeWeekPlan(d, W); d.events = [{ id: 'e', kind: 'trip', name: 'T', date: W, endDate: W, changedAt: 1 }]; const wasTrip = isTripDay(d, W); easeBusyDays(d, W); out.trip = wasTrip + ':' + per(d, d.week);
-      // Random weeks: the app's own picks never push a day past its time, except a task longer than any day
+      // Random weeks: the app's own picks never push a day past its time, except a task longer than any day has left beside its set-day tasks
       let seed = 7; const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n; out.bad = []; out.odd = 0;
       for (let i = 0; i < 400; i++) {
         const mins = Array.from({ length: 7 }, () => [0, 15, 30, 60, 90][rnd(5)]), tasks = Array.from({ length: 5 + rnd(25) }, (_, k) => makeTask({ id: 'r' + k, repeats: true, name: 'R' + k, minutes: [5, 10, 20, 45, 120][rnd(5)], kind: 'turn', every: 1 + rnd(3), unit: ['day', 'week', 'month'][rnd(3)], lastDone: addDays(W, -1 - rnd(60)), ...(rnd(4) ? {} : { kind: 'pinned', days: [rnd(7)], every: 1, unit: 'week' }) }));
@@ -106,8 +123,25 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
           const on = w.entries.filter(e => e.day === day), mine = on.filter(e => entryTask(x, e).kind === 'turn'), sum = l => l.reduce((n, e) => n + entryMinutes(x, e), 0);
           if (new Set(on.map(e => e.taskId)).size < on.length) out.bad.push('twice');
           if (!mine.length || sum(on) <= mins[day]) continue;
-          if (mins[day] && mine.length >= 1 && mine.some(e => entryMinutes(x, e) > Math.max(...mins))) out.odd++; else out.bad.push([i, day, mins[day], sum(on)].join('/'));
+          if (mins[day] && mine.length >= 1 && mine.some(e => entryMinutes(x, e) > Math.max(...mins.map((m, i) => m ? m - w.entries.filter(z => z.day === i && entryTask(x, z).kind === 'pinned').reduce((n, z) => n + entryMinutes(x, z), 0) : -1e9)))) out.odd++; else out.bad.push([i, day, mins[day], sum(on)].join('/'));
         }
+      }
+      // S147 what a week needs: rhythm, steps, seasons, set days, and what doesn't count
+      const N = (tasks, more = {}) => Math.round(weeklyNeed({ ...emptyData(), tasks, ...more }, '2026-12-14').total);
+      const one = more => makeTask({ id: 'n', repeats: true, name: 'n', minutes: 60, kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-01', ...more });
+      out.need = [N([one()]), N([one({ every: 2 })]), N([one({ unit: 'month' })]), N([one({ every: 1, unit: 'year', months: [12, 1] })]), N([one({ months: [6] })]), N([one({ kind: 'pinned', days: [1, 3] })]), N([one({ every: 2, unit: 'day', days: [5] })]),
+        N([one({ paused: true })]), N([one({ kind: 'always' })]), N([one({ repeats: false })]), N([one({ who: 'sam' })], { people: [{ id: 'sam', name: 'Sam', changedAt: 1 }] }), N([])].join();
+      // Counting daily tasks: they come off their own weekdays, and a day they fill takes nothing else
+      const daily = makeTask({ id: 'daily', repeats: true, name: 'D', minutes: 20, kind: 'always', days: [0, 1, 2] });
+      d = data([30, 20, 60, 30, 30, 30, 30], [...mk(60), daily]); d.settings.dayTimes.daily = true; out.daily = per(d, makeWeekPlan(d, W)); d.settings.dayTimes.daily = false; out.dailyOff = per(d, makeWeekPlan(d, W));
+      // A task whose only day is filled by a set-day task still gets its turn
+      d = data([30, 30, 30, 30, 30, 30, 30], [...mk(1, { id: 'pp', kind: 'pinned', days: [1], pinnedDay: 1, minutes: 20 }), ...mk(1, { id: 'only', days: [1], minutes: 25 })]); out.only = makeWeekPlan(d, W).entries.filter(e => e.taskId === 'only').map(e => e.day).join();
+      // Months of random weeks at the suggested times: nothing falls behind (with everything done on its day)
+      out.behind = 0;
+      for (let k = 0; k < 8; k++) {
+        const start = '2026-01-05', tasks = Array.from({ length: 12 + rnd(20) }, (_, i) => { const t = makeTask({ id: 'q' + i, repeats: true, name: 'Q' + i, minutes: [5, 10, 20, 30, 60][rnd(5)], kind: rnd(6) ? 'turn' : 'pinned', days: [rnd(7)], every: 1 + rnd(3), unit: ['week', 'month'][rnd(2)], lastDone: addDays(start, -1 - rnd(30)) }); if (t.kind === 'turn' && rnd(5)) t.days = []; return t; });
+        const x = { ...emptyData(), tasks }; x.settings.dayTimes = { on: true, minutes: suggestedTimes(x, weeklyNeed(x, start)) };
+        for (let week = 0; week < 26; week++) { const ws = addDays(start, 7 * week); x.week = null; for (const e of makeWeekPlan(x, ws).entries) x.tasks.find(t => t.id === e.taskId).lastDone = addDays(ws, e.day); if (week > 10) out.behind = Math.max(out.behind, ...x.tasks.map(t => rankOn(t, t.lastDone, addDays(ws, 6)))); }
       }
       return out;
     });
@@ -124,13 +158,16 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     eq('together', '0000050|30,30,30,30,30,60,30', 'Plan together keeps a bunch on one day, and the rest fill in around it');
     eq('after', '0000050|30,30,30,30,30,60,30', 'more due tasks leave the bunch its day when there is room elsewhere');
     ok(/^[0-9]{5}6[0-9]\|/.test(r.spill) && r.spill.split('|')[0].replace(/0/g, '').length === 2 && r.spill.endsWith('|30,30,30,30,30,60,30'), `${T}: a bunch bigger than one day's time spills onto one more day (${r.spill})`);
+    eq('need', '60,30,14,7,0,120,60,0,0,0,0,0', 'what a week needs: every week, 2 weeks, month, in season, out of season, two set days, one allowed day; paused, daily, one-time and other people are left out');
+    eq('daily', '10,0,40,30,30,30,30', 'daily tasks counted come off the days they are on'); eq('dailyOff', '30,20,60,30,30,30,30', 'and not when it is off');
+    eq('only', '1', 'a task whose one day is mostly taken by a set-day task is not left out forever'); ok(r.behind < 2.5, `${T}: half a year of random weeks at the suggested times keeps up (worst ${r.behind.toFixed(1)} times its rhythm)`);
     eq('none', '0,0,0,0,0,0,0', 'no time anywhere plans nothing'); ok(r.often.split(',')[3] === '0' && r.often.split(',').filter(x => x === '10').length === 3, `${T}: every 2 days skips a day with no time (${r.often})`);
     ok(r.replan.split(',').slice(2).join() === '30,0,30,120,60', `${T}: Re-plan counts what is done today (${r.replan})`); eq('carried', '30,30,30,0,30,120,60', 'a task carried over from last week takes its time today');
     ok(r.ease.startsWith('0,'), `${T}: a new busy day moves its tasks to days with time (${r.ease})`); ok(/^true:0,60/.test(r.trip), `${T}: a trip still clears its day (${r.trip})`);
     ok(!r.bad.length, `${T}: 400 random weeks stay within each day's time (${r.odd} long tasks) ${r.bad.slice(0, 5).join(' ')}`);
     // Backup, unreadable setting
     const b = await p.evaluate(() => { const bad = { ...emptyData(), settings: { dayTimes: { on: true, minutes: [1, 'x'] } } }; return [ownTimes(normalizeData(JSON.parse(JSON.stringify(appData)))).join(), ownTimes(bad), dayLimit(bad, '2026-12-14')]; });
-    ok(b[0].startsWith('120,') && b[1] === null && b[2] === Infinity, `${T}: kept in the saved data and backups; a broken setting counts as off`);
+    ok(b[0].startsWith('480,') && b[1] === null && b[2] === Infinity, `${T}: kept in the saved data and backups; a broken setting counts as off`);
     ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();
   }

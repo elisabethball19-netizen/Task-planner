@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v243';
+const APP_VERSION = 'v244';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -53,7 +53,7 @@ function renderTopActions() {
     <details class="settings-group" data-settings-group="today"><summary>Today${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="doneToBottom"><span>Move done tasks to the bottom of the list</span></label></div></details>
     <details class="settings-group" data-settings-group="week"><summary>This Week${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
-      <div class="settings-group-content"><div class="settings-field"><span class="field-label" id="weekStartLabel">Week starts on</span><div id="weekStartSlot"></div></div><div id="dayTimesSlot"></div></div></details>
+      <div class="settings-group-content"><div id="dayTimesSlot"></div></div></details>
     <details class="settings-group" data-settings-group="people"><summary>People${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><div id="peopleSlot"></div></div></details>
     <details class="settings-group" data-settings-group="lists"><summary>Master lists${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
@@ -82,8 +82,6 @@ function updateTopActions() {
   document.querySelectorAll('#settingsPanel .settings-subgroup').forEach(d => { if (!d.dataset.wired) { d.dataset.wired = '1'; d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('#settingsPanel .settings-subgroup[open]').forEach(o => { if (o !== d) o.open = false; }); }); } });
   if (typeof renderPeopleSlot === 'function') renderPeopleSlot();
   renderMasterListsSlot();
-  const slot = document.getElementById('weekStartSlot');
-  if (slot) { const first = firstWeekday(appData); slot.innerHTML = pickerButton('weekStart', first, WEEKDAYS[first], 'Week starts on'); slot.firstElementChild.id = 'weekStartPicker'; }
   renderDayTimes();
   document.getElementById('undo').disabled = !canUndo();
   document.getElementById('redo').disabled = !canRedo();
@@ -223,7 +221,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'settingsCancel') cancelSettings();
   else if (button.id === 'saveBackup') saveBackup();
   else if (button.id === 'restoreBackup') chooseBackupFile();
-  else if (button.id === 'weekStartPicker') pickWeekStart();
+  else if (button.id === 'suggestDayTimes') setDayTimes(true, suggestedTimes(appData, weeklyNeed(appData, todayString()), ownTimes(appData)));
   else if (button.dataset.field === 'dayTime') pickDayTime(Number(button.dataset.weekday));
   else if (button.dataset.masterList) openMasterList(button.dataset.masterList);
 });
@@ -253,46 +251,65 @@ window.addEventListener('scroll', () => {
   else if (up && !quickBarShown) showQuickBar(true);
   else if (down && quickBarShown) showQuickBar(false);
 }, { passive: true });
-// O8: which day the week starts on (like Meal Rotation's setting). The week holding today is re-planned
-// from today in the same step, so one Undo puts both back.
-function pickWeekStart() {
-  openChoiceDialog({ title: 'Week starts on', choices: WEEKDAYS.map((label, value) => ({ value, label })), value: firstWeekday(appData), onPick: value => {
-    value = Number(value); if (value === firstWeekday(appData)) return;
-    const today = todayString();
-    if (commitChange('Week start day', d => { d.settings.weekStartDay = value; changeWeekStart(d, today); })) showUndoToast(`Week starts on ${WEEKDAYS[value]}`);
-  } });
+// O8: which day the week starts on. The week holding today is re-planned from today in the same step, so one Undo puts
+// both back. Picked with the circle beside each day (S147, below).
+function setWeekStart(value) {
+  if (value === firstWeekday(appData)) return;
+  const today = todayString();
+  if (commitChange('Week start day', d => { d.settings.weekStartDay = value; changeWeekStart(d, today); })) showUndoToast(`Week starts on ${WEEKDAYS[value]}`);
+  else renderDayTimes();
 }
-/* O24 Her own time for each day (her ask 2026-12-27), under Week starts on: a row per weekday like Meal Rotation's Weekly
-   schedule settings, the day's name and its picker. The rules are in js/plan.js (ownTimes). Any change re-plans the days
-   left in the same step. The first time it is turned on, every day starts at an even share of what she has been doing. */
+/* O24 Her own time for each day (her ask 2026-12-27): a row per weekday like Meal Rotation's Weekly schedule settings,
+   always Monday to Sunday, with a circle for the day the week starts on (S147; there with or without own times), the
+   day's name and its picker. The rules are in js/plan.js (ownTimes). Any change re-plans the days
+   left in the same step. The first time it is turned on, the days start at the suggested times (suggestedTimes in js/plan.js), or an even
+   share of what she has been doing when no repeating task needs time. */
 const DAY_TIME_CHOICES = [0, 15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
 function timeText(minutes) {
   if (minutes < 60) return `${minutes} minutes`;
   const whole = Math.floor(minutes / 60), rest = minutes % 60;
-  if (rest && rest !== 30) return `${whole} hour${whole > 1 ? 's' : ''} ${rest} minutes`;
-  return `${whole}${rest ? '½' : ''} hour${minutes > 60 ? 's' : ''}`;
+  if (rest % 15) return `${whole} hour${whole > 1 ? 's' : ''} ${rest} minutes`;
+  return `${whole}${['', '¼', '½', '¾'][rest / 15]} hour${minutes > 60 ? 's' : ''}`;
 }
 const dayTimeText = minutes => minutes ? timeText(minutes) : 'No tasks';
+/* S147: whether the picked times keep up with the repeating tasks (weeklyNeed in js/plan.js), and a button that fills in
+   times that do. */
+const aboutMinutes = m => Math.max(15, Math.round(m / (m > 120 ? 30 : 15)) * (m > 120 ? 30 : 15));
+function keepUpHtml(own) {
+  const need = weeklyNeed(appData, todayString()); if (!need.total) return '';
+  const needs = aboutMinutes(need.total), goal = suggestedWeek(need), give = dayTimesGive(appData, own, need), short = roundUp(needs - give, 15);
+  const says = short > 0 ? `These times are about ${timeText(short)} short, so some tasks will wait longer than you set.`
+    : give < goal ? 'These times just cover them, with little room for one-time tasks or missed days.'
+    : give >= goal + 60 ? `About ${timeText(goal)} is enough to keep up, so some days may have time left.`
+    : 'These times keep up, with some room for one-time tasks and missed days.';
+  return `<p class="day-time-need">Your ${need.daily ? 'daily and ' : ''}repeating tasks need about ${timeText(needs)} a week. ${says}</p>`
+    + (give < goal ? `<button type="button" class="day-time-fill" id="suggestDayTimes">Use suggested times (${timeText(suggestedTimes(appData, need, own).reduce((a, b) => a + b, 0))} a week)</button>` : '');
+}
 function renderDayTimes() {
   const slot = document.getElementById('dayTimesSlot'); if (!slot) return;
+  const dayRows = times => `<p class="field-hint setting-hint week-start-note" id="weekStartNote">Tap a day’s circle to start your week on that day.</p><div class="day-times" role="radiogroup" aria-labelledby="weekStartNote">${WEEKDAYS.map((name, wd) => `<div class="day-time-row"><label class="day-time-name"><input type="radio" name="firstWeekday" value="${wd}" aria-label="Start the week on ${name}"><span class="task-day-pill day-${wd}">${name}</span></label>${times ? pickerButton('dayTime', times[wd], dayTimeText(times[wd]), name).replace('<button', `<button data-weekday="${wd}"`) : ''}</div>`).join('')}</div>`;
   const own = ownTimes(appData), first = firstWeekday(appData), usual = learnedBudget(appData, weekStartOf(todayString(), first));
+  const need = weeklyNeed(appData, todayString()).total, dailies = weeklyNeed(appData, todayString(), true).daily, sum = own?.reduce((a, b) => a + b, 0), real = own && Math.round(own.reduce((n, m, wd) => n + m * weekdayWeight(appData, wd), 0) / 5) * 5;
   const html = `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="ownDayTimes"${own ? ' checked' : ''}><span>Set my own time for each day</span></label>`
-    + (own ? `<div class="day-times">${[0, 1, 2, 3, 4, 5, 6].map(i => (first + i) % 7).map(wd => `<div class="day-time-row"><span class="day-time-name"><span class="task-day-pill day-${wd}">${WEEKDAYS[wd]}</span></span>${pickerButton('dayTime', own[wd], dayTimeText(own[wd]), WEEKDAYS[wd]).replace('<button', `<button data-weekday="${wd}"`)}</div>`).join('')}</div>
-      <p class="day-time-total">${own.some(Boolean) ? `${timeText(own.reduce((a, b) => a + b, 0))} a week` : 'No tasks planned by the app'}</p>
-      <p class="field-hint setting-hint">Daily tasks don’t count toward this time. Tasks with a set day or date always show, even when a day is full.</p>`
-      : `<p class="field-hint setting-hint">When this is off, the app goes by how much you finished in the last 4 weeks. Right now that’s ${lowerFirst(plannedText(usual)).replace(' planned', '')} for the whole week, not each day.</p>`);
+    + (own ? `${dayRows(own)}
+      ${dailies ? `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="countDaily"${countsDaily(appData) ? ' checked' : ''}><span>Count daily tasks toward this time</span></label><p class="field-hint setting-hint">Your daily tasks take about ${timeText(aboutMinutes(dailies))} a week.</p>` : ''}
+      <p class="day-time-total">${own.some(Boolean) ? `${timeText(sum)} a week${real !== sum ? `, or ${timeText(real)} with your Busy and Light days` : ''}` : 'No tasks planned by the app'}</p>${keepUpHtml(own)}
+      <p class="field-hint setting-hint">Tasks with a set day or date always show, even when a day is full.</p>`
+      : `<p class="field-hint setting-hint">When this is off, the app goes by how much you finished in the last 4 weeks. Right now that’s ${lowerFirst(plannedText(usual)).replace(' planned', '')} for the whole week, not each day.${need ? ` Your repeating tasks need about ${timeText(aboutMinutes(need))} a week.` : ''}</p>${dayRows(null)}`);
   if (slot._html !== html) { slot._html = html; slot.innerHTML = html; }
+  { const daily = document.getElementById('countDaily'); if (daily) daily.checked = countsDaily(appData); }
+  slot.querySelectorAll('[name=firstWeekday]').forEach(r => { r.checked = Number(r.value) === first; });
   document.getElementById('ownDayTimes').checked = !!own;   // a save that failed leaves the switch where it was
 }
 function replanFromToday(d) { if (!d.week) return; const today = todayString(); ensureWeek(d, today); d.week = replanWeek(d, d.week, today); }
 function setDayTimes(on, change = null) {
-  const saved = appData.settings.dayTimes, usual = learnedBudget(appData, weekStartOf(todayString(), firstWeekday(appData)));
-  const minutes = ownTimes({ settings: { dayTimes: { ...saved, on: true } } }) || Array(7).fill(Math.max(15, Math.round(usual / 7 / 15) * 15));
-  if (!commitChange('Time for each day', d => { d.settings.dayTimes = { on, minutes: minutes.map((m, wd) => change?.[wd] ?? m) }; replanFromToday(d); })) renderDayTimes();
+  const saved = appData.settings.dayTimes, need = weeklyNeed(appData, todayString()), usual = learnedBudget(appData, weekStartOf(todayString(), firstWeekday(appData)));
+  const minutes = ownTimes({ settings: { dayTimes: { ...saved, on: true } } }) || (need.total ? suggestedTimes(appData, need) : Array(7).fill(Math.max(15, Math.round(usual / 7 / 15) * 15)));
+  if (!commitChange('Time for each day', d => { d.settings.dayTimes = { ...saved, on, minutes: minutes.map((m, wd) => change?.[wd] ?? m) }; replanFromToday(d); })) renderDayTimes();
 }
 function pickDayTime(wd) {
   const now = ownTimes(appData)[wd], list = [...new Set([...DAY_TIME_CHOICES, now])].sort((a, b) => a - b);
-  openChoiceDialog({ title: WEEKDAYS[wd], choices: list.map(value => ({ value, label: dayTimeText(value) })), value: now, onPick: value => { if (Number(value) !== now) setDayTimes(true, { [wd]: Number(value) }); } });
+  openChoiceDialog({ title: WEEKDAYS[wd], choices: list.map(value => ({ value, label: dayTimeText(value) })), value: now, oneTap: true, onPick: value => { if (Number(value) !== now) setDayTimes(true, { [wd]: Number(value) }); } });
 }
 document.getElementById('topActions').addEventListener('change', event => {
   const key = event.target.dataset?.setting;
@@ -300,6 +317,8 @@ document.getElementById('topActions').addEventListener('change', event => {
   if (event.target.name === 'holdTime' && event.target.checked) { setHoldTime(event.target.value); return; }   // shared with Meal Rotation, not in the data (S95)
   if (event.target.name === 'packTabLead' && event.target.checked) { const v = event.target.value; appStorage.write(PACK_TAB_KEY, null); commitChange('Display setting', d => { d.settings.packTabLead = v; }); return; }   // a new pick starts over: a trip brought in early, or put away, goes back to it
   if (event.target.name === 'textSize' && event.target.checked) { const v = event.target.value; commitChange('Text size', d => { d.settings.textSize = v; }); return; }
+  if (event.target.name === 'firstWeekday' && event.target.checked) { setWeekStart(Number(event.target.value)); return; }
+  if (event.target.id === 'countDaily') { const on = event.target.checked; if (!commitChange('Time for each day', d => { d.settings.dayTimes = { ...d.settings.dayTimes, daily: on }; replanFromToday(d); })) renderDayTimes(); return; }
   if (event.target.id === 'ownDayTimes') { setDayTimes(event.target.checked); return; }
   if (event.target.id === 'doneToBottom') { const on = event.target.checked; commitChange('Today setting', d => { d.settings.doneToBottom = on; }); }
 });

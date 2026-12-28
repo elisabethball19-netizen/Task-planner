@@ -244,7 +244,7 @@ function easeBusyDays(data, today) {
   const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= todayIdx), dateOf = d => addDays(week.weekStart, d);
   const live = week.entries.filter(e => !e.done && !e.skipped && entryTask(data, e));
   const load = Array(7).fill(0);
-  days.forEach(d => { const b = busyMinutesOn(data, dateOf(d)); load[d] = b === Infinity ? 1e9 : b; });
+  days.forEach(d => { const b = busyMinutesOn(data, dateOf(d)); load[d] = (b === Infinity ? 1e9 : b) + dailyLoad(data, dateOf(d)); });
   const own = e => !taskHelper(data, entryTask(data, e));   // someone else's tasks take none of her time and stay put
   live.filter(own).forEach(e => { load[e.day] += entryMinutes(data, e); });
   // O24: with her own day times, a day only takes what it has time for (tasks that must leave go to the one with the most left).

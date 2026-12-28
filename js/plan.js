@@ -89,8 +89,9 @@ function dayKindOn(data, date) {
 function dayWeight(data, date) { return (DAY_WEIGHT[dayKindOn(data, date)] ?? 1) * (ownTimes(data)?.[weekdayOf(date)] ?? 60) / 60; }
 
 /* O24 Her own time for each day (her ask 2026-12-27; Settings > This Week). settings.dayTimes = { on, minutes: [7, Monday
-   first] }. While on, it replaces the learned weekly total: each day holds at most its minutes (half on a Busy day, half again
+   first], daily }. While on, it replaces the learned weekly total: each day holds at most its minutes (half on a Busy day, half again
    more on a Light day, and Busy week / Light week as usual), and busy plans, company and prep tasks that day come off it.
+   daily (her ask the same day, off at first): each day's Every day tasks come off its time too (dailyLoad).
    0 = nothing is picked for that day. Set days, Exact date and one-time tasks still go on their day, and 'Must get done' ones on their best day, even past the time. */
 function ownTimes(data) {
   const t = data.settings?.dayTimes;
@@ -98,12 +99,46 @@ function ownTimes(data) {
 }
 // The minutes of tasks a date may hold; Infinity when the app goes by the learned weekly total.
 function dayLimit(data, date, nudge = null) { return ownTimes(data) ? 60 * dayWeight(data, date) * (NUDGE[nudge] || 1) : Infinity; }
+/* How much time the week needs to keep up (S147, her ask 2026-12-27): every repeating task's minutes spread over how often it
+   comes up, for the tasks that count toward her time (not paused, ended or someone else's; daily ones only when she counts them). A task with active months
+   counts only in those months, where all its turns have to fit. pinned: the part on set weekdays, daily tasks included,
+   which goes on its day whatever the time there. daily: the daily tasks' share of the total. */
+function weeklyNeed(data, today, withDaily = countsDaily(data)) {
+  const month = parseDate(today).getMonth() + 1, pinned = Array(7).fill(0); let total = 0, daily = 0;
+  for (const task of data.tasks) {
+    const minutes = taskMinutes(task);
+    if (!minutes || task.paused || !isRepeating(task) || (isEveryDayTask(task) && !withDaily) || taskHelper(data, task) || !taskActiveIn(task, [month]) || (task.kind === 'interval' && task.until && task.until < today)) continue;
+    if (isEveryDayTask(task)) { taskDays(task).forEach(d => { pinned[d] += minutes; total += minutes; daily += minutes; }); continue; }
+    if (task.kind === 'pinned') { pinnedDays(task).forEach(d => { pinned[d] += minutes; total += minutes; }); continue; }
+    const season = task.months.length ? task.months.length * RHYTHM_DAYS.month : Infinity, times = 7 / Math.min(rhythmDays(task), season);
+    total += minutes * (task.kind === 'turn' ? Math.min(times, taskDays(task).length) : times);
+  }
+  return { total, pinned, daily };
+}
+const KEEP_UP_ROOM = 1.2;   // a fifth more, for one-time tasks and missed days
+const roundUp = (minutes, step) => Math.ceil(minutes / step - 1e-6) * step;
+function suggestedWeek(need) { const m = need.daily + (need.total - need.daily) * KEEP_UP_ROOM; return roundUp(m, m > 60 ? 30 : 15); }
+// What seven day times really give in a usual week: Busy and Light weekdays counted, and what still happens on a day with no time.
+const weekdayWeight = (data, wd) => DAY_WEIGHT[data.settings?.dayKinds?.weekly?.[wd]] ?? 1;
+function dayTimesGive(data, minutes, need) { return minutes.reduce((n, m, wd) => n + (m * weekdayWeight(data, wd) || need.pinned[wd]), 0); }
+/* The suggested time split over the weekdays: as even as it goes in quarter hours, with at least each day's set-day tasks.
+   Days she set to No tasks, and Don't schedule anything days, stay free. */
+function suggestedTimes(data, need, minutes = null) {
+  const open = [0, 1, 2, 3, 4, 5, 6].filter(wd => weekdayWeight(data, wd) && (!minutes?.some(Boolean) || minutes[wd]));
+  const out = Array(7).fill(0), goal = suggestedWeek(need); if (!open.length) return out;
+  open.forEach(wd => { out[wd] = roundUp(need.pinned[wd] / weekdayWeight(data, wd), 15); });
+  while (dayTimesGive(data, out, need) < goal) out[open.reduce((a, b) => out[b] < out[a] ? b : a)] += 15;
+  return out;
+}
 // Whether a day from `from` on in a week plan still has half an hour or more of her own time open (only what is due gets planned).
 function timeLeftOver(data, week, from) {
   if (!ownTimes(data)) return false;
   return [0, 1, 2, 3, 4, 5, 6].map(d => ({ d, date: addDays(week.weekStart, d) })).some(({ d, date }) => date >= from && !isTripDay(data, date)
-    && dayLimit(data, date, week.nudge) - busyMinutesOn(data, date, false) - week.entries.filter(e => e.day === d && !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0) >= 30);
+    && dayLimit(data, date, week.nudge) - busyMinutesOn(data, date, false) - dailyLoad(data, date) - week.entries.filter(e => e.day === d && !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0) >= 30);
 }
+// The minutes a date's Every day tasks take of her own time: 0 unless 'Count daily tasks toward this time' is on.
+const countsDaily = data => !!ownTimes(data) && !!data.settings.dayTimes.daily;
+function dailyLoad(data, date) { return countsDaily(data) ? everyDayTasks(data, date).filter(everyDayFilter(data, date)).filter(t => !taskHelper(data, t)).reduce((n, t) => n + taskMinutes(t), 0) : 0; }
 // The week's minutes before Busy week / Light week.
 function usualBudget(data, weekStart) { const own = ownTimes(data); return own ? own.reduce((a, b) => a + b, 0) : learnedBudget(data, weekStart); }
 /* Minutes last week's plan still brings to each day of a new week: tasks set aside for a date in it, and undone ones that
@@ -206,14 +241,18 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
   // O24: the minutes a day can still take (Infinity without her own day times). What goes on a day anyway is counted first.
   const limit = [0, 1, 2, 3, 4, 5, 6].map(d => dayLimit(data, dateAt(d), nudge)), picked = Array(7).fill(0);
   const room = d => limit[d] - load[d];
+  // Her daily tasks, when she counts them; a day they fill completely takes nothing else.
+  const dailies = [0, 1, 2, 3, 4, 5, 6].map(d => dailyLoad(data, dateAt(d)));
   if (own) {
+    dailies.forEach((m, d) => { load[d] += m; });
     incomingLoad(data, weekStart, startDay).forEach((m, d) => { load[d] += m; });
     for (const t of data.tasks) if (dueThisWeek(t)) load[daysBetween(weekStart, t.dueDate)] += taskHelper(data, t) ? 0 : taskMinutes(t);
   }
-  // Whether a task may go on a day: there is room, or it is longer than any of its days and this is the longest of them with
-  // nothing else picked for it yet (so a long task isn't left out forever).
-  const longest = task => Math.max(0, ...[0, 1, 2, 3, 4, 5, 6].filter(d => fits(task, d)).map(d => limit[d]));
-  const hasRoom = (c, d) => !own || !c.minutes || c.minutes <= room(d) || (c.minutes > longest(c.task) && limit[d] === longest(c.task) && !picked[d] && busyMinutesOn(data, dateAt(d), false) < limit[d]);
+  // Whether a task may go on a day: there is room, or it is longer than any of its days can ever take
+  // beside their set-day tasks, and this is the best of them with nothing else picked for it yet (so it isn't left out forever).
+  const fixedLoad = [...dailies], usually = d => limit[d] - fixedLoad[d];
+  const longest = task => Math.max(...[0, 1, 2, 3, 4, 5, 6].filter(d => fits(task, d)).map(usually));
+  const hasRoom = (c, d) => !own || !c.minutes || c.minutes <= room(d) || (c.minutes > longest(c.task) && usually(d) === longest(c.task) && !picked[d] && dailies[d] < limit[d] && busyMinutesOn(data, dateAt(d), false) < limit[d]);
   // The days with room; for a 'Must get done' task all its days when none has any.
   const roomy = (c, days) => { const free = days.filter(d => hasRoom(c, d)); return free.length || !mustDo(c.task) ? free : days; };
   const take = (c, day) => { load[day] += c.minutes; if (c.minutes) picked[day]++; };
@@ -274,7 +313,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
       for (const date of turns) {
         const day = daysBetween(weekStart, date);
         if (day < startDay || keptOff(data, c.task, date) || !inSeason(c.task, date) || turnTaken(c, date, turns) || turnDoneAhead(data, c.task, c.partId, date)) continue;
-        chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes;
+        chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes; fixedLoad[day] += c.minutes;
       }
       continue;
     }
@@ -285,7 +324,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
       for (const date of turns.filter(d => d >= dateAt(startDay))) {
         if (!exactDateOpen(data, c.task, c.partId, c.lastDone, date) || turnTaken(c, date, turns)) continue;
         const day = daysBetween(weekStart, date);
-        chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes;
+        chosen.push({ c, day }); left -= c.minutes; load[day] += c.minutes; fixedLoad[day] += c.minutes;
       }
       continue;
     }
@@ -648,7 +687,7 @@ function spreadPlan(data, today) {
     const date = addDays(today, k), day = todayIdx + k, w = dayWeight(data, date);
     if (k && !w) continue;
     const there = (day <= 6 ? week.entries.filter(e => e.day === day && !e.skipped && !pile.includes(e)) : preview.entries.filter(e => e.day === day - 7)).filter(e => entryTask(data, e));
-    days.push({ k, day, date, w: w || 0.5, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date, false) + there.filter(own).reduce((n, e) => n + entryMinutes(data, e), 0) });
+    days.push({ k, day, date, w: w || 0.5, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date, false) + dailyLoad(data, date) + there.filter(own).reduce((n, e) => n + entryMinutes(data, e), 0) });
   }
   return pile.map(e => ({ e, m: entryMinutes(data, e) })).sort((a, b) => b.m - a.m).map(({ e, m }) => {
     const key = `${e.taskId}:${e.partId || ''}`;
@@ -883,6 +922,9 @@ function changeWeekStart(data, today) {
   const old = data.week, weekStart = weekStartOf(today, firstWeekday(data));
   if (!old || old.weekStart === weekStart) return false;
   const end = addDays(weekStart, 6), entries = [];
+  // Done and skipped turns on days the new week leaves out wait in week.earlier, so trying another day and going back keeps them (S147).
+  const past = [...(old.earlier || []), ...old.entries.filter(e => !e.moveTo && (e.done || e.skipped)).map(e => ({ date: addDays(old.weekStart, e.day), entry: e }))].filter(x => x.date < weekStart);
+  for (const x of old.earlier || []) if (x.date >= weekStart && x.date <= end && data.tasks.some(t => t.id === x.entry.taskId) && (!x.entry.doneLogId || data.doneLog.some(l => l.id === x.entry.doneLogId))) entries.push({ ...x.entry, day: daysBetween(weekStart, x.date), changedAt: Date.now() });
   for (const e of old.entries) {
     if (e.moveTo) { if (e.moveTo > end) entries.push({ ...e, day: 0 }); continue; }   // set aside by Spread these out: lands below, or waits for its week
     const date = addDays(old.weekStart, e.day);
@@ -892,6 +934,7 @@ function changeWeekStart(data, today) {
   }
   const startDay = Math.max(0, Math.min(dayIndex(today, firstWeekday(data)), daysBetween(weekStart, addDays(old.weekStart, old.startDay))));
   const week = { ...old, id: newId(), weekStart, startDay, entries, changedAt: Date.now() };
+  if (past.length) week.earlier = past; else delete week.earlier;
   landMoved(data, old.entries, week, today);
   rollForward(data, week, today);
   data.week = replanWeek(data, week, today);
@@ -1019,10 +1062,10 @@ function pocketOptions(data, today, minutes) {
   }
   return options;
 }
-// The line on This Week; a week of only 0-minute tasks isn't empty.
+// The line on This Week; a week of only 0-minute tasks isn't empty. Daily tasks are in it when she counts them toward her time.
 function weekPlannedText(data) {
-  const minutes = plannedMinutes(data);
-  return !minutes && (data.week?.entries || []).some(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))) ? 'No time needed' : plannedText(minutes);
+  const daily = data.week ? [0, 1, 2, 3, 4, 5, 6].reduce((n, d) => n + dailyLoad(data, addDays(data.week.weekStart, d)), 0) : 0, minutes = plannedMinutes(data) + daily;
+  return !minutes && (data.week?.entries || []).some(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))) ? 'No time needed' : plannedText(minutes) + (daily ? ' with daily tasks' : '');
 }
 function pocketItemName(data, item) {
   const task = data.tasks.find(t => t.id === item.taskId), part = item.partId && task.parts.find(p => p.id === item.partId);
