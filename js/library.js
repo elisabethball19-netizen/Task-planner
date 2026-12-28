@@ -376,14 +376,14 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
         ${MORE_STEPS_TAGS()}
         <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>`;
-      // Which of the two switches the picked schedule has (S137): an Every day task has only the trip one (company has its own
-      // rule, the Company list's Keep doing). The trip switch is on every repeating task (S146, her ask 2026-12-27) and
+      // Which of the two switches the picked schedule has (S137): both are on every repeating task (S146, her ask
+      // 2026-12-27; the company one on Every day tasks too since S176, where Keep doing in the Company list shows it as well). The trip one
       // follows the schedule's default, on for Roughly without Must get done, until she sets it by hand.
       let tripsByHand = draft.noTrips !== undefined;
       const tripsStart = () => mode() === 'turn' && !body.querySelector('[data-field=must-do]').checked;
       body.addEventListener('change', event => { if (event.target.matches('[data-field=noTrips]')) tripsByHand = event.target.checked !== tripsStart(); });
-      const keepOffShown = k => body.querySelector('[data-field=repeat]').checked && (k === 'noTrips' || !(mode() === 'days' && circles('set-day').length >= 6));
-      const keepOffOn = k => keepOffShown(k) && body.querySelector(`[data-field=${k}]`).checked;
+      const keepOffShown = () => body.querySelector('[data-field=repeat]').checked;
+      const keepOffOn = k => keepOffShown() && body.querySelector(`[data-field=${k}]`).checked;
       const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
       const mode = () => body.querySelector('[data-sched-mode][aria-pressed=true]')?.dataset.schedMode || 'turn';
@@ -444,8 +444,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           body.querySelector('[data-links]').innerHTML = linkDraft.map((r, i) => r.kind === 'lead' && mode() !== 'turn' ? '' : `<button type="button" class="prep-line" data-action="edit-link" data-index="${i}">${escapeHtml(linkLine(appData, r, draft))}</button>`).join('');
         }
         if (!tripsByHand) body.querySelector('[data-field=noTrips]').checked = tripsStart();
-        body.querySelectorAll('[data-keep-off-row]').forEach(el => { el.hidden = !keepOffShown(el.dataset.keepOffRow); });
-        body.querySelector('[data-keep-off]').hidden = !keepOffShown('noTrips') && !keepOffShown('noCompany');
+        body.querySelector('[data-keep-off]').hidden = !keepOffShown();
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
