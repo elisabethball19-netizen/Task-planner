@@ -19,6 +19,7 @@ function holdSwitch(row) {
     open(find()); const depth = document.querySelectorAll('.form-dialog').length;
     const watch = new MutationObserver(() => {
       if (document.querySelectorAll('.form-dialog').length >= depth) return; watch.disconnect();
+      if (d.keep && row.isConnected) { row.dispatchEvent(new CustomEvent('held', { bubbles: true })); return; }   // its list draws itself again
       const now = find(); if (row.isConnected && now && span.firstChild?.nodeType === 3) span.firstChild.textContent = now.name;
     });
     watch.observe(document.body, { childList: true });

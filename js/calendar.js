@@ -15,11 +15,11 @@
      prepOver (trips, v91: { <master prep id>: { name, minutes, daysBefore } changed for this trip, or { hidden: true } }), changedAt }
    Prep lists (data.prepLists, one record per kind, her answers 2026-12-18 23:12-23:15):
    { id, kind ('trip' | 'company'), prep: [{ id, name, minutes, daysBefore }] (the same every time, editable),
-     keep: [task ids] (company: Every day tasks that stay on and other tasks that never move; trip: tasks that can't wait
+     keep: [task ids] (company: tasks that never move off those days; an Every day task there goes by its own noCompany, read
+     the list through keepSet, S174; trip: tasks that can't wait
      while she's away, offered as an Arrange cover task when she adds a trip), changedAt }
    Busy days count as already full when tasks are spread over the week, so fewer land there (All day: none).
-   Trip days: see keptOff in js/plan.js and everyDayFilter below; company days are lighter and show only the Every day tasks
-   she picked. Prep tasks show on their day (days before the start); one not ticked waits on Today until the start.
+   Trip days: see keptOff in js/plan.js and everyDayFilter below; company days are lighter. Prep tasks show on their day (days before the start); one not ticked waits on Today until the start.
    The plain functions come first; the dialogs follow. */
 const BUSY_CHOICES = [[60, '1 hour'], [120, '2 hours'], [240, '4 hours'], ['day', 'All day']];
 const REPEAT_CHOICES = [['none', 'Doesn’t repeat'], ['week', 'Every week'], ['month', 'Every month'], ['year', 'Every year']];
@@ -240,10 +240,34 @@ function eventTag(event) {
 }
 const KIND_LABEL = { busy: 'Busy', trip: 'Trip', company: 'Company' };
 // Every day tasks shown on a day: on a trip day like any other (S144, her ask 2026-12-27) unless the task has 'Don’t
-// schedule during trips'; only her picked ones while company is here.
+// schedule during trips'; the same with company and 'Don’t schedule during company' (S174, her ask 2026-12-28).
 function everyDayFilter(data, date) {
-  const away = isTripDay(data, date), keep = rangeOn(data, date, 'company') ? new Set(prepListFor(data, 'company').keep) : null;
-  return t => !(away && offTrips(t)) && (!keep || keep.has(t.id));
+  const away = isTripDay(data, date), company = !!rangeOn(data, date, 'company');
+  return t => !(away && offTrips(t)) && !(company && t.noCompany);
+}
+/* The tasks switched on in a kind's Can't wait / Keep doing list. For company it is the same setting as the task's own 'Don’t
+   schedule during company', seen the other way round (S174): an Every day task is on unless the task says so, any other
+   task is on when picked here and the task doesn't say so. */
+function keepSet(data, kind) {
+  const ids = prepListFor(data, kind).keep;
+  if (kind !== 'company') return new Set(ids);
+  return new Set(data.tasks.filter(t => !t.noCompany && (t.kind === 'always' ? isRepeating(t) : ids.includes(t.id))).map(t => t.id));
+}
+// A window's own copy of the list: keep = its switches, was = what was saved. syncKeep takes over what changed in Edit task meanwhile.
+const keepDraft = kind => { const was = keepSet(appData, kind); return { was, keep: new Set(was) }; };
+function syncKeep(l, kind) {
+  const now = keepSet(appData, kind);
+  for (const id of new Set([...now, ...l.was])) if (now.has(id) !== l.was.has(id)) now.has(id) ? l.keep.add(id) : l.keep.delete(id);
+  l.was = now;
+}
+// Saves the switches: into rec.keep, and for company also on the tasks that were switched here.
+function saveKeep(d, rec, kind, l) {
+  const company = kind === 'company';
+  if (company) for (const t of d.tasks) {
+    const on = l.keep.has(t.id); if (on === l.was.has(t.id)) continue;
+    if (on && t.noCompany) { delete t.noCompany; touch(t); } else if (!on && t.kind === 'always') { t.noCompany = true; touch(t); }
+  }
+  touch(Object.assign(rec, { prep: l.prep.map(p => ({ ...p })), keep: d.tasks.filter(t => l.keep.has(t.id) && !(company && t.kind === 'always')).map(t => t.id) }));
 }
 
 // Tasks left out for a trip (away) come back when the trip is deleted or no longer covers their day.
@@ -277,7 +301,7 @@ function easeBusyDays(data, today) {
   // S135: the only turn this week of a 'Must get done' task isn't left out for a trip; it looks for another day instead.
   const onlyTurn = e => mustDo(entryTask(data, e)) && !week.entries.some(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && !keptOff(data, entryTask(data, e), dateOf(x.day)));
   let moved = 0;
-  const companyKeep = new Set(prepListFor(data, 'company').keep);
+  const companyKeep = keepSet(data, 'company');
   for (const d of days) {
     if (!busyMinutesOn(data, dateOf(d))) continue;
     // Days a task stays off (keptOff: trips, company): ones that can't move are left for next time (Not this week, undoable).
@@ -393,12 +417,12 @@ const KIND_CHOICES = [['busy', 'Busy day'], ['trip', 'Trip'], ['company', 'Compa
 const KIND_HINTS = {
   busy: 'Fewer tasks will be planned on your busy day.',
   trip: 'Most Roughly tasks stay off your plan while you’re away. Each task has a switch for this in Edit task. Your packing list and prep jobs are under the suitcase.',
-  company: 'While company’s here, the only scheduled tasks will be the ones you pick. Schedule your company prep tasks below.'
+  company: 'Fewer tasks will be planned while company’s here. Daily tasks stay on unless you switch them off. Schedule your company prep tasks below.'
 };
 const KIND_PLACEHOLDER = { busy: 'What’s on, like Piano lessons', trip: 'Where to, like Lake Tahoe', company: 'Who’s coming, like Grandma' };
 const KIND_TITLE = { busy: 'Edit busy day', trip: 'Edit trip', company: 'Edit company visit' };
 const KEEP_TITLE = { trip: 'Can’t wait while you’re away', company: 'Keep doing while company’s here' };
-const KEEP_HINT = { trip: 'When you add a trip, you’ll be asked whether to add a task to arrange cover for these.', company: 'Daily tasks that stay on, and other tasks that never move off those days.' };
+const KEEP_HINT = { trip: 'When you add a trip, you’ll be asked whether to add a task to arrange cover for these.', company: 'Daily tasks stay on unless you switch them off. Switch on any other task that should never move off those days.' };
 const KEEP_SHORTLIST = 5;
 const PREP_LIST_TITLE = { trip: 'Trip prep', company: 'Before company comes' };
 const sectionHead = (title, add) => `<div class="cal-section-head"><span class="cal-section-title">${escapeHtml(title)}</span>${add ? `<button type="button" class="iconbtn cal-head-add" data-action="${add.action}" title="${escapeHtml(add.label)}" aria-label="${escapeHtml(add.label)}">${icon('plus')}</button>` : ''}</div>`;
@@ -412,10 +436,12 @@ function prepLineHtml(p, extra) {
   const sub = prepLineText({ ...p, name: '' }, extra).replace(/^ · /, '');
   return `<span class="prep-line-name">${escapeHtml(p.name)}</span><span class="prep-line-sep"> · </span><span class="prep-line-sub">${escapeHtml(sub)}</span>`;
 }
-// Tasks for the Keep doing / Can't wait list, likeliest first: picked ones, then Every day, then the ones that come round most often.
-function keepCandidates(data, keep) {
+// Tasks for the Keep doing / Can't wait list, likeliest first: ones she set (for company a daily one is on by itself, so there
+// it's the ones switched off), then Every day, then the ones that come round most often.
+const keepPicked = (t, keep, kind) => keep.has(t.id) !== (kind === 'company' && t.kind === 'always');
+function keepCandidates(data, keep, kind) {
   return data.tasks.filter(t => !t.paused && isRepeating(t))
-    .sort((a, b) => keep.has(b.id) - keep.has(a.id) || (b.kind === 'always') - (a.kind === 'always')
+    .sort((a, b) => keepPicked(b, keep, kind) - keepPicked(a, keep, kind) || (b.kind === 'always') - (a.kind === 'always')
       || (a.kind === 'always' ? 0 : rhythmDays(a)) - (b.kind === 'always' ? 0 : rhythmDays(b)) || a.name.localeCompare(b.name));
 }
 const keepSwitch = (t, keep) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-keep="${t.id}"${keep.has(t.id) ? ' checked' : ''}><span>${escapeHtml(t.name)}${t.kind === 'always' ? ' <small class="keep-note">Every day</small>' : ''}</span></label>`;
@@ -435,7 +461,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
   const packStart = event?.kind === 'trip' ? (date && occurrenceOn(event, date) === date ? date : typeof tripStartFor === 'function' ? tripStartFor(event, todayString()) : event.date) : null;
   if (typeof tripPackDraft === 'function') { draft.pack = tripPackDraft(event, packStart); draft.packWas = JSON.stringify(draft.pack); }
   const lists = {};
-  const listDraft = kind => lists[kind] || (lists[kind] = (l => ({ prep: l.prep.map(p => ({ ...p })), keep: new Set(l.keep), changed: false }))(prepListFor(appData, kind)));
+  const listDraft = kind => lists[kind] || (lists[kind] = (l => ({ prep: l.prep.map(p => ({ ...p })), ...keepDraft(kind), changed: false }))(prepListFor(appData, kind)));
   const dateButton = (field, value, label, text = eventDateText(value)) => `<button type="button" class="field-input field-picker" data-field="${field}" aria-label="${label}: ${escapeHtml(text)}"><span class="field-picker-text">${escapeHtml(text)}</span>${icon('week')}</button>`;
   let body;
   const busyBox = () => draft.busy === 'day' ? '' : String(draft.busyUnit === 'hours' ? +(draft.busy / 60).toFixed(2) : draft.busy);
@@ -476,8 +502,9 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         } else if (range) {
           // O20: how many guests, so Meal Rotation can offer to scale dinner (optional).
           if (draft.kind === 'company') html += `<div class="field">${sectionHead('How many guests')}<div class="prep-numbers"><input type="number" class="field-input field-number" data-field="guests" inputmode="numeric" min="1" max="50" aria-label="How many guests" placeholder="–" value="${escapeHtml(draft.guestsRaw)}"><span class="field-word">guests (optional)</span></div></div>`;
-          const l = listDraft(draft.kind), cands = keepCandidates(appData, l.keep);
-          const shown = cands.filter((t, i) => l.keep.has(t.id) || i < KEEP_SHORTLIST);
+          const l = listDraft(draft.kind); syncKeep(l, draft.kind);
+          const cands = keepCandidates(appData, l.keep, draft.kind);
+          const shown = cands.filter((t, i) => keepPicked(t, l.keep, draft.kind) || i < KEEP_SHORTLIST);
           if (draft.kind === 'company') html += `<div class="field">${sectionHead(PREP_LIST_TITLE[draft.kind], { action: 'add-prep', label: 'Add prep task' })}
             <div class="prep-lines">${l.prep.map((p, i) => `<button type="button" class="prep-line prep-line-two" data-prep-index="${i}">${prepLineHtml(p)}</button>`).join('')}
             ${draft.extraPrep.map((p, i) => `<button type="button" class="prep-line prep-line-two" data-extra-index="${i}">${prepLineHtml(p, true)}</button>`).join('')}
@@ -532,13 +559,14 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
           openPrepItemDialog(null, draft.kind, next => { l.prep.push({ id: newId(), ...next }); l.changed = true; draw(); });
         } else if (action === 'all-keep') {
           const l = listDraft(draft.kind);
-          openKeepDialog(draft.kind, l.keep, keep => { l.keep = keep; l.changed = true; draw(); });
+          openKeepDialog(draft.kind, l.keep, keep => { syncKeep(l, draft.kind); l.keep = keep; l.changed = true; draw(); });
         }
       });
       b.addEventListener('change', e => {
         const k = e.target.closest('[data-keep]'); if (!k) return;
         const l = listDraft(draft.kind); k.checked ? l.keep.add(k.dataset.keep) : l.keep.delete(k.dataset.keep); l.changed = true;
       });
+      b.addEventListener('held', () => { keepName(); draw(); });   // a task edited by a hold (js/hold.js)
       b.addEventListener('input', e => { if (e.target.matches('[data-field=busy-other]')) { readBusy(); syncBusy(); } });
       draw();
     },
@@ -580,8 +608,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
           if (!Array.isArray(d.prepLists)) d.prepLists = [];
           let rec = d.prepLists.find(x => x.kind === kind);
           if (!rec) { rec = { id: newId(), kind }; d.prepLists.push(rec); }
-          const ids = new Set(d.tasks.map(t => t.id));
-          touch(Object.assign(rec, { prep: l.prep.map(p => ({ ...p })), keep: [...l.keep].filter(id => ids.has(id)) }));
+          saveKeep(d, rec, kind, l);
         }
         if (fields.kind !== 'reminder') moved = easeBusyDays(d, today);
       });
@@ -702,12 +729,13 @@ function prepListSummary(kind) {
 }
 function openPrepListDialog(kind, after = null) {
   const saved = prepListFor(appData, kind);
-  const l = { prep: saved.prep.map(p => ({ ...p })), keep: new Set(saved.keep), changed: false };
+  const l = { prep: saved.prep.map(p => ({ ...p })), ...keepDraft(kind), changed: false };
   let body;
   const openSecs = new Set();
   // Flat sections by when, like every master list (S113, her ask 2026-12-27 1:38 PM); all start closed. The + is by the title.
   const draw = () => {
-    const cands = keepCandidates(appData, l.keep), shown = cands.filter((t, i) => l.keep.has(t.id) || i < KEEP_SHORTLIST);
+    syncKeep(l, kind);
+    const cands = keepCandidates(appData, l.keep, kind), shown = cands.filter((t, i) => keepPicked(t, l.keep, kind) || i < KEEP_SHORTLIST);
     const fold = (key, name, count, inner) => masterFold({ key, name, count, open: openSecs.has(key), cls: '', data: `data-prep-sec="${key}"`, tap: `data-prep-fold="${key}"`, body: inner });
     const jobs = PREP_GROUPS.map(([key, name, test]) => { const mine = l.prep.map((p, i) => ({ p, i, days: prepDays(p) })).filter(test).sort((a, b) => b.days - a.days || a.p.name.localeCompare(b.p.name)); if (!mine.length) return '';
       return fold(key, key === 'day' && kind === 'company' ? 'The day they arrive' : name, mine.length === 1 ? '1 task' : `${mine.length} tasks`, `<div class="prep-lines pack-fold-items">${mine.map(({ p, i }) => `<button type="button" class="prep-line prep-line-two" data-prep-index="${i}">${prepLineHtml(p)}</button>`).join('')}</div>`); }).join('');
@@ -731,9 +759,10 @@ function openPrepListDialog(kind, after = null) {
         else if (line) {
           const i = Number(line.dataset.prepIndex);
           openPrepItemDialog(l.prep[i], kind, next => { l.prep[i] = { ...l.prep[i], ...next }; l.changed = true; openFor(l.prep[i]); draw(); }, () => { l.prep.splice(i, 1); l.changed = true; draw(); });
-        } else if (action === 'all-keep') openKeepDialog(kind, l.keep, keep => { l.keep = keep; l.changed = true; draw(); });
+        } else if (action === 'all-keep') openKeepDialog(kind, l.keep, keep => { syncKeep(l, kind); l.keep = keep; l.changed = true; draw(); });
       });
-      b.addEventListener('change', e => { const k = e.target.closest('[data-keep]'); if (!k) return; k.checked ? l.keep.add(k.dataset.keep) : l.keep.delete(k.dataset.keep); l.changed = true; const n = body.querySelector('[data-prep-sec=keep] .pack-fold-count'); if (n) n.textContent = n.textContent.replace(/^\d+/, l.keep.size); });
+      b.addEventListener('change', e => { const k = e.target.closest('[data-keep]'); if (!k) return; k.checked ? l.keep.add(k.dataset.keep) : l.keep.delete(k.dataset.keep); l.changed = true; const n = body.querySelector('[data-prep-sec=keep] .pack-fold-count'); if (n) n.textContent = n.textContent.replace(/^\d+/, keepCandidates(appData, l.keep, kind).filter(t => l.keep.has(t.id)).length); });
+      b.addEventListener('held', draw);   // edited by a hold (js/hold.js)
       draw();
     },
     onSave: () => {
@@ -742,8 +771,7 @@ function openPrepListDialog(kind, after = null) {
         if (!Array.isArray(d.prepLists)) d.prepLists = [];
         let rec = d.prepLists.find(x => x.kind === kind);
         if (!rec) { rec = { id: newId(), kind }; d.prepLists.push(rec); }
-        const ids = new Set(d.tasks.map(t => t.id));
-        touch(Object.assign(rec, { prep: l.prep.map(p => ({ ...p })), keep: [...l.keep].filter(id => ids.has(id)) }));
+        saveKeep(d, rec, kind, l);
       });
       if (!ok) return false;
       after?.(); afterDialogClosed(() => showUndoToast(`${PREP_LIST_TITLE[kind]} saved`));
@@ -753,12 +781,13 @@ function openPrepListDialog(kind, after = null) {
 }
 // Every task for the Keep doing / Can't wait list (the event dialog shows only the likeliest few, S11).
 function openKeepDialog(kind, keep, onSave) {
-  const picked = new Set(keep), tasks = keepCandidates(appData, picked);
+  const l = { keep: new Set(keep), was: keepSet(appData, kind) }, picked = l.keep;
   const dialog = openFormDialog({
     title: KEEP_TITLE[kind],
     build: body => {
       body.classList.add('cal-dialog');
-      body.innerHTML = `<div class="keep-list">${tasks.map(t => keepSwitch(t, picked)).join('') || '<p class="cal-none">No tasks yet.</p>'}</div>`;
+      const draw = () => { syncKeep(l, kind); body.innerHTML = `<div class="keep-list">${keepCandidates(appData, picked, kind).map(t => keepSwitch(t, picked)).join('') || '<p class="cal-none">No tasks yet.</p>'}</div>`; };
+      draw(); body.addEventListener('held', draw);   // edited by a hold (js/hold.js)
       body.addEventListener('change', e => { const k = e.target.closest('[data-keep]'); if (k) k.checked ? picked.add(k.dataset.keep) : picked.delete(k.dataset.keep); });
     },
     onSave: () => { onSave(picked); }
