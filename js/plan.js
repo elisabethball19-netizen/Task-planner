@@ -549,7 +549,7 @@ function placeLinked(d, task, today) {
    the task, or one of its steps, never shares a day with; it counts both ways. */
 function apartRules(data) {
   const real = (id, partId) => data.tasks.some(t => t.id === id && (!partId || t.parts.some(p => p.id === partId)));
-  return data.tasks.flatMap(t => (t.apart || []).filter(x => real(t.id, x.part) && real(x.taskId, x.partId)).map(x => [[t.id, x.part || null], [x.taskId, x.partId || null]]));
+  return data.tasks.flatMap(t => (t.apart || []).filter(x => !x.paused && real(t.id, x.part) && real(x.taskId, x.partId)).map(x => [[t.id, x.part || null], [x.taskId, x.partId || null]]));
 }
 function apartClash(rules, a, b) {
   const is = ([id, partId], e) => e.taskId === id && (!partId || e.partId === partId);
@@ -614,7 +614,7 @@ function fixedDates(task, from, to) {
   const out = []; for (let d = from; d <= to; d = addDays(d, 1)) if (pinnedDays(task).includes(weekdayOf(d))) out.push(d);
   return out;
 }
-function linkLeaderId(data, entry) { return data.tasks.find(t => t.id === entry.taskId)?.link?.taskId || null; }
+function linkLeaderId(data, entry) { const link = data.tasks.find(t => t.id === entry.taskId)?.link; return link && !link.paused ? link.taskId || null : null; }
 // Entries that must move or be skipped with this one (O9 'needs' links), and the ones that follow those.
 function linkedEntries(week, entryId) {
   const out = [], ids = [entryId];
@@ -940,7 +940,7 @@ function neatRhythm(days) {
 function rhythmSuggestion(data, today) {
   let best = null;
   for (const task of data.tasks) {
-    if (task.paused || !isRepeating(task) || task.kind !== 'turn' || task.parts.length || task.months.length || (task.link && !task.link.roughly)) continue;
+    if (task.paused || !isRepeating(task) || task.kind !== 'turn' || task.parts.length || task.months.length || (task.link && !task.link.roughly && !task.link.paused)) continue;
     const dates = [...new Set(data.doneLog.filter(l => l.taskId === task.id && l.date <= today && l.date >= (task.rhythmSince || '')).map(l => l.date))].sort().slice(-RHYTHM_LOOK);
     if (dates.length < RHYTHM_TIMES) continue;
     const gaps = dates.slice(1).map((d, i) => daysBetween(dates[i], d)), mid = [...gaps].sort((a, b) => a - b), n = mid.length;
