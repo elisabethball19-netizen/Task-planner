@@ -94,7 +94,7 @@ const randomWeek = ({ seed, steps }) => {
     return makeTask(o); };
   let n = 0; appData.people = [touch({ id: 'px', name: 'Robin' })]; appData.settings.setupDone = true;
   appData.groups = [touch({ id: 'up', name: 'Upstairs', weekly: true, together: true })];   // S132: some are planned together
-  for (let i = 0; i < 6 + I(14); i++) { const t = mkTask(n++); if (t.kind === 'turn' && isRepeating(t) && C(.35) && appData.tasks.length) t.link = { taskId: P(appData.tasks).id, roughly: C(.4), days: I(3), before: C(.4) }; if (t.link && seed % 3 === 0) { const l = findTask(t.link.taskId); if (l.parts.length) t.link.partId = l.parts[seed % l.parts.length].id; } if (C(.35)) t.tags = ['up']; appData.tasks.push(t); }
+  for (let i = 0; i < 6 + I(14); i++) { const t = mkTask(n++); if (t.kind === 'turn' && isRepeating(t) && C(.35) && appData.tasks.length) t.link = { taskId: P(appData.tasks).id, roughly: C(.4), days: I(3), before: C(.4) }; if (t.link && seed % 3 === 0) { const l = findTask(t.link.taskId); if (l.parts.length) t.link.partId = l.parts[seed % l.parts.length].id; } if (t.link && seed % 4 === 1) t.link.paused = true; if (C(.35)) t.tags = ['up']; appData.tasks.push(t); }
   if (C(.4)) appData.settings.weekStartDay = I(7);
   // S165: some never share a day, whole tasks or single steps (every other household, so the rest stays as it was).
   const mkApart = () => { const t = P(appData.tasks), o = P(appData.tasks); if (t === o) return; const step = x => x.parts.length && C(.5) ? P(x.parts).id : null; t.apart = [...(t.apart || []), { taskId: o.id, partId: step(o), part: step(t) }]; };

@@ -32,7 +32,7 @@ function doneBox(key, done, name) {
 }
 
 function entryLine(entry) {
-  const key = `e:${entry.id}`, task = entryTask(appData, entry), isOpen = openEntry === key;
+  const key = entry.logId ? `l:${entry.logId}` : `e:${entry.id}`, task = entryTask(appData, entry), isOpen = openEntry === key;
   const name = entryName(appData, entry), safe = escapeHtml(name), who = helperName(appData, task);
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
@@ -103,13 +103,14 @@ function dayCard(day, today, preview = null) {
     const away = calendarItemsFor(appData, date, today).filter(x => x.busy && (x.event.kind === 'trip' || x.event.kind === 'company'))
       .map(x => `<p class="past-day-line past-event-line"><span class="past-event-kind">${escapeHtml(KIND_LABEL[x.event.kind])}</span> ${escapeHtml(x.event.name)}</p>`).join('');
     // S171 (her ask 2026-12-28): the count and time, not the names. A day with nothing done keeps its dash.
-    const doneLine = done ? `<p class="past-day-line past-day-count">${done} of ${total} ${total === 1 ? 'task' : 'tasks'} completed${minutes && displaySetting('showMinutes') ? ` • ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : ''}</p>` : away ? '' : '<p class="past-day-line"><span class="day-empty">—</span></p>';
+    const doneLine = done ? `<p class="past-day-line past-day-count">${done} of ${total} ${total === 1 ? 'task' : 'tasks'} completed${minutes && displaySetting('showMinutes') ? ` in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : ''}</p>` : away ? '' : '<p class="past-day-line"><span class="day-empty">—</span></p>';
     return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
   }
   // S170: what is done moves under a closed Completed line at the bottom of its day (next week's preview has nothing done).
+  // S184: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
   const isDone = e => day < 7 && e.done, plans = calendarItemsFor(appData, date, today).filter(x => x.date === date);
   const lines = entries.filter(e => !isDone(e)).map(e => day > 6 ? previewLine(e, date) : entryLine(e)).join(''), events = plans.filter(x => !x.done).map(eventLine).join('');
-  const done = [...plans.filter(x => x.done).map(eventLine), ...entries.filter(isDone).map(entryLine)];
+  const done = [...jobsDoneOn(appData, date).map(eventLine), ...doneOnDate(appData, date).map(entryLine)];
   return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${doneFold(date, done)}${events || lines || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
 }
 function doneFold(date, rows) {
@@ -353,6 +354,8 @@ function markAhead(d, taskId, partId, date, today) {
   d.week.entries.push(newEntry({ ...ahead, ahead: true, taskId, partId, day: dayIndex(today, firstWeekday(d)), done: true, doneDate: today, doneLogId: logId }));
   return logId;
 }
+// S184: a done mark with no line on the week (Done today on Tasks).
+function logNotDone(id) { openEntry = null; commitChange('Not done', d => markUndone(d, id)); }
 function entryNotDone(id) {
   openEntry = null;
   commitChange('Not done', d => { const e = findEntry(d, id), task = d.tasks.find(t => t.id === e.taskId); markUndone(d, e.doneLogId);
@@ -637,8 +640,8 @@ function handleWeekClick(event) {
     case 'skip': kind === 'p' ? previewSkip(id) : entrySkip(id); break;
     case 'done': kind === 'p' ? previewFinish(id) : entryDone(id); break;
     case 'timer': kind === 'p' ? startAheadTimer(id) : startTimer(id); break;
-    case 'edit-entry': { if (kind === 'd' || kind === 'p') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
-    case 'not-done': entryNotDone(id); break;
+    case 'edit-entry': { if (kind === 'l') { const t = findTask(appData.doneLog.find(l => l.id === id)?.taskId); if (t) openTaskDialog(t); break; } if (kind === 'd' || kind === 'p') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
+    case 'not-done': kind === 'l' ? logNotDone(id) : entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;
     case 'replan': replan(); break;
