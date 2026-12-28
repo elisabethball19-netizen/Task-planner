@@ -83,7 +83,7 @@ function handleLinksClick(event) {
     case 'toggle': { const id = `${x.task.id}|${x.part || ''}|${x.key}`; openLinkRow = openLinkRow === id ? null : id; renderView(); break; }
     case 'add': case 'edit': editBoxLink(button); break;
     case 'open': if (x.row) openTaskDialog(findTask(x.row.other)); break;
-    case 'remove': if (x.row) { const name = linkRowName(appData, x.row); openLinkRow = null; if (commitLinks('Remove link', x.task.id, x.rows, x.rows.filter(r => r !== x.row))) showUndoToast(`Link to ${name} removed`); } break;
+    case 'remove': if (x.row) { openLinkRow = null; commitLinks('Remove link', x.task.id, x.rows, x.rows.filter(r => r !== x.row)); } break;   // no message, her note 2026-12-28; the Undo arrow takes it back
   }
   return true;
 }

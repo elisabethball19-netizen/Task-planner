@@ -55,8 +55,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await open('b'); ok(await rows() === 'Wash laundry: Household laundry / Never the same day', `${N}: bedding shows Keep apart too`); ok(await days('b') !== '2', `${N}: and is off that day`);
     const full = await st();
     // Remove from the other side, Undo, reload
-    await box().locator('[data-link-act=toggle]').click(); await wait(); await box().locator('[data-link-act=remove]').click(); await wait(); ok(await rows() === '' && !(await st()).includes('partId":null') && (await p.locator('.undo-toast').textContent()).includes('Link to Wash laundry: Household laundry removed'), `${N}: the X removes it on both, with Undo`);
-    await p.evaluate(() => undoChange()); ok(await st() === full, `${N}: Undo brings it back`); await p.evaluate(() => loadData()); ok(await st() === full, `${N}: a reload keeps them`);
+    await box().locator('[data-link-act=toggle]').click(); await wait(); await box().locator('[data-link-act=remove]').click(); await wait(); ok(await rows() === '' && !(await st()).includes('partId":null') && await p.locator('.undo-toast').count() === 0, `${N}: the X removes it on both, with no message`);
+    await p.evaluate(() => scrollTo(0, 0)); await p.click('#undo'); await wait(); ok(await st() === full, `${N}: Undo brings it back`); await p.evaluate(() => loadData()); ok(await st() === full, `${N}: a reload keeps them`);
     // Refusals: already goes with another; same day and kept apart; Back changes nothing
     await open('b'); await box().locator('[data-link-act=add]').click(); await wait(); await top().locator('[data-link-who=other]').click(); await pick('Fold laundry'); await save();
     ok((await top().textContent()).includes('Fold laundry already goes with Wash laundry: Household laundry. Change that link first.'), `${N}: a task follows only one`);
