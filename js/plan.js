@@ -1006,7 +1006,7 @@ function tidyAheadTicks(data, today) {
   // Before S153, unticking one of several ticks of a day took the last-done date away though another tick still stood ('Not
   // done yet' beside a check, her picture 2026-12-27). Such a tick says it was done before on its own day: it gets the date
   // back. Only repeating tasks ticked under Coming up, and only what was last changed before the fix: later on, an earlier
-  // date is her own choice (Last done, or a one-time task set to be done again) and opening the app never changes it (S155).
+  // date is her own choice (Last done, or a one-time task set to be done again) and opening the app never changes it (S157).
   const before = r => r.changedAt < TICKS_FIXED_AT;
   for (const e of data.week?.entries || []) {
     const task = e.ahead && e.done && data.tasks.find(t => t.id === e.taskId), log = task && isRepeating(task) && data.doneLog.find(l => l.id === e.doneLogId);

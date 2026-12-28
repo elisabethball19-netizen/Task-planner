@@ -99,7 +99,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         markUndone(d, ids[order[0]]); if (d.tasks[0].lastDone !== today) out.push('first untick'); markUndone(d, ids[order[1]]); if (d.tasks[0].lastDone !== '2026-12-01') out.push('second untick ' + d.tasks[0].lastDone); }
       localStorage.setItem(STORAGE_PREFIX + DATA_KEY, was); loadData(); undoStack = []; renderView(); return out; });
     ok(!torn.length, `${T}: a checked task always has its last-done date, also after unticking one of two ticks ${torn.join(' | ')}`);
-    // S155: opening the app never changes a date or a plan she set herself, also for a task done twice that day.
+    // S157: opening the app never changes a date or a plan she set herself, also for a task done twice that day.
     const kept = await p.evaluate(raw => { const out = [], today = todayString(), was = localStorage.getItem(STORAGE_PREFIX + DATA_KEY), f = x => JSON.stringify(x, (k, v) => k === 'changedAt' ? undefined : v);
       const sets = { 'one-time, to do again': [{ repeats: false }, d => setOneTimeDate(d, d.tasks[0], '2026-12-29', today)], 'one-time, no date': [{ repeats: false }, d => { d.tasks[0].lastDone = null; }],
         'last done set earlier': [{}, d => { d.tasks[0].lastDone = '2026-12-20'; }], 'last done cleared': [{}, d => { d.tasks[0].lastDone = null; }], 'set day, earlier': [{ kind: 'pinned', days: [1], pinnedDay: 1 }, d => { d.tasks[0].lastDone = '2026-12-20'; }] };
