@@ -242,3 +242,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-27 5:18 PM (her ask) S150: tasks on a to-do list are dragged into order by holding and moving, like the Shopping List in Smorgas Board.
 - 2026-12-27 5:10 PM (her yes) S149: every window with one list to pick from works with one tap, no check; the Busy / Light day window keeps its check. WHY: the check was an extra step after the choice was already made, and the X and Undo cover a wrong tap.
 - 2026-12-27 5:12 PM (her ask) no weekday colors on the day names in Settings; everywhere else they stay.
+- 2026-12-27 5:35 PM (her ask) S151: a list's pencil opens the window with the switches, and the old Edit list page and the Add tasks row are gone. WHY: two ways into two windows for the same list; one does it all.
+- 2026-12-27 5:37 PM (her ask) S151: deleting a to-do list asks first, and keeps Undo. To-do lists only; the 2026-12-23 rule (delete at once with Undo) stands everywhere else.
