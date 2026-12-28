@@ -59,6 +59,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-action=starter]'); await p.waitForTimeout(100);
     await p.evaluate(long => commitChange('Edit task', d => { d.tasks.find(t => t.name === 'Tidy the entry').name = long; }), LONG);
     const top = () => p.locator('.form-dialog').last();
+    await p.click('[data-tab=lists]'); await p.screenshot({ path: `${shots}/${T}-nolists-360.png` });
+    ok(await p.locator('main > .add-part[data-action=tdl-add]').isVisible(), `${T}: with no lists there is a New list button`); await p.click('[data-tab=groups]');
     ok(await p.locator('.library-tabs [data-tab]').count() === 3 && await p.getAttribute('[data-tab=groups]', 'aria-pressed') === 'true', `${T}: Tasks has Groups, All tasks and To-do lists`);
     await p.click('[data-tab=all]');
     const active = await p.evaluate(() => appData.tasks.filter(t => !t.paused).length);
@@ -130,7 +132,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // To-do list: new list from the ticked tasks
     await row(LONG).locator('.tl-check').check();
     await p.click('[data-action=tl-to-list]');
-    ok(await top().getAttribute('aria-label') === 'New to-do list' && (await top().textContent()).includes('3 tasks'), `${T}: with no lists yet, To-do list starts a new one`);
+    ok(await top().getAttribute('aria-label') === 'New to-do list' && await top().locator('.part-row').count() === 3, `${T}: with no lists yet, To-do list starts a new one`);
     await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a list needs a name`);
     await top().locator('[data-field=name]').fill('Saturday helper'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(120);
@@ -159,15 +161,62 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.tdl-item.done').count() === 4 && await p.evaluate(() => taskLastDone(appData.tasks.find(t => t.name === 'Mop floors'))) === '2026-12-16', `${T}: Select all on a list ticks every task and marks them done today`);
     await p.click('#undo'); await p.waitForTimeout(80);
     ok(await p.locator('.tdl-item.done').count() === 0, `${T}: one Undo takes the whole Select all back`);
+    // S145: Add tasks on the list: type new ones (Enter), pick ones she has, all in one Undo step
+    {
+      const pick = () => top().locator('[data-action-input=tdl-pick]'), n = () => p.evaluate(() => [appData.tasks.length, appData.todoLists[0].taskIds.length].join());
+      const was = await n(), [tasks0, list0] = was.split(',').map(Number), save = () => top().locator('[aria-label="Add to list"]').click();
+      await p.click('[data-action=tdl-add-tasks]'); await p.waitForTimeout(60);
+      ok(await top().locator('.tl-row', { hasText: 'Mop floors' }).count() === 0 && await top().locator('.tl-row').count() > 5, `${T}: Add tasks shows her tasks, without the ones on the list`);
+      await p.screenshot({ path: `${shots}/${T}-listpick-360.png` });
+      await save(); ok((await top().locator('.form-dialog-error').textContent()).includes('Type a task'), `${T}: nothing typed or picked is refused`);
+      const h = () => top().locator('.form-dialog-panel').evaluate(e => e.offsetHeight), h0 = await h();
+      await pick().fill('Call the <b>plumber</b>'); ok(await top().locator('[data-new]').textContent() === 'Add “Call the <b>plumber</b>” as a new task' && await h() === h0, `${T}: typing offers a new task, text kept as typed, window keeps its height`);
+      await pick().press('Enter'); await pick().fill('Post office'); await top().locator('[data-new]').click();
+      ok(await pick().inputValue() === '' && await pick().evaluate(e => e === document.activeElement) && await top().locator('[data-new-index]').count() === 2, `${T}: Enter or the line adds it, empties the box and keeps the keyboard`);
+      await pick().fill('post OFFICE'); await pick().press('Enter'); ok(await top().locator('[data-new-index]').count() === 2, `${T}: the same new task isn't added twice`);
+      await pick().fill('mop floors'); await pick().press('Enter'); ok((await top().locator('.form-dialog-error').textContent()).includes('already on this list') && await top().locator('[data-new]').count() === 0, `${T}: one already on the list is refused`);
+      await pick().fill('oven'); await top().locator('.tl-row', { hasText: 'Clean the oven' }).click();
+      await p.screenshot({ path: `${shots}/${T}-listpick-typed-360.png` });
+      await save(); await p.waitForTimeout(150);
+      const made = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Post office'); return [t.repeats, t.dueDate, appData.week?.entries.some(e => e.taskId === t.id) || false].join(); });
+      ok(await n() === `${tasks0 + 2},${list0 + 3}` && made === 'false,,false', `${T}: two new and one picked are on the list; the search word isn't added; new ones have no date (${await n()} / ${made})`);
+      ok((await p.textContent('.undo-toast')).includes('3 tasks added'), `${T}: a message says so`);
+      await p.screenshot({ path: `${shots}/${T}-list-added-360.png` });
+      await p.click('#undo'); await p.waitForTimeout(80); ok(await n() === was, `${T}: one Undo takes them all back`);
+      // Typed and saved straight away; an exact name picks the task she has
+      await p.click('[data-action=tdl-add-tasks]'); await pick().fill('Library books'); await save(); await p.waitForTimeout(150);
+      ok(await n() === `${tasks0 + 1},${list0 + 1}`, `${T}: words left in the box are added by the check`);
+      await p.click('[data-action=tdl-add-tasks]'); await pick().fill('clean the OVEN'); await save(); await p.waitForTimeout(150);
+      ok(await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: a name she already has uses that task, not a copy`);
+      await p.click('[data-action=tdl-add-tasks]'); await pick().fill('Nope'); await p.goBack(); await p.waitForTimeout(100);
+      ok(await p.locator('.form-dialog').count() === 0 && await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: Back adds nothing`);
+      await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(80);
+      // New list button, tasks added before it is saved; Back from the picker keeps the new list window
+      await p.click('main > .add-part[data-action=tdl-add]'); await top().locator('[data-field=name]').fill('Errands');
+      await top().locator('[data-action=tdl-draft-add]').click(); await p.goBack(); await p.waitForTimeout(80);
+      ok(await p.locator('.form-dialog').count() === 1 && await top().locator('[data-field=name]').inputValue() === 'Errands', `${T}: Back from Add tasks returns to the new list`);
+      await top().locator('[data-action=tdl-draft-add]').click(); await pick().fill('Bank'); await pick().press('Enter'); await save(); await p.waitForTimeout(100);
+      ok(await top().locator('.part-row').textContent() === 'Bank' && await p.evaluate(() => !appData.tasks.some(t => t.name === 'Bank')), `${T}: a new task waits until the list is saved`);
+      await p.screenshot({ path: `${shots}/${T}-newlist-360.png` });
+      await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150);
+      const errands = p.locator('.tdl-card', { hasText: 'Errands' });
+      ok(await errands.locator('.tdl-item').count() === 1 && await p.evaluate(() => appData.tasks.filter(t => t.name === 'Bank').length) === 1, `${T}: the new list is saved and shows open`);
+      await errands.locator('.tdl-item .restock-name').click(); await p.waitForTimeout(80);
+      ok(await errands.locator('.tdl-item.done').count() === 1, `${T}: its new task ticks off`);
+      await p.screenshot({ path: `${shots}/${T}-twolists-360.png` });
+      await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(80);
+      ok(await n() === was && await p.locator('.tdl-card').count() === 1, `${T}: Undo takes the new list and its task away together`);
+    }
     // A second list: both fold, the open one is remembered
     await p.click('[data-action=tdl-add]'); await top().locator('[data-field=name]').fill('Second list'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(120);
-    ok(await p.locator('.tdl-card').count() === 2 && await p.locator('.tdl-card .tdl-item').count() === 0 && await p.locator('.tdl-toggle').count() === 2, `${T}: with two lists each one folds`);
+    ok(await p.locator('.tdl-card').count() === 2 && await p.locator('.tdl-toggle').count() === 2 && await p.locator('.tdl-card').nth(1).locator('[data-action=tdl-add-tasks]').count() === 1, `${T}: with two lists each one folds`);
+    await p.locator('.tdl-toggle').first().click(); await p.waitForTimeout(80); ok(await p.locator('.tdl-card').first().locator('.tdl-item').count() === 0, `${T}: new lists start open; a tap on the name closes one`);
     await p.locator('.tdl-toggle').first().click(); await p.waitForTimeout(80);
     ok(await p.locator('.tdl-card').first().locator('.tdl-item').count() === 4 && await p.getAttribute('.tdl-toggle >> nth=0', 'aria-expanded') === 'true', `${T}: tapping a list's name opens it`);
     await p.screenshot({ path: `${shots}/${T}-todolists-folded-360.png` });
     await p.reload(); await p.waitForTimeout(100); await p.click('#bottomNav [data-view=tasks]');
     ok(await p.locator('.tdl-card').first().locator('.tdl-item').count() === 4, `${T}: the open list stays open after a reload`);
-    await p.click('.tdl-card >> nth=1 >> [data-action=tdl-toggle]'); await p.click('.tdl-card >> nth=1 >> [data-action=tdl-edit]'); await top().locator('[aria-label="Delete list"], [aria-label=Delete]').first().click(); await p.waitForTimeout(120);
+    await p.click('.tdl-card >> nth=1 >> [data-action=tdl-edit]'); await top().locator('[aria-label="Delete list"], [aria-label=Delete]').first().click(); await p.waitForTimeout(120);
     ok(await p.evaluate(() => appData.todoLists.length) === 1 && await p.locator('.tdl-toggle').count() === 0, `${T}: back to one list, it no longer folds`);
     // Edit the list: take one off, rename
     await p.click('[data-action=tdl-edit]'); await top().locator('[data-action=tdl-remove]').first().click();

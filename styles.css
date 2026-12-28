@@ -482,6 +482,14 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .tdl-sub{margin:-6px 0 4px;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
 .restock-item.done .restock-name,.tdl-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
 .tdl-item .days-task-min{margin-left:auto;padding-top:0;align-self:center}
+.tdl-card>.add-part{margin:2px 0 0}
+.tdl-pick-top{position:sticky;top:0;z-index:1;background:#fff}   /* the box stays in sight while the tasks scroll (S145) */
+.form-dialog-panel:has(>.form-dialog-body>.tdl-pick-top){height:calc(100dvh - 36px)}   /* keeps its height while typing narrows the tasks */
+.form-dialog-body:has(>.tdl-pick-top){flex:1 1 auto}
+.tdl-pick-list{display:flex;flex-direction:column}
+.tdl-pick-list .tl-row{padding:0 6px;cursor:pointer}
+.tdl-pick-list .selected{box-shadow:none}
+.tdl-new span{overflow-wrap:anywhere;min-width:0;text-align:left}
 .tdl-edit-name{flex:1;min-width:0;font-size:calc(15px * var(--text-factor,1));overflow-wrap:anywhere}
 .weekday-chips{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 /* Quick add: Meal Rotation's corner button (44px square, rounded 11px) white, with a heavier shadow so it stands out (her ask 2026-12-25 10:46 PM), above the bottom nav. The same in Meal Rotation (.add-recipe-fab) */

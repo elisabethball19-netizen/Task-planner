@@ -24,7 +24,7 @@ THIS WEEK
 - Undone Set days, Exact date and one-time tasks wait on the list until done; Roughly tasks are planned again later (D20).
 
 TASKS
-- Tabs: How often, All tasks (sort, filter, pick several), To-do lists. Search finds sections by name (S107). Tags replaced groups (S54) and are edited in Settings > Master lists.
+- Tabs: How often, All tasks (sort, filter, pick several), To-do lists (as many as she likes; Add tasks on a list types new ones or picks existing ones). Search finds sections by name (S107). Tags replaced groups (S54) and are edited in Settings > Master lists.
 - Schedule: Roughly, Set days or Exact date (D15). Every month or year can be the same date or the same weekday, such as the first Friday (S125). Months it is active, steps, notes, links to another task (O9, S136, S138).
 - Must get done always gets a spot when due and moves to the next day until done (S135). Plan these tasks together on a tag puts its tasks on one day where possible (S132).
 - Minutes are optional: empty counts as 15; 0 takes no time (S128, S133). Who does it can be hidden in Settings (S127).
