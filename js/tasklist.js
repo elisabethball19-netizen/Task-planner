@@ -51,7 +51,7 @@ function markTaskDoneToday(d, taskId, today) {
   const open = (d.week?.entries || []).filter(x => x.taskId === taskId && !x.done && !x.skipped).sort((a, b) => a.day - b.day);
   // A one-time task's line stands for all its steps, and an Every day task is ticked as a whole on Today.
   const whole = !t.parts.length || isEveryDayTask(t) || open.some(x => !x.partId);
-  // Steps already ticked (S176) aren't marked a second time.
+  // Steps already ticked (S177) aren't marked a second time.
   const left = t.parts.filter(p => !stepIsDone(t, p, today));
   for (const partId of whole ? [null] : (left.length ? left : t.parts).map(p => p.id)) {
     const e = open.find(x => (x.partId || null) === partId);

@@ -1,4 +1,4 @@
-/* Logic checks for S176: the Steps box on an opened task card (Tasks, and one-time and daily lines on Today and This Week):
+/* Logic checks for S177: the Steps box on an opened task card (Tasks, and one-time and daily lines on Today and This Week):
    ticking one step by itself, planned or not, taking it back, Undo, and the whole task after its steps. Fixed clock
    (Mon 2026-12-14). Run from the repo root: node tests/stepsbox_check.js */
 const { chromium } = require('playwright');
