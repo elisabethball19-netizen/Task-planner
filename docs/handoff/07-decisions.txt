@@ -263,4 +263,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-28 12:17 PM (her idea) S172: links show on the opened card of both tasks, like Sides, and can be changed there. WHY: washing and folding always belong together, and she wants to see and control that from either one. 12:18 PM: they stay in Edit task as well, so a new task can have links before it's saved.
 - 2026-12-28 12:46 PM (her note) S173: removing a link in the Links box shows no message. WHY: she sees it go, and the Undo arrow at the top takes it back. Other messages stay.
 - 2026-12-28 12:47 PM (her ask) S174: an opened card on Tasks has Delete task. Claude's choice: only on Tasks; cards on Today and This Week keep Not this week, so a slip there can't delete the task itself.
-- 2026-12-28 12:50 PM (her ask) S175: Next week's tasks have every option of This Week's. Claude's choice: the button there says 'Not next week', so it can't be read as leaving out this week's.
+- 2026-12-28 12:50 PM (her ask) S176: Next week's tasks have every option of This Week's. Claude's choice: the button there says 'Not next week', so it can't be read as leaving out this week's.
