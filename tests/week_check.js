@@ -161,6 +161,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.day-cards .done-check').count() === 0, `${T}: This Week has no tick boxes`);
     await lineOf(first.name).locator('[data-action=done]').click();
     const t1 = await p.evaluate(id => appData.tasks.find(t => t.id === id), first.taskId);
+    ok(await lineOf(first.name).count() === 0 && (await p.locator('.day-card[data-day="2"] .day-done-head').innerText()).replace(/\s+/g, ' ').trim() === 'Completed 1', `${T}: a done task moves under a closed Completed line on its day (S169)`);
+    await p.click('.day-done-head');
     ok(t1.lastDone === '2026-12-16' && await p.evaluate(() => appData.doneLog.length) === 1 && await lineOf(first.name).locator('.plan-task-check').count() === 1, `${T}: Done sets last done to today, logs it and shows a check`);
     ok(!(await lineOf(first.name).locator('.task-actions').count()), `${T}: the menu closes after Done`);
     await p.click('#undo');
@@ -274,7 +276,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.clock.setFixedTime(new Date('2026-12-17T09:00:00')); await p.reload();
     await p.click('#bottomNav [data-view=week]');
     ok(await p.evaluate(ids => ids.every(id => appData.week.entries.find(e => e.id === id).day === 3), wedUndone) && await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, first.id) === 2, `${T}: next day, undone tasks move to today and done ones stay (${wedUndone.length} moved)`);
-    ok(await p.locator('.day-card[data-day="2"].past-day .past-day-line').textContent() === first.name || (await p.locator('.day-card[data-day="2"] .past-day-line').textContent()).includes(first.name), `${T}: Wednesday's slim row shows what was done`);
+    ok(await p.locator('.day-card[data-day="2"].past-day .past-day-line').textContent().then(t => t.startsWith(`1 of ${1 + wedUndone.length} task`)), `${T}: Wednesday's slim row shows how many were done`);
     ok(await p.locator('.day-card.today-card').getAttribute('data-day') === '3', `${T}: Thursday is outlined now`);
     // Next Monday: a new week
     await p.clock.setFixedTime(new Date('2026-12-21T08:00:00')); await p.reload();

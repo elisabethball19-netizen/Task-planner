@@ -213,7 +213,7 @@ function calendarItemsFor(data, date, today) {
         // Done ahead of its day (ticked on Trip prep, S116, her ask 2026-12-27 1:26 PM): crossed off until that evening, then it never shows up again.
         if (x.done && x.doneOn < x.date && x.doneOn !== today) continue;
         if (x.date === date || (date === today && x.date < today && today <= (isAfterJob(x.prep) ? addDays(x.date, REMINDER_WAIT_DAYS) : x.start) && (!x.done || x.doneOn === today)))
-          out.push({ event: e, date: x.date, start: x.start, prep: x.prep, done: x.done });
+          out.push({ event: e, date: x.date, start: x.start, prep: x.prep, done: x.done, doneOn: x.doneOn });
       }
     }
   }

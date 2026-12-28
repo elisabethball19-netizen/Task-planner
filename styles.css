@@ -257,6 +257,7 @@ input.preference-switch:checked::after{left:17px}
 .past-day-line{display:flex;align-items:center;gap:6px;margin:0;min-width:0;font-size:calc(15px * var(--text-factor,1));color:#4a5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .past-day-line svg{flex:0 0 16px;width:16px;height:16px;stroke:var(--sage-active);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .past-day .day-empty{padding:0}
+.past-day-count{display:block;white-space:normal}   /* S170: may wrap with large text */
 .past-event-line{display:block}
 .past-event-kind{font-size:calc(10px * var(--text-factor,1));letter-spacing:.6px;text-transform:uppercase;color:#4a5563;margin-right:3px}   /* the TRIP label of the cards below, on the same line */
 .plan-task+.plan-task{border-top:1px solid #56626c24}
@@ -267,6 +268,12 @@ input.preference-switch:checked::after{left:17px}
 .plan-task-minutes{font-size:calc(11px * var(--text-factor,1));line-height:15px;color:var(--text-secondary)}
 .plan-task.done .plan-task-title{color:#4a5563}
 .plan-task-check svg{display:block;width:18px;height:18px;margin-top:3px;stroke:var(--sage-active);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.day-done-head{display:flex;align-items:center;gap:5px;width:100%;min-height:48px;padding:0;border:0;background:transparent;color:#4a5563;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1))}   /* S169 */
+.day-done-head .plan-task-check svg{margin-top:0}
+.day-done-name{flex:1;min-width:0}
+.day-done-count{margin-left:3px;font-size:calc(13px * var(--text-factor,1))}
+.day-done-arrow{flex:0 0 44px;display:flex;align-items:center;justify-content:center}
+.day-done-arrow svg{width:25px;height:25px;stroke:#444;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .plan-task-toggle{flex:0 0 44px;width:44px;height:42px;color:#444}
 .plan-task-actions{margin:0;padding:0 0 6px}
 /* Tick box, copied from Meal Rotation's input[type=checkbox] (2px #444 border, 5px corners, drawn check) */
@@ -937,6 +944,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .pack-fold-head{border-image:linear-gradient(#e3e6e8,#e3e6e8) 1}
 .trip-list-row{border-image:linear-gradient(#e8ebee,#e8ebee) 1}
 .daily-card-row{border-image:linear-gradient(#b7bdc4,#b7bdc4) 1}
+.plan-task+.day-done,.day-done-head+.plan-task{border-top:1px solid #56626c24;border-image:linear-gradient(#56626c24,#56626c24) 1}
 .plan-task+.plan-task{border-image:linear-gradient(#56626c24,#56626c24) 1}
 :where(button,a,label,summary,[role=button],[role=tab],[role=option]):where(:not(:disabled,label.field,.bottom-sheet *,.sel-action,.pocket-time)):active{box-shadow:inset 0 0 0 999px rgba(63,122,92,.16)}
 /* Quick bar when scrolling back up: Meal Rotation's #topQuickBar (styles.css v663) */

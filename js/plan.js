@@ -9,7 +9,8 @@
                  prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups),
                  moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
-                 ahead (ticked from next week's preview), away (left out for a trip), forDate (the date of the turn it stands for, once it was moved or carried off it), changedAt }],
+                 ahead (ticked from next week's preview), away (left out for a trip), forDate (the date of the turn it stands for, once it was moved or carried off it),
+                 missed (dates that went by with it on their card and not done, S170), changedAt }],
      changedAt }
    Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
    Done log (data.doneLog): [{ id, taskId, partId, date, minutes, everyDay, late (true = done after its day),
@@ -770,9 +771,10 @@ function rollForward(data, week, today) {
   for (const e of [...week.entries]) {
     if (!waitingEntry(data, e, todayIdx)) continue;
     const twin = week.entries.find(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.day === todayIdx && !x.skipped);
-    if (twin) { week.entries.splice(week.entries.indexOf(e), 1); if (mustDo(entryTask(data, e))) twin.late = true; } else {
+    const missed = [...(e.missed || []), addDays(week.weekStart, e.day)];
+    if (twin) { twin.missed = [...new Set([...(twin.missed || []), ...missed])]; week.entries.splice(week.entries.indexOf(e), 1); if (mustDo(entryTask(data, e))) twin.late = true; } else {
       if (mustDo(entryTask(data, e))) delete e.linkedTo;   // it waits on today by itself now
-      keepTurn(week, e); e.day = todayIdx; e.carried = true; e.late = true; e.changedAt = Date.now();
+      keepTurn(week, e); e.missed = missed; e.day = todayIdx; e.carried = true; e.late = true; e.changedAt = Date.now();
     }
     moved = true;
   }
@@ -1177,6 +1179,20 @@ function entryName(data, entry) {
 }
 // The day's visible entries, in the order they were planned.
 function dayEntries(data, day) { return (data.week?.entries || []).filter(e => e.day === day && !e.skipped && entryTask(data, e)); }
+/* S170: how a past day went: tasks done of all that were on its card, and the minutes of the done ones. An undone task moves
+   on to today, so a day also counts those that left it undone (entry.missed; forDate for ones carried before v265). A
+   trip's or visit's jobs for that day count too, as on its card. */
+function dayResult(data, day) {
+  const date = addDays(data.week.weekStart, day), key = e => `${e.taskId}|${e.partId || ''}`;
+  const left = e => (e.missed || []).includes(date) || (!!e.carried && e.forDate === date && e.day > day);
+  const doneBack = e => e.done && [...(e.missed || []), ...(e.carried && e.forDate ? [e.forDate] : [])].some(m => m < addDays(data.week.weekStart, e.day) && e.doneDate <= m);   // Done earlier: it counts on the day it left
+  const here = dayEntries(data, day).filter(e => !doneBack(e)), seen = new Set(here.map(key));
+  const gone = data.week.entries.filter(e => e.day !== day && left(e) && entryTask(data, e) && !seen.has(key(e)) && seen.add(key(e)));
+  const done = [...here.filter(e => e.done), ...gone.filter(e => e.done && e.doneDate <= date)];
+  const jobs = calendarItemsFor(data, date, date).filter(x => x.prep && x.date === date), jobsDone = jobs.filter(x => x.done && x.doneOn <= date);
+  const minutes = done.reduce((n, e) => n + (data.doneLog.find(l => l.id === e.doneLogId)?.minutes ?? entryMinutes(data, e)), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
+  return { done: done.length + jobsDone.length, total: here.length + gone.length + jobs.length, minutes };
+}
 function plannedMinutes(data) { return (data.week?.entries || []).filter(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0); }
 // Every day tasks for Today, with whether each is done today.
 function everyDayTasks(data, today) {
