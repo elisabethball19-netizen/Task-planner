@@ -50,7 +50,7 @@ const HELP_PAGES = [
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
     ['Tap a task', 'Tap a task to see these options:', [
       HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer, ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move]],
-    ['Completed', 'What you finish moves under Completed at the bottom of its day. Tap Completed to see it. To take a task back, tap it there, then Not done. A day that has gone by shows how many tasks you completed and how long they take.'],
+    ['Completed', 'What you finish moves under Completed on the day you do it, even if it was planned for another day or not at all. Tap Completed to see it. To take a task back, tap it there, then Not done. A day that has gone by shows how many tasks you completed and how long they take.'],
     ['How much gets planned', 'The app starts with about 2 hours for the whole week. Then it goes by how much you finished in the last 4 weeks. To choose the time yourself for each day, open Settings, then This Week. The app only plans tasks that are due, so a day can have time left.'],
     ['Hold to edit', 'On any page, hold an item, then let go, to edit it. To change how long you hold, open Settings, then Display.'],
     ['Daily tasks', 'Tasks you do every day are listed under the week. Tap one to edit it, or tap {plus} to add one.']
@@ -78,7 +78,7 @@ const HELP_PAGES = [
       ['trash', 'Delete', 'Delete them all.']]],
     ['To-do lists', 'Lists you can use again and again, like one for errands and one for a helper. Tap New list to make one. Tap a list’s pencil to rename it, type new tasks or turn on ones you have. Turn one off to take it off the list. Hold a task and drag it to change the order.'],
     ['When a task gets planned', 'When you edit a repeating task, choose one. Roughly: the app picks a good day. In a full week it can wait, unless you turn on Must get done. Set days: the same weekdays every week. Exact date: it starts on a date you pick and repeats from there. Every month can mean the same date, like the 1st, or the same weekday, like the first Friday.'],
-    ['Notes, steps and more', 'In Quick add or when you edit a task, scroll down to add notes, who does it, steps and tags. For a repeating task you can also pick the months you need it and link it to another task so they go together or never share a day, or keep it off your trips, or off days with company. Open a task’s card to see its links, from either task, and change them there. Roughly tasks start with Don’t schedule during trips on, unless they must get done.']
+    ['Notes, steps and more', 'In Quick add or when you edit a task, scroll down to add notes, who does it, steps and tags. For a repeating task you can also pick the months you need it and link it to another task so they go together or never share a day, or keep it off your trips, or off days with company. Open a task’s card to see its links, from either task, and change or pause them there. Roughly tasks start with Don’t schedule during trips on, unless they must get done.']
   ] },
   { id: 'restock', label: 'Restock', intro: 'This page keeps track of household supplies and what to buy.', items: [
     ['Running low', 'Turn on the switch beside a supply to put it on To buy.'],
