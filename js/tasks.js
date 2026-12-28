@@ -245,10 +245,10 @@ function taskLastDone(task) {
   if (!task.parts.length) return task.lastDone;
   if (task.parts.some(p => !p.lastDone)) return null;
   const days = task.parts.map(p => p.lastDone).sort();
-  return isRepeating(task) ? days[0] : days[days.length - 1];   // a one-time task was done the day its last step was (S185)
+  return isRepeating(task) ? days[0] : days[days.length - 1];   // a one-time task was done the day its last step was (S187)
 }
 
-// A step counts as done: today for a repeating task (S185), any day for a one-time task.
+// A step counts as done: today for a repeating task (S187), any day for a one-time task.
 function stepIsDone(task, part, today) { return isRepeating(task) ? part.lastDone === today : !!part.lastDone; }
 
 function rhythmText(task) {

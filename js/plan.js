@@ -1257,7 +1257,7 @@ function dayResult(data, day) {
   const minutes = done.reduce((n, e) => n + entryDoneMinutes(data, e), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
   return { done: done.length + jobsDone.length, total: done.length + left.length + jobsDone.length + jobsLeft.length, minutes };
 }
-// A line that stands for a whole task counts what was logged for it that day: steps ticked one by one have a log each (S185).
+// A line that stands for a whole task counts what was logged for it that day: steps ticked one by one have a log each (S187).
 function entryDoneMinutes(data, e) {
   const logs = data.doneLog.filter(l => l.id === e.doneLogId || (!e.partId && l.partId && !l.everyDay && l.taskId === e.taskId && l.date === e.doneDate));
   return logs.length ? logs.reduce((n, l) => n + l.minutes, 0) : entryMinutes(data, e);

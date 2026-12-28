@@ -314,7 +314,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('.form-dialog input[type=date]', '2026-12-14'); await save();
     ok(await p.evaluate(v => appData.tasks.find(t => t.id === v).lastDone, vac) === '2026-12-14', `${T}: plain last done saved`);
     const floorsRows = () => p.locator(`${floors} .task-row`).evaluateAll(rows => rows.map(r => r.dataset.taskId));
-    ok((await floorsRows()).at(-1) !== vac, `${T}: a task given a date stays in its place (S187)`); await p.evaluate(() => { const y = scrollY; showView('today', { push: false }); showView('tasks', { push: false }); scrollTo(0, y); });
+    ok((await floorsRows()).at(-1) !== vac, `${T}: a task given a date stays in its place (S189)`); await p.evaluate(() => { const y = scrollY; showView('today', { push: false }); showView('tasks', { push: false }); scrollTo(0, y); });
     ok((await floorsRows()).at(-1) === vac, `${T}: a task given a date is at the bottom when the page is opened again`);
 
     // Pause, Resume, sections
