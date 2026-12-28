@@ -16,7 +16,7 @@
    Prep lists (data.prepLists, one record per kind, her answers 2026-12-18 23:12-23:15):
    { id, kind ('trip' | 'company'), prep: [{ id, name, minutes, daysBefore }] (the same every time, editable),
      keep: [task ids] (company: tasks that never move off those days; an Every day task there goes by its own noCompany, read
-     the list through keepSet, S175; trip: tasks that can't wait
+     the list through keepSet, S176; trip: tasks that can't wait
      while she's away, offered as an Arrange cover task when she adds a trip), changedAt }
    Busy days count as already full when tasks are spread over the week, so fewer land there (All day: none).
    Trip days: see keptOff in js/plan.js and everyDayFilter below; company days are lighter. Prep tasks show on their day (days before the start); one not ticked waits on Today until the start.
@@ -240,13 +240,13 @@ function eventTag(event) {
 }
 const KIND_LABEL = { busy: 'Busy', trip: 'Trip', company: 'Company' };
 // Every day tasks shown on a day: on a trip day like any other (S144, her ask 2026-12-27) unless the task has 'Don’t
-// schedule during trips'; the same with company and 'Don’t schedule during company' (S175, her ask 2026-12-28).
+// schedule during trips'; the same with company and 'Don’t schedule during company' (S176, her ask 2026-12-28).
 function everyDayFilter(data, date) {
   const away = isTripDay(data, date), company = !!rangeOn(data, date, 'company');
   return t => !(away && offTrips(t)) && !(company && t.noCompany);
 }
 /* The tasks switched on in a kind's Can't wait / Keep doing list. For company it is the same setting as the task's own 'Don’t
-   schedule during company', seen the other way round (S175): an Every day task is on unless the task says so, any other
+   schedule during company', seen the other way round (S176): an Every day task is on unless the task says so, any other
    task is on when picked here and the task doesn't say so. */
 function keepSet(data, kind) {
   const ids = prepListFor(data, kind).keep;

@@ -126,7 +126,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.company.after < r.company.before || r.company.before === 0, `company days get fewer tasks (${JSON.stringify(r.company)})`);
     ok(r.companyLoad === '120,120', `every day of a visit counts 2 hours taken (${r.companyLoad})`);
     ok(r.companyPrep2 === 120 && r.companyPrep === 145, `company prep due that day counts within the 2 hours, more prep counts as itself (${r.companyPrep2}, ${r.companyPrep})`);
-    ok(r.companyEvery === 'true,false', 'while company is here Every day tasks show, unless they have Don’t schedule during company (S175)');
+    ok(r.companyEvery === 'true,false', 'while company is here Every day tasks show, unless they have Don’t schedule during company (S176)');
     ok(r.companyKeep.startsWith('6,') && !r.companyKeep.endsWith(',6'), `a kept task stays on a company day, others move (${r.companyKeep})`);
     ok(r.tripEase === '2,2,true', `a trip added mid-week moves floating tasks off and leaves a set-day task for next time (${r.tripEase})`);
 

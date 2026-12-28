@@ -1,4 +1,4 @@
-/* Logic checks for S175: 'Don’t schedule during company' on Every day tasks, the same setting as the task's switch in 'Keep doing
+/* Logic checks for S176: 'Don’t schedule during company' on Every day tasks, the same setting as the task's switch in 'Keep doing
    while company’s here' (Settings and Add company): each side, Undo, X, See all, hold to edit, older lists. js/calendar.js keepSet /
    syncKeep / saveKeep. Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/companydaily_check.js */
 const { chromium } = require('playwright');
