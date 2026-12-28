@@ -41,6 +41,7 @@ function entryLine(entry) {
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
   if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
+  if (isOpen) html += linksBox(task, entry.partId);
   return html + '</div>';
 }
 // S129: a task on Next week. It is only a preview, so there is nothing to mark done; its menu has Reschedule (S142) and Edit task.
@@ -51,7 +52,7 @@ function previewLine(entry, date) {
     ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${safe}</span>
     ${entryMeta(entry, task)}</button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
-    ${isOpen ? taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${actionButtons(ENTRY_ACTIONS.filter(a => a[0] !== 'skip'))}</div>` : ''}</div>`;
+    ${isOpen ? taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${actionButtons(ENTRY_ACTIONS.filter(a => a[0] !== 'skip'))}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
 }
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
@@ -187,7 +188,7 @@ function todayRow(item, day) {
   html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
   // An Every day task has a menu only for its note (note rows: just the note and Edit task).
-  if (isOpen) html += `${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}</div>`;
+  if (isOpen) html += `${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}${item.noteOnly || !item.taskId ? '' : linksBox(findTask(item.taskId), item.partId)}</div>`;
   return html;
 }
 const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (screen state, not undoable)
@@ -231,7 +232,7 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
   return parts.join('');
 }
 function plannedItems(day) {
-  return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true, notes: entryTask(appData, e).notes, who: helperName(appData, entryTask(appData, e)) }));
+  return dayEntries(appData, day).map(e => ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true, taskId: e.taskId, partId: e.partId || null, notes: entryTask(appData, e).notes, who: helperName(appData, entryTask(appData, e)) }));
 }
 // Every day tasks as rows, for Today here and in the Today app.
 function everyDayItems(today) {

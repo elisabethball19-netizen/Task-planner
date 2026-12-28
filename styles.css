@@ -1045,3 +1045,21 @@ body.trip-selecting .quick-add-fab{display:none}
 .prep-tick-row{align-items:flex-start}
 .prep-tick-row .plan-task-minutes{flex:none;padding-top:2px}
 .prep-row>.pick-check{margin-top:10px;align-self:flex-start}
+/* S172: Links on an opened task card, copied from Meal Rotation's Sides box (.serving-sides-box: white over the day's colour, 10px corners, 16px names) */
+.links-box{margin:4px 0 8px;padding:2px 10px 4px;border-radius:10px;background:#ffffff70}
+.task-row .links-box,.days-task-actions .links-box{background:#eef3ef}
+.days-task-actions .links-box{grid-column:1/-1;margin:4px 0 6px}
+.task-row .links-box{margin-right:-36px}   /* as wide as the row, like its actions */
+.links-head{display:flex;align-items:center;min-height:36px;font-size:calc(15px * var(--text-factor,1));color:#242424}
+.links-head strong{flex:1;font-weight:650}
+.links-box .iconbtn{flex:0 0 36px;width:36px;height:36px;min-height:36px;margin-right:-4px;color:#444}
+.links-add svg{width:20px;height:20px}
+.link-row-head{display:flex;align-items:flex-start}
+.link-row-toggle{flex:1;min-width:0;display:flex;align-items:flex-start;gap:6px;min-height:40px;padding:5px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.link-row-arrow{flex:0 0 20px;height:22px;display:flex;align-items:center;margin-left:-3px}
+.link-row-arrow svg{width:19px;height:19px;stroke:#444;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.link-row-text{min-width:0;overflow-wrap:anywhere}
+.link-row-name{display:block;font-size:calc(16px * var(--text-factor,1));line-height:22px;color:#272b30}
+.link-row-text small{display:block;font-size:calc(12px * var(--text-factor,1));line-height:16px;color:var(--text-secondary)}
+.link-row-remove svg{width:20px;height:20px}
+.link-row-actions.task-actions{margin:0;padding:0 0 4px 23px}

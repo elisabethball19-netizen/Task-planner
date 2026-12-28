@@ -51,6 +51,7 @@ function holdPackRow(row) {
 }
 // [the item, what a hold on it opens]. The first match around the finger wins. TAP rows already open their window with a tap.
 const HOLD_ITEMS = [
+  ['.link-row[data-link-row]', row => () => editBoxLink(row)],
   ['.task-row[data-task-id],.tl-row[data-task-id],.daily-card-row[data-task-id]', row => holdTask(row.dataset.taskId)],
   ['.plan-task[data-line],.days-task[data-line]', holdLine],
   ['.plan-event', row => { const b = row.querySelector('[data-event-id]'); return b ? holdEvent(b.dataset.eventId, b.dataset.start) : null; }],

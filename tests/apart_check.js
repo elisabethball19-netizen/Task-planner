@@ -111,10 +111,10 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     // From the other side
     await edit('w'); const other = await lines(); ok(other.join() === `Household laundry is never on the same day as ${LONG}`, `${N}: the laundry's editor shows it too (${other})`);
     await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-apart-other-360.png` });
-    await top().locator('[data-action=edit-apart]').click(); await wait(); ok(await top().locator('[data-link-kind=goes]').isDisabled() && await top().locator('[data-link-kind=apart]').getAttribute('aria-pressed') === 'true', `${N}: Goes with is muted for a Set days task`);
+    await top().locator('[data-action=edit-link]').click(); await wait(); ok(await top().locator('[data-link-who=this]').isDisabled() && await top().locator('[data-link-kind=apart]').getAttribute('aria-pressed') === 'true', `${N}: a Set days task can't be the one that follows (S172)`);
     await p.screenshot({ path: `${shots}/${N}-apart-edit-360.png` });
     await top().locator('[aria-label="Save link"]').click(); await wait(); await top().locator('[aria-label=Save]').click(); await wait(); ok(await st() === JSON.stringify(saved), `${N}: saving it unchanged changes nothing`);
-    await edit('w'); await top().locator('[data-action=edit-apart]').click(); await wait(); await top().locator('[aria-label="Remove link"]').click(); await wait();
+    await edit('w'); await top().locator('[data-action=edit-link]').click(); await wait(); await top().locator('[aria-label="Remove link"]').click(); await wait();
     if ((await p.locator('.form-dialog').count()) > 1) ok(false, `${N}: Remove link closes the window`);
     ok(!(await lines()).length, `${N}: Remove link takes the line off`); await top().locator('[aria-label=Save]').click(); await wait(); ok(JSON.parse(await st()).slice(0, 2).join() === ',', `${N}: removed from here, it's off both tasks`);
     await p.evaluate(() => undoChange()); ok(await st() === JSON.stringify(saved), `${N}: Undo brings it back`);
@@ -133,7 +133,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     await top().locator('[data-link-kind=goes]').click(); ok((await top().locator('[data-field=link]').textContent()).trim() === 'Pick a task', `${N}: Goes with takes one task`); await top().locator('[data-link-kind=apart]').click(); ok(await top().locator('[data-link-summary]').textContent() === many, `${N}: back on Keep apart, all three are still there`);
     await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await lines()).length === 4, `${N}: one line each (${(await lines()).length})`); await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-apart-many-editor-360.png` });
     // Editing one line can add more; the line itself stays.
-    await top().locator('[data-action=edit-apart]', { hasText: 'Mop' }).click(); await wait(); await top().locator('[data-field=link]').click(); await wait(); ok(await top().locator('.choice-option', { hasText: 'Mop' }).locator('input').isChecked() && await top().locator('.pick-check:disabled').count() === 3, `${N}: its own is ticked, the other three are muted`); await pick('Mop'); 
+    await top().locator('[data-action=edit-link]', { hasText: 'Mop' }).click(); await wait(); await top().locator('[data-field=link]').click(); await wait(); ok(await top().locator('.choice-option', { hasText: 'Mop' }).locator('input').isChecked() && await top().locator('.pick-check:disabled').count() === 3, `${N}: its own is ticked, the other three are muted`); await pick('Mop'); 
     ok((await top().textContent()).includes('Pick tasks'), `${N}: nothing ticked shows Pick tasks`); await p.goBack(); await wait();
     await top().locator('[aria-label=Save]').click(); await wait(); const four = await p.evaluate(() => findTask('b').apart.map(x => x.taskId + (x.partId || '')).join()); ok(four === 'whouse,wkids,m,v', `${N}: all saved together (${four})`);
     await p.evaluate(() => { undoChange(); }); ok(await st() === JSON.stringify(saved), `${N}: one Undo takes all three back`);
