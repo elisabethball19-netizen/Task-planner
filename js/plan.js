@@ -85,7 +85,39 @@ function dayKindOn(data, date) {
   const k = data.settings?.dayKinds;
   return k?.dates?.[date] || k?.weekly?.[weekdayOf(date)] || 'normal';
 }
-function dayWeight(data, date) { return DAY_WEIGHT[dayKindOn(data, date)] ?? 1; }
+// How big a day's share is next to the others: by its kind, and by her own time for that weekday when she set one (O24).
+function dayWeight(data, date) { return (DAY_WEIGHT[dayKindOn(data, date)] ?? 1) * (ownTimes(data)?.[weekdayOf(date)] ?? 60) / 60; }
+
+/* O24 Her own time for each day (her ask 2026-12-27; Settings > This Week). settings.dayTimes = { on, minutes: [7, Monday
+   first] }. While on, it replaces the learned weekly total: each day holds at most its minutes (half on a Busy day, half again
+   more on a Light day, and Busy week / Light week as usual), and busy plans, company and prep tasks that day come off it.
+   0 = nothing is picked for that day. Set days, Exact date and one-time tasks still go on their day, and 'Must get done' ones on their best day, even past the time. */
+function ownTimes(data) {
+  const t = data.settings?.dayTimes;
+  return t?.on && Array.isArray(t.minutes) && t.minutes.length === 7 && t.minutes.every(m => Number.isFinite(m) && m >= 0) ? t.minutes : null;
+}
+// The minutes of tasks a date may hold; Infinity when the app goes by the learned weekly total.
+function dayLimit(data, date, nudge = null) { return ownTimes(data) ? 60 * dayWeight(data, date) * (NUDGE[nudge] || 1) : Infinity; }
+// Whether a day from `from` on in a week plan still has half an hour or more of her own time open (only what is due gets planned).
+function timeLeftOver(data, week, from) {
+  if (!ownTimes(data)) return false;
+  return [0, 1, 2, 3, 4, 5, 6].map(d => ({ d, date: addDays(week.weekStart, d) })).some(({ d, date }) => date >= from && !isTripDay(data, date)
+    && dayLimit(data, date, week.nudge) - busyMinutesOn(data, date, false) - week.entries.filter(e => e.day === d && !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0) >= 30);
+}
+// The week's minutes before Busy week / Light week.
+function usualBudget(data, weekStart) { const own = ownTimes(data); return own ? own.reduce((a, b) => a + b, 0) : learnedBudget(data, weekStart); }
+/* Minutes last week's plan still brings to each day of a new week: tasks set aside for a date in it, and undone ones that
+   carry over to its first planned day (carryIntoWeek, landMoved). A missed 'Must get done' task is planned anew instead. */
+function incomingLoad(data, weekStart, startDay) {
+  const out = Array(7).fill(0), old = data.week; if (!old || old.weekStart >= weekStart) return out;
+  for (const e of old.entries) {
+    const task = entryTask(data, e); if (!task || e.done || taskHelper(data, task)) continue;
+    if (e.moveTo) { const day = daysBetween(weekStart, e.moveTo); if (day <= 6 && !moveSettled(data, e)) out[Math.max(startDay, day)] += entryMinutes(data, e); continue; }
+    const last = ((e.partId && task.parts.find(p => p.id === e.partId)) || task).lastDone;
+    if (!e.skipped && !mustDo(task) && carriesOver(data, e) && !(last && last >= addDays(old.weekStart, e.day))) out[startDay] += entryMinutes(data, e);
+  }
+  return out;
+}
 
 /* Trips and company (S137, her rules 2026-12-27; before, nothing at all was planned on a trip day): Set days, Exact date,
    one-time and 'Must get done' tasks treat a trip day like any other day, for planning and for carrying over. Any other
@@ -112,7 +144,7 @@ function addTurns(d, task, today) {
   ensureWeek(d, today);
   const week = d.week, on = new Set(week.entries.map(e => e.taskId));
   const near = { ...d, tasks: d.tasks.filter(t => t.id === task.id || on.has(t.id) || (t.id === task.link?.taskId && FIXED_KINDS.includes(t.kind))) };
-  for (const e of fillWeek(near, week.weekStart, daysBetween(week.weekStart, today), week.budget, week.entries)) {
+  for (const e of fillWeek(near, week.weekStart, daysBetween(week.weekStart, today), week.budget, week.entries, week.nudge)) {
     if (e.taskId !== task.id) continue;
     if (e.linkedTo && !week.entries.some(x => x.id === e.linkedTo)) delete e.linkedTo;
     week.entries.push(e);
@@ -133,8 +165,9 @@ function turnDoneAhead(data, task, partId, date) { return data.doneLog.some(l =>
 function keepTurn(week, entry) { if (!entry.forDate) entry.forDate = addDays(week.weekStart, entry.day); }
 
 /* Fills days startDay..6 of the week. keep: entries that stay as they are (done ones, scheduled one-time
-   tasks); their minutes come off the budget and their tasks are not planned twice. */
-function fillWeek(data, weekStart, startDay, budget, keep = []) {
+   tasks); their minutes come off the budget and their tasks are not planned twice.
+   nudge: Busy week / Light week, already in budget; her own day times (ownTimes) need it too. */
+function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null) {
   const kept = new Map(); for (const e of keep) {
     // Moved here from an earlier week and still waiting for a later one: a task with set turns keeps its other turns meanwhile.
     if (e.moveTo && e.forDate > addDays(weekStart, 6)) continue;   // a turn of the week after, moved from Next week: this week's own stays (S142)
@@ -154,7 +187,11 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
   const offDay = d => w[d] === 0;
   // How full a day is for its kind: the planner puts the next task on the day with the lowest score.
   const score = d => w[d] ? load[d] / w[d] : Infinity;
-  let left = budget * w.slice(startDay).reduce((a, b) => a + b, 0) / 7 - keep.filter(e => !e.skipped && e.day >= startDay).reduce((n, e) => n + minutesOf(e), 0);
+  const own = ownTimes(data);
+  let left = own ? Infinity : budget * w.slice(startDay).reduce((a, b) => a + b, 0) / 7 - keep.filter(e => !e.skipped && e.day >= startDay).reduce((n, e) => n + minutesOf(e), 0);
+  // A one-time task with a date on one of the days being planned.
+  const planned = new Set(keep.map(e => e.taskId));
+  const dueThisWeek = t => !t.paused && !!t.dueDate && !taskLastDone(t) && !planned.has(t.id) && !isRepeating(t) && t.dueDate >= dateAt(startDay) && t.dueDate <= dateAt(6);
   const load = Array(7).fill(0);
   keep.forEach(e => { if (!e.skipped) load[e.day] += minutesOf(e); });
   // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
@@ -165,13 +202,66 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const ahead = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), open = ahead.filter(d => fits(task, d));
     return open.length || !mustDo(task) ? open : ahead.filter(d => !keptOff(data, task, dateAt(d)) && allowedOn(task, weekdayOf(dateAt(d))) && inSeason(task, dateAt(d)));
   };
+  // O24: the minutes a day can still take (Infinity without her own day times). What goes on a day anyway is counted first.
+  const limit = [0, 1, 2, 3, 4, 5, 6].map(d => dayLimit(data, dateAt(d), nudge)), picked = Array(7).fill(0);
+  const room = d => limit[d] - load[d];
+  if (own) {
+    incomingLoad(data, weekStart, startDay).forEach((m, d) => { load[d] += m; });
+    for (const t of data.tasks) if (dueThisWeek(t)) load[daysBetween(weekStart, t.dueDate)] += taskHelper(data, t) ? 0 : taskMinutes(t);
+  }
+  // Whether a task may go on a day: there is room, or it is longer than any of its days and this is the longest of them with
+  // nothing else picked for it yet (so a long task isn't left out forever).
+  const longest = task => Math.max(0, ...[0, 1, 2, 3, 4, 5, 6].filter(d => fits(task, d)).map(d => limit[d]));
+  const hasRoom = (c, d) => !own || !c.minutes || c.minutes <= room(d) || (c.minutes > longest(c.task) && limit[d] === longest(c.task) && !picked[d] && busyMinutesOn(data, dateAt(d), false) < limit[d]);
+  // The days with room; for a 'Must get done' task all its days when none has any.
+  const roomy = (c, days) => { const free = days.filter(d => hasRoom(c, d)); return free.length || !mustDo(c.task) ? free : days; };
+  const take = (c, day) => { load[day] += c.minutes; if (c.minutes) picked[day]++; };
   // A Roughly task whose turn of this week was already done in the week before (moved there from Next week, S142).
   const doneAhead = c => !(FIXED_KINDS.includes(c.task.kind) || rhythmDays(c.task) < 7) && data.doneLog.some(l => l.forDate >= weekStart && l.forDate <= dateAt(6) && l.taskId === c.task.id && (l.partId || null) === (c.partId || null));
   const chosen = [], linked = [];
   const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
     .map((c, i) => { const helper = !!taskHelper(data, c.task); return { ...c, i, helper, own: c.minutes, minutes: helper ? 0 : c.minutes }; })
     // 'Must get done' tasks first, so the others make room. Then most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
-    .sort((a, b) => mustDo(b.task) - mustDo(a.task) || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
+    // With her own day times, tasks that keep their day go before all of them, so the rest fit around them.
+    .sort((a, b) => (own ? FIXED_KINDS.includes(b.task.kind) - FIXED_KINDS.includes(a.task.kind) : 0) || mustDo(b.task) - mustDo(a.task) || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
+  /* Plan together (her ask 2026-12-27: 'schedule all upstairs tasks together, where possible'). Tasks sharing a tag with that
+     switch on go on one day: the day most of them can be on, counting ones already on a day (set days, dates, kept lines),
+     then the lightest. Busy days only when no other day works. Those that can't be there gather on a next day the same
+     way, and one left alone is spread like any other task. It never changes which tasks are due. */
+  const fixedMates = [...keep.filter(e => !e.skipped && !e.done && e.day >= startDay).map(e => ({ task: entryTask(data, e), day: e.day })),
+    ...data.tasks.filter(t => !t.paused && t.dueDate && !isRepeating(t) && !taskLastDone(t) && !keep.some(e => e.taskId === t.id)).map(t => ({ task: t, day: daysBetween(weekStart, t.dueDate) }))].filter(m => m.task);
+  const bunchKey = new Map(data.tasks.map(t => [t.id, togetherKey(data, t)]));
+  const matesOn = (key, day) => !key ? 0 : fixedMates.filter(m => m.day === day && bunchKey.get(m.task.id) === key).length + chosen.filter(x => x.day === day && bunchKey.get(x.c.task.id) === key).length;
+  const calm = d => dayKindOn(data, dateAt(d)) !== 'busy' && !busyMinutesOn(data, dateAt(d));
+  /* Plan together with her own day times: before anything else is placed, each bunch picks the day where most of it has room
+     (calm days first), and other tasks leave that room free while another day will do. What doesn't fit there gathers on a
+     next day the same way. Nothing gets in ahead of a more due task: when that has nowhere else to go, it takes the room. */
+  const homes = new Map(), restOf = new Map();
+  const findHome = key => {
+    const list = restOf.get(key) || []; let best = null;
+    for (let d = startDay; d < 7; d++) {
+      let use = 0, n = matesOn(key, d); for (const c of list) if (fits(c.task, d) && use + c.minutes <= room(d)) { use += c.minutes; n++; }
+      if (!use || n < 2) continue;
+      const o = { d, use, calm: calm(d), n };
+      if (!best || o.calm - best.calm > 0 || (o.calm === best.calm && (n > best.n || (n === best.n && score(d) < score(best.d))))) best = o;
+    }
+    if (best) homes.set(key, best); else homes.delete(key);
+  };
+  const setHomes = () => {
+    for (const c of candidates) { const key = bunchKey.get(c.task.id); if (key && c.minutes && !FIXED_KINDS.includes(c.task.kind) && !linkLeader(data, c.task) && c.rank >= RANK_FLOOR && rhythmDays(c.task) >= 7 && !(mustDo(c.task) && c.lastDone >= weekStart)) restOf.set(key, [...(restOf.get(key) || []), c]); }
+    [...restOf.keys()].forEach(findHome);
+  };
+  const heldFor = (d, key) => [...homes].reduce((n, [k, h]) => n + (k !== key && h.d === d ? h.use : 0), 0);
+  // The day for a task among those with room: with its bunch, else the emptiest one that leaves other bunches their room.
+  const emptiest = (c, free) => {
+    const key = bunchKey.get(c.task.id), home = homes.get(key), least = list => list.reduce((a, b) => score(b) < score(a) ? b : a);
+    if (home && free.includes(home.d)) return home.d;
+    const mates = free.filter(d => calm(d) && matesOn(key, d) > 0); if (mates.length) return least(mates);
+    const open = free.filter(d => c.minutes <= room(d) - heldFor(d, key)); return least(open.length ? open : free);
+  };
+  // Once a task has its day (or found none), the homes are looked at again for what is left of each bunch.
+  const settle = c => { const key = bunchKey.get(c.task.id); if (restOf.has(key)) restOf.set(key, restOf.get(key).filter(x => x !== c)); [...restOf.keys()].forEach(findHome); };
+  let homesSet = false;
   for (const c of candidates) {
     const must = mustDo(c.task);
     if (must && rhythmDays(c.task) >= 7 && c.lastDone && c.lastDone >= weekStart) continue;   // this week's is done
@@ -215,21 +305,25 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     const days = times > 1 || past.length || skippedDays.length
       ? [...new Set(Array.from({ length: times }, (_, k) => Math.min(6, from + Math.round(k * r))).filter(day => !skippedDays.includes(day)).map(day => open.reduce((best, d) => Math.abs(d - day) < Math.abs(best - day) ? d : best, open[0])))]
       : [null];
+    if (own && c.minutes) {
+      if (!homesSet) { homesSet = true; setHomes(); }   // fixed tasks have their days by now
+      // Each turn goes straight on a day with room (the emptiest for its time, or the nearest one for a task that comes
+      // several times a week); a turn that fits nowhere waits.
+      const used = new Set(keptOf(c).filter(e => !e.skipped).map(e => e.day));
+      for (const want of days) {
+        const free = roomy(c, open.filter(d => !used.has(d))); if (!free.length) continue;
+        const day = want === null ? emptiest(c, free) : free.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a);
+        used.add(day); chosen.push({ c, day, placed: true }); take(c, day);
+      }
+      settle(c);
+      continue;
+    }
     for (const day of days) chosen.push({ c, day });
     left -= c.minutes * days.length;
   }
-  /* Plan together (her ask 2026-12-27: 'schedule all upstairs tasks together, where possible'). Tasks sharing a tag with that
-     switch on go on one day: the day most of them can be on, counting ones already on a day (set days, dates, kept lines),
-     then the lightest. Busy days only when no other day works. Those that can't be there gather on a next day the same
-     way, and one left alone is spread like any other task. It never changes which tasks are due. */
-  const fixedMates = [...keep.filter(e => !e.skipped && !e.done && e.day >= startDay).map(e => ({ task: entryTask(data, e), day: e.day })),
-    ...data.tasks.filter(t => !t.paused && t.dueDate && !isRepeating(t) && !taskLastDone(t) && !keep.some(e => e.taskId === t.id)).map(t => ({ task: t, day: daysBetween(weekStart, t.dueDate) }))].filter(m => m.task);
-  const bunchKey = new Map(data.tasks.map(t => [t.id, togetherKey(data, t)]));
-  const matesOn = (key, day) => !key ? 0 : fixedMates.filter(m => m.day === day && bunchKey.get(m.task.id) === key).length + chosen.filter(x => x.day === day && bunchKey.get(x.c.task.id) === key).length;
-  const calm = d => dayKindOn(data, dateAt(d)) !== 'busy' && !busyMinutesOn(data, dateAt(d));
   // Spread the rest so the lighter days fill first: biggest first, each on the lightest day (earliest on a tie).
   const floating = chosen.filter(x => x.day === null).sort((a, b) => mustDo(b.c.task) - mustDo(a.c.task) || b.c.minutes - a.c.minutes), helperLoad = Array(7).fill(0), freeOn = Array(7).fill(0);
-  chosen.filter(x => x.day !== null && !FIXED_KINDS.includes(x.c.task.kind)).forEach(x => { load[x.day] += x.c.minutes; });
+  chosen.filter(x => x.day !== null && !x.placed && !FIXED_KINDS.includes(x.c.task.kind)).forEach(x => { load[x.day] += x.c.minutes; });
   const bunches = new Map(); for (const x of floating) { const k = bunchKey.get(x.c.task.id); if (k) bunches.set(k, [...(bunches.get(k) || []), x]); }
   const size = list => list.reduce((n, x) => n + x.c.own, 0);
   for (const [key, list] of [...bunches].sort((a, b) => size(b[1]) - size(a[1]))) {
@@ -292,7 +386,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     if (c.rank >= Math.min(RANK_FLOOR, 1 - 2 / r)) {
       const near = [];
       for (const t of targetsAll(leaderDays(link.taskId), shift, leader, weekStart)) for (let d = t.day - 2; d <= t.day + 2; d++) {
-        if (!placeable(d, c.task) || !fits(c.task, d) || !rightSide(d, t.lead === null ? t.day - shift : t.lead)) continue;
+        if (!placeable(d, c.task) || !fits(c.task, d) || (!mustDo(c.task) && !hasRoom(c, d)) || !rightSide(d, t.lead === null ? t.day - shift : t.lead)) continue;
         near.push({ d, gap: Math.abs(d - t.day), lead: t.lead });
       }
       if (near.length) {
@@ -302,16 +396,15 @@ function fillWeek(data, weekStart, startDay, budget, keep = []) {
     }
     if (c.rank < RANK_FLOOR || (!mustDo(c.task) && c.minutes && c.minutes > left)) continue;
     const withMates = d => calm(d) && matesOn(key, d) > 0;
-    const best = daysFor(c.task, startDay).reduce((a, d) => a < 0 || withMates(d) > withMates(a) || (withMates(d) === withMates(a) && score(d) < score(a)) ? d : a, -1);
+    const best = roomy(c, daysFor(c.task, startDay)).reduce((a, d) => a < 0 || withMates(d) > withMates(a) || (withMates(d) === withMates(a) && score(d) < score(a)) ? d : a, -1);
     if (best < 0) continue;
     chosen.push({ c, day: best }); left -= c.minutes; load[best] += c.minutes;
   }
   // Quick add one-time tasks with a date in this week go on that day (her ask 2026-12-19).
-  const planned = new Set(keep.map(e => e.taskId));
   for (const t of data.tasks) {
-    if (t.paused || !t.dueDate || taskLastDone(t) || planned.has(t.id) || isRepeating(t)) continue;
+    if (!dueThisWeek(t)) continue;
     const day = daysBetween(weekStart, t.dueDate);
-    if (day >= startDay && day <= 6) chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: true });
+    chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: true });
   }
   // Tasks planned together also sit together on the day's card.
   const inOrder = [];
@@ -470,23 +563,23 @@ function followTaskEdit(data, old, task) {
 
 function makeWeekPlan(data, today, nudge = null) {
   const first = firstWeekday(data), weekStart = weekStartOf(today, first), startDay = dayIndex(today, first);
-  const budget = Math.round(learnedBudget(data, weekStart) * (NUDGE[nudge] || 1));
+  const budget = Math.round(usualBudget(data, weekStart) * (NUDGE[nudge] || 1));
   // A turn of this new week that was moved to a day in the old one and is still open carries over (carryIntoWeek), so its own day stays free.
   const early = data.week?.weekStart < weekStart ? data.week.entries.filter(e => !e.moveTo && !e.skipped && !e.done && e.forDate >= weekStart && carriesOver(data, e)).map(e => ({ ...e, skipped: true, moveTo: e.forDate })) : [];
-  return { id: newId(), weekStart, startDay, budget, nudge, entries: fillWeek(data, weekStart, startDay, budget, [...waitingMoves(data), ...early]), changedAt: Date.now() };
+  return { id: newId(), weekStart, startDay, budget, nudge, entries: fillWeek(data, weekStart, startDay, budget, [...waitingMoves(data), ...early], nudge), changedAt: Date.now() };
 }
 
 // Re-plan the days still ahead (today on): done entries and scheduled one-time tasks stay.
 function replanWeek(data, week, today, nudge = week.nudge) {
   const todayIdx = daysBetween(week.weekStart, today);
-  const base = Math.round(learnedBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
+  const base = Math.round(usualBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
   // 'Not this week' sticks through a re-plan, and so does a carried-over task still waiting (D20: it stays until done).
   // A day she picked with Reschedule stays too (a task that comes every few days is simply spread again).
   const chosen = e => { const t = e.picked && entryTask(data, e); return !!t && (FIXED_KINDS.includes(t.kind) || rhythmDays(t) >= 7); };
   const keep = week.entries.filter(e => e.done || e.oneTime || e.skipped || chosen(e) || e.day < todayIdx || (e.late && carriesOver(data, e)));
   // A missed Roughly task (D20) stays on its past day but can be picked again.
   const missed = e => !e.done && !e.skipped && e.day < todayIdx && !carriesOver(data, e);
-  const fresh = fillWeek(data, week.weekStart, todayIdx, base, keep.filter(e => !missed(e)));
+  const fresh = fillWeek(data, week.weekStart, todayIdx, base, keep.filter(e => !missed(e)), nudge);
   return { ...week, budget: base, nudge, entries: [...keep, ...fresh], changedAt: Date.now() };
 }
 
