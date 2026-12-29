@@ -225,7 +225,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await dayLine('Laundry load').locator('.done-check').isChecked() && await p.evaluate(() => appData.tasks.find(t => t.name === 'Laundry load').lastDone) === '2026-12-16', `${T}: tapping the name ticks the task`);
     await dayLine('Laundry load').locator('.days-task-min').click();
     ok(!(await dayLine('Laundry load').locator('.done-check').isChecked()), `${T}: tapping the minutes unticks it again`);
-    // Done to the bottom (setting) and the eye
+    // Done to the bottom (setting) and Hide checked
     const order = () => p.locator('.days-card[data-day="2"] .days-meal .days-task-name').allTextContents();
     const last = () => p.locator('.days-card[data-day="2"] .days-group').last().locator('.days-task-name').allTextContents();
     ok((await order())[0] === 'Dinner prep', `${T}: done stays in place by default`);
@@ -233,9 +233,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const doneNames = await p.evaluate(() => [...everyDayTasks(appData, '2026-12-16').filter(t => t.lastDone === '2026-12-16').map(t => t.name), ...dayEntries(appData, 2).filter(e => e.done).map(e => entryName(appData, e))]);
     ok(await p.evaluate(() => appData.settings.doneToBottom) === true && !(await order()).includes('Dinner prep') && await p.locator('.days-card[data-day="2"] .days-group').last().getAttribute('class') === 'days-group days-done' && JSON.stringify(await last()) === JSON.stringify(doneNames) && await p.locator('.days-card[data-day="2"] .days-done .days-group-label').textContent() === 'Completed tasks', `${T}: the setting moves all done tasks into one Completed group at the very bottom (${await last()})`);
     await p.click('[data-action=show-done]');
-    ok(await p.locator('.days-done').count() === 0 && await p.getAttribute('[data-action=show-done]', 'aria-label') === 'Show done tasks', `${T}: the eye hides done tasks`);
+    ok(await p.locator('.days-done').count() === 0 && await p.isChecked('[data-action=show-done]'), `${T}: Hide checked hides done tasks`);
     await p.reload(); ok(await p.locator('.days-done').count() === 0, `${T}: hidden stays hidden after reopening`);
-    await p.click('[data-action=show-done]'); ok((await last()).includes('Dinner prep'), `${T}: the eye shows them again`);
+    await p.click('[data-action=show-done]'); ok((await last()).includes('Dinner prep'), `${T}: switched off, it shows them again`);
     await p.screenshot({ path: `${shots}/${T}-o4-today-completed-360.png`, fullPage: true });
     await p.click('#settings'); if (!(await p.isVisible('#doneToBottom'))) await p.click('[data-settings-group=today] summary'); await p.click('#doneToBottom'); await p.click('#settingsDone');
     ok(!(await p.evaluate(() => appData.settings.doneToBottom)) && (await order())[0] === 'Dinner prep', `${T}: turning the setting off puts done tasks back in place`);

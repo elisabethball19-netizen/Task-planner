@@ -813,7 +813,6 @@ body.trip-pop-open .trip-sel-bar{bottom:calc(22px + env(safe-area-inset-bottom,0
 body.trip-pop-open:has(.pick-toggle.on) .quick-add-fab{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 body.trip-selecting .trip-pop-body{padding-bottom:calc(76px + 16px * var(--text-factor,1))}   /* the last rows scroll clear of the bar */
 body.has-type-bar .trip-pop-body{padding-bottom:132px}
-.trip-hide-done{flex:none;margin:-10px -12px -10px auto}   /* its 44px tap area doesn't make the line taller, so nothing jumps when it appears */
 .trip-summary{margin:4px 0 2px;font-size:calc(13px * var(--text-factor,1));color:#5f6a72}
 .trip-rows{padding:0 0 4px 8px}
 .trip-row{cursor:pointer;gap:12px}   /* room between the box and the name, so a hold lands on one of them (S105) */
@@ -1103,3 +1102,10 @@ body.trip-selecting .quick-add-fab{display:none}
 /* S187: the Steps box, same look; a tap anywhere on a row ticks it, done rows look like Today's. */
 .step-row{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:5px 0;box-sizing:border-box;cursor:pointer}
 .step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}
+
+/* S200: the Hide checked switch on Today, Pack and Trip prep, small and grey so it stays behind the title (same as Smorgas Board's Shopping List) */
+.hide-checked{display:flex;align-items:center;gap:7px;flex:none;min-height:44px;font-size:calc(13px * var(--text-factor,1));color:#666;white-space:nowrap;cursor:pointer}
+.hide-checked>input.preference-switch{width:32px;height:19px;margin:0}
+.hide-checked>input.preference-switch::after{width:13px;height:13px}
+.hide-checked>input.preference-switch:checked::after{left:15px}
+.trip-summary-row .hide-checked{margin:-10px 0 -10px auto}   /* its 44px tap area doesn't make the line taller, so nothing jumps when it appears */

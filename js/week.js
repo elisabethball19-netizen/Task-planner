@@ -250,10 +250,12 @@ function todaySteps(group, day) {
     ? `<div data-line="g:${escapeHtml(left.map(x => x.key).join(' '))}">${allStepsHtml(left.length === steps.length ? allStepsText(steps.length) : left.length === 1 ? 'The step left' : `The ${left.length} steps left`, [['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS], 'days-task-actions')}</div>` : ''}</div>`;
   return html;
 }
-const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (screen state, not undoable)
+const HIDE_DONE_KEY = 'ui:hideDone';   // the Hide checked switch on Today (screen state, not undoable)
+// S200: the Hide checked switch, on Today, Pack and Trip prep; `attr` is what its tap is handled by.
+const hideCheckedSwitch = (attr, on) => `<label class="hide-checked"><input type="checkbox" class="preference-switch" ${attr}${on ? ' checked' : ''}><span>Hide checked</span></label>`;
 /* A day's list in up to three groups, no labels: Every day (plain), Planned (tinted), and, when
    Settings > Today > done to the bottom is on, one Completed group at the very bottom. A thin line
-   separates the groups. The eye hides done tasks wherever they are. */
+   separates the groups. Hide checked hides done tasks wherever they are. */
 // D10: Meal Rotation's to-dos for today, as tick rows; a tick goes back to Meal Rotation (her choice 2026-12-18).
 function mealItems(today, date = today, handoff = readMealHandoff(), ticks = readMealTicks()) {
   if (!displaySetting('showMealTodos')) return [];   // Settings > Display > Meal to-dos
@@ -318,8 +320,8 @@ function renderToday(main) {
   refreshWeek();
   if (main.dataset.view !== 'today') { comingHeight = 0; openSteps.clear(); }   // coming from another page
   const hidden = appStorage.read(HIDE_DONE_KEY, false);
-  const eye = `<button type="button" class="iconbtn" data-action="show-done" aria-pressed="${hidden}" title="${hidden ? 'Show done tasks' : 'Hide done tasks'}" aria-label="${hidden ? 'Show done tasks' : 'Hide done tasks'}">${icon(hidden ? 'hide' : 'show')}</button>`;
-  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Today</h2>${appData.week && !needsWelcome() ? eye : ''}</div>`
+  const hideSwitch = hideCheckedSwitch('data-action="show-done"', hidden);
+  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Today</h2>${appData.week && !needsWelcome() ? hideSwitch : ''}</div>`
     + (appData.week && !needsWelcome() ? `<button type="button" class="pocket-btn" data-action="pocket">${icon('resume')}<span>I have a few minutes</span></button>` : '');
   if (needsWelcome()) { main.innerHTML = head + `<p class="view-subtitle">${escapeHtml(todayHeading())}</p>` + welcomeCard(); return; }
   if (!appData.week) { main.innerHTML = head + '<p class="empty-note">Nothing planned yet.</p>'; return; }

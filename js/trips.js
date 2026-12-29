@@ -184,13 +184,12 @@ const tripTitle = (text, tools = '', sub = '', extra = '') => `<div class="page-
 /* Pack (doing): the trip's name, whose bag, then the list in folding sections. Her marked-up screenshot 2026-12-21
    3:15 PM: no dates line and no Switch to box (other trips open from their suitcase in Plan ahead). A tap anywhere on a
    row packs it (or one more of a counted item; a full row empties); Undo puts it back. After the trip: Add a note. */
-// The eye by the Master list link (S119, her marked picture 2026-12-27 2:40 PM): there once something is packed or done, and hides
+// The Hide checked switch by the Master list link (S200, an eye before that: S119, her marked picture 2026-12-27 2:40 PM): there once something is packed or done, and hides
 // those rows. Kept for this trip only, so another trip starts with everything showing. A search still finds everything.
 const DONE_HIDE_KEYS = { pack: 'ui:packHidePacked', prep: 'ui:prepHideDone' };
 const doneHidden = tab => appStorage.read(DONE_HIDE_KEYS[tab], '') === tripScreen.key;
 function tripSummaryHtml(text, tab, any, nav) {
-  const on = doneHidden(tab), label = `${on ? 'Show' : 'Hide'} ${tab === 'pack' ? 'packed items' : 'done jobs'}`;
-  return `<div class="trip-summary-row"><p class="trip-summary">${escapeHtml(text)}</p>${any ? `<button type="button" class="iconbtn trip-hide-done" data-trip-hide-done="${tab}" aria-pressed="${on}" title="${label}" aria-label="${label}">${icon(on ? 'hide' : 'show')}</button>` : ''}<button type="button" class="text-link" data-trip-nav="${nav}">Master list</button></div>`;
+  return `<div class="trip-summary-row"><p class="trip-summary">${escapeHtml(text)}</p>${any ? hideCheckedSwitch(`data-trip-hide-done="${tab}"`, doneHidden(tab)) : ''}<button type="button" class="text-link" data-trip-nav="${nav}">Master list</button></div>`;
 }
 function renderTrip(main) {
   const t = viewTrip(); if (!t) { main.innerHTML = tripTitle('Trip') + '<p class="empty-note">This trip is gone.</p>'; return; }
@@ -798,7 +797,7 @@ function handleTripsClick(event) {
   if (mi && t) { const it = appData.packItems.find(i => i.id === mi.dataset.tripMasterItem); if (it) openPackItemDialog(it, null, renderView, null, null, { eventId: t.event.id, start: t.start }); return true; }
   // Organize: subgroups fold, row menus, tick boxes and their bar, moves (her design 2026-12-21 4:43 PM).
   const om = el('[data-org-menu]'); if (om) { tripScreen.orgMenu = tripScreen.orgMenu === om.dataset.orgMenu ? '' : om.dataset.orgMenu; renderView(); return true; }
-  const eye = el('[data-trip-hide-done]'); if (eye) { const k = eye.dataset.tripHideDone; appStorage.write(DONE_HIDE_KEYS[k], doneHidden(k) ? null : tripScreen.key); renderView(); return true; }
+  const hs = el('[data-trip-hide-done]'); if (hs) { const k = hs.dataset.tripHideDone; appStorage.write(DONE_HIDE_KEYS[k], doneHidden(k) ? null : tripScreen.key); renderView(); return true; }
   const opa = el('[data-org-pickall]'); if (opa) { opa.dataset.orgPickall.split(' ').filter(Boolean).forEach(id => opa.dataset.on ? tripScreen.picked.add(id) : tripScreen.picked.delete(id)); renderView(); return true; }
   const oa = el('[data-org-act]');
   if (oa && t) { const id = oa.dataset.orgId, act = oa.dataset.orgAct, r = organizeRows(t.event, t.start).all.find(x => x.id === id); if (!r) return true;

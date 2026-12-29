@@ -22,7 +22,7 @@ const HELP_PAGES = [
       ['check', 'Done', 'Mark the task done. The app learns how long it takes you.'],
       ['close', 'Cancel timer', 'Stop without marking it done.']]],
     ['I have a few minutes', 'Tap it and say how long you have. The app suggests a task that fits, and the check mark {check} adds it to today.', null, 'resume'],
-    ['Hide done tasks', 'Tap the eye to hide what you’ve ticked off. Tap it again to show it.', null, 'show'],
+    ['Hide checked', 'Turn this switch on to hide what you’ve ticked off. Turn it off to see it again.'],
     ['Tasks you didn’t get to', 'A task with a set day or date stays on Today until it’s done, and so does one marked Must get done. Other tasks get planned again later. If a few pile up, tap Spread these out and pick the ones to move. Tap the day beside a task to choose another. The rest stay on today.'],
     ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or an appointment.'],
     ['Meal prep', 'To-dos from Smorgas Board show here if you use it on this phone. Tick one here and it’s ticked there too.'],
@@ -105,7 +105,7 @@ const HELP_PAGES = [
       ['filter', 'Filter items', 'Show only some items.']]],
     ['Change several at once', 'On Master list, tap Select at the top. Tap the circles, or a section’s circle for everything in it, then change those items together. Tap Done when you’re finished.'],
     ['Change a section', 'Hold a section’s name to rename or delete it.'],
-    ['Hide what’s packed', 'Once you’ve packed something, an eye shows next to Master list. Tap it to hide what’s packed, and tap it again to bring it back. On Trip prep, it hides the jobs that are done.', null, 'show'],
+    ['Hide what’s packed', 'Once you’ve packed something, a Hide checked switch shows next to Master list. Turn it on to hide what’s packed, and off to bring it back. On Trip prep, it hides the jobs that are done.'],
     ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you add items to a trip, a bar offers to add them to its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. Taking an item off a trip never changes the type. To do that, use the links at the bottom of Master list.'],
     ['On Trip prep', 'Check off a job any time, even weeks early. Until you do, it shows on Today when it’s time. Jobs under After returning, like Unpack, show from the day you’re back. Tap Master list there to choose which jobs this trip needs.'],
     ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. Below that are the trip types, who it’s for, how many, and the weather or months to take it. On Trip prep, the + adds a job.', null, 'plus']

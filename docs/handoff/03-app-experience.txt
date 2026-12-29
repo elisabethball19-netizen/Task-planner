@@ -12,7 +12,7 @@ DATA AND BACKUPS (O2, phone-confirmed 2026-12-18)
 - A refused save changes nothing and says so. Unreadable saved data is kept in a safe copy and the app starts empty with a calm message.
 
 TODAY
-- Today's tasks with tick boxes: Daily tasks, Planned tasks, Meal prep (to-dos from Smorgas Board, ticked in both apps, D10). An eye hides done tasks; a setting moves them to the bottom.
+- Today's tasks with tick boxes: Daily tasks, Planned tasks, Meal prep (to-dos from Smorgas Board, ticked in both apps, D10). A small Hide checked switch beside the title hides done tasks (S200; the same switch is beside Master list on Pack and Trip prep once something is checked); a setting moves them to the bottom.
 - Coming up: the next six days as colored date squares; a tap opens one day, its bar in the day's color (S72, S74, S131). A task ticked there counts as done for that turn only (S152).
 - 'I have a few minutes' suggests a task that fits (O5, S57). Spread these out shows when missed tasks pile up (S69); she picks which ones move, the app shows a day within the next three for each, and a tap on it chooses another (S168, S169).
 - The + on every page is Quick add, with notes, steps, tags and Who does it (S6, S73, S126). Every field shows there and in Edit task; there is no More options fold (S155, S160). The check above the keyboard only closes the keyboard in both (S139, S158).
