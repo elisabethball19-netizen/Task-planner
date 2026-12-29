@@ -10,9 +10,9 @@ Status: built and in daily use. The live version is `SHELL_VERSION` in `service-
 
 ## What it does
 - **Today**: today's tasks with tick boxes, meal prep to-dos from Smorgas Board, the next six days, and "I have a few minutes".
-- **This Week**: the app plans the week by what is most due and the time there is; busy, light and free days; a preview of next week; printing.
-- **Tasks**: every task by how often, one sortable list, reusable to-do lists, tags, linked tasks, steps and a timer.
-- **Plan ahead**: trips, company, busy days and tasks with a date.
+- **This Week**: the app plans the week by what is most due and the time there is; busy, light and free days, or your own time for each weekday; next week ahead of time; printing.
+- **Tasks**: every task by how often, one sortable list, reusable to-do lists, tags, linked tasks, tasks kept apart, steps and a timer.
+- **Plan ahead**: trips, company, appointments and tasks with a date.
 - **Pack**: packing lists and trip prep, in the bottom bar while a trip is near.
 - **Restock**: household supplies to buy, shared with Smorgas Board's Shopping List.
 
