@@ -26,7 +26,7 @@ THIS WEEK
 - Undone Set days, Exact date and one-time tasks wait on the list until done; Roughly tasks are planned again later (D20).
 
 TASKS
-- Three dots on How often (js/setlists.js, S195-S198): Company and trips, How long tasks take, Must get done, All links; the same settings as in each task.
+- Three dots on How often (js/setlists.js, S195-S198, S205): Company and trips, How long tasks take, Must get done, All links, Planned together (tags whose tasks go on one day); the same settings as in each task.
 - Tabs: How often, All tasks (sort, filter, pick several), To-do lists (as many as she likes; a list's pencil opens one window: name, delete, new tasks typed, existing ones switched on or off; hold and drag to reorder). Search finds sections by name (S107). Tags replaced groups (S54) and are edited in Settings > Master lists.
 - Schedule: Roughly, Set days or Exact date (D15). Every month or year can be the same date or the same weekday, such as the first Friday (S125). Months it is active, steps, notes, links (below).
 - Links: a task can go with others, before or after, on an exact or rough day (O9, S136, S138), follow one step (S167) or several tasks (S191; if no day fits all, the first link wins and the app says so). Keep apart: tasks that never share a day (S165, S166). Saving a link plans the linked task at once (S162), also on a full day (S164). The Links box on an opened card shows a link on both tasks; an opened link has Edit task, Pause (pauses that task), Done today and Edit link (S172, S183, S190, S192). Links are in Edit task too.

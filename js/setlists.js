@@ -1,8 +1,8 @@
 /* The three dots on Tasks > How often (S195-S198, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
-   its own window: Company and trips, How long tasks take, Must get done, All links. They show the settings each task already
+   its own window: Company and trips, How long tasks take, Must get done, All links, Planned together (S205). They show the settings each task already
    has, so a change here shows in Edit task and the other way round. The first three are a draft until the check, saved as one
    Undo step; All links works like the Links box on a card (js/links.js) and saves each change by itself. */
-const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['must', 'check', 'Must get done'], ['links', 'link', 'All links']];
+const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['must', 'check', 'Must get done'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
 function openTaskSettingsMenu() {
   const dialog = openFormDialog({
     title: 'Change many tasks', sheet: true, noSave: true,
@@ -13,7 +13,7 @@ function openTaskSettingsMenu() {
   });
   return dialog;
 }
-function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, must: openMustDoList, links: openAllLinks }[key](); }
+function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, must: openMustDoList, links: openAllLinks, together: openTogetherList }[key](); }
 
 // The tasks a window lists, in the sections of the How often tab, the paused ones last. Finished one-time tasks stay out.
 function settingSections(data, fits) {
@@ -203,6 +203,75 @@ function openAllLinks() {
         if (e.target.closest('[data-link-act=toggle]')) { handleLinksClick(e); draw(); } else handleLinksClick(e);
       });
       draw();
+    }
+  });
+}
+
+/* Planned together (S205, her ask 2026-12-28 6:22 PM: 'a way to manage grouped tags here, too, like all upstairs tasks being assigned
+   together'): every tag with Edit tag's 'Plan these tasks together' as its switch, the only thing a switch means here. The arrow shows
+   the tag's tasks; Choose tasks picks them (round circles, a draft until the check). Everything else saves by itself, as in Edit tags. */
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+const settingTask = t => isRepeating(t) || !taskLastDone(t);   // finished one-time tasks stay out, as in the other windows
+function openTogetherList() {
+  const open = new Set(); let body;
+  const draw = () => {
+    if (!body) return;
+    const tags = [...appData.groups].sort(byName), at = body.scrollTop;
+    // A task sits with its first tag that is on, so under another one it says where it goes instead.
+    const elsewhere = (g, t) => { const main = g.together && taskTags(appData, t).find(x => x.together); return main && main.id !== g.id ? `Planned with ${main.name}` : ''; };
+    body.innerHTML = `<p class="field-hint" data-set-tip>Tasks with a tag that’s on go on the same day when they can. Set days, exact dates and linked tasks still come first. It starts with your next plan, or tap Re-plan on This Week.</p><div>` + (tags.map(g => {
+      const tasks = groupTasks(appData, g.id).filter(settingTask).sort(byName), on = open.has(g.id), name = escapeHtml(g.name);
+      return `<div class="tag-row" data-tag-id="${escapeHtml(g.id)}"><div class="tl-row"><input type="checkbox" class="preference-switch" role="switch" data-tag-together${g.together ? ' checked' : ''} aria-label="Plan together: ${name}">
+        <button type="button" class="tag-toggle" data-tag-open aria-expanded="${on}"><span class="tl-name"><span class="tl-title">${name}</span><span class="tl-meta">${tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}</span></span>${icon(on ? 'chevronUp' : 'chevronDown')}</button></div>
+        ${on ? `<div class="tag-tasks">${tasks.map(t => `<div class="tl-row" data-task-id="${escapeHtml(t.id)}"><button type="button" class="tl-name" data-tag-task><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml([isRepeating(t) ? scheduleText(t) : 'One-time', t.paused ? 'Paused' : '', elsewhere(g, t)].filter(Boolean).join(' · '))}</span></button></div>`).join('') || '<p class="section-empty">No tasks with this tag yet.</p>'}
+          <div class="tag-tools"><button type="button" class="add-part" data-tag-choose>${icon('pick')}<span>Choose tasks</span></button><button type="button" class="add-part" data-tag-edit>${icon('edit')}<span>Edit tag</span></button></div></div>` : ''}</div>`;
+    }).join('') || '<p class="empty-note">No tags yet. Tap + to add one, like Upstairs.</p>') + '</div>';
+    dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-set-tip]'), 'set-together'); body.scrollTop = at;
+  };
+  return openFormDialog({
+    title: 'Planned together', noSave: true, cancelLabel: 'Close', refresh: draw,
+    build: b => {
+      body = b; b.classList.add('set-list');
+      const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'iconbtn group-pick-add'; plus.title = 'New tag'; plus.setAttribute('aria-label', 'New tag'); plus.innerHTML = icon('plus');
+      // A tag made here starts with the switch on, and goes straight on to picking its tasks.
+      plus.onclick = () => openGroupDialog(null, id => { open.add(id); draw(); afterDialogClosed(() => openTagTasks(id)); }, true);
+      b.closest('.form-dialog-panel').append(plus);
+      b.addEventListener('change', e => {
+        if (!e.target.matches('[data-tag-together]')) return;
+        const id = e.target.closest('[data-tag-id]').dataset.tagId, on = e.target.checked;
+        commitChange(on ? 'Plan together' : 'Plan together off', d => { touch(Object.assign(d.groups.find(g => g.id === id), { together: on })); });
+      });
+      b.addEventListener('click', e => {
+        const id = e.target.closest('[data-tag-id]')?.dataset.tagId; if (!id) return;
+        if (e.target.closest('[data-tag-open]')) { if (!open.delete(id)) open.add(id); draw(); }
+        else if (e.target.closest('[data-tag-choose]')) openTagTasks(id);
+        else if (e.target.closest('[data-tag-edit]')) openGroupDialog(findGroup(id));
+        else if (e.target.closest('[data-tag-task]')) openTaskDialog(findTask(e.target.closest('[data-task-id]').dataset.taskId));
+      });
+      draw();
+    }
+  });
+}
+// Which tasks have a tag, picked from all of them.
+function openTagTasks(tagId) {
+  const tag = findGroup(tagId); if (!tag) return null;
+  const has = t => (t.tags || []).includes(tagId), picked = new Set(appData.tasks.filter(has).map(t => t.id)), attrs = (ids, on) => `data-tag-pickall="${escapeHtml(ids)}" data-on="${on}"`;
+  const sections = () => settingSections(appData, () => true);
+  return openSettingList({
+    title: `Tasks in ${tag.name}`, none: 'No tasks yet.', sections,
+    count: items => `${items.filter(t => picked.has(t.id)).length} of ${items.length} selected`,
+    tools: s => pickAllHtml(s.items.map(t => t.id), picked, `${s.name} tasks`, attrs),
+    row: t => `<label class="tl-row${picked.has(t.id) ? ' selected' : ''}" data-task-id="${escapeHtml(t.id)}"><input type="checkbox" class="pick-check tl-check" data-tag-pick="${escapeHtml(t.id)}"${picked.has(t.id) ? ' checked' : ''}><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml(isRepeating(t) ? scheduleText(t) : 'One-time')}</span></span></label>`,
+    wire: ({ box, redraw }) => {
+      const mark = (id, on) => on ? picked.add(id) : picked.delete(id);
+      box.addEventListener('change', e => { const id = e.target.dataset.tagPick; if (id) { mark(id, e.target.checked); redraw(); } });
+      box.addEventListener('click', e => { const all = e.target.closest('[data-tag-pickall]'); if (all) { all.dataset.tagPickall.split(' ').forEach(id => mark(id, !!all.dataset.on)); redraw(); } });
+    },
+    onSave: () => {
+      const changed = appData.tasks.filter(t => has(t) !== picked.has(t.id)).map(t => t.id); if (!changed.length || !findGroup(tagId)) return true;
+      const ok = commitChange('Tasks in a tag', d => { for (const t of d.tasks) if (changed.includes(t.id)) touch(Object.assign(t, { tags: has(t) ? t.tags.filter(x => x !== tagId) : [...(t.tags || []), tagId] })); });
+      if (ok) afterDialogClosed(() => showUndoToast(changed.length === 1 ? '1 task changed' : `${changed.length} tasks changed`));
+      return ok;
     }
   });
 }

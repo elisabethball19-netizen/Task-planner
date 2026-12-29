@@ -250,11 +250,11 @@ function openStepDialog(step, onSave, onDelete = null) {
   return dialog;
 }
 // One tag: its name and Plan together, which puts its tasks on the same day where possible (S132, `togetherKey` in js/tasks.js) (tags have no weekly switch; one-time vs repeating is on each task since 2026-12-22).
-function openGroupDialog(group = null, after = null) { // after(tagId) runs once a change is saved
+function openGroupDialog(group = null, after = null, startOn = false) { // after(tagId) runs once a change is saved; startOn: a new tag with Plan together on (S205)
   const dialog = openFormDialog({
     title: group ? 'Edit tag' : 'New tag', deleteLabel: 'Delete tag',
     build: body => { body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Tag name" placeholder="Tag name" value="${escapeHtml(group?.name || '')}">
-      <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="together"${group?.together ? ' checked' : ''}><span>Plan these tasks together</span></label>
+      <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="together"${group?.together || (!group && startOn) ? ' checked' : ''}><span>Plan these tasks together</span></label>
       <p class="field-hint" data-together-hint>Tasks with this tag go on the same day when they can, like everything upstairs. Set days, exact dates and linked tasks still come first. It starts with your next plan, or tap Re-plan on This Week.</p>`;
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-together-hint]'), 'tag-together'); },
     onSave: () => {

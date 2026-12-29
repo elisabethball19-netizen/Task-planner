@@ -551,6 +551,12 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .set-time-total{flex:none;padding-right:0;font-size:calc(15px * var(--text-factor,1));color:#444}
 .all-links{padding:4px 0 8px}
 .all-links .links-box{background:#eef3ef;margin:6px 0}
+.set-list .tag-row>.tl-row{align-items:center;min-height:52px}
+.tag-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:52px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.tag-toggle svg{flex:0 0 22px;width:22px;height:22px;stroke:#555;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tag-toggle .tl-title{font-size:calc(16px * var(--text-factor,1));font-weight:600}
+.tag-tasks{padding:0 0 8px 48px}
+.tag-tools{display:flex;flex-wrap:wrap;gap:0 20px}
 .links-paused{color:#8a9297;text-decoration:line-through}
 .weekday-chips{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 /* Quick add: Meal Rotation's corner button (44px square, rounded 11px) white, with a heavier shadow so it stands out (her ask 2026-12-25 10:46 PM), above the bottom nav. The same in Meal Rotation (.add-recipe-fab) */
