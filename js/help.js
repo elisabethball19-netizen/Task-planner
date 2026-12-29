@@ -63,6 +63,11 @@ const HELP_PAGES = [
       ['check', 'Done today', 'Mark it done today. The button then says Not done, which takes it back.'],
       ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.'],
       ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. A repeating task keeps its other days.']]],
+    ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
+      ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip.'],
+      ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],
+      ['check', 'Must get done', 'Turn on the tasks that always need a spot.'],
+      ['link', 'All links', 'See and change every link between tasks.']]],
     ['Steps', 'If a task has steps, they show on its card. Tick the ones you did today, even if they weren’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],

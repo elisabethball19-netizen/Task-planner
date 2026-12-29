@@ -30,8 +30,8 @@ function heldTask(task) {
 function renderLibrary(main) {
   if (main.dataset.view !== 'tasks') heldDates.key = '';
   // No pencil here since v151: Edit tags is in Settings > Master lists (her ask 2026-12-22).
-  const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Tasks</h2></div>`;
-  if (needsWelcome()) { main.innerHTML = head + welcomeCard(); return; }
+  const head = more => `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Tasks</h2>${more ? `<button type="button" class="iconbtn" data-action="task-settings" title="Change many tasks" aria-label="Change many tasks">${icon('more')}</button>` : ''}</div>`;
+  if (needsWelcome()) { main.innerHTML = head(false) + welcomeCard(); return; }
   // Her ask 2026-12-19: All tasks and To-do lists sit beside Groups (js/tasklist.js).
   const tab = libraryTab();
   holdOrder(`${tab}|${todayString()}|${tab === 'all' ? currentListView().sort : ''}`);
@@ -39,7 +39,7 @@ function renderLibrary(main) {
   if (tab === 'lists') { renderTodoLists(main, tab); return; }
   // Search box at the top (her ask 2026-12-19, S22), the same box as All tasks.
   const search = searchLine('group-search', groupSearch);
-  main.innerHTML = head + libraryTabs(tab) + search + `<div class="lib-results">${groupResults()}</div>`;
+  main.innerHTML = head(appData.tasks.length > 0) + libraryTabs(tab) + search + `<div class="lib-results">${groupResults()}</div>`;
 }
 /* A search bar with a large X beside it that clears the search and keeps the bar, no small x inside the box
    (Meal Rotation v872's Meal Groups search, her ask 2026-12-19). Used on Groups and All tasks. */
@@ -657,6 +657,7 @@ function handleLibraryClick(event) {
     case 'restore': chooseBackupFile(); break;
     case 'add-group': openGroupDialog(); break;
     case 'edit-groups': openGroupsList(); break;
+    case 'task-settings': openTaskSettingsMenu(); break;   // S195-S198, js/setlists.js
     case 'add-bucket': {
       const key = button.closest('[data-bucket]').dataset.bucket;
       if (key === 'once') openQuickAdd({ when: 'none' });

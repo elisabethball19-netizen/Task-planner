@@ -522,6 +522,23 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .tdl-pick-list .tl-row{padding:0;cursor:pointer}
 .tdl-pick-list .preference-switch{margin-top:6px}
 .tdl-new span{overflow-wrap:anywhere;min-width:0;text-align:left}
+/* One setting for every task (js/setlists.js): the three dots on How often */
+.sheet-action{width:100%;border:0;border-bottom:1px solid #e6e8eb;background:transparent;color:inherit;font-family:inherit;text-align:left}
+.sheet-action svg{flex:0 0 24px;width:24px;height:24px;fill:none;stroke:#444;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.form-dialog-panel:has(>.form-dialog-body.set-list){height:calc(100dvh - 36px)}
+.form-dialog-body.set-list{flex:1 1 auto}
+.form-dialog-body.set-list .library-tabs{margin:0 0 10px}
+.set-rows{padding:0 0 8px 34px}
+.set-rows .tl-row{align-items:center}
+.set-rows label.tl-row{align-items:flex-start}
+.set-rows .set-step{padding-left:16px}
+.set-time{flex:none;gap:6px}
+.set-time .field-number{width:60px;flex:0 0 60px;height:calc(38px * var(--text-factor,1));min-height:0;padding:4px;text-align:center;appearance:textfield;-moz-appearance:textfield}
+.set-time .field-number::-webkit-inner-spin-button{display:none}
+.set-time-total{flex:none;padding-right:0;font-size:calc(15px * var(--text-factor,1));color:#444}
+.all-links{padding:4px 0 8px}
+.all-links .links-box{background:#eef3ef;margin:6px 0}
+.links-paused{color:#8a9297;text-decoration:line-through}
 .weekday-chips{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 /* Quick add: Meal Rotation's corner button (44px square, rounded 11px) white, with a heavier shadow so it stands out (her ask 2026-12-25 10:46 PM), above the bottom nav. The same in Meal Rotation (.add-recipe-fab) */
 .quick-add-fab{position:fixed;right:max(14px,calc((100vw - 760px)/2 + 14px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;width:44px;height:44px;padding:9px;border:1px solid #cbd2d9;border-radius:11px;background:#fff;box-shadow:0 4px 14px #0006,0 1px 4px #0003;color:#333;display:grid;place-items:center}

@@ -71,7 +71,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       await p.click('[data-view=today]'); await look('today'); await p.click('#packing'); await look('today'); await p.evaluate(() => { tapSuitcase(); showView('today'); }); await p.waitForTimeout(100); await closeAll(); await p.locator('.days-planned [data-action=toggle-line]').first().click(); await look('today');
       await p.click('[data-action=timer]'); await look('today'); await p.click('[data-timer=cancel]');
       await p.click('[data-view=week]'); await look('week'); await p.locator('.plan-task-toggle').first().click(); await look('week');
-      await p.click('[data-view=tasks]'); await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'One off'); await p.locator('.task-toggle').first().click(); await look('tasks');
+      await p.click('[data-view=tasks]'); await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'One off'); await p.locator('.task-toggle').first().click(); await look('tasks'); await p.click('[data-action=task-settings]'); await look('tasks'); await p.goBack(); await p.waitForTimeout(150);
       await p.click('[data-tab=all]'); await p.locator('.tl-check').first().check(); await look('tasks'); await p.click('[data-action=tl-deselect-all]');
       await p.click('[data-view=restock]'); await p.click('[data-action=starter-supplies]'); await look('restock');
       await p.evaluate(() => openPacking()); await closeAll();
