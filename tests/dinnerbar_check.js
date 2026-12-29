@@ -39,10 +39,12 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok(await bar.evaluate(b => getComputedStyle(b).backgroundColor === getComputedStyle(document.querySelector('.coming-square[aria-expanded=true]')).backgroundColor), `${T}: the bar keeps its square's colour`);
     await p.screenshot({ path: `${shots}/${T}-dinner-360.png`, fullPage: true });
     // The same look as the Today app's card, measured.
-    const look = s => [...document.querySelectorAll(s + ' *')].filter(x => !x.children.length || x.matches('.today-meals')).map(x => { const c = getComputedStyle(x), r = x.getBoundingClientRect(), b = document.querySelector(s).getBoundingClientRect(); return [x.className || x.tagName, c.fontSize, c.fontWeight, c.color, Math.round(r.left - b.left), Math.round(r.top - b.top)].join(' '); }).concat(getComputedStyle(document.querySelector(s)).backgroundColor);
+    const look = s => [...document.querySelectorAll(s + ' *')].filter(x => !x.children.length || x.matches('.today-meals')).map(x => { const c = getComputedStyle(x), r = x.getBoundingClientRect(), b = document.querySelector(s).getBoundingClientRect(), first = document.querySelector(s + ' .plan-date strong').getBoundingClientRect(); return [x.className || x.tagName, c.fontSize, c.fontWeight, c.color, Math.round(r.left - b.left), Math.round(r.top - first.top)].join(' '); }).concat(getComputedStyle(document.querySelector(s)).backgroundColor);
     const t = await ctx.newPage(); await t.clock.setFixedTime(NOW); await t.goto(`${base}/today/${T}`);
     const a = await t.evaluate(look, '.today-meal-card'), b = await p.evaluate(look, '.days-card:not([data-date]) .days-head');
     ok(JSON.stringify(a) === JSON.stringify(b), `${T}: same sizes, colours and places as the Today app's card\n   ${a.join(' | ')}\n   ${b.join(' | ')}`); await t.close();
+    const tall = await p.$$eval('.days-head', hs => hs.map(h => Math.round(h.getBoundingClientRect().height)));
+    ok(tall[0] === 60 && tall[1] > 80, `${T}: 60px tall without sides, taller with them (S215: ${tall})`);
     await open('2026-12-31'); ok((await text(bar)).startsWith('THU 31 THURSDAY’S DINNER Slow-roasted'), `${T}: a later day says its weekday`);
     for (const width of [320, 360, 412]) { await p.setViewportSize({ width, height: 760 }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.days-head')].every(h => h.scrollWidth <= h.clientWidth)), `${T} @${width}: long names wrap`); }
     await p.setViewportSize({ width: 360, height: 760 }); await p.screenshot({ path: `${shots}/${T}-dinner-long-360.png`, fullPage: true });
