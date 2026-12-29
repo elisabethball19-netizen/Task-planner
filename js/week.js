@@ -65,30 +65,35 @@ function stepsLine(group, day, date = null) {
     <button type="button" class="iconbtn plan-task-toggle" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `${taskNoteHtml(task)}<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>${allStepsHtml(allStepsText(steps.length), actions, 'plan-task-actions')}` : ''}</div>`;
 }
+// A step's own line: the arrow is on its left, like a side dish in Smorgas Board and a row in the Links box (S204, her ask 2026-12-28).
+function stepHead(entry, task, isOpen) {
+  const small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', entryMeta(entry, task, true)].filter(Boolean).join(' · ');
+  return `<div class="link-row-head"><button type="button" class="link-row-toggle" data-action="toggle-line" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${escapeHtml(stepName(entry))}</span>${small ? `<small>${escapeHtml(small)}</small>` : ''}</span></button></div>`;
+}
 // A day's lines, steps grouped.
 function dayLines(entries, day, date = null) { return groupSteps(entries).map(x => x.steps ? stepsLine(x, day, date) : date ? previewLine(x, date) : entryLine(x)); }
 // step: the line is inside its task's group, so it shows only the step's name (the note is on the group).
 function entryLine(entry, step = false) {
   const key = entryKey(entry), task = entryTask(appData, entry), isOpen = openEntry === key;
-  const name = step ? stepName(entry) : entryName(appData, entry), safe = escapeHtml(name), who = step ? '' : helperName(appData, task);
+  const safe = escapeHtml(entryName(appData, entry)), who = helperName(appData, task);
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
-    <div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
+    ${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
       ${displaySetting('showMinutes') && entryMinutes(appData, entry) ? `<span class="plan-task-group">${entryMinutes(appData, entry)} min${who ? ` · ${escapeHtml(who)}` : ''}</span>` : who ? `<span class="plan-task-group">${escapeHtml(who)}</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
-      <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
+      <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}`;
   if (isOpen) html += (step ? '' : taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
   if (isOpen) html += (entry.partId ? '' : stepsBox(task)) + linksBox(task, entry.partId);
   return html + '</div>';
 }
 // S129: a task on Next week. Its menu is the one on This Week (her ask 2026-12-28, S185): Done and the timer do it early, for that day's turn.
 function previewLine(entry, date, step = false) {
-  const task = entryTask(appData, entry), who = step ? '' : helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who].filter(Boolean).join(' · ');
-  const key = entryKey(entry, date), isOpen = openEntry === key, safe = escapeHtml(step ? stepName(entry) : entryName(appData, entry));
-  return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
+  const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who].filter(Boolean).join(' · ');
+  const key = entryKey(entry, date), isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
+  return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}">${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
     ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${safe}</span>
     ${entryMeta(entry, task)}</button>
-    <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
+    <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}
     ${isOpen ? (step ? '' : taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a)])}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
 }
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
@@ -103,13 +108,13 @@ function eventLine(item) {
 }
 // Minutes sit on a small line over the name ('10 MIN'; was 'KITCHEN · 10 MIN' before tags, S16), so a task is two lines.
 // The small line under it is only the last done date, when turned on (Settings > Display > Task cards).
-function entryMeta(entry, task) {
+function entryMeta(entry, task, plain = false) {
   const part = entry.partId && task.parts.find(p => p.id === entry.partId), last = (part || task).lastDone;
-  return lastDoneMeta(last);
+  return plain ? lastDoneText(last) : lastDoneMeta(last);
 }
+function lastDoneText(last) { return !displaySetting('showLastDone') ? '' : last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet'; }
 function lastDoneMeta(last) {
-  if (!displaySetting('showLastDone')) return '';
-  return `<span class="plan-task-minutes">${escapeHtml(last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet')}</span>`;
+  const text = lastDoneText(last); return text ? `<span class="plan-task-minutes">${escapeHtml(text)}</span>` : '';
 }
 // Edit opens the task editor from any open task card (her ask 2026-12-19, S23).
 // Not this week uses Meal Rotation's Skip meal icon (her note 2026-12-19, S28).
@@ -222,17 +227,19 @@ function todayRow(item, day) {
   // O11: a busy day is a plain line (nothing to tick); a tap opens it.
   if (item.busy) return `<div class="days-task days-busy" data-line="${escapeHtml(key)}"><button type="button" class="days-task-hit days-busy-hit" data-action="edit-event" data-event-id="${item.eventId}"><span class="days-busy-icon">${icon('week')}</span><span class="days-task-name">${escapeHtml(name)}</span><span class="days-task-min">${escapeHtml(item.busyText)}</span></button><span class="days-task-more-space" aria-hidden="true"></span></div>`;
   const isOpen = withActions && openEntry === key, safe = escapeHtml(name);
+  const more = (ic, cls) => `<button type="button" class="iconbtn ${cls}" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(ic)}</button>`;
   // Planned tasks sit on a lighter tint of the day's colour (like the sides on Meal Rotation's week page).
   // The whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
   // planned tasks keep a small chevron on the right for Done earlier / Reschedule / Not this week.
-  let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="days-task-hit">${doneBox(key, done, name)}`;
+  let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}">${item.step && withActions ? more(isOpen ? 'chevronDown' : 'chevronRight', 'days-step-arrow') : ''}<label class="days-task-hit">${doneBox(key, done, name)}`;
   html += `<span class="days-task-name">${safe}${item.who ? ` <span class="who-note">${escapeHtml(item.who)}</span>` : ''}</span>${!minutes || !displaySetting('showMinutes') ? '' : `<span class="days-task-min">${minutes} min</span>`}</label>`;
   // O6: the trip's Pack task opens its packing list (the Today app has no packing list, so it keeps the space).
   const packBtn = item.pack && typeof openPackingList === 'function' ? `<button type="button" class="iconbtn days-task-more" data-action="open-packing" data-event-id="${item.pack.eventId}" data-start="${item.pack.start}" title="Packing list" aria-label="Packing list for ${safe}">${icon('suitcase')}</button>` : '';
   // A row with no button keeps the button's space only when it shows minutes, so those line up with the rows above;
   // otherwise its name runs the full width (her note 2026-12-22: meal prep rows wrapped too soon).
   const showsMin = !!minutes && displaySetting('showMinutes');
-  html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="More for this task" aria-label="More for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
+  // A step under its task has its arrow on the left, before the box (S204).
+  html += withActions && !item.step ? more(isOpen ? 'chevronUp' : 'chevronDown', 'days-task-more') : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
   // An Every day task has a menu only for its note and its steps (such rows: just those and Edit task).
   if (isOpen) html += `${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}${item.partId ? '' : stepsBox(findTask(item.taskId))}${item.noteOnly || !item.taskId ? '' : linksBox(findTask(item.taskId), item.partId)}</div>`;
@@ -246,7 +253,7 @@ function todaySteps(group, day) {
   let html = `<div class="days-task planned days-steps${done ? ' done' : ''}" data-line="${escapeHtml(line)}"><label class="days-steps-box">${doneBox(line, done, `all steps of ${task.name}`)}</label>
     <button type="button" class="days-steps-open" ${toggle}><span class="days-task-name">${safe} <span class="who-note">${[count, who && escapeHtml(who)].filter(Boolean).join(' · ')}</span></span>${minutes ? `<span class="days-task-min">${minutes}</span>` : ''}</button>
     <button type="button" class="iconbtn days-task-more" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += `<div class="days-steps-list">${task.notes && steps[0].actions ? taskNoteHtml(task) : ''}${steps.map(x => todayRow({ ...x, name: stepName(x), notes: '', who: '' }, day)).join('')}${steps[0].actions && !done
+  if (isOpen) html += `<div class="days-steps-list">${task.notes && steps[0].actions ? taskNoteHtml(task) : ''}${steps.map(x => todayRow({ ...x, name: stepName(x), notes: '', who: '', step: true }, day)).join('')}${steps[0].actions && !done
     ? `<div data-line="g:${escapeHtml(left.map(x => x.key).join(' '))}">${allStepsHtml(left.length === steps.length ? allStepsText(steps.length) : left.length === 1 ? 'The step left' : `The ${left.length} steps left`, [['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS], 'days-task-actions')}</div>` : ''}</div>`;
   return html;
 }
