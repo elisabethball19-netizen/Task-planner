@@ -216,7 +216,7 @@ function showWeek(offset) {
 /* Her ask 2026-12-19: the Every day tasks listed under the week, like the Other meals card at the bottom of
    Meal Rotation's week page (.extra-meals-card: soft green card, bold title with +, rows split by thin lines).
    A tap on a row opens the task; + adds a new Every day task. */
-/* S216: above the days, closed: what is due but found no room this week, and what goes past her time because it waited already.
+/* S217: above the days, closed: what is due but found no room this week, and what goes past her time because it waited already.
    A line opens like any other; nothing here pops up. */
 function leftOverCard() {
   const out = leftOver(appData), past = pastTime(appData); if (!out.length && !past.length) return '';

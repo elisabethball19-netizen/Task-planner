@@ -11,7 +11,7 @@
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  added (she put it on that day with Schedule on the Tasks page, so it isn't one the app planned),
                  ahead (ticked from next week's preview), away (left out for a trip), afterAway (S214: a turn a trip or company took, on the first free day after; forDate is its own date), forDate (the date of the turn it stands for, once it was moved or carried off it),
-                 past (S216: goes past her time: it waited a week already, or is longer than any of her days), missed (dates that went by with it on their card and not done, S171), changedAt }],
+                 past (S217: goes past her time: it waited a week already, or is longer than any of her days), missed (dates that went by with it on their card and not done, S171), changedAt }],
      waited ({ 'taskId:partId': weeks } for tasks never done, waitedWeeks), unfit (keys of the tasks that found no room when this plan was made, leftOver),
      changedAt }
    Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
@@ -21,7 +21,7 @@ const START_BUDGET = 120;          // minutes a week before there is any history
 const LEARN_WEEKS = 4;             // weeks of history the budget learns from
 const MIN_BUDGET = 30;
 const RANK_FLOOR = 0.8;            // below this a task is too fresh to plan, even in a light week
-const PAST_TIME = 0.5;               // how far past its usual time a week may go for tasks that waited a week already (S216); never past day times she set herself
+const PAST_TIME = 0.5;               // how far past its usual time a week may go for tasks that waited a week already (S217); never past day times she set herself
 const NUDGE = { busy: 0.6, light: 1.4 };
 const RHYTHM_DAYS = { day: 1, week: 7, month: 30.44, year: 365.25 };
 
@@ -48,7 +48,7 @@ function shortestGap(task) {
 // How due something is on a given day: 1 = its turn, 1.5 = half a rhythm past. Never done counts as its turn.
 function rankOn(task, lastDone, date) { return lastDone ? Math.max(0, daysBetween(lastDone, date)) / rhythmDays(task) : 1; }
 
-/* S216 (her answer 2026-12-29: an About every task is always roughly on time; it may slip into the next week, never a whole
+/* S217 (her answer 2026-12-29: an About every task is always roughly on time; it may slip into the next week, never a whole
    turn). Whether a task had its week already: it was due before this week began. One that comes more often than once a week can't
    skip a week at all. A task never done has no due date: data.week.waited counts the weeks it has been waiting ({ 'taskId:partId': n }). */
 function waitedWeeks(data, key, weekStart) { const week = data.week; if (!week || week.weekStart > weekStart) return 0; return (week.waited?.[key] || 0) + (week.weekStart < weekStart ? 1 : 0); }
@@ -409,7 +409,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const longest = task => Math.max(...[0, 1, 2, 3, 4, 5, 6].filter(d => fits(task, d)).map(usually));
   const hasRoom = (c, d) => !own || !c.minutes || c.minutes <= room(d) || (c.minutes > longest(c.task) && usually(d) === longest(c.task) && !picked[d] && dailies[d] < limit[d] && busyMinutesOn(data, dateAt(d), false) < limit[d]);
   // The days with room; for a 'Must get done' task all its days when none has any.
-  // S216: a task that waited a week already goes a bit past the week's usual time when it must; one longer than all of it goes once.
+  // S217: a task that waited a week already goes a bit past the week's usual time when it must; one longer than all of it goes once.
   // The times she set for her days are hers: nothing goes past those for this, This Week tells her what didn't fit instead (leftOver).
   const total = left, extra = own ? 0 : Math.max(0, budget * w.slice(startDay).reduce((a, b) => a + b, 0) / 7) * PAST_TIME; let long = false;
   const fitsWeek = (c, minutes) => mustDo(c.task) || !minutes || minutes <= left || (c.waited && (minutes <= left + extra || (minutes > total + extra && !long && (long = true))));
@@ -428,7 +428,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const chosen = [], linked = [];
   const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).map(asBefore).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
     .map((c, i) => { const helper = !!taskHelper(data, c.task); return { ...c, i, helper, own: c.minutes, minutes: helper ? 0 : c.minutes, waited: hasWaited(data, c, weekStart), rank: c.lastDone ? c.rank : 1 + 7 * waitedWeeks(data, `${c.task.id}:${c.partId || ''}`, weekStart) / rhythmDays(c.task) }; })
-    // 'Must get done' tasks first, so the others make room, then the ones that waited a week already (S216). Then most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
+    // 'Must get done' tasks first, so the others make room, then the ones that waited a week already (S217). Then most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
     // With her own day times, tasks that keep their day go before all of them, so the rest fit around them.
     .sort((a, b) => (own ? FIXED_KINDS.includes(b.task.kind) - FIXED_KINDS.includes(a.task.kind) : 0) || mustDo(b.task) - mustDo(a.task) || b.waited - a.waited || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
   /* Plan together (her ask 2026-12-27: 'schedule all upstairs tasks together, where possible'). Tasks sharing a tag with that
@@ -888,7 +888,7 @@ function moveTurn(data, taskId, turn, date, today) {
 /* Puts a repeating task that has no day coming up on a date she picks, also outside its months or before it's due. One she
    missed on a past day this week moves there. Otherwise it gets a line (each step its own), and so do the tasks strictly
    linked to it, keeping their gap, unless they have a day already. A later date waits like Reschedule: a Roughly task isn't planned before it. */
-// parts: only these steps (from This Week's Didn't fit list, S216).
+// parts: only these steps (from This Week's Didn't fit list, S217).
 function scheduleTurn(data, taskId, date, today, parts = null) {
   ensureWeek(data, today);
   const week = data.week, todayIdx = daysBetween(week.weekStart, today), open = id => week.entries.filter(e => e.taskId === id && !e.done && !e.drop && (e.moveTo ? !moveSettled(data, e) : !e.skipped));
@@ -1004,7 +1004,7 @@ function followTaskEdit(data, old, task) {
   }
 }
 
-/* S216 (her answer 2026-12-29: 'If it doesn't fit within my selected time for the week, I would need to know that'): the About
+/* S217 (her answer 2026-12-29: 'If it doesn't fit within my selected time for the week, I would need to know that'): the About
    every tasks and steps that are due this week without a line on it: no room, or no day left that suits them. Not ones that go
    along with a main task, that someone else does, that are kept off every day (a trip), or that she left out or set for later. */
 function notPlanned(data, week) {
@@ -1015,7 +1015,7 @@ function notPlanned(data, week) {
     && !week.entries.some(e => e.taskId === c.task.id && (e.partId || null) === c.partId) && !aheadLogs(data, week.weekStart, c.task.id, c.partId).length)
     .map(c => ({ ...c, key: `${c.task.id}:${c.partId || ''}` })).sort((a, b) => b.rank - a.rank);
 }
-// What This Week shows of them: still so now. A task added since the plan was made isn't one of them (a plan from before v303 has no list).
+// What This Week shows of them: still so now. A task added since the plan was made isn't one of them (a plan from before v304 has no list).
 function leftOver(data) { const week = data.week; return week ? notPlanned(data, week).filter(c => !week.unfit || week.unfit.includes(c.key)) : []; }
 // The lines that go past her time (entry.past).
 function pastTime(data) { return (data.week?.entries || []).filter(e => e.past && !e.done && !e.skipped && !e.picked && entryTask(data, e)); }

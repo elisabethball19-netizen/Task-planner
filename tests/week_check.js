@@ -107,7 +107,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(r.b0 === 120 && r.b1 === 98 && r.b2 === 113, `time budget: 2 hours to start; learned from finished minutes, unused weeks count as 2 hours, an all-done week counts its budget (${r.b0}/${r.b1}/${r.b2})`);
     ok(r.b3 === 108, `a week started on Thursday counts as a full week (${r.b3})`);
     ok(r.busy === 72 && r.light === 168, `Busy week and Light week scale the budget (${r.busy}/${r.light})`);
-    ok(r.fill.n === 9 && r.fill.oldestFirst && Math.max(...r.fill.load) - Math.min(...r.fill.load) <= 1, `budget fills most-due first, up to half again for ones that waited a week (S216), and spreads evenly (${JSON.stringify(r.fill)})`);
+    ok(r.fill.n === 9 && r.fill.oldestFirst && Math.max(...r.fill.load) - Math.min(...r.fill.load) <= 1, `budget fills most-due first, up to half again for ones that waited a week (S217), and spreads evenly (${JSON.stringify(r.fill)})`);
     ok(r.d14.tueThu === '1,3' && r.d14.fortnight === '3' && r.d14.early === '' && r.d14.monthly === '', `D14: set days land on each picked day every week; an interval lands on its exact date, not when done just before (${JSON.stringify(r.d14)})`);
     ok(r.d14Dates === '2026-11-30,2026-12-31,2027-01-31,2027-02-28,2027-03-31', `a monthly interval on the 31st falls on the last day of shorter months (${r.d14Dates})`);
     ok(r.d14Old === 'interval:2026-12-18,pinned:', `an older every-2-weeks set-day task becomes an interval from its next turn; a weekly one stays (${r.d14Old})`);
