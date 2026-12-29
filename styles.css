@@ -474,6 +474,8 @@ input.preference-switch:checked::after{left:17px}
 .daily-card-row .plan-task-minutes{flex:none;padding-top:2px}
 .daily-card-empty{margin:4px;color:#999;font-size:calc(14px * var(--text-factor,1))}
 .daily-card-head+.daily-card-row{border-top:0}
+.left-over{margin:6px 0;padding:0 0 0 14px;border-radius:12px;background:#eef3ef;color:#242424}   /* S216 */
+.left-over-hint{padding:0 14px 8px 0}
 /* Text size (her ask 2026-12-19: Meal Rotation's Settings > Display > General > Text Size, factors copied from its
    styles.css: Large 1.13, Extra Large 1.27). Screens, dialogs and settings grow; the top bar and bottom nav stay as they are. */
 body[data-text-size=large] :is(#view,.form-dialog,.trip-pop,.settings-panel,.undo-toast,.app-message-overlay){--text-factor:1.13}

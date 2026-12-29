@@ -128,7 +128,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.first === 'Towels,Wash' && r.second === 'Wash,Towels', `S138: on the same day a before task is listed above its main task, an after task below (${r.first} / ${r.second})`);
     ok(r.nextDoor === '5,6', `S138: 0 days before next Monday's wash lands on this Saturday or Sunday (${r.nextDoor})`);
     ok(['0', '1', '2', '3'].includes(r.loose) && r.loose !== '4', `Roughly 'a few days before' Friday bread lands before it, within two days of Wednesday (${r.loose})`);
-    ok(r.plan === 'Sweep@2,Mop@2>Sweep,Wash@1,Fold@2>Wash,Towels@3,Lone@0', `strict links go with their main task (same day / next day), a Roughly link goes within a day or two of it, a broken link plans on its own (${r.plan})`);
+    ok(r.plan === 'Lone@0,Sweep@2,Mop@2>Sweep,Wash@1,Fold@2>Wash,Towels@3', `strict links go with their main task (same day / next day), a Roughly link goes within a day or two of it, a broken link plans on its own (${r.plan})`);
     ok(r.wed === 'Sweep,Mop,Fold', `on the day card a linked task sits right after its main task (${r.wed})`);
     ok(!r.noSweep.includes('Mop') && r.alone === '1,false', `with no sweeping planned, mopping waits; towels still go on their own, folding waits for washing (${r.noSweep} / ${r.alone})`);
     ok(r.towelsFresh === false && r.freshMop === false, 'a linked task that is far from due is not pulled in');

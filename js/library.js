@@ -470,7 +470,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, monthWeeks) : ''}, starting ${friendlyDate(firstTurn({ unit, startDate: start, monthWeeks }))}`;
         }
         const d = circles('turn-day');
-        return `About ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${body.querySelector('[data-field=must-do]').checked ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due.'}`;
+        return `About ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${body.querySelector('[data-field=must-do]').checked ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due. In a full week it can slip into the next one.'}`;
       };
       const refresh = () => {
         setPicker('months', months.join(), activeMonthsText(months), 'Active months');

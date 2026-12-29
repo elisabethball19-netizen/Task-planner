@@ -201,7 +201,7 @@ function renderWeek(main) {
     <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + weeks + bar + rhythmAskHtml() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  main.innerHTML = head + weeks + bar + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
   dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main);
 }
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
@@ -216,6 +216,31 @@ function showWeek(offset) {
 /* Her ask 2026-12-19: the Every day tasks listed under the week, like the Other meals card at the bottom of
    Meal Rotation's week page (.extra-meals-card: soft green card, bold title with +, rows split by thin lines).
    A tap on a row opens the task; + adds a new Every day task. */
+/* S216: above the days, closed: what is due but found no room this week, and what goes past her time because it waited already.
+   A line opens like any other; nothing here pops up. */
+function leftOverCard() {
+  const out = leftOver(appData), past = pastTime(appData); if (!out.length && !past.length) return '';
+  const fold = (key, name, n, hint, rows) => { const open = openDone.has(key); return `<div class="day-done"><button type="button" class="day-done-head" data-action="toggle-done" data-date="${key}" aria-expanded="${open}"><span class="day-done-name">${name} <span class="day-done-count">${n}</span></span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? `<p class="field-hint left-over-hint">${hint}</p>${rows()}` : ''}</div>`; };
+  return `<section class="left-over" aria-label="Tasks and your time">${out.length ? fold('unfit', 'Didn’t fit this week', out.length, 'These are due, but there was no room. Pick a day for one, or leave it and it goes first next week.', () => out.map(leftOverLine).join('')) : ''}${past.length
+    ? fold('past', ownTimes(appData) ? 'Past your time this week' : 'Past your usual time', past.length, ownTimes(appData) ? 'These are longer than the time you set for any day, so they go past it. You can move them on their day.' : 'These waited a week already, so they are planned even though the week is full. You can move them on their day.', () => past.map(e => `<div class="plan-task"><div class="plan-task-line"><span class="plan-task-name"><span class="plan-task-group">${escapeHtml([dayLabel(e.day), displaySetting('showMinutes') ? minutesText(entryMinutes(appData, e)) : ''].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${escapeHtml(entryName(appData, e))}</span></span></div></div>`).join('')) : ''}</section>`;
+}
+function leftOverLine(c) {
+  const key = `u:${c.key}`, isOpen = openEntry === key, e = { taskId: c.task.id, partId: c.partId }, safe = escapeHtml(entryName(appData, e));
+  return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
+    ${displaySetting('showMinutes') && c.minutes ? `<span class="plan-task-group">${c.minutes} min</span>` : ''}<span class="plan-task-title">${safe}</span>${entryMeta(e, c.task)}</button>
+    <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
+    ${isOpen ? taskNoteHtml(c.task) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], ['move', 'move', 'Schedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
+}
+// Its actions; line = '<taskId>:<partId>'.
+function leftOverAct(action, line) {
+  const [taskId, part] = line.split(':'), partId = part || null, today = todayString();
+  if (action === 'move') { pickDay('Schedule for', null, date => { openEntry = null; return commitChange('Schedule task', d => { ensureWeek(d, today); scheduleTurn(d, taskId, date, today, [partId]); }); }); return; }
+  openEntry = null;
+  commitChange(action === 'done' ? 'Done' : 'Not this week', d => {
+    ensureWeek(d, today); const e = newEntry({ taskId, partId, day: daysBetween(d.week.weekStart, today) }); d.week.entries.push(e);
+    if (action === 'done') { e.doneLogId = markDone(d, taskId, partId, false, today); e.done = true; e.doneDate = today; } else e.skipped = true;
+  });
+}
 function dailyTasksCard(today) {
   const tasks = everyDayTasks(appData, today);
   const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}${helperName(appData, t) ? ` <span class="who-note">${escapeHtml(helperName(appData, t))}</span>` : ''}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="plan-task-minutes">${taskMinutes(t)} min</span>` : ''}</button>`).join('');
@@ -867,6 +892,7 @@ function handleWeekClick(event) {
   const action = button.dataset.action, line = button.closest('[data-line]')?.dataset.line || '';
   const [kind, id] = [line.slice(0, 1), line.slice(2)];
   if (kind === 'g' && ['done', 'not-done', 'earlier', 'skip', 'move'].includes(action)) { stepsAct(action, id.split(' ')); return true; }
+  if (kind === 'u' && ['done', 'skip', 'move'].includes(action)) { leftOverAct(action, id); return true; }
   switch (action) {
     case 'toggle-steps': toggleSteps(button.dataset.stepsFold); break;
     case 'toggle-line': openEntry = openEntry === line ? null : line; renderView(); break;
@@ -877,7 +903,7 @@ function handleWeekClick(event) {
     case 'skip': kind === 'p' ? previewSkip(id) : entrySkip(id); break;
     case 'done': kind === 'p' ? previewFinish(id) : entryDone(id); break;
     case 'timer': kind === 'p' ? startAheadTimer(id) : startTimer(id); break;
-    case 'edit-entry': { if (kind === 'g') { const t = findTask(lineTaskId(line)); if (t) openTaskDialog(t); break; } if (kind === 'l') { const t = findTask(appData.doneLog.find(l => l.id === id)?.taskId); if (t) openTaskDialog(t); break; } if (kind === 'd' || kind === 'p') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
+    case 'edit-entry': { if (kind === 'g') { const t = findTask(lineTaskId(line)); if (t) openTaskDialog(t); break; } if (kind === 'l') { const t = findTask(appData.doneLog.find(l => l.id === id)?.taskId); if (t) openTaskDialog(t); break; } if (kind === 'd' || kind === 'p' || kind === 'u') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
     case 'not-done': kind === 'l' ? logNotDone(id) : entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;

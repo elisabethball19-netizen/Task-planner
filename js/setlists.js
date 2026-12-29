@@ -121,7 +121,7 @@ function openMustDoList() {
   const draft = new Map(), isOn = t => draft.has(t.id) ? draft.get(t.id) : mustDo(t);
   return switchList({
     title: 'Must get done', none: 'No “About every” tasks yet.', what: () => 'Must get done',
-    tip: () => ['set-must-2', 'Turn on the tasks that always need a spot, even in a full week. The rest are planned when there’s time, so they can keep waiting if your weeks stay full. Tasks with set days or dates always get their spot.'],
+    tip: () => ['set-must-3', 'Turn on the tasks that can’t wait at all. They always get a spot the week they’re due, and one you miss moves to the next day until it’s done. The rest can slip into the next week when yours is full, and then they go first. This Week shows what didn’t fit. Tasks with set days or dates always get their spot.'],
     sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
     isOn, set: (t, on) => { if (mustDo(t) === on) draft.delete(t.id); else draft.set(t.id, on); },
     onSave: () => commitTaskSettings('Must get done', appData.tasks.filter(t => draft.has(t.id)).map(t => { const copy = clone(t); if (draft.get(t.id)) copy.mustDo = true; else delete copy.mustDo; return copy; }))

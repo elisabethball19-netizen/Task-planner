@@ -149,7 +149,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await title() === 'Next Week’s Tasks' && await p.isChecked('.week-selector input[value="1"]'), `${T}: Next week shows its own title and stays picked`);
     const cards = await p.locator('.day-cards .plan-date').evaluateAll(l => l.map(x => x.textContent.trim().replace(/\s+/g, '')));
     ok(cards.join() === 'MON21,TUE22,WED23,THU24,FRI25,SAT26,SUN27', `${T}: seven days with next week's dates (${cards})`);
-    const same = await p.evaluate(() => { const w = previewNextWeek(appData, todayString()), want = [0, 1, 2, 3, 4, 5, 6].map(d => w.entries.filter(e => e.day === d && !e.skipped).map(e => entryName(appData, e)).join('|')).join('/');
+    const same = await p.evaluate(() => { const w = previewNextWeek(appData, todayString()), want = [0, 1, 2, 3, 4, 5, 6].map(d => groupSteps(w.entries.filter(e => e.day === d && !e.skipped)).map(x => x.steps ? findTask(x.taskId).name : entryName(appData, x)).join('|')).join('/');
       const got = [...document.querySelectorAll('.day-card')].map(c => [...c.querySelectorAll('.plan-task:not(.plan-event) .plan-task-title')].map(x => x.textContent.trim()).join('|')).join('/'); return [want === got, got]; });
     ok(same[0] && same[1].length > 10, `${T}: the cards show exactly the preview plan`);
     const card = n => p.locator('.day-card').nth(n);
