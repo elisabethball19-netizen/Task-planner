@@ -51,13 +51,14 @@ function rankOn(task, lastDone, date) { return lastDone ? Math.max(0, daysBetwee
 
 /* S217 (her answer 2026-12-29: an About every task is always roughly on time; it may slip into the next week, never a whole
    turn). Whether a task had its week already: it was due before this week began. One that comes more often than once a week can't
-   skip a week at all. A task never done has no due date: data.week.waited counts the weeks it has been waiting ({ 'taskId:partId': n }). */
+   skip a week at all. A task never done has no due date, so it isn't late, only new (S225, her note 2026-12-29: the list was out of control in the
+   first month): it fills the room there is, the more frequent first, and has waited only after a whole turn. data.week.waited counts its weeks ({ 'taskId:partId': n }). */
 function waitedWeeks(data, key, weekStart) { const week = data.week; if (!week || week.weekStart > weekStart) return 0; return (week.waited?.[key] || 0) + (week.weekStart < weekStart ? 1 : 0); }
 function hasWaited(data, c, weekStart) {
   if (c.task.kind !== 'turn') return false;
   // One that can wait (S218) has a whole other turn first.
   const r = Math.round(rhythmDays(c.task)), more = canWait(c.task) ? r : 0;
-  if (!c.lastDone) return waitedWeeks(data, `${c.task.id}:${c.partId || ''}`, weekStart) * 7 > more;
+  if (!c.lastDone) return waitedWeeks(data, `${c.task.id}:${c.partId || ''}`, weekStart) * 7 >= r + more;
   return rhythmDays(c.task) < 7 && !more ? c.rank >= 1 : addDays(c.lastDone, r + more) < weekStart;
 }
 function waitedNow(data, weekStart) {
@@ -102,6 +103,10 @@ function learnedBudget(data, weekStart) {
   return Math.max(MIN_BUDGET, Math.round(total / LEARN_WEEKS));
 }
 
+/* S226 (her note 2026-12-29: 'I marked a few of Wednesday's tasks as completed. Shouldn't have it move new tasks in to fill the
+   time?'): a line ticked before its day takes its time on the day it was done, not on the day it was planned for, which has that room again. */
+const doneBefore = (week, e) => !!e.done && !!e.doneDate && e.doneDate < addDays(week.weekStart, e.day);
+function timeDay(week, e) { return doneBefore(week, e) ? Math.max(0, daysBetween(week.weekStart, e.doneDate)) : e.day; }
 function newEntry(fields) { return { id: newId(), partId: null, done: false, doneDate: null, doneLogId: null, prevLastDone: null, skipped: false, oneTime: false, ...fields, changedAt: Date.now() }; }
 
 /* O17 day kinds (her ask 2026-12-19): a day marked Busy day plans about half the usual, Light day about half again
@@ -211,7 +216,7 @@ function dayTimesIdea(data, today) {
 function timeLeftOver(data, week, from) {
   if (!ownTimes(data)) return false;
   return [0, 1, 2, 3, 4, 5, 6].map(d => ({ d, date: addDays(week.weekStart, d) })).some(({ d, date }) => date >= from && !isTripDay(data, date)
-    && dayLimit(data, date, week.nudge) - busyMinutesOn(data, date, false) - dailyLoad(data, date) - week.entries.filter(e => e.day === d && !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0) >= 30);
+    && dayLimit(data, date, week.nudge) - busyMinutesOn(data, date, false) - dailyLoad(data, date) - week.entries.filter(e => timeDay(week, e) === d && !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0) >= 30);
 }
 // The minutes a date's Every day tasks take of her own time: 0 unless 'Count daily tasks toward this time' is on.
 const countsDaily = data => !!ownTimes(data) && !!data.settings.dayTimes.daily;
@@ -417,12 +422,12 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   // How full a day is for its kind: the planner puts the next task on the day with the lowest score.
   const score = d => w[d] ? load[d] / w[d] : Infinity;
   const own = ownTimes(data);
-  let left = own ? Infinity : budget * w.slice(startDay).reduce((a, b) => a + b, 0) / 7 - keep.filter(e => !e.skipped && e.day >= startDay).reduce((n, e) => n + minutesOf(e), 0);
+  let left = own ? Infinity : budget * w.slice(startDay).reduce((a, b) => a + b, 0) / 7 - keep.filter(e => !e.skipped && e.day >= startDay && !doneBefore({ weekStart }, e)).reduce((n, e) => n + minutesOf(e), 0);
   // A one-time task with a date on one of the days being planned.
   const planned = new Set(keep.map(e => e.taskId));
   const dueThisWeek = t => !t.paused && !!t.dueDate && !taskLastDone(t) && !planned.has(t.id) && !isRepeating(t) && t.dueDate >= dateAt(startDay) && t.dueDate <= dateAt(6);
   const load = Array(7).fill(0);
-  keep.forEach(e => { if (!e.skipped) load[e.day] += minutesOf(e); });
+  keep.forEach(e => { if (!e.skipped) load[timeDay({ weekStart }, e)] += minutesOf(e); });
   // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
   for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d), false); load[d] += b === Infinity ? 1e9 : b; }
   const fits = (task, day) => dayFits(data, task, dateAt(day));
@@ -773,7 +778,7 @@ function settleApart(data, today, changed = () => true) {
     const off = (l, d) => l ? Math.min(99, l.link.roughly ? Math.max(0, gap(l, d) - 2) : gap(l, d)) : 0;   // the first link counts first (S191)
     const open = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= first && d !== e.day && dayWeight(data, dateOf(d)) > 0 && !keptOff(data, task, dateOf(d)) && inSeason(task, dateOf(d)) && !others.some(x => x.day === d && (same(x, e) || apartClash(rules, x, e))) && (!links.length || gap(links[0], d) < Infinity));
     const ticked = open.filter(d => allowedOn(task, weekdayOf(dateOf(d)))), days = ticked.length || !mustDo(task) ? ticked : open;
-    const load = d => busyMinutesOn(data, dateOf(d), false) + dailyLoad(data, dateOf(d)) + others.filter(x => x.day === d).reduce((n, x) => n + minutes(x), 0);
+    const load = d => busyMinutesOn(data, dateOf(d), false) + dailyLoad(data, dateOf(d)) + others.filter(x => timeDay(week, x) === d).reduce((n, x) => n + minutes(x), 0);
     const rank = d => [off(links[0], d), links.slice(1).reduce((n, l) => n + off(l, d), 0), load(d) + m > dayLimit(data, dateOf(d), week.nudge) ? 1 : 0, load(d) / dayWeight(data, dateOf(d)), Math.abs(d - e.day)];
     return days.map(d => ({ d, r: rank(d) })).sort((a, b) => a.r.map((x, i) => x - b.r[i]).find(x => x) || a.d - b.d)[0]?.d;
   };
@@ -1050,8 +1055,10 @@ function followTaskEdit(data, old, task) {
 
 /* S217 (her answer 2026-12-29: 'If it doesn't fit within my selected time for the week, I would need to know that'): the About
    every tasks and steps that are due this week without a line on it: no room, or no day left that suits them. Not ones that go
-   along with a main task, that someone else does, that are kept off every day (a trip), that can wait and haven't waited a turn (S218), or that she left out or set for later. */
-function notPlanned(data, week) {
+   along with a main task, that someone else does, that are kept off every day (a trip), that are new (S225) or can wait (S218) and haven't waited a turn, or that she left out or set for later. */
+function notPlanned(data, week) { return stillOpen(data, week).filter(c => c.lastDone || hasWaited(data, c, week.weekStart)); }
+// The same with the new ones too, whose first turn can come any time.
+function stillOpen(data, week) {
   const end = addDays(week.weekStart, 6), days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= (week.startDay || 0));
   return planCandidates(data, week.weekStart, week.startDay || 0).filter(c => c.task.kind === 'turn' && !taskHelper(data, c.task) && (!canWait(c.task) || hasWaited(data, c, week.weekStart))
     && (!c.lastDone || (c.lastDone < week.weekStart && addDays(c.lastDone, Math.round(rhythmDays(c.task))) <= end))
@@ -1063,6 +1070,31 @@ function notPlanned(data, week) {
 function leftOver(data) { const week = data.week; return week ? notPlanned(data, week).filter(c => !week.unfit || week.unfit.includes(c.key)) : []; }
 // The lines that go past her time (entry.past).
 function pastTime(data) { return (data.week?.entries || []).filter(e => e.past && !e.done && !e.skipped && !e.picked && entryTask(data, e)); }
+
+/* S226: a line ticked before its day leaves room there, and what is due and waiting takes it: late ones first, then new ones (S225), the
+   more frequent first. Nothing already planned moves, and one-time tasks don't come forward. Run after every change (commitChange),
+   once for each ticked line (entry.refilled); what came in its place (entry.fills = its id) goes again when she unticks it. Left out: linked tasks
+   and ones others strictly follow (they come with their own plan), and anything the day's kind, trips or Keep apart keep away. */
+function settleFreed(data, today) {
+  const week = data.week; if (!week) return;
+  const from = daysBetween(week.weekStart, today), byId = new Map(week.entries.map(e => [e.id, e]));
+  week.entries = week.entries.filter(e => !(e.fills && byId.get(e.fills) && !byId.get(e.fills).done && !e.done && !e.skipped && !e.picked && !e.moveTo));
+  week.entries.forEach(e => { if (e.refilled && !e.done) delete e.refilled; });
+  for (const src of week.entries.filter(e => e.day > from && !e.skipped && !e.refilled && doneBefore(week, e) && entryTask(data, e))) {
+    src.refilled = true;
+    let freed = taskHelper(data, entryTask(data, src)) ? 0 : entryMinutes(data, src); if (!freed) continue;
+    const date = addDays(week.weekStart, src.day), rules = apartRules(data), own = ownTimes(data); if (filledByAppointment(data, date, week.nudge)) continue;
+    const list = stillOpen(data, week).filter(c => c.minutes && !activeLinks(data, c.task).length && !data.tasks.some(t => activeLinks(data, t).some(l => !l.roughly && l.taskId === c.task.id)) && dayFits(data, c.task, date))
+      .map(c => ({ ...c, waited: hasWaited(data, c, week.weekStart) })).sort((a, b) => b.waited - a.waited || !!b.lastDone - !!a.lastDone || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task));
+    for (const c of list) {
+      const line = { taskId: c.task.id, partId: c.partId };
+      // Without her own day times only the time that came free is filled.
+      if ((!own && c.minutes > freed) || spareLoad(data, week, src.day) + c.minutes > dayRoom(data, date, week.nudge)) continue;
+      if (week.entries.some(e => e.day === src.day && !e.skipped && apartClash(rules, e, line))) continue;
+      week.entries.push(newEntry({ ...line, day: src.day, fills: src.id })); freed -= c.minutes;
+    }
+  }
+}
 
 /* S220 (her yes 2026-12-29): someday tasks in spare time. Once a week is planned and has time left, up to two one-time tasks with no
    date go on it (entry.spare), each on the emptiest day it fits. Never when something due found no room, in a Busy week, or past a day's or
@@ -1083,7 +1115,7 @@ function doneAheadSpare(data, taskId, weekStart) { return data.doneLog.some(l =>
 function spareLoad(data, week, day, tasksOnly = false) {
   const date = addDays(week.weekStart, day), there = week.entries.filter(e => e.day === day && !e.skipped && entryTask(data, e)), hers = id => { const t = data.tasks.find(x => x.id === id); return t && !taskHelper(data, t); };
   const ahead = data.doneLog.filter(l => l.forDate === date && !l.spare && hers(l.taskId) && !there.some(e => e.taskId === l.taskId && (e.partId || null) === (l.partId || null)));
-  return (tasksOnly ? 0 : busyMinutesOn(data, date, false)) + dailyLoad(data, date) + there.filter(e => hers(e.taskId)).reduce((n, e) => n + entryMinutes(data, e), 0)
+  return (tasksOnly ? 0 : busyMinutesOn(data, date, false)) + dailyLoad(data, date) + week.entries.filter(e => timeDay(week, e) === day && !e.skipped && entryTask(data, e) && hers(e.taskId)).reduce((n, e) => n + entryMinutes(data, e), 0)
     + ahead.reduce((n, l) => n + entryMinutes(data, l), 0);
 }
 // Whether a day can take one. Without her own day times a task longer than a plain day may have an empty day to itself.
@@ -1229,7 +1261,7 @@ function spreadPlan(data, today, ids, chosen = {}) {
     const date = addDays(today, k), day = todayIdx + k, w = dayWeight(data, date);
     if (!w) continue;
     const there = (day <= 6 ? week.entries.filter(e => e.day === day && !e.skipped) : preview.entries.filter(e => e.day === day - 7 && !e.skipped)).filter(e => entryTask(data, e));
-    days.push({ day, date, w, there, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date, false) + dailyLoad(data, date) + there.filter(own).reduce((n, e) => n + entryMinutes(data, e), 0) });
+    days.push({ day, date, w, there, has: new Set(there.map(e => `${e.taskId}:${e.partId || ''}`)), load: busyMinutesOn(data, date, false) + dailyLoad(data, date) + there.filter(e => own(e) && !(day <= 6 && doneBefore(week, e))).reduce((n, e) => n + entryMinutes(data, e), 0) });
   }
   const rules = apartRules(data);
   for (const e of picks) { const d = days.find(x => x.date === chosen[e.id]); if (d) { d.load += own(e) ? entryMinutes(data, e) : 0; d.there.push(e); d.has.add(`${e.taskId}:${e.partId || ''}`); } }

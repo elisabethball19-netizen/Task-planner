@@ -33,6 +33,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const a = many({}), b = many(own(20)); out.many = [on(a, 'm'), pastTime(a).length, leftOver(a).length].join('|'); out.manyOwn = [on(b, 'm'), pastTime(b).length, leftOver(b).length].join('|');
       // Longer than the whole week's time: gets its turn once it waited, not before.
       out.long = [on(plan(doc([T('x', { minutes: 300 })])), 'x'), on(plan(doc([T('x', { minutes: 300, lastDone: '2026-10-01' })])), 'x')].join('|');
+      // S225 everything new, nothing done, more than fits: the monthly one that finds no room is listed only once it has waited a turn.
+      const f = plan(doc([T('mo', { lastDone: null, every: 1, unit: 'month', minutes: 60 }), ...Array.from({ length: 12 }, (_, i) => T('w' + i, { lastDone: null, minutes: 45, unit: 'week' }))])); const shown = [], firstWeek = on(f, 'mo') ? 'monthly first' : 'weekly first';
+      for (let w = 0; w < 6; w++) { if (w) { f.week.entries = []; ensureWeek(f, addDays(MON, w * 7)); f.week.entries = f.week.entries.filter(e => e.taskId !== 'mo'); f.week.unfit = notPlanned(f, f.week).map(c => c.key); } shown.push(leftOver(f).some(c => c.task.id === 'mo') ? 1 : 0); }
+      out.fresh = shown.join(' ') + '|' + firstWeek;
       // Never done: the first week it can wait, then it counts the weeks.
       const n = plan(doc([...Array.from({ length: 4 }, (_, i) => T('o' + i, { lastDone: '2026-10-01', minutes: 45 })), T('new', { lastDone: null, minutes: 60 })])); out.never = [on(n, 'new'), left(n)].join('|');
       n.week.entries.forEach(e => { e.done = true; e.doneDate = MON; e.doneLogId = markDone(n, e.taskId, null, false, MON); }); ensureWeek(n, '2026-12-21'); out.never += '/' + [on(n, 'new'), n.week.waited['new:']].join('|'); n.week.entries = []; ensureWeek(n, '2026-12-28'); out.never += '/' + n.week.waited['new:'];
@@ -57,7 +61,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const is = (k, want, msg) => ok(String(r[k]) === want, `${msg} (${r[k]})`);
     is('learned', '1|5|4', 'one that waited a week goes before the others'); is('own', '1|6|3', 'the same with her own day times'); ok(r.learnedOver && r.ownOver, 'the others never go past the time');
     is('many', '6|2|3', 'many waited: up to half again past the time, the rest listed'); is('manyOwn', '7|7|2', 'the same per day with her own times'); is('long', '0|1', 'longer than the week’s time: once it waited');
-    is('never', '0|new:/1|1/2', 'never done: waits one week at most, then goes, and the weeks are counted'); is('often', 'true', 'every 3 days: always comes');
+    is('never', '0|/1|1/2', 'never done: not on the list its first week, goes the next, and the weeks are counted');
+    is('fresh', '0 0 0 0 0 1|weekly first', 'S225 a new list of tasks: a monthly one is listed only after a whole turn of waiting, and the weekly ones go first'); is('often', 'true', 'every 3 days: always comes');
     is('trip', '', 'kept off all week: not listed'); is('list', 'due:,st:p', 'only what is due and unplanned is listed'); is('step', 'p2|due:', 'one step scheduled by itself'); is('replan', 'due:,later:', 'Re-plan looks again'); is('next', '1', 'next week it goes first');
     is('canWait', '0||1|1', 'one that can wait goes last and isn’t listed; after a whole other turn it goes first'); is('room', '1', 'with room it is planned as usual'); is('one', 'false,true,must,false', 'the three choices are one setting');
     is('moved', '|2', 'set for next week: off the list, on that day'); is('empty', '0', 'nothing to list');
