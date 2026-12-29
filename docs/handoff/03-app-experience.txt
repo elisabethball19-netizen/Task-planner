@@ -1,5 +1,5 @@
 APP EXPERIENCE AND ACCEPTED BEHAVIOR
-Updated: 2026-12-27 (v236). What the app does now, in short. Details, code names and tests are under the item number in 04-remaining-work.txt; reasons in 07-decisions.txt. The app's own help (js/help.js) describes every button.
+Updated: 2026-12-28 (v283). What the app does now, in short. Details, code names and tests are under the item number in 04-remaining-work.txt; reasons in 07-decisions.txt. The app's own help (js/help.js) describes every button.
 Names on screen since v204 (S96): Smorgas Chored and Smorgas Today.
 
 APP SHELL (O1, phone-confirmed 2026-12-18)
@@ -13,36 +13,40 @@ DATA AND BACKUPS (O2, phone-confirmed 2026-12-18)
 
 TODAY
 - Today's tasks with tick boxes: Daily tasks, Planned tasks, Meal prep (to-dos from Smorgas Board, ticked in both apps, D10). An eye hides done tasks; a setting moves them to the bottom.
-- Coming up: the next six days as colored date squares; a tap opens one day, its bar in the day's color (S72, S74, S131).
-- 'I have a few minutes' suggests a task that fits (O5, S57). Spread these out shows when missed tasks pile up (S69); she picks which ones move to the next three days (S168).
-- The + on every page is Quick add, with notes, steps, tags and Who does it (S6, S73, S126).
+- Coming up: the next six days as colored date squares; a tap opens one day, its bar in the day's color (S72, S74, S131). A task ticked there counts as done for that turn only (S152).
+- 'I have a few minutes' suggests a task that fits (O5, S57). Spread these out shows when missed tasks pile up (S69); she picks which ones move, the app shows a day within the next three for each, and a tap on it chooses another (S168, S169).
+- The + on every page is Quick add, with notes, steps, tags and Who does it (S6, S73, S126). Every field shows there and in Edit task; there is no More options fold (S155, S160). The check above the keyboard only closes the keyboard in both (S139, S158).
 
 THIS WEEK
-- Day cards the app fills by what is most due and the time budget: 2 hours a week to start, then the last 4 weeks. Busy week / Light week; a tap on a date marks a day Busy, Light or Don't schedule anything (O4, O17). Re-plan, Print (O22).
+- Day cards the app fills by what is most due and the time budget: 2 hours a week to start, then the last 4 weeks. Or her own time for each weekday (Settings > This Week, off at first), with how much the repeating tasks need a week and suggested times; daily tasks count toward it only if she says so (O24, S147, S161). Busy week / Light week; a tap on a date marks a day Busy, Light or Don't schedule anything (O4, O17). Re-plan, Print (O22).
 - What is done moves under a closed Completed line on the day she did it, planned for that day or not (S170, S184). A past day shows '6 of 9 tasks completed in 40 minutes' (S171).
 - This week / Next week: next week is a preview, nothing is saved by looking (S129). Its tasks have the same options as This Week's (S185).
 - Reschedule goes to any date; for a repeating task only that turn moves (S130). Every opened task on Tasks that isn't daily has Schedule or Reschedule (S179) and Delete task (S174). Not this week leaves it out.
+- Opened cards have their icons in the same spots on every page: Edit task first, Done under it, Reschedule last (S181, S182).
 - Undone Set days, Exact date and one-time tasks wait on the list until done; Roughly tasks are planned again later (D20).
 
 TASKS
-- Three dots on How often (js/setlists.js, S194-S197): Company and trips, How long tasks take, Must get done, All links; the same settings as in each task.
+- Three dots on How often (js/setlists.js, S195-S198): Company and trips, How long tasks take, Must get done, All links; the same settings as in each task.
 - Tabs: How often, All tasks (sort, filter, pick several), To-do lists (as many as she likes; a list's pencil opens one window: name, delete, new tasks typed, existing ones switched on or off; hold and drag to reorder). Search finds sections by name (S107). Tags replaced groups (S54) and are edited in Settings > Master lists.
-- Schedule: Roughly, Set days or Exact date (D15). Every month or year can be the same date or the same weekday, such as the first Friday (S125). Months it is active, steps, notes, links to another task (O9, S136, S138).
+- Schedule: Roughly, Set days or Exact date (D15). Every month or year can be the same date or the same weekday, such as the first Friday (S125). Months it is active, steps, notes, links (below).
+- Links: a task can go with others, before or after, on an exact or rough day (O9, S136, S138), follow one step (S167) or several tasks (S191; if no day fits all, the first link wins and the app says so). Keep apart: tasks that never share a day (S165, S166). Saving a link plans the linked task at once (S162), also on a full day (S164). The Links box on an opened card shows a link on both tasks; an opened link has Edit task, Pause (pauses that task), Done today and Edit link (S172, S183, S190, S192). Links are in Edit task too.
+- Weekday pills cover today and the next six days (S141). Resume says which section the task went to (S163). A task marked done keeps its place until the page is opened again, and its button turns into Not done (S188, S189).
 - An opened task with steps lists them with tick boxes; one can be done by itself, planned or not (S187).
 - Must get done always gets a spot when due and moves to the next day until done (S135). Plan these tasks together on a tag puts its tasks on one day where possible (S132).
 - Minutes are optional: empty counts as 15; 0 takes no time (S128, S133). Who does it can be hidden in Settings (S127).
 
 PLAN AHEAD, TRIPS AND PACKING
-- The calendar on This Week holds appointments (start and end time, or All day), trips and company, repeating if wanted, and tasks with a date (on their day only; its Coming up list has no tasks, S178). Appointments replaced busy days (S175): the time off that day comes from their times, and days list them in time order. Reminders became tasks (O21).
-- On a trip plain Roughly tasks are not planned; Set days, Exact date and Must get done tasks are. Each repeating task can be left out during trips or company (S137), daily ones too (S176; the same switch shows in Keep doing while company's here). A company day counts as 2 hours taken (S51).
+- The calendar on This Week holds appointments (start and end time, or All day), trips and company, repeating if wanted, and tasks with a date (on their day only; its Coming up list has no tasks, S178). Appointments replaced busy days (S175): the time off that day comes from their times, and days list them in time order. Tasks that can wait move off a day an appointment fills, to a lighter day this week or else next week (S194). Reminders became tasks (O21).
+- On a trip plain Roughly tasks are not planned; Set days, Exact date and Must get done tasks are. Each repeating task can be left out during trips or company (S137, S146; several tasks at once S193), daily ones too, which otherwise show (S144, S176; the same switch shows in Keep doing while company's here). A company day counts as 2 hours taken (S51).
 - Pack shows in the bottom bar from 2 months before a trip (a setting) until 3 days after. Tabs: Pack, Trip prep, Notes. Master list is a pop-up with a switch per item, for this trip only; a bar offers to add new items to the trip type (S98, S100, S109).
 - On Pack a tap packs one, holding the box packs all, holding the name edits (S105). Trip prep jobs can be checked off early and then never show on Today (S116). Its last section, After returning, has jobs for once she's back; they show on Today from the trip's last day for a week (S156).
-- Smorgas Board reads trips, company and busy days from here, and food added there comes back to the packing list (O20, S244 there).
+- Smorgas Board reads trips, company and appointments from here (only late afternoon, long or All day appointments make a day busy for dinner, S177), and food added there comes back to the packing list (O20, S244 there).
 
 RESTOCK
 - A switch per supply puts it on To buy. The list also shows on Smorgas Board's Shopping List, and ticks go both ways (D9, S62). A supply can be linked to a task that asks when it may run low (D11).
 
 BOTH APPS
+- A window with one list to pick from works with one tap, no check (S149). A choice that stays picked is radio circles, with a few exceptions (S186, rule 90 in 06).
 - Holding an item opens its edit window; Settings > Display has the Hold time (S88, S95).
 - Picking several: round green circles, Select to start, a green Done to stop. Square boxes mean done (S115, S120).
 - Messages show at the top with Undo and go away with a swipe (S78); checking one item on Pack shows none (S121).

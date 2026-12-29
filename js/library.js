@@ -657,7 +657,7 @@ function handleLibraryClick(event) {
     case 'restore': chooseBackupFile(); break;
     case 'add-group': openGroupDialog(); break;
     case 'edit-groups': openGroupsList(); break;
-    case 'task-settings': openTaskSettingsMenu(); break;   // S194-S197, js/setlists.js
+    case 'task-settings': openTaskSettingsMenu(); break;   // S195-S198, js/setlists.js
     case 'add-bucket': {
       const key = button.closest('[data-bucket]').dataset.bucket;
       if (key === 'once') openQuickAdd({ when: 'none' });

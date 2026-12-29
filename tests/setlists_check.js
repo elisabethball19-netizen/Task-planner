@@ -1,4 +1,4 @@
-/* Logic checks for S194-S197: the three dots on Tasks > How often (js/setlists.js): Company and trips, How long tasks take, Must get
+/* Logic checks for S195-S198: the three dots on Tasks > How often (js/setlists.js): Company and trips, How long tasks take, Must get
    done, All links. Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/setlists_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');

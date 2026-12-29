@@ -1,11 +1,11 @@
 APP VISION AND AGREED DESIGN
-Updated: 2026-12-27. The app is built and in daily use; on screen it is Smorgas Chored (repo, addresses and storage keep Task Planner).
+Updated: 2026-12-28. The app is built and in daily use; on screen it is Smorgas Chored (repo, addresses and storage keep Task Planner).
 This file holds the goals and the design as agreed on 2026-12-18. Where it changed since:
 - Day by day behavior: 03-app-experience.txt. Reasons: 07-decisions.txt.
 - Groups became tags; the Tasks page sorts by how often (S47, S54). 'Task Groups' and Weekly / Other groups below are history.
-- Scheduling is Roughly / Set days / Exact date, with links between tasks, Must get done and Plan together (D15, O9, S135, S132).
+- Scheduling is Roughly / Set days / Exact date, with links between tasks, Keep apart, Must get done and Plan together (D15, O9, S165, S135, S132).
 - Undone Set days, Exact date and one-time tasks stay on the list until done (D20).
-- Dated things and trips: Plan ahead and Pack (O11, O12, O6, S108). People exist for packing and Who does it (S71).
+- Dated things and trips: Plan ahead and Pack (O11, O12, O6, S108); appointments replaced busy days (S175). People exist for packing and Who does it (S71).
 Original concept: docs/concept-note.txt.
 
 GOAL

@@ -1,4 +1,4 @@
-/* The three dots on Tasks > How often (S194-S197, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
+/* The three dots on Tasks > How often (S195-S198, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
    its own window: Company and trips, How long tasks take, Must get done, All links. They show the settings each task already
    has, so a change here shows in Edit task and the other way round. The first three are a draft until the check, saved as one
    Undo step; All links works like the Links box on a card (js/links.js) and saves each change by itself. */
@@ -95,7 +95,7 @@ function switchList({ what, isOn, set, ...rest }) {
   });
 }
 
-/* Company and trips (S194): on = the app may plan the task then, her wording ('can be scheduled'), so the other way round from
+/* Company and trips (S195): on = the app may plan the task then, her wording ('can be scheduled'), so the other way round from
    Edit task's 'Don't schedule during…'. The two tabs keep one draft. */
 function openKeepOffList() {
   const draft = { noCompany: new Map(), noTrips: new Map() }; let tab = 'noCompany';
@@ -116,7 +116,7 @@ function openKeepOffList() {
   });
 }
 
-/* Must get done (S196): only Roughly tasks can have it, as in Edit task. */
+/* Must get done (S197): only Roughly tasks can have it, as in Edit task. */
 function openMustDoList() {
   const draft = new Map(), isOn = t => draft.has(t.id) ? draft.get(t.id) : mustDo(t);
   return switchList({
@@ -128,7 +128,7 @@ function openMustDoList() {
   });
 }
 
-/* How long tasks take (S195): minutes typed right in the list, tasks at 0 on top. Where every step has its own minutes the steps have the
+/* How long tasks take (S196): minutes typed right in the list, tasks at 0 on top. Where every step has its own minutes the steps have the
    boxes and the task shows their total, as in Edit task. A box left empty keeps the time it had. */
 function openTimeList() {
   const typed = new Map(), allTimed = t => t.parts.length > 0 && t.parts.every(p => p.minutes !== null), fieldOf = (t, p) => p ? `${t.id}|${p.id}` : t.id;
@@ -170,7 +170,7 @@ function openTimeList() {
   });
 }
 
-/* All links (S197): every link once. Goes with: under the task the others go along with, one row for each that follows it; Keep apart:
+/* All links (S198): every link once. Goes with: under the task the others go along with, one row for each that follows it; Keep apart:
    under the task that keeps it. The rows are the Links box's own (js/links.js): a tap opens Edit task, Pause, Done today and Edit link. */
 function allLinks(data) {
   const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }), tasks = data.tasks.filter(isRepeating).sort(name);
