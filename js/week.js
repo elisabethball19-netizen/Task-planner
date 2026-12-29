@@ -410,10 +410,13 @@ function comingSquare({ date, items, meals, cal }, hideDone, tomorrow) {
   return `<button type="button" class="coming-square day-chip-${weekdayOf(date)}" data-action="coming-day" data-date="${date}" aria-expanded="${open}" aria-label="${escapeHtml(says)}"><span>${SHORT_DAYS[weekdayOf(date)]}</span><b>${parseDate(date).getDate()}</b>
     <span class="coming-marks"><span class="coming-spot">${tasks ? '<i class="coming-dot"></i>' : ''}</span><span class="coming-spot coming-spot-plan">${plans ? icon('week') : ''}</span></span></button>`;
 }
-function openComingDay(date) {
-  // Only as much room as the scroll position needs, so nothing is left over at the top of the page.
+// Only as much room as the scroll position needs, so nothing is left over at the top of the page.
+function keepComingRoom() {
   const room = document.querySelector('.coming-day'), below = document.documentElement.scrollHeight - innerHeight - scrollY;
   comingHeight = scrollY > 0 && room ? Math.max(0, Math.ceil(room.offsetHeight - below)) : 0;
+}
+function openComingDay(date) {
+  keepComingRoom();
   comingDay = comingDay === date ? null : date; openEntry = null; renderView();
   document.querySelector(`.coming-square[data-date="${date}"]`)?.focus({ preventScroll: true });
   if (comingDay) showComingDay();
@@ -463,7 +466,7 @@ function renderToday(main) {
   const shown = days.find(x => x.date === comingDay);
   if (shown) {
     const { date } = shown, day = daysBetween(appData.week.weekStart, date);
-    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}">${dayHead(date, today, handoff, nextWeek(date))}${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
+    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}">${dayHead(date, today, handoff, nextWeek(date))}${dayNudges(date)}${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
   }
   html += '</div>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
@@ -754,6 +757,29 @@ function setNudge(value) {
   const nudge = appData.week.nudge === value ? null : value, today = todayString(); openEntry = null;
   commitChange(nudge ? (nudge === 'busy' ? 'Busy week' : 'Light week') : 'Usual week', d => { d.week = replanWeek(d, d.week, today, nudge); });
 }
+// The saved kinds, ready to change inside commitChange.
+function editDayKinds(d) {
+  const k = d.settings.dayKinds = { weekly: { ...(d.settings.dayKinds?.weekly || {}) }, dates: { ...(d.settings.dayKinds?.dates || {}) } };
+  // Dates older than the hours window looks back (S219) are no longer needed.
+  for (const old of Object.keys(k.dates)) if (old < addDays(d.week.weekStart, -7 * (HOURS_WEEKS + 1))) delete k.dates[old];
+  return k;
+}
+/* S222 (her ask 2026-12-29): Busy day / Light day on the day open under Coming up, on one tap like Busy week / Light week; a second
+   tap makes it a normal day. Only that date: every week is set on This Week (openDayKind). Muted on a trip day, which gets no tasks anyway. */
+function dayNudges(date) {
+  const kind = dayKindOn(appData, date), away = isTripDay(appData, date) ? ' disabled' : '';
+  return `<div class="day-nudges">${kind === 'off' ? `<span class="day-kind-line">${escapeHtml(DAY_KINDS.find(k => k[0] === kind)[1])}</span>` : ''}<span class="week-nudges">${['busy', 'light'].map(k =>
+    `<button type="button" class="week-nudge" data-action="day-nudge" data-date="${date}" data-nudge="${k}" aria-pressed="${kind === k}"${away}>${DAY_KINDS.find(x => x[0] === k)[1]}</button>`).join('')}</span></div>`;
+}
+function setDayNudge(date, value) {
+  const kind = dayKindOn(appData, date) === value ? 'normal' : value, today = todayString(); openEntry = null; keepComingRoom();
+  commitChange(DAY_KINDS.find(k => k[0] === kind)[1], d => {
+    const k = editDayKinds(d);
+    if (kind === (k.weekly[weekdayOf(date)] || 'normal')) delete k.dates[date]; else k.dates[date] = kind;
+    if (daysBetween(d.week.weekStart, date) <= 6) d.week = replanWeek(d, d.week, today);   // next week's preview follows by itself
+  });
+  document.querySelector(`[data-action=day-nudge][data-nudge="${value}"]`)?.focus({ preventScroll: true });
+}
 /* O17 (her ask 2026-12-19): tap a day's date to mark it. Every week (that weekday from now on) or This week only
    (that date); the days left are then re-planned, as Busy week / Light week do. */
 function openDayKind(day) {
@@ -774,9 +800,7 @@ function openDayKind(day) {
       const kind = dialog.panel.querySelector('input[name=day-kind]:checked')?.value || 'normal';
       const label = DAY_KINDS.find(k => k[0] === kind)[1];
       commitChange(label, d => {
-        const k = d.settings.dayKinds = { weekly: { ...(d.settings.dayKinds?.weekly || {}) }, dates: { ...(d.settings.dayKinds?.dates || {}) } };
-        // Dates older than the hours window looks back (S219) are no longer needed.
-        for (const old of Object.keys(k.dates)) if (old < addDays(d.week.weekStart, -7 * (HOURS_WEEKS + 1))) delete k.dates[old];
+        const k = editDayKinds(d);
         if (repeat === 'weekly') { delete k.dates[date]; if (kind === 'normal') delete k.weekly[wd]; else k.weekly[wd] = kind; }
         else k.dates[date] = kind;
         // One day of next week leaves this week's plan alone; next week's preview follows by itself (S129).
@@ -953,6 +977,7 @@ function handleWeekClick(event) {
     case 'spread': spreadOut(); break;
     case 'see-hours': openHours(); break;   // S219, js/hours.js
     case 'rhythm-yes': case 'rhythm-no': answerRhythm(button.closest('[data-rhythm-task]').dataset.rhythmTask, action === 'rhythm-yes'); break;
+    case 'day-nudge': setDayNudge(button.dataset.date, button.dataset.nudge); break;
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;
     case 'coming-day': openComingDay(button.dataset.date); break;
     case 'plan-ahead': openPlanAhead(); break;
