@@ -25,6 +25,7 @@ THIS WEEK
 - Undone Set days, Exact date and one-time tasks wait on the list until done; Roughly tasks are planned again later (D20).
 
 TASKS
+- Three dots on How often (js/setlists.js, S194-S197): Company and trips, How long tasks take, Must get done, All links; the same settings as in each task.
 - Tabs: How often, All tasks (sort, filter, pick several), To-do lists (as many as she likes; a list's pencil opens one window: name, delete, new tasks typed, existing ones switched on or off; hold and drag to reorder). Search finds sections by name (S107). Tags replaced groups (S54) and are edited in Settings > Master lists.
 - Schedule: Roughly, Set days or Exact date (D15). Every month or year can be the same date or the same weekday, such as the first Friday (S125). Months it is active, steps, notes, links to another task (O9, S136, S138).
 - An opened task with steps lists them with tick boxes; one can be done by itself, planned or not (S187).

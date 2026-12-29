@@ -303,11 +303,7 @@ function openBatchEdit() {
         if (changes.minutes !== undefined && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
         if (copy.kind !== 'turn') { setTaskLinks(copy, []); delete copy.mustDo; }   // links are for Roughly tasks, as in Edit task
         if (!['month', 'year'].includes(copy.unit)) delete copy.onWeekday;
-        // During trips / company (S193), as the two switches in Edit task: one-time tasks have neither, and noTrips is kept only where it isn't the schedule's own default.
-        if (isRepeating(copy)) {
-          if (draft.noTrips !== null) { delete copy.noTrips; if (offTrips(copy) !== draft.noTrips) copy.noTrips = draft.noTrips; }
-          if (draft.noCompany) copy.noCompany = true; else if (draft.noCompany === false) delete copy.noCompany;
-        }
+        setKeepOff(copy, draft.noTrips, draft.noCompany);   // During trips / company (S193, js/setlists.js)
         // 'Every 2 weeks' for a task on one set day gives it dates; one on several days keeps its days every week.
         if (copy.kind === 'pinned' && (changes.every || changes.unit)) {
           if (pinnedDays(copy).length > 1 || rhythmDays(copy) <= 7) Object.assign(copy, { every: 1, unit: 'week' }); else { copy.pinnedDay = pinnedDays(copy)[0]; Object.assign(copy, pinnedToDates(copy)); delete copy.days; }
@@ -316,7 +312,7 @@ function openBatchEdit() {
         return copy;
       });
       const ok = commitChange(picked.length === 1 ? 'Edit task' : `Edit ${picked.length} tasks`, d => {
-        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) { const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy); if (setDatesKey(copy) && setDatesKey(copy) !== setDatesKey(old)) placeSetDates(d, copy, todayString()); if (mustDoKey(copy) !== mustDoKey(old)) placeMustDo(d, copy, todayString()); if (offTrips(copy) !== offTrips(old) || !!copy.noCompany !== !!old.noCompany) clearKeptOff(d, copy, todayString()); } }
+        saveEditedTasks(d, edited);
       });
       if (ok) afterDialogClosed(() => showUndoToast(picked.length === 1 ? '1 task changed' : `${picked.length} tasks changed`));
       return ok;

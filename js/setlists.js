@@ -1,0 +1,208 @@
+/* The three dots on Tasks > How often (S194-S197, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
+   its own window: Company and trips, How long tasks take, Must get done, All links. They show the settings each task already
+   has, so a change here shows in Edit task and the other way round. The first three are a draft until the check, saved as one
+   Undo step; All links works like the Links box on a card (js/links.js) and saves each change by itself. */
+const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['must', 'check', 'Must get done'], ['links', 'link', 'All links']];
+function openTaskSettingsMenu() {
+  const dialog = openFormDialog({
+    title: 'Change many tasks', sheet: true, noSave: true,
+    build: body => {
+      body.innerHTML = `<div class="sheet-choices">${TASK_SETTINGS.map(([key, ic, text]) => `<button type="button" class="sheet-choice sheet-action" data-task-settings="${key}">${icon(ic)}<span>${text}</span></button>`).join('')}</div>`;
+      body.addEventListener('click', e => { const b = e.target.closest('[data-task-settings]'); if (b) swapDialog(dialog, () => openTaskSettings(b.dataset.taskSettings)); });
+    }
+  });
+  return dialog;
+}
+function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, must: openMustDoList, links: openAllLinks }[key](); }
+
+// The tasks a window lists, in the sections of the How often tab, the paused ones last. Finished one-time tasks stay out.
+function settingSections(data, fits) {
+  const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  const tasks = data.tasks.filter(t => fits(t) && (isRepeating(t) || !taskLastDone(t))).sort(name), live = tasks.filter(t => !t.paused);
+  return [...RHYTHM_BUCKETS.map(([key, title]) => ({ key, name: title, items: live.filter(t => rhythmBucket(t) === key) })), { key: 'paused', name: 'Paused', items: tasks.filter(t => t.paused) }].filter(s => s.items.length);
+}
+// Changes to tasks with their effect on this week's plan, as Edit task makes them (inside a commitChange draft). Batch edit uses it too.
+function saveEditedTasks(d, edited, today = todayString()) {
+  for (const copy of edited) {
+    const i = d.tasks.findIndex(t => t.id === copy.id); if (i < 0) continue;
+    const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy);
+    if (setDatesKey(copy) && setDatesKey(copy) !== setDatesKey(old)) placeSetDates(d, copy, today);
+    if (mustDoKey(copy) !== mustDoKey(old)) placeMustDo(d, copy, today);
+    if (offTrips(copy) !== offTrips(old) || !!copy.noCompany !== !!old.noCompany || mustDo(copy) !== mustDo(old)) clearKeptOff(d, copy, today);
+  }
+}
+// Edit task's two switches; null leaves one alone. One-time tasks have neither, and noTrips is kept only where it isn't the schedule's own default.
+function setKeepOff(task, noTrips, noCompany) {
+  if (!isRepeating(task)) return task;
+  if (noTrips !== null) { delete task.noTrips; if (offTrips(task) !== noTrips) task.noTrips = noTrips; }
+  if (noCompany) task.noCompany = true; else if (noCompany === false) delete task.noCompany;
+  return task;
+}
+function commitTaskSettings(label, edited) {
+  if (!edited.length) return true;
+  return tellMissedLinks(() => {
+    const ok = commitChange(label, d => saveEditedTasks(d, edited));
+    if (ok) afterDialogClosed(() => showUndoToast(edited.length === 1 ? '1 task changed' : `${edited.length} tasks changed`));
+    return ok;
+  });
+}
+
+/* The window itself: a search box that stays in sight, then flat sections, all open at first so she sees every task at once.
+   top(): what sits above the search; sections(): [{ key, name, items }]; count(items), tools(section, whole) and row(task) draw them. */
+function openSettingList({ title, top = () => '', tip = () => null, sections, count, tools = () => '', row, wire, onSave, none }) {
+  const closed = new Set(); let q = '';
+  const dialog = openFormDialog({
+    title, refresh: () => dialog.redraw?.(), onSave: () => onSave(dialog),
+    build: body => {
+      body.classList.add('set-list');
+      body.innerHTML = `<div class="tdl-pick-top">${top()}${searchLine('set-list', '', 'Search tasks')}</div><div class="set-list-rows"></div>`;
+      const box = body.querySelector('.set-list-rows'), input = body.querySelector('[data-action-input=set-list]'), panel = body.closest('.form-dialog-panel');
+      const redraw = () => {
+        const all = sections(), hit = t => t.name.toLowerCase().includes(q.toLowerCase()), shown = searchSections(all, q, hit), hint = tip();
+        box.innerHTML = (hint ? `<p class="field-hint" data-set-tip>${escapeHtml(hint[1])}</p>` : '') + (shown.map(s => {
+          const whole = all.find(x => x.key === s.key), open = !closed.has(s.key);
+          return masterFold({ key: s.key, name: s.name, count: count(whole.items), open, cls: '', data: `data-set-sec="${s.key}"`, tap: `data-set-fold="${s.key}"`,
+            tools: s.items.length === whole.items.length ? tools(whole) : '', body: `<div class="tdl-pick-list set-rows">${s.items.map(row).join('')}</div>` });
+        }).join('') || `<p class="empty-note">${q ? 'No tasks match.' : none}</p>`);
+        const el = box.querySelector('[data-set-tip]'); if (el) dismissibleTip(panel, el, hint[0]);
+      };
+      input.addEventListener('input', () => { q = input.value.trim(); redraw(); });
+      box.addEventListener('click', e => { const f = e.target.closest('[data-set-fold]'); if (!f) return; if (!closed.delete(f.dataset.setFold)) closed.add(f.dataset.setFold); redraw(); });
+      wire({ body, box, redraw, counts: () => { const all = sections(); box.querySelectorAll('[data-set-sec]').forEach(el => { const s = all.find(x => x.key === el.dataset.setSec); if (!s) return; el.querySelector('.pack-fold-count').textContent = count(s.items); const t = el.querySelector('.trip-sec-all'); if (t) t.outerHTML = tools(s); }); } });
+      body.redrawSettings = redraw; redraw();
+    }
+  });
+  dialog.redraw = dialog.panel.redrawSettings;
+  return dialog;
+}
+// A list of switches. isOn(task) reads the draft, set(task, on) writes it.
+function switchList({ what, isOn, set, ...rest }) {
+  const meta = t => [scheduleText(t), helperName(appData, t)].filter(Boolean).join(' · ');
+  return openSettingList({
+    ...rest,
+    count: items => `${items.filter(isOn).length} of ${items.length} on`,
+    tools: s => s.items.length > 1 ? triSwitchHtml(s.key, s.items.filter(isOn).length, s.items.length, `${s.name} tasks`) : '',
+    row: t => `<label class="tl-row" data-task-id="${t.id}"><input type="checkbox" class="preference-switch" role="switch" data-set-switch="${t.id}"${isOn(t) ? ' checked' : ''} aria-label="${escapeHtml(`${what()}: ${t.name}`)}"><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml(meta(t))}</span></span></label>`,
+    wire: x => {
+      x.box.addEventListener('change', e => { const t = findTask(e.target.dataset.setSwitch); if (t) { set(t, e.target.checked); x.counts(); } });
+      x.box.addEventListener('click', e => {
+        const all = e.target.closest('[data-trip-secall]'); if (!all) return;
+        const items = rest.sections().find(s => s.key === all.dataset.tripSecall).items, on = !items.every(isOn); items.forEach(t => set(t, on));
+        x.box.querySelectorAll('[data-set-switch]').forEach(i => { const t = findTask(i.dataset.setSwitch); if (t) i.checked = isOn(t); }); x.counts();
+      });
+      rest.wire?.(x);
+    }
+  });
+}
+
+/* Company and trips (S194): on = the app may plan the task then, her wording ('can be scheduled'), so the other way round from
+   Edit task's 'Don't schedule during…'. The two tabs keep one draft. */
+function openKeepOffList() {
+  const draft = { noCompany: new Map(), noTrips: new Map() }; let tab = 'noCompany';
+  const saved = { noCompany: t => !!t.noCompany, noTrips: offTrips }, off = (key, t) => draft[key].has(t.id) ? draft[key].get(t.id) : saved[key](t);
+  const tabs = [['noCompany', 'With company'], ['noTrips', 'On trips']];
+  return switchList({
+    title: 'Company and trips', none: 'No repeating tasks yet.',
+    top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-off-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
+    tip: () => tab === 'noCompany' ? ['set-company', 'Turn on the tasks that can be planned while you have company. One-time tasks don’t have this setting.'] : ['set-trips', 'Turn on the tasks that can be planned while you’re on a trip. One-time tasks don’t have this setting.'],
+    what: () => tab === 'noCompany' ? 'Plan with company' : 'Plan on trips',
+    sections: () => settingSections(appData, isRepeating),
+    isOn: t => !off(tab, t), set: (t, on) => { if (saved[tab](t) === !on) draft[tab].delete(t.id); else draft[tab].set(t.id, !on); },
+    wire: ({ body, redraw }) => body.addEventListener('click', e => {
+      const b = e.target.closest('[data-off-tab]'); if (!b) return;
+      tab = b.dataset.offTab; body.querySelectorAll('[data-off-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
+    }),
+    onSave: () => commitTaskSettings('Company and trips', appData.tasks.filter(t => draft.noTrips.has(t.id) || draft.noCompany.has(t.id)).map(t => setKeepOff(clone(t), draft.noTrips.get(t.id) ?? null, draft.noCompany.get(t.id) ?? null)))
+  });
+}
+
+/* Must get done (S196): only Roughly tasks can have it, as in Edit task. */
+function openMustDoList() {
+  const draft = new Map(), isOn = t => draft.has(t.id) ? draft.get(t.id) : mustDo(t);
+  return switchList({
+    title: 'Must get done', none: 'No Roughly tasks yet.', what: () => 'Must get done',
+    tip: () => ['set-must', 'Turn on the tasks that always need a spot, even in a full week. Only Roughly tasks are here: ones with set days or dates always get their spot.'],
+    sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
+    isOn, set: (t, on) => { if (mustDo(t) === on) draft.delete(t.id); else draft.set(t.id, on); },
+    onSave: () => commitTaskSettings('Must get done', appData.tasks.filter(t => draft.has(t.id)).map(t => { const copy = clone(t); if (draft.get(t.id)) copy.mustDo = true; else delete copy.mustDo; return copy; }))
+  });
+}
+
+/* How long tasks take (S195): minutes typed right in the list, tasks at 0 on top. Where every step has its own minutes the steps have the
+   boxes and the task shows their total, as in Edit task. A box left empty keeps the time it had. */
+function openTimeList() {
+  const typed = new Map(), allTimed = t => t.parts.length > 0 && t.parts.every(p => p.minutes !== null), fieldOf = (t, p) => p ? `${t.id}|${p.id}` : t.id;
+  const value = (t, p) => typed.has(fieldOf(t, p)) ? typed.get(fieldOf(t, p)) : String(p ? p.minutes : t.minutes), number = (t, p) => value(t, p) === '' ? (p ? p.minutes : t.minutes) : Number(value(t, p));
+  const total = t => t.parts.reduce((sum, p) => sum + number(t, p), 0);
+  const box = (t, p) => `<span class="field-row set-time"><input type="number" class="field-input field-number" inputmode="numeric" min="0" max="600" data-set-time="${escapeHtml(fieldOf(t, p))}" value="${escapeHtml(value(t, p))}" aria-label="${escapeHtml(`Minutes: ${t.name}${p ? `, ${p.name}` : ''}`)}"><span class="field-word">min</span></span>`;
+  const meta = t => [isRepeating(t) ? scheduleText(t) : 'One-time', t.paused ? 'Paused' : '', helperName(appData, t)].filter(Boolean).join(' · ');
+  return openSettingList({
+    title: 'How long tasks take', none: 'No tasks yet.',
+    tip: () => ['set-time', 'The app plans your days from these minutes. A task with 0 takes no time from your day.'],
+    sections: () => {
+      const secs = settingSections(appData, () => true), zero = secs.filter(s => s.key !== 'paused').flatMap(s => s.items).filter(t => !taskMinutes(t)), rest = secs.map(s => ({ ...s, items: s.items.filter(t => !zero.includes(t)) })).filter(s => s.items.length);
+      return zero.length ? [{ key: 'zero', name: '0 minutes', items: zero.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })) }, ...rest] : rest;
+    },
+    count: items => items.length === 1 ? '1 task' : `${items.length} tasks`,
+    row: t => `<div class="tl-row" data-task-id="${t.id}"><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml(meta(t))}</span></span>${allTimed(t) ? `<span class="set-time-total" data-set-total="${t.id}">${total(t)} min</span>` : box(t)}</div>
+      ${allTimed(t) ? t.parts.map(p => `<div class="tl-row set-step" data-task-id="${t.id}"><span class="tl-name"><span class="tl-title">${escapeHtml(p.name)}</span></span>${box(t, p)}</div>`).join('') : ''}`,
+    wire: ({ box: list, body }) => {
+      list.addEventListener('input', e => {
+        const key = e.target.dataset.setTime; if (!key) return; typed.set(key, e.target.value.trim());
+        const t = findTask(key.split('|')[0]), sum = list.querySelector(`[data-set-total="${t.id}"]`); if (sum) sum.textContent = `${total(t)} min`;
+      });
+      list.addEventListener('focusin', e => { if (e.target.dataset.setTime) e.target.select(); });
+      body.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.setTime) { e.preventDefault(); e.target.blur(); } });
+    },
+    onSave: dialog => {
+      const edited = [];
+      for (const t of appData.tasks) {
+        const copy = clone(t);
+        if (allTimed(t)) { copy.parts.forEach(p => { const n = number(t, p); if (n !== p.minutes) touch(Object.assign(p, { minutes: n })); }); copy.minutes = taskMinutes(copy); } else copy.minutes = number(t);
+        if (JSON.stringify(copy) === JSON.stringify(t) || (copy.minutes === t.minutes && copy.parts.every((p, i) => p.minutes === t.parts[i].minutes))) continue;
+        delete copy.timedRuns;   // her own number starts the timer's average over, as in Edit task
+        try { validateTask(copy, appData.groups); }
+        catch (e) { const el = [...dialog.panel.querySelectorAll('[data-set-time]')].find(x => x.dataset.setTime.split('|')[0] === t.id); el?.scrollIntoView({ block: 'center' }); throw Error(`${t.name}: ${e.message}`); }
+        edited.push(copy);
+      }
+      return commitTaskSettings('How long tasks take', edited);
+    }
+  });
+}
+
+/* All links (S197): every link once. Goes with: under the task the others go along with, one row for each that follows it; Keep apart:
+   under the task that keeps it. The rows are the Links box's own (js/links.js): a tap opens Edit task, Pause, Done today and Edit link. */
+function allLinks(data) {
+  const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }), tasks = data.tasks.filter(isRepeating).sort(name);
+  const by = (kind, keep) => tasks.map(task => ({ task, rows: linkRows(data, task).filter(keep) })).filter(x => x.rows.length).map(x => ({ ...x, kind }));
+  return { goes: by('follow', r => r.kind === 'follow'), apart: by('apart', r => r.kind === 'apart' && !r.from) };
+}
+function openAllLinks() {
+  openLinkRow = null; const closed = new Set(); let body;
+  const draw = () => {
+    if (!body) return;
+    const all = allLinks(appData), n = list => list.reduce((sum, x) => sum + x.rows.length, 0), at = body.scrollTop;
+    const sec = (key, title, list) => list.length ? masterFold({ key, name: title, count: n(list) === 1 ? '1 link' : `${n(list)} links`, open: !closed.has(key), cls: '', data: `data-set-sec="${key}"`, tap: `data-set-fold="${key}"`, body: `<div class="all-links">${list.map(x => linksBox(x.task, null, x.rows)).join('')}</div>` }) : '';
+    body.innerHTML = sec('goes', 'Goes with', all.goes) + sec('apart', 'Keep apart', all.apart) || '<p class="empty-note">No links yet. Tap + to link two tasks.</p>'; body.scrollTop = at;
+  };
+  const add = () => {
+    const tasks = appData.tasks.filter(t => isRepeating(t) && t.kind !== 'always' && !t.paused).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    if (tasks.length < 2) { showNote('Linking needs two repeating tasks that aren’t daily.'); return; }
+    openChoiceDialog({ title: 'Link which task?', choices: tasks.map(t => ({ value: t.id, label: t.name })), value: null, search: true, onPick: id => { afterDialogClosed(() => {
+      const me = findTask(id), rows = linkRows(appData, me); openLinkDialog({ me, rows, canFollow: me.kind === 'turn', onSave: next => commitLinks('Link task', id, rows, next) });
+    }); } });
+  };
+  return openFormDialog({
+    title: 'All links', noSave: true, cancelLabel: 'Close', refresh: draw,
+    build: b => {
+      body = b; b.classList.add('set-list');
+      const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'iconbtn group-pick-add'; plus.title = 'Link tasks'; plus.setAttribute('aria-label', 'Link tasks'); plus.innerHTML = icon('plus'); plus.onclick = add;
+      b.closest('.form-dialog-panel').append(plus);
+      b.addEventListener('click', e => {
+        const fold = e.target.closest('[data-set-fold]')?.dataset.setFold; if (fold) { if (!closed.delete(fold)) closed.add(fold); draw(); return; }
+        if (e.target.closest('[data-link-act=toggle]')) { handleLinksClick(e); draw(); } else handleLinksClick(e);
+      });
+      draw();
+    }
+  });
+}
