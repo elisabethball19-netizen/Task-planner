@@ -194,9 +194,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const opts = await p.locator('.form-dialog .choice-option').allTextContents();
     ok(opts.length === 9 && opts[7].includes('Wednesday, Dec 23') && await p.locator('.form-dialog .choice-option input:checked').count() === 1, `${T}: the day list has the coming days, its own day and Pick a date (${opts.map(x => x.trim())}; ${await p.locator('.form-dialog .choice-option input:checked').count()})`);
     await p.screenshot({ path: `${shots}/${T}-s138-days.png` });
-    await p.locator('.form-dialog .choice-option', { hasText: 'Monday' }).click(); if (await p.locator('.form-dialog [aria-label=Save]').count()) await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(100);
+    await p.locator('.form-dialog .choice-option', { hasText: 'Monday' }).click(); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(100);
     ok((await shows(0)).includes('recycling') && !(await shows(2)).includes('recycling') && await title() === 'Next Week’s Tasks', `${T}: moved to Monday the 21st, gone from Wednesday, still on Next week`);
-    ok((await p.textContent('body')).includes('curb: Monday, Dec 21'), `${T}: a message says where it went (${await p.evaluate(() => [...document.querySelectorAll('[class*=toast]')].map(x => x.textContent).join('|'))})`);
+    ok(await p.locator('.undo-toast').count() === 0, `${T}: no message (S210)`);
     await p.click('#undo'); await p.waitForTimeout(80);
     ok((await shows(2)).includes('recycling') && await p.evaluate(() => JSON.stringify(appData.week.entries)) === weekWas, `${T}: one Undo puts it back`);
     // A date in next week

@@ -417,10 +417,7 @@ function stepsAct(action, keys) {
     const e = findEntry(d, ids[i]); if (e?.done) { markUndone(d, e.doneLogId); reopenEntry(d, e); } }); });
   else if (action === 'earlier') pickEarlier((date, text) => { if (commitChange('Done earlier', d => { n = tick(d, date); })) showUndoToast(`${task.name}: ${stepsText(n)} done ${text}`); });
   else if (action === 'skip') { if (commitChange(ahead ? 'Not next week' : 'Not this week', d => { if (ahead) skipPreview(d, task.id, parts, shown, today); else ids.forEach(id => skipEntry(d, id)); })) showUndoToast(`${task.name}: ${ahead ? 'not next week' : 'not this week'}`); }
-  else if (action === 'move') {
-    const from = ahead ? shown : addDays(appData.week.weekStart, findEntry(appData, ids[0]).day);
-    pickDay('Reschedule to', from, date => { if (date !== from && commitChange('Move task', d => { if (ahead) reschedulePreview(d, task.id, parts, shown, date, today); else ids.forEach(id => rescheduleEntry(d, id, date, today)); })) dayToast(task.name, date); });
-  }
+  else if (action === 'move') { if (ahead) previewsMove(task.id, parts, shown); else entriesMove(ids); }
 }
 // The task a line on Today or This Week belongs to, by its key.
 function lineTaskId(key) {
@@ -535,31 +532,64 @@ function previewSkip(line) {
 /* The day list of Schedule and Reschedule: today and the next six days, then Pick a date for any later day (her ask
    2026-12-27; it used to stop at the end of the week). A date further off that is already set shows as its own row. */
 function longDateText(date) { const d = parseDate(date), y = date.slice(0, 4); return `${WEEKDAYS[weekdayOf(date)]}, ${MONTHS[d.getMonth()]} ${d.getDate()}${y !== todayString().slice(0, 4) && date > addDays(todayString(), 300) ? `, ${y}` : ''}`; }
-function pickDay(title, value, onPick) {
-  const today = todayString(), dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)), at = value && value >= today ? value : today;
-  if (!dates.includes(at)) dates.push(at);
-  const dialog = openChoiceDialog({ title, value: value && value >= today ? value : null, onPick, choices: dates.map(d => ({ value: d, label: d === today ? `Today (${longDateText(d)})` : longDateText(d) })) });
-  const more = document.createElement('button'); more.type = 'button'; more.className = 'choice-option choice-more'; more.dataset.pickDate = ''; more.innerHTML = `${icon('week')}<span>Pick a date</span>`;
-  more.addEventListener('click', () => swapDialog(dialog, () => openDatePicker(at, onPick, today)));
-  dialog.panel.querySelector('.choice-list').append(more);
+// Unlike other choice lists it has a check (her ask 2026-12-28, S210), and Pick a date comes back here with the date as its own row.
+// always(date): what Always would change (alwaysRule in js/plan.js), only passed on when there is something to change for good. onPick(date, rule): rule is null for Just this once.
+function pickDay(title, value, onPick, always = null) {
+  const today = todayString(), dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)); let at = value && value >= today ? value : null, forever = false;
+  const dialog = openFormDialog({
+    title, saveLabel: 'Save day',
+    build: body => {
+      const draw = () => {
+        const rows = at && !dates.includes(at) ? [...dates, at] : dates, rule = forever && at && always(at);
+        body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${rows.map(d => `<label class="choice-option"><input type="radio" name="choice" value="${d}"${d === at ? ' checked' : ''}><span>${d === today ? `Today (${longDateText(d)})` : longDateText(d)}</span></label>`).join('')}
+          <button type="button" class="choice-option choice-more" data-pick-date>${icon('week')}<span>Pick a date</span></button></div>
+          ${always ? `<div class="radio-picks two-up day-repeat" role="group" aria-label="How often">${[['', 'Just this once'], ['1', 'Always']].map(([k, t]) => `<button type="button" class="radio-pick" data-always="${k}" aria-pressed="${forever === !!k}">${t}</button>`).join('')}</div>
+          <p class="field-hint always-text" role="status">${escapeHtml(rule ? rule.error || `From now on: ${rule.text}.` : forever ? '' : 'Its other days stay the same.')}</p>` : ''}`;
+      };
+      body.addEventListener('change', e => { if (e.target.name === 'choice') { at = e.target.value; dialog.showError(''); if (always) { draw(); body.querySelector('input[name=choice]:checked').focus({ preventScroll: true }); } } });
+      body.addEventListener('click', e => {
+        const b = e.target.closest('[data-always]'); if (b) { forever = !!b.dataset.always; dialog.showError(''); draw(); body.querySelector(`[data-always="${b.dataset.always}"]`).focus({ preventScroll: true }); return; }
+        if (e.target.closest('[data-pick-date]')) openDatePicker(at || today, date => { at = date; dialog.showError(''); draw(); }, today);
+      });
+      draw();
+    },
+    onSave: () => {
+      if (!at) throw Error('Pick a day.');
+      const rule = forever ? always(at) : null; if (rule?.error) throw Error(rule.error);
+      return onPick(at, rule);
+    }
+  });
   return dialog;
 }
+// Whether Always has something to change for this turn; then the function pickDay asks. lines: the plan the turn is in, day: its place there.
+function alwaysFor(task, was, lines, parts, day) { return alwaysRule(appData, task, was, was) && movesWhole(task, lines, parts, day) ? date => alwaysRule(appData, task, was, date) : null; }
+// Saves a pick: move(d) puts this turn on the date, and with Always the task itself changes too, in one Undo step. No message: the
+// task shows on its new day, and the Undo arrow takes it back (her ask 2026-12-28, S210).
+function saveMove(taskId, from, was, parts, date, rule, move) {
+  const today = todayString(), task = findTask(taskId);
+  if (date === from && !(rule && Object.keys(rule.set).some(k => JSON.stringify(rule.set[k]) !== JSON.stringify(task[k])))) return true;   // nothing changed
+  return commitChange(rule ? 'Change its day' : 'Move task', d => { if (date !== from) move(d); if (rule) rescheduleAlways(d, taskId, rule, was, parts, date, today); });
+}
 function dayToast(name, date) { showUndoToast(`${name}: ${date === todayString() ? 'today' : longDateText(date)}`); }
-function entryMove(id) {
-  const entry = findEntry(appData, id), today = todayString(), from = addDays(appData.week.weekStart, entry.day), name = entryName(appData, entry);
-  pickDay('Reschedule to', from, date => {
+function entryMove(id) { entriesMove([id]); }
+function entriesMove(ids) {
+  const today = todayString(), lines = ids.map(id => findEntry(appData, id)), entry = lines[0], task = findTask(entry.taskId), parts = lines.map(e => e.partId || null);
+  const from = addDays(appData.week.weekStart, entry.day), was = turnDate(task, entry, from);
+  pickDay('Reschedule to', from, (date, rule) => {
     openEntry = null;
     // Tasks strictly linked to this one move with it, keeping their gap in days (O9).
-    if (date !== from && commitChange('Move task', d => rescheduleEntry(d, id, date, today))) dayToast(name, date);
-  });
+    return saveMove(task.id, from, was, parts, date, rule, d => ids.forEach(id => rescheduleEntry(d, id, date, today)));
+  }, alwaysFor(task, was, appData.week.entries, parts, entry.day));
 }
-// Reschedule on Next week: line = 'taskId:partId:shown date'.
-function previewMove(line) {
-  const [taskId, partId, shown] = line.split(':'), today = todayString(), name = entryName(appData, { taskId, partId: partId || null });
-  pickDay('Reschedule to', shown, date => {
+// Reschedule on Next week: line = 'taskId:partId:shown date'; several steps of one task move together.
+function previewMove(line) { const [taskId, partId, shown] = line.split(':'); previewsMove(taskId, [partId || null], shown); }
+function previewsMove(taskId, parts, shown) {
+  const today = todayString(), task = findTask(taskId), next = previewNextWeek(appData, today), day = daysBetween(next.weekStart, shown);
+  const was = turnDate(task, next.entries.find(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped), shown);
+  pickDay('Reschedule to', shown, (date, rule) => {
     openEntry = null;
-    if (date !== shown && commitChange('Move task', d => reschedulePreview(d, taskId, partId || null, shown, date, today))) dayToast(name, date);
-  });
+    return saveMove(taskId, shown, was, parts, date, rule, d => reschedulePreview(d, taskId, parts, shown, date, today));
+  }, alwaysFor(task, was, next.entries, parts, day));
 }
 // She picks what leaves today (S168). Beside each picked task is the day it would go to; a tap on it chooses another (S169).
 function spreadOut() {
@@ -670,19 +700,21 @@ function replan() {
    the day it's coming up on, and only that one; with several (the pills on its row) it asks which. With none it is put on the day she picks. */
 function scheduleTask(taskId) {
   const today = todayString(); refreshWeek();
-  const task = findTask(taskId), save = (label, date, change) => { if (commitChange(label, d => { ensureWeek(d, today); change(d); })) dayToast(task.name, date); };
+  const task = findTask(taskId), save = change => commitChange('Schedule task', d => { ensureWeek(d, today); change(d); });
   if (!isRepeating(task)) {
     const now = oneTimeDate(appData, task);
-    pickDay('Schedule for', now, date => { if (date !== now) save('Schedule task', date, d => setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today)); });
+    pickDay('Schedule for', now, date => date === now || save(d => setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today)));
     return;
   }
   const turns = comingTurns(appData, task, today), dayName = date => date === today ? `Today (${longDateText(date)})` : longDateText(date);
-  if (!turns.length) { pickDay('Schedule for', null, date => save('Schedule task', date, d => scheduleTurn(d, taskId, date, today))); return; }
-  const move = turn => pickDay('Reschedule to', turn.date, date => {
-    if (date === turn.date) return;
-    if (turns.some(t => t.date === date && t.parts.some(p => turn.parts.includes(p)))) throw Error('It’s already on that day. Pick another day.');
-    save('Move task', date, d => moveTurn(d, taskId, turn, date, today));
-  });
+  if (!turns.length) { pickDay('Schedule for', null, date => save(d => scheduleTurn(d, taskId, date, today))); return; }
+  const move = turn => {
+    const was = turnDate(task, appData.week.entries.find(e => e.id === turn.ids[0]), turn.date), whole = task.kind !== 'turn' || turns.length === 1;
+    pickDay('Reschedule to', turn.date, (date, rule) => {
+      if (date !== turn.date && turns.some(t => t.date === date && t.parts.some(p => turn.parts.includes(p)))) throw Error('It’s already on that day. Pick another day.');
+      return saveMove(taskId, turn.date, was, turn.parts, date, rule, d => { ensureWeek(d, today); moveTurn(d, taskId, turn, date, today); });
+    }, whole && alwaysRule(appData, task, was, was) ? date => alwaysRule(appData, task, was, date) : null);
+  };
   if (turns.length === 1) { move(turns[0]); return; }
   const stepsOf = t => task.parts.length ? `: ${task.parts.filter(p => t.parts.includes(p.id)).map(p => p.name).join(', ')}` : '';
   const dialog = openChoiceDialog({ title: 'Which day should move?', value: null, choices: turns.map(t => ({ value: t.date, label: dayName(t.date) + stepsOf(t) })),

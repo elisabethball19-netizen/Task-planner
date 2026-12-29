@@ -723,6 +723,50 @@ function rescheduleEntry(data, id, date, today) {
     touch(e);
   }
 }
+/* 'Always' in the Reschedule window (S210, her ask 2026-12-28): what changes on the task when a turn of `was` goes to `date` for good.
+   { set: the task's new fields, text: how it reads from now on } or { error } when that day can't be used; null = there is nothing to
+   change for good: a one-time or daily task, one that comes every few days with no days of its own, or one that follows its main task.
+   On set days: the new weekday takes the old one's place. Exactly every: it counts from the new date. About every: only on that weekday. */
+function alwaysRule(data, task, was, date) {
+  if (!task || !isRepeating(task) || isEveryDayTask(task) || activeLinks(data, task).some(l => !l.roughly)) return null;
+  const wd = weekdayOf(date), lower = t => rhythmText(t).replace(/^E/, 'e');
+  if (task.kind === 'pinned') {
+    const days = pinnedDays(task), old = days.includes(weekdayOf(was)) ? weekdayOf(was) : days.length === 1 ? days[0] : null; if (old === null) return null;
+    const rest = days.filter(d => d !== old); if (rest.includes(wd)) return { error: `It’s already on ${WEEKDAYS[wd]}s. Pick another day.` };
+    const next = [...rest, wd].sort();
+    return { set: { days: next, pinnedDay: next[0] }, text: next.length === 1 ? `every ${WEEKDAYS[wd]}` : `every ${daysText({ days: next })}` };
+  }
+  if (task.kind === 'interval') {
+    if (task.until && task.until < date) return { error: 'The task ends before that day. Pick an earlier one, or Just this once.' };
+    const w = monthWeeksOf(task), set = { startDate: date };
+    if (w) {
+      const closing = d => addDays(d, 7).slice(0, 7) !== d.slice(0, 7), last = w.weeks.includes(5) && closing(was);
+      const old = last ? 5 : weekOfMonth(was), now = last && closing(date) ? 5 : weekOfMonth(date);
+      if (!w.weeks.includes(old) && w.weeks.length > 1) return null;
+      set.monthWeeks = { weekday: wd, weeks: w.weeks.includes(now) ? w.weeks : w.weeks.length === 1 ? [now] : w.weeks.map(n => n === old ? now : n).sort() };
+    }
+    const on = task.unit === 'week' ? ` on ${WEEKDAYS[wd]}` : task.unit === 'day' ? '' : ` ${monthDayText(date, task.unit, set.monthWeeks)}`;
+    return { set, text: `${lower(task)}${on}, starting ${friendlyDate(date, parseDate(date))}` };
+  }
+  return rhythmDays(task) < 7 ? null : { set: { days: [wd] }, text: `about ${lower(task)}, on a ${WEEKDAYS[wd]}` };
+}
+// The day of the turn a line stands for: its own day before it was moved, unless the task has other days by now.
+function turnDate(task, entry, shown) { return entry?.forDate && (task.kind !== 'pinned' || pinnedDays(task).includes(weekdayOf(entry.forDate))) ? entry.forDate : shown; }
+// Always changes the whole task, so it isn't offered while other steps of it stay on that day (or, About every, on any other day). lines: the week's plan.
+function movesWhole(task, lines, parts, day) {
+  return !task.parts.length || !lines.some(e => e.taskId === task.id && !e.done && !e.skipped && !parts.includes(e.partId || null) && (e.day === day || task.kind === 'turn'));
+}
+// Carries it out once the turn itself is on `date` (inside the same commitChange draft): that date is now simply its turn.
+function rescheduleAlways(data, taskId, rule, was, parts, date, today) {
+  const task = data.tasks.find(t => t.id === taskId); touch(Object.assign(task, rule.set)); if (!FIXED_KINDS.includes(task.kind)) return;
+  const on = e => e.moveTo || addDays(data.week.weekStart, e.day), mine = data.week.entries.filter(e => e.taskId === taskId && !e.done && !e.drop);
+  const moved = mine.filter(e => (e.moveTo || !e.skipped) && parts.includes(e.partId || null) && on(e) === date);
+  moved.forEach(e => { touch(Object.assign(e, { forDate: date, carried: false })); delete e.late; });
+  if (task.kind !== 'interval') return;
+  // Its later turns this week follow the new date; this one and earlier ones still waiting stay (placeSetDates leaves carried lines alone).
+  const stay = mine.filter(e => !e.carried && !e.skipped && (moved.includes(e) || on(e) < was));
+  stay.forEach(e => { e.carried = true; }); placeSetDates(data, task, today); stay.forEach(e => { e.carried = false; });
+}
 /* Schedule and Reschedule on the Tasks page (S179, her asks 2026-12-28): the days a repeating task is coming up on, the same
    ones its pills show: [{ date, ids (its lines, also ones waiting for a later date), soon (steps, or null for a whole task, that are
    there only in the preview of next week so far), parts (both) }]. */

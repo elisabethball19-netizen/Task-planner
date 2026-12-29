@@ -6,7 +6,7 @@
    Each item: [heading, text, rows, heading's icon]; a row is [icon, name, text]; {name} inside a text draws that icon there. */
 const HELP_TASK_ROWS = {
   timer: ['timer', 'Start timer', 'Time how long the task takes you.'],
-  move: ['move', 'Reschedule', 'Move it to another day. For a repeating task, only this time moves.'],
+  move: ['move', 'Reschedule', 'Move it to another day. For a repeating task, choose Just this once or Always.'],
   skip: ['skip', 'Not this week', 'Leave it off this week. A one-time task comes back next week.'],
   edit: ['edit', 'Edit task', 'Permanently change the task.']
 };
@@ -62,7 +62,7 @@ const HELP_PAGES = [
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
       ['check', 'Done today', 'Mark it done today. The button then says Not done, which takes it back.'],
       ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.'],
-      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. A repeating task keeps its other days.']]],
+      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.']]],
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
       ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],

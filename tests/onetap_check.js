@@ -34,16 +34,16 @@ const LONG = 'Wipe down the kitchen cabinets, the pantry shelves and the top of 
 
     // Reschedule: today's date is picked; the X, Back, a tap outside and a tap on the same day change nothing
     const before = await saved(), n0 = await steps(), open = async () => { await p.evaluate(() => entryMove(appData.week.entries[0].id)); await wait(); };
-    await open(); ok(await noCheck() && await picked() === 1, `${T}: Reschedule has no check, only the X, and its own day is picked`); await p.screenshot({ path: `${shots}/${T}-onetap-reschedule.png` });
+    await open(); ok(!(await noCheck()) && await picked() === 1, `${T}: Reschedule has a check (S210) and its own day is picked`); await p.screenshot({ path: `${shots}/${T}-onetap-reschedule.png` });
     await top().locator('[data-dialog-act=cancel]').click(); await wait(); const x = await windows(); await open(); await p.goBack(); await wait(); const back = await windows(); await open(); await p.mouse.click(4, 4); await wait(); const out = await windows();
-    await open(); await row('Today').click(); await wait();
+    await open(); await row('Today').click(); await top().locator('[data-dialog-act=save]').click(); await wait();
     ok(!x && !back && !out && !(await windows()) && await saved() === before && await steps() === n0, `${T}: the X, Back, a tap outside and the day it already has all close without a change`);
     // Arrow keys only move; Enter picks
-    await open(); await top().locator('input:checked').focus(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await wait(); const still = await windows() === 1 && await saved() === before; await p.keyboard.press('Enter'); await wait();
-    ok(still && !(await windows()) && await p.evaluate(() => appData.week.entries[0].day) === 4, `${T}: on a keyboard the arrows move and Enter picks`); await p.click('#undo'); await wait();
-    await open(); await row('Saturday').dblclick(); await wait();
-    ok(!(await windows()) && await p.evaluate(() => appData.week.entries[0].day) === 5 && await steps() === n0 + 1 && await toast() === `${LONG}: Saturday, Dec 19`, `${T}: a (double) tap on Saturday moves it once and says so (${await toast()})`);
-    await p.screenshot({ path: `${shots}/${T}-onetap-toast.png` }); await p.click('.undo-toast button:has-text("Undo")'); await wait(); ok(await p.evaluate(() => appData.week.entries[0].day) === 2, `${T}: Undo in the message puts it back`);
+    await open(); await top().locator('input:checked').focus(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await wait(); const still = await windows() === 1 && await saved() === before; await top().locator('[data-dialog-act=save]').click(); await wait();
+    ok(still && !(await windows()) && await p.evaluate(() => appData.week.entries[0].day) === 4, `${T}: on a keyboard the arrows move, the check saves`); await p.click('#undo'); await wait();
+    await open(); await row('Saturday').click(); await wait(); const open1 = await windows() === 1 && await saved() === before; await top().locator('[data-dialog-act=save]').dblclick(); await wait();
+    ok(open1 && !(await windows()) && await p.evaluate(() => appData.week.entries[0].day) === 5 && await steps() === n0 + 1 && !(await p.locator('.undo-toast').count()), `${T}: Saturday is only picked; the (double) check moves it once, with no message`);
+    await p.screenshot({ path: `${shots}/${T}-onetap-toast.png` }); await p.click('#undo'); await wait(); ok(await p.evaluate(() => appData.week.entries[0].day) === 2, `${T}: the Undo arrow puts it back`);
 
     // Done on: nothing picked beforehand
     await p.evaluate(() => entryDoneEarlier(appData.week.entries[0].id)); await wait(); const none = await picked(); await row('Monday').click(); await wait();
@@ -51,9 +51,9 @@ const LONG = 'Wipe down the kitchen cabinets, the pantry shelves and the top of 
     await p.click('.undo-toast button:has-text("Undo")'); await wait(); ok(await p.evaluate(() => !appData.week.entries[0].done && !appData.tasks[0].lastDone), `${T}: Undo takes it back`);
 
     // Schedule a task without a date: Today isn't shown as picked and can be tapped; again on the same day adds no Undo step
-    await p.evaluate(() => scheduleTask('o')); await wait(); const free = await picked(); await row('Today').click(); await wait(); const n1 = await steps();
-    const when = await p.evaluate(() => oneTimeDate(appData, findTask('o'))); await p.evaluate(() => scheduleTask('o')); await wait(); const now = await picked(); await row('Today').click(); await wait();
-    ok(free === 0 && when === '2026-12-16' && now === 1 && await steps() === n1, `${T}: an undated task shows no day as picked; Today takes one tap; the same day again changes nothing`);
+    await p.evaluate(() => scheduleTask('o')); await wait(); const free = await picked(); await top().locator('[data-dialog-act=save]').click(); await wait(); const asks = await top().locator('.form-dialog-error').textContent() === 'Pick a day.'; await row('Today').click(); await top().locator('[data-dialog-act=save]').click(); await wait(); const n1 = await steps();
+    const when = await p.evaluate(() => oneTimeDate(appData, findTask('o'))); await p.evaluate(() => scheduleTask('o')); await wait(); const now = await picked(); await row('Today').click(); await top().locator('[data-dialog-act=save]').click(); await wait();
+    ok(asks && free === 0 && when === '2026-12-16' && now === 1 && await steps() === n1, `${T}: an undated task shows no day as picked; the check asks for one; the same day again changes nothing`);
 
     // Add to which list?: every list can be tapped, New list goes straight on
     const add = async () => { await p.evaluate(() => { taskSelection.clear(); taskSelection.add('a'); openAddToList(); }); await wait(); };

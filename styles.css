@@ -253,6 +253,7 @@ input.preference-switch:checked::after{left:17px}
 .radio-pick::before{content:'';flex:0 0 18px;height:18px;margin-top:2px;box-sizing:border-box;border:1.5px solid #767676;border-radius:50%;background:#fff}
 .radio-pick[aria-pressed=true]::before{border:2px solid var(--sage-active);background:var(--sage-active);box-shadow:inset 0 0 0 2.5px #fff}
 .day-repeat{margin-top:4px;padding-top:4px;border-top:1px solid #e6e8eb}   /* under .choice-list, so its rows match that list's */
+.always-text{min-height:2.8em}   /* room for two lines, so the window keeps its size */
 .day-repeat .radio-pick{gap:10px;font-size:calc(16px * var(--text-factor,1))}
 .day-repeat .radio-pick::before{flex-basis:20px;height:20px;margin-top:1px}
 .radio-pick:disabled{opacity:.45;cursor:default}
