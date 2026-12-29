@@ -253,7 +253,7 @@ function openTaskListFilter() {
 // Batch edit: each field starts at "Keep as is"; only what she changes is applied, to every ticked task, in one Undo step.
 function openBatchEdit() {
   const picked = [...taskSelection].map(findTask).filter(Boolean); if (!picked.length) return;
-  const draft = { groupId: null, minutes: '', every: '', unit: null, kind: null, pinnedDay: 0, who: null };
+  const draft = { groupId: null, minutes: '', every: '', unit: null, kind: null, pinnedDay: 0, who: null, noTrips: null, noCompany: null };
   const dialog = openFormDialog({
     title: picked.length === 1 ? 'Edit 1 task' : `Edit ${picked.length} tasks`, saveLabel: 'Apply',
     build: body => {
@@ -266,11 +266,13 @@ function openBatchEdit() {
             ${pickerButton('unit', draft.unit ?? '', draft.unit ? draft.unit + 's' : 'Keep', 'Days, weeks, months or years')}</div></div>
           ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', draft.who === null ? 'keep' : draft.who, draft.who === null ? 'Keep as is' : doerText(draft.who), 'Who does it?')}</div>` : ''}
           <div class="field"><span class="field-label">Schedule</span><div class="radio-picks">${kinds.map(([k, t]) => `<button type="button" class="radio-pick" data-kind="${k ?? ''}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
-            ${draft.kind === 'pinned' ? pickerButton('day', draft.pinnedDay, WEEKDAYS[draft.pinnedDay], 'Day') : ''}</div>`;
+            ${draft.kind === 'pinned' ? pickerButton('day', draft.pinnedDay, WEEKDAYS[draft.pinnedDay], 'Day') : ''}</div>
+          ${picked.some(isRepeating) ? [['noTrips', 'During trips'], ['noCompany', 'During company']].map(([k, title]) => `<div class="field" role="group" aria-label="${title}"><span class="field-label">${title}</span><div class="radio-picks">${[['', 'Keep as is'], ['no', 'Schedule'], ['yes', 'Don’t schedule']].map(([v, t]) => `<button type="button" class="radio-pick" data-keep-off-pick="${k}" data-value="${v}" aria-pressed="${(draft[k] === null ? '' : draft[k] ? 'yes' : 'no') === v}">${t}</button>`).join('')}</div></div>`).join('') : ''}`;
       };
       const keep = () => { draft.minutes = body.querySelector('[data-field=minutes]').value.trim(); draft.every = body.querySelector('[data-field=every]').value.trim(); };
       body.addEventListener('click', e => {
-        const kind = e.target.closest('[data-kind]'), picker = e.target.closest('.field-picker');
+        const kind = e.target.closest('[data-kind]'), picker = e.target.closest('.field-picker'), off = e.target.closest('[data-keep-off-pick]');
+        if (off) { keep(); draft[off.dataset.keepOffPick] = off.dataset.value ? off.dataset.value === 'yes' : null; draw(); return; }
         if (kind) { keep(); draft.kind = kind.dataset.kind || null; draw(); return; }
         if (!picker) return;
         keep();
@@ -293,7 +295,7 @@ function openBatchEdit() {
       if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; changes.until = undefined; changes.evenAway = undefined; changes.onWeekday = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
       if (changes.every || changes.unit) changes.rhythmSince = todayString();
       if (draft.who !== null) changes.who = draft.who || undefined;
-      if (!Object.keys(changes).length && !draft.groupId) return true;
+      if (!Object.keys(changes).length && !draft.groupId && draft.noTrips === null && draft.noCompany === null) return true;
       // Check every task first, so one bad value changes nothing.
       const edited = picked.map(t => {
         const copy = { ...clone(t), ...changes };
@@ -301,6 +303,11 @@ function openBatchEdit() {
         if (changes.minutes !== undefined && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
         if (copy.kind !== 'turn') { setTaskLinks(copy, []); delete copy.mustDo; }   // links are for Roughly tasks, as in Edit task
         if (!['month', 'year'].includes(copy.unit)) delete copy.onWeekday;
+        // During trips / company (S193), as the two switches in Edit task: one-time tasks have neither, and noTrips is kept only where it isn't the schedule's own default.
+        if (isRepeating(copy)) {
+          if (draft.noTrips !== null) { delete copy.noTrips; if (offTrips(copy) !== draft.noTrips) copy.noTrips = draft.noTrips; }
+          if (draft.noCompany) copy.noCompany = true; else if (draft.noCompany === false) delete copy.noCompany;
+        }
         // 'Every 2 weeks' for a task on one set day gives it dates; one on several days keeps its days every week.
         if (copy.kind === 'pinned' && (changes.every || changes.unit)) {
           if (pinnedDays(copy).length > 1 || rhythmDays(copy) <= 7) Object.assign(copy, { every: 1, unit: 'week' }); else { copy.pinnedDay = pinnedDays(copy)[0]; Object.assign(copy, pinnedToDates(copy)); delete copy.days; }
@@ -309,7 +316,7 @@ function openBatchEdit() {
         return copy;
       });
       const ok = commitChange(picked.length === 1 ? 'Edit task' : `Edit ${picked.length} tasks`, d => {
-        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) { const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy); if (setDatesKey(copy) && setDatesKey(copy) !== setDatesKey(old)) placeSetDates(d, copy, todayString()); if (mustDoKey(copy) !== mustDoKey(old)) placeMustDo(d, copy, todayString()); } }
+        for (const copy of edited) { const i = d.tasks.findIndex(t => t.id === copy.id); if (i >= 0) { const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy); if (setDatesKey(copy) && setDatesKey(copy) !== setDatesKey(old)) placeSetDates(d, copy, todayString()); if (mustDoKey(copy) !== mustDoKey(old)) placeMustDo(d, copy, todayString()); if (offTrips(copy) !== offTrips(old) || !!copy.noCompany !== !!old.noCompany) clearKeptOff(d, copy, todayString()); } }
       });
       if (ok) afterDialogClosed(() => showUndoToast(picked.length === 1 ? '1 task changed' : `${picked.length} tasks changed`));
       return ok;
