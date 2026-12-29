@@ -1,4 +1,4 @@
-/* Shared by the checks: picks in the task window's drop-downs (S206), as a person would. field: sched (turn, interval,
+/* Shared by the checks: picks in the task window's drop-downs (S207), as a person would. field: sched (turn, interval,
    days), unit, month-day ('' = the date, nth, last), until (never, date). */
 async function pickField(p, field, value) {
   const top = () => p.locator('.form-dialog').last();

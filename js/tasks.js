@@ -228,7 +228,7 @@ function scheduleText(task) {
   if (task.kind === 'always') return daysText(task) || 'Every day';
   if (task.kind === 'pinned') { const d = pinnedDays(task); return d.length === 1 ? `${WEEKDAYS[d[0]]}s` : daysText({ days: d }); }
   if (task.kind === 'interval') return `${rhythmText(task)}${onWeekdayOf(task) ? ' ' + monthDayText(task.startDate, task.unit, onWeekdayOf(task)) : ''} from ${friendlyDate(task.startDate)}${task.until ? ` until ${friendlyDate(task.until)}` : ''}`;
-  // Flexible tasks read 'About every 2 weeks' (her pick 2026-12-28, S206; Roughly since D15): the app picks a light day near when it's due.
+  // Flexible tasks read 'About every 2 weeks' (her pick 2026-12-28, S207; Roughly since D15): the app picks a light day near when it's due.
   return `About ${rhythmText(task).replace(/^E/, 'e')}`;
 }
 function taskMinutes(task) {

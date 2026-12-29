@@ -1,4 +1,4 @@
-/* The repeat part of Quick add, New task and Edit task (S206, her pick 2026-12-28): Schedule as a drop-down in front of the
+/* The repeat part of Quick add, New task and Edit task (S207, her pick 2026-12-28): Schedule as a drop-down in front of the
    number, and Starting, On, Ends and Active months on one line each. Saving untouched keeps every kind of task as it was,
    changing kinds, Ends, months, keyboard, Undo, and the lines at three widths and every text size.
    Run from the repo root: node tests/repeatform_check.js */

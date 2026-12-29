@@ -627,7 +627,7 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .text-link.filter-line-clear{min-height:32px;padding:0 2px;font-size:inherit;color:#2f6f4f}
 
 /* Schedule (D15): three one-tap buttons and the sentence that says what will happen */
-/* 'Exactly every 2 weeks' on one line (S206); on a narrow screen or with large text the number and unit go below. */
+/* 'Exactly every 2 weeks' on one line (S207); on a narrow screen or with large text the number and unit go below. */
 .sched-row{flex-wrap:wrap;gap:6px 4px}
 .sched-row .field-picker{flex:1 0 auto;width:auto;gap:2px;padding-left:8px;padding-right:6px;white-space:nowrap}
 .sched-often{display:flex;flex:0 0 auto;gap:4px}

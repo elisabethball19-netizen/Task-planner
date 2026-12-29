@@ -275,11 +275,11 @@ function openGroupDialog(group = null, after = null, startOn = false) { // after
   });
 }
 
-// The Schedule choice: a drop-down that starts the sentence, 'About every 2 weeks' (S206, her pick 2026-12-28; three buttons
+// The Schedule choice: a drop-down that starts the sentence, 'About every 2 weeks' (S207, her pick 2026-12-28; three buttons
 // since D15), with a plain line below saying what will happen. Only what the picked one needs shows.
 const SCHEDULE_CHOICES = [['turn', 'About every'], ['interval', 'Exactly every'], ['days', 'On set days']];
 const scheduleWord = mode => SCHEDULE_CHOICES.find(([k]) => k === mode)[1];
-// One setting on one line, its value on the right; a tap opens it (S206: nothing hidden, her S160 rule, but calmer).
+// One setting on one line, its value on the right; a tap opens it (S207: nothing hidden, her S160 rule, but calmer).
 const settingLine = (label, button, attrs) => `<div class="field" data-weekly-only ${attrs}><div class="field-row setting-line"><span class="field-label">${label}</span>${button}</div></div>`;
 const activeMonthsText = months => monthsText(months) || 'All year';
 /* Active months: the twelve months as chips; the check keeps them. */
