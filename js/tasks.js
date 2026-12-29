@@ -276,6 +276,12 @@ function taskLastDone(task) {
   return isRepeating(task) ? days[0] : days[days.length - 1];   // a one-time task was done the day its last step was (S187)
 }
 
+/* S221 (her ask 2026-12-29): a finished one-time task leaves her lists for Completed at the bottom of How often. Nothing extra is saved:
+   it is its last-done date, so a new date (Schedule) or Not done brings it back. One still waiting on this week's plan isn't finished. */
+function isFinished(data, task) {
+  return !isRepeating(task) && !!taskLastDone(task) && !(data.week?.entries || []).some(e => e.taskId === task.id && !e.done && !e.skipped);
+}
+
 // A step counts as done: today for a repeating task (S187), any day for a one-time task.
 function stepIsDone(task, part, today) { return isRepeating(task) ? part.lastDone === today : !!part.lastDone; }
 

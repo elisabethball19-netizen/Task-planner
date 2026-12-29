@@ -59,6 +59,7 @@ const HELP_PAGES = [
   ] },
   { id: 'tasks', label: 'Tasks', intro: 'This page has all your tasks.', items: [
     ['How often', 'Your tasks, sorted by how often you do them. Tap a heading to see its tasks. Then tap {plus} to add one.'],
+    ['Completed', 'One-time tasks you’ve finished move here, at the bottom of How often. To bring one back, tap it, then Not done, or Schedule to do it again on another day.'],
     ['Tap a task', 'Under How often, tap a task to see these options:', [
       ['edit', 'Edit task', 'Permanently change the task.'],
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
