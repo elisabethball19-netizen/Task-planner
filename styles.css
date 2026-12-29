@@ -740,6 +740,7 @@ button.plan-date:active{background:#0000000a}
 .pack-section-name{padding:0;border:0;background:none;font-family:inherit;text-align:left;cursor:pointer}
 .pack-section-name:disabled{cursor:default;color:#242424}
 .pack-names{min-height:84px;resize:vertical;line-height:1.4}
+.several-lines{min-height:min(260px,40vh)}
 .pack-note-actions .week-nudge{min-height:40px;font-size:calc(15px * var(--text-factor,1))}
 /* v66 O7: the running timer's bar, just above the bottom menu (white card like the selection pill, thin border, soft shadow) */
 .timer-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:900;width:calc(100% - 20px);max-width:740px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 12px;border:1px solid #cbd2d9;border-radius:12px;background:#fff;box-shadow:0 2px 8px #0002}

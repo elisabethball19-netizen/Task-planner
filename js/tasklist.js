@@ -547,7 +547,7 @@ function openQuickAdd(preset = {}) {
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
             ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
-          ${moreNotesWho(draft)}${MORE_STEPS_TAGS()}`;
+          ${moreNotesWho(draft)}${MORE_STEPS_TAGS()}${onDay ? '' : `<button type="button" class="add-part" data-add-several>${icon('plus')}<span>Add several tasks at once</span></button>`}`;
         wireTaskTips(body); renderStepsTags();
       };
       body.addEventListener('input', e => {
@@ -567,6 +567,10 @@ function openQuickAdd(preset = {}) {
           swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day, tagNames }));
         };
         if (rp) { toRepeat(); return; }
+        if (e.target.closest('[data-add-several]')) {
+          const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim();
+          swapDialog(dialog, () => openAddSeveral(name ? `${name}${typed ? `, ${typed} min` : ''}\n` : '')); return;
+        }
         const who = e.target.closest('[data-field=who]'); if (who) { pickDoer(who, showMore); return; }
         const w = e.target.closest('[data-when-box],[data-when-clear]'), m = e.target.closest('[data-mode]'), tr = e.target.closest('[data-trip]'), sec = e.target.closest('[data-field=section]');
         // The window keeps its height when switching tabs (her note 2026-12-20: no jumping smaller).
@@ -600,6 +604,47 @@ function openQuickAdd(preset = {}) {
         addOneTimeTask(d, today, { name, minutes, dueDate, notes: dialog.panel.querySelector('[data-field=notes]').value.trim(), who: pickedWho(dialog.panel, draft), parts: draft.parts, tags: tagIdsFor(d, tagNames) });   // js/plan.js, shared with the Today app
       });
       return ok;
+    }
+  });
+  return dialog;
+}
+
+/* Several one-time tasks at once (S223, her ask 2026-12-29 to import a list from her notebook): one per line, typed or
+   pasted, all with no date. A line may end in its time: 'Fix the gate, 90 min', 'Fix the gate 1.5 hours', 'Fix the gate, 90'.
+   A number with neither a comma nor a unit is part of the name. Names she already has, or that are in the list twice, are left out. */
+function readTaskLines(text, tasks) {
+  const key = n => n.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim(), have = new Set(tasks.map(t => key(t.name))), rows = [], skipped = [];
+  for (const raw of String(text).split('\n')) {
+    const line = raw.trim().replace(/^(?:[-*•·]\s*)+/, '').trim(); if (!line) continue;
+    const m = line.match(/^(.*?\S)\s*[,(]?\s*\b(\d+(?:\.\d+)?)\s*(minutes?|mins?|hours?|hrs?|h)\.?\)?$/i) || line.match(/^(.*?\S)\s*,\s*(\d+)$/);
+    const name = (m ? m[1].replace(/[\s,(–—-]+$/, '') : line).replace(/\s+/g, ' ');
+    const minutes = m && name ? Math.round(Number(m[2]) * (/^h/i.test(m[3] || '') ? 60 : 1)) : typedMinutes('');
+    if (have.has(key(name || line))) { skipped.push(name || line); continue; }
+    have.add(key(name || line)); rows.push({ name: name || line, minutes });
+  }
+  return { rows, skipped };
+}
+function openAddSeveral(text = '') {
+  const read = () => readTaskLines(dialog.panel.querySelector('[data-field=lines]').value, appData.tasks.filter(t => !isFinished(appData, t)));
+  const dialog = openFormDialog({
+    title: 'Add several tasks', saveLabel: 'Add tasks',
+    build: body => {
+      body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
+      body.innerHTML = `<label class="field"><span class="field-label">Tasks, one per line</span><textarea class="field-input pack-names several-lines" data-field="lines" rows="10" aria-label="Tasks, one per line" placeholder="Fix the gate, 90 min&#10;Sort photos, 2 hours&#10;Call the plumber">${escapeHtml(text)}</textarea></label>
+        <p class="field-hint">One-time tasks with no date. Put the time after a comma, or leave it off for ${DEFAULT_MINUTES} min.</p><p class="field-hint" data-several-count aria-live="polite" hidden></p>`;
+      const box = body.querySelector('[data-field=lines]'), count = body.querySelector('[data-several-count]');
+      const draw = () => {
+        const { rows, skipped } = readTaskLines(box.value, appData.tasks.filter(t => !isFinished(appData, t)));
+        count.hidden = !rows.length && !skipped.length;
+        count.textContent = `${rows.length === 1 ? '1 task' : `${rows.length} tasks`} to add.${skipped.length ? ` Left out, already there: ${skipped.join(', ')}.` : ''}`;
+      };
+      box.addEventListener('input', draw); draw();
+    },
+    onSave: () => {
+      const { rows, skipped } = read(), today = todayString();
+      if (!rows.length) throw Error(skipped.length ? 'You already have all of these tasks.' : 'Type at least one task.');
+      for (const r of rows) { try { validateTask(makeTask({ repeats: false, ...r }), appData.groups); } catch (err) { throw Error(`${r.name}: ${err.message}`); } }
+      return commitChange('Add several tasks', d => { for (const r of rows) addOneTimeTask(d, today, { ...r, dueDate: null }); });
     }
   });
   return dialog;
