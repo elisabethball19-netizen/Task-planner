@@ -138,6 +138,7 @@ function prepAround(data, event, date) {
 // S175: a day's plans in order: trips, company and All day first, then appointments by their start time.
 function eventStart(event) { return event.kind === 'busy' && event.start || ''; }
 function eventsOn(data, date) { return (data.events || []).filter(e => occursOn(e, date)).sort((a, b) => eventStart(a).localeCompare(eventStart(b))); }
+function appointmentMinutes(data, date) { return eventsOn(data, date).reduce((n, e) => n + (e.kind === 'busy' ? busyMinutes(e) : 0), 0); }
 function busyMinutes(event) { return event.busy === 'day' ? Infinity : Number(event.busy) || 0; }
 // Minutes a day is already taken: busy events (All day = Infinity), a trip (Infinity), company, and prep tasks due that day.
 // Her answer 2026-12-21: every day of a visit counts as COMPANY_LOAD (2 hours) taken, and company prep tasks due that day
@@ -304,13 +305,14 @@ function bringBackFromTrips(data, today) {
 }
 /* After a busy day is added in the current week, planned tasks on it move to lighter days, biggest first,
    while that evens things out. Set-day tasks, scheduled one-time tasks, done ones and tasks that come up more
-   than once a week stay where they are. Returns how many moved. Used inside commitChange. */
-function easeBusyDays(data, today) {
+   than once a week stay where they are. What an appointment leaves no room for, and no other day this week takes, waits for next
+   week (S194, waitForNextWeek). only: just these task ids. Returns how many moved. Used inside commitChange. */
+function easeBusyDays(data, today, only = null) {
   const week = data.week; if (!week) return 0;
   const todayIdx = daysBetween(week.weekStart, today); if (todayIdx > 6) return 0;
   bringBackFromTrips(data, today);
   const was = apartStamp(week), days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= todayIdx), dateOf = d => addDays(week.weekStart, d);
-  const live = week.entries.filter(e => !e.done && !e.skipped && entryTask(data, e));
+  const live = week.entries.filter(e => !e.done && !e.skipped && entryTask(data, e)), asked = e => !only || only.has(e.taskId), later = [];
   const load = Array(7).fill(0);
   days.forEach(d => { const b = busyMinutesOn(data, dateOf(d)); load[d] = (b === Infinity ? 1e9 : b) + dailyLoad(data, dateOf(d)); });
   const own = e => !taskHelper(data, entryTask(data, e));   // someone else's tasks take none of her time and stay put
@@ -325,9 +327,9 @@ function easeBusyDays(data, today) {
   for (const d of days) {
     if (!busyMinutesOn(data, dateOf(d))) continue;
     // Days a task stays off (keptOff: trips, company): ones that can't move are left for next time (Not this week, undoable).
-    live.filter(e => e.day === d && keptOff(data, entryTask(data, e), dateOf(d)) && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || (rhythmDays(entryTask(data, e)) < 7 && !onlyTurn(e)))).forEach(e => { if (e.oneTime) return; if (!e.skipped) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); } });
+    live.filter(e => asked(e) && e.day === d && keptOff(data, entryTask(data, e), dateOf(d)) && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || (rhythmDays(entryTask(data, e)) < 7 && !onlyTurn(e)))).forEach(e => { if (e.oneTime) return; if (!e.skipped) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); } });
     const company = !!rangeOn(data, dateOf(d), 'company');
-    const movable = live.filter(e => own(e) && e.day === d && (entryMinutes(data, e) || keptOff(data, entryTask(data, e), dateOf(d))) && (!isTripDay(data, dateOf(d)) || keptOff(data, entryTask(data, e), dateOf(d))) && !e.skipped && !e.oneTime && !e.picked && !live.some(x => x.id === e.linkedTo && !x.skipped) && !FIXED_KINDS.includes(entryTask(data, e).kind) && (rhythmDays(entryTask(data, e)) >= 7 || onlyTurn(e)) && !(company && companyKeep.has(e.taskId)))
+    const movable = live.filter(e => asked(e) && own(e) && e.day === d && (entryMinutes(data, e) || keptOff(data, entryTask(data, e), dateOf(d))) && (!isTripDay(data, dateOf(d)) || keptOff(data, entryTask(data, e), dateOf(d))) && !e.skipped && !e.oneTime && !e.picked && !live.some(x => x.id === e.linkedTo && !x.skipped) && !FIXED_KINDS.includes(entryTask(data, e).kind) && (rhythmDays(entryTask(data, e)) >= 7 || onlyTurn(e)) && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     const went = new Map();   // Plan together: the day the first of a bunch moved to, tried first for the others
     for (const e of movable) {
@@ -342,8 +344,32 @@ function easeBusyDays(data, today) {
       if (bunch && mate === undefined) went.set(bunch, best);
       load[d] -= m; load[best] += m; moveEntry(data, e.id, best, today); moved++;
     }
+    if (!appointmentMinutes(data, dateOf(d)) || isTripDay(data, dateOf(d))) continue;
+    for (const e of movable) if (e.day === d && !e.skipped && !mustDo(entryTask(data, e)) && load[d] > dayRoom(data, dateOf(d), week.nudge)) { load[d] -= entryMinutes(data, e); later.push(e); }
   }
+  moved += waitForNextWeek(data, later, today);
   settleApart(data, today, was);
+  return moved;
+}
+
+/* S194: puts lines on next week's emptiest days (tasks planned together on one day while it has room), with what is strictly
+   linked to them. Never on a day off, one an appointment has filled, or one the task stays off; with no such day a line stays. */
+function waitForNextWeek(data, lines, today) {
+  if (!lines.length) return 0;
+  const start = addDays(data.week.weekStart, 7), next = previewNextWeek(data, today), rules = apartRules(data), went = new Map(); let moved = 0;
+  const days = [0, 1, 2, 3, 4, 5, 6].map(d => {
+    const date = addDays(start, d), there = next.entries.filter(e => e.day === d && !e.skipped && entryTask(data, e));
+    return { date, there, w: dayWeight(data, date), load: busyMinutesOn(data, date, false) + dailyLoad(data, date) + there.filter(e => !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0) };
+  }).filter(x => x.w && !filledByAppointment(data, x.date));
+  for (const e of lines) {
+    const task = entryTask(data, e), m = entryMinutes(data, e), bunch = togetherKey(data, task);
+    const open = days.filter(x => dayFits(data, task, x.date) && !x.there.some(o => (o.taskId === e.taskId && (o.partId || null) === (e.partId || null)) || apartClash(rules, o, e)));
+    if (!open.length) continue;
+    const mate = open.find(x => bunch && x === went.get(bunch) && x.load + m <= dayRoom(data, x.date)), to = mate || open.reduce((a, b) => (b.load + m) / b.w < (a.load + m) / a.w ? b : a);
+    const group = [e, ...linkedEntries(data.week, e.id)];
+    rescheduleEntry(data, e.id, to.date, today); group.forEach(x => { delete x.picked; });   // the app chose the day, not her
+    to.load += m; to.there.push(e); if (bunch) went.set(bunch, to); moved++;
+  }
   return moved;
 }
 
@@ -604,7 +630,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
       const until = repeat !== 'none' && draft.ends === 'date' ? draft.repeatUntil : null;
       if (until && until < draft.date) throw Error('The last time can’t be before the first.');
       const fields = { kind: draft.kind, name, date: draft.date, repeat, repeatUntil: until, endDate: range ? draft.endDate : null, start: timed ? draft.start : null, end: timed ? draft.end : null, busy: !appt ? null : draft.allDay ? 'day' : timed ? length() : oldLength, guests };
-      let moved = 0, savedId = event?.id, packed = null;
+      let moved = 0, waiting = 0, savedId = event?.id, packed = null;
       const ok = commitChange(event ? 'Edit plan' : 'Add plan', d => {
         if (!Array.isArray(d.events)) d.events = [];
         const target = event ? d.events.find(x => x.id === event.id) : null;
@@ -628,7 +654,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
           if (!rec) { rec = { id: newId(), kind }; d.prepLists.push(rec); }
           saveKeep(d, rec, kind, l);
         }
-        if (fields.kind !== 'reminder') moved = easeBusyDays(d, today);
+        if (fields.kind !== 'reminder') { const had = new Set((d.week?.entries || []).filter(e => e.moveTo).map(e => e.id)); moved = easeBusyDays(d, today); waiting = (d.week?.entries || []).filter(e => e.moveTo && !had.has(e.id)).length; }
       });
       if (!ok) return false;
       after?.(savedId);
@@ -636,7 +662,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         // Her ask 2026-12-18 23:15: adding a trip asks about arranging cover for the tasks that can't wait.
         if (!event && fields.kind === 'trip' && offerCover(savedId, after)) return;
         const items = packed && (packed.added || packed.removed) ? ` ${[packed.added ? `${packed.added === 1 ? '1 item' : `${packed.added} items`} added` : '', packed.removed ? `${packed.removed === 1 ? '1 item' : `${packed.removed} items`} taken off` : ''].filter(Boolean).join(', ')}.` : '';
-        showUndoToast(moved ? `${name} saved. ${moved === 1 ? '1 task moved' : `${moved} tasks moved`} off ${range && rangeDays(fields) > 1 ? 'those days' : 'that day'}.${items}` : items ? `${name} saved.${items}` : `${name} saved`);
+        showUndoToast(moved ? `${name} saved. ${moved === 1 ? '1 task moved' : `${moved} tasks moved`} ${waiting >= moved ? 'to next week' : `off ${range && rangeDays(fields) > 1 ? 'those days' : 'that day'}`}.${items}` : items ? `${name} saved.${items}` : `${name} saved`);
       });
       return true;
     },

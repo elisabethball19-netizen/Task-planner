@@ -56,6 +56,7 @@ function saveLinkRows(d, t, was, rows, today) {
   }
   touch(t); moved.forEach(touch);
   for (const f of moved) placeLinked(d, f, today);
+  if (moved.size && d.week) { ensureWeek(d, today); easeBusyDays(d, today, new Set([...moved].map(f => f.id))); }   // a task let go by its link doesn't stay on a day an appointment filled (S194)
   if (apart) { ensureWeek(d, today); settleApart(d, today, e => e.taskId === t.id); }
 }
 
