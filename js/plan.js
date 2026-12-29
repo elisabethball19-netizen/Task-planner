@@ -1340,14 +1340,15 @@ function jobsDoneOn(data, date) {
 }
 /* S171, S184: how a past day went: all that was done that day, of that and what was planned for it but left undone, with the
    minutes of the done ones. An undone task moves on to today, so a day also counts those that left it (entry.missed; forDate
-   for ones carried before v266). A task done before its day counts only on the day it was done. */
+   for ones carried before v266). A task done before its day counts only on the day it was done.
+   doneList and leftList hold them all, jobs (with .prep) first, for the opened card (S203). */
 function dayResult(data, day) {
   const date = addDays(data.week.weekStart, day), key = e => `${e.taskId}|${e.partId || ''}`, done = doneOnDate(data, date), seen = new Set(done.map(key));
   const onCard = e => e.day === day || (e.missed || []).includes(date) || (!!e.carried && e.forDate === date && e.day > day);
   const left = data.week.entries.filter(e => (e.day !== day || !e.skipped) && onCard(e) && !(e.done && e.doneDate <= date) && entryTask(data, e) && !seen.has(key(e)) && seen.add(key(e)));
   const jobsDone = jobsDoneOn(data, date), jobsLeft = calendarItemsFor(data, date, date).filter(x => x.prep && x.date === date && !(x.done && x.doneOn <= date));
   const minutes = done.reduce((n, e) => n + entryDoneMinutes(data, e), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
-  return { done: done.length + jobsDone.length, total: done.length + left.length + jobsDone.length + jobsLeft.length, minutes };
+  return { done: done.length + jobsDone.length, total: done.length + left.length + jobsDone.length + jobsLeft.length, minutes, doneList: [...jobsDone, ...done], leftList: [...jobsLeft, ...left] };
 }
 // A line that stands for a whole task counts what was logged for it that day: steps ticked one by one have a log each (S187).
 function entryDoneMinutes(data, e) {
