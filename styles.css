@@ -586,7 +586,7 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 /* Day circles in the task editor's Schedule (D14), copied from Meal Rotation's onboarding 'Which nights do you cook?'
    (.example-night-chip in .onboarding-cook-days): picked days filled with their day colour, the rest struck through. */
 .day-circles{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:4px}
-.day-circle{flex:1 1 0;min-width:0;max-width:46px;aspect-ratio:1;display:grid;place-items:center;padding:0;border:1px dashed #c9d2de;border-radius:50%;background:#fff;color:#9aa4b1;text-decoration:line-through;font:inherit;font-size:calc(13px * var(--text-factor,1));text-align:center;cursor:pointer}
+.day-circle{flex:1 1 0;min-width:0;max-width:46px;aspect-ratio:1;display:grid;place-items:center;padding:0;border:1px dashed #c9d2de;border-radius:50%;background:#fff;color:#9aa4b1;text-decoration:line-through;font:inherit;font-size:min(calc(13px * var(--text-factor,1)),3.7vw);text-align:center;cursor:pointer}
 .day-circle[aria-pressed=true]{border:1px solid transparent;color:#2b3440;text-decoration:none;font-weight:600}
 .day-circle-0[aria-pressed=true]{background:var(--day-0)}.day-circle-1[aria-pressed=true]{background:var(--day-1)}.day-circle-2[aria-pressed=true]{background:var(--day-2)}.day-circle-3[aria-pressed=true]{background:var(--day-3)}.day-circle-4[aria-pressed=true]{background:var(--day-4)}.day-circle-5[aria-pressed=true]{background:var(--day-5)}.day-circle-6[aria-pressed=true]{background:var(--day-6)}
 .tl-minutes{color:var(--text-secondary);font-weight:400}
@@ -627,6 +627,8 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .text-link.filter-line-clear{min-height:32px;padding:0 2px;font-size:inherit;color:#2f6f4f}
 
 /* Schedule (D15): three one-tap buttons and the sentence that says what will happen */
+.week-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(50px * var(--text-factor,1)),1fr));gap:6px}   /* First to Last (S209) */
+.week-chips .month-chip{min-height:40px}
 /* 'Exactly every 2 weeks' on one line (S207); on a narrow screen or with large text the number and unit go below. */
 .sched-row{flex-wrap:wrap;gap:6px 4px}
 .sched-row .field-picker{flex:1 0 auto;width:auto;gap:2px;padding-left:8px;padding-right:6px;white-space:nowrap}

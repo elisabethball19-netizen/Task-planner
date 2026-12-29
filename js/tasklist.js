@@ -292,7 +292,7 @@ function openBatchEdit() {
       if (minutes) changes.minutes = Number(minutes);
       if (every) changes.every = Number(every);
       if (draft.unit) changes.unit = draft.unit;
-      if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; changes.until = undefined; changes.evenAway = undefined; changes.onWeekday = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
+      if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; changes.until = undefined; changes.evenAway = undefined; changes.monthWeeks = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
       if (changes.every || changes.unit) changes.rhythmSince = todayString();
       if (draft.who !== null) changes.who = draft.who || undefined;
       if (!Object.keys(changes).length && !draft.groupId && draft.noTrips === null && draft.noCompany === null) return true;
@@ -302,7 +302,7 @@ function openBatchEdit() {
         if (draft.groupId && !(copy.tags || []).includes(draft.groupId)) copy.tags = [...(copy.tags || []), draft.groupId];   // batch edit adds a tag (since tags, 2026-12-22)
         if (changes.minutes !== undefined && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
         if (copy.kind !== 'turn') { setTaskLinks(copy, []); delete copy.mustDo; }   // links are for Roughly tasks, as in Edit task
-        if (!['month', 'year'].includes(copy.unit)) delete copy.onWeekday;
+        if (!['month', 'year'].includes(copy.unit)) delete copy.monthWeeks;
         setKeepOff(copy, draft.noTrips, draft.noCompany);   // During trips / company (S193, js/setlists.js)
         // 'Every 2 weeks' for a task on one set day gives it dates; one on several days keeps its days every week.
         if (copy.kind === 'pinned' && (changes.every || changes.unit)) {

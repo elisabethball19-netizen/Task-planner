@@ -34,7 +34,14 @@ function weekStartOf(today, first = 0) { return addDays(today, -((weekdayOf(toda
 function dayIndex(today, first = 0) { return daysBetween(weekStartOf(today, first), today); }
 // Where a weekday falls in the week that starts on weekStart (pinned tasks).
 function offsetOfWeekday(weekStart, weekday) { return (weekday - weekdayOf(weekStart) + 7) % 7; }
-function rhythmDays(task) { return task.every * RHYTHM_DAYS[task.unit]; }
+function rhythmDays(task) { const days = task.every * RHYTHM_DAYS[task.unit], w = monthWeeksOf(task); return w ? Math.max(7, days / w.weeks.length) : days; }
+// The shortest time between two turns: the third and fourth Thursday are a week apart, though they come once a month (S209).
+function shortestGap(task) {
+  const w = monthWeeksOf(task); if (!w || w.weeks.length < 2) return rhythmDays(task);
+  const n = [...w.weeks].sort((a, b) => a - b), gaps = n.slice(1).map((x, i) => x - n[i]);
+  if (task.unit === 'month' && task.every === 1) gaps.push(n[0] + (n.at(-1) === 5 ? 5 : 4) - n.at(-1));   // on to the next month
+  return 7 * Math.min(...gaps);
+}
 
 // How due something is on a given day: 1 = its turn, 1.5 = half a rhythm past. Never done counts as its turn.
 function rankOn(task, lastDone, date) { return lastDone ? Math.max(0, daysBetween(lastDone, date)) / rhythmDays(task) : 1; }
@@ -200,10 +207,10 @@ function addTurns(d, task, today) {
 }
 
 /* Whether an Exact date task goes on one of its dates: not on a trip day (unless it's set to), and not when it was already
-   done early for that date (within half its rhythm before it). One done late, for the date before, still comes back on time. */
+   done early for that date (within half the time between two turns before it). One done late, for the date before, still comes back on time. */
 function exactDateOpen(data, task, partId, lastDone, date) {
   if (keptOff(data, task, date) || !inSeason(task, date) || turnDoneAhead(data, task, partId, date)) return false;
-  if (!lastDone || lastDone > date || daysBetween(lastDone, date) >= rhythmDays(task) / 2) return true;
+  if (!lastDone || lastDone > date || daysBetween(lastDone, date) >= shortestGap(task) / 2) return true;
   return data.doneLog.some(l => l.taskId === task.id && (l.partId || null) === (partId || null) && l.date === lastDone && l.late);
 }
 
@@ -1102,7 +1109,7 @@ function setOneTimeDate(d, task, date, today) {
 // What decides a Set days or Exact date task's days ('' for any other task): when it changes, its days this week are placed anew.
 function setDatesKey(t) {
   if (!isRepeating(t)) return '';
-  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, onWeekdayOf(t), t.until, offTrips(t), !!t.noCompany, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), offTrips(t), !!t.noCompany, t.months.join()].join('|') : '';
+  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, JSON.stringify(monthWeeksOf(t)), t.until, offTrips(t), !!t.noCompany, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), offTrips(t), !!t.noCompany, t.months.join()].join('|') : '';
 }
 /* A new or changed Set days or Exact date task shows in this week right away (inside a commitChange draft; Set days since
    2026-12-25); one waiting from an earlier date stays. A task strictly linked to it goes along to the new day. */

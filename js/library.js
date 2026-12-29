@@ -283,6 +283,43 @@ const scheduleWord = mode => SCHEDULE_CHOICES.find(([k]) => k === mode)[1];
 const settingLine = (label, button, attrs) => `<div class="field" data-weekly-only ${attrs}><div class="field-row setting-line"><span class="field-label">${label}</span>${button}</div></div>`;
 const dateButton = (field, value) => `<button type="button" class="field-input field-picker" data-field="${field}" data-value="${value}"><span class="field-picker-text"></span>${icon('week')}</button>`;
 const activeMonthsText = months => monthsText(months) || 'All year';
+/* The On line of an Exactly every task (S209, her yes 2026-12-28): the same date, or a weekday in the weeks of the month she
+   picks. From weeks it offers the months too, so the first Friday can be found there; picking one makes it every 1 month.
+   onPick(unit, monthWeeks or null). */
+function openMonthDayDialog({ unit, every, start, monthWeeks }, onPick) {
+  const day = Number(start.slice(8, 10)), wd = WEEKDAYS[weekdayOf(start)];
+  let kind = unit === 'week' ? 'week' : monthWeeks ? 'weeks' : 'date';
+  const weeks = { weekday: monthWeeks?.weekday ?? weekdayOf(start), weeks: [...(monthWeeks?.weeks || [weekOfMonth(start)])] };
+  const rows = [...(unit === 'week' ? [['week', every === 1 ? `Every ${wd}` : `Every ${every} weeks on ${wd}`]] : []),
+    ['date', unit === 'year' ? `${MONTHS[Number(start.slice(5, 7)) - 1]} ${day}` : `The ${ordinal(day)} of the month`], ['weeks', 'A weekday, like the first Friday']];
+  return openFormDialog({
+    title: 'Which day?', saveLabel: 'Use this day',
+    build: body => {
+      body.classList.add('task-editor');
+      const draw = () => {
+        const to = unit === 'week' ? 'month' : unit, n = unit === 'week' ? 1 : every;
+        body.innerHTML = `<div class="radio-picks stacked" role="group" aria-label="Which day?">${rows.map(([k, t]) => `<button type="button" class="radio-pick" data-day-kind="${k}" aria-pressed="${kind === k}">${t}</button>`).join('')}</div>
+          ${kind === 'weeks' ? `<div class="field"><span class="field-label">Weekday</span>${dayCircles('week-day', [weeks.weekday])}</div>
+          <div class="field"><span class="field-label">Weeks of the month</span><div class="week-chips">${Object.entries(WEEK_WORDS).map(([k, t]) => `<button type="button" class="month-chip" data-month-week="${k}" aria-pressed="${weeks.weeks.includes(Number(k))}">${capitalize(t)}</button>`).join('')}</div>
+          <p class="sched-summary" role="status">${weeks.weeks.length ? `${rhythmText({ every: n, unit: to })} ${monthDayText(start, to, weeks)}` : 'Pick at least one week.'}</p></div>` : ''}`;
+      };
+      body.addEventListener('click', event => {
+        const b = event.target.closest('[data-day-kind],[data-week-day],[data-month-week]'); if (!b) return;
+        const { dayKind, weekDay, monthWeek } = b.dataset;
+        if (dayKind) kind = dayKind;
+        else if (weekDay !== undefined) weeks.weekday = Number(weekDay);
+        else { const n = Number(monthWeek); weeks.weeks = weeks.weeks.includes(n) ? weeks.weeks.filter(x => x !== n) : [...weeks.weeks, n].sort((a, c) => a - c); }
+        draw();
+        body.querySelector(dayKind ? `[data-day-kind="${dayKind}"]` : weekDay !== undefined ? `[data-week-day="${weekDay}"]` : `[data-month-week="${monthWeek}"]`).focus({ preventScroll: true });
+      });
+      draw();
+    },
+    onSave: () => {
+      if (kind === 'weeks' && !weeks.weeks.length) throw Error('Pick at least one week.');
+      onPick(kind === 'week' || unit !== 'week' ? unit : 'month', kind === 'weeks' ? weeks : null);
+    }
+  });
+}
 /* Active months: the twelve months as chips; the check keeps them. */
 function openMonthsDialog(picked, onPick) {
   const dialog = openFormDialog({
@@ -416,17 +453,12 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
       const mode = () => body.querySelector('[data-field=sched]').dataset.value;
       const setPicker = (field, value, text, label) => { const b = body.querySelector(`[data-field=${field}]`); b.dataset.value = value; b.querySelector('.field-picker-text').textContent = text; b.setAttribute('aria-label', `${label}: ${text}`); };
-      let onWeekday = draft.onWeekday;   // kept as picked while the date changes; each date shows the choices it has
-      // In months or years: the same date or the same weekday, named from the picked date ('The 1st', 'First Friday').
-      const monthDayChoices = () => {
-        const unit = body.querySelector('[data-field=unit]').dataset.value, start = body.querySelector('[data-field=start]').dataset.value;
-        return [{ value: '', label: unit === 'year' ? `${MONTHS[Number(start.slice(5, 7)) - 1]} ${Number(start.slice(8, 10))}` : `The ${ordinal(Number(start.slice(8, 10)))}` }, ...weekdayChoices(start).map(k => ({ value: k, label: capitalize(onWeekdayText(start, k)) }))];
-      };
+      let monthWeeks = draft.monthWeeks || null;   // kept as picked while the date or the unit changes
+      // The On line: 'Saturday' for weeks, 'The 1st' or 'Third and fourth Thursday' for months and years.
       const showMonthDays = () => {
-        const unit = body.querySelector('[data-field=unit]').dataset.value, start = body.querySelector('[data-field=start]').dataset.value;
-        const shown = mode() === 'interval' && ['month', 'year'].includes(unit); body.querySelector('[data-month-day-field]').hidden = !shown; if (!shown) return;
-        const on = onWeekdayOf({ onWeekday, unit, startDate: start }) || '';
-        setPicker('month-day', on, monthDayChoices().find(c => c.value === on).label, 'Which day');
+        const unit = body.querySelector('[data-field=unit]').dataset.value, start = body.querySelector('[data-field=start]').dataset.value, day = Number(start.slice(8, 10));
+        const shown = mode() === 'interval' && unit !== 'day'; body.querySelector('[data-month-day-field]').hidden = !shown; if (!shown) return;
+        setPicker('month-day', unit === 'week' ? 'week' : monthWeeks ? 'weeks' : 'date', unit === 'week' ? WEEKDAYS[weekdayOf(start)] : monthWeeks ? capitalize(weeksText(monthWeeks)) : unit === 'year' ? `${MONTHS[Number(start.slice(5, 7)) - 1]} ${day}` : `The ${ordinal(day)}`, 'Which day');
       };
       // The sentence under the drop-down: 'About every 6 months, any day', 'Every Tue and Thu', 'Every 6 months, starting Jan 1'.
       const summary = () => {
@@ -435,7 +467,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (mode() === 'days') { const d = circles('set-day'); return !d.length ? 'Pick at least one day.' : d.length === 7 ? 'Every day' : `Every ${list(d)}`; }
         if (mode() === 'interval') { // her wording 2026-12-19; which day of the month since 2026-12-27
           const start = body.querySelector('[data-field=start]').dataset.value;
-          return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, onWeekdayOf({ onWeekday, unit, startDate: start })) : ''}, starting ${friendlyDate(start)}`;
+          return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, monthWeeks) : ''}, starting ${friendlyDate(firstTurn({ unit, startDate: start, monthWeeks }))}`;
         }
         const d = circles('turn-day');
         return `About ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${body.querySelector('[data-field=must-do]').checked ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due.'}`;
@@ -498,7 +530,15 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (event.target.closest('[data-due-clear]')) { dueBox.dataset.value = ''; refresh(); return; }
         if (event.target.closest('[data-field=due]')) { openDatePicker(dueBox.dataset.value >= todayString() ? dueBox.dataset.value : todayString(), picked => { dueBox.dataset.value = picked; refresh(); }, todayString()); return; }
         const picker = event.target.closest('.field-picker');
-        if (picker?.dataset.field === 'month-day') { openChoiceDialog({ title: 'Which day?', choices: monthDayChoices(), value: picker.dataset.value, onPick: v => { onWeekday = v || undefined; refresh(); } }); return; }
+        if (picker?.dataset.field === 'month-day') {
+          const every = body.querySelector('[data-field=every]'), unit = body.querySelector('[data-field=unit]').dataset.value;
+          openMonthDayDialog({ unit, every: Number(every.value) || 1, start, monthWeeks: unit === 'week' ? null : monthWeeks }, (to, weeks) => {
+            if (to !== unit) { every.value = 1; setPicker('unit', to, to + 's', 'How often'); }
+            if (to !== 'week') monthWeeks = weeks;
+            refresh();
+          });
+          return;
+        }
         if (picker?.dataset.field === 'who') { pickDoer(picker, refresh); return; }
         if (picker) {
           const spec = pickers[picker.dataset.field], choices = spec.choices();
@@ -535,7 +575,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (keepOffOn('noCompany')) draft.noCompany = true; else delete draft.noCompany;
         if (!weeklyGroup || m0 !== 'turn') setTaskLinks(draft, []);   // only Roughly tasks follow others; the links are saved by saveLinkRows
         if (weeklyGroup) {
-          delete draft.days; delete draft.startDate; delete draft.until; delete draft.evenAway; delete draft.onWeekday; draft.pinnedDay = null;
+          delete draft.days; delete draft.startDate; delete draft.until; delete draft.evenAway; delete draft.monthWeeks; draft.pinnedDay = null;
           if (m0 === 'turn') {
             const w = circles('turn-day'); if (!w.length) throw Error('Pick at least one day.');
             draft.kind = 'turn'; if (w.length < 7) draft.days = w;
@@ -546,7 +586,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             else { draft.kind = 'pinned'; draft.days = w; draft.pinnedDay = w[0]; draft.every = 1; draft.unit = 'week'; }
           } else { draft.kind = 'interval'; draft.startDate = body.querySelector('[data-field=start]').dataset.value;
             const until = body.querySelector('[data-field=until]').dataset.value; if (until) draft.until = until;
-            const on = onWeekdayOf({ ...draft, onWeekday }); if (on) draft.onWeekday = on; }
+            if (monthWeeks && ['month', 'year'].includes(draft.unit)) draft.monthWeeks = monthWeeks; }
         }
         draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));
         if (draft.parts.length && draft.parts.every(p => p.minutes !== null)) draft.minutes = taskMinutes(draft);

@@ -65,6 +65,7 @@ function normalizeData(data) {
   // D14 (2026-12-19): set-day tasks now come every week on their days. An older set-day task with a longer rhythm
   // (every 2 weeks on Monday) becomes Schedule intervals from its next turn on that weekday (same result each load).
   out.tasks = out.tasks.map(t => t ? pinnedToDates(t) : t);
+  out.tasks = out.tasks.map(weekdayToWeeks);   // S209, js/tasks.js
   // O9 v47: links became { taskId, roughly, days, before } (v46 had mode 'needs' / 'with' and next).
   out.tasks = out.tasks.map(t => !t?.link?.mode ? t : { ...t, link: { taskId: t.link.taskId, roughly: t.link.mode === 'with', days: t.link.next ? 1 : 0, before: false } });
   out.tasks = out.tasks.map(t => { if (!t || t.apart === undefined || Array.isArray(t.apart)) return t; const { apart, ...rest } = t; return rest; });   // S165: only a list is read

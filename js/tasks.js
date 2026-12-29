@@ -16,8 +16,9 @@
      noTrips, noCompany ('Don’t schedule during trips / company', S137; missing = off, but noTrips missing = on for a
        Roughly task without Must get done, and false = she turned it off, S146: read it through offTrips in js/plan.js),
      mustDo ('turn' only, S135: true = always gets a spot when it's due, even in a full week, and a missed one moves to today until done),
-     onWeekday ('interval' in months or years, her ask 2026-12-27: 'nth' = on startDate's weekday of the month, like the
-       first Friday; 'last' = on the last one; missing = on the same date),
+     monthWeeks ('interval' in months or years, S209, her yes 2026-12-28; missing = on startDate's date): { weekday (0 = Monday),
+       weeks: some of 1-4 and 5 = the last }, like the third and fourth Thursday. startDate needs not be such a day: the first
+       one on or after it counts. (Before v296: onWeekday 'nth' / 'last', read from startDate; weekdayToWeeks changes it once.)
      dueDate (one-time tasks: 'YYYY-MM-DD' to plan it on, or null = no date), paused (true = in Paused),
      link (O9, her design 2026-12-19; missing = none): { taskId, partId (S167, missing = the whole task), roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
@@ -148,7 +149,11 @@ function validateTask(task, groups) {
   if (task.kind === 'pinned' && !(pinnedDays(task).length && pinnedDays(task).every(d => Number.isInteger(d) && d >= 0 && d <= 6))) throw Error('Pick the days for this task.');
   if (task.kind === 'interval' && !isDateString(task.startDate)) throw Error('Pick the first date.');
   if (task.kind === 'interval' && task.until && (!isDateString(task.until) || task.until < task.startDate)) throw Error('Pick an end date on or after the first date.');
-  if (task.onWeekday !== undefined && !['nth', 'last'].includes(task.onWeekday)) throw Error('Pick which day of the month.');
+  if (task.monthWeeks !== undefined) {
+    const w = task.monthWeeks;
+    if (!w || !Number.isInteger(w.weekday) || w.weekday < 0 || w.weekday > 6 || !Array.isArray(w.weeks) || !w.weeks.length || w.weeks.some(n => !WEEK_WORDS[n])) throw Error('Pick at least one week of the month.');
+    if (task.kind === 'interval' && task.until && task.until < firstTurn(task)) throw Error('Pick an end date on or after the first date.');
+  }
   if (!Array.isArray(task.months) || task.months.some(m => !Number.isInteger(m) || m < 1 || m > 12)) throw Error('The active months are not valid.');
   if (!Array.isArray(task.parts)) throw Error('The steps are not valid.');
   const check = (minutes, what) => { if (!Number.isInteger(minutes) || minutes < 0 || minutes > 600) throw Error(`${what} must be from 0 to 600 minutes.`); };
@@ -174,42 +179,55 @@ function taskDays(task) { return Array.isArray(task.days) && task.days.length &&
 // The days a Schedule days task goes on (older set-day tasks have only pinnedDay).
 function pinnedDays(task) { return Array.isArray(task.days) && task.days.length ? [...task.days].sort() : Number.isInteger(task.pinnedDay) ? [task.pinnedDay] : []; }
 function allowedOn(task, weekday) { return task.kind === 'interval' || (task.kind === 'pinned' ? pinnedDays(task) : taskDays(task)).includes(weekday); }
-/* Which day of the month an Exact date task in months or years falls on (her ask 2026-12-27): the same date, or the same
-   weekday. The choices come from its first date: the 1st or the first Friday; a date in the month's last week also gives the
-   last Friday, and a fifth one only that, because most months have no fifth. */
-const NTH_WORDS = ['first', 'second', 'third', 'fourth'];
+/* Which day of the month an Exactly every task in months or years falls on: the same date as its first one, or a weekday in
+   the weeks she picked (S209), like the first Friday or the third and fourth Thursday. */
+const WEEK_WORDS = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'last' };
 function ordinal(n) { return n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); }
-function weekdayChoices(date) {
-  const day = Number(date.slice(8, 10)), out = [];
-  if (day <= 28) out.push('nth');
-  if (addDays(date, 7).slice(0, 7) !== date.slice(0, 7)) out.push('last');
-  return out;
+// The task's weeks where they count (null = the same date).
+function monthWeeksOf(task) { return task.monthWeeks && ['month', 'year'].includes(task.unit) && isDateString(task.startDate) ? task.monthWeeks : null; }
+// The week of its month a date is in, as a choice: the 1st-28th by number, later ones the last.
+function weekOfMonth(date) { const day = Number(date.slice(8, 10)); return day > 28 ? 5 : Math.ceil(day / 7); }
+function weeksText({ weekday, weeks }) { return `${[...weeks].sort((a, b) => a - b).map(n => WEEK_WORDS[n]).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${WEEKDAYS[weekday]}`; }
+// Its dates in the month of `date`; the fourth and the last can be the same day.
+function weeksInMonth(date, { weekday, weeks }) {
+  const m = `${date.slice(0, 7)}-01`, first = addDays(m, (weekday - weekdayOf(m) + 7) % 7), fifth = addDays(first, 28), last = fifth.slice(0, 7) === m.slice(0, 7) ? fifth : addDays(first, 21);
+  return [...new Set(weeks.map(n => n === 5 ? last : addDays(first, 7 * (n - 1))))].sort();
 }
-// The task's choice as it works for its first date (null = the same date).
-function onWeekdayOf(task) {
-  if (!task.onWeekday || !['month', 'year'].includes(task.unit) || !isDateString(task.startDate)) return null;
-  const can = weekdayChoices(task.startDate); return can.includes(task.onWeekday) ? task.onWeekday : can[0];
+// The first month (as its 1st) that has one of its dates on or after startDate; every N months or years counts from there.
+function firstWeeksMonth(task, w) {
+  const m = `${task.startDate.slice(0, 7)}-01`;
+  return weeksInMonth(m, w).some(d => d >= task.startDate) ? m : addMonthsClamped(m, task.unit === 'year' ? 12 : 1);
 }
-function onWeekdayText(date, on) { return `${on === 'last' ? 'last' : NTH_WORDS[Math.ceil(Number(date.slice(8, 10)) / 7) - 1]} ${WEEKDAYS[weekdayOf(date)]}`; }
+function firstTurn(task) { const w = monthWeeksOf(task); return w ? weeksInMonth(firstWeeksMonth(task, w), w).find(d => d >= task.startDate) : task.startDate; }
+// Older data (before v296): 'nth' / 'last' read from startDate become weeks (js/state.js, normalizeData).
+function weekdayToWeeks(task) {
+  if (!task || task.onWeekday === undefined) return task;
+  const { onWeekday, ...rest } = task, start = task.startDate;
+  if (rest.monthWeeks || task.kind !== 'interval' || !['month', 'year'].includes(task.unit) || !isDateString(start) || !['nth', 'last'].includes(onWeekday)) return rest;
+  const last = addDays(start, 7).slice(0, 7) !== start.slice(0, 7);
+  return { ...rest, monthWeeks: { weekday: weekdayOf(start), weeks: [onWeekday === 'last' && last ? 5 : weekOfMonth(start)] } };
+}
 // 'on the first Friday', 'on the 1st', 'on the fourth Thursday of November', 'on Nov 26'.
-function monthDayText(date, unit, on) {
+function monthDayText(date, unit, w) {
   const day = Number(date.slice(8, 10)), month = Number(date.slice(5, 7)) - 1;
-  if (on) return `on the ${onWeekdayText(date, on)}${unit === 'year' ? ` of ${new Date(2026, month, 1).toLocaleDateString('en-US', { month: 'long' })}` : ''}`;
+  if (w) return `on the ${weeksText(w)}${unit === 'year' ? ` of ${new Date(2026, month, 1).toLocaleDateString('en-US', { month: 'long' })}` : ''}`;
   if (unit === 'year') return `on ${MONTHS[month]} ${day}${month === 1 && day === 29 ? ' (Feb 28 in other years)' : ''}`;
   return `on the ${ordinal(day)}${day > 28 ? ' (the last day in shorter months)' : ''}`;
-}
-// The same weekday of the month k months after `first`.
-function weekdayInMonth(first, k, on) {
-  const m = addMonthsClamped(`${first.slice(0, 7)}-01`, k), gap = (weekdayOf(first) - weekdayOf(m) + 7) % 7;
-  if (on !== 'last') return addDays(m, gap + 7 * (Math.ceil(Number(first.slice(8, 10)) / 7) - 1));
-  const fifth = addDays(m, gap + 28); return fifth.slice(0, 7) === m.slice(0, 7) ? fifth : addDays(m, gap + 21);
 }
 // Dates an interval task falls on from `from` to `to` (exact: every N days, weeks, months or years from its start).
 function intervalDates(task, from, to) {
   const out = [], start = task.startDate; if (!isDateString(start)) return out;
   const n = Math.max(1, task.every || 1);
-  const on = onWeekdayOf(task);
-  const at = k => on ? weekdayInMonth(start, n * k * (task.unit === 'year' ? 12 : 1), on) : task.unit === 'day' ? addDays(start, n * k) : task.unit === 'week' ? addDays(start, 7 * n * k)
+  const w = monthWeeksOf(task);
+  if (w) {
+    const m0 = firstWeeksMonth(task, w), step = n * (task.unit === 'year' ? 12 : 1), months = d => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+    for (let k = Math.max(0, Math.floor((months(from) - months(m0)) / step)); k < 48000; k++) {
+      const m = addMonthsClamped(m0, step * k); if (m > to || (task.until && m > task.until)) break;
+      out.push(...weeksInMonth(m, w).filter(d => d >= start && d >= from && d <= to && !(task.until && d > task.until)));
+    }
+    return out;
+  }
+  const at = k => task.unit === 'day' ? addDays(start, n * k) : task.unit === 'week' ? addDays(start, 7 * n * k)
     : task.unit === 'month' ? addMonthsClamped(start, n * k) : dateInYear(start, Number(start.slice(0, 4)) + n * k);
   // Jump close to `from` first, then walk.
   const approx = from > start ? Math.max(0, Math.floor(daysBetween(start, from) / (rhythmDays(task) || 1)) - 1) : 0;
@@ -227,7 +245,7 @@ function daysText(task) {
 function scheduleText(task) {
   if (task.kind === 'always') return daysText(task) || 'Every day';
   if (task.kind === 'pinned') { const d = pinnedDays(task); return d.length === 1 ? `${WEEKDAYS[d[0]]}s` : daysText({ days: d }); }
-  if (task.kind === 'interval') return `${rhythmText(task)}${onWeekdayOf(task) ? ' ' + monthDayText(task.startDate, task.unit, onWeekdayOf(task)) : ''} from ${friendlyDate(task.startDate)}${task.until ? ` until ${friendlyDate(task.until)}` : ''}`;
+  if (task.kind === 'interval') return `${rhythmText(task)}${monthWeeksOf(task) ? ' ' + monthDayText(task.startDate, task.unit, monthWeeksOf(task)) : ''} from ${friendlyDate(firstTurn(task))}${task.until ? ` until ${friendlyDate(task.until)}` : ''}`;
   // Flexible tasks read 'About every 2 weeks' (her pick 2026-12-28, S207; Roughly since D15): the app picks a light day near when it's due.
   return `About ${rhythmText(task).replace(/^E/, 'e')}`;
 }
