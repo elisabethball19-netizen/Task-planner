@@ -889,6 +889,11 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
 .group-pick-add.pick-toggle{right:25px;width:calc(68px * var(--text-factor,1));margin:0}
 .form-dialog-panel:has(.pick-toggle)>.form-dialog-title{padding-right:calc(84px * var(--text-factor,1))}
 .form-dialog-panel:has(.group-pick-add)>.form-dialog-body{flex:1 1 auto}
+/* The tips' (i) sits left of the + or Select, never on it (S206, her picture 2026-12-28 6:46 PM) */
+.form-dialog-panel:has(>.group-pick-add:not([hidden]))>.tip-restore{right:54px}
+.form-dialog-panel:has(>.pick-toggle:not([hidden]))>.tip-restore{right:calc(27px + 68px * var(--text-factor,1))}
+.form-dialog-panel.tip-has-restore:has(>.group-pick-add:not([hidden]))>.form-dialog-title{padding-right:76px}
+.form-dialog-panel.tip-has-restore:has(>.pick-toggle:not([hidden]))>.form-dialog-title{padding-right:calc(50px + 68px * var(--text-factor,1))}
 .group-pick-kind{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:6px 2px;margin:0;border:0;border-bottom:1px solid #e5e8eb;background:transparent;font:inherit;font-size:calc(13px * var(--text-factor,1));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:inherit;text-align:left;cursor:pointer}
 .group-pick-kind svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .group-pick-kind[aria-expanded=true] svg{transform:rotate(180deg)}
