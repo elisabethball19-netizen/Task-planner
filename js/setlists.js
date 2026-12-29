@@ -103,7 +103,7 @@ function openKeepOffList() {
   return switchList({
     title: 'Company and trips', none: 'No repeating tasks yet.',
     top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-off-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
-    tip: () => tab === 'noCompany' ? ['set-company', 'Turn on the tasks that can be planned while you have company. One-time tasks don’t have this setting.'] : ['set-trips', 'Turn on the tasks that can be planned while you’re on a trip. One-time tasks don’t have this setting.'],
+    tip: () => tab === 'noCompany' ? ['set-company-2', 'Turn on the tasks that can be planned while you have company. The rest go on another day: “About every” tasks when there’s time, and ones with set days or dates on their next turn.'] : ['set-trips-2', 'Turn on the tasks that can be planned while you’re on a trip. The rest go on another day: “About every” tasks when there’s time, and ones with set days or dates on their next turn.'],
     what: () => tab === 'noCompany' ? 'Plan with company' : 'Plan on trips',
     sections: () => settingSections(appData, isRepeating),
     isOn: t => !off(tab, t), set: (t, on) => { if (saved[tab](t) === !on) draft[tab].delete(t.id); else draft[tab].set(t.id, !on); },
@@ -115,12 +115,13 @@ function openKeepOffList() {
   });
 }
 
-/* Must get done (S197): only Roughly tasks can have it, as in Edit task. */
+/* Must get done (S197): only Roughly tasks can have it, as in Edit task. The note says what happens to the rest (S212): a task never done
+   yet doesn't climb the list (rankOn), so in weeks that stay full it can wait on and on. New tip ids: the changed notes show again. */
 function openMustDoList() {
   const draft = new Map(), isOn = t => draft.has(t.id) ? draft.get(t.id) : mustDo(t);
   return switchList({
     title: 'Must get done', none: 'No “About every” tasks yet.', what: () => 'Must get done',
-    tip: () => ['set-must', 'Turn on the tasks that always need a spot, even in a full week. Only “About every” tasks are here: ones with set days or dates always get their spot.'],
+    tip: () => ['set-must-2', 'Turn on the tasks that always need a spot, even in a full week. The rest are planned when there’s time, so they can keep waiting if your weeks stay full. Tasks with set days or dates always get their spot.'],
     sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
     isOn, set: (t, on) => { if (mustDo(t) === on) draft.delete(t.id); else draft.set(t.id, on); },
     onSave: () => commitTaskSettings('Must get done', appData.tasks.filter(t => draft.has(t.id)).map(t => { const copy = clone(t); if (draft.get(t.id)) copy.mustDo = true; else delete copy.mustDo; return copy; }))
