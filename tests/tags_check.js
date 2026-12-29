@@ -56,11 +56,11 @@ function oldData() {
     ok(rb === 'gk:true gf:true gk:true go:false :false', `${T}: an older backup reads the same way (${rb})`);
     // This Week: day cards show minutes only, no room
     await p.click('#bottomNav [data-view=week]'); await p.waitForTimeout(100);
-    const lines = await p.locator('.plan-task-group').allTextContents();
-    ok(lines.length >= 3 && lines.every(l => /^\d+ min$/.test(l)), `${T}: This Week's small line shows just the minutes (${lines.slice(0, 3)})`);
+    const lines = await p.locator('.day-card .plan-task-minutes').allTextContents();
+    ok(lines.length >= 3 && lines.every(l => /^\d+ min$/.test(l)) && await p.locator('.plan-task-group').count() === 0, `${T}: This Week: the line under the name is just the minutes (${lines.slice(0, 3)})`);
     await p.screenshot({ path: `${shots}/${T}-tags-week-360.png` });
     await p.evaluate(() => { appData.settings.showMinutes = false; renderView(); });
-    ok(await p.locator('.plan-task-group').count() === 0, `${T}: with minutes off there is no empty line over the name`);
+    ok((await p.locator('.day-card .plan-task-minutes').allTextContents()).every(l => /^(Not done yet|Last done \w+ \d+)$/.test(l)), `${T}: with minutes off the line has no stray dot`);
     await p.evaluate(() => { delete appData.settings.showMinutes; renderView(); });
     // Tasks page: no tag on an opened row
     await p.click('#bottomNav [data-view=tasks]'); await p.waitForTimeout(100);

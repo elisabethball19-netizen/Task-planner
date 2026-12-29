@@ -147,7 +147,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.evaluate(l => commitChange('x', d => { d.tasks.find(t => t.name === 'Vacuum the main floor').name = l; d.week = makeWeekPlan(d, '2026-12-16'); d.week.entries.find(e => entryName(d, e) === l).day = 2; }), LONG);
     await p.click('[data-view=today]');
     ok(await p.locator('.days-planned .who-note').first().textContent() === 'Bartholomew-Alexander', `${T}: Today shows the name after the task`); await p.screenshot({ path: `${shots}/${T}-who-today-360.png` });
-    await p.click('[data-view=week]'); ok((await p.locator('.plan-task-group', { hasText: 'Bartholomew' }).count()) === 1, `${T}: This Week shows it by the minutes`); await p.screenshot({ path: `${shots}/${T}-who-week-360.png` });
+    await p.click('[data-view=week]'); ok((await p.locator('.plan-task-minutes', { hasText: 'Bartholomew' }).count()) === 1, `${T}: This Week shows it by the minutes`); await p.screenshot({ path: `${shots}/${T}-who-week-360.png` });
     await p.click('[data-view=tasks]'); await p.click('[data-tab=all]'); await p.click('[data-action=tl-filter]');
     await box('[data-filter=who]', { hasText: 'x' }).last().click(); await box('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
     ok(await p.locator('.tl-row').count() === 1 && (await p.locator('.tl-count').textContent()).includes('Bartholomew') && (await p.locator('.tl-meta').textContent()).startsWith('Bartholomew'), `${T}: All tasks filters by person`);
