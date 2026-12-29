@@ -1,4 +1,4 @@
-/* Logic checks for S195: two or more steps of one task on the same day are one line, closed at first (This Week, Next week, Today,
+/* Logic checks for S199: two or more steps of one task on the same day are one line, closed at first (This Week, Next week, Today,
    Coming up, Smorgas Today): ticking and moving one step or all, Completed, Undo. `groupSteps`, `stepsLine`, `todaySteps`,
    `stepsAct` in js/week.js. Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/stepgroup_check.js */
 const { chromium } = require('playwright');

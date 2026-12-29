@@ -31,7 +31,7 @@ function doneBox(key, done, name) {
   return `<input type="checkbox" class="done-check" data-check="${escapeHtml(key)}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(name)}">`;
 }
 
-/* ---------- a day's steps under their task (S195, her ask 2026-12-28) ----------
+/* ---------- a day's steps under their task (S199, her ask 2026-12-28) ----------
    Two or more steps of one task on the same day are one line with the task's name, closed at first; a tap opens the steps, each
    with its own menu as before. What is done sits with the done ones, so the line counts what is left; a single step stays
    'Task: Step'. rows: week entries or Today's items (both have taskId and partId); a group comes back as { taskId, steps }. */
@@ -238,7 +238,7 @@ function todayRow(item, day) {
   if (isOpen) html += `${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}${item.partId ? '' : stepsBox(findTask(item.taskId))}${item.noteOnly || !item.taskId ? '' : linksBox(findTask(item.taskId), item.partId)}</div>`;
   return html;
 }
-// A task's steps for the day as one row on Today (S195). The box ticks them all; the name and the arrow open the steps.
+// A task's steps for the day as one row on Today (S199). The box ticks them all; the name and the arrow open the steps.
 function todaySteps(group, day) {
   const { steps } = group, task = findTask(group.taskId), left = steps.filter(x => !x.done), done = !left.length, key = foldKey(group, day), isOpen = openSteps.has(key), safe = escapeHtml(task.name), who = helperName(appData, task);
   const minutes = displaySetting('showMinutes') ? minutesText((done ? steps : left).reduce((n, x) => n + (x.minutes || 0), 0)) : '', line = `g:${steps.map(x => x.key).join(' ')}`;
@@ -384,7 +384,7 @@ function markUndone(d, logId) {
   d.doneLog = d.doneLog.filter(l => l.id !== logId);
 }
 
-/* All the steps of a grouped line at once (S195), one Undo step. keys: its lines ('e:' on this week, 'p:' next week's
+/* All the steps of a grouped line at once (S199), one Undo step. keys: its lines ('e:' on this week, 'p:' next week's
    preview, 'l:' a done mark with no line). */
 function stepsAct(action, keys) {
   const today = todayString(), ids = keys.map(k => k.slice(2)), ahead = keys[0][0] === 'p', task = findTask(lineTaskId(keys[0])); if (!task) return;
