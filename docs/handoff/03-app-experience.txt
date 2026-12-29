@@ -50,7 +50,7 @@ BOTH APPS
 - A window with one list to pick from works with one tap, no check (S149). A choice that stays picked is radio circles, with a few exceptions (S186, rule 90 in 06).
 - Holding an item opens its edit window; Settings > Display has the Hold time (S88, S95).
 - Picking several: round green circles, Select to start, a green Done to stop. Square boxes mean done (S115, S120).
-- Messages show at the top with Undo and go away with a swipe (S78); checking one item on Pack shows none (S121).
+- Few messages (S211): one shows only for a delete, for something she can't see or didn't choose (where a resumed task went, what else moved, items brought over by itself), or for a problem. Everything else is quiet and the Undo arrow at the top takes it back; the next change takes an older message away. They show at the top and go away with a swipe (S78). The Today app has no Undo arrow, so its added task and 'on To buy' messages stay.
 
 SMORGAS TODAY (today/, O18)
 - A third installable app: today's meal and sides from Smorgas Board (a tap opens the recipe there) and the same to-do list as Today, with ticks. Its + adds a one-time task for today (S45).

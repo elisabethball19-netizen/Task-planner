@@ -94,7 +94,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.screenshot({ path: `${shots}/${tag}-s98-ask.png` });
     await p.goBack(); await wait(); ok(await say() === 'Update Road trip? 2 items added' && await type() === 'acew', `${tag}: Back changes nothing`);
     await open(); await f('.switch-option', ).filter({ hasText: 'Hammock' }).locator('input').uncheck(); const u2 = await steps(); await save();
-    ok(await type() === 'acewx' && await steps() === u2 + 1 && await say() === '' && (await p.locator('.undo-toast').innerText()).includes('Road trip updated'), `${tag}: saved: Kayak joins, Hammock stays for this trip, Stove stays on Road trip, one Undo step`);
+    ok(await type() === 'acewx' && await steps() === u2 + 1 && await say() === '' && await p.locator('.undo-toast').count() === 0, `${tag}: saved: Kayak joins, Hammock stays for this trip, Stove stays on Road trip, one Undo step`);
     ok(!(await list()).items.some(x => x.itemId === 'c') && await p.evaluate(() => JSON.stringify(appData.events.slice(1))) === JSON.stringify(JSON.parse(rest)[1]), `${tag}: this trip and other trips keep their lists`);
     await undo(); ok(await type() === 'acew' && await say() === 'Update Road trip? 2 items added', `${tag}: Undo takes the update back and asks again`);
     await open(); await f('[data-ask-skip]').click(); await wait(250); ok(await say() === '' && await type() === 'acew' && await p.locator('.form-dialog').count() === 0, `${tag}: Skip these changes puts it away`);

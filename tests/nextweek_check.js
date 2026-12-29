@@ -174,12 +174,12 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const raw = await saved(), act = async a => { await card(2).locator(`[data-action=${a}]`).click(); await p.waitForTimeout(60); }, on = () => card(2).textContent(), said = () => p.evaluate(() => [...document.querySelectorAll('[class*=toast]')].map(x => x.textContent).join('|'));
     const openIt = async () => { if (!await card(2).locator('.plan-task.open').count()) await card(2).locator('.plan-task-name', { hasText: 'recycling' }).click(); };
     await openIt(); await act('done');
-    ok(!(await on()).includes('recycling') && /curb: done/.test(await said()) && await title() === 'Next Week’s Tasks' && await p.evaluate(() => findTask('bins').lastDone === '2026-12-16' && appData.doneLog.some(l => l.taskId === 'bins' && l.forDate === '2026-12-23')), `${T}: Done takes it off Wednesday the 23rd, done today, and says so`);
+    ok(!(await on()).includes('recycling') && !(await said()) && await title() === 'Next Week’s Tasks' && await p.evaluate(() => findTask('bins').lastDone === '2026-12-16' && appData.doneLog.some(l => l.taskId === 'bins' && l.forDate === '2026-12-23')), `${T}: Done takes it off Wednesday the 23rd, done today, no message (S211)`);
     await p.screenshot({ path: `${shots}/${T}-s185-done.png` });
-    await p.locator('[class*=toast] button', { hasText: 'Undo' }).click(); await p.waitForTimeout(80);
-    ok((await on()).includes('recycling') && await p.evaluate(() => findTask('bins').lastDone) === null, `${T}: Undo in the message puts it back`);
+    await p.click('#undo'); await p.waitForTimeout(80);
+    ok((await on()).includes('recycling') && await p.evaluate(() => findTask('bins').lastDone) === null, `${T}: Undo puts it back`);
     await openIt(); await act('skip');
-    ok(!(await on()).includes('recycling') && /curb: not next week/.test(await said()) && await p.evaluate(raw => findTask('bins').lastDone === null && JSON.stringify(appData.week.entries.filter(e => !e.drop)) === JSON.stringify(JSON.parse(raw).week.entries), raw), `${T}: Not next week takes it off next week; this week stays as it was`);
+    ok(!(await on()).includes('recycling') && !(await said()) && await p.evaluate(raw => findTask('bins').lastDone === null && JSON.stringify(appData.week.entries.filter(e => !e.drop)) === JSON.stringify(JSON.parse(raw).week.entries), raw), `${T}: Not next week takes it off next week; this week stays as it was`);
     await p.reload(); await p.click('#bottomNav [data-view=week]'); await pick('Next week'); ok(!(await on()).includes('recycling'), `${T}: still left out after opening the app again`);
     await p.evaluate(raw => { appStorage.write(DATA_KEY, JSON.parse(raw)); loadData(); undoStack = []; renderView(); }, raw);
     await openIt(); await act('timer');

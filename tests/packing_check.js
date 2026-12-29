@@ -373,7 +373,7 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     ok(await top().locator('[data-pack-section]').isVisible() && (await top().locator('.field-hint', { hasText: 'For Family reunion' }).count()) === 1 && await top().locator('[data-trip]').count() === 0, `${T}: a new item asks for its section; one trip is named, not a lone button`);
     await p.screenshot({ path: `${shots}/${T}-o6-quick-add-360.png` });
     await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(100);
-    ok(await p.evaluate(() => appData.packItems.some(i => i.name === 'Bug spray') && Object.values(appData.events[0].packing)[0].items.some(x => x.name === 'Bug spray')) && (await p.textContent('.undo-toast')).includes('Bug spray'), `${T}: Quick add puts it on the trip and the master list`);
+    ok(await p.evaluate(() => appData.packItems.some(i => i.name === 'Bug spray') && Object.values(appData.events[0].packing)[0].items.some(x => x.name === 'Bug spray')) && await p.locator('.undo-toast').count() === 0, `${T}: Quick add puts it on the trip and the master list`);
     // Backup keeps it all
     const back = await p.evaluate(() => { const b = JSON.parse(JSON.stringify(appData)); const d = normalizeData(b); validateData(d); return d.packItems.length + ':' + d.tripTypes.length + ':' + d.packSections.length; });
     ok(back === '6:1:6', `${T}: the saved data (and so a backup) holds items, kinds and sections (${back})`);

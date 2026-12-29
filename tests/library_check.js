@@ -53,7 +53,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.textContent('h2') === 'Tasks' && await p.locator('#bottomNav [data-view=tasks][aria-current=page]').count() === 1, `${T}: Start empty on Today goes to Task Groups`);
     await p.click('#undo'); await p.click('#bottomNav [data-view=today]');
     await p.click('[data-action=starter]');
-    ok(await p.textContent('h2') === 'Tasks' && (await count()).t === 27 && await p.isVisible('.undo-toast'), `${T}: Add starter tasks on Today goes to Task Groups with an Undo toast`);
+    ok(await p.textContent('h2') === 'Tasks' && (await count()).t === 27 && await p.locator('.undo-toast').count() === 0, `${T}: Add starter tasks on Today goes to Task Groups, no message (S211)`);
     await p.click('#undo'); await p.goBack(); await p.waitForTimeout(50);
     ok(await p.textContent('h2') === 'Today', `${T}: Back from there returns to Today`);
     await p.click('#bottomNav [data-view=tasks]');
@@ -67,7 +67,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => appData.tasks.every(t => t.id && t.changedAt && t.groupId && appData.groups.some(g => g.id === t.groupId))), `${T}: every starter task has an id, change time and group`);
     ok(await p.evaluate(() => { try { appData.tasks.forEach(t => validateTask(t, appData.groups)); return true; } catch (e) { return e.message; } }) === true, `${T}: every starter task passes the editor's rules`);
     ok(await p.evaluate(() => new Set(appData.tasks.flatMap(t => [t.id, ...t.parts.map(x => x.id)])).size === appData.tasks.length + appData.tasks.reduce((n, t) => n + t.parts.length, 0)), `${T}: all ids unique, parts included`);
-    await p.click('.undo-toast .toast-undo'); ok((await count()).t === 0 && await p.isVisible('.welcome-card'), `${T}: Undo on the toast removes the starter tasks`);
+    await p.click('#undo'); ok((await count()).t === 0 && await p.isVisible('.welcome-card'), `${T}: Undo removes the starter tasks`);
     await p.click('#redo'); ok((await count()).t === 27, `${T}: Redo adds them back`);
     // Show last done dates off (the default): a closed row shows only its name; an open one shows its lines (her ask 2026-12-22)
     await p.click('[data-bucket=weekly] [data-action=toggle-group]');

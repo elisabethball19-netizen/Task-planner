@@ -89,7 +89,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // Press and hold packs all of an item (her ask 12:19 PM), with a closable tip
     ok(await p.locator('[data-longpress-tip] .tip-x').count() === 1, `${tag}: a closable tip says press and hold packs all`);
     { const b = await p.locator('.trip-row', { hasText: 'Socks' }).locator('.done-check').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); }
-    ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('9 of 9') && (await p.locator('.undo-toast').innerText()).includes('all 9 packed'), `${tag}: holding the box packs all 9 at once (the release adds nothing)`);
+    ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('9 of 9') && await p.locator('.undo-toast').count() === 0, `${tag}: holding the box packs all 9 at once (the release adds nothing)`);
     { const b = await p.locator('.trip-row', { hasText: 'Socks' }).locator('.done-check').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); }
     ok((await p.locator('.trip-row', { hasText: 'Socks' }).innerText()).includes('0 of 9'), `${tag}: holding a full one empties it`);
     await p.evaluate(() => undoChange()); await p.evaluate(() => undoChange()); await p.waitForTimeout(100);

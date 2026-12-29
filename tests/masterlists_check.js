@@ -114,7 +114,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     let t = await trip();
     ok(t.prep.length === 8 && t.prep[7].name === LONG && t.prep[7].daysBefore === 5 && t.prep[7].minutes === 15 && t.keep.includes(firstKeep), `${T}: Save keeps the new prep task and the switch`);
     ok(await p.evaluate(() => undoStack.length) === depth0 + 1, `${T}: one Undo step`);
-    ok(await p.locator('.undo-toast').textContent().then(x => x.includes('Trip prep saved')), `${T}: Undo toast says it was saved`);
+    ok(await p.locator('.undo-toast').count() === 0, `${T}: no message (S211)`);
     ok((await rows())[1] === 'Trip prep · 8 prep tasks', `${T}: the row count follows`);
     await p.click('#undo'); await p.waitForTimeout(80);
     t = await trip(); ok(t.prep.length === 7 && !t.keep.includes(firstKeep) && (await rows())[1] === 'Trip prep · 7 prep tasks', `${T}: Undo puts both back`);

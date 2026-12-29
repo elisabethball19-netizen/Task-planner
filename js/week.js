@@ -410,13 +410,12 @@ function stepsAct(action, keys) {
     if (ahead) { markAhead(d, task.id, parts[i], shown, date); n++; return; }
     const e = k[0] === 'e' && findEntry(d, ids[i]); if (!e || e.done) return;
     e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); n++; }); return n; };
-  const stepsText = n => n === 1 ? '1 step' : `${n} steps`; let n = 0;
-  if (action === 'done') { if (commitChange('Done', d => { n = tick(d, today); })) showUndoToast(`${task.name}: ${stepsText(n)} done`); }
+  if (action === 'done') commitChange('Done', d => { tick(d, today); });
   else if (action === 'not-done') commitChange('Not done', d => { keys.forEach((k, i) => {
     if (k[0] === 'l') { markUndone(d, ids[i]); return; }
     const e = findEntry(d, ids[i]); if (e?.done) { markUndone(d, e.doneLogId); reopenEntry(d, e); } }); });
-  else if (action === 'earlier') pickEarlier((date, text) => { if (commitChange('Done earlier', d => { n = tick(d, date); })) showUndoToast(`${task.name}: ${stepsText(n)} done ${text}`); });
-  else if (action === 'skip') { if (commitChange(ahead ? 'Not next week' : 'Not this week', d => { if (ahead) skipPreview(d, task.id, parts, shown, today); else ids.forEach(id => skipEntry(d, id)); })) showUndoToast(`${task.name}: ${ahead ? 'not next week' : 'not this week'}`); }
+  else if (action === 'earlier') pickEarlier(date => { commitChange('Done earlier', d => { tick(d, date); }); });
+  else if (action === 'skip') commitChange(ahead ? 'Not next week' : 'Not this week', d => { if (ahead) skipPreview(d, task.id, parts, shown, today); else ids.forEach(id => skipEntry(d, id)); });
   else if (action === 'move') { if (ahead) previewsMove(task.id, parts, shown); else entriesMove(ids); }
 }
 // The task a line on Today or This Week belongs to, by its key.
@@ -516,18 +515,17 @@ function everyDayNotDone(taskId) {
 }
 function skipEntry(d, id) { const e = findEntry(d, id); if (isRepeating(entryTask(d, e))) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); skipLinked(d, id); }
 function entrySkip(id) {
-  const name = entryName(appData, findEntry(appData, id));
   // A task strictly linked to this one (mop with sweep, O9) is skipped with it; skipping the linked task leaves the main one.
-  if (commitChange('Not this week', d => skipEntry(d, id))) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
+  if (commitChange('Not this week', d => skipEntry(d, id))) { openEntry = null; renderView(); }
 }
-// Done and Not next week on Next week (S185); line as in previewMove. The line leaves the page, so a message says so, with Undo.
+// Done and Not next week on Next week (S185); line as in previewMove. The Undo arrow takes it back.
 function previewFinish(line) {
-  const [taskId, partId, date] = line.split(':'), name = entryName(appData, { taskId, partId: partId || null });
-  openEntry = null; if (previewDone(taskId, partId, date)) showUndoToast(`${name}: done`);
+  const [taskId, partId, date] = line.split(':');
+  openEntry = null; previewDone(taskId, partId, date);
 }
 function previewSkip(line) {
-  const [taskId, partId, date] = line.split(':'), name = entryName(appData, { taskId, partId: partId || null });
-  openEntry = null; if (commitChange('Not next week', d => skipPreview(d, taskId, partId || null, date, todayString()))) showUndoToast(`${name}: not next week`);
+  const [taskId, partId, date] = line.split(':');
+  openEntry = null; commitChange('Not next week', d => skipPreview(d, taskId, partId || null, date, todayString()));
 }
 /* The day list of Schedule and Reschedule: today and the next six days, then Pick a date for any later day (her ask
    2026-12-27; it used to stop at the end of the week). A date further off that is already set shows as its own row. */
@@ -570,7 +568,6 @@ function saveMove(taskId, from, was, parts, date, rule, move) {
   if (date === from && !(rule && Object.keys(rule.set).some(k => JSON.stringify(rule.set[k]) !== JSON.stringify(task[k])))) return true;   // nothing changed
   return commitChange(rule ? 'Change its day' : 'Move task', d => { if (date !== from) move(d); if (rule) rescheduleAlways(d, taskId, rule, was, parts, date, today); });
 }
-function dayToast(name, date) { showUndoToast(`${name}: ${date === todayString() ? 'today' : longDateText(date)}`); }
 function entryMove(id) { entriesMove([id]); }
 function entriesMove(ids) {
   const today = todayString(), lines = ids.map(id => findEntry(appData, id)), entry = lines[0], task = findTask(entry.taskId), parts = lines.map(e => e.partId || null);
@@ -635,11 +632,9 @@ function spreadOut() {
     },
     onSave: () => {
       if (!picked.size) throw Error('Pick the tasks to move.');
-      const days = plan(), none = [...days].find(([, date]) => !date); let moved = 0;
+      const days = plan(), none = [...days].find(([, date]) => !date); 
       if (none) throw Error(`Choose a day for ${nameOf(none[0])}.`);
-      const name = nameOf([...picked][0]), dates = [...days.values()];
-      if (!commitChange('Spread out', d => { moved = spreadToday(d, today, [...picked], chosen); })) return false;
-      if (moved === 1) dayToast(name, dates[0]); else showUndoToast(`${moved} tasks moved${dates.every(date => date <= addDays(today, SPREAD_AHEAD)) ? ' to the next few days' : ''}`);
+      return commitChange('Spread out', d => { spreadToday(d, today, [...picked], chosen); });
     }
   });
 }
@@ -653,8 +648,7 @@ function rhythmAskHtml() {
 }
 function answerRhythm(taskId, change) {
   const today = todayString(), s = rhythmSuggestion(appData, today); if (!s || s.task.id !== taskId) { renderView(); return; }
-  if (commitChange(change ? 'Change how often' : 'Keep how often', d => { touch(Object.assign(d.tasks.find(t => t.id === taskId), change ? s.next : {}, { rhythmSince: today })); }))
-    showUndoToast(change ? `${s.task.name}: ${rhythmText(s.next).replace(/^E/, 'e')}` : `${s.task.name}: kept as it is`);
+  commitChange(change ? 'Change how often' : 'Keep how often', d => { touch(Object.assign(d.tasks.find(t => t.id === taskId), change ? s.next : {}, { rhythmSince: today })); });
 }
 function setNudge(value) {
   const nudge = appData.week.nudge === value ? null : value, today = todayString(); openEntry = null;
@@ -694,7 +688,7 @@ function openDayKind(day) {
 }
 function replan() {
   const today = todayString(); openEntry = null;
-  if (commitChange('Re-plan', d => { d.week = replanWeek(d, d.week, today); })) showUndoToast('Days left re-planned');
+  commitChange('Re-plan', d => { d.week = replanWeek(d, d.week, today); });
 }
 /* Schedule / Reschedule on the Tasks page. A one-time task goes on any day. A repeating one (S179, her asks 2026-12-28) moves
    the day it's coming up on, and only that one; with several (the pills on its row) it asks which. With none it is put on the day she picks. */
@@ -723,16 +717,16 @@ function scheduleTask(taskId) {
 
 // Done on an earlier day (backdating), from Today's task menu: yesterday back to a week ago.
 function entryDoneEarlier(id) {
-  pickEarlier((date, text) => {
-    const name = entryName(appData, findEntry(appData, id)); openEntry = null;
-    if (commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); })) showUndoToast(`${name}: done ${text}`);
+  pickEarlier(date => {
+    openEntry = null;
+    commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); });
   });
 }
 function pickEarlier(onPick) {
   const today = todayString();
   const choices = [1, 2, 3, 4, 5, 6].map(k => { const date = addDays(today, -k), d = parseDate(date);
     return { value: date, label: k === 1 ? 'Yesterday' : `${WEEKDAYS[(d.getDay() + 6) % 7]}, ${MONTHS[d.getMonth()]} ${d.getDate()}` }; });
-  openChoiceDialog({ title: 'Done on', choices, value: null, onPick: date => onPick(date, choices.find(c => c.value === date).label.replace('Yesterday', 'yesterday')) });
+  openChoiceDialog({ title: 'Done on', choices, value: null, onPick });
 }
 
 /* "I have a few minutes": pick 10/15/30/60, then see what fits (js/plan.js pocketOptions).
@@ -781,7 +775,7 @@ function showPocket(minutes) {
           if (e) moveEntry(d, e.id, todayIdx, today);
           else d.week.entries.push(newEntry({ taskId: item.taskId, partId: item.partId, day: todayIdx, ...(isRepeating(d.tasks.find(t => t.id === item.taskId)) ? {} : { oneTime: true }) }));
         }
-      }) && (showUndoToast(option.length > 1 ? 'Added to today' : `${pocketItemName(appData, option[0])}: added to today`), true);
+      });
     }
   });
   return dialog;

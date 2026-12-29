@@ -791,16 +791,13 @@ function openPackAddDialog(eventId, start, prefill = '', after = null, onAdded =
     onSave: () => {
       const typed = body.querySelector('[data-field=name]').value.trim();
       if (!typed && !picked.size) throw Error('Pick an item, or type a new one.');
-      let names = [];
       const ok = packChange('Add to packing list', eventId, start, (d, event, list) => {
         const ids = [...picked]; addToTripList(d, list, ids);
-        const known = typed && findPackItemByName(d, typed), typedName = typed && !ids.includes(known?.id) ? addTypedToTrip(d, list, typed, sectionId, opts) : '';
+        const known = typed && findPackItemByName(d, typed); if (typed && !ids.includes(known?.id)) addTypedToTrip(d, list, typed, sectionId, opts);
         for (const x of list.items) if (pending.get(x.itemId) && ids.includes(x.itemId)) { x.over = pending.get(x.itemId); if (x.over.name) x.name = x.over.name; }
-        names = ids.map(id => pending.get(id)?.name || d.packItems.find(i => i.id === id)?.name).concat(typedName).filter(Boolean);
       });
       if (!ok) return false;
       onAdded?.(); after?.();
-      afterDialogClosed(() => showUndoToast(names.length === 1 ? `${names[0]} added` : `${names.length} items added`));
       return true;
     }
   });
@@ -859,7 +856,7 @@ function openPrepBulkEdit(eventId, ids, after = null) {
         else for (const id of master) ev.prepOver = { ...(ev.prepOver || {}), [id]: { ...(ev.prepOver?.[id] || {}), ...nextFor(now.get(id).prep) } };
         touch(ev);
       });
-      if (ok) { after?.(); afterDialogClosed(() => showUndoToast(`${ids.length === 1 ? '1 job' : `${ids.length} jobs`} changed`)); }
+      if (ok) after?.();
       return ok;
     }
   });
@@ -1061,7 +1058,7 @@ function openPackBulkSwitches(ids, { title, rows, has, apply, label, hint, add =
       const keys = Object.keys(state).filter(k => state[k] !== startOf(k)).sort((a, b) => (b === 'always') - (a === 'always')); if (!keys.length) return true;
       const list = items().map(i => i.id);
       const ok = commitChange(`${title} for ${list.length} items`, d => { for (const k of keys) apply(d, new Set(list), k, state[k] === 'on'); });
-      if (ok) { after?.(); afterDialogClosed(() => showUndoToast(`${list.length === 1 ? '1 item' : `${list.length} items`} changed`)); }
+      if (ok) after?.();
       return ok;
     }
   });
@@ -1147,7 +1144,7 @@ function openPackBulkEdit(ids, after = null, trip = null) {
       }) || (() => { if (!trip || !('season' in ch)) return; const ev = d.events.find(e => e.id === trip.eventId), l = packList(ev, trip.start); if (!l) return;
         const w = tripSeason(ev, trip.start), n0 = l.items.length; l.items = l.items.filter(x => !(set.has(x.itemId) && packUntouched(x) && !weatherFits(d.packItems.find(i => i.id === x.itemId), w)));
         if (l.items.length !== n0) { packAfter(d, ev, trip.start, l); touch(ev); } })());
-      if (ok) { after?.(); afterDialogClosed(() => showUndoToast(`${set.size === 1 ? '1 item' : `${set.size} items`} changed`)); }
+      if (ok) after?.();
       return ok;
     }
   });
@@ -1457,7 +1454,7 @@ function openPackItemDialog(item, sectionId, after = null, trip = null, addKind 
         if (ok && prepAdded) { const n = prepAdded; prepAdded = 0; after?.(); afterDialogClosed(() => showUndoToast(`${added === 1 ? '1 item' : `${added} items`} and ${n === 1 ? '1 prep task' : `${n} prep tasks`} added`)); return true; }
         if (!ok) return false;
         const msg = [added || !(updated || joined || notesAdded) ? (added === 1 ? '1 item added' : `${added} items added`) : '', updated ? `${updated === 1 ? '1 item' : `${updated} items`} updated` : '', joined ? `${joined === 1 ? '1 item' : `${joined} items`} already on your list added to ${kindName}` : '', notesAdded ? `${notesAdded === 1 ? '1 note' : `${notesAdded} notes`} added` : ''].filter(Boolean).join(', ');
-        after?.(); afterDialogClosed(() => showUndoToast(msg)); return true;
+        after?.(); if (updated || joined || notesAdded) afterDialogClosed(() => showUndoToast(msg)); return true;   // plain new items show on the list (S211)
       }
       const name = (draft.name ?? item.name).trim();
       if (!name) throw Error('Give the item a name.');
@@ -1678,7 +1675,7 @@ function openPackNoteDialog(typeId, noteId, eventId, start, after = null) {
         afterDialogClosed(() => {
           if (a === 'note-pack') openPackAddDialog(eventId, start, t, after, () => markUsed(id, 'pack'));
           else openPrepItemDialog({ name: t, daysBefore: 1, minutes: null }, 'trip', next => {
-            if (commitChange('Add prep task', d => { const ev = d.events.find(x => x.id === eventId); if (ev) touch(Object.assign(ev, { extraPrep: [...(ev.extraPrep || []), { id: newId(), ...next }] })); })) { markUsed(id, 'prep'); showUndoToast('Prep task added to this trip'); }
+            if (commitChange('Add prep task', d => { const ev = d.events.find(x => x.id === eventId); if (ev) touch(Object.assign(ev, { extraPrep: [...(ev.extraPrep || []), { id: newId(), ...next }] })); })) { markUsed(id, 'prep'); }
             after?.();
           }, null, 'Add prep task');
         });

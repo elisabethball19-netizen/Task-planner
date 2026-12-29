@@ -213,11 +213,11 @@ function moveListTask(ids, shown, moved) {
 function tickWholeList(listId) {
   const today = todayString(), l = appData.todoLists.find(x => x.id === listId); if (!l) return;
   const todo = listTasks(appData, l).filter(t => !l.ticks?.[t.id]); if (!todo.length) return;
-  if (commitChange('Tick all', d => {
+  commitChange('Tick all', d => {
     const dl = d.todoLists.find(x => x.id === listId); dl.ticks = { ...(dl.ticks || {}) };
     for (const t of todo) dl.ticks[t.id] = { date: today, logIds: markTaskDoneToday(d, t.id, today) };
     touch(dl);
-  })) showUndoToast(`${l.name}: all done`);
+  });
 }
 
 /* ---------- changes and dialogs ---------- */
@@ -314,7 +314,6 @@ function openBatchEdit() {
       const ok = commitChange(picked.length === 1 ? 'Edit task' : `Edit ${picked.length} tasks`, d => {
         saveEditedTasks(d, edited);
       });
-      if (ok) afterDialogClosed(() => showUndoToast(picked.length === 1 ? '1 task changed' : `${picked.length} tasks changed`));
       return ok;
     }
   });
@@ -329,7 +328,7 @@ function openAddToList() {
     const list = lists.find(l => l.id === id), added = picked.filter(t => !list.taskIds.includes(t));
     if (commitChange('Add to list', d => { const l = d.todoLists.find(x => x.id === id); l.taskIds.push(...added); touch(l); })) {
       taskSelection.clear(); renderView();
-      afterDialogClosed(() => showUndoToast(added.length ? `${added.length === 1 ? '1 task' : `${added.length} tasks`} added to ${list.name}` : `Already on ${list.name}`));
+      if (added.length < picked.length) afterDialogClosed(() => showUndoToast(added.length ? `${added.length === 1 ? '1 task' : `${added.length} tasks`} added to ${list.name}` : `Already on ${list.name}`));
     }
   } });
 }
@@ -390,8 +389,7 @@ function openListDialog(list, taskIds = []) {
         const l = d.todoLists.find(x => x.id === id), ticks = { ...(l.ticks || {}) }; for (const k of Object.keys(ticks)) if (!ids.includes(k)) delete ticks[k];   // one taken off loses its tick
         touch(Object.assign(l, { name, taskIds: ids, ticks }));
       });
-      if (ok && !list) { taskSelection.clear(); renderView(); afterDialogClosed(() => showUndoToast(libraryTab() === 'lists' ? `${name} saved` : `${name} saved in To-do lists`)); }
-      else if (ok) afterDialogClosed(() => showUndoToast(!added && !off ? `Renamed to ${name}` : !off ? `${count(added)} added to ${name}` : !added ? `${count(off)} taken off ${name}` : `${name}: ${added} added, ${off} taken off`));
+      if (ok && !list) { taskSelection.clear(); renderView(); }
       return ok;
     },
     onDelete: list ? () => { confirmListDelete(list, dialog); return false; } : null
@@ -417,7 +415,7 @@ function listItemIds(d, items) {
 function batchDone() {
   const ids = [...taskSelection].filter(id => findTask(id) && !findTask(id).paused), today = todayString(); if (!ids.length) return;
   if (commitChange(ids.length === 1 ? 'Done' : `Done ${ids.length} tasks`, d => { ids.forEach(id => markTaskDoneToday(d, id, today)); })) {
-    taskSelection.clear(); renderView(); showUndoToast(ids.length === 1 ? '1 task done' : `${ids.length} tasks done`);
+    taskSelection.clear(); renderView();
   }
 }
 function batchPause(paused) {
@@ -471,7 +469,7 @@ function handleTaskListClick(event) {
     case 'tdl-tick-all': tickWholeList(listId); break;
     case 'tdl-reset': {
       const l = appData.todoLists.find(x => x.id === listId);
-      if (l && commitChange('Clear ticks', d => { touch(Object.assign(d.todoLists.find(x => x.id === listId), { ticks: {} })); })) showUndoToast(`${l.name}: ticks cleared`);
+      if (l) commitChange('Clear ticks', d => { touch(Object.assign(d.todoLists.find(x => x.id === listId), { ticks: {} })); });
       break;
     }
     default: return false;
@@ -580,21 +578,16 @@ function openQuickAdd(preset = {}) {
       if (draft.mode === 'pack') {
         const name = dialog.panel.querySelector('[data-field=name]').value.trim(), trip = draft.trip;
         if (!name) throw Error('Type what to pack.');
-        let item = '', only = false;
-        const ok = packChange('Add to packing list', trip.event.id, trip.start, (d, event, list) => { item = addTypedToTrip(d, list, name, draft.sectionId, packOpts); only = !findPackItemByName(d, item); });
-        if (ok) afterDialogClosed(() => showUndoToast(`${item}: on the ${trip.event.name} list${only ? ' only' : ''}`));
+        const ok = packChange('Add to packing list', trip.event.id, trip.start, (d, event, list) => { addTypedToTrip(d, list, name, draft.sectionId, packOpts); });
         return ok;
       }
       // How long is optional (her ask 2026-12-22 11:35 PM): left empty, the task counts as 15 min for planning.
       const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = typedMinutes(dialog.panel.querySelector('[data-field=minutes]').value, draft.parts);
       validateTask(makeTask({ repeats: false, name, minutes, parts: draft.parts }), appData.groups);
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
-      let label = '';
       const ok = commitChange('Quick add', d => {
         addOneTimeTask(d, today, { name, minutes, dueDate, notes: dialog.panel.querySelector('[data-field=notes]').value.trim(), who: pickedWho(dialog.panel, draft), parts: draft.parts, tags: tagIdsFor(d, tagNames) });   // js/plan.js, shared with the Today app
-        label = !dueDate ? 'added to One-time tasks' : dueDate === today ? 'today' : dueDate === addDays(today, 1) ? 'tomorrow' : eventDateText(dueDate);
       });
-      if (ok) afterDialogClosed(() => showUndoToast(`${name}: ${label}`));
       return ok;
     }
   });

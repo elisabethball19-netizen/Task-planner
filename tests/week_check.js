@@ -188,9 +188,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Not this week
     const before = await p.evaluate(() => plannedMinutes(appData));
     await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=skip]').click();
-    ok(await lineOf(second.name).count() === 0 && await p.evaluate(() => plannedMinutes(appData)) < before && await p.textContent('.undo-toast span') === `${second.name}: not this week`, `${T}: Not this week takes it off the cards, with Undo`);
+    ok(await lineOf(second.name).count() === 0 && await p.evaluate(() => plannedMinutes(appData)) < before && await p.locator('.undo-toast').count() === 0, `${T}: Not this week takes it off the cards, with Undo`);
     await p.click('[data-action=replan]');
-    ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.skipped, second.id) === true && await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.done, first.id) === true && await p.textContent('.undo-toast span') === 'Days left re-planned', `${T}: Re-plan keeps done and Not this week`);
+    ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.skipped, second.id) === true && await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.done, first.id) === true && await p.locator('.undo-toast').count() === 0, `${T}: Re-plan keeps done and Not this week`);
     await p.click('#undo');
 
     // Busy and Light

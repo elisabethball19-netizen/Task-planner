@@ -42,7 +42,6 @@ function commitTaskSettings(label, edited) {
   if (!edited.length) return true;
   return tellMissedLinks(() => {
     const ok = commitChange(label, d => saveEditedTasks(d, edited));
-    if (ok) afterDialogClosed(() => showUndoToast(edited.length === 1 ? '1 task changed' : `${edited.length} tasks changed`));
     return ok;
   });
 }
@@ -270,7 +269,6 @@ function openTagTasks(tagId) {
     onSave: () => {
       const changed = appData.tasks.filter(t => has(t) !== picked.has(t.id)).map(t => t.id); if (!changed.length || !findGroup(tagId)) return true;
       const ok = commitChange('Tasks in a tag', d => { for (const t of d.tasks) if (changed.includes(t.id)) touch(Object.assign(t, { tags: has(t) ? t.tags.filter(x => x !== tagId) : [...(t.tags || []), tagId] })); });
-      if (ok) afterDialogClosed(() => showUndoToast(changed.length === 1 ? '1 task changed' : `${changed.length} tasks changed`));
       return ok;
     }
   });

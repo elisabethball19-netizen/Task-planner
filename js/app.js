@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v297';
+const APP_VERSION = 'v298';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -257,8 +257,7 @@ window.addEventListener('scroll', () => {
 function setWeekStart(value) {
   if (value === firstWeekday(appData)) return;
   const today = todayString();
-  if (commitChange('Week start day', d => { d.settings.weekStartDay = value; changeWeekStart(d, today); })) showUndoToast(`Week starts on ${WEEKDAYS[value]}`);
-  else renderDayTimes();
+  if (!commitChange('Week start day', d => { d.settings.weekStartDay = value; changeWeekStart(d, today); })) renderDayTimes();
 }
 /* O24 Her own time for each day (her ask 2026-12-27): a row per weekday like Meal Rotation's Weekly schedule settings,
    always Monday to Sunday, with a circle for the day the week starts on (S147; there with or without own times), the

@@ -80,7 +80,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.screenshot({ path: `${shots}/${T}-o5-menu-360.png` });
     await p.click('.days-task-actions [data-action=earlier]');
     ok((await top().locator('.choice-option span').allTextContents())[0] === 'Yesterday' && await top().locator('.choice-option').count() === 6 && !(await top().locator('input:checked').count()), `${T}: earlier days go back a week, none picked yet`);
-    await top().locator('.choice-option', { hasText: 'Yesterday' }).click(); await p.waitForTimeout(120); ok((await p.textContent('.undo-toast span')).endsWith(': done yesterday'), `${T}: one tap, and a message with Undo says it`);
+    await top().locator('.choice-option', { hasText: 'Yesterday' }).click(); await p.waitForTimeout(120); ok(await p.locator('.undo-toast').count() === 0, `${T}: one tap, no message (S211)`);
     const t = await p.evaluate(n => { const e = appData.week.entries.find(x => entryName(appData, x) === n); const task = appData.tasks.find(x => x.id === e.taskId); const part = e.partId && task.parts.find(x => x.id === e.partId); return { done: e.done, date: e.doneDate, last: (part || task).lastDone }; }, name);
     ok(t.done && t.date === '2026-12-15' && t.last === '2026-12-15' && await row.locator('.done-check').isChecked(), `${T}: done yesterday: ticked, last done Dec 15`);
     // Done today from Tasks
@@ -92,7 +92,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const mop = await p.evaluate(() => appData.tasks.find(x => x.name === 'Mop floors').id);
     await p.click(`.task-row[data-task-id="${mop}"] .task-toggle`); await p.click(`.task-row[data-task-id="${mop}"] [data-action=done-today]`);
     ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === '2026-12-16'), mop) && await p.evaluate(i => appData.week.entries.filter(e => e.taskId === i && !e.skipped).every(e => e.done), mop), `${T}: a split task done from Tasks marks every step, and ticks its planned steps`);
-    await p.click('.undo-toast .toast-undo'); ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === null), mop), `${T}: Undo takes it back`);
+    await p.click('#undo'); ok(await p.evaluate(i => appData.tasks.find(x => x.id === i).parts.every(x => x.lastDone === null), mop), `${T}: Undo takes it back`);
     ok(errors.length === 0, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();
   }

@@ -275,26 +275,17 @@ function packTripRowAll(key) {
   const [entryId, pid, g] = key.split('|'), view = g ? 'all' : pid || 'shared';
   const before = packRows(appData, t.event, t.start, view).find(r => r.entry.id === entryId); if (!before) return;
   const full = before.got >= before.need;
-  if (!tickPack(t.event.id, t.start, entryId, full ? 'tap' : 'all', pid || null, g === 'g')) return;
-  showUndoToast(full ? `${before.name} unpacked` : `${before.name}: all ${before.need} packed`);
+  tickPack(t.event.id, t.start, entryId, full ? 'tap' : 'all', pid || null, g === 'g');
 }
 function resetTripRow(key) {
   const t = viewTrip(); if (!t) return;
   const [entryId, pid, g] = key.split('|');
-  if (!tickPack(t.event.id, t.start, entryId, 'none', pid || null, g === 'g')) return;
-  const after = packRows(appData, tripOf(t.event.id), t.start, g ? 'all' : pid || 'shared').find(r => r.entry.id === entryId);
-  const nm = after && pid && !g && tripScreen.bag !== pid ? `${after.name} for ${personName(appData, pid)}` : after?.name;
-  if (after) showUndoToast(`${nm} · ${after.got} of ${after.need}`);
+  tickPack(t.event.id, t.start, entryId, 'none', pid || null, g === 'g');
 }
 function tickTripRow(key) {
   const t = viewTrip(); if (!t) return;
   const [entryId, pid, g] = key.split('|');
-  const before = packRows(appData, t.event, t.start, g ? 'all' : pid || 'shared').find(r => r.entry.id === entryId); if (!before) return;
-  if (!tickPack(t.event.id, t.start, entryId, 'tap', pid || null, g === 'g')) return;
-  const after = packRows(appData, tripOf(t.event.id), t.start, g ? 'all' : pid || 'shared').find(r => r.entry.id === entryId);
-  const nm = after && pid && !g && tripScreen.bag !== pid ? `${after.name} for ${personName(appData, pid)}` : after?.name;   // a person's row under the chevron
-  // No message for one check on or off (her ask 2026-12-27 2:58 PM, S121); the Undo arrow takes it back. Emptying a full count loses more, so it says so.
-  if (after?.counted && before.got > 1 && !after.got) showUndoToast(`${nm} · 0 of ${after.need}`); else document.querySelector('.undo-toast')?.remove();   // an older message's Undo would undo this check instead
+  tickPack(t.event.id, t.start, entryId, 'tap', pid || null, g === 'g');   // no message (S121, S211): the Undo arrow takes it back
 }
 
 let dailyAsked = '';
@@ -554,7 +545,7 @@ function openOrgFilter(t) {
 // 'Keep for <Kind> trips': the item joins the trip's kind. A tick alone never changes the kind (her design 2026-12-21).
 function orgKeep(t, id) {
   const type = appData.tripTypes.find(x => x.id === packList(t.event, t.start)?.typeId), item = appData.packItems.find(i => i.id === id); if (!type || !item) return;
-  if (commitChange(`Add to ${type.name}`, d => { const k = d.tripTypes.find(x => x.id === type.id); if (!k.itemIds.includes(id)) touch(Object.assign(k, { itemIds: [...k.itemIds, id] })); })) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${item.name} added to ${type.name}`); }
+  if (commitChange(`Add to ${type.name}`, d => { const k = d.tripTypes.find(x => x.id === type.id); if (!k.itemIds.includes(id)) touch(Object.assign(k, { itemIds: [...k.itemIds, id] })); })) { tripScreen.orgMenu = ''; renderView(); }
 }
 /* Trip prep works like Pack (S116, S117, her asks 2026-12-27 1:26 PM): the tab lists the jobs that are on for this trip, to check off
    any time however early (the same tick as on Today and This Week, setPrepDone in js/calendar.js); one 'when' section open at a time.
@@ -740,14 +731,14 @@ function openTypeAskDialog(eventId, start) {
           const more = added.filter(i => on.has(i.id)).map(i => i.id);
           touch(Object.assign(k, { itemIds: [...k.itemIds, ...more.filter(id => !k.itemIds.includes(id))] })); done(d);
         });
-        if (ok) { renderView(); afterDialogClosed(() => showUndoToast(`${type.name} updated`)); }
+        if (ok) renderView();
         return ok;
       }
       const name = body.querySelector('[data-field=type-name]').value.trim();
       if (!name) throw Error('Give it a name, like Camping.');
       if (appData.tripTypes.some(k => packNameKey(k.name) === packNameKey(name))) throw Error(`${name} is already a trip type.`);
       const ok = commitChange('Add trip type', d => { const k = touch({ id: newId(), name, itemIds: [...onTrip].filter(id => !off.has(id)), learnedFrom: null, notes: [] }); d.tripTypes.push(k); done(d).typeId = k.id; });
-      if (ok) { renderView(); afterDialogClosed(() => showUndoToast(`${name} saved`)); }
+      if (ok) renderView();
       return ok;
     }
   });
@@ -804,9 +795,9 @@ function handleTripsClick(event) {
     if (act === 'org-edit') { tripScreen.orgMenu = ''; openOrganizeItem(t, r); }
     else if (act === 'org-up') orgKeep(t, id);
     else if (act === 'org-kinds') openPackBulkKinds([id], renderView);
-    else if (act === 'org-every') { if (commitChange('Every trip', d => { const it = d.packItems.find(i => i.id === id); if (it) { it.always = true; touch(it); d.tripTypes.forEach(k => { if (!k.itemIds.includes(id)) touch(Object.assign(k, { itemIds: [...k.itemIds, id] })); }); } const ev = d.events.find(e => e.id === t.event.id), l = packList(ev, t.start); if (l && weatherFits(r.item, tripSeason(ev, t.start))) { tripPutOn(d, l, [id]); packAfter(d, ev, t.start, l); touch(ev); } })) { renderView(); showUndoToast(`${r.name} is on every trip now`); } }
+    else if (act === 'org-every') { if (commitChange('Every trip', d => { const it = d.packItems.find(i => i.id === id); if (it) { it.always = true; touch(it); d.tripTypes.forEach(k => { if (!k.itemIds.includes(id)) touch(Object.assign(k, { itemIds: [...k.itemIds, id] })); }); } const ev = d.events.find(e => e.id === t.event.id), l = packList(ev, t.start); if (l && weatherFits(r.item, tripSeason(ev, t.start))) { tripPutOn(d, l, [id]); packAfter(d, ev, t.start, l); touch(ev); } })) { renderView(); } }
     else if (act === 'org-delete') { tripScreen.orgMenu = ''; if (!r.only) packBulkDelete([id], renderView); else if (deleteTripOnly(t, [id.slice(6)])) { renderView(); showUndoToast(`${r.name} deleted`); } }
-    else if (act === 'org-tomaster' && r.entry?.tripOnly) { if (packChange('Save to master packing list', t.event.id, t.start, (d, ev, l) => { const e = l.items.find(x => x.id === r.entry.id); if (e) tripOnlyToMaster(d, l, e); })) { tripScreen.orgMenu = ''; renderView(); showUndoToast(`${r.name} is on your master list now`); } }
+    else if (act === 'org-tomaster' && r.entry?.tripOnly) { if (packChange('Save to master packing list', t.event.id, t.start, (d, ev, l) => { const e = l.items.find(x => x.id === r.entry.id); if (e) tripOnlyToMaster(d, l, e); })) { tripScreen.orgMenu = ''; renderView(); } }
     else if (act === 'org-saveover' && r.entry?.over && r.item) {
       if (commitChange('Save to master packing list', d => { const it = d.packItems.find(i => i.id === r.item.id), ev = d.events.find(e => e.id === t.event.id), e2 = packList(ev, t.start)?.items.find(x => x.id === r.entry.id);
         if (it && e2?.over) { Object.assign(it, e2.over); delete it.amount; touch(it); delete e2.over; e2.name = it.name; touch(ev); } })) { tripScreen.orgMenu = ''; tripScreen.packNote = `Changes to ${r.name} are saved to your master list.`; renderView(); } }

@@ -56,7 +56,7 @@ function stopTimer() {
   const minutes = timerMinutes(timerElapsed(t)), today = todayString();
   const task = findTask(t.taskId);
   if (!task) { commitChange('Cancel timer', d => { d.timer = null; }); return; }
-  const ok = commitChange('Done', d => {
+  commitChange('Done', d => {
     d.timer = null;
     const task = d.tasks.find(x => x.id === t.taskId), part = t.partId && task.parts.find(p => p.id === t.partId);
     if (t.partId && !part) return;
@@ -73,7 +73,6 @@ function stopTimer() {
     if (!e) { e = newEntry({ taskId: t.taskId, partId: t.partId, day: dayIndex(today, firstWeekday(d)) }); d.week.entries.push(e); }
     Object.assign(e, { done: true, doneDate: today, doneLogId: logId, day: Math.max(e.day, 0) }); touch(e);
   });
-  if (ok) showUndoToast(`Done in ${minutes} min`);
 }
 
 // The bar above the bottom menu (fixed, so it stays on every page); the clock updates every second.

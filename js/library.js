@@ -703,7 +703,7 @@ function handleLibraryClick(event) {
   const task = taskId && findTask(taskId);
   switch (action) {
     // From Today, both choices go straight to Task Groups (her wish 2026-12-18).
-    case 'starter': if (commitChange('Add starter tasks', addStarterTasks)) { showView('tasks'); showUndoToast('Starter tasks added'); } break;
+    case 'starter': if (commitChange('Add starter tasks', addStarterTasks)) { showView('tasks'); } break;
     case 'start-empty': if (commitChange('Start empty', d => { d.settings.setupDone = true; })) showView('tasks'); break;
     case 'restore': chooseBackupFile(); break;
     case 'add-group': openGroupDialog(); break;

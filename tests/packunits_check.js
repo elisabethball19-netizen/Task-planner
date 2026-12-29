@@ -40,7 +40,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   await p.screenshot({ path: shots + '/units-reset.png' });
   await rob.locator('[data-trip-reset]').click(); await p.waitForTimeout(100);
   const sx = () => p.evaluate(() => appData.events.find(e => e.id === 'tI').packing['2026-12-21'].items.find(x => x.id === 'xe').gotBy || {});
-  ok((await sx()).p1 === 0 && (await p.locator('.undo-toast').last().innerText()).includes('Socks for Elisabeth · 0 of 3'), "reset puts Elisabeth's socks to 0, the toast names her");
+  ok((await sx()).p1 === 0 && await p.locator('.undo-toast').count() === 0, "reset puts Elisabeth's socks to 0, no message");
   await p.click('#undo'); await p.waitForTimeout(100);
   ok((await sx()).p1 === 2, 'Undo brings back 2');
   await p.locator('.trip-units').nth(1).locator('.trip-row', { hasText: 'Elisabeth' }).click(); await p.waitForTimeout(100);

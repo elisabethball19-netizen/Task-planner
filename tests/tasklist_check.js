@@ -183,7 +183,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       await save(); await p.waitForTimeout(150);
       const made = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Post office'); return [t.repeats, t.dueDate, appData.week?.entries.some(e => e.taskId === t.id) || false].join(); });
       ok(await n() === `${tasks0 + 2},${list0 + 3}` && made === 'false,,false', `${T}: two new and one picked are on the list; the search word isn't added; new ones have no date (${await n()} / ${made})`);
-      ok((await p.textContent('.undo-toast')).includes('3 tasks added'), `${T}: a message says so`);
+      ok(await p.locator('.undo-toast').count() === 0, `${T}: no message (S211)`);
       await p.screenshot({ path: `${shots}/${T}-list-added-360.png` });
       await p.click('#undo'); await p.waitForTimeout(80); ok(await n() === was, `${T}: one Undo takes them all back`);
       // Typed and saved straight away; an exact name picks the task she has
@@ -193,7 +193,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       ok(await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: a name she already has uses that task, not a copy`);
       await p.locator('.tdl-item', { hasText: 'Mop floors' }).locator('.restock-name').click(); await p.click('[data-action=tdl-edit]');
       await top().locator('.tl-row', { hasText: 'Mop floors' }).click(); await save(); await p.waitForTimeout(150);
-      ok(await n() === `${tasks0 + 1},${list0 + 1}` && (await p.textContent('.undo-toast')).includes('1 task taken off') && await p.evaluate(() => { const l = appData.todoLists[0], t = appData.tasks.find(x => x.name === 'Mop floors'); return !l.taskIds.includes(t.id) && !l.ticks[t.id] && !!taskLastDone(t); }), `${T}: switching one off takes it and its tick off the list, the task and its done date stay`);
+      ok(await n() === `${tasks0 + 1},${list0 + 1}` && await p.locator('.undo-toast').count() === 0 && await p.evaluate(() => { const l = appData.todoLists[0], t = appData.tasks.find(x => x.name === 'Mop floors'); return !l.taskIds.includes(t.id) && !l.ticks[t.id] && !!taskLastDone(t); }), `${T}: switching one off takes it and its tick off the list, the task and its done date stay`);
       await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(80); ok(await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: Undo puts it back`);
       const order = () => p.evaluate(() => appData.todoLists[0].taskIds.join()), o0 = await order();
       await p.click('[data-action=tdl-edit]'); const mop = top().locator('.tl-row', { hasText: 'Mop floors' }); await mop.click(); await mop.click(); await save(); await p.waitForTimeout(80);
@@ -205,7 +205,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       await p.click('[data-action=tdl-edit]'); ok(await top().getAttribute('aria-label') === 'Edit list' && await top().locator('[data-field=name]').inputValue() === 'Saturday helper' && await top().locator('[aria-label="Delete list"]').count() === 1 && await p.locator('.tdl-card .add-part').count() === 0, `${T}: the pencil opens one window with the name, trash and switches; no Add tasks row on the list`);
       await top().locator('[data-field=name]').fill(' '); await pick().fill('Kept words'); await save(); ok((await top().locator('.form-dialog-error').textContent()).includes('name') && await n() === `${tasks0},${list0}`, `${T}: an empty name is refused and nothing is saved`);
       await pick().fill(''); await top().locator('[data-field=name]').fill('Helper'); await save(); await p.waitForTimeout(120);
-      ok(await p.evaluate(() => appData.todoLists[0].name) === 'Helper' && await n() === `${tasks0},${list0}` && (await p.textContent('.undo-toast')).includes('Renamed to Helper'), `${T}: renamed`); await p.click('#undo'); await p.waitForTimeout(80);
+      ok(await p.evaluate(() => appData.todoLists[0].name) === 'Helper' && await n() === `${tasks0},${list0}` && await p.locator('.undo-toast').count() === 0, `${T}: renamed`); await p.click('#undo'); await p.waitForTimeout(80);
       await p.click('[data-action=tdl-edit]'); { const b = await top().locator('.tl-row', { hasText: 'Mop floors' }).locator('.tl-title').boundingBox(); await top().locator('.tl-row', { hasText: 'Mop floors' }).scrollIntoViewIfNeeded(); const c = await top().locator('.tl-row', { hasText: 'Mop floors' }).locator('.tl-title').boundingBox(); await p.mouse.move(c.x + 20, c.y + 8); await p.mouse.down(); await p.clock.runFor?.(0); await p.waitForTimeout(750); await p.mouse.up(); await p.waitForTimeout(200); }
       ok(await top().getAttribute('aria-label') === 'Edit task', `${T}: holding a task there edits it`); await top().locator('[data-field=name]').fill('Mop all floors'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(200);
       ok(await top().getAttribute('aria-label') === 'Edit list' && await top().locator('.tl-row', { hasText: 'Mop all floors' }).locator('[role=switch]').isChecked(), `${T}: back in the list window it shows the new name, still on`); await p.goBack(); await p.waitForTimeout(80); await p.click('#undo'); await p.waitForTimeout(80);
@@ -326,7 +326,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await top().locator('[data-field=name]').fill('Return the library books');
     await p.screenshot({ path: `${shots}/${T}-quickadd-360.png` });
     await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
-    ok(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Return the library books' }).count() === 1 && (await p.textContent('.undo-toast')).includes('today'), `${T}: a quick task for today lands on Today`);
+    ok(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Return the library books' }).count() === 1 && await p.locator('.undo-toast').count() === 0, `${T}: a quick task for today lands on Today`);
     const qa = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Return the library books'); return `${t.tags.length}/${t.repeats}/${t.dueDate}`; });
     ok(await p.evaluate(() => appData.tasks.find(x => x.name === 'Return the library books').minutes) === 15, `${T}: How long is optional: left empty it counts as 15 min`);
     ok(qa === '0/false/2026-12-16', `${T}: it is a one-time task with no tags, with its date (${qa})`);

@@ -125,6 +125,9 @@ function shareCalendar(data = appData) {
   try { if (typeof restockHandoff === 'function') writeRestockHandoff(restockHandoff(data)); } catch (_) {}   // D9: and the To buy list
 }
 
+// Most changes show no message (S211), so one still up from an earlier change goes: its Undo would take back the wrong step.
+function dropOldMessage() { document.querySelector('.undo-toast')?.remove(); }
+
 // change(draft) edits a copy; nothing is saved or shown unless the whole change saves.
 // Returns true when saved. Records the change for Undo.
 function commitChange(label, change) {
@@ -137,7 +140,7 @@ function commitChange(label, change) {
   appData = draft;
   undoStack.push({ label, data: before });
   if (undoStack.length > UNDO_LIMIT) undoStack.shift();
-  redoStack = [];
+  redoStack = []; dropOldMessage();
   notifyChange();
   return true;
 }
@@ -162,7 +165,7 @@ function stepHistory(from, to) {
   if (!writeData(step.data)) { showAppMessage('Your phone could not save that. Nothing was changed.'); return null; }
   from.pop();
   to.push({ label: step.label, data: appData });
-  appData = step.data;
+  appData = step.data; dropOldMessage();
   notifyChange();
   return step.label;
 }

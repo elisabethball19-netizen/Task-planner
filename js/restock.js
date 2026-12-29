@@ -145,7 +145,7 @@ function handleRestockAsk(button) {
   const supply = findSupply(button.closest('[data-supply-id]')?.dataset.supplyId); if (!supply) return true;
   let more = 0;
   if (commitChange(yes ? 'Running low' : 'Still have some', d => { const s = d.supplies.find(x => x.id === supply.id); more = answerAsk(d, s); if (yes) markLow(s); else touch(s); }))
-    showUndoToast(yes ? `${supply.name} is on To buy` : more ? `Asks again after ${more} more ${more === 1 ? 'time' : 'times'}` : 'Asks again before the next time');
+    if (!yes || !document.getElementById('undo')) showUndoToast(yes ? `${supply.name} is on To buy` : more ? `Asks again after ${more} more ${more === 1 ? 'time' : 'times'}` : 'Asks again before the next time');   // the Today app has no Undo arrow, so its message stays (S211)
   return true;
 }
 
@@ -264,13 +264,12 @@ function handleRestockClick(event) {
   const id = button.closest('[data-supply-id]')?.dataset.supplyId;
   switch (button.dataset.action) {
     case 'add-supply': openSupplyDialog(); break;
-    case 'starter-supplies': commitChange('Add common supplies', d => { STARTER_SUPPLIES.forEach(n => d.supplies.push(makeSupply(n))); }) && showUndoToast('Common supplies added'); break;
+    case 'starter-supplies': commitChange('Add common supplies', d => { STARTER_SUPPLIES.forEach(n => d.supplies.push(makeSupply(n))); }); break;
     case 'edit-supply': openSupplyDialog(findSupply(id)); break;
     case 'all-bought': {
       // Buys what is left and clears the list, the ticked ones too.
-      const listed = toBuyList(appData, todayString()).map(s => s.id), left = restockList(appData).length; if (!listed.length) break;
-      if (commitChange('All bought', d => { for (const s of d.supplies) if (listed.includes(s.id)) { if (s.low) markBought(s); delete s.bought; touch(s); } }))
-        showUndoToast(!left ? 'To buy list cleared' : left === 1 ? '1 item bought' : `${left} items bought`);
+      const listed = toBuyList(appData, todayString()).map(s => s.id); if (!listed.length) break;
+      commitChange('All bought', d => { for (const s of d.supplies) if (listed.includes(s.id)) { if (s.low) markBought(s); delete s.bought; touch(s); } });
       break;
     }
     default: return false;

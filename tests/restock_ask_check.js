@@ -82,7 +82,7 @@ const LONG = 'Unscented extra-gentle laundry detergent for the sensitive-skin wa
     ok(await q('sf').count() === 0 && !(await sup('sf')).low && await asks('2027-01-30').then(a => !a.includes('sf:')), `${T}: Still have some: not again for this turn`);
     await p.locator('.undo-toast .toast-undo').click(); ok(await q('sf').count() === 1, `${T}: Undo asks again`);
     await q('sf').locator('[data-action=restock-yes]').click();
-    ok((await sup('sf')).low && await q('sf').count() === 0 && (await p.locator('.undo-toast').innerText()).includes('is on To buy'), `${T}: Add to list puts it on To buy`);
+    ok((await sup('sf')).low && await q('sf').count() === 0 && await p.locator('.undo-toast').count() === 0, `${T}: Add to list puts it on To buy`);
     const key = (page === 'test.html' ? 'mealRotationTestSandboxV1:' : '') + 'sharedHandoffV1:restock';
     ok((await p.evaluate(k => localStorage.getItem(k), key)).includes('Furnace filters'), `${T}: and on the grocery hand-off`);
     await go('restock'); await p.locator('[data-bought=sf]').click();

@@ -47,8 +47,8 @@ const LONG = 'Wipe down the kitchen cabinets, the pantry shelves and the top of 
 
     // Done on: nothing picked beforehand
     await p.evaluate(() => entryDoneEarlier(appData.week.entries[0].id)); await wait(); const none = await picked(); await row('Monday').click(); await wait();
-    ok(none === 0 && !(await windows()) && await p.evaluate(() => appData.week.entries[0].doneDate) === '2026-12-14' && (await toast()).startsWith(`${LONG}: done Monday`), `${T}: Done on: nothing picked beforehand, one tap marks it done Monday (${await toast()})`);
-    await p.click('.undo-toast button:has-text("Undo")'); await wait(); ok(await p.evaluate(() => !appData.week.entries[0].done && !appData.tasks[0].lastDone), `${T}: Undo takes it back`);
+    ok(none === 0 && !(await windows()) && await p.evaluate(() => appData.week.entries[0].doneDate) === '2026-12-14' && await p.locator('.undo-toast').count() === 0, `${T}: Done on: nothing picked beforehand, one tap marks it done Monday, no message`);
+    await p.click('#undo'); await wait(); ok(await p.evaluate(() => !appData.week.entries[0].done && !appData.tasks[0].lastDone), `${T}: Undo takes it back`);
 
     // Schedule a task without a date: Today isn't shown as picked and can be tapped; again on the same day adds no Undo step
     await p.evaluate(() => scheduleTask('o')); await wait(); const free = await picked(); await top().locator('[data-dialog-act=save]').click(); await wait(); const asks = await top().locator('.form-dialog-error').textContent() === 'Pick a day.'; await row('Today').click(); await top().locator('[data-dialog-act=save]').click(); await wait(); const n1 = await steps();
@@ -58,7 +58,7 @@ const LONG = 'Wipe down the kitchen cabinets, the pantry shelves and the top of 
     // Add to which list?: every list can be tapped, New list goes straight on
     const add = async () => { await p.evaluate(() => { taskSelection.clear(); taskSelection.add('a'); openAddToList(); }); await wait(); };
     await add(); const lone = await picked(); await row('Saturday helper').click(); await p.waitForTimeout(250);
-    ok(lone === 0 && await p.evaluate(() => appData.todoLists[0].taskIds.join()) === 'a' && (await toast()).includes('added to Saturday helper'), `${T}: Add to which list: the first list isn't picked beforehand and takes one tap (${await toast()})`);
+    ok(lone === 0 && await p.evaluate(() => appData.todoLists[0].taskIds.join()) === 'a' && await p.locator('.undo-toast').count() === 0, `${T}: Add to which list: the first list isn't picked beforehand and takes one tap, no message`);
     await add(); await row('New list').click(); await p.waitForTimeout(250); ok(await windows() === 1 && !(await top().locator('.choice-list').count()) && await top().locator('input[type=text], .field-input').count() > 0, `${T}: New list goes straight to naming it`); await p.goBack(); await wait();
 
     // Batch edit: the pickers, Keep as is

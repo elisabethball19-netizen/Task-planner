@@ -662,7 +662,8 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         // Her ask 2026-12-18 23:15: adding a trip asks about arranging cover for the tasks that can't wait.
         if (!event && fields.kind === 'trip' && offerCover(savedId, after)) return;
         const items = packed && (packed.added || packed.removed) ? ` ${[packed.added ? `${packed.added === 1 ? '1 item' : `${packed.added} items`} added` : '', packed.removed ? `${packed.removed === 1 ? '1 item' : `${packed.removed} items`} taken off` : ''].filter(Boolean).join(', ')}.` : '';
-        showUndoToast(moved ? `${name} saved. ${moved === 1 ? '1 task moved' : `${moved} tasks moved`} ${waiting >= moved ? 'to next week' : `off ${range && rangeDays(fields) > 1 ? 'those days' : 'that day'}`}.${items}` : items ? `${name} saved.${items}` : `${name} saved`);
+        // Only when something else changed with it (S211): tasks left the day, or packing items came or went.
+        if (moved || items) showUndoToast(moved ? `${name} saved. ${moved === 1 ? '1 task moved' : `${moved} tasks moved`} ${waiting >= moved ? 'to next week' : `off ${range && rangeDays(fields) > 1 ? 'those days' : 'that day'}`}.${items}` : `${name} saved.${items}`);
       });
       return true;
     },
@@ -693,7 +694,6 @@ function offerCover(eventId, after) {
         touch(e);
       });
       after?.();
-      if (ok) afterDialogClosed(() => showUndoToast('Arrange cover added'));
       return ok;
     }
   });
@@ -818,7 +818,7 @@ function openPrepListDialog(kind, after = null) {
         saveKeep(d, rec, kind, l);
       });
       if (!ok) return false;
-      after?.(); afterDialogClosed(() => showUndoToast(`${PREP_LIST_TITLE[kind]} saved`));
+      after?.();
       return true;
     }
   });

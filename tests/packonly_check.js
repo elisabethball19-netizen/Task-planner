@@ -46,7 +46,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await f('.library-tab[data-mode=task]').click(); await f('.library-tab[data-mode=pack]').click(); ok(!await f(onM).isChecked(), `${tag}: switching tabs keeps it off`);
     await f('[data-who-person=p1]').click(); await f('[data-field=many]').fill('2'); await f(onM).scrollIntoViewIfNeeded(); await wait(); await p.screenshot({ path: `${shots}/${tag}-s92-off.png` }); await save();
     let e = await entry('Rental car papers'); ok(!await item('Rental car papers') && e.tripOnly && e.own.sectionId === 'pack-gear' && e.own.who.join() === 'p1' && e.own.qty === 2 && await row('Rental car papers') === '0 of 2', `${tag}: off, only this trip has it, with its section, person and number (${JSON.stringify(e.own)})`);
-    ok((await p.locator('.undo-toast').innerText()).includes('on the Idaho list only'), `${tag}: the message says only`);
+    ok(await p.locator('.undo-toast').count() === 0, `${tag}: no message (S211)`);
     await undo(); ok(await snap() === base0, `${tag}: one Undo takes it back`); await p.evaluate(() => redoChange()); await wait();
     await p.evaluate(() => adoptPackOrphansAll()); await p.evaluate(() => packChange('x', 't', '2026-12-18', () => {})); ok(!await item('Rental car papers') && (await entry('Rental car papers')).tripOnly, `${tag}: later changes and the tidy-up leave it off the master list`); await undo();
     ok(await p.evaluate(() => { const d = normalizeData(JSON.parse(JSON.stringify(appData))); validateData(d); return packList(d.events[0], '2026-12-18').items.some(x => x.tripOnly && x.own.qty === 2); }), `${tag}: a backup keeps it`);

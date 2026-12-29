@@ -69,7 +69,7 @@ const LONG = 'Waterproof hiking boots with the good insoles and spare laces';
     await kd.locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150);
     let r = await p.evaluate(() => [appData.tripTypes.find(t => t.id === 'k2').itemIds.length, appData.tripTypes.find(t => t.id === 'k1').itemIds.length, undoStack.length]);
     ok(r[0] === 40 && r[1] === 41 && r[2] === u0 + 1, `${T}: one save puts all 40 on Beach and Camping (the one Gear item stays), one Undo step (${r})`);
-    ok((await p.locator('.undo-toast').innerText().catch(() => '')).includes('40 items changed') && await top().locator('.pack-sel-bar').count() === 1, `${T}: a toast says 40 items changed; the ticks stay for more changes`);
+    ok(await p.locator('.undo-toast').count() === 0 && await top().locator('.pack-sel-bar').count() === 1, `${T}: no message (S211); the ticks stay for more changes`);
     // People (her ask 5:43 PM): who the ticked items are for
     await top().locator('.pack-fold-toggle', { hasText: 'Gear' }).click(); await p.waitForTimeout(80); await top().locator('[data-pick=g1]').check(); await p.waitForTimeout(60);
     ok((await top().locator('.pack-sel-bar .sel-action').allInnerTexts()).map(t => t.trim()).join('|') === 'Type|People|Edit|Delete', `${T}: the bar is Kind, People, Edit, Delete`);
