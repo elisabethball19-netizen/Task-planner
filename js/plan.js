@@ -101,6 +101,11 @@ function ownTimes(data) {
 }
 // The minutes of tasks a date may hold; Infinity when the app goes by the learned weekly total.
 function dayLimit(data, date, nudge = null) { return ownTimes(data) ? 60 * dayWeight(data, date) * (NUDGE[nudge] || 1) : Infinity; }
+/* S194 (her report 2026-12-28 4:05 PM: a 3-hour appointment left her list as it was): what a day can hold beside an appointment. Her
+   own time for that day, else about an hour (half on a Busy day). The appointment comes off it, so 3 hours leaves nothing. */
+const PLAIN_DAY = 60;
+function dayRoom(data, date, nudge = null) { return PLAIN_DAY * dayWeight(data, date) * (NUDGE[nudge] || 1); }
+function filledByAppointment(data, date, nudge = null) { const m = appointmentMinutes(data, date); return m > 0 && m >= dayRoom(data, date, nudge); }
 /* How much time the week needs to keep up (S147, her ask 2026-12-27): every repeating task's minutes spread over how often it
    comes up, for the tasks that count toward her time (not paused, ended or someone else's; daily ones only when she counts them). A task with active months
    counts only in those months, where all its turns have to fit. pinned: the part on set weekdays, daily tasks included,
@@ -283,6 +288,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
   for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d), false); load[d] += b === Infinity ? 1e9 : b; }
   const fits = (task, day) => dayFits(data, task, dateAt(day));
+  // S194: nothing that can wait goes on a day an appointment has filled (unless that is every day of the week).
+  const filled = [0, 1, 2, 3, 4, 5, 6].map(d => filledByAppointment(data, dateAt(d), nudge)), allFilled = filled.every(Boolean);
+  const mayUse = (c, d) => !filled[d] || allFilled || !c.minutes || mustDo(c.task) || rhythmDays(c.task) < 7;
   // The days from `from` on for a task; a 'Must get done' one takes a day off when nothing else is left.
   const daysFor = (task, from) => {
     const ahead = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), open = ahead.filter(d => fits(task, d));
@@ -400,7 +408,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
     if (!must && c.minutes && c.minutes * times > left) continue;   // no minutes (0, or someone else's): always fits
     // O12: a turn that falls on a trip day is left out.
     // Her ask 2026-12-19: only on the weekdays the task allows (each turn moves to the nearest allowed day, never twice on one day).
-    const open = daysFor(c.task, from);
+    const open = daysFor(c.task, from).filter(d => mayUse(c, d));
     if (!open.length) continue;
     const skippedDays = keptOf(c).filter(e => e.skipped).map(e => e.day);
     const days = times > 1 || past.length || skippedDays.length
@@ -430,7 +438,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   for (const [key, list] of [...bunches].sort((a, b) => size(b[1]) - size(a[1]))) {
     let rest = list;
     while (rest.length) {
-      const options = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= startDay).map(d => ({ d, go: rest.filter(x => fits(x.c.task, d)) })).filter(o => o.go.length)
+      const options = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= startDay).map(d => ({ d, go: rest.filter(x => fits(x.c.task, d) && mayUse(x.c, d)) })).filter(o => o.go.length)
         .map(o => ({ ...o, n: o.go.length + matesOn(key, o.d) })).filter(o => o.n > 1).sort((a, b) => b.n - a.n || score(a.d) - score(b.d) || a.d - b.d);
       const best = options.find(o => calm(o.d)) || options[0]; if (!best) break;
       for (const x of best.go) { x.day = best.d; load[best.d] += x.c.minutes; if (x.c.helper) helperLoad[best.d] += x.c.own; else if (!x.c.minutes) freeOn[best.d]++; }
@@ -443,7 +451,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
     const full = d => x.c.helper ? helperLoad[d] : x.c.minutes ? score(d) : (load[d] >= 1e9 ? 1e9 : 0) + freeOn[d];
     if (mustDo(x.c.task)) best = daysFor(x.c.task, startDay).reduce((a, d) => a < 0 || full(d) < full(a) ? d : a, -1);
     else
-    for (let d = startDay; d < 7; d++) if (fits(x.c.task, d) && (best < 0 || full(d) < full(best))) best = d;
+    for (let d = startDay; d < 7; d++) if (fits(x.c.task, d) && mayUse(x.c, d) && (best < 0 || full(d) < full(best))) best = d;
     if (best < 0) { x.day = -1; continue; }
     x.day = best; load[best] += x.c.minutes; if (x.c.helper) helperLoad[best] += x.c.own; else if (!x.c.minutes) freeOn[best]++;
   }
@@ -519,7 +527,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
     }
     if (c.rank < RANK_FLOOR || (!mustDo(c.task) && c.minutes && c.minutes > left)) continue;
     const withMates = d => calm(d) && matesOn(key, d) > 0;
-    const best = roomy(c, daysFor(c.task, startDay)).reduce((a, d) => a < 0 || withMates(d) > withMates(a) || (withMates(d) === withMates(a) && score(d) < score(a)) ? d : a, -1);
+    const best = roomy(c, daysFor(c.task, startDay).filter(d => mayUse(c, d))).reduce((a, d) => a < 0 || withMates(d) > withMates(a) || (withMates(d) === withMates(a) && score(d) < score(a)) ? d : a, -1);
     if (best < 0) continue;
     chosen.push({ c, day: best }); left -= c.minutes; load[best] += c.minutes;
   }
