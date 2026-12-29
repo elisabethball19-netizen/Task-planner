@@ -130,19 +130,28 @@ function helpHtml(page) {
     ${page.items.map(([name, text, list, ic]) => `<div class="help-item"><strong class="help-heading">${ic ? icon(ic) : ''}${escapeHtml(name)}</strong>${text ? `<p class="help-text">${words(text)}</p>` : ''}${rows(list)}</div>`).join('')}
     <div class="help-more"><p class="help-more-title">Help for other pages</p><div class="group-pick-list">${HELP_PAGES.filter(p => p !== page).map(p => `<button type="button" class="group-pick-row" data-help="${p.id}">${escapeHtml(p.label)}</button>`).join('')}</div></div>`;
 }
+// S202 (her yes 2026-12-28 5:16 PM): Show tips for this page is the first thing in the help of the page she is on; muted while none of its tips is closed.
+function helpTipsHtml() {
+  const tips = settingsOpen() ? [] : tipsOn(document.getElementById('view')); if (!tips.length) return '';
+  const hidden = readHiddenTips();
+  return `<button type="button" class="help-tips-row" data-help-tips${tips.some(t => hidden[t.id]) ? '' : ' disabled'}>${icon('info')}<span>Show tips for this page</span></button>`;
+}
 function openHelp(id = helpPageId()) {
   const show = (body, page) => {
     const panel = body.closest('.form-dialog-panel'), title = `${page.label} help`;
     if (panel.offsetHeight) panel.style.minHeight = `min(${panel.offsetHeight}px, 100%)`;   // a shorter page never shrinks the window (UI rule 64)
     panel.querySelector('.form-dialog-title').textContent = title; panel.closest('.form-dialog').setAttribute('aria-label', title);
-    body.innerHTML = helpHtml(page); body.scrollTop = 0;
+    body.innerHTML = (page === own ? helpTipsHtml() : '') + helpHtml(page); body.scrollTop = 0;
   };
-  const find = key => HELP_PAGES.find(p => p.id === key) || HELP_PAGES[0];
-  return openFormDialog({
+  const find = key => HELP_PAGES.find(p => p.id === key) || HELP_PAGES[0], own = find(helpPageId());
+  const dialog = openFormDialog({
     title: 'Help', noSave: true, cancelLabel: 'Close help',
     build: body => {
       body.classList.add('help-body'); show(body, find(id));
-      body.addEventListener('click', event => { const b = event.target.closest('[data-help]'); if (b) show(body, find(b.dataset.help)); });
+      body.addEventListener('click', event => {
+        if (event.target.closest('[data-help-tips]')) { dialog.close(); showTips(document.getElementById('view')); window.scrollTo(0, 0); return; }
+        const b = event.target.closest('[data-help]'); if (b) show(body, find(b.dataset.help)); });
     }
   });
+  return dialog;
 }

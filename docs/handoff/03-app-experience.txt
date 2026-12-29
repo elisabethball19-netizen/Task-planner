@@ -3,7 +3,7 @@ Updated: 2026-12-28 (v283). What the app does now, in short. Details, code names
 Names on screen since v204 (S96): Smorgas Chored and Smorgas Today.
 
 APP SHELL (O1, phone-confirmed 2026-12-18)
-- Opens on Today. Top bar: Undo, Redo (muted when there is nothing to undo or redo), Settings and backups (gear turns green while open; Back, check or the gear closes it and keeps the changes, X undoes them). Help (?) opens short help for the page she is on (v180). Bottom nav: Today, This Week, Tasks, Restock, and Pack while a trip is near (S108); the current item has the green pill and bold label. Today's icon is the outline goose.
+- Opens on Today. Top bar: Undo, Redo (muted when there is nothing to undo or redo), Settings and backups (gear turns green while open; Back, check or the gear closes it and keeps the changes, X undoes them). Help (?) opens short help for the page she is on (v180); its first row, Show tips for this page, brings back tips she closed there (S202). Bottom nav: Today, This Week, Tasks, Restock, and Pack while a trip is near (S108); the current item has the green pill and bold label. Today's icon is the outline goose.
 - Back steps through the screens visited. Installs to the home screen and opens offline. test.html installs separately as Task Test (gold border) with its own storage.
 - Live at https://elisabethball19-netizen.github.io/Task-planner/ (capital T).
 

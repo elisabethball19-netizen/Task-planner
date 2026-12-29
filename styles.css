@@ -1021,6 +1021,9 @@ body.trip-selecting .quick-add-fab{display:none}
 /* Help (js/help.js): headings, words and icon rows as in Meal Rotation's help window (styles.css v976) */
 .help-body{flex:1 1 auto;gap:16px}
 .help-intro{margin:0;font-size:calc(16px * var(--text-factor,1));line-height:1.35}
+.help-tips-row{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;margin:0;padding:6px 0;border:0;border-bottom:1px solid #e6e9ee;border-radius:0;background:none;color:inherit;font:inherit;font-size:calc(16px * var(--text-factor,1));text-align:left;cursor:pointer}   /* S202: Meal Rotation's .help-tips-row */
+.help-tips-row svg{flex:none;width:22px;height:22px;fill:none;stroke:#444;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.help-tips-row:disabled{opacity:.45;cursor:default}
 .help-heading{display:flex;align-items:center;gap:8px;font-size:calc(16px * var(--text-factor,1));line-height:1.35}
 .help-text{margin:0;font-size:calc(14px * var(--text-factor,1));line-height:1.35;color:var(--text-secondary)}
 .help-heading svg,.help-text svg,.help-icon-row>svg{flex:none;width:22px;height:22px;fill:none;color:var(--text);stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}

@@ -227,6 +227,12 @@ function pickerButton(field, value, text, label) {
    remembers it; an (i) button in the dialog's top corner brings the tips for that dialog back. */
 const HIDDEN_TIPS_KEY = 'ui:hiddenTips';
 function readHiddenTips() { const v = appStorage.read(HIDDEN_TIPS_KEY, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+// S202: a page has no (i) of its own; the first row of its help (js/help.js) brings its closed tips back with these two.
+const tipsOn = host => (host?._tips || []).filter(t => host.contains(t.el));
+function showTips(host) {
+  const hidden = readHiddenTips(); tipsOn(host).forEach(t => { delete hidden[t.id]; t.el.classList.remove('tip-closed'); });
+  appStorage.write(HIDDEN_TIPS_KEY, hidden); host._syncTips();
+}
 function dismissibleTip(host, el, id) {
   if (!host || !el) return el;
   if (!host._tips) {
@@ -237,8 +243,7 @@ function dismissibleTip(host, el, id) {
     host._syncTips = () => { const hidden = readHiddenTips(), any = host._tips.filter(t => host.contains(t.el)).some(t => hidden[t.id]); restore.hidden = !any; host.classList.toggle('tip-has-restore', any); };
     restore.onclick = event => {
       event.preventDefault(); event.stopPropagation();
-      const hidden = readHiddenTips(); host._tips.forEach(t => { delete hidden[t.id]; t.el.classList.remove('tip-closed'); });
-      appStorage.write(HIDDEN_TIPS_KEY, hidden); host._syncTips();
+      showTips(host);
     };
     host.append(restore);
   }
