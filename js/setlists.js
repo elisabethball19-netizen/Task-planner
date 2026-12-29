@@ -103,7 +103,7 @@ function openKeepOffList() {
   return switchList({
     title: 'Company and trips', none: 'No repeating tasks yet.',
     top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-off-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
-    tip: () => tab === 'noCompany' ? ['set-company-2', 'Turn on the tasks that can be planned while you have company. “About every” tasks that are off go on another day when there’s time.'] : ['set-trips-2', 'Turn on the tasks that can be planned while you’re on a trip. “About every” tasks that are off go on another day when there’s time.'],
+    tip: () => tab === 'noCompany' ? ['set-company-3', 'Turn on the tasks that can be planned while you have company. “About every” tasks that are off go on another day when there’s time. Tasks with set days or dates go on the first free day after, unless their next turn is within a week.'] : ['set-trips-3', 'Turn on the tasks that can be planned while you’re on a trip. “About every” tasks that are off go on another day when there’s time. Tasks with set days or dates go on the first free day after, unless their next turn is within a week.'],
     what: () => tab === 'noCompany' ? 'Plan with company' : 'Plan on trips',
     sections: () => settingSections(appData, isRepeating),
     isOn: t => !off(tab, t), set: (t, on) => { if (saved[tab](t) === !on) draft[tab].delete(t.id); else draft[tab].set(t.id, !on); },

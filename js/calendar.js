@@ -293,7 +293,10 @@ function saveKeep(d, rec, kind, l) {
 
 // Tasks left out for a trip (away) come back when the trip is deleted or no longer covers their day.
 function comeBack(data, week, today) {
-  return week.entries.filter(e => { const date = addDays(week.weekStart, e.day), task = e.away && e.skipped && date >= today && entryTask(data, e); return task && !keptOff(data, task, date) && !week.entries.some(x => x !== e && !x.skipped && x.taskId === e.taskId && x.partId === e.partId && x.day === e.day); });
+  const back = week.entries.filter(e => { const date = addDays(week.weekStart, e.day), task = e.away && e.skipped && date >= today && entryTask(data, e); return task && !keptOff(data, task, date) && !week.entries.some(x => x !== e && !x.skipped && x.taskId === e.taskId && x.partId === e.partId && x.day === e.day); });
+  // One strictly linked to a line that stays left out stays out with it (S214).
+  const gone = e => { const lead = week.entries.find(x => x.id === e.linkedTo); return !!lead && lead.away && lead.skipped && (!back.includes(lead) || gone(lead)); };
+  return back.filter(e => !gone(e));
 }
 function bringBackFromTrips(data, today) {
   const week = data.week; if (!week) return;
@@ -349,6 +352,7 @@ function easeBusyDays(data, today, only = null) {
   }
   moved += waitForNextWeek(data, later, today);
   settleApart(data, today, was);
+  placeMakeUps(data, today);
   return moved;
 }
 
@@ -668,7 +672,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
       return true;
     },
     onDelete: event ? () => {
-      if (!commitChange('Delete plan', d => { d.events = d.events.filter(x => x.id !== event.id); bringBackFromTrips(d, todayString()); })) return false;
+      if (!commitChange('Delete plan', d => { d.events = d.events.filter(x => x.id !== event.id); bringBackFromTrips(d, todayString()); placeMakeUps(d, todayString()); })) return false;
       after?.(); afterDialogClosed(() => showUndoToast(`${event.name} deleted`)); return true;
     } : null
   });

@@ -65,7 +65,7 @@ const HELP_PAGES = [
       ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.'],
       ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.']]],
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
-      ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip.'],
+      ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip. The rest go on a day after, or wait for their next turn.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],
       ['check', 'Must get done', 'Turn on the tasks that always need a spot.'],
       ['link', 'All links', 'See and change every link between tasks.'],

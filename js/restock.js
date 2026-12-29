@@ -56,6 +56,7 @@ function nextTurn(data, task, today, preview = data.week ? previewNextWeek(data,
   let date = null;
   if (task.kind === 'pinned') { for (let i = 0; i < 7 && !date; i++) { const d = addDays(today, i); if (pinnedDays(task).includes(weekdayOf(d)) && !(last && last >= d) && !keptOff(data, task, d)) date = d; } }
   else if (task.kind === 'interval') date = intervalDates(task, today, addDays(today, Math.ceil(task.every * RHYTHM_DAYS[task.unit]) * 2 + 31)).find(d => !(last && daysBetween(last, d) < shortestGap(task) / 2) && !keptOff(data, task, d)) || null;
+  if (FIXED_KINDS.includes(task.kind)) { const t = makeUps(data, task, today, date || addDays(today, 60)).find(t => !(last && last >= t.date)); if (t) return t.on; }   // S214
   else { date = last ? addDays(last, Math.round(rhythmDays(task))) : today; if (date < today) date = today;
     const open = data.week ? addDays(data.week.weekStart, 14) : today; if (date < open) date = open;
     for (let i = 0; i < 60 && (keptOff(data, task, date) || !allowedOn(task, weekdayOf(date))); i++) date = addDays(date, 1); }
