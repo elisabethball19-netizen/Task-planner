@@ -20,6 +20,7 @@ body.today-app #view{padding-bottom:0}
 
 /* The to-do list has no chevrons here, so the space kept for them goes, and busy days are plain lines. */
 .today-todos .days-task-more-space{display:none}
+.today-todos:has(.days-steps) .days-task-more-space{display:block}   /* an arrow on one row: the minutes still line up (S195) */
 .today-todos .days-busy-hit{pointer-events:none;cursor:default}
 
 /* Links to the two apps, outlined like Task Planner's "I have a few minutes" button. */

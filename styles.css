@@ -1071,6 +1071,18 @@ body.trip-selecting .quick-add-fab{display:none}
 .link-paused .link-row-text small{color:#8a9297}
 .link-row-remove svg{width:20px;height:20px}
 .link-row-actions.task-actions{margin:0;padding:0 0 4px 23px}
+/* S195: a day's steps under their task, on This Week and Today. */
+.steps-list{margin-left:14px;border-top:1px solid #56626c24}
+.steps-all{display:block;margin:0;padding:8px 0 2px}
+.steps-list+.steps-all{border-top:1px solid #56626c24}
+.days-steps-box{flex:none;padding:5px 0 8px;cursor:pointer}
+.days-steps-box .done-check{display:block}
+.days-steps-open{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.days-steps-open .who-note{white-space:nowrap}
+.days-steps-list{padding-left:32px}
+.days-steps-list .task-note{padding-left:0}
+.days-steps-list .days-task.planned{margin-right:0}
+.days-steps-list>div>.days-task-actions{padding-left:0}
 /* S187: the Steps box, same look; a tap anywhere on a row ticks it, done rows look like Today's. */
 .step-row{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:5px 0;box-sizing:border-box;cursor:pointer}
 .step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}

@@ -31,28 +31,65 @@ function doneBox(key, done, name) {
   return `<input type="checkbox" class="done-check" data-check="${escapeHtml(key)}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(name)}">`;
 }
 
-function entryLine(entry) {
-  const key = entry.logId ? `l:${entry.logId}` : `e:${entry.id}`, task = entryTask(appData, entry), isOpen = openEntry === key;
-  const name = entryName(appData, entry), safe = escapeHtml(name), who = helperName(appData, task);
+/* ---------- a day's steps under their task (S195, her ask 2026-12-28) ----------
+   Two or more steps of one task on the same day are one line with the task's name, closed at first; a tap opens the steps, each
+   with its own menu as before. What is done sits with the done ones, so the line counts what is left; a single step stays
+   'Task: Step'. rows: week entries or Today's items (both have taskId and partId); a group comes back as { taskId, steps }. */
+const openSteps = new Set();   // the opened ones, by foldKey (screen state, cleared on another page)
+function groupSteps(rows) {
+  const parts = new Map(), groups = new Map(), out = [];
+  for (const r of rows) if (r.partId) parts.set(r.taskId, (parts.get(r.taskId) || new Set()).add(r.partId));
+  for (const r of rows) {
+    if (!r.partId || parts.get(r.taskId).size < 2) { out.push(r); continue; }
+    if (!groups.has(r.taskId)) { groups.set(r.taskId, { taskId: r.taskId, steps: [] }); out.push(groups.get(r.taskId)); }
+    groups.get(r.taskId).steps.push(r);
+  }
+  return out;
+}
+const foldKey = (group, day) => `${group.taskId}|${day}${group.steps.every(x => x.done) ? '|done' : ''}`;
+function toggleSteps(key) { if (!openSteps.delete(key)) openSteps.add(key); openEntry = null; renderView(); [...document.querySelectorAll('[data-steps-fold]')].find(b => b.dataset.stepsFold === key)?.focus({ preventScroll: true }); }
+function stepName(entry) { return findTask(entry.taskId)?.parts.find(p => p.id === entry.partId)?.name || ''; }
+const entryKey = (e, date) => date ? `p:${e.taskId}:${e.partId || ''}:${date}` : e.logId ? `l:${e.logId}` : `e:${e.id}`;
+// The buttons for all the steps of an opened line, under their own small heading, so it is clear they aren't one step's.
+const allStepsText = n => n === 2 ? 'Both steps' : `All ${n} steps`;
+function allStepsHtml(text, actions, cls) { return `<p class="plan-task-group steps-all">${text}</p><div class="task-actions ${cls}">${actionButtons(actions)}</div>`; }
+// On This Week and Next week; date: the day, for next week's preview only (its lines aren't saved yet).
+function stepsLine(group, day, date = null) {
+  const { steps } = group, task = findTask(group.taskId), who = helperName(appData, task), key = foldKey(group, day), isOpen = openSteps.has(key), done = steps.every(e => e.done), safe = escapeHtml(task.name);
+  const minutes = steps.reduce((n, e) => n + entryMinutes(appData, e), 0), small = [displaySetting('showMinutes') ? minutesText(minutes) : '', `${steps.length} steps`, who].filter(Boolean).join(' · ');
+  const toggle = `data-action="toggle-steps" data-steps-fold="${escapeHtml(key)}" aria-expanded="${isOpen}"`;
+  const actions = done ? [['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']] : [['done', 'check', 'Done'], ...ENTRY_ACTIONS.map(a => date && a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a)];
+  return `<div class="plan-task plan-steps${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="g:${escapeHtml(steps.map(e => entryKey(e, date)).join(' '))}"><div class="plan-task-line"><button type="button" class="plan-task-name" ${toggle}>
+    <span class="plan-task-group">${escapeHtml(small)}</span><span class="plan-task-title">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
+    ${lastDoneMeta(taskLastDone(task))}</button>
+    <button type="button" class="iconbtn plan-task-toggle" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
+    ${isOpen ? `${taskNoteHtml(task)}<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>${allStepsHtml(allStepsText(steps.length), actions, 'plan-task-actions')}` : ''}</div>`;
+}
+// A day's lines, steps grouped.
+function dayLines(entries, day, date = null) { return groupSteps(entries).map(x => x.steps ? stepsLine(x, day, date) : date ? previewLine(x, date) : entryLine(x)); }
+// step: the line is inside its task's group, so it shows only the step's name (the note is on the group).
+function entryLine(entry, step = false) {
+  const key = entryKey(entry), task = entryTask(appData, entry), isOpen = openEntry === key;
+  const name = step ? stepName(entry) : entryName(appData, entry), safe = escapeHtml(name), who = step ? '' : helperName(appData, task);
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     <div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
       ${displaySetting('showMinutes') && entryMinutes(appData, entry) ? `<span class="plan-task-group">${entryMinutes(appData, entry)} min${who ? ` · ${escapeHtml(who)}` : ''}</span>` : who ? `<span class="plan-task-group">${escapeHtml(who)}</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
+  if (isOpen) html += (step ? '' : taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
   if (isOpen) html += (entry.partId ? '' : stepsBox(task)) + linksBox(task, entry.partId);
   return html + '</div>';
 }
 // S129: a task on Next week. Its menu is the one on This Week (her ask 2026-12-28, S185): Done and the timer do it early, for that day's turn.
-function previewLine(entry, date) {
-  const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who].filter(Boolean).join(' · ');
-  const key = `p:${entry.taskId}:${entry.partId || ''}:${date}`, isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
+function previewLine(entry, date, step = false) {
+  const task = entryTask(appData, entry), who = step ? '' : helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who].filter(Boolean).join(' · ');
+  const key = entryKey(entry, date), isOpen = openEntry === key, safe = escapeHtml(step ? stepName(entry) : entryName(appData, entry));
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
     ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${safe}</span>
     ${entryMeta(entry, task)}</button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
-    ${isOpen ? taskNoteHtml(task) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a)])}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
+    ${isOpen ? (step ? '' : taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a)])}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
 }
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
@@ -68,6 +105,9 @@ function eventLine(item) {
 // The small line under it is only the last done date, when turned on (Settings > Display > Task cards).
 function entryMeta(entry, task) {
   const part = entry.partId && task.parts.find(p => p.id === entry.partId), last = (part || task).lastDone;
+  return lastDoneMeta(last);
+}
+function lastDoneMeta(last) {
   if (!displaySetting('showLastDone')) return '';
   return `<span class="plan-task-minutes">${escapeHtml(last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet')}</span>`;
 }
@@ -109,14 +149,15 @@ function dayCard(day, today, preview = null) {
   // S170: what is done moves under a closed Completed line at the bottom of its day (next week's preview has nothing done).
   // S184: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
   const isDone = e => day < 7 && e.done, plans = calendarItemsFor(appData, date, today).filter(x => x.date === date);
-  const lines = entries.filter(e => !isDone(e)).map(e => day > 6 ? previewLine(e, date) : entryLine(e)).join(''), events = plans.filter(x => !x.done).map(eventLine).join('');
-  const done = [...jobsDoneOn(appData, date).map(eventLine), ...doneOnDate(appData, date).map(entryLine)];
-  return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${doneFold(date, done)}${events || lines || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
+  const lines = dayLines(entries.filter(e => !isDone(e)), day, day > 6 ? date : null).join(''), events = plans.filter(x => !x.done).map(eventLine).join('');
+  const jobs = jobsDoneOn(appData, date).map(eventLine), doneEntries = doneOnDate(appData, date), done = [...jobs, ...dayLines(doneEntries, day)];
+  return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${doneFold(date, done, jobs.length + doneEntries.length)}${events || lines || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
 }
-function doneFold(date, rows) {
+// count: every step counts, as on a past day.
+function doneFold(date, rows, count) {
   if (!rows.length) return '';
   const open = openDone.has(date);
-  return `<div class="day-done"><button type="button" class="day-done-head" data-action="toggle-done" data-date="${date}" aria-expanded="${open}"><span class="plan-task-check">${icon('check')}</span><span class="day-done-name">Completed <span class="day-done-count">${rows.length}</span></span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? rows.join('') : ''}</div>`;
+  return `<div class="day-done"><button type="button" class="day-done-head" data-action="toggle-done" data-date="${date}" aria-expanded="${open}"><span class="plan-task-check">${icon('check')}</span><span class="day-done-name">Completed <span class="day-done-count">${count}</span></span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? rows.join('') : ''}</div>`;
 }
 function toggleDone(date) {
   if (!openDone.delete(date)) openDone.add(date);
@@ -129,7 +170,7 @@ const timeLeftTip = (week, today) => timeLeftOver(appData, week, today) ? '<p cl
 function wireTimeLeftTip(main) { const el = main.querySelector('[data-time-left]'); if (!el) return; dismissibleTip(main, el, 'week-time-left'); main.querySelector('.tip-restore')?.remove(); }
 function renderWeek(main) {
   refreshWeek();
-  if (main.dataset.view !== 'week') { weekOffset = 0; openDone.clear(); }   // coming from another page
+  if (main.dataset.view !== 'week') { weekOffset = 0; openDone.clear(); openSteps.clear(); }   // coming from another page
   const today = todayString(), preview = weekOffset && !needsWelcome() ? previewNextWeek(appData, today) : null;
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">${preview ? 'Next' : 'This'} Week’s Tasks</h2>
     ${appData.week ? `${preview ? '' : `<button type="button" class="iconbtn" data-action="replan" title="Re-plan the days left" aria-label="Re-plan the days left">${icon('shuffle')}</button>`}<button type="button" class="iconbtn" data-action="print-week" title="Print" aria-label="Print">${icon('print')}</button>` : ''}
@@ -197,6 +238,18 @@ function todayRow(item, day) {
   if (isOpen) html += `${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}${item.partId ? '' : stepsBox(findTask(item.taskId))}${item.noteOnly || !item.taskId ? '' : linksBox(findTask(item.taskId), item.partId)}</div>`;
   return html;
 }
+// A task's steps for the day as one row on Today (S195). The box ticks them all; the name and the arrow open the steps.
+function todaySteps(group, day) {
+  const { steps } = group, task = findTask(group.taskId), left = steps.filter(x => !x.done), done = !left.length, key = foldKey(group, day), isOpen = openSteps.has(key), safe = escapeHtml(task.name), who = helperName(appData, task);
+  const minutes = displaySetting('showMinutes') ? minutesText((done ? steps : left).reduce((n, x) => n + (x.minutes || 0), 0)) : '', line = `g:${steps.map(x => x.key).join(' ')}`;
+  const count = done || left.length === steps.length ? `${steps.length} steps` : `${left.length} of ${steps.length} steps left`, toggle = `data-action="toggle-steps" data-steps-fold="${escapeHtml(key)}" aria-expanded="${isOpen}"`;
+  let html = `<div class="days-task planned days-steps${done ? ' done' : ''}" data-line="${escapeHtml(line)}"><label class="days-steps-box">${doneBox(line, done, `all steps of ${task.name}`)}</label>
+    <button type="button" class="days-steps-open" ${toggle}><span class="days-task-name">${safe} <span class="who-note">${[count, who && escapeHtml(who)].filter(Boolean).join(' · ')}</span></span>${minutes ? `<span class="days-task-min">${minutes}</span>` : ''}</button>
+    <button type="button" class="iconbtn days-task-more" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
+  if (isOpen) html += `<div class="days-steps-list">${task.notes && steps[0].actions ? taskNoteHtml(task) : ''}${steps.map(x => todayRow({ ...x, name: stepName(x), notes: '', who: '' }, day)).join('')}${steps[0].actions && !done
+    ? `<div data-line="g:${escapeHtml(left.map(x => x.key).join(' '))}">${allStepsHtml(left.length === steps.length ? allStepsText(steps.length) : left.length === 1 ? 'The step left' : `The ${left.length} steps left`, [['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS], 'days-task-actions')}</div>` : ''}</div>`;
+  return html;
+}
 const HIDE_DONE_KEY = 'ui:hideDone';   // the eye on Today: hide done tasks (screen state, not undoable)
 /* A day's list in up to three groups, no labels: Every day (plain), Planned (tinted), and, when
    Settings > Today > done to the bottom is on, one Completed group at the very bottom. A thin line
@@ -233,7 +286,7 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
   if (!groups.length && ask) return ask;
   if (!groups.length) return `<div class="days-group"><span class="days-none">${daily.length || planned.length || meal.length || calendar.length ? 'All done' : 'Nothing planned'}</span></div>`;
   const labels = { calendar: 'Calendar', daily: 'Daily tasks', meal: 'Meal prep', planned: 'Planned tasks', done: 'Completed tasks' };
-  const parts = groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}">${kind === 'planned' && spread ? `<div class="days-group-head"><p class="days-group-label">${labels[kind]}</p>${spread}</div>` : `<p class="days-group-label">${labels[kind]}</p>`}${list.map(x => todayRow(x, day)).join('')}</div>`);
+  const parts = groups.map(([kind, list]) => `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}">${kind === 'planned' && spread ? `<div class="days-group-head"><p class="days-group-label">${labels[kind]}</p>${spread}</div>` : `<p class="days-group-label">${labels[kind]}</p>`}${groupSteps(list).map(x => x.steps ? todaySteps(x, day) : todayRow(x, day)).join('')}</div>`);
   if (ask) parts.splice(groups[groups.length - 1][0] === 'done' ? parts.length - 1 : parts.length, 0, ask);
   return parts.join('');
 }
@@ -263,7 +316,7 @@ function openComingDay(date) {
 }
 function renderToday(main) {
   refreshWeek();
-  if (main.dataset.view !== 'today') comingHeight = 0;   // coming from another page
+  if (main.dataset.view !== 'today') { comingHeight = 0; openSteps.clear(); }   // coming from another page
   const hidden = appStorage.read(HIDE_DONE_KEY, false);
   const eye = `<button type="button" class="iconbtn" data-action="show-done" aria-pressed="${hidden}" title="${hidden ? 'Show done tasks' : 'Hide done tasks'}" aria-label="${hidden ? 'Show done tasks' : 'Hide done tasks'}">${icon(hidden ? 'hide' : 'show')}</button>`;
   const head = `<div class="page-title-row"><h2 class="view-page-title" tabindex="-1">Today</h2>${appData.week && !needsWelcome() ? eye : ''}</div>`
@@ -281,7 +334,7 @@ function renderToday(main) {
     const day = daysBetween(appData.week.weekStart, date);
     if (day <= 6) return plannedItems(day);
     preview = preview === undefined ? previewNextWeek(appData, today) : preview;
-    return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}:${date}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true, who: helperName(appData, entryTask(appData, e)) }));
+    return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}:${date}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true, taskId: e.taskId, partId: e.partId || null, who: helperName(appData, entryTask(appData, e)) }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
   let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
@@ -329,6 +382,34 @@ function markUndone(d, logId) {
   if (target && target.lastDone === log.date) { target.lastDone = log.prevLastDone; touch(target); touch(task); }
   if (task && log.prevParts) task.parts.forEach(p => { if (p.id in log.prevParts && p.lastDone === log.date) { p.lastDone = log.prevParts[p.id]; touch(p); } });
   d.doneLog = d.doneLog.filter(l => l.id !== logId);
+}
+
+/* All the steps of a grouped line at once (S195), one Undo step. keys: its lines ('e:' on this week, 'p:' next week's
+   preview, 'l:' a done mark with no line). */
+function stepsAct(action, keys) {
+  const today = todayString(), ids = keys.map(k => k.slice(2)), ahead = keys[0][0] === 'p', task = findTask(lineTaskId(keys[0])); if (!task) return;
+  const [, , shown] = ahead ? ids[0].split(':') : [], parts = ahead && ids.map(x => x.split(':')[1] || null);
+  const tick = (d, date) => { let n = 0; keys.forEach((k, i) => {
+    if (ahead) { markAhead(d, task.id, parts[i], shown, date); n++; return; }
+    const e = k[0] === 'e' && findEntry(d, ids[i]); if (!e || e.done) return;
+    e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); n++; }); return n; };
+  const stepsText = n => n === 1 ? '1 step' : `${n} steps`; let n = 0;
+  if (action === 'done') { if (commitChange('Done', d => { n = tick(d, today); })) showUndoToast(`${task.name}: ${stepsText(n)} done`); }
+  else if (action === 'not-done') commitChange('Not done', d => { keys.forEach((k, i) => {
+    if (k[0] === 'l') { markUndone(d, ids[i]); return; }
+    const e = findEntry(d, ids[i]); if (e?.done) { markUndone(d, e.doneLogId); reopenEntry(d, e); } }); });
+  else if (action === 'earlier') pickEarlier((date, text) => { if (commitChange('Done earlier', d => { n = tick(d, date); })) showUndoToast(`${task.name}: ${stepsText(n)} done ${text}`); });
+  else if (action === 'skip') { if (commitChange(ahead ? 'Not next week' : 'Not this week', d => { if (ahead) skipPreview(d, task.id, parts, shown, today); else ids.forEach(id => skipEntry(d, id)); })) showUndoToast(`${task.name}: ${ahead ? 'not next week' : 'not this week'}`); }
+  else if (action === 'move') {
+    const from = ahead ? shown : addDays(appData.week.weekStart, findEntry(appData, ids[0]).day);
+    pickDay('Reschedule to', from, date => { if (date !== from && commitChange('Move task', d => { if (ahead) reschedulePreview(d, task.id, parts, shown, date, today); else ids.forEach(id => rescheduleEntry(d, id, date, today)); })) dayToast(task.name, date); });
+  }
+}
+// The task a line on Today or This Week belongs to, by its key.
+function lineTaskId(key) {
+  const kind = key.slice(0, 1), id = key.slice(2);
+  if (kind === 'g') return lineTaskId(id.split(' ')[0]);
+  return kind === 'l' ? appData.doneLog.find(l => l.id === id)?.taskId : kind === 'e' ? findEntry(appData, id)?.taskId : id.split(':')[0];
 }
 
 function findEntry(d, id) { return d.week?.entries.find(e => e.id === id); }
@@ -419,10 +500,11 @@ function everyDayNotDone(taskId) {
   openEntry = null;
   if (logs.length) commitChange('Not done', d => logs.forEach(l => markUndone(d, l.id)));
 }
+function skipEntry(d, id) { const e = findEntry(d, id); if (isRepeating(entryTask(d, e))) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); skipLinked(d, id); }
 function entrySkip(id) {
   const name = entryName(appData, findEntry(appData, id));
   // A task strictly linked to this one (mop with sweep, O9) is skipped with it; skipping the linked task leaves the main one.
-  if (commitChange('Not this week', d => { const e = findEntry(d, id); if (isRepeating(entryTask(d, e))) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); skipLinked(d, id); })) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
+  if (commitChange('Not this week', d => skipEntry(d, id))) { openEntry = null; renderView(); showUndoToast(`${name}: not this week`); }
 }
 // Done and Not next week on Next week (S185); line as in previewMove. The line leaves the page, so a message says so, with Undo.
 function previewFinish(line) {
@@ -592,13 +674,16 @@ function scheduleTask(taskId) {
 
 // Done on an earlier day (backdating), from Today's task menu: yesterday back to a week ago.
 function entryDoneEarlier(id) {
+  pickEarlier((date, text) => {
+    const name = entryName(appData, findEntry(appData, id)); openEntry = null;
+    if (commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); })) showUndoToast(`${name}: done ${text}`);
+  });
+}
+function pickEarlier(onPick) {
   const today = todayString();
   const choices = [1, 2, 3, 4, 5, 6].map(k => { const date = addDays(today, -k), d = parseDate(date);
     return { value: date, label: k === 1 ? 'Yesterday' : `${WEEKDAYS[(d.getDay() + 6) % 7]}, ${MONTHS[d.getMonth()]} ${d.getDate()}` }; });
-  openChoiceDialog({ title: 'Done on', choices, value: null, onPick: date => {
-    const name = entryName(appData, findEntry(appData, id)); openEntry = null;
-    if (commitChange('Done earlier', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, date, e.late, e.forDate); e.done = true; e.doneDate = date; touch(e); })) showUndoToast(`${name}: done ${choices.find(c => c.value === date).label.replace('Yesterday', 'yesterday')}`);
-  } });
+  openChoiceDialog({ title: 'Done on', choices, value: null, onPick: date => onPick(date, choices.find(c => c.value === date).label.replace('Yesterday', 'yesterday')) });
 }
 
 /* "I have a few minutes": pick 10/15/30/60, then see what fits (js/plan.js pocketOptions).
@@ -678,6 +763,7 @@ function handleWeekChange(event) {
   if (event.target.name === 'shown-week') { showWeek(Number(event.target.value)); return true; }
   const box = event.target.closest('[data-check]'); if (!box) return false;
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
+  if (kind === 'g') { stepsAct(box.checked ? 'done' : 'not-done', id.split(' ')); return true; }
   if (kind === 'p') { if (box.checked) previewDone(...id.split(':')); return true; }
   if (kind === 'm') { setMealTick(id, box.checked); return true; }
   if (kind === 'q') { setPrepDone(id, box.checked); return true; }
@@ -690,7 +776,9 @@ function handleWeekClick(event) {
   if (handleRestockAsk(button)) return true;   // D11: Add to list / Still have some
   const action = button.dataset.action, line = button.closest('[data-line]')?.dataset.line || '';
   const [kind, id] = [line.slice(0, 1), line.slice(2)];
+  if (kind === 'g' && ['done', 'not-done', 'earlier', 'skip', 'move'].includes(action)) { stepsAct(action, id.split(' ')); return true; }
   switch (action) {
+    case 'toggle-steps': toggleSteps(button.dataset.stepsFold); break;
     case 'toggle-line': openEntry = openEntry === line ? null : line; renderView(); break;
     case 'toggle-done': toggleDone(button.dataset.date); break;
     case 'move': kind === 'p' ? previewMove(id) : entryMove(id); break;
@@ -699,7 +787,7 @@ function handleWeekClick(event) {
     case 'skip': kind === 'p' ? previewSkip(id) : entrySkip(id); break;
     case 'done': kind === 'p' ? previewFinish(id) : entryDone(id); break;
     case 'timer': kind === 'p' ? startAheadTimer(id) : startTimer(id); break;
-    case 'edit-entry': { if (kind === 'l') { const t = findTask(appData.doneLog.find(l => l.id === id)?.taskId); if (t) openTaskDialog(t); break; } if (kind === 'd' || kind === 'p') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
+    case 'edit-entry': { if (kind === 'g') { const t = findTask(lineTaskId(line)); if (t) openTaskDialog(t); break; } if (kind === 'l') { const t = findTask(appData.doneLog.find(l => l.id === id)?.taskId); if (t) openTaskDialog(t); break; } if (kind === 'd' || kind === 'p') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
     case 'not-done': kind === 'l' ? logNotDone(id) : entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;

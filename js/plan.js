@@ -794,9 +794,10 @@ function skipPreview(data, taskId, partId, shown, today) {
   ensureWeek(data, today);
   const task = data.tasks.find(t => t.id === taskId), week = data.week, preview = previewNextWeek(data, today), start = preview.weekStart;
   if (!isRepeating(task)) { setOneTimeDate(data, touch(task), addDays(start, 7), today); return; }
-  const line = preview.entries.find(e => e.taskId === taskId && (e.partId || null) === (partId || null) && addDays(start, e.day) === shown && !e.skipped); if (!line) return;
+  // partId: one step, or a list of them, all looked up in the same preview (as in reschedulePreview).
+  const parts = [].concat(partId || null), lines = preview.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && addDays(start, e.day) === shown && !e.skipped); if (!lines.length) return;
   const before = new Set(preview.entries.filter(e => e.skipped));
-  line.skipped = true; skipLinked({ ...data, week: preview }, line.id);
+  for (const line of lines) { line.skipped = true; skipLinked({ ...data, week: preview }, line.id); }
   for (const e of preview.entries.filter(x => x.skipped && !before.has(x))) {
     const on = addDays(start, e.day), moved = week.entries.filter(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && x.moveTo === on);
     moved.forEach(x => { touch(x).drop = true; });
