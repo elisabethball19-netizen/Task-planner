@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v304';
+const APP_VERSION = 'v305';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -53,7 +53,7 @@ function renderTopActions() {
     <details class="settings-group" data-settings-group="today"><summary>Today${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="doneToBottom"><span>Move done tasks to the bottom of the list</span></label></div></details>
     <details class="settings-group" data-settings-group="week"><summary>This Week${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
-      <div class="settings-group-content"><div id="dayTimesSlot"></div></div></details>
+      <div class="settings-group-content"><button type="button" class="prep-line" id="hoursLink">Hours you finish each day</button><div id="dayTimesSlot"></div></div></details>
     <details class="settings-group" data-settings-group="people"><summary>People${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><div id="peopleSlot"></div></div></details>
     <details class="settings-group" data-settings-group="lists"><summary>Master lists${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
@@ -221,7 +221,8 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'settingsCancel') cancelSettings();
   else if (button.id === 'saveBackup') saveBackup();
   else if (button.id === 'restoreBackup') chooseBackupFile();
-  else if (button.id === 'suggestDayTimes') setDayTimes(true, suggestedTimes(appData, weeklyNeed(appData, todayString()), ownTimes(appData)));
+  else if (button.id === 'suggestDayTimes') setDayTimes(true, dayTimesIdea(appData, todayString()).times);
+  else if (button.id === 'hoursLink') openHours();   // js/hours.js
   else if (button.dataset.thisIsMe) setThisIsMe(button.dataset.thisIsMe);
   else if (button.dataset.field === 'dayTime') pickDayTime(Number(button.dataset.weekday));
   else if (button.dataset.masterList) openMasterList(button.dataset.masterList);
@@ -297,7 +298,7 @@ function keepUpHtml(own) {
     : give >= goal + 60 ? `About ${timeText(goal)} is enough to keep up, so some days may have time left.`
     : 'These times keep up, with some room for days you miss.';
   return `<p class="day-time-need">${needText(need, needs)} ${says}</p>`
-    + (give < goal ? `<button type="button" class="day-time-fill" id="suggestDayTimes">Use suggested times (${timeText(suggestedTimes(appData, need, own).reduce((a, b) => a + b, 0))} a week)</button>` : '');
+    + (give < goal ? `<button type="button" class="day-time-fill" id="suggestDayTimes">Use suggested times (${timeText(dayTimesIdea(appData, todayString()).times.reduce((a, b) => a + b, 0))} a week)</button>` : '');
 }
 function renderDayTimes() {
   const slot = document.getElementById('dayTimesSlot'); if (!slot) return;
@@ -317,9 +318,9 @@ function renderDayTimes() {
 }
 function replanFromToday(d) { if (!d.week) return; const today = todayString(); ensureWeek(d, today); d.week = replanWeek(d, d.week, today); }
 function setDayTimes(on, change = null) {
-  const saved = appData.settings.dayTimes, need = weeklyNeed(appData, todayString()), usual = learnedBudget(appData, weekStartOf(todayString(), firstWeekday(appData)));
-  const minutes = ownTimes({ settings: { dayTimes: { ...saved, on: true } } }) || (need.total ? suggestedTimes(appData, need) : Array(7).fill(Math.max(15, Math.round(usual / 7 / 15) * 15)));
-  if (!commitChange('Time for each day', d => { d.settings.dayTimes = { ...saved, on, minutes: minutes.map((m, wd) => change?.[wd] ?? m) }; replanFromToday(d); })) renderDayTimes();
+  const saved = appData.settings.dayTimes, { need, times, hours } = dayTimesIdea(appData, todayString()), usual = learnedBudget(appData, weekStartOf(todayString(), firstWeekday(appData)));
+  const minutes = ownTimes({ settings: { dayTimes: { ...saved, on: true } } }) || (need.total || hours.ready ? times : Array(7).fill(Math.max(15, Math.round(usual / 7 / 15) * 15)));
+  if (!commitChange('Time for each day', d => { d.settings.dayTimes = { ...saved, on, minutes: minutes.map((m, wd) => change?.[wd] ?? m) }; if (change?.length && hours.ready) d.settings.hoursNote = todayString(); replanFromToday(d); })) renderDayTimes();
 }
 function pickDayTime(wd) {
   const now = ownTimes(appData)[wd], list = [...new Set([...DAY_TIME_CHOICES, now])].sort((a, b) => a - b);

@@ -422,6 +422,24 @@ input.preference-switch:checked::after{left:17px}
 .day-time-need{margin:0 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4}
 .day-time-others{margin:0 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4}
 .day-time-others p{margin:0 0 6px;overflow-wrap:anywhere}
+.settings-panel #hoursLink{border:0;border-radius:0;background:none;padding:8px 0;font-size:calc(15px * var(--text-factor,1));color:#333;text-align:left}   /* like the Master lists rows */
+/* S219 Hours you finish (js/hours.js) */
+.hours-table{width:100%;border-collapse:collapse;font-size:calc(14px * var(--text-factor,1))}
+.hours-table tr{border-bottom:1px solid #e1e1e1}
+.hours-table th{padding:9px 8px 9px 0;font-weight:600;text-align:left}
+.hours-table td{padding:9px 0 9px 8px;text-align:right;white-space:nowrap}
+.hours-table thead th{padding:0 0 6px 8px;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary);text-align:right}
+.hours-table thead th:first-child{padding-left:0;text-align:left}
+.hours-table abbr{text-decoration:none}
+.hours-table tbody th[scope=row]{width:1%}
+.hours-table .hours-bar{width:99%;padding-left:0}
+.hours-bar span{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--sage)}
+.hours-idea{font-weight:600}
+.hours-table.hours-weeks tbody th{width:auto;font-weight:400}
+.hours-weeks span{color:var(--text-secondary)}
+.hours-line{margin:0;font-size:calc(14px * var(--text-factor,1));line-height:1.45}
+.hours-body .week-nudge,.hours-note .week-nudge{min-height:40px;font-size:calc(15px * var(--text-factor,1))}
+.hours-note .week-nudge{display:block;margin-top:8px}
 .settings-panel .day-time-fill{min-height:40px;margin:0 0 10px}
 #dayTimesSlot .switch-option+.setting-hint{margin:-4px 0 4px 56px}
 /* O10 phone test: a closed day's list wraps to two lines; an open day's header shows only its weekday. */

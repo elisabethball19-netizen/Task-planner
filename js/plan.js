@@ -159,12 +159,52 @@ const weekdayWeight = (data, wd) => DAY_WEIGHT[data.settings?.dayKinds?.weekly?.
 function dayTimesGive(data, minutes, need) { return minutes.reduce((n, m, wd) => n + (m * weekdayWeight(data, wd) || need.pinned[wd]), 0); }
 /* The suggested time split over the weekdays: as even as it goes in quarter hours, with at least each day's set-day tasks.
    Days she set to No tasks, and Don't schedule anything days, stay free. */
-function suggestedTimes(data, need, minutes = null) {
+/* like (S219): seven weights, how much she really finishes on each weekday; the time is then divided the same way instead of evenly. */
+function suggestedTimes(data, need, minutes = null, like = null, goal = suggestedWeek(need)) {
   const open = [0, 1, 2, 3, 4, 5, 6].filter(wd => weekdayWeight(data, wd) && (!minutes?.some(Boolean) || minutes[wd]));
-  const out = Array(7).fill(0), goal = suggestedWeek(need); if (!open.length) return out;
+  const out = Array(7).fill(0); if (!open.length) return out;
+  const some = like && open.some(wd => like[wd] > 0), fill = some ? open.filter(wd => like[wd] > 0) : open, next = wd => some ? (out[wd] * weekdayWeight(data, wd) + 7.5) / like[wd] : out[wd];
   open.forEach(wd => { out[wd] = roundUp(need.pinned[wd] / weekdayWeight(data, wd), 15); });
-  while (dayTimesGive(data, out, need) < goal) out[open.reduce((a, b) => out[b] < out[a] ? b : a)] += 15;
+  while (dayTimesGive(data, out, need) < goal) out[fill.reduce((a, b) => next(b) < next(a) ? b : a)] += 15;
   return out;
+}
+/* S219 The hours she finishes on each weekday (her ask 2026-12-29; Settings > This Week, js/hours.js), from the done log: the
+   minutes each task is set to, or the timer's when she used it, on the day it was done. Someone else's tasks never count, daily
+   ones only when she counts them toward her time. A weekday's usual is the average over its last 8 weeks, 0 on a day she did nothing.
+   Left out of it: today, weeks without a single tick, and days that weren't usual (a trip, company, an appointment that fills the day, a date
+   she marked Busy, Light or without tasks), unless that weekday has no usual day at all. The suggestion comes after 4 weeks. */
+const HOURS_WEEKS = 8, FIRST_MONTH = 28, HOURS_MIN_DAYS = 14;
+const wantsDaily = data => !!data.settings?.dayTimes?.daily;
+function unusualDay(data, date) { return isTripDay(data, date) || !!rangeOn(data, date, 'company') || filledByAppointment(data, date) || !!data.settings?.dayKinds?.dates?.[date]; }
+// The first day the log can speak for: when ticking began (a tick put on an earlier day doesn't count as using the app then), or where a full log was cut (trimDoneLog).
+function hoursSince(data) {
+  const log = data.doneLog; if (!log.length) return null;
+  if (log.length >= 1000) return addDays(log[log.length - 1000].date, 1);
+  const min = list => list.reduce((a, b) => a < b ? a : b), first = min(log.map(l => l.date)), ticked = min(log.map(l => localDateString(new Date(l.changedAt || parseDate(l.date)))));
+  return first > ticked ? first : ticked;
+}
+function hoursDone(data, today) {
+  const since = hoursSince(data), daily = wantsDaily(data), start = weekStartOf(today, firstWeekday(data)), on = new Map(), off = new Map(), used = new Set();
+  const add = (m, date, n) => m.set(date, (m.get(date) || 0) + n);
+  for (const l of data.doneLog) { used.add(weekStartOf(l.date, firstWeekday(data))); if (!l.who) add(l.everyDay && !daily ? off : on, l.date, Number(l.minutes) || 0); }
+  const days = Array.from({ length: 7 }, () => ({ usual: [], other: [] })); let counted = 0, dailyMinutes = 0;
+  if (since) for (let date = [since, addDays(today, -7 * HOURS_WEEKS)].sort()[1]; date < today; date = addDays(date, 1)) {
+    if (!used.has(weekStartOf(date, firstWeekday(data)))) continue;
+    const odd = unusualDay(data, date); days[weekdayOf(date)][odd ? 'other' : 'usual'].push(on.get(date) || 0);
+    if (!odd) { counted++; dailyMinutes += off.get(date) || 0; }
+  }
+  const byDay = days.map(d => { const list = d.usual.length ? d.usual : d.other; return list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0; });
+  const weeks = []; for (let i = 0; since && i < HOURS_WEEKS && addDays(start, 6 - 7 * i) >= since; i++) {
+    const from = addDays(start, -7 * i), dates = [0, 1, 2, 3, 4, 5, 6].map(d => addDays(from, d));
+    weeks.push({ from, to: dates[6], minutes: dates.reduce((n, d) => n + (on.get(d) || 0), 0), trip: dates.some(d => isTripDay(data, d)), company: dates.some(d => rangeOn(data, d, 'company')) });
+  }
+  const readyOn = since && addDays(since, FIRST_MONTH);
+  return { since, readyOn, ready: !!since && today >= readyOn && counted >= HOURS_MIN_DAYS && byDay.some(Boolean), byDay, week: byDay.reduce((a, b) => a + b, 0), otherDaily: counted ? dailyMinutes / counted * 7 : 0, weeks };
+}
+// The one suggestion Settings and the hours window both give: enough time to keep up, and never less than she finishes now (one-time tasks take time too), divided like the days she really gets things done once there is a month to go by.
+function dayTimesIdea(data, today) {
+  const need = weeklyNeed(data, today, wantsDaily(data)), hours = hoursDone(data, today);
+  return { need, hours, times: suggestedTimes(data, need, ownTimes(data), hours.ready ? hours.byDay : null, Math.max(suggestedWeek(need), hours.ready ? Math.round(hours.week / 15) * 15 : 0)) };
 }
 // Whether a day from `from` on in a week plan still has half an hour or more of her own time open (only what is due gets planned).
 function timeLeftOver(data, week, from) {

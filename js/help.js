@@ -118,7 +118,7 @@ const HELP_PAGES = [
       ['check', 'Save settings', 'Keep your changes.'],
       ['close', 'Cancel settings', 'Undo the changes you just made.']]],
     ['Today', 'Move done tasks to the bottom of the list.'],
-    ['This Week', 'Tap the circle beside a day to start your week on it. Choose how much time you want to spend on tasks each day. The app says how much time your repeating tasks need, and can suggest times that keep up.'],
+    ['This Week', 'Tap the circle beside a day to start your week on it. Choose how much time you want to spend on tasks each day. The app says how much time your repeating tasks need, and can suggest times that keep up. Tap Hours you finish each day to see how much you get done on each day of the week. After your first month it also suggests how to divide your time.'],
     ['People', 'Add your family, so you can choose who does a task and pack for each person.'],
     ['Master lists', 'Change your full packing list, the jobs to do before trips and company, and your tags. A tag like Upstairs can also plan its tasks on the same day: tap the tag and turn on Plan these tasks together.'],
     ['Display', 'Change the text size, what shows on your tasks and when Pack shows in the bottom bar.'],

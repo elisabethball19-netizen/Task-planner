@@ -201,8 +201,8 @@ function renderWeek(main) {
     <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + weeks + bar + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
-  dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main);
+  main.innerHTML = head + weeks + bar + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main); wireHoursNote(main);   // js/hours.js
 }
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
 // This week / Next week, Meal Rotation's weekSelector (ui.js; .week-selector in styles.css): two radios on one line under the title.
@@ -772,8 +772,8 @@ function openDayKind(day) {
       const label = DAY_KINDS.find(k => k[0] === kind)[1];
       commitChange(label, d => {
         const k = d.settings.dayKinds = { weekly: { ...(d.settings.dayKinds?.weekly || {}) }, dates: { ...(d.settings.dayKinds?.dates || {}) } };
-        // Dates before this week are no longer needed.
-        for (const old of Object.keys(k.dates)) if (old < d.week.weekStart) delete k.dates[old];
+        // Dates older than the hours window looks back (S219) are no longer needed.
+        for (const old of Object.keys(k.dates)) if (old < addDays(d.week.weekStart, -7 * (HOURS_WEEKS + 1))) delete k.dates[old];
         if (repeat === 'weekly') { delete k.dates[date]; if (kind === 'normal') delete k.weekly[wd]; else k.weekly[wd] = kind; }
         else k.dates[date] = kind;
         // One day of next week leaves this week's plan alone; next week's preview follows by itself (S129).
@@ -935,6 +935,7 @@ function handleWeekClick(event) {
     case 'replan': replan(); break;
     case 'print-week': openPrintWeek(); break;
     case 'spread': spreadOut(); break;
+    case 'see-hours': openHours(); break;   // S219, js/hours.js
     case 'rhythm-yes': case 'rhythm-no': answerRhythm(button.closest('[data-rhythm-task]').dataset.rhythmTask, action === 'rhythm-yes'); break;
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;
     case 'coming-day': openComingDay(button.dataset.date); break;
