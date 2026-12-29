@@ -2,6 +2,7 @@
    batch edit, Done, Pause, Delete, saved to-do lists with ticks that mark tasks done, select / deselect all, folding lists, sort and filter sheets, Undo, both pages.
    Run from the repo root: node tests/tasklist_check.js */
 const { chromium } = require('playwright');
+const { pickSched, schedOf } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -286,7 +287,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Schedule in the editor (D14): days, daily with 6+ days, set days, intervals
     const dishes = () => p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Dishes and kitchen reset'); return `${t.kind}/${JSON.stringify(t.days || null)}/${t.startDate || ''}/${t.every}${t.unit}`; });
     await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
-    ok(await top().locator('[data-sched-mode=days]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-set-day][aria-pressed=true]').count() === 7 && (await top().locator('[data-days-note]').textContent()) === '(a daily task)', `${T}: a daily task opens as Schedule days with all seven circles on`);
+    ok(await schedOf(p) === 'days' && await top().locator('[data-set-day][aria-pressed=true]').count() === 7 && (await top().locator('[data-days-note]').textContent()) === '(a daily task)', `${T}: a daily task opens as Schedule days with all seven circles on`);
     await top().locator('[data-set-day="6"]').click();
     await p.screenshot({ path: `${shots}/${T}-editor-schedule-days-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
@@ -300,7 +301,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await top().locator('[data-set-day="4"]').click(); await top().locator('[data-set-day="5"]').click();
     await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()) === 'Pick the days for this task.', `${T}: at least one day is needed`);
-    await top().locator('[data-sched-mode=interval]').click();
+    await pickSched(p, 'interval');
     ok(await top().locator('[data-field=start]').isVisible() && await top().locator('[data-field=every]').isVisible() && !(await top().locator('[data-set-day="0"]').isVisible()), `${T}: Schedule intervals shows How often and a first date`);
     await top().locator('[data-field=every]').fill('2'); await top().locator('[data-field=unit]').click(); await top().locator('.choice-option', { hasText: 'Weeks' }).click(); await p.waitForTimeout(120);
     await top().locator('[data-field=start]').click(); await top().locator('.cal-day[data-date="2026-12-18"]').click(); await top().locator('[aria-label="Use this date"]').click(); await p.waitForTimeout(80);
@@ -309,7 +310,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await dishes() === 'interval/null/2026-12-18/2week' && (await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).textContent()).includes('Every 2 weeks from Dec 18'), `${T}: an interval task saves its rhythm and first date (${await dishes()})`);
     await p.locator('.tl-row', { hasText: 'Dishes and kitchen reset' }).locator('.tl-name').click();
-    await top().locator('[data-sched-mode=turn]').click(); await top().locator('[data-turn-day="6"]').click();
+    await pickSched(p, 'turn'); await top().locator('[data-turn-day="6"]').click();
     await p.screenshot({ path: `${shots}/${T}-editor-schedule-turn-360.png` });
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     ok(await dishes() === 'turn/[0,1,2,3,4,5]//2week', `${T}: Let the app decide keeps the days left on (${await dishes()})`);
@@ -355,11 +356,11 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Repeats switch (2026-12-20): opens the full New task window with the name and minutes carried over
     await p.click('#quickAdd'); await top().locator('[data-field=name]').fill('Descale the kettle'); await top().locator('[data-field=minutes]').fill('20');
     await top().locator('.switch-option', { hasText: 'Repeats' }).click(); await p.waitForTimeout(150);
-    const full = await p.evaluate(() => { const d = [...document.querySelectorAll('.form-dialog')]; const t = d[d.length - 1]; return `${d.length}/${t.getAttribute('aria-label')}/${t.querySelector('[data-field=name]').value}/${t.querySelector('[data-field=minutes]').value}/${!!t.querySelector('[data-sched-mode]')}`; });
+    const full = await p.evaluate(() => { const d = [...document.querySelectorAll('.form-dialog')]; const t = d[d.length - 1]; return `${d.length}/${t.getAttribute('aria-label')}/${t.querySelector('[data-field=name]').value}/${t.querySelector('[data-field=minutes]').value}/${!!t.querySelector('[data-field=sched]')}`; });
     ok(full === '1/Quick add/Descale the kettle/20/true', `${T}: Repeats swaps Quick add for the full task form, same title (${full})`);
     ok(await top().locator('[data-field=repeat]').isChecked() && await top().locator('[data-field=name]').getAttribute('placeholder') === 'What needs doing?', `${T}: the full form keeps the Repeats switch and the same hint`);
     await top().locator('.switch-option', { hasText: 'Repeats' }).click(); await p.waitForTimeout(150);
-    ok(await top().locator('[data-sched-mode]').count() === 0 && await top().locator('[data-field=name]').inputValue() === 'Descale the kettle' && !(await top().locator('[data-field=repeat]').isChecked()), `${T}: switching Repeats off goes back to the short Quick add, name kept`);
+    ok(await top().locator('[data-field=sched]').count() === 0 && await top().locator('[data-field=name]').inputValue() === 'Descale the kettle' && !(await top().locator('[data-field=repeat]').isChecked()), `${T}: switching Repeats off goes back to the short Quick add, name kept`);
     await top().locator('.switch-option', { hasText: 'Repeats' }).click(); await p.waitForTimeout(150);
     ok(await p.evaluate(() => history.state?.taskPlannerDialog) === 1, `${T}: swapping views keeps one history step`);
     await p.goBack(); await p.waitForTimeout(120);
@@ -369,7 +370,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     if (!(await p.locator('.group-card.open[data-bucket=once]').count())) await p.click('.group-card[data-bucket=once] [data-action=toggle-group]');
     await p.click('.group-card[data-bucket=once] [data-action=add-bucket]');
     await p.waitForTimeout(80);
-    ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-sched-mode]').count() === 0, `${T}: the One-time section's + opens Quick add`);
+    ok(await top().getAttribute('aria-label') === 'Quick add' && await top().locator('[data-field=sched]').count() === 0, `${T}: the One-time section's + opens Quick add`);
     await p.goBack(); await p.waitForTimeout(100);
     await p.click('[data-tab=all]').catch(() => {});
     // Bar goes away on other screens

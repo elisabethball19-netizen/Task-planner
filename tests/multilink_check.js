@@ -2,6 +2,7 @@
    them all, else the first wins and the app says so; the Links box, Edit task, Undo, removing, circles. Fixed clock (Mon
    2026-12-14). Run from the repo root: node tests/multilink_check.js */
 const { chromium } = require('playwright');
+const { pickSched } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -61,7 +62,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await open('m'); await box().locator('[data-link-act=add]').click(); await wait(); await top().locator('[data-field=link]').click(); await wait(); ok(await top().locator('.choice-option').count() === 0 || !(await top().locator('.choice-option').allTextContents()).some(x => /Groceries|Vacuum|sheets/.test(x)), `${N}: a task it already goes with isn't offered again`);
     while (await p.locator('.form-dialog').count()) { await p.goBack(); await wait(); }
     // Set days instead of Roughly: it follows nothing any more, in one Undo step
-    await p.evaluate(() => openTaskDialog(findTask('m'))); await wait(); await top().locator('[data-sched-mode=days]').click(); await top().locator('[data-set-day="4"]').click(); await top().locator('[aria-label=Save]').click(); await wait(300); ok(await links() === '', `${N}: with Set days it follows nothing (${await links()})`); await p.evaluate(() => undoChange()); ok(await links() === 's,g,v', `${N}: Undo brings them back`);
+    await p.evaluate(() => openTaskDialog(findTask('m'))); await wait(); await pickSched(p, 'days'); await top().locator('[data-set-day="4"]').click(); await top().locator('[aria-label=Save]').click(); await wait(300); ok(await links() === '', `${N}: with Set days it follows nothing (${await links()})`); await p.evaluate(() => undoChange()); ok(await links() === 's,g,v', `${N}: Undo brings them back`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 360 && !errors.length, `${N}: nothing sticks out, no page errors ${errors.join(' | ')}`); await ctx.close();
   }
   await browser.close(); server.close();

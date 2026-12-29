@@ -627,10 +627,16 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .text-link.filter-line-clear{min-height:32px;padding:0 2px;font-size:inherit;color:#2f6f4f}
 
 /* Schedule (D15): three one-tap buttons and the sentence that says what will happen */
-.sched-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.sched-choices .week-nudge{min-height:40px;padding:4px 4px;white-space:nowrap;font-size:calc(15px * var(--text-factor,1))}
-.month-day-choices{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
-.month-day-choices .week-nudge{min-height:40px;padding:4px 2px}
+/* 'Exactly every 2 weeks' on one line (S206); on a narrow screen or with large text the number and unit go below. */
+.sched-row{flex-wrap:wrap;gap:6px 4px}
+.sched-row .field-picker{flex:1 0 auto;width:auto;gap:2px;padding-left:8px;padding-right:6px;white-space:nowrap}
+.sched-often{display:flex;flex:0 0 auto;gap:4px}
+.sched-often[hidden]{display:none}
+.sched-often .field-number{width:calc(40px * var(--text-factor,1));flex:none;padding-left:4px;padding-right:4px;text-align:center;appearance:textfield;-moz-appearance:textfield}
+.sched-often .field-number::-webkit-inner-spin-button{display:none}
+.setting-line{justify-content:space-between}
+.setting-line .field-label{flex:1 1 0;min-width:min-content}
+.setting-line .field-picker{flex:0 1 auto;width:auto;min-width:154px;gap:6px;padding-left:8px;padding-right:8px}
 .sched-summary{margin:2px 0 0;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#3a424b}
 [data-turn-days][hidden]{display:none}
 [data-turn-days]{display:flex;flex-direction:column;gap:5px}

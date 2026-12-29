@@ -2,6 +2,7 @@
    the Plan ahead dialog and editor, Today and This Week lines, ticking, Undo, Back, saved data. Fixed clock (Wed 2026-12-16).
    Run from the repo root: node tests/calendar_check.js */
 const { chromium } = require('playwright');
+const { schedOf } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -314,7 +315,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().getAttribute('aria-label') === 'Edit task', `${T}: a daily task opens from the card`);
     await top().locator('[aria-label=Cancel]').click();
     await p.click('[data-action=add-daily]');
-    ok(await top().getAttribute('aria-label') === 'New task' && await top().locator('[data-sched-mode=days]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-set-day][aria-pressed=true]').count() === 7, `${T}: + on the card starts a new daily task (Schedule days, all seven)`);
+    ok(await top().getAttribute('aria-label') === 'New task' && await schedOf(p) === 'days' && await top().locator('[data-set-day][aria-pressed=true]').count() === 7, `${T}: + on the card starts a new daily task (Schedule days, all seven)`);
     await top().locator('[aria-label=Cancel]').click();
     await p.locator('.daily-card').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-daily-card-360.png` });
     // Her ask 2026-12-26 10:45 PM: past days of a trip (from its real first day, before this week) and of a visit say so on one short line

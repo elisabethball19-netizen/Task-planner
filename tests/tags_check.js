@@ -5,6 +5,7 @@
    deleting a tag keeps its tasks. Both app files, fixed clock (Wed 2026-12-16).
    Run from the repo root: node tests/tags_check.js */
 const { chromium } = require('playwright');
+const { pickSched } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -74,7 +75,7 @@ function oldData() {
     await p.click('.task-row[data-task-id=t1] [data-action=edit-task]'); await p.waitForTimeout(100);
     ok(await p.isChecked('.form-dialog [data-field=repeat]') && await p.locator('.form-dialog [data-field=group]').count() === 0 && (await p.locator('.form-dialog [data-tags] .recipe-tag-chip').allTextContents()).join() === 'Kitchen×', `${T}: Edit task: Repeats on, no Group field, Kitchen as a tag chip`);
     await p.click('.form-dialog [data-field=repeat]');
-    ok(!(await p.isVisible('.form-dialog [data-sched-mode]')) && !(await p.isVisible('.form-dialog .month-chips')), `${T}: Repeats off hides the schedule and months`);
+    ok(!(await p.isVisible('.form-dialog [data-field=sched]')) && !(await p.isVisible('.form-dialog [data-field=months]')), `${T}: Repeats off hides the schedule and months`);
     await p.screenshot({ path: `${shots}/${T}-tags-edit-onetime-360.png` });
     await p.click('.form-dialog [aria-label=Cancel]'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.tasks.find(t => t.id === 't1').repeats === true), `${T}: X keeps it repeating`);
@@ -84,7 +85,7 @@ function oldData() {
     await p.click('#undo'); ok(await p.evaluate(() => appData.tasks.find(t => t.id === 't1').repeats === true), `${T}: Undo makes it repeat again`);
     await p.click('[data-bucket=once] [data-action=toggle-group]'); await p.click('.task-row[data-task-id=t4] .task-toggle'); await p.click('.task-row[data-task-id=t4] [data-action=edit-task]'); await p.waitForTimeout(100);
     ok(!(await p.isChecked('.form-dialog [data-field=repeat]')), `${T}: a one-time task opens with Repeats off`);
-    await p.click('.form-dialog [data-field=repeat]'); await p.click('.form-dialog [data-sched-mode=turn]'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(100);
+    await p.click('.form-dialog [data-field=repeat]'); await pickSched(p, 'turn'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(100);
     ok(await p.evaluate(() => { const t = appData.tasks.find(x => x.id === 't4'); return t.repeats === true && t.kind === 'turn'; }), `${T}: switching Repeats on saves a repeating task`);
     await p.click('#undo');
     // Many tags, long names, wrap in the editor

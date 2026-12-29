@@ -2,6 +2,7 @@
    the next day and into the new week once; days off, trips, Not this week, links, steps, the switch, Undo. Fixed clock.
    Run from the repo root: node tests/mustdo_check.js */
 const { chromium } = require('playwright');
+const { pickSched } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -115,8 +116,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await box.isVisible() && !(await box.isChecked()) && /light day/.test(await text()), `${file}: Quick add > Repeats shows the switch, off at first`);
     await box.click(); const t = await text(); ok(/always gets a spot/.test(t), `${file}: the sentence says what it does (${t})`);
     await box.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/mustdo-add-${width}.png` });
-    await p.locator('[data-sched-mode=days]').last().click(); ok(!(await box.isVisible()), `${file}: hidden for Set days`);
-    await p.locator('[data-sched-mode=turn]').last().click(); ok(await box.isChecked(), `${file}: kept when back on Roughly`);
+    await pickSched(p, 'days'); ok(!(await box.isVisible()), `${file}: hidden for Set days`);
+    await pickSched(p, 'turn'); ok(await box.isChecked(), `${file}: kept when back on Roughly`);
     await p.locator('.form-dialog-panel button[aria-label^=Save]:visible').last().click(); await p.waitForTimeout(400);
     const st = () => p.evaluate(n => { const t = appData.tasks.find(x => x.name === n); return t ? [!!t.mustDo, appData.week.entries.filter(e => e.taskId === t.id).length].join() : 'none'; }, name);
     ok(await st() === 'true,1', `${file}: saved, and on this week right away (${await st()})`);
@@ -135,12 +136,12 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await row('noTrips').click(); await box.click(); await box.click(); ok(!(await row('noTrips').isChecked()), `${file}: set by hand, it stays`);
     await save(); const raw = () => p.evaluate(n => String(appData.tasks.find(x => x.name === n).noTrips), name); ok(await raw() === 'false', `${file}: saved as off (${await raw()})`);
     await p.evaluate(() => loadData()); await edit(); ok(!(await row('noTrips').isChecked()), `${file}: still off when opened again`); await row('noTrips').click(); await save(); ok(await raw() === 'undefined', `${file}: on again is the default (${await raw()})`); await edit();
-    await p.locator('[data-sched-mode=days]').last().click(); await row('noTrips').click(); await row('noCompany').click(); await row('noCompany').scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/keepoff-${width}.png` });
+    await pickSched(p, 'days'); await row('noTrips').click(); await row('noCompany').click(); await row('noCompany').scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/keepoff-${width}.png` });
     await save(); ok(await task() === 'pinned,false,true,true', `${file}: saved for Set days (${await task()})`);
-    await edit(); await p.locator('[data-sched-mode=turn]').last().click(); await save(); ok(await task() === 'turn,false,true,true', `${file}: back to Roughly keeps both (${await task()})`);
+    await edit(); await pickSched(p, 'turn'); await save(); ok(await task() === 'turn,false,true,true', `${file}: back to Roughly keeps both (${await task()})`);
     await p.evaluate(() => { undoChange(); }); ok(await task() === 'pinned,false,true,true', `${file}: Undo`);
     // S144: an Every day task on a trip day: on Today, off with its own switch; the company one is there too since S176.
-    await edit(); await p.locator('[data-sched-mode=days]').last().click(); for (let i = 0; i < 7; i++) { const b = p.locator('.form-dialog').last().locator(`[data-set-day="${i}"]`); if (await b.getAttribute('aria-pressed') === 'false') await b.click(); }
+    await edit(); await pickSched(p, 'days'); for (let i = 0; i < 7; i++) { const b = p.locator('.form-dialog').last().locator(`[data-set-day="${i}"]`); if (await b.getAttribute('aria-pressed') === 'false') await b.click(); }
     ok(await row('noTrips').isVisible() && await row('noCompany').isVisible(), `${file}: every day: both switches (S176)`); if (await row('noCompany').isChecked()) await row('noCompany').click();
     if (await row('noTrips').isChecked()) await row('noTrips').click(); await row('noTrips').scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.screenshot({ path: `${shots}/daily-keepoff-${width}.png` }); await save();
     await p.evaluate(() => { commitChange('trip', d => { d.events.push(touch({ id: 'tr', kind: 'trip', name: 'Lake Tahoe', date: '2026-12-15', endDate: '2026-12-17', repeat: 'none', repeatUntil: null, busy: null, guests: null, extraPrep: [], done: {} })); }); showView('today'); }); await p.waitForTimeout(300);

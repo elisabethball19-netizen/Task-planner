@@ -1,6 +1,7 @@
 /* Logic checks for the 2026-12-23 simplify batch: every field in view in the task windows, notes on a task, the backup reminder and
    the tap-a-date tip on This Week. Both pages, 360px. Run from the repo root: node tests/taskextras_check.js */
 const { chromium } = require('playwright');
+const { pickSched, tapMonths } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -30,9 +31,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // ---- Everything in view (S155, her ask 2026-12-27): no More options fold; Active months above Notes
     const order = () => top().evaluate(d => [...d.querySelectorAll('.field-label')].filter(e => e.offsetParent).map(e => e.firstChild.textContent.trim()).join('|'));
     await edit('Mop floors'); await p.waitForTimeout(80);
-    ok(await box('[data-more]').count() === 0 && !(await top().innerText()).includes('More options') && await order() === 'Task|How long does it take you?|Schedule|How often|When|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Edit task shows everything, Active months above Notes (${await order()})`);
-    await p.screenshot({ path: `${shots}/${T}-edit-flat-360.png` }); await box('.month-chips').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-2-360.png` }); await box('[data-keep-off]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-3-360.png` });
-    await box('[data-sched-mode=interval]').click(); ok(await order() === 'Task|How long does it take you?|Schedule|Date|Repeat|Ends|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Exact date: Ends right after Repeat (${await order()})`); await box('[data-sched-mode=turn]').click();
+    ok(await box('[data-more]').count() === 0 && !(await top().innerText()).includes('More options') && await order() === 'Task|How long does it take you?|Schedule|When|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Edit task shows everything, Active months above Notes (${await order()})`);
+    await p.screenshot({ path: `${shots}/${T}-edit-flat-360.png` }); await box('[data-field=months]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-2-360.png` }); await box('[data-keep-off]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-3-360.png` });
+    await pickSched(p, 'interval'); ok(await order() === 'Task|How long does it take you?|Schedule|Starting|Ends|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Exact date: Starting and Ends after Schedule (${await order()})`); await pickSched(p, 'turn');
     await box('[data-field=notes]').fill('  Blue bottle under the sink\nOnly on tile  ');
     await save();
     ok((await task('Mop floors')).notes === 'Blue bottle under the sink\nOnly on tile', `${T}: the note saves, trimmed`);
@@ -41,15 +42,15 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await edit('Mop floors'); await box('[data-field=notes]').fill('changed'); await p.goBack(); await p.waitForTimeout(100);
     ok((await task('Mop floors')).notes.startsWith('Blue'), `${T}: Back leaves the note as it was`);
     await edit('Mop floors'); await save(); ok(!(await p.locator('.form-dialog').count()) && (await task('Mop floors')).parts.length === 3, `${T}: saving untouched keeps steps and note`);
-    // No month picked: the window says why and shows the months
+    // No month picked: the months window says why
     await edit('Clean the gutters');
-    for (const m of [4, 5, 10, 11]) await box(`[data-month="${m}"]`).click();
-    await box('[data-tags-field]').scrollIntoViewIfNeeded(); await top().locator('[data-dialog-act=save]').click();
-    ok(await box('.month-chips').evaluate(e => { const r = e.getBoundingClientRect(), b = e.closest('.form-dialog-body').getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }) && (await box('.form-dialog-error').textContent()).includes('month'), `${T}: no month picked: it says so and shows the months`);
+    await tapMonths(p, [4, 5, 10, 11]);
+    ok((await top().locator('.form-dialog-error').textContent()).includes('month') && await top().locator('.month-chips').isVisible(), `${T}: no month picked: the months window says so and stays open`);
+    await p.goBack(); await p.waitForTimeout(140); ok((await box('[data-field=months]').innerText()).trim() === 'Apr–May, Oct–Nov', `${T}: Back out of it keeps the months (${await box('[data-field=months]').innerText()})`);
     await p.goBack(); await p.waitForTimeout(80);
     // One-time task: no months or links in it
     await edit('Pack for a trip');
-    ok(!(await box('.month-chips').isVisible()) && await box('[data-field=notes]').isVisible() && await box('[data-parts]').count() === 1, `${T}: a one-time task has notes, steps and tags only`);
+    ok(!(await box('[data-field=months]').isVisible()) && await box('[data-field=notes]').isVisible() && await box('[data-parts]').count() === 1, `${T}: a one-time task has notes, steps and tags only`);
     await p.goBack(); await p.waitForTimeout(80);
 
     // ---- Notes where a task is open; text is safe
@@ -130,7 +131,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // S128: How long is optional for every task; a number outside 0 to 600 is still refused
     { const f = x => p.locator('.form-dialog').last().locator(x), w = () => p.waitForTimeout(150), m = n => p.evaluate(n => appData.tasks.find(t => t.name === n)?.minutes, n), saveIt = async () => { await f('[data-dialog-act=save]').click(); await w(); }, err = () => f('.form-dialog-error').textContent();
     await p.evaluate(() => openTaskDialog(null)); await w(); ok(await f('[data-field=minutes]').inputValue() === '' && await f('[data-minutes-optional]').isVisible(), `${T}: New task starts with empty, optional minutes`);
-    await f('[data-field=name]').fill('Empty trash'); await f('[data-sched-mode=days]').click(); await f('[data-field=minutes]').fill('601'); await saveIt(); ok((await err()).includes('0 to 600'), `${T}: 601 is still refused`);
+    await f('[data-field=name]').fill('Empty trash'); await pickSched(p, 'days'); await f('[data-field=minutes]').fill('601'); await saveIt(); ok((await err()).includes('0 to 600'), `${T}: 601 is still refused`);
     await f('[data-field=minutes]').fill(''); await saveIt(); ok(await m('Empty trash') === 15, `${T}: a repeating task saves without minutes, as 15`);
     await p.evaluate(() => { commitChange('x', d => { Object.assign(d.tasks.find(t => t.name === 'Empty trash'), { minutes: 9, timedRuns: [9, 9] }); }); }); await edit('Empty trash'); await w(); await f('[data-field=minutes]').fill(''); await p.screenshot({ path: `${shots}/${T}-edit-nominutes-360.png` }); await saveIt();
     ok(await m('Empty trash') === 15 && !(await task('Empty trash')).timedRuns, `${T}: clearing them in Edit task works, and the timer's average starts over`);

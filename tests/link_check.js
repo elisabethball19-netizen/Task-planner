@@ -2,6 +2,7 @@
    bread, across weeks) and Roughly links (towels before or on laundry day, S138): planning, waiting, moving and skipping together, the task editor, Undo. Fixed clock (Mon 2026-12-14).
    Run from the repo root: node tests/link_check.js */
 const { chromium } = require('playwright');
+const { pickSched } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -210,8 +211,8 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(JSON.stringify(await linkLine()) === JSON.stringify([`The day after ${lead}`]) && await p.locator('.form-dialog').count() === 1, `${T}: Back closes only the link window and keeps the old link`);
     await top().locator('[data-link-field]').scrollIntoViewIfNeeded();
     await p.screenshot({ path: `${shots}/${T}-link-editor-360.png` });
-    await top().locator('[data-sched-mode=days]').click(); ok(!(await linkLine()).length, `${T}: Goes with is only for Roughly tasks`);
-    await top().locator('[data-sched-mode=turn]').click();
+    await pickSched(p, 'days'); ok(!(await linkLine()).length, `${T}: Goes with is only for Roughly tasks`);
+    await pickSched(p, 'turn');
     await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(80);
     const link = await p.evaluate(n => JSON.stringify((({ roughly, days, before }) => ({ roughly, days, before }))(appData.tasks.find(t => t.name === n).link)), mopName);
     ok(link === '{"roughly":false,"days":1,"before":false}', `${T}: the link saves (${link})`);

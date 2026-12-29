@@ -275,9 +275,28 @@ function openGroupDialog(group = null, after = null, startOn = false) { // after
   });
 }
 
-// The Schedule choice (D15, her pick 2026-12-19: option B): three one-tap buttons, each showing only what it needs,
-// with a plain sentence above them saying what will happen.
-const SCHEDULE_CHOICES = [['turn', 'Roughly'], ['days', 'Set days'], ['interval', 'Exact date']];
+// The Schedule choice: a drop-down that starts the sentence, 'About every 2 weeks' (S206, her pick 2026-12-28; three buttons
+// since D15), with a plain line below saying what will happen. Only what the picked one needs shows.
+const SCHEDULE_CHOICES = [['turn', 'About every'], ['interval', 'Exactly every'], ['days', 'On set days']];
+const scheduleWord = mode => SCHEDULE_CHOICES.find(([k]) => k === mode)[1];
+// One setting on one line, its value on the right; a tap opens it (S206: nothing hidden, her S160 rule, but calmer).
+const settingLine = (label, button, attrs) => `<div class="field" data-weekly-only ${attrs}><div class="field-row setting-line"><span class="field-label">${label}</span>${button}</div></div>`;
+const activeMonthsText = months => monthsText(months) || 'All year';
+/* Active months: the twelve months as chips; the check keeps them. */
+function openMonthsDialog(picked, onPick) {
+  const dialog = openFormDialog({
+    title: 'Active months',
+    build: body => {
+      body.innerHTML = `<p class="field-hint">Tap a month to turn it on or off.</p><div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${picked.includes(i + 1)}">${m}</button>`).join('')}</div>`;
+      body.addEventListener('click', event => { const chip = event.target.closest('.month-chip'); if (chip) chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true')); });
+    },
+    onSave: () => {
+      const months = [...dialog.panel.querySelectorAll('.month-chip[aria-pressed=true]')].map(b => Number(b.dataset.month));
+      if (!months.length) throw Error('Pick at least one month.');
+      onPick(months);
+    }
+  });
+}
 function scheduleMode(task) { return task.kind === 'always' || task.kind === 'pinned' ? 'days' : task.kind === 'interval' ? 'interval' : 'turn'; }
 // Day circles in the day colours, copied from Meal Rotation's onboarding 'Which nights do you cook?' row
 // (obDayRow / .onboarding-cook-days): picked days filled, the others struck through with a dashed edge.
@@ -365,24 +384,21 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${task || preset.minutes != null ? draft.minutes : ''}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
         ${repeatSwitch(quick ? true : isRepeating(draft))}
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
-          <div class="quick-choices sched-choices" role="group" aria-label="Schedule">${SCHEDULE_CHOICES.map(([k, text]) => `<button type="button" class="week-nudge" data-sched-mode="${k}" aria-pressed="${scheduleMode(draft) === k}">${text}</button>`).join('')}</div>
+          <div class="field-row sched-row">${pickerButton('sched', scheduleMode(draft), scheduleWord(scheduleMode(draft)), 'Schedule')}
+            <span class="sched-often" data-often-field><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.kind === 'pinned' ? 1 : draft.every}">
+            ${pickerButton('unit', draft.kind === 'pinned' ? 'week' : draft.unit, (draft.kind === 'pinned' ? 'week' : draft.unit) + 's', 'Days, weeks, months or years')}</span></div>
           <p class="sched-summary" data-sched-summary role="status"></p></div>
-        <div class="field" data-weekly-only data-often-field><span class="field-label" data-often-label>How often</span><div class="field-row"><span class="field-word">Every</span>
-          <input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.kind === 'pinned' ? 1 : draft.every}">
-          ${pickerButton('unit', draft.kind === 'pinned' ? 'week' : draft.unit, (draft.kind === 'pinned' ? 'week' : draft.unit) + 's', 'Days, weeks, months or years')}</div></div>
         <div class="field" data-weekly-only data-sched="turn"><span class="field-label">When <span class="field-note" data-turn-note></span></span>
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
         <div class="field" data-weekly-only data-sched="turn"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="must-do"${draft.mustDo ? ' checked' : ''}><span>Must get done</span></label></div>
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">When <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
-        <div class="field" data-weekly-only data-sched="interval" data-date-field><span class="field-label">Date</span><button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}" aria-label="Date"><span class="field-picker-text">${escapeHtml(eventDateText(draft.startDate || todayString()))}</span>${icon('week')}</button></div>
-        <div class="field" data-weekly-only data-sched="interval" data-month-day-field><span class="field-label">Which day?</span><div class="quick-choices month-day-choices" role="group" aria-label="Which day?" data-month-days></div></div>
+        ${settingLine('Starting', `<button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}"><span class="field-picker-text"></span>${icon('week')}</button>`, 'data-sched="interval"')}
+        ${settingLine('On', pickerButton('month-day', '', '', 'Which day'), 'data-sched="interval" data-month-day-field')}
+        ${settingLine('Ends', pickerButton('until', draft.until || '', '', 'Ends'), 'data-sched="interval"')}
+        ${settingLine('Active months', pickerButton('months', '', '', 'Active months'), '')}
         <div class="field" data-once-only><span class="field-label">When</span><div class="field-row">
           <button type="button" class="field-input field-picker" data-field="due" data-value="${oneTimeDate(appData, draft) || ''}"><span class="field-picker-text"></span>${icon('week')}</button>
           <button type="button" class="iconbtn when-clear" data-due-clear title="No date" aria-label="No date">${icon('close')}</button></div></div>
-        <div class="field" data-weekly-only data-sched="interval"><span class="field-label">Ends</span><div class="quick-choices">${[['never', 'Never'], ['date', 'On a date']].map(([k, t]) => `<button type="button" class="week-nudge" data-task-ends="${k}" aria-pressed="${(k === 'date') === !!draft.until}">${t}</button>`).join('')}</div>
-          <button type="button" class="field-input field-picker" data-field="until" data-value="${draft.until || ''}"><span class="field-picker-text"></span>${icon('week')}</button></div>
-        <div class="field" data-weekly-only><span class="field-label">Active months <span class="field-note" data-months-note></span></span>
-          <div class="month-chips">${MONTHS.map((m, i) => `<button type="button" class="month-chip" data-month="${i + 1}" aria-pressed="${!draft.months.length || draft.months.includes(i + 1)}">${m}</button>`).join('')}</div></div>
         ${moreNotesWho(draft)}
         <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
         ${MORE_STEPS_TAGS()}
@@ -395,19 +411,23 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.addEventListener('change', event => { if (event.target.matches('[data-field=noTrips]')) tripsByHand = event.target.checked !== tripsStart(); });
       const keepOffShown = () => body.querySelector('[data-field=repeat]').checked;
       const keepOffOn = k => keepOffShown() && body.querySelector(`[data-field=${k}]`).checked;
-      const months = () => [...body.querySelectorAll('.month-chip[data-month][aria-pressed=true]')].map(b => Number(b.dataset.month));
+      let months = draft.months.length ? [...draft.months] : MONTHS.map((m, i) => i + 1);
       const circles = name => [...body.querySelectorAll(`[data-${name}][aria-pressed=true]`)].map(b => Number(b.dataset[name === 'turn-day' ? 'turnDay' : 'setDay']));
-      const mode = () => body.querySelector('[data-sched-mode][aria-pressed=true]')?.dataset.schedMode || 'turn';
+      const mode = () => body.querySelector('[data-field=sched]').dataset.value;
+      const setPicker = (field, value, text, label) => { const b = body.querySelector(`[data-field=${field}]`); b.dataset.value = value; b.querySelector('.field-picker-text').textContent = text; b.setAttribute('aria-label', `${label}: ${text}`); };
       let onWeekday = draft.onWeekday;   // kept as picked while the date changes; each date shows the choices it has
       // In months or years: the same date or the same weekday, named from the picked date ('The 1st', 'First Friday').
+      const monthDayChoices = () => {
+        const unit = body.querySelector('[data-field=unit]').dataset.value, start = body.querySelector('[data-field=start]').dataset.value;
+        return [{ value: '', label: unit === 'year' ? `${MONTHS[Number(start.slice(5, 7)) - 1]} ${Number(start.slice(8, 10))}` : `The ${ordinal(Number(start.slice(8, 10)))}` }, ...weekdayChoices(start).map(k => ({ value: k, label: capitalize(onWeekdayText(start, k)) }))];
+      };
       const showMonthDays = () => {
         const unit = body.querySelector('[data-field=unit]').dataset.value, start = body.querySelector('[data-field=start]').dataset.value;
         const shown = mode() === 'interval' && ['month', 'year'].includes(unit); body.querySelector('[data-month-day-field]').hidden = !shown; if (!shown) return;
         const on = onWeekdayOf({ onWeekday, unit, startDate: start }) || '';
-        const choices = [['', unit === 'year' ? `${MONTHS[Number(start.slice(5, 7)) - 1]} ${Number(start.slice(8, 10))}` : `The ${ordinal(Number(start.slice(8, 10)))}`], ...weekdayChoices(start).map(k => [k, capitalize(onWeekdayText(start, k))])];
-        body.querySelector('[data-month-days]').innerHTML = choices.map(([k, text]) => `<button type="button" class="week-nudge" data-month-day="${k}" aria-pressed="${on === k}">${text}</button>`).join('');
+        setPicker('month-day', on, monthDayChoices().find(c => c.value === on).label, 'Which day');
       };
-      // The sentence above the fields: 'Roughly every 6 months, any day', 'Every Tue and Thu', 'Every 6 months, starting Jan 1'.
+      // The sentence under the drop-down: 'About every 6 months, any day', 'Every Tue and Thu', 'Every 6 months, starting Jan 1'.
       const summary = () => {
         const every = Number(body.querySelector('[data-field=every]').value) || 1, unit = body.querySelector('[data-field=unit]').dataset.value;
         const often = rhythmText({ every, unit }), list = d => d.length === 7 ? 'any day' : daysText({ days: d }).replace(/, ([^,]*)$/, ' and $1');
@@ -417,10 +437,10 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, onWeekdayOf({ onWeekday, unit, startDate: start })) : ''}, starting ${friendlyDate(start)}`;
         }
         const d = circles('turn-day');
-        return `Roughly ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${body.querySelector('[data-field=must-do]').checked ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due.'}`;
+        return `About ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${body.querySelector('[data-field=must-do]').checked ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due.'}`;
       };
       const refresh = () => {
-        const m = months(); body.querySelector('[data-months-note]').textContent = m.length === 12 ? '(all year)' : '';
+        setPicker('months', months.join(), activeMonthsText(months), 'Active months');
         body.querySelector('[data-turn-note]').textContent = circles('turn-day').length === 7 ? '(any day)' : '';
         const set = circles('set-day').length;
         body.querySelector('[data-days-note]').textContent = set >= 6 ? '(a daily task)' : '';
@@ -434,19 +454,13 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         body.querySelector('[data-once-only]').hidden = weekly;
         const due = body.querySelector('[data-field=due]'), dueText = !due.dataset.value ? 'No date' : due.dataset.value === todayString() ? 'Today' : due.dataset.value === addDays(todayString(), 1) ? 'Tomorrow' : eventDateText(due.dataset.value);
         due.querySelector('.field-picker-text').textContent = dueText; due.setAttribute('aria-label', `When: ${dueText}`); body.querySelector('[data-due-clear]').hidden = !due.dataset.value;
-        const until = body.querySelector('[data-field=until]'); until.hidden = !until.dataset.value;
-        if (until.dataset.value) { until.querySelector('.field-picker-text').textContent = eventDateText(until.dataset.value); until.setAttribute('aria-label', `Last date: ${eventDateText(until.dataset.value)}`); }
-        body.querySelectorAll('[data-task-ends]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.taskEnds === 'date') === !!until.dataset.value)));
-        // Only the parts of the picked Schedule choice show (D14): app decides = how often + days it may use,
-        // schedule days = the days, schedule intervals = how often + first date.
+        const start = body.querySelector('[data-field=start]').dataset.value, until = body.querySelector('[data-field=until]').dataset.value;
+        setPicker('start', start, eventDateText(start), 'Starting'); setPicker('until', until, until ? eventDateText(until) : 'Never', 'Ends');
+        // Only the parts of the picked Schedule choice show (D14): About every = how often + days it may use,
+        // On set days = the days, Exactly every = how often + first date, last date.
         if (weekly) {
           body.querySelectorAll('[data-sched]').forEach(el => { el.hidden = el.dataset.sched !== mode(); });
           body.querySelector('[data-often-field]').hidden = mode() === 'days';
-          // Exact date (her note 2026-12-19): Date first, then Repeat (Roughly keeps 'How often').
-          const often = body.querySelector('[data-often-field]'), dateField = body.querySelector('[data-date-field]');
-          body.querySelector('[data-often-label]').textContent = mode() === 'interval' ? 'Repeat' : 'How often';
-          if (mode() === 'interval' && dateField.nextElementSibling !== often) dateField.after(often);
-          if (mode() !== 'interval' && often.nextElementSibling !== body.querySelector('[data-sched="turn"]')) body.querySelector('[data-sched="turn"]').before(often);
           showMonthDays();
           body.querySelector('[data-sched-summary]').textContent = summary();
           // O9: Goes with is for Roughly tasks, Keep apart (S165) for any that isn't daily. Shown like Meal Rotation's To-dos (her ask 2026-12-19): a + by the heading,
@@ -459,6 +473,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
+        sched: { title: 'Schedule', choices: () => SCHEDULE_CHOICES.map(([value, label]) => ({ value, label })) },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
       if (quick) body.addEventListener('click', event => {
@@ -468,25 +483,28 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, notes: body.querySelector('[data-field=notes]').value.trim(), who: pickedWho(body, draft), parts: draft.parts, tagNames }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {
-        const sched = event.target.closest('[data-sched-mode]');
-        if (sched) { body.querySelectorAll('[data-sched-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === sched))); refresh(); return; }
-        const monthDay = event.target.closest('[data-month-day]');
-        if (monthDay) { onWeekday = monthDay.dataset.monthDay || undefined; refresh(); body.querySelector(`[data-month-day="${monthDay.dataset.monthDay}"]`).focus({ preventScroll: true }); return; }
         const dayChip = event.target.closest('[data-turn-day],[data-set-day]');
         if (dayChip) { dayChip.setAttribute('aria-pressed', String(dayChip.getAttribute('aria-pressed') !== 'true')); refresh(); return; }
-        const chip = event.target.closest('.month-chip');
-        if (chip) { chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true')); refresh(); return; }
         const startField = event.target.closest('[data-field=start]');
         if (startField) {
-          openDatePicker(startField.dataset.value, picked => { startField.dataset.value = picked; startField.querySelector('.field-picker-text').textContent = eventDateText(picked); refresh(); });
+          openDatePicker(startField.dataset.value, picked => { startField.dataset.value = picked; refresh(); });
           return;
         }
-        const ends = event.target.closest('[data-task-ends]'), start = body.querySelector('[data-field=start]').dataset.value, untilBox = body.querySelector('[data-field=until]'), dueBox = body.querySelector('[data-field=due]');
-        if (ends) { untilBox.dataset.value = ends.dataset.taskEnds === 'never' ? '' : untilBox.dataset.value || addDays(start > todayString() ? start : todayString(), 365); refresh(); return; }
-        if (event.target.closest('[data-field=until]')) { openDatePicker(untilBox.dataset.value, picked => { untilBox.dataset.value = picked; refresh(); }, start); return; }
+        const start = body.querySelector('[data-field=start]').dataset.value, untilBox = body.querySelector('[data-field=until]'), dueBox = body.querySelector('[data-field=due]');
+        // Ends: Never, or On a date, which goes on to the calendar; X there leaves it as it was.
+        if (event.target.closest('[data-field=until]')) {
+          const was = untilBox.dataset.value;
+          openChoiceDialog({ title: 'Ends', choices: [{ value: 'never', label: 'Never' }, { value: 'date', label: 'On a date' }], value: was ? 'date' : 'never', onPick: v => {
+            if (v === 'never') { untilBox.dataset.value = ''; refresh(); return; }
+            afterDialogClosed(() => openDatePicker(was || addDays(start > todayString() ? start : todayString(), 365), picked => { untilBox.dataset.value = picked; refresh(); }, start));
+          } });
+          return;
+        }
+        if (event.target.closest('[data-field=months]')) { openMonthsDialog(months, picked => { months = picked; refresh(); }); return; }
         if (event.target.closest('[data-due-clear]')) { dueBox.dataset.value = ''; refresh(); return; }
         if (event.target.closest('[data-field=due]')) { openDatePicker(dueBox.dataset.value >= todayString() ? dueBox.dataset.value : todayString(), picked => { dueBox.dataset.value = picked; refresh(); }, todayString()); return; }
         const picker = event.target.closest('.field-picker');
+        if (picker?.dataset.field === 'month-day') { openChoiceDialog({ title: 'Which day?', choices: monthDayChoices(), value: picker.dataset.value, onPick: v => { onWeekday = v || undefined; refresh(); } }); return; }
         if (picker?.dataset.field === 'who') { pickDoer(picker, refresh); return; }
         if (picker) {
           const spec = pickers[picker.dataset.field], choices = spec.choices();
@@ -515,7 +533,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         draft.repeats = body.querySelector('[data-field=repeat]').checked;
         const weeklyGroup = draft.repeats, m0 = mode();
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
-        const m = months(); draft.months = m.length === 12 ? [] : m;
+        draft.months = months.length === 12 ? [] : [...months];
         const notes = body.querySelector('[data-field=notes]').value.trim(); if (notes) draft.notes = notes; else delete draft.notes;
         const who = pickedWho(body, draft); if (who) draft.who = who; else delete draft.who;
         if (weeklyGroup && m0 === 'turn' && body.querySelector('[data-field=must-do]').checked) draft.mustDo = true; else delete draft.mustDo;
@@ -536,7 +554,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             const until = body.querySelector('[data-field=until]').dataset.value; if (until) draft.until = until;
             const on = onWeekdayOf({ ...draft, onWeekday }); if (on) draft.onWeekday = on; }
         }
-        if (!m.length && weeklyGroup) { body.querySelector('.month-chips').scrollIntoView({ block: 'center' }); throw Error('Pick at least one month.'); }
         draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));
         if (draft.parts.length && draft.parts.every(p => p.minutes !== null)) draft.minutes = taskMinutes(draft);
       };

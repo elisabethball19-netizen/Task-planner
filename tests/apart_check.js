@@ -2,6 +2,7 @@
    by, busy days, spreading, tasks with set days, Must get done, links; the Link task window from both sides, cancel, Back, Undo, reload.
    Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/apart_check.js */
 const { chromium } = require('playwright');
+const { pickSched } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -138,7 +139,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     await top().locator('[aria-label=Save]').click(); await wait(); const four = await p.evaluate(() => findTask('b').apart.map(x => x.taskId + (x.partId || '')).join()); ok(four === 'whouse,wkids,m,v', `${N}: all saved together (${four})`);
     await p.evaluate(() => { undoChange(); }); ok(await st() === JSON.stringify(saved), `${N}: one Undo takes all three back`);
     // Set days and daily
-    await edit('b'); await top().locator('[data-sched-mode=days]').click(); await wait(); ok(await top().locator('[data-link-field]').isVisible(), `${N}: Set days tasks can be kept apart`);
+    await edit('b'); await pickSched(p, 'days'); await wait(); ok(await top().locator('[data-link-field]').isVisible(), `${N}: Set days tasks can be kept apart`);
     await p.evaluate(() => document.querySelectorAll('[data-set-day][aria-pressed=false]').forEach(b => b.click())); ok(!(await top().locator('[data-link-field]').isVisible()), `${N}: a task on every day has no links`);
     await p.goBack(); await wait();
     // The other task deleted: the line is gone, nothing breaks; Undo brings it back.

@@ -2,6 +2,7 @@
    same weekday of the month. Dates against a plain day-by-day count, the editor, Quick add, Undo, backup, links, Today.
    Run from the repo root: node tests/monthday_check.js */
 const { chromium } = require('playwright');
+const { pickField, pickSched } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -52,31 +53,31 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.clock.setFixedTime(new Date('2026-12-27T10:00:00')); await p.goto(`${base}/${page}`); await p.click('[data-action=starter]');
     const top = () => p.locator('.form-dialog').last(), box = s => top().locator(s), wait = () => p.waitForTimeout(150);
-    const days = async () => (await box('[data-month-day]').allInnerTexts()).join('|'), on = async () => (await box('[data-month-day][aria-pressed=true]').allInnerTexts()).join('|'), said = () => box('[data-sched-summary]').innerText();
+    const days = async () => { await box('[data-field=month-day]').click(); await wait(); const t = (await box('.choice-option').allInnerTexts()).map(x => x.trim()).join('|'); await p.goBack(); await wait(); return t; }, on = async () => (await box('[data-field=month-day]').innerText()).trim(), said = () => box('[data-sched-summary]').innerText();
     const unit = async u => { await box('[data-field=unit]').click(); await wait(); await top().getByText(u, { exact: true }).click(); await wait(); if (await box('[data-field=unit]').count() === 0) { await box('[data-dialog-act=save]').click(); await wait(); } };
     const date = async d => { await p.evaluate(d => { const b = [...document.querySelectorAll('.form-dialog')].pop().querySelector('[data-field=start]'); b.dataset.value = d; b.querySelector('.field-picker-text').textContent = eventDateText(d); b.closest('.task-editor').dispatchEvent(new Event('change')); }, d); await wait(); };
     const task = () => p.evaluate(() => appData.tasks.find(t => t.name === 'Pay bills')), shot = n => p.screenshot({ path: `${shots}/${T}-monthday-${n}.png` });
     await p.evaluate(() => openQuickAdd({ name: 'Pay bills', minutes: 20 })); await wait(); await box('[data-field=repeat]').click(); await wait();
     ok(await box('[data-month-day-field]').isHidden(), `${T}: Roughly doesn't ask`);
-    await box('[data-sched-mode=interval]').click(); await date('2027-01-01');
+    await pickSched(p, 'interval'); await date('2027-01-01');
     if ((await box('[data-field=unit]').getAttribute('data-value')) !== 'month') { ok(await box('[data-month-day-field]').isHidden(), `${T}: weeks don't ask`); await unit('Months'); }
     ok(await top().getAttribute('aria-label') === 'Quick add' && await days() === 'The 1st|First Friday' && await on() === 'The 1st' && await said() === 'Every month on the 1st, starting Jan 1, 2027', `${T}: Quick add starts on the date (${await days()}; ${await said()})`);
     await shot('1-date');
-    await box('[data-month-day=nth]').click(); ok(await on() === 'First Friday' && await said() === 'Every month on the first Friday, starting Jan 1, 2027', `${T}: ${await said()}`); await shot('2-weekday');
+    await pickField(p, 'month-day', 'nth'); ok(await on() === 'First Friday' && await said() === 'Every month on the first Friday, starting Jan 1, 2027', `${T}: ${await said()}`); await shot('2-weekday');
     await date('2027-01-27'); ok(await days() === 'The 27th|Fourth Wednesday|Last Wednesday' && await on() === 'Fourth Wednesday', `${T}: the last week offers both (${await days()})`); await shot('3-lastweek');
-    ok(await p.evaluate(() => { const b = [...document.querySelectorAll('[data-month-day]')]; return b.every(x => x.scrollWidth <= x.clientWidth && x.offsetHeight === 40) && document.documentElement.scrollWidth <= innerWidth; }), `${T}: the buttons fit on one line each`);
+    ok(await p.evaluate(() => { const b = document.querySelector('[data-field=month-day]'), t = b.querySelector('.field-picker-text'); return t.offsetHeight < 30 && document.documentElement.scrollWidth <= innerWidth; }), `${T}: 'Fourth Wednesday' fits on one line`);
     await date('2027-01-31'); ok(await days() === 'The 31st|Last Sunday' && await on() === 'Last Sunday', `${T}: a fifth one offers only the last`);
-    await box('[data-month-day=""]').click(); ok((await said()).includes('on the 31st (the last day in shorter months)'), `${T}: ${await said()}`);
-    await box('[data-month-day=last]').click(); await date('2027-01-01'); ok(await on() === 'First Friday', `${T}: moving to an early date falls back to the first Friday`);
+    await pickField(p, 'month-day', ''); ok((await said()).includes('on the 31st (the last day in shorter months)'), `${T}: ${await said()}`);
+    await pickField(p, 'month-day', 'last'); await date('2027-01-01'); ok(await on() === 'First Friday', `${T}: moving to an early date falls back to the first Friday`);
     await box('[data-dialog-act=save]').click(); await wait();
     let t = await task(); ok(t.onWeekday === 'nth' && t.startDate === '2027-01-01' && t.kind === 'interval' && t.unit === 'month', `${T}: Quick add saves it`);
     ok(await p.evaluate(() => { const t = appData.tasks.find(t => t.name === 'Pay bills'); return taskDatesBetween(appData, t, '2027-01-04', '2027-03-31').join(); }) === '2027-02-05,2027-03-05', `${T}: Plan ahead has the first Fridays`);
     // edit: cancel, Back, save, Undo, Redo
     const edit = async () => { await p.evaluate(() => openTaskDialog(appData.tasks.find(t => t.name === 'Pay bills'))); await wait(); };
-    await edit(); ok(await on() === 'First Friday', `${T}: Edit task shows the saved choice`); await box('[data-month-day=""]').click(); await box('[data-dialog-act=cancel]').click(); await wait(); ok((await task()).onWeekday === 'nth', `${T}: X keeps it`);
-    await edit(); await box('[data-month-day=""]').click(); await p.goBack(); await wait(); ok((await task()).onWeekday === 'nth' && await p.locator('.form-dialog').count() === 0, `${T}: Back keeps it`);
+    await edit(); ok(await on() === 'First Friday', `${T}: Edit task shows the saved choice`); await pickField(p, 'month-day', ''); await box('[data-dialog-act=cancel]').click(); await wait(); ok((await task()).onWeekday === 'nth', `${T}: X keeps it`);
+    await edit(); await pickField(p, 'month-day', ''); await p.goBack(); await wait(); ok((await task()).onWeekday === 'nth' && await p.locator('.form-dialog').count() === 0, `${T}: Back keeps it`);
     const stamp = (await task()).changedAt; await edit(); await box('[data-dialog-act=save]').click(); await wait(); ok((await task()).changedAt === stamp, `${T}: saving with nothing changed changes nothing`);
-    await edit(); await box('[data-month-day=""]').click(); await box('[data-dialog-act=save]').click(); await wait(); ok(!('onWeekday' in await task()), `${T}: back to the date`);
+    await edit(); await pickField(p, 'month-day', ''); await box('[data-dialog-act=save]').click(); await wait(); ok(!('onWeekday' in await task()), `${T}: back to the date`);
     await p.evaluate(() => undoChange()); ok((await task()).onWeekday === 'nth', `${T}: Undo`); await p.evaluate(() => redoChange()); ok(!(await task()).onWeekday, `${T}: Redo`); await p.evaluate(() => undoChange());
     await edit(); await unit('Years'); ok(await days() === 'Jan 1|First Friday' && await said() === 'Every year on the first Friday of January, starting Jan 1, 2027', `${T}: years (${await said()})`); await shot('4-year');
     await unit('Weeks'); ok(await box('[data-month-day-field]').isHidden() && await said() === 'Every week, starting Jan 1, 2027', `${T}: weeks don't ask`); await box('[data-dialog-act=save]').click(); await wait(); ok(!('onWeekday' in await task()), `${T}: a weekly task doesn't keep it`); await p.evaluate(() => undoChange());

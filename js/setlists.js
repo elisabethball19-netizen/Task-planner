@@ -120,8 +120,8 @@ function openKeepOffList() {
 function openMustDoList() {
   const draft = new Map(), isOn = t => draft.has(t.id) ? draft.get(t.id) : mustDo(t);
   return switchList({
-    title: 'Must get done', none: 'No Roughly tasks yet.', what: () => 'Must get done',
-    tip: () => ['set-must', 'Turn on the tasks that always need a spot, even in a full week. Only Roughly tasks are here: ones with set days or dates always get their spot.'],
+    title: 'Must get done', none: 'No “About every” tasks yet.', what: () => 'Must get done',
+    tip: () => ['set-must', 'Turn on the tasks that always need a spot, even in a full week. Only “About every” tasks are here: ones with set days or dates always get their spot.'],
     sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
     isOn, set: (t, on) => { if (mustDo(t) === on) draft.delete(t.id); else draft.set(t.id, on); },
     onSave: () => commitTaskSettings('Must get done', appData.tasks.filter(t => draft.has(t.id)).map(t => { const copy = clone(t); if (draft.get(t.id)) copy.mustDo = true; else delete copy.mustDo; return copy; }))

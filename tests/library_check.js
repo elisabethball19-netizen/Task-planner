@@ -2,6 +2,7 @@
    delete with Undo, last-done dates, dialogs with save, cancel and Back. Both app files.
    Run from the repo root: node tests/library_check.js */
 const { chromium } = require('playwright');
+const { pickSched, schedOf, tapMonths } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -97,12 +98,12 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-bucket=once] .task-toggle');
     ok(await p.locator('[data-bucket=once] .task-summary').textContent() === '60 min' && await p.locator('[data-bucket=once] .task-closed-line').count() === 0, `${T}: opened, a one-time task shows its minutes, no tag (tags are hidden, 2026-12-22)`);
     await p.click('[data-bucket=once] [data-action=edit-task]');
-    ok(!(await p.isVisible('.form-dialog [data-field=every]')) && !(await p.isVisible('.form-dialog .month-chips')) && !(await p.isVisible('.form-dialog [data-sched-mode]')) && await p.isVisible('.form-dialog [data-field=minutes]'), `${T}: one-time task editor hides how often, when and months`);
+    ok(!(await p.isVisible('.form-dialog [data-field=every]')) && !(await p.isVisible('.form-dialog [data-field=months]')) && !(await p.isVisible('.form-dialog [data-field=sched]')) && await p.isVisible('.form-dialog [data-field=minutes]'), `${T}: one-time task editor hides how often, when and months`);
     ok(await p.evaluate(() => document.activeElement === document.body || !document.activeElement.closest('.form-dialog')), `${T}: the editor opens with nothing focused (no keyboard)`);
     // Repeats is on each task now (groups became tags, her ask 2026-12-22): switching it on shows how often again
     ok(await p.locator('.form-dialog [data-field=group]').count() === 0 && !(await p.isChecked('.form-dialog [data-field=repeat]')), `${T}: no Group field; a one-time task has Repeats off`);
     await p.click('.form-dialog [data-field=repeat]');
-    ok(await p.isVisible('.form-dialog [data-field=every]') && await p.isVisible('.form-dialog [data-sched-mode]'), `${T}: switching Repeats on shows how often again`);
+    ok(await p.isVisible('.form-dialog [data-field=every]') && await p.isVisible('.form-dialog [data-field=sched]'), `${T}: switching Repeats on shows how often again`);
     ok(await p.isVisible('.form-dialog [data-tags-field]') && (await p.locator('.form-dialog [data-tags] .recipe-tag-chip').allTextContents()).join() === 'Trips and projects×', `${T}: Tags shows the old group as a tag chip`);
     await p.click('.form-dialog [aria-label=Cancel]');
     await p.click('[data-bucket=once] [data-action=toggle-group]');
@@ -151,7 +152,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
 
     // Tasks: add with validation; a section's + starts with its rhythm
     await p.click('[data-bucket=monthly] [data-action=toggle-group]'); await p.click('[data-bucket=monthly] [data-action=add-bucket]');
-    ok(await p.inputValue('[data-field=every]') === '1' && await p.textContent('[data-field=unit] .field-picker-text') === 'months' && await p.getAttribute('[data-sched-mode=turn]', 'aria-pressed') === 'true', `${T}: + on Monthly starts with Roughly every 1 month`);
+    ok(await p.inputValue('[data-field=every]') === '1' && await p.textContent('[data-field=unit] .field-picker-text') === 'months' && await schedOf(p) === 'turn', `${T}: + on Monthly starts with Roughly every 1 month`);
     // Tags: + on the heading opens Add tags (Meal Rotation's recipe tag pop-up)
     ok(await p.isChecked('.form-dialog [data-field=repeat]') && await p.locator('.form-dialog [data-tags] .recipe-tag-chip').count() === 0 && await p.isVisible('.form-dialog [data-tags-hint]'), `${T}: a new task repeats, has no tags and shows the tags tip`);
     await p.click('.form-dialog [data-action=add-tag]'); await p.waitForTimeout(120);
@@ -181,20 +182,22 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('[data-field=name]', LONG); await p.fill('[data-field=every]', '0'); await save();
     ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 0 refused`);
     await p.fill('[data-field=every]', '1.5'); await save(); ok(await err() === 'How often must be a whole number from 1 to 999.', `${T}: every 1.5 refused`);
-    ok((await p.locator('.month-chip[data-month][aria-pressed=true]').count()) === 12 && await p.textContent('[data-months-note]') === '(all year)', `${T}: a new task starts with all 12 months selected`);
+    ok((await p.textContent('[data-field=months]')).trim() === 'All year', `${T}: a new task starts active all year`);
     await p.fill('[data-field=every]', '3'); await pick('unit', 'Months');
     ok(await p.textContent('[data-field=unit] .field-picker-text') === 'months', `${T}: unit shows the pick`); await p.fill('[data-field=minutes]', '-1'); await save();
     ok(await err() === 'How long must be from 0 to 600 minutes.', `${T}: less than 0 minutes refused`);
-    ok((await p.locator('[data-sched-mode]').allTextContents()).join('|') === 'Roughly|Set days|Exact date' && await p.getAttribute('[data-sched-mode=turn]', 'aria-pressed') === 'true', `${T}: Schedule offers three one-tap buttons: Roughly, Set days, Exact date (D15)`);
-    ok((await p.textContent('[data-sched-summary]')).startsWith('Roughly every 3 months, any day') && !(await p.locator('[data-action=turn-days]').count()), `${T}: Roughly says what happens in a sentence (${await p.textContent('[data-sched-summary]')})`);
+    await p.click('[data-field=sched]'); await p.waitForTimeout(80);
+    ok((await p.locator('.form-dialog').last().locator('.choice-option').allTextContents()).join('|') === 'About every|Exactly every|On set days' && await p.locator('input[name=choice]:checked').getAttribute('value') === 'turn', `${T}: Schedule is a drop-down: About every, Exactly every, On set days (S206)`);
+    await p.goBack(); await p.waitForTimeout(140); ok(await schedOf(p) === 'turn' && await p.locator('.form-dialog').count() === 1, `${T}: Back out of the drop-down keeps the pick and the window`);
+    ok((await p.textContent('[data-sched-summary]')).startsWith('About every 3 months, any day') && !(await p.locator('[data-action=turn-days]').count()), `${T}: Roughly says what happens in a sentence (${await p.textContent('[data-sched-summary]')})`);
     ok(await p.isVisible('[data-turn-day="0"]') && await p.locator('[data-turn-day][aria-pressed=true]').count() === 7 && await p.textContent('[data-turn-note]') === '(any day)'
       && (await p.locator('[data-sched="turn"] .field-label').textContent()).startsWith('When') && (await p.textContent('[data-turn-hint]')).includes('Select which days the app can schedule this task on.'), `${T}: Roughly's When section is always open: seven day circles, all on, with its closable note`);
     const circle = await p.locator('[data-turn-day="0"]').boundingBox();
     ok(Math.abs(circle.width - circle.height) < 1, `${T}: day circles are round (${Math.round(circle.width)}x${Math.round(circle.height)})`);
     await p.click('[data-turn-day="5"]'); await p.click('[data-turn-day="6"]');
-    ok((await p.textContent('[data-sched-summary]')).startsWith('Roughly every 3 months, on Mon–Fri'), `${T}: the sentence follows the days (${await p.textContent('[data-sched-summary]')})`);
+    ok((await p.textContent('[data-sched-summary]')).startsWith('About every 3 months, on Mon–Fri'), `${T}: the sentence follows the days (${await p.textContent('[data-sched-summary]')})`);
     await p.click('[data-turn-day="5"]'); await p.click('[data-turn-day="6"]');
-    await p.click('[data-sched-mode=days]');
+    await pickSched(p, 'days');
     const wd = await p.evaluate(() => weekdayOf(todayString()));
     ok(await p.locator('[data-set-day][aria-pressed=true]').count() === 1 && await p.getAttribute(`[data-set-day="${wd}"]`, 'aria-pressed') === 'true' && (await p.textContent('[data-sched-summary]')).startsWith('Every '), `${T}: Set days starts with today's day picked (${await p.textContent('[data-sched-summary]')})`);
     await p.screenshot({ path: `${shots}/${T}-schedule-setdays-360.png` });
@@ -202,13 +205,13 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.textContent('[data-sched-summary]') === 'Every Tue and Thu', `${T}: Set days sentence (${await p.textContent('[data-sched-summary]')})`);
     await p.click('[data-set-day="1"]'); await p.click('[data-set-day="3"]');
     ok(await p.textContent('[data-sched-summary]') === 'Pick at least one day.', `${T}: with no day the sentence asks for one`);
-    await p.click('[data-sched-mode=interval]');
+    await pickSched(p, 'interval');
     ok(/^Every \d* ?\w+( on the \d+\w\w( \(the last day in shorter months\))?)?, starting \w{3} \d+$/.test(await p.textContent('[data-sched-summary]')) && await p.isVisible('[data-field=start]')
-      && await p.evaluate(() => { const d = document.querySelector('[data-date-field]'), o = document.querySelector('[data-often-field]'); return d.nextElementSibling === o && d.querySelector('.field-label').textContent === 'Date' && o.querySelector('.field-label').textContent === 'Repeat'; }), `${T}: Exact date shows Date, then Repeat, and its sentence`);
-    await p.click('[data-sched-mode=turn]'); ok(await p.evaluate(() => document.querySelector('[data-often-field]').nextElementSibling === document.querySelector('[data-sched="turn"]') && document.querySelector('[data-often-label]').textContent === 'How often'), `${T}: back on Roughly, How often goes back above When`);
-    await p.click('[data-sched-mode=interval]');
+      && await p.isVisible('[data-field=every]') && await p.isVisible('[data-field=until]'), `${T}: Exactly every shows how often, Starting and Ends (${await p.textContent('[data-sched-summary]')})`);
+    await pickSched(p, 'turn'); ok(await p.isVisible('[data-field=every]') && !(await p.isVisible('[data-field=start]')) && !(await p.isVisible('[data-field=until]')), `${T}: back on About every, Starting and Ends go`);
+    await pickSched(p, 'interval');
     await p.screenshot({ path: `${shots}/${T}-schedule-exact-360.png` });
-    await p.click('[data-sched-mode=days]');
+    await pickSched(p, 'days');
     ok(!(await p.isVisible('[data-field=every]')) && await p.isVisible('[data-set-day="0"]') && !(await p.isVisible('[data-turn-day="0"]')), `${T}: Schedule days hides How often and shows its own day circles`);
     ok((await p.locator('[data-sched="days"] .field-label').textContent()).startsWith('When') && (await p.locator('.task-editor .field-label').first().textContent()) === 'Task', `${T}: Set days heading reads When; a Task heading sits above the name`);
     ok(await p.isVisible('[data-steps-hint]') && !(await p.isVisible('.tip-restore')), `${T}: the steps tip shows, no (i) yet`);
@@ -220,8 +223,8 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.fill('[data-field=minutes]', '25');
     await save(); ok(await err() === 'Pick the days for this task.', `${T}: Schedule days needs a day`);
     await p.click('[data-set-day="5"]');
-    for (let m = 2; m <= 10; m++) await p.click(`.month-chip[data-month="${m}"]`);
-    ok(await p.textContent('[data-months-note]') === '', `${T}: picking months drops the all-year note`);
+    await tapMonths(p, [2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    ok((await p.textContent('[data-field=months]')).trim() === 'Nov–Jan', `${T}: the line says which months (${await p.textContent('[data-field=months]')})`);
     await p.screenshot({ path: `${shots}/${T}-o3-new-task-360.png` });
     await save();
     ok(!(await p.isVisible('.form-dialog')), `${T}: valid task saves`);
@@ -270,7 +273,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.form-dialog').count() === 1, `${T}: Back closes only the step window`);
     ok(await p.inputValue('[data-field=minutes]') === '35' && await p.textContent('[data-minutes-note]') === '(from the steps)', `${T}: with every step timed, minutes show their total`);
     await p.screenshot({ path: `${shots}/${T}-o3-steps-360.png` });
-    await p.click('[data-sched-mode=turn]'); ok(!(await p.isVisible('[data-set-day="0"]')) && await p.isVisible('[data-field=every]'), `${T}: back to Roughly: How often shows`);
+    await pickSched(p, 'turn'); ok(!(await p.isVisible('[data-set-day="0"]')) && await p.isVisible('[data-field=every]'), `${T}: back to Roughly: How often shows`);
     await save();
     const t2 = await p.evaluate(i => appData.tasks.find(t => t.id === i), id);
     ok(t2.parts.length === 2 && t2.minutes === 35 && t2.kind === 'turn' && t2.pinnedDay === null && t2.parts.every(x => x.id && x.changedAt), `${T}: parts saved, minutes 35, kind back to its turn`);

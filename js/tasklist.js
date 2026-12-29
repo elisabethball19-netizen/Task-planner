@@ -8,7 +8,7 @@
    ticks for next time and keeps the dates. The plain functions come first; the screens and dialogs follow. */
 const TASK_LIST_SORTS = [['next', 'Up next'], ['last', 'Least recently done'], ['az', 'A to Z'], ['short', 'Shortest first'], ['long', 'Longest first']];   // 'Group' sort dropped with tags (2026-12-22); a saved 'group' falls back to Up next
 const TASK_LIST_TIMES = [['any', 'Any time'], [10, '10 min or less'], [15, '15 min or less'], [30, '30 min or less'], [60, '1 hour or less']];
-const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Every day'], ['turn', 'Roughly'], ['pinned', 'Set days'], ['interval', 'Exact date'], ['oneTime', 'One-time']];
+const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Every day'], ['turn', 'About every'], ['interval', 'Exactly every'], ['pinned', 'On set days'], ['oneTime', 'One-time']];
 const TASK_LIST_STATUS = [['active', 'Active'], ['paused', 'Paused'], ['all', 'Active and paused']];
 const TASK_LIST_DEFAULTS = { sort: 'next', group: 'all', time: 'any', kind: 'all', status: 'active', who: 'all' };   // who: 'all', 'me' or a person's id
 
