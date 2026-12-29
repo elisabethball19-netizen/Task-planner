@@ -56,21 +56,21 @@ function allStepsHtml(text, actions, cls) { return `<p class="plan-task-group st
 // On This Week and Next week; date: the day, for next week's preview only (its lines aren't saved yet).
 function stepsLine(group, day, date = null) {
   const { steps } = group, task = findTask(group.taskId), who = helperName(appData, task), key = foldKey(group, day), isOpen = openSteps.has(key), done = steps.every(e => e.done), safe = escapeHtml(task.name);
-  const minutes = steps.reduce((n, e) => n + entryMinutes(appData, e), 0), small = [displaySetting('showMinutes') ? minutesText(minutes) : '', `${steps.length} steps`, who].filter(Boolean).join(' · ');
+  const minutes = steps.reduce((n, e) => n + entryMinutes(appData, e), 0);
   const toggle = `data-action="toggle-steps" data-steps-fold="${escapeHtml(key)}" aria-expanded="${isOpen}"`;
   const actions = done ? [['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']] : [['done', 'check', 'Done'], ...ENTRY_ACTIONS.map(a => date && a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a)];
   return `<div class="plan-task plan-steps${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="g:${escapeHtml(steps.map(e => entryKey(e, date)).join(' '))}"><div class="plan-task-line"><button type="button" class="plan-task-name" ${toggle}>
-    <span class="plan-task-group">${escapeHtml(small)}</span><span class="plan-task-title">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
-    ${lastDoneMeta(taskLastDone(task))}</button>
+    <span class="plan-task-title">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
+    ${metaLine(minutes, `${steps.length} steps`, who, lastDoneText(taskLastDone(task)))}</button>
     <button type="button" class="iconbtn plan-task-toggle" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `${taskNoteHtml(task)}<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>${allStepsHtml(allStepsText(steps.length), actions, 'plan-task-actions')}` : ''}</div>`;
 }
-// S220: what a someday task in spare time says over its name, and why it is there when opened.
+// S220: what a someday task in spare time says under its name, and why it is there when opened.
 const SPARE_TEXT = 'If there’s time';
 const spareNoteHtml = () => '<p class="field-hint spare-note">This task has no date. The app added it because there’s time left. If you don’t get to it, another one gets a turn.</p>';
 // A step's own line: the arrow is on its left, like a side dish in Smorgas Board and a row in the Links box (S204, her ask 2026-12-28).
 function stepHead(entry, task, isOpen) {
-  const small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', entryMeta(entry, task, true)].filter(Boolean).join(' · ');
+  const small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', entryLastDone(entry, task)].filter(Boolean).join(' · ');
   return `<div class="link-row-head"><button type="button" class="link-row-toggle" data-action="toggle-line" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${escapeHtml(stepName(entry))}</span>${small ? `<small>${escapeHtml(small)}</small>` : ''}</span></button></div>`;
 }
 // A day's lines, steps grouped.
@@ -78,11 +78,11 @@ function dayLines(entries, day, date = null) { return groupSteps(entries).map(x 
 // step: the line is inside its task's group, so it shows only the step's name (the note is on the group).
 function entryLine(entry, step = false) {
   const key = entryKey(entry), task = entryTask(appData, entry), isOpen = openEntry === key;
-  const safe = escapeHtml(entryName(appData, entry)), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', helperName(appData, task), isSpare(entry) ? SPARE_TEXT : ''].filter(Boolean).join(' · ');
+  const safe = escapeHtml(entryName(appData, entry));
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     ${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-      ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
+      <span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}`;
   if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
@@ -91,10 +91,10 @@ function entryLine(entry, step = false) {
 }
 // S129: a task on Next week. Its menu is the one on This Week (her ask 2026-12-28, S185): Done and the timer do it early, for that day's turn.
 function previewLine(entry, date, step = false) {
-  const task = entryTask(appData, entry), who = helperName(appData, task), small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', who, isSpare(entry) ? SPARE_TEXT : ''].filter(Boolean).join(' · ');
+  const task = entryTask(appData, entry);
   const key = entryKey(entry, date), isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}">${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    ${small ? `<span class="plan-task-group">${escapeHtml(small)}</span>` : ''}<span class="plan-task-title">${safe}</span>
+    <span class="plan-task-title">${safe}</span>
     ${entryMeta(entry, task)}</button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}
     ${isOpen ? (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a)])}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
@@ -102,23 +102,24 @@ function previewLine(entry, date, step = false) {
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
   const e = item.event, title = item.prep ? `${item.prep.name} (${e.name})` : e.name;
-  const note = item.prep ? (item.prep.minutes && displaySetting('showMinutes') ? `${item.prep.minutes} min` : '') : e.kind === 'busy' ? busyText(e) : '';
+  const note = e.kind === 'busy' && !item.prep ? busyText(e) : '';
   // O6: the trip's Pack task opens its packing list instead of the trip.
   const pack = item.prep && e.kind === 'trip' && typeof openPackingList === 'function' && isPackPrep(item.prep);
   return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" ${pack ? 'data-action="open-packing"' : 'data-action="edit-event"'}${item.start ? ` data-start="${item.start}"` : ''} data-event-id="${e.id}">
-    <span class="plan-task-group">${escapeHtml([item.prep ? (isAfterJob(item.prep) ? 'After trip' : 'Prep') : KIND_LABEL[e.kind], note].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
-    </button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
+    ${item.prep ? '' : `<span class="plan-task-group">${escapeHtml([KIND_LABEL[e.kind], note].filter(Boolean).join(' · '))}</span>`}<span class="plan-task-title">${item.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${escapeHtml(title)}</span>
+    ${item.prep ? metaLine(item.prep.minutes, isAfterJob(item.prep) ? 'After trip' : 'Prep') : ''}</button><span class="plan-task-toggle-space" aria-hidden="true"></span></div></div>`;
 }
-// Minutes sit on a small line over the name ('10 MIN'; was 'KITCHEN · 10 MIN' before tags, S16), so a task is two lines.
-// The small line under it is only the last done date, when turned on (Settings > Display > Task cards).
-function entryMeta(entry, task, plain = false) {
-  const part = entry.partId && task.parts.find(p => p.id === entry.partId), last = (part || task).lastDone;
-  return plain ? lastDoneText(last) : lastDoneMeta(last);
+// One small line under the name: '10 min · Last done Dec 27' (S224, her ask 2026-12-29; minutes sat over the name before).
+// Minutes and the last done date each have a switch (Settings > Display > Task cards); with nothing to say there is no line.
+function metaLine(minutes, ...rest) {
+  const text = [displaySetting('showMinutes') && minutes ? minutesText(minutes) : '', ...rest].filter(Boolean).join(' · ');
+  return text ? `<span class="plan-task-minutes">${escapeHtml(text)}</span>` : '';
 }
+function entryMeta(entry, task) {
+  return metaLine(entryMinutes(appData, entry), helperName(appData, task), isSpare(entry) ? SPARE_TEXT : '', entryLastDone(entry, task));
+}
+function entryLastDone(entry, task) { return lastDoneText(((entry.partId && task.parts.find(p => p.id === entry.partId)) || task).lastDone); }
 function lastDoneText(last) { return !displaySetting('showLastDone') ? '' : last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet'; }
-function lastDoneMeta(last) {
-  const text = lastDoneText(last); return text ? `<span class="plan-task-minutes">${escapeHtml(text)}</span>` : '';
-}
 // Edit opens the task editor from any open task card (her ask 2026-12-19, S23).
 // Not this week uses Meal Rotation's Skip meal icon (her note 2026-12-19, S28).
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task']];
@@ -225,12 +226,12 @@ function leftOverCard() {
   const out = leftOver(appData), past = pastTime(appData); if (!out.length && !past.length) return '';
   const fold = (key, name, n, hint, rows) => { const open = openDone.has(key); return `<div class="day-done"><button type="button" class="day-done-head" data-action="toggle-done" data-date="${key}" aria-expanded="${open}"><span class="day-done-name">${name} <span class="day-done-count">${n}</span></span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? `<p class="field-hint left-over-hint">${hint}</p>${rows()}` : ''}</div>`; };
   return `<section class="left-over" aria-label="Tasks and your time">${out.length ? fold('unfit', 'Didn’t fit this week', out.length, 'These are due, but there was no room. Fit one in on a day you pick, or let it wait. If you leave it, it goes first next week.', () => out.map(leftOverLine).join('')) : ''}${past.length
-    ? fold('past', ownTimes(appData) ? 'Past your time this week' : 'Past your usual time', past.length, ownTimes(appData) ? 'These are longer than the time you set for any day, so they go past it. You can move them on their day.' : 'These waited a week already, so they are planned even though the week is full. You can move them on their day.', () => past.map(e => `<div class="plan-task"><div class="plan-task-line"><span class="plan-task-name"><span class="plan-task-group">${escapeHtml([dayLabel(e.day), displaySetting('showMinutes') ? minutesText(entryMinutes(appData, e)) : ''].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${escapeHtml(entryName(appData, e))}</span></span></div></div>`).join('')) : ''}</section>`;
+    ? fold('past', ownTimes(appData) ? 'Past your time this week' : 'Past your usual time', past.length, ownTimes(appData) ? 'These are longer than the time you set for any day, so they go past it. You can move them on their day.' : 'These waited a week already, so they are planned even though the week is full. You can move them on their day.', () => past.map(e => `<div class="plan-task"><div class="plan-task-line"><span class="plan-task-name"><span class="plan-task-title">${escapeHtml(entryName(appData, e))}</span>${metaLine(entryMinutes(appData, e), dayLabel(e.day))}</span></div></div>`).join('')) : ''}</section>`;
 }
 function leftOverLine(c) {
   const key = `u:${c.key}`, isOpen = openEntry === key, e = { taskId: c.task.id, partId: c.partId }, safe = escapeHtml(entryName(appData, e));
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    ${displaySetting('showMinutes') && c.minutes ? `<span class="plan-task-group">${c.minutes} min</span>` : ''}<span class="plan-task-title">${safe}</span>${entryMeta(e, c.task)}</button>
+    <span class="plan-task-title">${safe}</span>${metaLine(c.minutes, entryLastDone(e, c.task))}</button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? taskNoteHtml(c.task) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], ['move', 'move', 'Fit it in'], ['skip', 'skip', 'Let it wait'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
 }
