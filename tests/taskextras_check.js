@@ -31,7 +31,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // ---- Everything in view (S155, her ask 2026-12-27): no More options fold; Active months above Notes
     const order = () => top().evaluate(d => [...d.querySelectorAll('.field-label')].filter(e => e.offsetParent).map(e => e.firstChild.textContent.trim()).join('|'));
     await edit('Mop floors'); await p.waitForTimeout(80);
-    ok(await box('[data-more]').count() === 0 && !(await top().innerText()).includes('More options') && await order() === 'Task|How long does it take you?|Schedule|When|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Edit task shows everything, Active months above Notes (${await order()})`);
+    ok(await box('[data-more]').count() === 0 && !(await top().innerText()).includes('More options') && await order() === 'Task|How long does it take you?|Schedule|When|In a full week|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Edit task shows everything, Active months above Notes (${await order()})`);
     await p.screenshot({ path: `${shots}/${T}-edit-flat-360.png` }); await box('[data-field=months]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-2-360.png` }); await box('[data-keep-off]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-edit-flat-3-360.png` });
     await pickSched(p, 'interval'); ok(await order() === 'Task|How long does it take you?|Schedule|Starting|On|Ends|Active months|Notes|Who does it?|Linked tasks|Steps|Tags', `${T}: Exact date: Starting, On and Ends after Schedule (${await order()})`); await pickSched(p, 'turn');
     await box('[data-field=notes]').fill('  Blue bottle under the sink\nOnly on tile  ');

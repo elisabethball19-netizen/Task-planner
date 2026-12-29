@@ -111,7 +111,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const errors = []; const p = await (await browser.newContext({ viewport: { width, height: 760 }, deviceScaleFactor: 2 })).newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.clock.setFixedTime(new Date('2026-12-16T09:00:00')); await p.goto(`${base}/${file}`);
     await p.evaluate(() => { commitChange('x', d => { d.settings.setupDone = true; for (let i = 0; i < 8; i++) d.tasks.push(makeTask({ id: 'o' + i, name: 'Old job ' + i, minutes: 60, lastDone: '2026-10-01' })); }); refreshWeek(); openQuickAdd({}); });
-    const box = p.locator('[data-field=must-do]').last(), name = 'Learning logs for the homeschool binder and the state report', text = () => p.locator('[data-sched-summary]').last().textContent();
+    const full = p.locator('[data-field=full-week]').last(), pickFull = async v => { await full.click(); await p.waitForTimeout(250); await p.locator(`.form-dialog input[name=choice][value="${v}"]`).last().click(); await p.waitForTimeout(300); };
+    const box = { isVisible: () => full.isVisible(), isChecked: async () => await full.getAttribute('data-value') === 'must', click: async () => pickFull(await full.getAttribute('data-value') === 'must' ? '' : 'must'), scrollIntoViewIfNeeded: () => full.scrollIntoViewIfNeeded() }, name = 'Learning logs for the homeschool binder and the state report', text = () => p.locator('[data-sched-summary]').last().textContent();
     await p.locator('[data-field=name]').last().fill(name); await p.locator('[data-field=repeat]').last().click(); await p.waitForTimeout(400);
     ok(await box.isVisible() && !(await box.isChecked()) && /light day/.test(await text()), `${file}: Quick add > Repeats shows the switch, off at first`);
     await box.click(); const t = await text(); ok(/always gets a spot/.test(t), `${file}: the sentence says what it does (${t})`);

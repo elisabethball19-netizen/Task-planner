@@ -1,8 +1,8 @@
 /* The three dots on Tasks > How often (S195-S198, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
-   its own window: Company and trips, How long tasks take, Must get done, All links, Planned together (S205). They show the settings each task already
+   its own window: Company and trips, How long tasks take, Full weeks, All links, Planned together (S205). They show the settings each task already
    has, so a change here shows in Edit task and the other way round. The first three are a draft until the check, saved as one
    Undo step; All links works like the Links box on a card (js/links.js) and saves each change by itself. */
-const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['must', 'check', 'Must get done'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
+const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['must', 'week', 'Full weeks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
 function openTaskSettingsMenu() {
   const dialog = openFormDialog({
     title: 'Change many tasks', sheet: true, noSave: true,
@@ -115,16 +115,23 @@ function openKeepOffList() {
   });
 }
 
-/* Must get done (S197): only Roughly tasks can have it, as in Edit task. The note says what happens to the rest (S213): a task never done
-   yet doesn't climb the list (rankOn), so in weeks that stay full it can wait on and on. New tip ids: the changed notes show again. */
+/* Full weeks (S218; before, a Must get done list, S197): the same three-way setting as 'In a full week' in Edit task, as two lists of
+   switches. A task is on in one at most: turning it on in one takes it off the other. Only Roughly tasks have it. */
 function openMustDoList() {
-  const draft = new Map(), isOn = t => draft.has(t.id) ? draft.get(t.id) : mustDo(t);
+  const draft = new Map(), now = t => draft.has(t.id) ? draft.get(t.id) : fullWeek(t); let tab = 'must';
+  const tabs = [['must', 'Must get done'], ['wait', 'Can wait longer']];
   return switchList({
-    title: 'Must get done', none: 'No “About every” tasks yet.', what: () => 'Must get done',
-    tip: () => ['set-must-3', 'Turn on the tasks that can’t wait at all. They always get a spot the week they’re due, and one you miss moves to the next day until it’s done. The rest can slip into the next week when yours is full, and then they go first. This Week shows what didn’t fit. Tasks with set days or dates always get their spot.'],
+    title: 'Full weeks', none: 'No “About every” tasks yet.', what: () => tabs.find(x => x[0] === tab)[1],
+    top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-full-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
+    tip: () => tab === 'must' ? ['set-must-4', 'Turn on the tasks that can’t wait at all. They always get a spot the week they’re due, and one you miss moves to the next day until it’s done. Other tasks can slip into the next week when yours is full, and then they go first. Tasks with set days or dates always get their spot.']
+      : ['set-wait-1', 'Turn on the tasks you don’t mind putting off. In a full week they go last, and they can wait until their next turn. This Week doesn’t ask you about them.'],
     sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
-    isOn, set: (t, on) => { if (mustDo(t) === on) draft.delete(t.id); else draft.set(t.id, on); },
-    onSave: () => commitTaskSettings('Must get done', appData.tasks.filter(t => draft.has(t.id)).map(t => { const copy = clone(t); if (draft.get(t.id)) copy.mustDo = true; else delete copy.mustDo; return copy; }))
+    isOn: t => now(t) === tab, set: (t, on) => { const to = on ? tab : now(t) === tab ? '' : now(t); if (fullWeek(t) === to) draft.delete(t.id); else draft.set(t.id, to); },
+    wire: ({ body, redraw }) => body.addEventListener('click', e => {
+      const b = e.target.closest('[data-full-tab]'); if (!b) return;
+      tab = b.dataset.fullTab; body.querySelectorAll('[data-full-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
+    }),
+    onSave: () => commitTaskSettings('Full weeks', appData.tasks.filter(t => draft.has(t.id)).map(t => setFullWeek(clone(t), draft.get(t.id))))
   });
 }
 

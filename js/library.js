@@ -428,7 +428,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           <p class="sched-summary" data-sched-summary role="status"></p></div>
         <div class="field" data-weekly-only data-sched="turn"><span class="field-label">When <span class="field-note" data-turn-note></span></span>
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
-        <div class="field" data-weekly-only data-sched="turn"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="must-do"${draft.mustDo ? ' checked' : ''}><span>Must get done</span></label></div>
+        ${settingLine('In a full week', pickerButton('full-week', fullWeek(draft), FULL_WEEK.find(x => x[0] === fullWeek(draft))[1], 'In a full week'), 'data-sched="turn"')}
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">When <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
         ${settingLine('Starting', dateButton('start', draft.startDate || todayString()), 'data-sched="interval"')}
         ${settingLine('On', pickerButton('month-day', '', '', 'Which day'), 'data-sched="interval" data-month-day-field')}
@@ -445,7 +445,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // 2026-12-27; the company one on Every day tasks too since S176, where Keep doing in the Company list shows it as well). The trip one
       // follows the schedule's default, on for Roughly without Must get done, until she sets it by hand.
       let tripsByHand = draft.noTrips !== undefined;
-      const tripsStart = () => mode() === 'turn' && !body.querySelector('[data-field=must-do]').checked;
+      const fullPick = () => body.querySelector('[data-field=full-week]').dataset.value;
+      const tripsStart = () => mode() === 'turn' && fullPick() !== 'must';
       body.addEventListener('change', event => { if (event.target.matches('[data-field=noTrips]')) tripsByHand = event.target.checked !== tripsStart(); });
       const keepOffShown = () => body.querySelector('[data-field=repeat]').checked;
       const keepOffOn = k => keepOffShown() && body.querySelector(`[data-field=${k}]`).checked;
@@ -470,7 +471,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, monthWeeks) : ''}, starting ${friendlyDate(firstTurn({ unit, startDate: start, monthWeeks }))}`;
         }
         const d = circles('turn-day');
-        return `About ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${body.querySelector('[data-field=must-do]').checked ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due. In a full week it can slip into the next one.'}`;
+        return `About ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${fullPick() === 'must' ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due. ' + (fullPick() === 'wait' ? 'In full weeks it goes last, and it can wait until its next turn.' : 'In a full week it can slip into the next one.')}`;
       };
       const refresh = () => {
         setPicker('months', months.join(), activeMonthsText(months), 'Active months');
@@ -507,6 +508,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
         sched: { title: 'Schedule', choices: () => SCHEDULE_CHOICES.map(([value, label]) => ({ value, label })) },
+        'full-week': { title: 'In a full week', choices: () => FULL_WEEK.map(([value, label]) => ({ value, label })) },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
       if (quick) body.addEventListener('click', event => {
@@ -570,7 +572,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         draft.months = months.length === 12 ? [] : [...months];
         const notes = body.querySelector('[data-field=notes]').value.trim(); if (notes) draft.notes = notes; else delete draft.notes;
         const who = pickedWho(body, draft); if (who) draft.who = who; else delete draft.who;
-        if (weeklyGroup && m0 === 'turn' && body.querySelector('[data-field=must-do]').checked) draft.mustDo = true; else delete draft.mustDo;
+        setFullWeek(draft, weeklyGroup && m0 === 'turn' ? body.querySelector('[data-field=full-week]').dataset.value : '');
         if (weeklyGroup && tripsByHand) draft.noTrips = body.querySelector('[data-field=noTrips]').checked; else delete draft.noTrips;
         if (keepOffOn('noCompany')) draft.noCompany = true; else delete draft.noCompany;
         if (!weeklyGroup || m0 !== 'turn') setTaskLinks(draft, []);   // only Roughly tasks follow others; the links are saved by saveLinkRows

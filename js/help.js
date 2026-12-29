@@ -47,7 +47,7 @@ const HELP_PAGES = [
       ['print', 'Print', 'Print this week or next week for a paper planner, or save it as a PDF. Pick a list, a grid or a half page. With Smorgas Board, your meals can be on it too.'],
       ['week', 'Plan ahead', 'Open the calendar to add appointments, trips, company and tasks with a date.']]],
     ['This week and Next week', 'Tap Next week to see what’s coming. It’s a preview: the app plans next week when it starts, so tasks can still change. Tap a task there for the same options as This Week. Done marks it done today, ahead of its day.'],
-    ['Didn’t fit this week', 'When a task is due but your week is full, it shows here at the top of This Week. Tap one to pick a day for it, or leave it and it goes first next week. If you didn’t set your own time for each day, one that waited a week already is planned anyway, and you see that here too.'],
+    ['Didn’t fit this week', 'When a task is due but your week is full, it shows here at the top of This Week. Tap one, then Fit it in to pick a day or Let it wait. Choose Always and the app remembers it for that task. If you leave it, it goes first next week. If you didn’t set your own time for each day, one that waited a week already is planned anyway, and you see that here too.'],
     ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
     ['Tap a task', 'Tap a task to see these options:', [
@@ -68,7 +68,7 @@ const HELP_PAGES = [
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
       ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip. The rest go on a day after, or wait for their next turn.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],
-      ['check', 'Must get done', 'Turn on the tasks that can’t wait, not even a week.'],
+      ['week', 'Full weeks', 'Pick the tasks that must get done and the ones that can wait when a week is full.'],
       ['link', 'All links', 'See and change every link between tasks.'],
       ['tag', 'Planned together', 'Turn on a tag, like Upstairs, to plan its tasks on the same day. Tap its arrow to see and choose its tasks.']]],
     ['Steps', 'If a task has steps, they show on its card. Tick the ones you did today, even if they weren’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
@@ -85,7 +85,7 @@ const HELP_PAGES = [
       ['pause', 'Pause', 'Keep them, but stop planning them.'],
       ['trash', 'Delete', 'Delete them all.']]],
     ['To-do lists', 'Lists you can use again and again, like one for errands and one for a helper. Tap New list to make one. Tap a list’s pencil to rename it, type new tasks or turn on ones you have. Turn one off to take it off the list. Hold a task and drag it to change the order.'],
-    ['When a task gets planned', 'When you edit a repeating task, pick one under Schedule. About every: the app picks a good day. In a full week it can wait until the next one, and then it goes first. Turn on Must get done if it can’t wait at all. Exactly every: it starts on a date you pick and repeats from there. Tap On for a day of the month: the same date, like the 1st, or a weekday in the weeks you pick, like the first Friday or the third and fourth Thursday. On set days: the same weekdays every week.'],
+    ['When a task gets planned', 'When you edit a repeating task, pick one under Schedule. About every: the app picks a good day. In a full week it can wait until the next one, and then it goes first. Tap In a full week to change that: Must get done if it can’t wait at all, or Can wait longer if you don’t mind putting it off. Exactly every: it starts on a date you pick and repeats from there. Tap On for a day of the month: the same date, like the 1st, or a weekday in the weeks you pick, like the first Friday or the third and fourth Thursday. On set days: the same weekdays every week.'],
     ['Notes, steps and more', 'In Quick add or when you edit a task, scroll down to add notes, who does it, steps and tags. For a repeating task you can also pick the months you need it and link it to another task so they go together or never share a day, or keep it off your trips, or off days with company. Open a task’s card to see its links, from either task, and change them there. “About every” tasks start with Don’t schedule during trips on, unless they must get done.']
   ] },
   { id: 'restock', label: 'Restock', intro: 'This page keeps track of household supplies and what to buy.', items: [

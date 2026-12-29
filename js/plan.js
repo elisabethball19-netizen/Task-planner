@@ -54,8 +54,10 @@ function rankOn(task, lastDone, date) { return lastDone ? Math.max(0, daysBetwee
 function waitedWeeks(data, key, weekStart) { const week = data.week; if (!week || week.weekStart > weekStart) return 0; return (week.waited?.[key] || 0) + (week.weekStart < weekStart ? 1 : 0); }
 function hasWaited(data, c, weekStart) {
   if (c.task.kind !== 'turn') return false;
-  if (!c.lastDone) return waitedWeeks(data, `${c.task.id}:${c.partId || ''}`, weekStart) > 0;
-  return rhythmDays(c.task) < 7 ? c.rank >= 1 : addDays(c.lastDone, Math.round(rhythmDays(c.task))) < weekStart;
+  // One that can wait (S218) has a whole other turn first.
+  const r = Math.round(rhythmDays(c.task)), more = canWait(c.task) ? r : 0;
+  if (!c.lastDone) return waitedWeeks(data, `${c.task.id}:${c.partId || ''}`, weekStart) * 7 > more;
+  return rhythmDays(c.task) < 7 && !more ? c.rank >= 1 : addDays(c.lastDone, r + more) < weekStart;
 }
 function waitedNow(data, weekStart) {
   const out = {};
@@ -428,9 +430,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const chosen = [], linked = [];
   const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).map(asBefore).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
     .map((c, i) => { const helper = !!taskHelper(data, c.task); return { ...c, i, helper, own: c.minutes, minutes: helper ? 0 : c.minutes, waited: hasWaited(data, c, weekStart), rank: c.lastDone ? c.rank : 1 + 7 * waitedWeeks(data, `${c.task.id}:${c.partId || ''}`, weekStart) / rhythmDays(c.task) }; })
-    // 'Must get done' tasks first, so the others make room, then the ones that waited a week already (S217). Then most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
+    // 'Must get done' tasks first, so the others make room, then the ones that waited a week already (S217), and last the ones that can wait (S218). Then most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
     // With her own day times, tasks that keep their day go before all of them, so the rest fit around them.
-    .sort((a, b) => (own ? FIXED_KINDS.includes(b.task.kind) - FIXED_KINDS.includes(a.task.kind) : 0) || mustDo(b.task) - mustDo(a.task) || b.waited - a.waited || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
+    .sort((a, b) => (own ? FIXED_KINDS.includes(b.task.kind) - FIXED_KINDS.includes(a.task.kind) : 0) || mustDo(b.task) - mustDo(a.task) || b.waited - a.waited || (canWait(a.task) && !a.waited) - (canWait(b.task) && !b.waited) || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task) || a.i - b.i);
   /* Plan together (her ask 2026-12-27: 'schedule all upstairs tasks together, where possible'). Tasks sharing a tag with that
      switch on go on one day: the day most of them can be on, counting ones already on a day (set days, dates, kept lines),
      then the lightest. Busy days only when no other day works. Those that can't be there gather on a next day the same
@@ -1006,10 +1008,10 @@ function followTaskEdit(data, old, task) {
 
 /* S217 (her answer 2026-12-29: 'If it doesn't fit within my selected time for the week, I would need to know that'): the About
    every tasks and steps that are due this week without a line on it: no room, or no day left that suits them. Not ones that go
-   along with a main task, that someone else does, that are kept off every day (a trip), or that she left out or set for later. */
+   along with a main task, that someone else does, that are kept off every day (a trip), that can wait and haven't waited a turn (S218), or that she left out or set for later. */
 function notPlanned(data, week) {
   const end = addDays(week.weekStart, 6), days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= (week.startDay || 0));
-  return planCandidates(data, week.weekStart, week.startDay || 0).filter(c => c.task.kind === 'turn' && !taskHelper(data, c.task)
+  return planCandidates(data, week.weekStart, week.startDay || 0).filter(c => c.task.kind === 'turn' && !taskHelper(data, c.task) && (!canWait(c.task) || hasWaited(data, c, week.weekStart))
     && (!c.lastDone || (c.lastDone < week.weekStart && addDays(c.lastDone, Math.round(rhythmDays(c.task))) <= end))
     && !activeLinks(data, c.task).some(l => !l.roughly) && days.some(d => dayFits(data, c.task, addDays(week.weekStart, d)))
     && !week.entries.some(e => e.taskId === c.task.id && (e.partId || null) === c.partId) && !aheadLogs(data, week.weekStart, c.task.id, c.partId).length)

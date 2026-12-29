@@ -48,6 +48,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       scheduleTurn(s, 'st', '2026-12-16', MON, ['p']); out.step = s.week.entries.filter(e => e.taskId === 'st').map(e => e.partId + e.day).join() + '|' + left(s);
       s.week = replanWeek(s, s.week, MON); out.replan = left(s); ensureWeek(s, '2026-12-21'); out.next = on(s, 'due');
       const q = plan(doc([...full, T('due')])); scheduleTurn(q, 'due', '2026-12-23', MON, [null]); out.moved = left(q) + '|'; ensureWeek(q, '2026-12-21'); out.moved += q.week.entries.filter(e => e.taskId === 'due').map(e => e.day).join();
+      // Can wait (S218): after the others, not listed, and after a whole other turn it goes first like any that waited.
+      const cw = (last, f = {}) => plan(doc([...Array.from({ length: 6 }, (_, i) => T('w' + i, { unit: 'week', lastDone: '2026-12-08', minutes: 20 })), T('c', { lastDone: last, minutes: 20, canWait: true, ...f })]));
+      const c1 = cw('2026-11-01'), c2 = cw('2026-10-10'), c3 = cw('2026-11-01', { canWait: false }); out.canWait = [on(c1, 'c'), left(c1), on(c2, 'c'), on(c3, 'c')].join('|'); out.room = on(plan(doc([T('c', { lastDone: '2026-11-01', minutes: 20, canWait: true })])), 'c');
+      const both = setFullWeek(T('z', { mustDo: true }), 'wait'); out.one = [mustDo(both), canWait(both), fullWeek(setFullWeek(both, 'must')), 'canWait' in both].join();
       out.empty = left(plan(doc([]))) + leftOver(emptyData()).length; return out;
     });
     const is = (k, want, msg) => ok(String(r[k]) === want, `${msg} (${r[k]})`);
@@ -55,6 +59,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     is('many', '6|2|3', 'many waited: up to half again past the time, the rest listed'); is('manyOwn', '7|7|2', 'the same per day with her own times'); is('long', '0|1', 'longer than the week’s time: once it waited');
     is('never', '0|new:/1|1/2', 'never done: waits one week at most, then goes, and the weeks are counted'); is('often', 'true', 'every 3 days: always comes');
     is('trip', '', 'kept off all week: not listed'); is('list', 'due:,st:p', 'only what is due and unplanned is listed'); is('step', 'p2|due:', 'one step scheduled by itself'); is('replan', 'due:,later:', 'Re-plan looks again'); is('next', '1', 'next week it goes first');
+    is('canWait', '0||1|1', 'one that can wait goes last and isn’t listed; after a whole other turn it goes first'); is('room', '1', 'with room it is planned as usual'); is('one', 'false,true,must,false', 'the three choices are one setting');
     is('moved', '|2', 'set for next week: off the list, on that day'); is('empty', '0', 'nothing to list');
   }
   for (const [file, width] of [['index.html', 360], ['test.html', 412]]) {
@@ -68,8 +73,15 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await row().locator('[data-action=move]').click(); await p.waitForTimeout(300); await p.locator('.form-dialog input[value="2026-12-16"]').last().check(); await p.locator('.form-dialog-panel button[aria-label="Save day"]:visible').last().click(); await p.waitForTimeout(400);
     ok(await ids() === 't0:' && await p.evaluate(() => appData.week.entries.some(e => e.taskId === 't1' && e.day === 2)), `${file}: Schedule puts it on Wednesday`);
     await p.evaluate(() => undoChange()); ok(await ids() === 't1:,t0:', `${file}: Undo`);
-    await row().locator('.plan-task-name').click(); await row().locator('[data-action=skip]').click(); ok(await ids() === 't0:', `${file}: Not this week takes it off the list`);
-    await row().locator('.plan-task-name').click(); await row().locator('[data-action=edit-entry]').click(); await p.waitForTimeout(300); ok(await p.locator('.form-dialog [data-field=name]').last().inputValue() === await p.evaluate(() => findTask('t0').name), `${file}: Edit task`); await p.goBack(); await p.waitForTimeout(300);
+    await row().locator('.plan-task-name').click(); const wait = async v => { await row().locator('[data-action=skip]').click(); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/leftover-wait-${width}.png` }); await p.locator(`.form-dialog input[value=${v}]`).last().click(); await p.waitForTimeout(300); }, kind = id => p.evaluate(i => fullWeek(findTask(i)), id);
+    await wait('always'); ok(await ids() === 't0:' && await kind('t1') === 'wait', `${file}: Let it wait, Always: off the list and remembered`); await p.evaluate(() => undoChange()); ok(await ids() === 't1:,t0:' && await kind('t1') === '', `${file}: one Undo`);
+    if (!(await row().locator('[data-action=move]').count())) await row().locator('.plan-task-name').click();
+    await row().locator('[data-action=move]').click(); await p.waitForTimeout(300); await p.locator('.form-dialog input[value="2026-12-17"]').last().check(); await p.locator('.form-dialog [data-always="1"]').last().click(); await p.screenshot({ path: `${shots}/leftover-fit-${width}.png` });
+    await p.locator('.form-dialog-panel button[aria-label="Save day"]:visible').last().click(); await p.waitForTimeout(400);
+    ok(await kind('t1') === 'must' && await p.evaluate(() => appData.week.entries.filter(e => e.taskId === 't1').map(e => e.day).join()) === '3', `${file}: Fit it in, Always: on that day once, and it must get done from now on`); await p.evaluate(() => undoChange()); ok(await ids() === 't1:,t0:' && await kind('t1') === '', `${file}: one Undo`);
+    if (!(await row().locator('[data-action=skip]').count())) await row().locator('.plan-task-name').click();
+    await wait('once'); ok(await ids() === 't0:' && await kind('t1') === '', `${file}: Let it wait, Just this once: off the list, nothing remembered`);
+    await row().locator('.plan-task-name').click(); await row().locator('[data-action=edit-entry]').click(); await p.waitForTimeout(300); await p.locator('.form-dialog [data-field=full-week]').last().scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.screenshot({ path: `${shots}/fullweek-edit-${width}.png` }); ok(await p.locator('.form-dialog [data-field=name]').last().inputValue() === await p.evaluate(() => findTask('t0').name), `${file}: Edit task`); await p.goBack(); await p.waitForTimeout(300);
     if (!(await row().locator('[data-action=done]').count())) await row().locator('.plan-task-name').click();
     await row().locator('[data-action=done]').click(); ok(await ids() === '' && await p.evaluate(() => findTask('t0').lastDone === '2026-12-14') && !(await head('unfit').count()), `${file}: Done, and the list goes when it is empty`);
     await p.evaluate(() => undoChange()); ok(await ids() === 't0:', `${file}: Undo of Done`); await p.evaluate(() => { loadData(); refreshWeek(); }); ok(await ids() === 't0:', `${file}: after a reload`);

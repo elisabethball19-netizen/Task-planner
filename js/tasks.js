@@ -15,7 +15,7 @@
      until ('interval': last day it may fall on; missing = never ends), evenAway (old, unread since S137),
      noTrips, noCompany ('Don’t schedule during trips / company', S137; missing = off, but noTrips missing = on for a
        Roughly task without Must get done, and false = she turned it off, S146: read it through offTrips in js/plan.js),
-     mustDo ('turn' only, S135: true = always gets a spot when it's due, even in a full week, and a missed one moves to today until done),
+     mustDo ('turn' only, S135: true = always gets a spot when it's due, even in a full week, and a missed one moves to today until done), canWait ('turn' only, S218: true = may wait a whole other turn in full weeks; never with mustDo),
      monthWeeks ('interval' in months or years, S209, her yes 2026-12-28; missing = on startDate's date): { weekday (0 = Monday),
        weeks: some of 1-4 and 5 = the last }, like the third and fourth Thursday. startDate needs not be such a day: the first
        one on or after it counts. (Before v296: onWeekday 'nth' / 'last', read from startDate; weekdayToWeeks changes it once.)
@@ -74,6 +74,13 @@ function makeGroup(name, weekly = true) { return touch({ id: newId(), name, week
 function isWeeklyGroup(group) { return !!group && group.weekly !== false; }
 // A repeating task has a rhythm; repeats false = one-time (like packing for a trip).
 function isRepeating(task) { return !!task && task.repeats !== false; }
+/* What an About every task does in a full week (S218, her ask 2026-12-29: 'remember which tasks I allow to be put off'), one setting
+   with three choices: null = slips into the next week at most, 'must' = Must get done (task.mustDo, S135), 'wait' = may wait a whole
+   other turn (task.canWait). Edit task's 'In a full week', the Full weeks window and This Week's Didn't fit list all set it here. */
+const FULL_WEEK = [['', 'Can slip a week'], ['must', 'Must get done'], ['wait', 'Can wait longer']];
+function fullWeek(task) { return mustDo(task) ? 'must' : canWait(task) ? 'wait' : ''; }
+function setFullWeek(task, value) { delete task.mustDo; delete task.canWait; if (value === 'must') task.mustDo = true; else if (value === 'wait') task.canWait = true; return task; }
+function canWait(task) { return !!task?.canWait && !task.mustDo && task.kind === 'turn' && isRepeating(task); }
 // A Roughly task with 'Must get done' on (S135).
 function mustDo(task) { return !!task?.mustDo && task.kind === 'turn' && isRepeating(task); }
 function taskTags(data, task) { return (task.tags || []).map(id => data.groups.find(g => g.id === id)).filter(Boolean); }
@@ -300,7 +307,7 @@ function taskSummary(task, weekly = true) {
   if (task.kind === 'turn' && daysText(task)) bits.push(daysText(task));
   const months = monthsText(task.months);
   if (months) bits.push(months);
-  if (mustDo(task)) bits.push('Must get done');
+  if (mustDo(task)) bits.push('Must get done'); else if (canWait(task)) bits.push('Can wait longer');
   return bits.join(' · ');
 }
 

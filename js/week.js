@@ -221,7 +221,7 @@ function showWeek(offset) {
 function leftOverCard() {
   const out = leftOver(appData), past = pastTime(appData); if (!out.length && !past.length) return '';
   const fold = (key, name, n, hint, rows) => { const open = openDone.has(key); return `<div class="day-done"><button type="button" class="day-done-head" data-action="toggle-done" data-date="${key}" aria-expanded="${open}"><span class="day-done-name">${name} <span class="day-done-count">${n}</span></span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? `<p class="field-hint left-over-hint">${hint}</p>${rows()}` : ''}</div>`; };
-  return `<section class="left-over" aria-label="Tasks and your time">${out.length ? fold('unfit', 'Didn’t fit this week', out.length, 'These are due, but there was no room. Pick a day for one, or leave it and it goes first next week.', () => out.map(leftOverLine).join('')) : ''}${past.length
+  return `<section class="left-over" aria-label="Tasks and your time">${out.length ? fold('unfit', 'Didn’t fit this week', out.length, 'These are due, but there was no room. Fit one in on a day you pick, or let it wait. If you leave it, it goes first next week.', () => out.map(leftOverLine).join('')) : ''}${past.length
     ? fold('past', ownTimes(appData) ? 'Past your time this week' : 'Past your usual time', past.length, ownTimes(appData) ? 'These are longer than the time you set for any day, so they go past it. You can move them on their day.' : 'These waited a week already, so they are planned even though the week is full. You can move them on their day.', () => past.map(e => `<div class="plan-task"><div class="plan-task-line"><span class="plan-task-name"><span class="plan-task-group">${escapeHtml([dayLabel(e.day), displaySetting('showMinutes') ? minutesText(entryMinutes(appData, e)) : ''].filter(Boolean).join(' · '))}</span><span class="plan-task-title">${escapeHtml(entryName(appData, e))}</span></span></div></div>`).join('')) : ''}</section>`;
 }
 function leftOverLine(c) {
@@ -229,16 +229,27 @@ function leftOverLine(c) {
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
     ${displaySetting('showMinutes') && c.minutes ? `<span class="plan-task-group">${c.minutes} min</span>` : ''}<span class="plan-task-title">${safe}</span>${entryMeta(e, c.task)}</button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
-    ${isOpen ? taskNoteHtml(c.task) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], ['move', 'move', 'Schedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
+    ${isOpen ? taskNoteHtml(c.task) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], ['move', 'move', 'Fit it in'], ['skip', 'skip', 'Let it wait'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
 }
 // Its actions; line = '<taskId>:<partId>'.
 function leftOverAct(action, line) {
   const [taskId, part] = line.split(':'), partId = part || null, today = todayString();
-  if (action === 'move') { pickDay('Schedule for', null, date => { openEntry = null; return commitChange('Schedule task', d => { ensureWeek(d, today); scheduleTurn(d, taskId, date, today, [partId]); }); }); return; }
+  const keep = (d, value) => touch(setFullWeek(d.tasks.find(t => t.id === taskId), value));   // Always: remembered on the task (S218)
+  if (action === 'move') {
+    pickDay('Fit it in on', null, (date, rule) => { openEntry = null; return commitChange('Fit it in', d => { ensureWeek(d, today); scheduleTurn(d, taskId, date, today, [partId]); if (rule) { placeMustDo(d, keep(d, 'must'), today); } }); },
+      () => ({ text: 'it must get done, so it gets a spot even in a full week' }), 'Only this time.');
+    return;
+  }
+  if (action === 'skip') {
+    openChoiceDialog({ title: 'Let it wait', value: null, choices: [{ value: 'once', label: 'Just this once' }, { value: 'always', label: 'Always, when a week is full' }], onPick: value => {
+      openEntry = null; commitChange('Let it wait', d => { ensureWeek(d, today); if (value === 'always') keep(d, 'wait'); d.week.entries.push(newEntry({ taskId, partId, day: daysBetween(d.week.weekStart, today), skipped: true })); });
+    } });
+    return;
+  }
   openEntry = null;
-  commitChange(action === 'done' ? 'Done' : 'Not this week', d => {
+  commitChange('Done', d => {
     ensureWeek(d, today); const e = newEntry({ taskId, partId, day: daysBetween(d.week.weekStart, today) }); d.week.entries.push(e);
-    if (action === 'done') { e.doneLogId = markDone(d, taskId, partId, false, today); e.done = true; e.doneDate = today; } else e.skipped = true;
+    e.doneLogId = markDone(d, taskId, partId, false, today); e.done = true; e.doneDate = today;
   });
 }
 function dailyTasksCard(today) {
@@ -617,7 +628,8 @@ function previewSkip(line) {
 function longDateText(date) { const d = parseDate(date), y = date.slice(0, 4); return `${WEEKDAYS[weekdayOf(date)]}, ${MONTHS[d.getMonth()]} ${d.getDate()}${y !== todayString().slice(0, 4) && date > addDays(todayString(), 300) ? `, ${y}` : ''}`; }
 // Unlike other choice lists it has a check (her ask 2026-12-28, S210), and Pick a date comes back here with the date as its own row.
 // always(date): what Always would change (alwaysRule in js/plan.js), only passed on when there is something to change for good. onPick(date, rule): rule is null for Just this once.
-function pickDay(title, value, onPick, always = null) {
+// once: the line under Just this once, when there are no other days to speak of.
+function pickDay(title, value, onPick, always = null, once = 'Its other days stay the same.') {
   const today = todayString(), dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)); let at = value && value >= today ? value : null, forever = false;
   const dialog = openFormDialog({
     title, saveLabel: 'Save day',
@@ -627,7 +639,7 @@ function pickDay(title, value, onPick, always = null) {
         body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${rows.map(d => `<label class="choice-option"><input type="radio" name="choice" value="${d}"${d === at ? ' checked' : ''}><span>${d === today ? `Today (${longDateText(d)})` : longDateText(d)}</span></label>`).join('')}
           <button type="button" class="choice-option choice-more" data-pick-date>${icon('week')}<span>Pick a date</span></button></div>
           ${always ? `<div class="radio-picks two-up day-repeat" role="group" aria-label="How often">${[['', 'Just this once'], ['1', 'Always']].map(([k, t]) => `<button type="button" class="radio-pick" data-always="${k}" aria-pressed="${forever === !!k}">${t}</button>`).join('')}</div>
-          <p class="field-hint always-text" role="status">${escapeHtml(rule ? rule.error || `From now on: ${rule.text}.` : forever ? '' : 'Its other days stay the same.')}</p>` : ''}`;
+          <p class="field-hint always-text" role="status">${escapeHtml(rule ? rule.error || `From now on: ${rule.text}.` : forever ? '' : once)}</p>` : ''}`;
       };
       body.addEventListener('change', e => { if (e.target.name === 'choice') { at = e.target.value; dialog.showError(''); if (always) { draw(); body.querySelector('input[name=choice]:checked').focus({ preventScroll: true }); } } });
       body.addEventListener('click', e => {
