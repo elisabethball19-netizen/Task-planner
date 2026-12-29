@@ -402,6 +402,19 @@ function openComingDay(date) {
   comingHeight = scrollY > 0 && room ? Math.max(0, Math.ceil(room.offsetHeight - below)) : 0;
   comingDay = comingDay === date ? null : date; openEntry = null; renderView();
   document.querySelector(`.coming-square[data-date="${date}"]`)?.focus({ preventScroll: true });
+  if (comingDay) showComingDay();
+}
+// Opening a day scrolls down until Coming up is at the top of the screen, so the day shows and the squares stay in reach (S216).
+// Never up. A short day gets room below it, kept in comingHeight so a tick doesn't make the page jump.
+function showComingDay() {
+  const day = document.querySelector('.coming-day'), by = document.querySelector('.coming-title').getBoundingClientRect().top - testBannerHeight() - 12;
+  if (by <= 0) return;
+  const spare = () => Math.floor(document.documentElement.scrollHeight - innerHeight - scrollY - by);
+  if (spare() < 0) {   // measured with too much room, as a page shorter than the screen doesn't tell its own height
+    const tall = Math.ceil(day.offsetHeight + innerHeight + by); day.style.minHeight = `${tall}px`;
+    comingHeight = tall - spare(); day.style.minHeight = `${comingHeight}px`;
+  }
+  window.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 function renderToday(main) {
   refreshWeek();
