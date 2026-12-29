@@ -19,7 +19,7 @@ TODAY
 
 THIS WEEK
 - Day cards the app fills by what is most due and the time budget: 2 hours a week to start, then the last 4 weeks. Or her own time for each weekday (Settings > This Week, off at first), with how much the repeating tasks need a week and suggested times; daily tasks count toward it only if she says so (O24, S147, S161). Busy week / Light week; a tap on a date marks a day Busy, Light or Don't schedule anything (O4, O17). Re-plan, Print (O22).
-- What is done moves under a closed Completed line on the day she did it, planned for that day or not (S170, S184). A past day shows '6 of 9 tasks completed in 40 minutes' (S171).
+- What is done moves under a closed Completed line on the day she did it, planned for that day or not (S170, S184). A past day shows '6 of 9 tasks completed in 40 minutes' (S171); a tap opens it to a short list of Completed and Not completed (S203).
 - This week / Next week: next week is a preview, nothing is saved by looking (S129). Its tasks have the same options as This Week's (S185).
 - Reschedule goes to any date; for a repeating task only that turn moves (S130). Every opened task on Tasks that isn't daily has Schedule or Reschedule (S179) and Delete task (S174). Not this week leaves it out.
 - Opened cards have their icons in the same spots on every page: Edit task first, Done under it, Reschedule last (S181, S182).

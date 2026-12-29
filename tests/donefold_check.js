@@ -73,8 +73,19 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     const past = async (n, date) => { if (date) { await p.clock.setFixedTime(new Date(`${date}T09:00:00`)); await p.reload(); await p.click('#bottomNav [data-view=week]'); await wait(); } return (await card(n).locator('.past-day-line').allInnerTexts()).join('|'); };
     ok(await past(0, '2026-12-15') === '5 of 6 tasks completed in 60 minutes' && await head(0).count() === 0, `${T}: a past day shows count and minutes (${await past(0)})`);
     await p.screenshot({ path: `${shots}/${T}-donefold-past-360.png` });
+    // S203: a tap opens a past day to what was completed and what wasn't; closed at first.
+    const tog = n => card(n).locator('.past-day-toggle'), lists = async n => (await card(n).locator('.past-list').evaluateAll(l => l.map(x => [x.querySelector('p').textContent, ...[...x.querySelectorAll('li')].map(i => i.textContent.trim())].join('|'))));
+    ok(await tog(0).getAttribute('aria-expanded') === 'false' && (await lists(0)).length === 0, `${T}: a past day starts closed`);
+    const tall = (await card(0).boundingBox()).height; await tog(0).click(); await wait(); const l0 = await lists(0);
+    ok(l0.length === 2 && l0[0].startsWith('Completed|') && l0[0].split('|').length === 6 && l0[0].includes('Make the beds (Grandma)') && l0[0].includes('Sweep floors') && l0[1] === `Not completed|${LONG}`, `${T}: a tap lists what was completed and what wasn't ${JSON.stringify(l0)}`);
+    const xs = await p.evaluate(() => [...document.querySelectorAll('.past-day-toggle .day-done-arrow svg,.plan-task-toggle svg')].map(s => { const r = s.getBoundingClientRect(); return `${Math.round(r.left + r.width / 2)}/${Math.round(r.width)}`; }));
+    ok(new Set(xs).size === 1 && xs.length > 1 && tall <= 48 && !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: its arrow is on the same line, the closed card stays short (${tall}; ${[...new Set(xs)].join()})`);
+    await p.screenshot({ path: `${shots}/${T}-donefold-pastopen-360.png` });
+    { const b = await card(0).locator('.past-item', { hasText: 'Groceries' }).boundingBox(); await p.mouse.move(b.x + 40, b.y + 8); await p.mouse.down(); await p.waitForTimeout(1300); await p.mouse.up(); await p.waitForTimeout(150); ok(await p.locator('.form-dialog [data-field=name]').inputValue() === 'Groceries', `${T}: holding a task there edits it`); await p.goBack(); await wait(); }
+    await tog(0).click(); await wait(); ok((await lists(0)).length === 0, `${T}: a second tap closes it`);
     ok(await past(0, '2026-12-17') === '5 of 6 tasks completed in 60 minutes' && (await past(1)).split('|').length === 1 && (await past(1)).includes('Grandma'), `${T}: still so after more days, a day with nothing done adds no 0 of (${await past(0)} / ${await past(1)})`);
     ok(await p.evaluate(LONG => { const r = dayResult(appData, 1), e = appData.week.entries.find(x => entryName(appData, x) === LONG); return r.done === 0 && r.total === 1 && e.missed.join() === '2026-12-14,2026-12-15'; }, LONG), `${T}: a task missed two days counts on both`);
+    await tog(1).click(); await wait(); ok((await lists(1)).join() === `Not completed|${LONG}`, `${T}: a day with nothing completed opens to what wasn't`); await p.click('#bottomNav [data-view=today]'); await p.click('#bottomNav [data-view=week]'); await wait(); ok((await lists(1)).length === 0 && await card(2).locator('.past-day-toggle').count() === 0, `${T}: closed again after another page; a day with no tasks has no arrow`);
     await p.click('[data-action=replan]'); await wait(); ok(await past(0) === '5 of 6 tasks completed in 60 minutes', `${T}: Re-plan keeps the count`);
     const r2 = await p.evaluate(LONG => {
       const e = appData.week.entries.find(x => entryName(appData, x) === LONG), at = { today: dayResult(appData, 0).done };

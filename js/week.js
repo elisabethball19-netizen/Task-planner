@@ -138,13 +138,16 @@ function dayCard(day, today, preview = null) {
   const kind = dayKindOn(appData, date), kindLine = kind === 'normal' ? '' : `<p class="day-kind-line">${escapeHtml(DAY_KINDS.find(k => k[0] === kind)[1])}</p>`;
   const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new"`).replace(/<\/div>$/, '</button>');
   if (past) {
-    const { done, total, minutes } = dayResult(appData, day);
+    const { done, total, minutes, doneList, leftList } = dayResult(appData, day);
     /* Her ask 2026-12-26 10:45 PM: a past day still says it was a trip day (and a visit, the same way), on one short line. */
     const away = calendarItemsFor(appData, date, today).filter(x => x.busy && (x.event.kind === 'trip' || x.event.kind === 'company'))
       .map(x => `<p class="past-day-line past-event-line"><span class="past-event-kind">${escapeHtml(KIND_LABEL[x.event.kind])}</span> ${escapeHtml(x.event.name)}</p>`).join('');
     // S171 (her ask 2026-12-28): the count and time, not the names. A day with nothing done keeps its dash.
     const doneLine = done ? `<p class="past-day-line past-day-count">${done} of ${total} ${total === 1 ? 'task' : 'tasks'} completed${minutes && displaySetting('showMinutes') ? ` in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : ''}</p>` : away ? '' : '<p class="past-day-line"><span class="day-empty">—</span></p>';
-    return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
+    if (!total) return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
+    // S203 (her ask 2026-12-28 6:01 PM): a tap opens the day to a short list of what was completed and what wasn't.
+    const open = openDone.has(date);
+    return `<section class="${cls}${open ? ' past-open' : ''}" data-day="${day}">${tapHead}<div class="day-tasks"><button type="button" class="past-day-toggle" data-action="toggle-done" data-date="${date}" aria-expanded="${open}"><span class="past-day-lines">${(kindLine + away + doneLine).replace(/<(\/?)p\b/g, '<$1span')}</span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? pastList('Completed', doneList, true) + pastList('Not completed', leftList, false) : ''}</div></section>`;
   }
   // S170: what is done moves under a closed Completed line at the bottom of its day (next week's preview has nothing done).
   // S184: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
@@ -152,6 +155,11 @@ function dayCard(day, today, preview = null) {
   const lines = dayLines(entries.filter(e => !isDone(e)), day, day > 6 ? date : null).join(''), events = plans.filter(x => !x.done).map(eventLine).join('');
   const jobs = jobsDoneOn(appData, date).map(eventLine), doneEntries = doneOnDate(appData, date), done = [...jobs, ...dayLines(doneEntries, day)];
   return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${doneFold(date, done, jobs.length + doneEntries.length)}${events || lines || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
+}
+function pastList(title, items, done) {
+  if (!items.length) return '';
+  const row = x => `<li class="past-item" ${x.prep ? `data-event-id="${escapeHtml(x.event.id)}"${x.start ? ` data-start="${x.start}"` : ''}` : `data-task-id="${escapeHtml(x.taskId)}"`}><span class="past-item-mark">${done ? icon('check') : ''}</span><span>${escapeHtml(x.prep ? `${x.prep.name} (${x.event.name})` : entryName(appData, x))}</span></li>`;
+  return `<div class="past-list"><p class="plan-task-group">${title}</p><ul>${items.map(row).join('')}</ul></div>`;
 }
 // count: every step counts, as on a past day.
 function doneFold(date, rows, count) {
@@ -162,7 +170,7 @@ function doneFold(date, rows, count) {
 function toggleDone(date) {
   if (!openDone.delete(date)) openDone.add(date);
   openEntry = null; renderView();
-  document.querySelector(`.day-done-head[data-date="${date}"]`)?.focus({ preventScroll: true });
+  document.querySelector(`[data-action=toggle-done][data-date="${date}"]`)?.focus({ preventScroll: true });
 }
 
 // O24: a day with time open looks unfinished, so a closable tip says why (her note 2026-12-27 3:40 PM).
