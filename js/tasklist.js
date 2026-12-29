@@ -9,7 +9,7 @@
 const TASK_LIST_SORTS = [['next', 'Up next'], ['last', 'Least recently done'], ['az', 'A to Z'], ['short', 'Shortest first'], ['long', 'Longest first']];   // 'Group' sort dropped with tags (2026-12-22); a saved 'group' falls back to Up next
 const TASK_LIST_TIMES = [['any', 'Any time'], [10, '10 min or less'], [15, '15 min or less'], [30, '30 min or less'], [60, '1 hour or less']];
 const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Every day'], ['turn', 'About every'], ['interval', 'Exactly every'], ['pinned', 'On set days'], ['oneTime', 'One-time']];
-const TASK_LIST_STATUS = [['active', 'Active'], ['paused', 'Paused'], ['all', 'Active and paused']];
+const TASK_LIST_STATUS = [['active', 'Active'], ['paused', 'Paused'], ['done', 'Completed'], ['all', 'All tasks']];
 const TASK_LIST_DEFAULTS = { sort: 'next', group: 'all', time: 'any', kind: 'all', status: 'active', who: 'all' };   // who: 'all', 'me' or a person's id
 
 function taskKindKey(data, task) { return !isRepeating(task) ? 'oneTime' : task.kind; }
@@ -25,8 +25,9 @@ function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
   // view.group holds the picked tag's id (the key kept its old name so saved views still work).
   const v = { ...TASK_LIST_DEFAULTS, ...view };
   const q = String(v.q || '').trim().toLowerCase();
-  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || taskTags(data, t).some(g => g.name.toLowerCase().includes(q)) || sectionNameHit(t.paused ? 'Paused' : RHYTHM_BUCKETS.find(b => b[0] === rhythmBucket(t))[1], q))
-    && (v.status === 'all' || (v.status === 'paused') === !!t.paused)
+  const finished = t => isFinished(data, t) && (!v.as || isFinished(data, v.as(t)));   // S221: done one-time tasks only under Completed
+  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || taskTags(data, t).some(g => g.name.toLowerCase().includes(q)) || sectionNameHit(finished(t) ? 'Completed' : t.paused ? 'Paused' : RHYTHM_BUCKETS.find(b => b[0] === rhythmBucket(t))[1], q))
+    && (v.status === 'all' || (finished(t) ? 'done' : t.paused ? 'paused' : 'active') === v.status)
     && (v.group === 'all' || !data.groups.some(g => g.id === v.group) || (t.tags || []).includes(v.group))
     && (v.time === 'any' || taskMinutes(t) <= Number(v.time))
     && (v.kind === 'all' || taskKindKey(data, t) === v.kind)
@@ -40,9 +41,12 @@ function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
     short: (a, b) => taskMinutes(a) - taskMinutes(b) || name(a, b),
     long: (a, b) => taskMinutes(b) - taskMinutes(a) || name(a, b)
   };
+  if (v.status === 'done' && (v.sort === 'next' || !sorts[v.sort])) return [...rows].sort((a, b) => last(b).localeCompare(last(a)) || name(a, b));   // Up next says nothing here: latest first
   return [...rows].sort(sorts[v.sort] || sorts.next);
 }
-function listTasks(data, list) { return list.taskIds.map(id => data.tasks.find(t => t.id === id)).filter(Boolean); }
+// A one-time task on a list is ticked only while it is done; a finished one shows there only while its tick does (S221), and is back on the list when it is brought back.
+function listTick(data, list, task) { const tick = list.ticks?.[task.id]; return tick && (isRepeating(task) || taskLastDone(task)) ? tick : null; }
+function listTasks(data, list) { return list.taskIds.map(id => data.tasks.find(t => t.id === id)).filter(t => t && (listTick(data, list, t) || !isFinished(data, t))); }
 
 // Done today for one task (every step of a split task), ticking its entry on this week's plan too. Used inside commitChange.
 function markTaskDoneToday(d, taskId, today) {
@@ -117,7 +121,7 @@ function taskListRow(task, today) {
   const weekly = isRepeating(task), last = taskLastDone(task);
   // Minutes in brackets after the name (her ask 2026-12-19, S18), not on the line under it.
   const bits = [helperName(appData, task), weekly ? scheduleText(task) : 'One-time',
-    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : '', mustDo(task) ? 'Must get done' : canWait(task) ? 'Can wait longer' : '', task.paused ? 'Paused' : ''].filter(Boolean);
+    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : last ? `Done ${friendlyDate(last, parseDate(today))}` : '', mustDo(task) ? 'Must get done' : canWait(task) ? 'Can wait longer' : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="pick-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
     <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title"><span class="tl-title-text">${safe}${displaySetting('showMinutes') && taskMinutes(task) ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span>${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
@@ -135,10 +139,10 @@ function renderSelectionBar() {
   const show = currentView === 'tasks' && libraryTab() === 'all' && taskSelection.size > 0;
   document.body.classList.toggle('has-selection', show);
   if (!show) { bar?.remove(); return; }
-  const picked = [...taskSelection].map(findTask).filter(Boolean), allPaused = picked.every(t => t.paused);
+  const picked = [...taskSelection].map(findTask).filter(Boolean), allDone = picked.every(t => isFinished(appData, t)), allPaused = picked.every(t => t.paused);
   if (!bar) { bar = document.createElement('section'); bar.id = 'selectionBar'; bar.setAttribute('aria-label', 'Selected tasks'); document.body.append(bar); bar.addEventListener('click', handleTaskListClick); }
   const b = (action, ic, text, label = text) => `<button type="button" class="sel-action" data-action="${action}" aria-label="${label}">${icon(ic)}<span>${text}</span></button>`;
-  bar.innerHTML = `${b('tl-batch-edit', 'edit', 'Edit')}${b('tl-to-list', 'tasks', 'To-do list')}${b('tl-done', 'check', 'Done', 'Done today')}${b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}${b('tl-delete', 'trash', 'Delete')}`;
+  bar.innerHTML = `${b('tl-batch-edit', 'edit', 'Edit')}${allDone ? b('tl-not-done', 'undo', 'Not done') : `${b('tl-to-list', 'tasks', 'To-do list')}${b('tl-done', 'check', 'Done', 'Done today')}${b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}`}${b('tl-delete', 'trash', 'Delete')}`;
 }
 
 function renderTodoLists(main, tab) {
@@ -164,9 +168,9 @@ function todoListResults() {
 }
 // only: just these tasks of it (a search); the buttons for the whole list stay away then.
 function todoListCard(list, only = null) {
-  const tasks = listTasks(appData, list), ticked = tasks.filter(t => list.ticks?.[t.id]).length;
+  const tasks = listTasks(appData, list), ticked = tasks.filter(t => listTick(appData, list, t)).length;
   const folds = (appData.todoLists || []).length > 1, q = listSearch.trim().toLowerCase(), isOpen = !folds || (q ? searchFoldOpen(list.id, q) : readSet(OPEN_LISTS_KEY).has(list.id)), name = escapeHtml(list.name);
-  const rows = (only || tasks).map(t => { const tick = list.ticks?.[t.id], safe = escapeHtml(t.name);
+  const rows = (only || tasks).map(t => { const tick = listTick(appData, list, t), safe = escapeHtml(t.name);
     return `<div class="restock-item tdl-item${tick ? ' done' : ''}" data-task-id="${t.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-list-tick="${list.id}|${t.id}"${tick ? ' checked' : ''} aria-label="${tick ? 'Done' : 'Mark done'}: ${safe}"><span class="restock-name">${safe}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="days-task-min">${taskMinutes(t)} min</span>` : ''}</label></div>`; }).join('');
   const minutes = tasks.reduce((n, t) => n + taskMinutes(t), 0);
   const sub = tasks.length ? `${ticked ? `${ticked} of ${tasks.length} done` : tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}${displaySetting('showMinutes') && minutes ? ` · ${plannedText(minutes).replace(' planned', '').replace('About', 'about')}` : ''}` : '';
@@ -212,7 +216,7 @@ function moveListTask(ids, shown, moved) {
 // Select all on a list: every unticked task is marked done today, in one Undo step.
 function tickWholeList(listId) {
   const today = todayString(), l = appData.todoLists.find(x => x.id === listId); if (!l) return;
-  const todo = listTasks(appData, l).filter(t => !l.ticks?.[t.id]); if (!todo.length) return;
+  const todo = listTasks(appData, l).filter(t => !listTick(appData, l, t)); if (!todo.length) return;
   commitChange('Tick all', d => {
     const dl = d.todoLists.find(x => x.id === listId); dl.ticks = { ...(dl.ticks || {}) };
     for (const t of todo) dl.ticks[t.id] = { date: today, logIds: markTaskDoneToday(d, t.id, today) };
@@ -320,7 +324,7 @@ function openBatchEdit() {
 }
 
 function openAddToList() {
-  const picked = [...taskSelection].filter(id => findTask(id)); if (!picked.length) return;
+  const picked = [...taskSelection].filter(id => findTask(id) && !isFinished(appData, findTask(id))); if (!picked.length) return;
   const lists = appData.todoLists || [];
   if (!lists.length) { openListDialog(null, picked); return; }
   openChoiceDialog({ title: 'Add to which list?', choices: [...lists.map(l => ({ value: l.id, label: l.name })), { value: '', label: 'New list…' }], value: null, onPick: id => {
@@ -337,7 +341,7 @@ function openAddToList() {
    finds them and adds new ones: Enter or the 'as a new task' line takes what was typed (S145). taskIds: the ticked tasks a new
    list starts with. items keeps list order: task ids, or { name } for a new one that `listItemIds` makes on save. */
 function openListDialog(list, taskIds = []) {
-  const today = todayString(), start = list ? listTasks(appData, list).map(t => t.id) : [...taskIds], items = [...start], on = new Set(start), same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const today = todayString(), start = list ? listTasks(appData, list).map(t => t.id) : [...taskIds], away = list ? list.taskIds.filter(id => !start.includes(id)) : [], items = [...start], on = new Set(start), same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   let typed = '', used = false, draw = () => {};   // used: a switch was tapped in this search, so the words left in the box aren't a new task
   // Paused tasks show only in a search, finished one-time tasks not at all, unless they are on the list.
   const rows = () => taskListRows(appData, today, { sort: 'az', status: 'all', q: typed }).filter(t => start.includes(t.id) || ((typed || !t.paused) && (isRepeating(t) || !taskLastDone(t))));
@@ -384,7 +388,7 @@ function openListDialog(list, taskIds = []) {
       if (!list) writeSet(OPEN_LISTS_KEY, readSet(OPEN_LISTS_KEY).add(id));   // a new list shows open
       const ok = commitChange(list ? 'Edit list' : 'New list', d => {
         if (!Array.isArray(d.todoLists)) d.todoLists = [];
-        const ids = listItemIds(d, now);
+        const ids = [...listItemIds(d, now), ...away.filter(id => !now.includes(id))];   // away: finished ones the list doesn't show keep their place on it
         if (!list) { d.todoLists.push(touch({ id, name, taskIds: ids, ticks: {} })); return; }
         const l = d.todoLists.find(x => x.id === id), ticks = { ...(l.ticks || {}) }; for (const k of Object.keys(ticks)) if (!ids.includes(k)) delete ticks[k];   // one taken off loses its tick
         touch(Object.assign(l, { name, taskIds: ids, ticks }));
@@ -413,14 +417,20 @@ function listItemIds(d, items) {
 }
 
 function batchDone() {
-  const ids = [...taskSelection].filter(id => findTask(id) && !findTask(id).paused), today = todayString(); if (!ids.length) return;
+  const ids = [...taskSelection].filter(id => findTask(id) && !findTask(id).paused && !isFinished(appData, findTask(id))), today = todayString(); if (!ids.length) return;
   if (commitChange(ids.length === 1 ? 'Done' : `Done ${ids.length} tasks`, d => { ids.forEach(id => markTaskDoneToday(d, id, today)); })) {
     taskSelection.clear(); renderView();
   }
 }
+function batchNotDone() {
+  const ids = [...taskSelection].filter(id => findTask(id)), today = todayString();
+  if (commitChange('Not done', d => { ids.forEach(id => markOneTimeNotDone(d, id, today)); })) {
+    taskSelection.clear(); renderView(); showUndoToast(`${ids.length === 1 ? '1 task' : `${ids.length} tasks`} ${movedToText(ids.map(findTask))}`);
+  }
+}
 function batchPause(paused) {
   const ids = [...taskSelection].filter(id => findTask(id));
-  if (commitChange(paused ? 'Pause tasks' : 'Resume tasks', d => { d.tasks.filter(t => ids.includes(t.id) && !!t.paused !== paused).forEach(t => { touch(Object.assign(t, { paused })); if (!paused) placeResumed(d, t, todayString()); }); })) {
+  if (commitChange(paused ? 'Pause tasks' : 'Resume tasks', d => { d.tasks.filter(t => ids.includes(t.id) && !!t.paused !== paused && !isFinished(d, t)).forEach(t => { touch(Object.assign(t, { paused })); if (!paused) placeResumed(d, t, todayString()); }); })) {
     taskSelection.clear(); renderView(); showUndoToast(`${ids.length === 1 ? '1 task' : `${ids.length} tasks`} ${paused ? 'paused' : movedToText(ids.map(findTask))}`);
   }
 }
@@ -437,7 +447,7 @@ function setListTick(listId, taskId, on) {
     const l = d.todoLists.find(x => x.id === listId); if (!l) return;
     l.ticks = { ...(l.ticks || {}) };
     if (on) l.ticks[taskId] = { date: today, logIds: markTaskDoneToday(d, taskId, today) };
-    else { const tick = l.ticks[taskId]; if (tick?.date === today) unmarkTaskDone(d, tick.logIds); delete l.ticks[taskId]; }
+    else { const tick = l.ticks[taskId]; if (tick?.date === today) unmarkTaskDone(d, tick.logIds); if (!isRepeating(d.tasks.find(x => x.id === taskId))) markOneTimeNotDone(d, taskId, today); delete l.ticks[taskId]; }
     touch(l);
   });
 }
@@ -460,6 +470,7 @@ function handleTaskListClick(event) {
     case 'tl-batch-edit': openBatchEdit(); break;
     case 'tl-to-list': openAddToList(); break;
     case 'tl-done': batchDone(); break;
+    case 'tl-not-done': batchNotDone(); break;
     case 'tl-pause': batchPause(true); break;
     case 'tl-resume': batchPause(false); break;
     case 'tl-delete': batchDelete(); break;

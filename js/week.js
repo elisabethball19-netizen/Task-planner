@@ -796,7 +796,7 @@ function scheduleTask(taskId) {
   const today = todayString(); refreshWeek();
   const task = findTask(taskId), save = change => commitChange('Schedule task', d => { ensureWeek(d, today); change(d); });
   if (!isRepeating(task)) {
-    const now = oneTimeDate(appData, task);
+    const now = isFinished(appData, task) ? null : oneTimeDate(appData, task);   // a finished one can go on the same day again
     pickDay('Schedule for', now, date => date === now || save(d => setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today)));
     return;
   }
@@ -888,8 +888,8 @@ function doneFromLibrary(taskId) {
 }
 // Not done on an opened card on Tasks (S188): every done mark of today goes, and the last-done date from before comes back.
 function notDoneFromLibrary(taskId) {
-  const today = todayString();
-  commitChange('Not done', d => {
+  const today = todayString(), back = showsFinished(findTask(taskId));
+  if (commitChange('Not done', d => { if (!isRepeating(findTask(taskId))) { markOneTimeNotDone(d, taskId, today); return; }
     const t = d.tasks.find(x => x.id === taskId);
     for (const p of t.parts) if (p.lastDone === today) setStepDone(d, taskId, p.id, false, today);
     while (!t.parts.length && t.lastDone === today) {
@@ -898,7 +898,20 @@ function notDoneFromLibrary(taskId) {
       const line = d.week?.entries.find(e => e.doneLogId === log.id);
       markUndone(d, log.id); if (line) reopenEntry(d, line);
     }
-  });
+  }) && back) { const t = findTask(taskId); showUndoToast(`${t.name} ${t.paused ? 'moved to Paused' : movedToText([t])}`); }   // out of sight otherwise, like Resume (S221)
+}
+// A one-time task done on any day is open again: its done marks go and its line this week comes back (S221, inside a commitChange draft).
+function markOneTimeNotDone(d, taskId, today) {
+  const t = d.tasks.find(x => x.id === taskId);
+  for (const p of t.parts) if (p.lastDone) setStepDone(d, taskId, p.id, false, today);
+  while (!t.parts.length && t.lastDone) {
+    const log = [...d.doneLog].reverse().find(l => l.taskId === taskId && !l.partId && l.date === t.lastDone);
+    if (!log) { touch(t).lastDone = null; break; }   // a date typed under Last done
+    const line = d.week?.entries.find(e => e.doneLogId === log.id);
+    markUndone(d, log.id); if (line) reopenEntry(d, line);
+  }
+  // A date that went by in an earlier week would never be planned again: it waits without one.
+  if (t.dueDate && t.dueDate < today && !(d.week?.entries || []).some(e => e.taskId === taskId && !e.done)) touch(t).dueDate = null;
 }
 
 /* ---------- taps ---------- */

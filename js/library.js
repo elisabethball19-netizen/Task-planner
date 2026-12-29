@@ -1,5 +1,5 @@
 /* Task Groups screen (the task library), modeled on Meal Rotation's Meal Groups:
-   group cards with a chevron, one Paused card at the bottom, task rows that open to show actions,
+   group cards with a chevron, a Paused and a Completed card at the bottom, task rows that open to show actions,
    and form dialogs for groups, tasks and last-done dates. */
 const OPEN_GROUPS_KEY = 'ui:openGroups';      // which group cards are open (screen state, not undoable)
 const CLOSED_KINDS_KEY = 'ui:closedKinds';   // Weekly / Other group sections the user closed
@@ -27,6 +27,8 @@ function heldTask(task) {
   const was = heldDates.byTask.get(task.id);
   return { ...task, lastDone: was.lastDone, parts: task.parts.map(p => was.parts.has(p.id) ? { ...p, lastDone: was.parts.get(p.id) } : p) };
 }
+// S221: in Completed only once the page is opened again (or a section is), so one ticked here stays in its place; one brought back leaves at once.
+function showsFinished(task) { return isFinished(appData, task) && isFinished(appData, heldTask(task)); }
 function renderLibrary(main) {
   if (main.dataset.view !== 'tasks') heldDates.key = '';
   // No pencil here since v151: Edit tags is in Settings > Master lists (her ask 2026-12-22).
@@ -34,7 +36,7 @@ function renderLibrary(main) {
   if (needsWelcome()) { main.innerHTML = head(false) + welcomeCard(); return; }
   // Her ask 2026-12-19: All tasks and To-do lists sit beside Groups (js/tasklist.js).
   const tab = libraryTab();
-  holdOrder(`${tab}|${todayString()}|${tab === 'all' ? currentListView().sort : ''}`);
+  holdOrder(`${tab}|${todayString()}|${tab === 'all' ? `${taskListView().sort}|${taskListView().status}` : ''}`);
   if (tab === 'all') { renderTaskList(main, tab); return; }
   if (tab === 'lists') { renderTodoLists(main, tab); return; }
   // Search box at the top (her ask 2026-12-19, S22), the same box as All tasks.
@@ -81,9 +83,10 @@ function groupResults() {
   const q = groupSearch.trim().toLowerCase(), open = readSet(OPEN_GROUPS_KEY);
   // Search also finds a task by its tags (tags are for filtering and search, never shown; her ask 2026-12-22).
   const hit = t => !q || t.name.toLowerCase().includes(q) || taskTags(appData, t).some(g => g.name.toLowerCase().includes(q)) || t.parts.some(p => p.name.toLowerCase().includes(q));
-  const live = appData.tasks.filter(t => !t.paused), paused = appData.tasks.filter(t => t.paused);
-  const secs = [...RHYTHM_BUCKETS.map(([key, name]) => ({ id: `bucket:${key}`, key, name, items: live.filter(t => rhythmBucket(t) === key) })), { id: PAUSED_CARD, name: 'Paused', items: paused }].filter(s => s.items.length);
-  const html = searchSections(secs, q, hit).map(s => { const on = q ? searchFoldOpen(s.id, q) : open.has(s.id); return s.key ? bucketCard(s.key, s.name, on, s.items) : pausedCard(on, s.items); }).join('');
+  const finished = appData.tasks.filter(showsFinished), rest = appData.tasks.filter(t => !finished.includes(t));
+  const live = rest.filter(t => !t.paused), paused = rest.filter(t => t.paused);
+  const secs = [...RHYTHM_BUCKETS.map(([key, name]) => ({ id: `bucket:${key}`, key, name, items: live.filter(t => rhythmBucket(t) === key) })), { id: PAUSED_CARD, name: 'Paused', items: paused }, { id: COMPLETED_CARD, name: 'Completed', items: finished }].filter(s => s.items.length);
+  const html = searchSections(secs, q, hit).map(s => { const on = q ? searchFoldOpen(s.id, q) : open.has(s.id); return s.key ? bucketCard(s.key, s.name, on, s.items) : bottomCard(s.id, s.name, on, s.items); }).join('');
   return html || (q ? '<p class="empty-note">No tasks match.</p>' : '<p class="empty-note">No tasks yet. Tap + to add one.</p>');
 }
 // Typing redraws only the results, so the keyboard stays up.
@@ -96,12 +99,14 @@ function handleGroupSearchInput(event) {
 
 // Paused tasks from every group sit in one Paused card at the bottom of Groups (her pick 2026-12-20, replacing the
 // Active / Paused sections inside each group). It isn't a real section: no add.
-const PAUSED_CARD = '__paused';
-function pausedCard(isOpen, tasks) {
-  let html = `<section class="group-card paused-card${isOpen ? ' open' : ''}" data-group-id="${PAUSED_CARD}">
+// Finished one-time tasks sit in Completed below it, the latest first (S221).
+const PAUSED_CARD = '__paused', COMPLETED_CARD = '__completed';
+function bottomCard(id, name, isOpen, tasks) {
+  const rows = id === COMPLETED_CARD ? sortByLastDone(tasks).reverse() : sortByLastDone(tasks, heldTask);
+  let html = `<section class="group-card paused-card${isOpen ? ' open' : ''}" data-group-id="${id}">
     <div class="group-header"><button type="button" class="group-title" data-action="toggle-group" aria-expanded="${isOpen}">
-      <strong><span class="group-name">Paused</span><span class="group-count"> (${tasks.length})</span></strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks, heldTask).map(t => taskRow(t, true)).join('')}</div></div>`;
+      <strong><span class="group-name">${name}</span><span class="group-count"> (${tasks.length})</span></strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
+  if (isOpen) html += `<div class="group-body"><div class="section-tasks">${rows.map(t => taskRow(t, true)).join('')}</div></div>`;
   return html + '</section>';
 }
 // A how-often section: title and count, a + that starts a task with that rhythm, and its tasks.
@@ -179,11 +184,11 @@ function taskRow(task, showGroup = false) {
       : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') && taskMinutes(task) ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}</div>` : ''}`;
   if (isOpen) {
     html += taskNoteHtml(task);
-    const isDone = taskLastDone(task) === todayString(), boxes = stepsBox(task) + linksBox(task), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
+    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = stepsBox(task) + linksBox(task), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
-      <button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>
-      ${!task.paused ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
+      ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
+      ${!task.paused || finished ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
       <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button>
       ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}</div>${boxes}`;
   }
@@ -718,7 +723,7 @@ function handleLibraryClick(event) {
       break;
     }
     case 'toggle-kind': { const s = readSet(CLOSED_KINDS_KEY), key = button.closest('[data-kind]').dataset.kind; s.has(key) ? s.delete(key) : s.add(key); writeSet(CLOSED_KINDS_KEY, s); renderView(); break; }
-    case 'toggle-group': if (groupSearch.trim()) { toggleSearchFold(groupId); renderView(); break; } setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
+    case 'toggle-group': if (groupSearch.trim()) { toggleSearchFold(groupId); renderView(); break; } heldDates.key = ''; setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
     case 'edit-group': openGroupDialog(findGroup(groupId)); break;
     case 'add-task': openTaskDialog(null); break;
     case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; renderView(); break;

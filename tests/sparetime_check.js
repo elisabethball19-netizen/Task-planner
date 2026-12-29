@@ -57,6 +57,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const c = start([S('s1', { minutes: 30 }), T('bins', { kind: 'pinned', days: [0], pinnedDay: 0, minutes: 30, lastDone: '2026-12-07' })], own(40, 40, 0, 0, 0, 0, 0)); out.carried = sp(c) + '|'; ensureWeek(c, '2026-12-15'); out.carried += sp(c);
       // I have a few minutes: after what is due; picked, it is hers.
       const q = start([T('a', { minutes: 10 }), S('s', { minutes: 10 })]); out.pocket = pocketOptions(q, MON, 10).map(x => x[0].taskId).join();
+      // One it missed, then picked in I have a few minutes and done, is finished (S221) and leaves no open line behind on the lists.
+      appData = start([S('s1', {})]); const f = clone(appData); ensureWeek(f, WED); f.week.entries.push(newEntry({ taskId: 's1', day: 2, oneTime: true })); const fe = f.week.entries.at(-1); out.again = pocketOptions({ ...f, week: { ...f.week, entries: f.week.entries.slice(0, -1) } }, WED, 30).length + '|';
+      Object.assign(fe, { done: true, doneDate: WED, doneLogId: markDone(f, 's1', null, false, WED) }); out.again += isFinished(f, f.tasks[0]); ensureWeek(f, NEXT); out.again += '|' + sp(f);
+      // Ticked, then Not done under Completed: without a date again.
+      const u = clone(appData); markTaskDoneToday(u, 's1', MON); out.undone = isFinished(u, u.tasks[0]) + '|'; markOneTimeNotDone(u, 's1', MON); out.undone += taskLastDone(u.tasks[0]) + '|' + oneTimeDate(u, u.tasks[0]);
       validateData(q); out.empty = sp(start([])); return out;
     });
     const is = (k, want, msg) => ok(String(r[k]) === want, `${msg} (${r[k]})`);
@@ -68,7 +73,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     is('stays', 's10,s21|0|false', 'not done: not carried on, and not counted on the past day'); is('turns', 's10,s21/s30,s41/s50,s11/s20,s31', 'they take turns, and the preview shows the same'); is('preview', 's30,s41', 'next week: the others');
     ok(/^s21\|s2\d,s3\d\|s4\d,s1\d\|null$/.test(r.skip), `Not this week, Re-plan, then next week (${r.skip})`); is('none', 'null0', 'it has no date of its own'); is('hers', '2026-12-15|2c', 'Reschedule gives it a date and it stays until done');
     is('tick', 'true', 'ticked on Next week the other stays, unticked it is back'); is('real', 'true', 'the same when the week starts'); is('nextskip', 'true', 'Not next week: another gets the turn, no date');
-    is('moved', 's10|s11', 'an appointment moves it'); is('carried', 's11|', 'a carried task takes its room'); is('pocket', 'a,s', 'I have a few minutes: after what is due'); is('empty', '', 'nothing to place');
+    is('moved', 's10|s11', 'an appointment moves it'); is('carried', 's11|', 'a carried task takes its room'); is('pocket', 'a,s', 'I have a few minutes: after what is due'); is('again', '1|true|', 'missed, then done another day: finished'); is('undone', 'true|null|null', 'Not done brings it back without a date'); is('empty', '', 'nothing to place');
   }
   for (const [file, width] of [['index.html', 360], ['test.html', 412], ['today/index.html', 360]]) {
     const errors = []; const today = file.startsWith('today'); const ctx = await browser.newContext({ viewport: { width, height: 760 }, deviceScaleFactor: 2 }); const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
