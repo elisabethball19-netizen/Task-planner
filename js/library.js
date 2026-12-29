@@ -281,6 +281,7 @@ const SCHEDULE_CHOICES = [['turn', 'About every'], ['interval', 'Exactly every']
 const scheduleWord = mode => SCHEDULE_CHOICES.find(([k]) => k === mode)[1];
 // One setting on one line, its value on the right; a tap opens it (S207: nothing hidden, her S160 rule, but calmer).
 const settingLine = (label, button, attrs) => `<div class="field" data-weekly-only ${attrs}><div class="field-row setting-line"><span class="field-label">${label}</span>${button}</div></div>`;
+const dateButton = (field, value) => `<button type="button" class="field-input field-picker" data-field="${field}" data-value="${value}"><span class="field-picker-text"></span>${icon('week')}</button>`;
 const activeMonthsText = months => monthsText(months) || 'All year';
 /* Active months: the twelve months as chips; the check keeps them. */
 function openMonthsDialog(picked, onPick) {
@@ -392,9 +393,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
         <div class="field" data-weekly-only data-sched="turn"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="must-do"${draft.mustDo ? ' checked' : ''}><span>Must get done</span></label></div>
         <div class="field" data-weekly-only data-sched="days"><span class="field-label">When <span class="field-note" data-days-note></span></span>${dayCircles('set-day', draft.kind === 'always' ? taskDays(draft) : draft.kind === 'pinned' ? pinnedDays(draft) : [weekdayOf(todayString())])}</div>
-        ${settingLine('Starting', `<button type="button" class="field-input field-picker" data-field="start" data-value="${draft.startDate || todayString()}"><span class="field-picker-text"></span>${icon('week')}</button>`, 'data-sched="interval"')}
+        ${settingLine('Starting', dateButton('start', draft.startDate || todayString()), 'data-sched="interval"')}
         ${settingLine('On', pickerButton('month-day', '', '', 'Which day'), 'data-sched="interval" data-month-day-field')}
-        ${settingLine('Ends', pickerButton('until', draft.until || '', '', 'Ends'), 'data-sched="interval"')}
+        ${settingLine('Ends', dateButton('until', draft.until || ''), 'data-sched="interval"')}
         ${settingLine('Active months', pickerButton('months', '', '', 'Active months'), '')}
         <div class="field" data-once-only><span class="field-label">When</span><div class="field-row">
           <button type="button" class="field-input field-picker" data-field="due" data-value="${oneTimeDate(appData, draft) || ''}"><span class="field-picker-text"></span>${icon('week')}</button>
@@ -491,15 +492,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           return;
         }
         const start = body.querySelector('[data-field=start]').dataset.value, untilBox = body.querySelector('[data-field=until]'), dueBox = body.querySelector('[data-field=due]');
-        // Ends: Never, or On a date, which goes on to the calendar; X there leaves it as it was.
-        if (event.target.closest('[data-field=until]')) {
-          const was = untilBox.dataset.value;
-          openChoiceDialog({ title: 'Ends', choices: [{ value: 'never', label: 'Never' }, { value: 'date', label: 'On a date' }], value: was ? 'date' : 'never', onPick: v => {
-            if (v === 'never') { untilBox.dataset.value = ''; refresh(); return; }
-            afterDialogClosed(() => openDatePicker(was || addDays(start > todayString() ? start : todayString(), 365), picked => { untilBox.dataset.value = picked; refresh(); }, start));
-          } });
-          return;
-        }
+        // Ends: one tap opens the calendar (S208, her idea 2026-12-28); Never in it takes the date away.
+        if (event.target.closest('[data-field=until]')) { openDatePicker(untilBox.dataset.value || null, picked => { untilBox.dataset.value = picked; refresh(); }, start, 'Never'); return; }
         if (event.target.closest('[data-field=months]')) { openMonthsDialog(months, picked => { months = picked; refresh(); }); return; }
         if (event.target.closest('[data-due-clear]')) { dueBox.dataset.value = ''; refresh(); return; }
         if (event.target.closest('[data-field=due]')) { openDatePicker(dueBox.dataset.value >= todayString() ? dueBox.dataset.value : todayString(), picked => { dueBox.dataset.value = picked; refresh(); }, todayString()); return; }

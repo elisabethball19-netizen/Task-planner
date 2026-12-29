@@ -839,16 +839,19 @@ function openKeepDialog(kind, keep, onSave) {
   return dialog;
 }
 
-function openDatePicker(value, onPick, min = null) {
-  const state = { month: monthOf(value), selected: value };
+// value null = nothing picked yet; it opens on the first month with a day to pick. none: a word for no date ('Never', S208), a button under the
+// calendar that picks '' in one tap; shown only when there is a date to take away.
+function openDatePicker(value, onPick, min = null, none = '') {
+  const state = { month: monthOf(value || (min > todayString() ? min : todayString())), selected: value };
   const dialog = openFormDialog({
     title: 'Choose date', saveLabel: 'Use this date',
     build: body => {
-      body.innerHTML = '<div class="cal-month" data-month></div>';
+      body.innerHTML = `<div class="cal-month" data-month></div>${none && value ? `<button type="button" class="week-nudge cal-none" data-cal-none>${escapeHtml(none)}</button>` : ''}`;
       const el = body.querySelector('[data-month]'), redraw = () => drawMonth(el, state, min);
       wireMonth(el, state, redraw); redraw();
+      body.querySelector('[data-cal-none]')?.addEventListener('click', () => { onPick(''); dialog.close(); });
     },
-    onSave: () => { onPick(state.selected); }
+    onSave: () => { if (!state.selected) throw Error('Tap a date first.'); onPick(state.selected); }
   });
   return dialog;
 }

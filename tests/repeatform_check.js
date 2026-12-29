@@ -3,7 +3,7 @@
    changing kinds, Ends, months, keyboard, Undo, and the lines at three widths and every text size.
    Run from the repo root: node tests/repeatform_check.js */
 const { chromium } = require('playwright');
-const { pickField, pickSched, schedOf, tapMonths } = require('./task_form.js');
+const { pickSched, schedOf, tapMonths } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -34,10 +34,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await all() === before, `${N}: opening and saving each kind of task changes nothing`);
     ok(JSON.stringify(kinds) === JSON.stringify({ turn: 'turn', turnDays: 'turn', must: 'turn', daily: 'days', sixDays: 'days', set: 'days', dates: 'interval', monthly: 'interval', yearly: 'interval', once: 'turn' }), `${N}: each opens on its own kind`);
     await edit('monthly'); ok(await text('sched') === 'Exactly every' && await text('start') === 'Fri, Jan 1, 2027' && await text('month-day') === 'First Friday' && await text('until') === 'Wed, Nov 29, 2028' && await text('months') === 'Nov–Feb', `${N}: the lines show what is set`);
-    await pickField(p, 'until', 'never'); await save(); let t = await task('monthly'); ok(!t.until && t.onWeekday === 'nth' && t.startDate === '2027-01-01', `${N}: Ends back to Never, the rest stays`);
+    await f('until').click(); await wait(); await p.screenshot({ path: `${shots}/repeat-${N}-ends-never.png` }); await top().locator('[data-cal-none]').click(); await wait(200); ok(await text('until') === 'Never' && await p.locator('.form-dialog').count() === 1, `${N}: Never in the calendar takes the date away in one tap`); await save(); let t = await task('monthly'); ok(!t.until && t.onWeekday === 'nth' && t.startDate === '2027-01-01', `${N}: Ends back to Never, the rest stays`);
     await p.evaluate(() => undoChange()); ok((await task('monthly')).until === '2028-11-29', `${N}: Undo`);
     // Ends: opened again it starts from its date; X in the calendar keeps it
-    await edit('monthly'); await pickField(p, 'until', 'date'); ok((await top().innerText()).includes('2028'), `${N}: the calendar opens at the last date`); await top().locator('[data-dialog-act=cancel]').click(); await wait(); ok(await text('until') === 'Wed, Nov 29, 2028', `${N}: X keeps it`);
+    await edit('monthly'); await f('until').click(); await wait(); ok((await top().innerText()).includes('2028'), `${N}: the calendar opens at the last date`); await top().locator('[data-dialog-act=cancel]').click(); await wait(); ok(await text('until') === 'Wed, Nov 29, 2028', `${N}: X keeps it`);
+    await p.evaluate(() => commitChange('Old', d => { const t = d.tasks.find(t => t.id === 'dates'); t.startDate = '2026-09-03'; })); await edit('dates'); await f('until').click(); await wait(); ok((await top().innerText()).includes('December 2026') && await top().locator('[data-cal-none]').count() === 0, `${N}: with a start long past it opens on this month`); await p.screenshot({ path: `${shots}/repeat-${N}-ends-new.png` }); await top().locator('[data-dialog-act=cancel]').click(); await wait(); await p.screenshot({ path: `${shots}/repeat-${N}-ends-line.png` }); await p.goBack(); await wait(); await p.evaluate(() => undoChange());
     // From kind to kind and back, the number and days are kept while the window is open
     await pickSched(p, 'turn'); ok(!(await f('until').isVisible()) && !(await f('start').isVisible()) && !(await f('month-day').isVisible()) && await f('must-do').isVisible(), `${N}: About every shows only its own fields`);
     await pickSched(p, 'days'); ok(!(await f('every').isVisible()) && !(await f('unit').isVisible()) && await f('months').isVisible(), `${N}: On set days has no number`);

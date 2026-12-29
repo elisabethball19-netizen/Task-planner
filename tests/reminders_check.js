@@ -2,7 +2,7 @@
    tasks with a date (one-time date box, Exact date Ends and away days), Plan ahead's task rows, missed weeks.
    Run from the repo root: node tests/reminders_check.js */
 const { chromium } = require('playwright');
-const { pickField, schedOf } = require('./task_form.js');
+const { schedOf } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -85,7 +85,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await box('[data-date="2026-12-17"]').click(); await box('[data-action=add-dated-task]').click(); await box('[data-field=name]').fill('Pay the water bill'); await box('[data-field=repeat]').click(); await wait();
     ok(await schedOf(p) === 'interval' && (await box('[data-sched-summary]').innerText()) === 'Every month on the 17th, starting Dec 17', `${T}: Repeats makes it an Exact date task from that day`);
     ok((await box('[data-field=until]').innerText()).trim() === 'Never', `${T}: Ends starts at Never`);
-    await pickField(p, 'until', 'date'); await wait(); await p.goBack(); await wait(); ok((await box('[data-field=until]').innerText()).trim() === 'Never', `${T}: Back out of the calendar keeps Never`); await pickField(p, 'until', 'date'); await wait(); await box('[data-cal=prev]').click(); await box('[data-date="2027-11-30"]').click(); await save();
+    await box('[data-field=until]').click(); await wait(); ok(await top().locator('.cal-month').isVisible() && await top().locator('[data-cal-none]').count() === 0, `${T}: one tap on Ends opens the calendar`); await save(); ok((await top().innerText()).includes('Tap a date first.'), `${T}: the check without a date asks for one`); await p.goBack(); await wait(); ok((await box('[data-field=until]').innerText()).trim() === 'Never', `${T}: Back out of the calendar keeps Never`); await box('[data-field=until]').click(); await wait(); for (let i = 0; i < 11; i++) await box('[data-cal=next]').click(); await box('[data-date="2027-11-30"]').click(); await save();
     ok((await box('[data-field=until]').innerText()).trim() === 'Tue, Nov 30, 2027', `${T}: a last date can be picked`); await p.screenshot({ path: `${shots}/${T}-ends-360.png` });
     await save(); const bill = await task('Pay the water bill'); ok(bill.until === '2027-11-30' && bill.startDate === '2026-12-17' && await days('Pay the water bill') === '3', `${T}: it saves and is on this week at once`);
     await box('[data-cal=next]').click(); ok(await box('[data-date="2027-01-17"]').evaluate(b => b.classList.contains('has-event')), `${T}: next month's date is underlined`); await box('[data-cal=prev]').click(); await box('[data-date="2026-12-18"]').click();

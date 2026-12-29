@@ -1,5 +1,5 @@
 /* Shared by the checks: picks in the task window's drop-downs (S207), as a person would. field: sched (turn, interval,
-   days), unit, month-day ('' = the date, nth, last), until (never, date). */
+   days), unit, month-day ('' = the date, nth, last). */
 async function pickField(p, field, value) {
   const top = () => p.locator('.form-dialog').last();
   await top().locator(`[data-field=${field}]`).click(); await p.waitForTimeout(80);
