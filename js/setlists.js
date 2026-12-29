@@ -103,7 +103,7 @@ function openKeepOffList() {
   return switchList({
     title: 'Company and trips', none: 'No repeating tasks yet.',
     top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-off-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
-    tip: () => tab === 'noCompany' ? ['set-company-2', 'Turn on the tasks that can be planned while you have company. The rest go on another day: “About every” tasks when there’s time, and ones with set days or dates on their next turn.'] : ['set-trips-2', 'Turn on the tasks that can be planned while you’re on a trip. The rest go on another day: “About every” tasks when there’s time, and ones with set days or dates on their next turn.'],
+    tip: () => tab === 'noCompany' ? ['set-company-2', 'Turn on the tasks that can be planned while you have company. “About every” tasks that are off go on another day when there’s time.'] : ['set-trips-2', 'Turn on the tasks that can be planned while you’re on a trip. “About every” tasks that are off go on another day when there’s time.'],
     what: () => tab === 'noCompany' ? 'Plan with company' : 'Plan on trips',
     sections: () => settingSections(appData, isRepeating),
     isOn: t => !off(tab, t), set: (t, on) => { if (saved[tab](t) === !on) draft[tab].delete(t.id); else draft[tab].set(t.id, !on); },
@@ -115,7 +115,7 @@ function openKeepOffList() {
   });
 }
 
-/* Must get done (S197): only Roughly tasks can have it, as in Edit task. The note says what happens to the rest (S212): a task never done
+/* Must get done (S197): only Roughly tasks can have it, as in Edit task. The note says what happens to the rest (S213): a task never done
    yet doesn't climb the list (rankOn), so in weeks that stay full it can wait on and on. New tip ids: the changed notes show again. */
 function openMustDoList() {
   const draft = new Map(), isOn = t => draft.has(t.id) ? draft.get(t.id) : mustDo(t);

@@ -230,6 +230,53 @@ function dayChip(date) {
   const d = parseDate(date), day = (d.getDay() + 6) % 7;
   return `<div class="days-chip day-chip-${day}"><span>${WEEKDAYS[day].slice(0, 3)}</span><b>${d.getDate()}</b></div>`;
 }
+
+// index.html exactly: the installed meal app's scope is ./index.html, so /meal-rotation/ alone opened inside Today (S31).
+const MEAL_APP_URL = APP_IS_TEST ? 'https://elisabethball19-netizen.github.io/meal-rotation/meal-rotation-test.html' : 'https://elisabethball19-netizen.github.io/meal-rotation/index.html';
+// Meal Rotation v861 opens a recipe from ?recipe=<id>&plan=<planId>&date=<YYYY-MM-DD> (as that day's meal or side).
+function recipeUrl(id, planId, date) {
+  if (!id) return MEAL_APP_URL;
+  const q = new URLSearchParams({ recipe: id }); if (planId) q.set('plan', planId); if (date) q.set('date', date);
+  return `${MEAL_APP_URL}?${q}`;
+}
+
+/* Today's meals from the hand-off: [{ date, planId, plan, name, sides:[] }], every meal tab, in tab order.
+   Only rows for today's date count, so an old hand-off never shows yesterday's dinner. */
+function todaysMeals(handoff, today) {
+  if (!handoff || handoff.app !== 'meal-rotation' || handoff.version !== 1 || !Array.isArray(handoff.meals)) return null;
+  // A hand-off written more than 6 days ago does not reach today: say so instead of 'No meal planned'.
+  if (typeof handoff.today !== 'string' || !isDateString(handoff.today) || handoff.today > today || daysBetween(handoff.today, today) > 6) return null;
+  return handoff.meals.filter(m => m && m.date === today && typeof m.name === 'string' && m.name.trim())
+    .map(m => {
+      const str = v => typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+      const ids = Array.isArray(m.sideIds) ? m.sideIds : [];   // parallel to sides; null for a simple side (no recipe)
+      const sides = (Array.isArray(m.sides) ? m.sides : []).map((s, i) => ({ name: typeof s === 'string' ? s.trim() : '', id: str(ids[i]) })).filter(s => s.name);
+      return { plan: typeof m.plan === 'string' ? m.plan.trim() : '', planId: str(m.planId), date: m.date, id: str(m.mealId), name: m.name.trim(), sides };
+    });
+}
+// The date column and the meals, shared by the Today app's top card and Today here (S212).
+function mealDate(date) {
+  const d = parseDate(date);
+  return `<div class="plan-date" title="${escapeHtml(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${WEEKDAYS[weekdayOf(date)].slice(0, 3).toUpperCase()}</strong><span>${d.getDate()}</span></div>`;
+}
+// dayName: 'Today', 'Tomorrow' or a weekday, for the label ('Tomorrow’s dinner'). meals null: the hand-off doesn't reach that day.
+function mealLines(meals, dayName) {
+  // A tap opens that recipe in Meal Rotation; a simple side (no recipe) opens the app.
+  const link = (text, cls, m, id) => `<a class="${cls}" href="${escapeHtml(m ? recipeUrl(id, m.planId, m.date) : MEAL_APP_URL)}">${escapeHtml(text)}</a>`;
+  if (!meals || !meals.length) return `<p class="day-empty">${meals ? 'No meal planned' : link('Open Smorgas Board to see today’s meal', 'today-meal-open')}</p>`;
+  // Muted label where Meal Rotation shows the group ('EASY'): 'Today's dinner', once per meal tab (her ask 2026-12-19 12:23).
+  const label = m => `${dayName}’s ${m.plan ? m.plan.toLowerCase() : 'meal'}`;
+  return meals.map((m, i) => `<div class="today-meal">${i === 0 || m.plan !== meals[i - 1].plan ? `<span class="plan-task-group">${escapeHtml(label(m))}</span>` : ''}${link(m.name, 'today-meal-name', m, m.id)}${m.sides.map(s => `<span class="today-side">– ${link(s.name, 'today-side-name', m, s.id)}</span>`).join('')}</div>`).join('');
+}
+/* S212 (her ask 2026-12-29): the top of Today's card, and the bar of the day open under Coming up, show that day's meal like the
+   Today app's card. Without a hand-off (no Smorgas Board on this phone), or for a day it doesn't reach yet, the plain bar with the day's name stays. */
+function dayHead(date, today, handoff, ahead = false) {
+  const isToday = date === today, name = isToday ? 'Today' : date === addDays(today, 1) ? 'Tomorrow' : '', color = isToday ? `day-${weekdayOf(date)}` : `day-chip-${weekdayOf(date)}`;
+  const meals = todaysMeals(handoff, date), note = text => ahead ? `<span class="days-name-note">${text}</span>` : '';   // ahead: a day of next week
+  if (meals || (isToday && handoff && handoff.app === 'meal-rotation')) return `<div class="days-head days-meal-head ${color}">${mealDate(date)}<div class="today-meals">${mealLines(meals, name || WEEKDAYS[weekdayOf(date)])}${note('Next week’s tasks are not planned yet')}</div></div>`;
+  return `<div class="days-head${isToday ? '' : ` ${color}`}">${isToday ? dayChip(date) : ''}<div class="days-name">${escapeHtml(name || parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${note('Next week (not planned yet)')}</div></div>`;
+}
+
 function todayRow(item, day) {
   const { key, name, done, minutes, actions: withActions, planned } = item;
   // O11: a busy day is a plain line (nothing to tick); a tap opens it.
@@ -354,7 +401,7 @@ function renderToday(main) {
     return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}:${date}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true, taskId: e.taskId, partId: e.partId || null, who: helperName(appData, entryTask(appData, e)) }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
-  let html = `<section class="days-card days-open" data-day="${todayIdx}"><div class="days-head">${dayChip(today)}<div class="days-name">Today</div></div>${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
+  let html = `<section class="days-card days-open" data-day="${todayIdx}">${dayHead(today, today, handoff)}${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
   const tomorrow = addDays(today, 1);
   html += '<h3 class="view-page-title coming-title">Coming up</h3>';
   // One square per day, never moving; the tapped day opens below them, one at a time (her yes 2026-12-23).
@@ -364,7 +411,7 @@ function renderToday(main) {
   const shown = days.find(x => x.date === comingDay);
   if (shown) {
     const { date } = shown, day = daysBetween(appData.week.weekStart, date);
-    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}"><div class="days-head day-chip-${weekdayOf(date)}"><div class="days-name">${escapeHtml(date === tomorrow ? 'Tomorrow' : parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${nextWeek(date) ? '<span class="days-name-note">Next week (not planned yet)</span>' : ''}</div></div>${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
+    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}">${dayHead(date, today, handoff, nextWeek(date))}${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
   }
   html += '</div>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
