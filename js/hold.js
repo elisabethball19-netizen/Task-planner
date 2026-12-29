@@ -56,7 +56,7 @@ function holdPackRow(row) {
 const HOLD_ITEMS = [
   ['.link-row[data-link-row]', row => () => editBoxLink(row)],
   ['.task-row[data-task-id],.tl-row[data-task-id],.daily-card-row[data-task-id]', row => holdTask(row.dataset.taskId)],
-  ['.plan-task[data-line],.days-task[data-line]', holdLine],
+  ['.plan-task[data-line],.days-task[data-line],.step-row[data-line]', holdLine],
   ['.plan-event', row => { const b = row.querySelector('[data-event-id]'); return b ? holdEvent(b.dataset.eventId, b.dataset.start) : null; }],
   ['.supply-item,.restock-item[data-supply-id],.restock-ask', row => { const s = findSupply(row.dataset.supplyId); return s ? () => openSupplyDialog(s) : null; }],
   ['.tdl-head,.tdl-sub', row => { const l = appData.todoLists.find(x => x.id === row.closest('[data-list-id]')?.dataset.listId); return l ? () => openListDialog(l) : null; }],

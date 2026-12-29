@@ -1091,7 +1091,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .link-row-remove svg{width:20px;height:20px}
 .link-row-actions.task-actions{margin:0;padding:0 0 4px 23px}
 /* S199: a day's steps under their task, on This Week and Today. */
-.steps-list{margin-left:14px;border-top:1px solid #56626c24}
+.steps-list{border-top:1px solid #56626c24;padding:4px 0}
 .steps-all{display:block;margin:0;padding:8px 0 2px}
 .steps-list+.steps-all{border-top:1px solid #56626c24}
 .days-steps-box{flex:none;padding:5px 0 8px;cursor:pointer}
