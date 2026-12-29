@@ -110,6 +110,9 @@ const randomWeek = ({ seed, steps }) => {
     const seen = new Set(); for (const e of w.entries) { const t = appData.tasks.find(x => x.id === e.taskId); if (!t) continue; if (!Number.isInteger(e.day) || (e.day < 0 && !e.moveTo) || e.day > 6) fail('day ' + e.day);
       if (e.done || e.skipped || !entryTask(appData, e)) continue; const k = key(e) + e.day; if (seen.has(k) && !hand.has(e.taskId)) fail('double ' + k); seen.add(k);
       if (e.day < ti && carriesOver(appData, e)) fail('left behind ' + k); if (isEveryDayTask(t) && isRepeating(t)) fail('daily on plan ' + k); }
+    // S220: at most two someday tasks in spare time, never carried, never with a date; right after a re-plan none goes past its day or beside something left out.
+    const sp = w.entries.filter(isSpare), sparse = sp.filter(e => e.day >= ti); if (sparse.length > 2) fail('spare: ' + sparse.length); for (const e of sp) { const t = entryTask(appData, e); if (e.carried || (t && !isRepeating(t) && t.dueDate)) fail('spare hers ' + key(e) + strip(e)); }
+    if (act === 'replan') for (const e of sparse) { const t = entryTask(appData, e); if (t && !spareFits(appData, { ...w, entries: w.entries.filter(x => x !== e) }, t, e.day)) fail('spare too much ' + key(e)); if (w.nudge === 'busy' || dueWithoutRoom(appData, w, ti)) fail('spare though full ' + key(e)); }
     if (act === 'replan') for (const t of appData.tasks) { if (t.paused || !isRepeating(t)) continue; const pcs = t.parts.length ? t.parts : [{ id: null, lastDone: t.lastDone }];
       for (const p of pcs) for (let d = ti; d < 7; d++) { const date = addDays(w.weekStart, d); if (!inSeason(t, date) || keptOff(appData, t, date)) continue;
         const es = w.entries.filter(e => e.taskId === t.id && (e.partId || null) === p.id), has = es.some(e => e.day === d || e.forDate === date) || turnDoneAhead(appData, t, p.id, date);

@@ -353,6 +353,7 @@ function easeBusyDays(data, today, only = null) {
   moved += waitForNextWeek(data, later, today);
   settleApart(data, today, was);
   placeMakeUps(data, today);
+  settleSpare(data, today);
   return moved;
 }
 

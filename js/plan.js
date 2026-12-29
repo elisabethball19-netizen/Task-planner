@@ -11,6 +11,7 @@
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  added (she put it on that day with Schedule on the Tasks page, so it isn't one the app planned),
                  ahead (ticked from next week's preview), away (left out for a trip), afterAway (S214: a turn a trip or company took, on the first free day after; forDate is its own date), forDate (the date of the turn it stands for, once it was moved or carried off it),
+                 spare (S220: a one-time task with no date the app put in spare time; placeSpare),
                  past (S217: goes past her time: it waited a week already, or is longer than any of her days), missed (dates that went by with it on their card and not done, S171), changedAt }],
      waited ({ 'taskId:partId': weeks } for tasks never done, waitedWeeks), unfit (keys of the tasks that found no room when this plan was made, leftOver),
      changedAt }
@@ -847,6 +848,7 @@ function moveEntry(data, id, day, today) {
 function rescheduleEntry(data, id, date, today) {
   const week = data.week, entry = week.entries.find(e => e.id === id), task = data.tasks.find(t => t.id === entry.taskId), was = entry.moveTo || addDays(week.weekStart, entry.day);
   if (date === was) return;
+  if (entry.spare) { delete entry.spare; task.dueDate = date; touch(task); touch(entry); }   // the day she picked is its date now (S220)
   if (!isRepeating(task)) { if (!entry.moveTo && date <= addDays(week.weekStart, 6)) moveEntry(data, id, daysBetween(week.weekStart, date), today); else setOneTimeDate(data, task, date, today); return; }
   const shift = daysBetween(was, date), group = [entry, ...linkedEntries(week, id).filter(e => !e.skipped && data.tasks.some(t => t.id === e.taskId))];   // not the line of a task she deleted since
   for (const e of group) {
@@ -989,7 +991,7 @@ function reschedulePreview(data, taskId, partId, shown, date, today) {
 function skipPreview(data, taskId, partId, shown, today) {
   ensureWeek(data, today);
   const task = data.tasks.find(t => t.id === taskId), week = data.week, preview = previewNextWeek(data, today), start = preview.weekStart;
-  if (!isRepeating(task)) { setOneTimeDate(data, touch(task), addDays(start, 7), today); return; }
+  if (!isRepeating(task)) { if (preview.entries.some(e => e.taskId === taskId && e.spare)) touch(task).offered = start; else setOneTimeDate(data, touch(task), addDays(start, 7), today); return; }
   // partId: one step, or a list of them, all looked up in the same preview (as in reschedulePreview).
   const parts = [].concat(partId || null), lines = preview.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && addDays(start, e.day) === shown && !e.skipped); if (!lines.length) return;
   const before = new Set(preview.entries.filter(e => e.skipped));
@@ -1062,6 +1064,73 @@ function leftOver(data) { const week = data.week; return week ? notPlanned(data,
 // The lines that go past her time (entry.past).
 function pastTime(data) { return (data.week?.entries || []).filter(e => e.past && !e.done && !e.skipped && !e.picked && entryTask(data, e)); }
 
+/* S220 (her yes 2026-12-29): someday tasks in spare time. Once a week is planned and has time left, up to two one-time tasks with no
+   date go on it (entry.spare), each on the emptiest day it fits. Never when something due found no room, in a Busy week, or past a day's or
+   the week's time; never on a trip, company, busy or free day. Not ones on a to-do list, someone else's, or without minutes (the app can't tell if those fit).
+   One she doesn't get to isn't carried along: its day goes by, it is without a date again, and the others go first
+   (task.offered = the first day of the last week it was in and not done). Once she picks a day for it, it is hers like any dated task. */
+const SPARE_TASKS = 2;
+const isSpare = e => !!e.spare && !e.done && !e.skipped;
+function somedayTasks(data, weekStart) {
+  const listed = new Set((data.todoLists || []).flatMap(l => l.taskIds || []));
+  return data.tasks.filter(t => !isRepeating(t) && !t.paused && !t.dueDate && taskMinutes(t) && !taskHelper(data, t) && !listed.has(t.id) && !(t.offered >= weekStart)
+    && (!taskLastDone(t) || doneAheadSpare(data, t.id, weekStart)));
+}
+// One ticked on Next week keeps its place there until the end, so the others stay as they are (as in S152).
+function doneAheadSpare(data, taskId, weekStart) { return data.doneLog.some(l => l.spare && l.taskId === taskId && l.forDate >= weekStart && l.forDate <= addDays(weekStart, 6)); }
+// The minutes already on a day of a week: its tasks, daily ones she counts, appointments, prep, and turns done ahead (their room stays theirs).
+// tasksOnly: without appointments, visits and prep, which take a day's room but not the week's learned total (as in fillWeek).
+function spareLoad(data, week, day, tasksOnly = false) {
+  const date = addDays(week.weekStart, day), there = week.entries.filter(e => e.day === day && !e.skipped && entryTask(data, e)), hers = id => { const t = data.tasks.find(x => x.id === id); return t && !taskHelper(data, t); };
+  const ahead = data.doneLog.filter(l => l.forDate === date && !l.spare && hers(l.taskId) && !there.some(e => e.taskId === l.taskId && (e.partId || null) === (l.partId || null)));
+  return (tasksOnly ? 0 : busyMinutesOn(data, date, false)) + dailyLoad(data, date) + there.filter(e => hers(e.taskId)).reduce((n, e) => n + entryMinutes(data, e), 0)
+    + ahead.reduce((n, l) => n + entryMinutes(data, l), 0);
+}
+// Whether a day can take one. Without her own day times a task longer than a plain day may have an empty day to itself.
+function spareFits(data, week, task, day) {
+  const date = addDays(week.weekStart, day), load = spareLoad(data, week, day), m = taskMinutes(task), rules = apartRules(data);
+  if (!dayFits(data, task, date) || dayKindOn(data, date) === 'busy' || isTripDay(data, date) || rangeOn(data, date, 'company')) return false;
+  if (week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: task.id, partId: null }))) return false;
+  return load + m <= dayRoom(data, date, week.nudge) || (!ownTimes(data) && !load);
+}
+// Whether something due has no line on the week: then there is no spare time, whether or not This Week lists it (leftOver).
+function dueWithoutRoom(data, week, from) {
+  return planCandidates(data, week.weekStart, from).some(c => c.task.kind === 'turn' && c.rank >= RANK_FLOOR && !taskHelper(data, c.task) && !activeLinks(data, c.task).some(l => !l.roughly)
+    && [0, 1, 2, 3, 4, 5, 6].some(d => d >= from && dayFits(data, c.task, addDays(week.weekStart, d)))
+    && !week.entries.some(e => e.taskId === c.task.id && (e.partId || null) === c.partId) && !aheadLogs(data, week.weekStart, c.task.id, c.partId).length);
+}
+// Puts them on a week that was just planned, from day `from` on. data: may still hold the week before (previewNextWeek).
+function placeSpare(data, week, from) {
+  if (week.nudge === 'busy' || week.entries.some(e => e.past && !e.done && !e.skipped) || dueWithoutRoom(data, week, from)) return;
+  const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), weight = d => dayWeight(data, addDays(week.weekStart, d));
+  let left = ownTimes(data) ? Infinity : week.budget * days.reduce((n, d) => n + weight(d), 0) / 7 - days.reduce((n, d) => n + spareLoad(data, week, d, true), 0);
+  let open = SPARE_TASKS - week.entries.filter(e => e.spare && e.done).length;
+  const pool = somedayTasks(data, week.weekStart).filter(t => !week.entries.some(e => e.taskId === t.id)).map((t, i) => ({ t, i })).sort((a, b) => (a.t.offered || '').localeCompare(b.t.offered || '') || a.i - b.i);
+  const held = [];
+  for (const { t } of pool) {
+    if (open <= 0) break;
+    const m = taskMinutes(t); if (m > left) continue;
+    const full = d => spareLoad(data, week, d) / weight(d), day = days.filter(d => spareFits(data, week, t, d)).reduce((a, d) => a < 0 || full(d) < full(a) ? d : a, -1);
+    if (day < 0) continue;
+    const e = newEntry({ taskId: t.id, day, oneTime: true, spare: true }); week.entries.push(e); left -= m; open--;
+    if (taskLastDone(t)) held.push(e);
+  }
+  week.entries = week.entries.filter(e => !held.includes(e));
+}
+// After tasks were carried onto today, or an appointment, trip or visit was added: one whose day has no room left moves to another day, or waits for a later week.
+function settleSpare(data, today) {
+  const week = data.week, from = Math.max(0, daysBetween(week.weekStart, today));
+  for (const e of week.entries.filter(x => isSpare(x) && x.day >= from && entryTask(data, x))) {
+    const at = week.entries.indexOf(e), rest = { ...week, entries: week.entries.filter(x => x !== e) }, task = entryTask(data, e); if (spareFits(data, rest, task, e.day)) continue;
+    const day = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from && spareFits(data, rest, task, d)).sort((a, b) => spareLoad(data, rest, a) - spareLoad(data, rest, b) || a - b)[0];
+    if (day === undefined) week.entries.splice(at, 1); else touch(e).day = day;
+  }
+}
+// When a week is over, the ones not done go to the back of the line.
+function sparePassed(data, week) {
+  for (const e of week.entries) if (e.spare && !e.done) { const t = data.tasks.find(x => x.id === e.taskId); if (t && !(t.offered >= week.weekStart)) touch(t).offered = week.weekStart; }
+}
+
 // Turns done ahead or left out are taken out last, after keeping tasks apart, so taking one out never moves another. whole: they stay in, for previewNextWeek.
 function makeWeekPlan(data, today, nudge = null, whole = false) {
   const first = firstWeekday(data), weekStart = weekStartOf(today, first), startDay = dayIndex(today, first);
@@ -1083,12 +1152,12 @@ function replanWeek(data, week, today, nudge = week.nudge) {
   // 'Not this week' sticks through a re-plan, and so does a carried-over task still waiting (D20: it stays until done).
   // A day she picked with Reschedule stays too (a task that comes every few days is simply spread again).
   const chosen = e => { const t = e.picked && entryTask(data, e); return !!t && (e.added || FIXED_KINDS.includes(t.kind) || rhythmDays(t) >= 7); };
-  const keep = week.entries.filter(e => e.done || e.oneTime || e.skipped || chosen(e) || e.day < todayIdx || (e.late && carriesOver(data, e)));
+  const keep = week.entries.filter(e => e.done || (e.oneTime && !e.spare) || e.skipped || chosen(e) || e.day < todayIdx || (e.late && carriesOver(data, e)));
   // A missed Roughly task (D20) stays on its past day but can be picked again.
   const missed = e => !e.done && !e.skipped && e.day < todayIdx && !carriesOver(data, e);
   const fresh = fillWeek(data, week.weekStart, todayIdx, base, keep.filter(e => !missed(e)), nudge);
   const next = { ...week, budget: base, nudge, entries: [...keep, ...fresh], changedAt: Date.now() }, d = { ...data, week: next };
-  settleApart(d, today, e => fresh.includes(e)); next.unfit = notPlanned(d, next).map(c => c.key); return next;
+  settleApart(d, today, e => fresh.includes(e)); next.unfit = notPlanned(d, next).map(c => c.key); placeSpare(d, next, Math.max(0, todayIdx)); return next;
 }
 
 /* D20 (her rule 2026-12-21): an undone task that isn't scheduled Roughly (Set days, Exact date, one-time), or is marked
@@ -1097,7 +1166,7 @@ function replanWeek(data, week, today, nudge = week.nudge) {
    past day and goes back into the pool: Re-plan and the next week pick it again by how overdue it is. Every day tasks
    aren't week entries, so they never carry. When the moved entry's task is already on today's list, the two merge. */
 function carriesOver(data, entry) {
-  const task = entryTask(data, entry); if (!task || task.paused) return false;
+  const task = entryTask(data, entry); if (!task || task.paused || entry.spare) return false;
   return !!entry.oneTime || !isRepeating(task) || FIXED_KINDS.includes(task.kind) || mustDo(task);
 }
 function waitingEntry(data, e, todayIdx) { return !e.done && !e.skipped && e.day < todayIdx && carriesOver(data, e); }
@@ -1121,7 +1190,7 @@ function rollForward(data, week, today) {
 function carryIntoWeek(data, oldWeek, week, today) {
   const todayIdx = daysBetween(week.weekStart, today);
   // One-time tasks marked Not this week before 2026-12-25 have no return date yet.
-  oldWeek.entries.forEach(e => { const t = entryTask(data, e); if (e.skipped && !e.moveTo && t && !isRepeating(t)) setAside(oldWeek, e, addDays(oldWeek.weekStart, 6)); });
+  oldWeek.entries.forEach(e => { const t = entryTask(data, e); if (e.skipped && !e.moveTo && !e.spare && t && !isRepeating(t)) setAside(oldWeek, e, addDays(oldWeek.weekStart, 6)); });
   landMoved(data, oldWeek.entries, week, today);
   // Set aside for a date after this new week too: it keeps waiting.
   for (const e of oldWeek.entries) if (e.moveTo && e.moveTo > addDays(week.weekStart, 6) && !moveSettled(data, e)) week.entries.push({ ...e, day: 0, linkedTo: null });
@@ -1254,12 +1323,13 @@ function ensureWeek(data, today) {
   const weekStart = weekStartOf(today, firstWeekday(data));
   if (data.week && data.week.weekStart === weekStart) {
     const back = comeBack(data, data.week, today).length > 0; if (back) bringBackFromTrips(data, today);
-    const was = apartStamp(data.week), moved = rollForward(data, data.week, today); if (moved) settleApart(data, today, was);
+    const was = apartStamp(data.week), moved = rollForward(data, data.week, today); if (moved) { settleApart(data, today, was); settleSpare(data, today); }
     return moved || back;
   }
   const old = data.week;
   if (old) {
-    const live = old.entries.filter(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e)));
+    sparePassed(data, old);
+    const live = old.entries.filter(e => !e.skipped && !isSpare(e) && entryTask(data, e) && !taskHelper(data, entryTask(data, e)));
     data.weekHistory.push({ weekStart: old.weekStart, startDay: old.startDay, budget: old.budget, allDone: live.length > 0 && live.every(e => e.done) });
     data.weekHistory = data.weekHistory.slice(-12);
   }
@@ -1267,6 +1337,7 @@ function ensureWeek(data, today) {
   if (old) carryIntoWeek(data, old, data.week, today);
   addMissed(data, old ? addDays(old.weekStart, 7) : addDays(today, -REMINDER_WAIT_DAYS), today, !!old);
   settleApart(data, today);
+  if (old) placeSpare(data, data.week, daysBetween(weekStart, today));   // not on the very first plan
   return true;
 }
 /* Dates that passed while the app wasn't opened (from `from` to yesterday) never got a place in a week plan. A one-time
@@ -1293,7 +1364,7 @@ function addMissed(data, from, today, known) {
 /* ---------- tasks with a date (since 2026-12-23 reminders are tasks too, her go) ---------- */
 // The date a one-time task is on: its open place in this week's plan, or the date it's set to (null = no date).
 function oneTimeDate(data, task) {
-  const e = (data.week?.entries || []).find(x => x.taskId === task.id && !x.done && (!x.skipped || x.moveTo));
+  const e = (data.week?.entries || []).find(x => x.taskId === task.id && !x.done && !x.spare && (!x.skipped || x.moveTo));   // one in spare time has no date of its own (S220)
   return e ? e.moveTo || addDays(data.week.weekStart, e.day) : task.dueDate || null;
 }
 // Puts a one-time task on another date, or on none (inside a commitChange draft). Planning one that was done means doing it again.
@@ -1356,7 +1427,7 @@ function taskDatesBetween(data, task, from, to) {
   const once = !isRepeating(task), week = data.week;
   // Any other task shows only on a later date she moved it to.
   if (!once && (task.kind !== 'interval' || rhythmDays(task) < 7)) return [...new Set(waitingMoves(data).filter(e => e.taskId === task.id).map(e => e.moveTo))].filter(x => x >= from && x <= to).sort();
-  const open = (week?.entries || []).filter(e => e.taskId === task.id && !e.done && (!e.skipped || (e.moveTo && !e.drop && !moveSettled(data, e))));
+  const open = (week?.entries || []).filter(e => e.taskId === task.id && !e.done && !e.spare && (!e.skipped || (e.moveTo && !e.drop && !moveSettled(data, e))));
   const out = open.map(e => e.moveTo || addDays(week.weekStart, e.day)), next = week ? addDays(week.weekStart, 7) : from;
   if (once) { if (task.dueDate && !open.length && !taskLastDone(task) && task.dueDate >= next) out.push(task.dueDate); }
   // A turn moved off its date, or done early for it, doesn't show there any more.
@@ -1441,6 +1512,7 @@ function previewNextWeek(data, today) {
     copy.doneLog.push({ id: newId(), taskId: e.taskId, partId: e.partId || null, date, ...(e.forDate > addDays(week.weekStart, 6) ? { forDate: e.forDate } : {}), prevLastDone: target.lastDone, minutes: 0 });   // forDate: next week's turn, done early
     for (const t of target === task ? [task, ...task.parts] : [target]) if (!t.lastDone || date > t.lastDone) t.lastDone = date;
   }
+  sparePassed(copy, week);
   const next = makeWeekPlan(copy, addDays(week.weekStart, 7), null, true), start = next.weekStart, planned = new Set(next.entries);
   turnsGone(copy, start, 0, next.entries).forEach(e => { e.gone = true; });
   // Lines moved there and then ticked or left out keep their place too until the end, for the same reason.
@@ -1448,6 +1520,7 @@ function previewNextWeek(data, today) {
   landMoved(copy, week.entries.filter(e => !e.drop && !away.includes(e)), next, start);
   for (const e of away) { const had = new Set(next.entries); landMoved({ ...copy, week: null, doneLog: [] }, [{ ...e, drop: false, doneBy: null, movedOn: '9999-12-31' }], next, start); next.entries.forEach(x => { if (!had.has(x)) x.gone = true; }); }
   apartWeek(copy, next, start);
+  placeSpare(copy, next, 0);
   next.entries.forEach(e => { if (planned.has(e)) delete e.forDate; });
   return takeOut(next, next.entries.filter(e => e.gone));
 }
@@ -1552,7 +1625,8 @@ function jobsDoneOn(data, date) {
 function dayResult(data, day) {
   const date = addDays(data.week.weekStart, day), key = e => `${e.taskId}|${e.partId || ''}`, done = doneOnDate(data, date), seen = new Set(done.map(key));
   const onCard = e => e.day === day || (e.missed || []).includes(date) || (!!e.carried && e.forDate === date && e.day > day);
-  const left = data.week.entries.filter(e => (e.day !== day || !e.skipped) && onCard(e) && !(e.done && e.doneDate <= date) && entryTask(data, e) && !seen.has(key(e)) && seen.add(key(e)));
+  // One the app had put in spare time isn't something she missed (S220).
+  const left = data.week.entries.filter(e => !isSpare(e) && (e.day !== day || !e.skipped) && onCard(e) && !(e.done && e.doneDate <= date) && entryTask(data, e) && !seen.has(key(e)) && seen.add(key(e)));
   const jobsDone = jobsDoneOn(data, date), jobsLeft = calendarItemsFor(data, date, date).filter(x => x.prep && x.date === date && !(x.done && x.doneOn <= date));
   const minutes = done.reduce((n, e) => n + entryDoneMinutes(data, e), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
   return { done: done.length + jobsDone.length, total: done.length + left.length + jobsDone.length + jobsLeft.length, minutes, doneList: [...jobsDone, ...done], leftList: [...jobsLeft, ...left] };
@@ -1588,7 +1662,7 @@ function pocketOptions(data, today, minutes) {
     .filter(e => !e.done && !e.skipped && e.day >= todayIdx && entryTask(data, e) && !taskHelper(data, entryTask(data, e)))
     .map(e => {
       const task = entryTask(data, e), part = e.partId && task.parts.find(p => p.id === e.partId);
-      return { entryId: e.id, taskId: task.id, partId: e.partId, minutes: entryMinutes(data, e), rank: rankOn(task, (part || task).lastDone, today) + 10 };
+      return { entryId: e.id, taskId: task.id, partId: e.partId, minutes: entryMinutes(data, e), rank: e.spare ? -1 : rankOn(task, (part || task).lastDone, today) + 10 };
     });
   const planned = new Set(weekItems.map(x => `${x.taskId}:${x.partId}`));
   const doneThisWeek = new Set((data.week?.entries || []).filter(e => e.done).map(e => `${e.taskId}:${e.partId}`));
@@ -1598,8 +1672,8 @@ function pocketOptions(data, today, minutes) {
     .map(c => ({ entryId: null, taskId: c.task.id, partId: c.partId, minutes: c.minutes, rank: rankOn(c.task, c.lastDone, today) }))
     .filter(x => x.rank >= RANK_FLOOR);
   // Undated one-time tasks (Quick add > No date), not done, paused or on this week, come after everything that's due
-  // (her yes 2026-12-22: so 'someday' jobs aren't forgotten). Not in planCandidates, so the week plan never picks them.
-  const onWeek = new Set((data.week?.entries || []).map(e => e.taskId));
+  // (her yes 2026-12-22: so 'someday' jobs aren't forgotten). Not in planCandidates: the week plan only takes them into spare time (placeSpare).
+  const onWeek = new Set((data.week?.entries || []).filter(e => !(isSpare(e) && e.day < todayIdx)).map(e => e.taskId));
   const someday = data.tasks.filter(t => !taskHelper(data, t) && !isRepeating(t) && !t.paused && !t.dueDate && !taskLastDone(t) && !onWeek.has(t.id))
     .map(t => ({ entryId: null, taskId: t.id, partId: null, minutes: taskMinutes(t), rank: -1 }));
   const items = [...weekItems, ...pool, ...someday].map((x, i) => ({ ...x, i })).sort((a, b) => b.rank - a.rank || a.i - b.i).filter(x => x.minutes && x.minutes <= minutes);   // a 0-minute task isn't something to fill time with

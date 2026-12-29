@@ -20,7 +20,7 @@ function printWeekData(offset, { daily = true, meals = true, layout = 'list' } =
       events: cal.filter(x => x.busy).map(x => (x.event.kind === 'trip' ? 'Away: ' : x.event.kind === 'company' ? 'Company: ' : x.event.start ? `${busyText(x.event)} ` : '') + x.event.name),
       tasks: [...cal.filter(x => x.prep).map(x => ({ text: `${x.prep.name} (${x.event.name})`, note: note(Number(x.prep.minutes) || 0), done: x.done })),
         ...(displaySetting('showMealTodos') ? plan.todos.filter(t => t.due === date).map(t => ({ text: String(t.text), done: !!t.done })) : []),
-        ...entries.filter(e => e.day === day && !e.skipped && entryTask(appData, e)).map(e => ({ text: entryName(appData, e), note: note(entryMinutes(appData, e), helperName(appData, entryTask(appData, e))), done: !!e.done }))]
+        ...entries.filter(e => e.day === day && !e.skipped && entryTask(appData, e)).map(e => ({ text: entryName(appData, e), note: [note(entryMinutes(appData, e), helperName(appData, entryTask(appData, e))), isSpare(e) ? SPARE_TEXT.toLowerCase() : ''].filter(Boolean).join(' · '), done: !!e.done }))]
     };
   });
   const everyDay = new Map();

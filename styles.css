@@ -1056,6 +1056,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .field-notes{min-height:64px;padding-top:9px;padding-bottom:9px;line-height:1.4;resize:none;field-sizing:content;font-family:inherit}
 .task-note{margin:2px 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line;overflow-wrap:anywhere}
 .days-task-open .task-note{padding-left:32px}
+.spare-note{margin:2px 0 8px}
+.days-task-open .spare-note{padding-left:32px}
 .backup-copy{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.45;color:#34383c}
 .settings-panel .backup-line{margin:10px 0 0}
 
