@@ -1,4 +1,4 @@
-/* S242: an opened task scrolls into view (js/week.js showOpened, redrawOpened).
+/* S243: an opened task scrolls into view (js/week.js showOpened, redrawOpened).
    Run from the repo root: node tests/openscroll_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
