@@ -8,7 +8,7 @@ const HELP_TASK_ROWS = {
   timer: ['timer', 'Start timer', 'Time how long the task takes you.'],
   move: ['move', 'Reschedule', 'Move it to another day. Later this week lets the app find the day and make room. For a repeating task, choose Just this once or Always for a day you pick.'],
   skip: ['skip', 'Not this week', 'Leave it off this week. It goes under Not this week on its day. Tap it there to restore it, until the day is over. A one-time task comes back next week.'],
-  change: ['shuffle', 'Change task', 'Put another task in its place: one you choose, or one the app suggests, starting with tasks about as long. Choose if this one waits for its next turn or goes later this week. Swap day trades it with a task on another day.'],
+  change: ['shuffle', 'Change task', 'Put other tasks in its place: one or more you pick, or one the app suggests, starting with tasks about as long. Then choose if this one waits for its next turn or goes later this week. Swap day trades it with one or more tasks from another day.'],
   edit: ['edit', 'Edit task', 'Permanently change the task.']
 };
 const HELP_PAGES = [
