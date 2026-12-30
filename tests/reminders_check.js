@@ -80,23 +80,35 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await box('[data-action=add-dated-task]').click(); await wait();
     ok(await top().getAttribute('aria-label') === 'Quick add' && (await box('[data-when-box]').innerText()).trim() === 'Fri, Dec 18', `${T}: Add a task opens Quick add on that day`);
     await box('[data-field=name]').fill(LONG); await save();
-    ok(await days(LONG) === '4' && await box('[data-day-plans] [data-plan-task]').count() === 1 && await box('[data-coming] [data-plan-task]').count() === 0 && await box('[data-date="2026-12-18"]').evaluate(b => b.classList.contains('has-event')), `${T}: it's on its day and in Plan ahead, not in Coming up there (S178)`);
+    ok(await days(LONG) === '4' && !(await top().innerText()).includes(LONG) && !await box('[data-date="2026-12-18"]').evaluate(b => b.classList.contains('has-event')), `${T}: it's on its day, not in Plan ahead, and the date has no mark (S272)`);
+    ok((await p.locator('.undo-toast span').first().innerText()) === `${LONG} added for Fri, Dec 18`, `${T}: a message says it was added and for which day`); await p.screenshot({ path: `${shots}/${T}-planahead-added-360.png` });
     // repeating: Repeats switch carries the date
     await box('[data-date="2026-12-17"]').click(); await box('[data-action=add-dated-task]').click(); await box('[data-field=name]').fill('Pay the water bill'); await box('[data-field=repeat]').click(); await wait();
     ok(await schedOf(p) === 'interval' && (await box('[data-sched-summary]').innerText()) === 'Every month on the 17th, starting Dec 17', `${T}: Repeats makes it an Exact date task from that day`);
     ok((await box('[data-field=until]').innerText()).trim() === 'Never', `${T}: Ends starts at Never`);
     await box('[data-field=until]').click(); await wait(); ok(await top().locator('.cal-month').isVisible() && await top().locator('[data-cal-none]').count() === 0, `${T}: one tap on Ends opens the calendar`); await save(); ok((await top().innerText()).includes('Tap a date first.'), `${T}: the check without a date asks for one`); await p.goBack(); await wait(); ok((await box('[data-field=until]').innerText()).trim() === 'Never', `${T}: Back out of the calendar keeps Never`); await box('[data-field=until]').click(); await wait(); for (let i = 0; i < 11; i++) await box('[data-cal=next]').click(); await box('[data-date="2027-11-30"]').click(); await save();
     ok((await box('[data-field=until]').innerText()).trim() === 'Tue, Nov 30, 2027', `${T}: a last date can be picked`); await p.screenshot({ path: `${shots}/${T}-ends-360.png` });
-    await save(); const bill = await task('Pay the water bill'); ok(bill.until === '2027-11-30' && bill.startDate === '2026-12-17' && await days('Pay the water bill') === '3', `${T}: it saves and is on this week at once`);
-    await box('[data-cal=next]').click(); ok(await box('[data-date="2027-01-17"]').evaluate(b => b.classList.contains('has-event')), `${T}: next month's date is underlined`); await box('[data-cal=prev]').click(); await box('[data-date="2026-12-18"]').click();
+    await save(); ok((await p.locator('.undo-toast span').first().innerText()) === 'Pay the water bill added for Thu, Dec 17', `${T}: a repeating one says its first day`); const bill = await task('Pay the water bill'); ok(bill.until === '2027-11-30' && bill.startDate === '2026-12-17' && await days('Pay the water bill') === '3', `${T}: it saves and is on this week at once`);
+    await box('[data-cal=next]').click(); ok(!await box('[data-date="2027-01-17"]').evaluate(b => b.classList.contains('has-event')), `${T}: a repeating task marks no dates either`); await box('[data-cal=prev]').click(); await box('[data-date="2026-12-18"]').click();
     await p.screenshot({ path: `${shots}/${T}-planahead-tasks-360.png` });
-    // edit from Plan ahead: move the one-time task
-    await box('[data-day-plans] [data-plan-task]').click(); await wait(); ok(await top().getAttribute('aria-label') === 'Edit task' && (await box('[data-field=due]').innerText()).trim() === 'Fri, Dec 18', `${T}: a tap opens the task with its date`);
+    // move the one-time task
+    await p.evaluate(n => openTaskDialog(appData.tasks.find(t => t.name === n)), LONG); await wait(); ok(await top().getAttribute('aria-label') === 'Edit task' && (await box('[data-field=due]').innerText()).trim() === 'Fri, Dec 18', `${T}: the task opens with its date`);
     await p.screenshot({ path: `${shots}/${T}-onetime-editor-360.png` });
     await box('[data-field=due]').click(); await wait(); await box('[data-date="2026-12-19"]').click(); await save(); await save();
     ok(await days(LONG) === '5' && (await task(LONG)).dueDate === '2026-12-19', `${T}: a new date moves it`);
     await p.evaluate(n => openTaskDialog(appData.tasks.find(t => t.name === n)), LONG); await box('[data-field=due]').click(); await wait(); await box('[data-cal=next]').click(); await box('[data-date="2027-01-08"]').click(); await save(); await save();
     ok(await days(LONG) === '' && !(await box('[data-coming]').innerText()).includes('Jan 8'), `${T}: a date after this week waits for its week`);
+    // S272: past next week, a date shows what she put there
+    { const see = async (m, d) => { for (let i = 0; i < m; i++) await box('[data-cal=next]').click(); await box(`[data-date="${d}"]`).click(); await wait(); const o = [await box(`[data-date="${d}"]`).evaluate(b => b.classList.contains('has-event')), (await box('[data-day-plans] [data-plan-task]').allInnerTexts()).join('|')]; for (let i = 0; i < m; i++) await box('[data-cal=prev]').click(); return o; };
+      let s = await see(1, '2027-01-08'); ok(s[0] && s[1].startsWith(LONG), `${T}: a one-time task's date past next week shows it (${s})`); await p.screenshot({ path: `${shots}/${T}-planahead-later-360.png` });
+      s = await see(1, '2027-01-17'); ok(!s[0] && !s[1], `${T}: a turn that comes round by itself doesn't (${s})`);
+      await box('[data-cal=next]').click(); await box('[data-date="2027-01-20"]').click(); await box('[data-action=add-dated-task]').click(); await box('[data-field=name]').fill('Renew the car tags'); await save();
+      ok(await box('[data-day-plans] [data-plan-task]').count() === 1 && await p.locator('.undo-toast').count() === 0, `${T}: added on a later date, it shows there with no message`);
+      await box('[data-day-plans] [data-plan-task]').click(); await wait(); ok(await top().getAttribute('aria-label') === 'Edit task', `${T}: a tap opens it`); await p.goBack(); await wait(); await box('[data-cal=prev]').click();
+      const out = await p.evaluate(() => { const W = appData.week.weekStart, d = { ...appData, week: { ...appData.week, entries: [] } }, iv = (startDate, o = {}) => makeTask({ name: 'x', kind: 'interval', every: 1, unit: 'month', startDate, ...o }), one = dueDate => makeTask({ name: 'y', repeats: false, dueDate });
+        const go = (t, e = []) => plannedAheadDates({ ...d, tasks: [t], week: { ...d.week, entries: e } }, t).join(), turn = makeTask({ name: 'z', every: 2, unit: 'week' });
+        return [go(one(addDays(W, 13))), go(one(addDays(W, 14))) === addDays(W, 14), go(iv(addDays(W, 20))) === addDays(W, 20), go(iv(addDays(W, -40))), go(turn), go(turn, [{ id: 'e', taskId: turn.id, day: 2, skipped: true, moveTo: addDays(W, 25) }]) === addDays(W, 25), go({ ...one(addDays(W, 30)), paused: true })].join(); });
+      ok(out === ',true,true,,,true,', `${T}: last day of next week no, the day after yes, first start yes, moved turn yes, paused no (${out})`); await box('[data-date="2026-12-18"]').click(); await wait(); }
     await p.evaluate(n => openTaskDialog(appData.tasks.find(t => t.name === n)), LONG); await box('[data-due-clear]').click(); ok((await box('[data-field=due]').innerText()).trim() === 'No date' && await box('[data-due-clear]').isHidden(), `${T}: the x takes the date off`); await save();
     ok((await task(LONG)).dueDate === null, `${T}: no date saves`); await p.evaluate(() => undoChange()); ok((await task(LONG)).dueDate === '2027-01-08', `${T}: Undo puts it back`);
     // Exact date changed or ended this week
