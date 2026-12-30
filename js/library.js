@@ -199,7 +199,7 @@ function taskRow(task, showGroup = false) {
   if (isOpen) {
     const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
     html += taskNoteHtml(task);
-    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = linksBox(task) + stepsBox(task, null, !finished), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
+    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = linksBox(task, null, null, `t:${task.id}|links`) + stepsBox(task, `t:${task.id}|steps`, !finished), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
@@ -757,7 +757,7 @@ function handleLibraryClick(event) {
     case 'toggle-group': if (groupSearch.trim()) { toggleSearchFold(groupId); renderView(); break; } heldDates.key = ''; setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
     case 'edit-group': openGroupDialog(findGroup(groupId)); break;
     case 'add-task': openTaskDialog(null); break;
-    case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
+    case 'toggle-task': closeBoxes(`t:${openTaskRow}`); closeBoxes(`t:${taskId}`); openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
     case 'delete-task': deleteTask(taskId); break;

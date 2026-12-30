@@ -40,7 +40,7 @@ TASKS
 - Steps of one task on the same day are one closed line with the task's name; tap it to see them, each can still be ticked or moved alone (S199).
 - An opened task with steps lists them with tick boxes; one can be done by itself, planned or not (S187). On This Week and Next week an opened card is its six icons, then a closed Links bar, then a closed Steps bar, each with a count (S257); a task's steps on one day have the same icons for all of them, Start timer included.
 - The Daily tasks card under the week: each daily task opens with an arrow to Edit task, Start timer, Done or Not done, and Pause, with its steps in a closed bar (S261).
-- Links and Steps show a + on the right while empty; with something in them a down arrow is there instead, and Add link / Add step is the last row inside (S264; on Tasks both boxes are always open and keep their +).
+- Links and Steps show a + on the right while empty; with something in them a down arrow is there instead, and Add link / Add step is the last row inside (S264; the same on Tasks, S265).
 - Every opened task has a Steps bar under Links with a + that adds steps, one per line, also when it has none yet (S262): This Week, Next week, Tasks and Daily tasks. Not on Today or on a finished line. New steps go on the day of the card they were added from.
 - Did it on an earlier day and forgot to tick it: tap the last done date (This Week or Tasks) and pick the day, up to 6 days back; the line waiting on today is done too (S258, replaces Done earlier on Today).
 - Must get done always gets a spot when due and moves to the next day until done (S135). Plan these tasks together on a tag puts its tasks on one day where possible (S132).

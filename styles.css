@@ -1191,8 +1191,9 @@ body.trip-selecting .quick-add-fab{display:none}
 .links-head .box-count{margin-left:3px;font-size:calc(13px * var(--text-factor,1));font-weight:400;color:var(--text-secondary)}
 .links-box .iconbtn{flex:0 0 36px;width:36px;height:36px;min-height:36px;margin-right:-4px;color:#444}
 .links-add svg{width:20px;height:20px}
-.plan-task .links-head{min-height:40px}
-.plan-task .links-box .iconbtn,.box-arrow{margin-right:-7px}   /* under the card's own arrow */
+.plan-task .links-head,.task-row .links-head{min-height:40px}
+.plan-task .links-box .iconbtn,.task-row .links-box .iconbtn,.box-arrow{margin-right:-7px}
+.task-row .box-arrow svg{width:21px;height:21px}   /* under the card's own arrow */
 .link-row-head{display:flex;align-items:flex-start}
 .link-row-toggle{flex:1;min-width:0;display:flex;align-items:flex-start;gap:6px;min-height:40px;padding:5px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .link-row-arrow{flex:0 0 20px;height:22px;display:flex;align-items:center;margin-left:-3px}
