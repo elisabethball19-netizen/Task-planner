@@ -1,4 +1,4 @@
-/* S236 Change task (js/changetask.js; `pickChoices`, `changeTask`, `swapDays`, `swapLines`, `replaceChoices` in js/plan.js) and S237 Not this week
+/* S236, S240 Change task (js/changetask.js; `pickChoices`, `changeTask`, `swapDays`, `swapLines`, `replaceChoices` in js/plan.js) and S237 Not this week
    crosses a task out, to restore (`leaveOut`, `isCrossed`, `restoreLines` in js/plan.js, `withCrossed`, `crossedLine` in js/week.js).
    Fixed clock: Wednesday Dec 30, her week starts on Tuesday. Run from the repo root: node tests/changetask_check.js */
 const { chromium } = require('playwright');
@@ -79,6 +79,16 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(!await dialogs(p) && await show(p) === 'full new', `${file}: the check uses it (${await show(p)})`); await undo(p);
     await p.evaluate(() => showView('today')); await p.locator('.days-task', { hasText: 'Sweep floors' }).locator('.days-task-more').click(); await snap('change-today'); await p.locator('.days-task-actions [data-action=change]').click(); await top(p).locator('.tl-search').fill('new'); await pickRow(p, 'new'); await check(p); ok(await show(p) === 'full new', `${file}: the same on Today`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: nothing runs off the side`);
+  }
+  {
+    // S240: grouped by minutes; the group like the replaced task's is open; no day yet comes first.
+    const p = await page([full, { id: 'a', on: 1, minutes: 15 }, { id: 'planned', on: 3, minutes: 10, ...late }, { id: 'free', minutes: 15, lastDone: '2026-12-01' }, { id: 'missed', on: 0, minutes: 6, lastDone: '2026-12-02' }, { id: 'tiny', minutes: 5 }, { id: 'mid', minutes: 16 }, { id: 'big', minutes: 60 }, { id: 'huge', minutes: 61 }, { id: 'blank', minutes: 0 }]);
+    await change(p, 'a'); await wait(p); const heads = async () => (await top(p).locator('.group-title').allInnerTexts()).join('|'), opened = async () => (await top(p).locator('.change-task-name').allInnerTexts()).map(x => x.split('\n')[0]).join(' ');
+    ok(await heads() === '5 minutes or less|6 to 15 minutes|16 to 30 minutes|31 to 60 minutes|Over an hour|No time set', `groups by minutes (${await heads()})`);
+    ok(await opened() === 'free missed planned', `the matching one is open, no day yet first (${await opened()})`); await p.screenshot({ path: `${shots}/change-groups.png` });
+    ok(await top(p).locator('.change-task-rows .choice-option').nth(1).evaluate(e => getComputedStyle(e).borderImageSource.includes('gradient')), 'straight lines');
+    for (const [id, text] of [['5', 'tiny'], ['30', 'mid'], ['60', 'big'], ['more', 'huge'], ['none', 'blank']]) { await top(p).locator(`[data-sec="${id}"]`).click(); ok((await opened()).split(' ').includes(text), `${text} is under ${id}`); }
+    await p.goBack(); await wait(p); ok(await p.evaluate(() => { const c = m => ({ minutes: m }); return [openTimeGroup([c(5), c(60)], 20), openTimeGroup([c(0), c(90)], 5), openTimeGroup([c(0)], 5), openTimeGroup([], 5), openTimeGroup([c(0), c(5)], 0), openTimeGroup([c(5), c(30)], 10)].join(' '); }) === '60 more none  none 5', 'no match: the nearest group opens');
   }
   {
     const p = await page([full, { id: 'a', on: 1 }, { id: 'toolong', minutes: 30, ...late }]);

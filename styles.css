@@ -1210,7 +1210,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .change-task-list{margin-top:8px}
 .change-task-list>.group-card{margin-bottom:8px}
 .change-task-rows{padding:0 10px 4px}
-.change-task-rows>.choice-option+.choice-option{border-top:1px solid #eee}
+.change-task-rows>.choice-option+.choice-option{border-top:1px solid #eee;border-image:linear-gradient(#eee,#eee) 1}   /* straight at the ends (S154) */
 .change-task-name{flex:1;min-width:0}
 .change-task-rows .task-day-pill{flex:none;margin-top:2px}
 .swap-day{margin:0 0 8px;padding:8px 10px 4px;border-radius:10px;color:#2b3340}

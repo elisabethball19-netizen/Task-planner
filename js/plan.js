@@ -1439,6 +1439,14 @@ function openLines(data, taskId, partId, day) {
   const from = e => e.moveTo ? 20 : e.day < day ? 10 - e.day : e.day - 7, task = data.tasks.find(t => t.id === taskId);
   return data.week.entries.filter(e => e.taskId === taskId && (e.partId || null) === (partId || null) && !e.done && !e.drop && (e.moveTo ? !manyTurns(task) && !moveSettled(data, e) : !e.skipped && e.day !== day)).sort((a, b) => from(a) - from(b));
 }
+// Change task's groups, by how long a task takes (S240, her idea 2026-12-30): [id, title, most minutes]. One without minutes has its own, last.
+const TIME_GROUPS = [['5', '5 minutes or less', 5], ['15', '6 to 15 minutes', 15], ['30', '16 to 30 minutes', 30], ['60', '31 to 60 minutes', 60], ['more', 'Over an hour', Infinity], ['none', 'No time set', 0]];
+function timeGroup(minutes) { return minutes ? TIME_GROUPS.find(g => minutes <= g[2])[0] : 'none'; }
+// The group that opens first: the one for these minutes, or the nearest that has tasks (the shorter one of two as near).
+function openTimeGroup(choices, minutes) {
+  const at = id => TIME_GROUPS.findIndex(g => g[0] === id), want = at(timeGroup(minutes)), far = id => id === 'none' && want !== at('none') ? 99 : Math.abs(at(id) - want);
+  return choices.map(c => timeGroup(c.minutes)).sort((a, b) => far(a) - far(b) || at(a) - at(b))[0];
+}
 // Everything she can pick herself instead: each task, or each step of a repeating one, that isn't on that day already. Daily, paused and finished ones aren't there.
 // A one-time task that goes by steps (S235) is there with its next one.
 function pickChoices(data, day, today) {
