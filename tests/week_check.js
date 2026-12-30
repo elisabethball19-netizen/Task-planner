@@ -222,10 +222,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone) === null, `${T}: Not done on an Every day task`);
     await dayLine('Dinner prep').locator('.done-check').check();
     ok(await dayLine('Dinner prep').locator('.done-check').isChecked(), `${T}: it shows ticked`);
-    await dayLine('Laundry load').locator('.days-task-name').click();
-    ok(await dayLine('Laundry load').locator('.done-check').isChecked() && await p.evaluate(() => appData.tasks.find(t => t.name === 'Laundry load').lastDone) === '2026-12-16', `${T}: tapping the name ticks the task`);
-    await dayLine('Laundry load').locator('.days-task-min').click();
-    ok(!(await dayLine('Laundry load').locator('.done-check').isChecked()), `${T}: tapping the minutes unticks it again`);
+    await dayLine('Laundry load').locator('.done-check').click();
+    ok(await dayLine('Laundry load').locator('.done-check').isChecked() && await p.evaluate(() => appData.tasks.find(t => t.name === 'Laundry load').lastDone) === '2026-12-16', `${T}: the box ticks the task`);
+    await dayLine('Laundry load').locator('.done-check').click();
+    ok(!(await dayLine('Laundry load').locator('.done-check').isChecked()), `${T}: a second tap unticks it again`);
     // Done to the bottom (setting) and Hide checked
     const order = () => p.locator('.days-card[data-day="2"] .days-meal .days-task-name').allTextContents();
     const last = () => p.locator('.days-card[data-day="2"] .days-group').last().locator('.days-task-name').allTextContents();

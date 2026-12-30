@@ -13,12 +13,12 @@ const HELP_TASK_ROWS = {
 };
 const HELP_PAGES = [
   { id: 'today', label: 'Today', intro: 'This page shows what to do today.', items: [
-    ['Tick off a task', 'Tap the box beside a task when it’s done. Tap it again if it isn’t.'],
+    ['Check off a task', 'Tap the box beside a task when it’s done. Tap it again if it isn’t.'],
     ['Open a task', 'Tap a task’s name to open it on This Week, where you can move it, change it or leave it out. Back brings you here again.'],
     ['Change the order', 'Hold a task until it turns green, then drag it up or down in its section. Daily tasks stay in that order every day.'],
     ['Not this week', 'Tasks you left out of the week are listed here. Tap the X to bring one back.'],
     ['Time a task', 'Tap a task’s minutes to start a timer.', null, 'timer'],
-    ['Steps and notes', 'A down arrow {chevronDown} beside a task means it has steps or a note. Tap it to see them and tick off one step at a time.'],
+    ['Steps and notes', 'A down arrow {chevronDown} beside a task means it has steps or a note. Tap it to see them and check off one step at a time.'],
     ['Did it on an earlier day?', 'Tap its last done date, on This Week or in Tasks, and pick the day.'],
     ['While the timer runs', 'A bar at the bottom shows the time and these buttons:', [
       ['pause', 'Pause', 'Stop the clock for a bit.'],

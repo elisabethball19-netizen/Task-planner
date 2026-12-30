@@ -68,12 +68,12 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(groups[0] === 'Meal prep' && groups[1] === 'Daily tasks', `${T}: meal to-dos are listed first (${groups})`);
     await p.screenshot({ path: `${shots}/${T}-d10-today-360.png` });
     const before = await p.evaluate(() => JSON.stringify(appData));
-    await first.locator('.days-meal .days-task', { hasText: 'Marinate' }).locator('.days-task-name').click(); await p.waitForTimeout(80);
+    await first.locator('.days-meal .days-task', { hasText: 'Marinate' }).locator('.done-check').click(); await p.waitForTimeout(80);
     const sent = await p.evaluate(k => JSON.parse(localStorage.getItem(k)), own.replace('mealTodos', 'mealTodoTicks'));
     ok(sent && sent.app === 'task-planner' && sent.ticks.length === 1 && sent.ticks[0].id === 'a' && sent.ticks[0].done === true, `${T}: ticking writes the tick for Meal Rotation (${JSON.stringify(sent && sent.ticks)})`);
     ok(await first.locator('.days-meal .days-task.done').count() === 2 && await p.evaluate(b => JSON.stringify(appData) === b, before), `${T}: it shows ticked here, and this app's own data is untouched`);
     ok(await p.evaluate(k => localStorage.getItem(k) === null, other.replace('mealTodos', 'mealTodoTicks')), `${T}: the other version's tick key is never written`);
-    await p.locator('.days-open').first().locator('.days-meal .days-task', { hasText: 'Marinate' }).locator('.days-task-name').click(); await p.waitForTimeout(80);
+    await p.locator('.days-open').first().locator('.days-meal .days-task', { hasText: 'Marinate' }).locator('.done-check').click(); await p.waitForTimeout(80);
     const sent2 = await p.evaluate(k => JSON.parse(localStorage.getItem(k)), own.replace('mealTodos', 'mealTodoTicks'));
     ok(sent2.ticks.length === 1 && sent2.ticks[0].done === false && await p.locator('.days-open').first().locator('.days-meal .days-task.done').count() === 1, `${T}: tapping again unticks it in both`);
     // Meal Rotation catches up: its newer hand-off decides
@@ -95,7 +95,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const daily = await p.locator('.days-open').first().locator('.days-daily .days-task-name').allTextContents();
     ok(prep[0] === 'Dinner prep' && prep.length === 3 && !daily.includes('Dinner prep'), `${T}: Dinner prep moves to Meal prep, first, with the meal to-dos (${prep})`);
     await p.screenshot({ path: `${shots}/${T}-mealprep-today-360.png` });
-    await p.locator('.days-open').first().locator('.days-meal .days-task', { hasText: 'Dinner prep' }).locator('.days-task-name').click(); await p.waitForTimeout(80);
+    await p.locator('.days-open').first().locator('.days-meal .days-task', { hasText: 'Dinner prep' }).locator('.done-check').click(); await p.waitForTimeout(80);
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Dinner prep').lastDone === '2026-12-16'), `${T}: ticking it there marks the Every day task done`);
     await p.click('#topActions #undo'); await p.waitForTimeout(50);
     ok(!(await p.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('taskPlanner') && localStorage.getItem(k).includes('Marinate')))), `${T}: meal to-dos and ticks are never saved into this app's data or backup`);

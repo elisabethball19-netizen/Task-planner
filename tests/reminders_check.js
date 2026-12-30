@@ -104,10 +104,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.evaluate(() => { const t = appData.tasks.find(t => t.name === 'Pay the water bill'); openTaskDialog(t); }); await box('[data-field=notes]').fill('Account on the fridge'); await save(); ok(await days('Pay the water bill') === '6', `${T}: other changes leave the plan alone`);
     // ---- an older backup with reminders
     await p.evaluate(old => { const d = { ...clone(appData), events: old, tasks: appData.tasks.filter(t => t.repeats), week: null }; window.localStorage.setItem(STORAGE_PREFIX + 'data', JSON.stringify(d)); }, old);
-    await p.reload(); await wait(); await p.click('[data-view=today]');
+    await p.reload(); await wait(); await p.click('#bottomNav [data-view=today]');
     const names = await p.locator('.days-open >> nth=0 >> .days-planned .days-task-name').allTextContents();
     ok(['R waiting', 'R lastweek', 'R today', 'R missedweekly'].every(n => names.includes(n)) && !names.includes('R ticked'), `${T}: older reminders wait on Today as tasks (${names.join()})`);
-    await p.locator('.days-task-hit', { hasText: 'R waiting' }).click(); await wait(); await p.reload(); ok(await p.evaluate(() => appData.tasks.find(t => t.id === 'task-waiting').lastDone === '2026-12-16' && !appData.events.some(e => e.kind === 'reminder') && appData.oldReminders.length === 13), `${T}: ticking one saves it all, and it stays that way`);
+    await p.locator('.days-task', { hasText: 'R waiting' }).locator('.done-check').click(); await wait(); await p.reload(); ok(await p.evaluate(() => appData.tasks.find(t => t.id === 'task-waiting').lastDone === '2026-12-16' && !appData.events.some(e => e.kind === 'reminder') && appData.oldReminders.length === 13), `${T}: ticking one saves it all, and it stays that way`);
     await p.goto(`${base}/today/${T === 'test' ? 'test.html' : 'index.html'}`); await wait(); ok(await p.locator('text=R missedweekly').count() === 1, `${T}: the Today app shows them too`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: nothing pokes past the edge`); ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`);
     await ctx.close();

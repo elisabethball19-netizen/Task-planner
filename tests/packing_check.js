@@ -179,11 +179,11 @@ const LONG_ITEM = 'Waterproof hiking boots with the good insoles and spare laces
     await p.evaluate(name => commitChange('Add plan', d => { d.events.push(touch({ id: 'trip1', kind: 'trip', name, date: '2026-12-17', endDate: '2026-12-19', repeat: 'none', repeatUntil: null, extraPrep: [], done: {} })); }), LONG_TRIP);
     await p.click('#bottomNav [data-view=today]');
     const packRow = p.locator('.days-open').first().locator('.days-task', { hasText: 'Pack (' });
-    ok(await packRow.count() === 1 && await packRow.locator('[data-action=open-packing]').count() === 1, `${T}: Today's Pack task has a suitcase button`);
+    ok(await packRow.count() === 1 && await packRow.locator('.iconbtn[data-action=open-packing]').count() === 1, `${T}: Today's Pack task has a suitcase button`);
     await p.screenshot({ path: `${shots}/${T}-o6-today-pack-360.png` });
     // O19 (v101): the Pack button now opens the trip's own page (tests/trips_check.js); the older trip window that the
     // rest of this check covers is opened directly.
-    await packRow.locator('[data-action=open-packing]').click(); await p.waitForTimeout(80);
+    await packRow.locator('.iconbtn[data-action=open-packing]').click(); await p.waitForTimeout(80);
     ok(await p.evaluate(() => currentView) === 'trip', `${T}: Today's Pack button opens the trip page (O19)`);
     await p.goBack(); await p.waitForTimeout(80);
     await p.evaluate(() => openPackingList('trip1', null, renderView)); await p.waitForTimeout(80);

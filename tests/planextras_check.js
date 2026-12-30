@@ -104,7 +104,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const edit = name => p.evaluate(n => { openTaskDialog(appData.tasks.find(t => t.name === n)); }, name);
     const task = name => p.evaluate(n => appData.tasks.find(t => t.name === n), name);
     // ---- Coming up
-    await p.click('[data-view=today]');
+    await p.click('#bottomNav [data-view=today]');
     const sq = p.locator('.coming-square'), shownDay = () => p.locator('.coming-day .days-name').allTextContents().then(x => x.join());
     ok(await p.locator('.coming-title').textContent() === 'Coming up' && await sq.count() === 6 && await p.locator('.days-card:visible').count() === 1 && await shownDay() === '', `${T}: Today is one card, then six day squares with none open`);
     await p.screenshot({ path: `${shots}/${T}-today-closed-360.png` });
@@ -145,7 +145,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.screenshot({ path: `${shots}/${T}-who-editor-360.png` });
     await save(); const pid = await p.evaluate(() => appData.people[0].id); ok((await task('Vacuum the main floor')).who === pid, `${T}: it saves by the person's id`);
     await p.evaluate(l => commitChange('x', d => { d.tasks.find(t => t.name === 'Vacuum the main floor').name = l; d.week = makeWeekPlan(d, '2026-12-16'); d.week.entries.find(e => entryName(d, e) === l).day = 2; }), LONG);
-    await p.click('[data-view=today]');
+    await p.click('#bottomNav [data-view=today]');
     ok(await p.locator('.days-planned .who-note').first().textContent() === 'Bartholomew-Alexander', `${T}: Today shows the name after the task`); await p.screenshot({ path: `${shots}/${T}-who-today-360.png` });
     await p.click('[data-view=week]'); ok((await p.locator('.plan-task-minutes', { hasText: 'Bartholomew' }).count()) === 1, `${T}: This Week shows it by the minutes`); await p.screenshot({ path: `${shots}/${T}-who-week-360.png` });
     await p.click('[data-view=tasks]'); await p.click('[data-tab=all]'); await p.click('[data-action=tl-filter]');
@@ -161,7 +161,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // ---- Spread these out
     await p.click('[data-action=tl-deselect-all]');
     await p.evaluate(() => commitChange('x', d => { const k = ['Clean the fridge', 'Dust living areas', 'Tidy the entry', 'Change bed sheets', 'Wash pillows'].map(n => d.tasks.find(t => t.name === n)); k.forEach(t => Object.assign(t, { kind: 'pinned', days: [1], pinnedDay: 1, every: 1, unit: 'week' })); d.week.entries = k.map(t => newEntry({ taskId: t.id, day: 1 })); }));
-    await p.click('[data-view=today]'); await p.waitForTimeout(80);
+    await p.click('#bottomNav [data-view=today]'); await p.waitForTimeout(80);
     ok(await p.locator('.spread-btn').count() === 1 && await p.locator('.days-open >> nth=0 >> .days-planned .days-task').count() === 5, `${T}: five missed tasks on Today bring up Spread these out`);
     await p.screenshot({ path: `${shots}/${T}-spread-360.png` });
     const was = await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day])));

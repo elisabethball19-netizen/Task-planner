@@ -55,7 +55,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
 
     // ---- Notes where a task is open; text is safe
     await p.evaluate(l => commitChange('x', d => { for (const n of ['Vacuum the main floor', 'Dishes and kitchen reset']) { const t = d.tasks.find(x => x.name === n); t.notes = `<b>Bag type C</b> ${l}`; touch(t); } d.week = makeWeekPlan(d, '2026-12-16'); const e = d.week.entries.find(x => d.tasks.find(t => t.id === x.taskId).name === 'Vacuum the main floor'); e.day = 2; }), LONG);
-    await p.click('[data-view=today]');
+    await p.click('#bottomNav [data-view=today]');
     ok(await p.locator('.task-note').count() === 0, `${T}: Today shows no note on a closed task`);
     await p.locator('.days-planned [data-action=toggle-line][aria-label*=Vacuum]').first().click();
     ok((await p.locator('.task-note').textContent()).startsWith('<b>Bag type C</b>') && await p.locator('.days-card .task-action').count() === 0, `${T}: opening it on Today shows just the note (S258)`);
@@ -72,7 +72,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // ---- Tap-a-date tip
     ok(await p.locator('[data-day-tip]').isVisible(), `${T}: This Week says a date can be tapped`);
     await p.screenshot({ path: `${shots}/${T}-week-tip-360.png` });
-    await p.locator('[data-day-tip] .tip-x').click(); await p.click('[data-view=today]'); await p.click('[data-view=week]');
+    await p.locator('[data-day-tip] .tip-x').click(); await p.click('#bottomNav [data-view=today]'); await p.click('[data-view=week]');
     ok(!(await p.locator('[data-day-tip]').isVisible()), `${T}: its X hides it for good`);
 
     // ---- Backup reminder

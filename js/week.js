@@ -220,8 +220,8 @@ function dayCard(day, today, preview = null) {
   // S184: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
   const isDone = e => day < 7 && e.done, plans = calendarItemsFor(appData, date, today).filter(x => x.date === date);
   // S260: what she left out is under its own closed line too, above Completed.
-  const next = day > 6, out = entries.filter(e => e.crossed), outFold = dayFold(`out|${date}`, notText(next), 'skip', out.map(e => crossedLine(e)), out.length);
-  // Trip and visit jobs lead, unless she dragged the day into another order on Today (S269).
+  const next = day > 6, out = entries.filter(e => e.crossed), outFold = dayFold(`out|${date}`, notText(next), 'close', out.map(e => crossedLine(e)), out.length);
+  // Trip and visit jobs lead, unless she dragged the day into another order on Today (S273).
   const rows = inDayOrder(appData, date, [...plans.filter(x => x.prep && !x.done), ...entries.filter(e => !e.crossed && !isDone(e))], x => x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : taskOrderKey(x));
   const lines = dayLines(rows, day, next ? date : null).join(''), events = plans.filter(x => !x.prep && !x.done).map(eventLine).join('');
   const jobs = jobsDoneOn(appData, date).map(eventLine), doneEntries = doneOnDate(appData, date), done = [...jobs, ...dayLines(doneEntries, day)];
@@ -261,19 +261,19 @@ function renderWeek(main) {
     ${appData.week ? `${preview ? '' : `<button type="button" class="iconbtn" data-action="replan" title="Re-plan the days left" aria-label="Re-plan the days left">${icon('shuffle')}</button>`}<button type="button" class="iconbtn" data-action="print-week" title="Print" aria-label="Print">${icon('print')}</button>` : ''}
     <button type="button" class="iconbtn" data-action="plan-ahead" title="Plan ahead" aria-label="Plan ahead">${icon('week')}</button></div>`;
   if (!appData.week) { main.innerHTML = head + (needsWelcome() ? welcomeCard() : '<p class="empty-note">Nothing planned yet. Add tasks in Tasks.</p>'); return; }
-  const nudge = appData.week.nudge, weeks = needsWelcome() ? '' : weekSelector();
+  // The time planned sits at the right end of the This week / Next week row, on its own line only when it can't fit (S277, her drawing 2026-12-30).
+  const nudge = appData.week.nudge, top = text => `<div class="week-top">${needsWelcome() ? '' : weekSelector()}<span class="week-planned">${text}</span></div>`;
   if (preview) {
-    main.innerHTML = head + weeks + `<div class="week-bar"><span class="week-planned">Preview: ${lowerFirst(weekPlannedText({ ...appData, week: preview }))}</span></div>`
+    main.innerHTML = head + top(`Preview: ${lowerFirst(weekPlannedText({ ...appData, week: preview }))}`)
       + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so tasks can still change. A day you pick stays.</p>' + timeLeftTip(preview, today)
       + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>` + dailyTasksCard(today);
     dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main);
     return;
   }
-  const bar = `<div class="week-bar"><span class="week-planned">${weekPlannedText(appData)}</span>
-    <span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
+  const bar = `<div class="week-bar"><span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + weeks + bar + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  main.innerHTML = head + top(weekPlannedText(appData)) + bar + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
   dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main); wireHoursNote(main);   // js/hours.js
 }
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
@@ -403,8 +403,8 @@ function todayMinutes(text, canTime, name) {
 }
 const canTimeRow = item => typeof startTimer === 'function' && !item.done && !!item.taskId;
 // Closable (her ask 2026-12-30); the minutes only while there are some to tap.
-const todayTip = timer => `<p class="field-hint" data-today-tip>Tap a box to tick off a task. Tap a task’s name to open it on This Week${timer ? ', or its minutes to start a timer' : ''}.</p>`;
-/* S268 (her ask and yes 2026-12-30): on Today only the box ticks; the name opens the task on This Week with its icons showing (openOnWeek).
+const todayTip = timer => `<p class="field-hint" data-today-tip>Tap a box to check off a task. Tap a task’s name to open it on This Week${timer ? ', or its minutes to start a timer' : ''}.</p>`;
+/* S272 (her ask and yes 2026-12-30): on Today only the box ticks; the name opens the task on This Week with its icons showing (openOnWeek).
    A trip's or visit's job opens like on This Week (its event, or the packing list), a to-do from Smorgas Board opens that app. */
 const nameOpens = () => typeof showView === 'function';   // not in the Today app
 function nameButton(item, words) {
@@ -445,7 +445,7 @@ function todayRow(item, day) {
   if (item.busy) return `<div class="days-task days-busy" data-line="${escapeHtml(key)}"><button type="button" class="days-task-hit days-busy-hit" data-action="edit-event" data-event-id="${item.eventId}"><span class="days-busy-icon">${icon('week')}</span><span class="days-task-name">${escapeHtml(name)}</span><span class="days-task-min">${escapeHtml(item.busyText)}</span></button><span class="days-task-more-space" aria-hidden="true"></span></div>`;
   const isOpen = withActions && openEntry === key, safe = escapeHtml(name);
   // Planned tasks sit on a lighter tint of the day's colour (like the sides on Meal Rotation's week page).
-  // The box ticks the task, its name opens it on This Week (S268, her yes 2026-12-30). In the Today app, which has no other pages,
+  // The box ticks the task, its name opens it on This Week (S272, her yes 2026-12-30). In the Today app, which has no other pages,
   // the whole row is the tick box's label, so a tap anywhere on it marks the task done (her ask 2026-12-18);
   // only a task with a note or steps of its own has a small chevron on the right, to read or tick them (S258).
   const mins = todayMinutes(minutes && displaySetting('showMinutes') ? `${minutes} min` : '', canTimeRow(item), name);
@@ -469,7 +469,7 @@ function todaySteps(group, day) {
   const minutes = displaySetting('showMinutes') ? minutesText((done ? steps : left).reduce((n, x) => n + (x.minutes || 0), 0)) : '', line = `g:${steps.map(x => x.key).join(' ')}`;
   const count = done || left.length === steps.length ? `${steps.length} steps` : `${left.length} of ${steps.length} steps left`, toggle = `data-action="toggle-steps" data-steps-fold="${escapeHtml(key)}" aria-expanded="${isOpen}"`;
   const canTime = canTimeRow({ done, taskId: task.id }), mins = todayMinutes(minutes, canTime, task.name);
-  const open = nameOpens() ? 'data-action="on-week"' : toggle;   // S268
+  const open = nameOpens() ? 'data-action="on-week"' : toggle;   // S272
   let html = `<div class="days-task planned days-steps${done ? ' done' : ''}" data-line="${escapeHtml(line)}"><label class="days-steps-box">${doneBox(line, done, `all steps of ${task.name}`)}</label>
     <button type="button" class="days-steps-open" ${open}><span class="days-task-name">${safe} <span class="who-note">${[count, who && escapeHtml(who)].filter(Boolean).join(' · ')}</span></span>${canTime ? '' : mins}</button>${canTime ? mins : ''}
     <button type="button" class="iconbtn days-task-more" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
@@ -505,7 +505,7 @@ function calendarItems(date, today) {
 // spread: the 'Spread these out' button, by the Planned tasks heading.
 // Prep tasks for a trip or visit come in with the calendar's items but are things to tick, so they lead Planned tasks
 // (her yes 2026-12-23); Calendar keeps the trip, visit or busy day itself.
-const todayOrder = {};   // each day's sections as last drawn, with the rows Hide checked leaves out: what a drag starts from (S269)
+const todayOrder = {};   // each day's sections as last drawn, with the rows Hide checked leaves out: what a drag starts from (S273)
 // A row's order key (see dayOrder in js/plan.js) from its line key.
 function rowOrderKey(key) {
   if (key.startsWith('e:')) { const e = findEntry(appData, key.slice(2)); return e ? taskOrderKey(e) : key; }
@@ -513,7 +513,7 @@ function rowOrderKey(key) {
   return key;
 }
 const rowOrderKeys = line => line.startsWith('g:') ? line.slice(2).split(' ').map(rowOrderKey) : [rowOrderKey(line)];
-/* S269 (her ask 2026-12-30): hold and drag a task to another place in its own section, the same way as on a to-do list
+/* S273 (her ask 2026-12-30): hold and drag a task to another place in its own section, the same way as on a to-do list
    (js/tasklist.js installListDragging); holding and letting go still opens its edit window. An opened note or steps list moves along. */
 function installTodayDragging(root) {
   if (!root || typeof installRowDragging !== 'function') return;
@@ -544,7 +544,7 @@ function installTodayDragging(root) {
 }
 function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread = '') {
   const out = planned.filter(x => x.crossed);
-  const order = list => inDayOrder(appData, addDays(appData.week.weekStart, day), list, x => rowOrderKey(x.key));   // S269
+  const order = list => inDayOrder(appData, addDays(appData.week.weekStart, day), list, x => rowOrderKey(x.key));   // S273
   planned = order([...calendar.filter(x => !x.busy), ...planned.filter(x => !x.crossed)]); meal = order(meal); todayOrder[day] = { daily, planned, meal };
   calendar = calendar.filter(x => x.busy);
   const hide = appStorage.read(HIDE_DONE_KEY, false), bottom = appData.settings.doneToBottom;
@@ -849,7 +849,7 @@ const notText = next => next ? 'Not next week' : 'Not this week';
 function crossedLine(row) {
   const key = crossedKey(row), isOpen = openEntry === key, safe = escapeHtml(entryName(appData, row));
   return `<div class="plan-task crossed${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title">${safe}</span></button>
+    <span class="plan-task-title"><span class="plan-task-check day-out-mark" aria-hidden="true">${icon('close')}</span>${safe}</span></button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons([['restore-task', 'restoreTask', 'Restore task'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
 }

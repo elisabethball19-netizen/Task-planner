@@ -31,7 +31,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       ok(line.length === 6 && new Set(line).size === 1, `${tag}: five buttons and the version sit on one line`);
       if (width === 360) await p.screenshot({ path: `${shots}/${T}-help-topbar-360.png` });
       const saved = () => p.evaluate(() => JSON.stringify([appData.changedAt, undoStack.length]));
-      for (const [id, want, go] of [['today', 'Today help', () => p.click('[data-view=today]')], ['week', 'This Week help', () => p.click('[data-view=week]')], ['tasks', 'Tasks help', () => p.click('[data-view=tasks]')],
+      for (const [id, want, go] of [['today', 'Today help', () => p.click('#bottomNav [data-view=today]')], ['week', 'This Week help', () => p.click('[data-view=week]')], ['tasks', 'Tasks help', () => p.click('[data-view=tasks]')],
         ['restock', 'Restock help', () => p.click('[data-view=restock]')], ['packing', 'Packing help', () => p.evaluate(() => openPacking())], ['settings', 'Settings and backups help', () => p.click('#settings')]]) {
         await go(); await p.waitForTimeout(80); const was = await saved();
         await p.click('#help'); await p.waitForTimeout(60);
@@ -43,7 +43,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         ok(await open() === 0 && await saved() === was, `${tag}: Back closes it, nothing saved`);
         if (id === 'settings') { ok(await p.isVisible('#settingsPanel'), `${tag}: Settings is still open behind it`); await p.click('#settingsDone'); await p.waitForTimeout(60); }
       }
-      await p.click('[data-view=today]'); await p.click('#help'); await p.waitForTimeout(60);
+      await p.click('#bottomNav [data-view=today]'); await p.click('#help'); await p.waitForTimeout(60);
       const h = () => p.locator('.form-dialog-panel').evaluate(e => e.offsetHeight), h0 = await h();
       for (const [id, want] of [['restock', 'Restock help'], ['week', 'This Week help'], ['today', 'Today help']]) {
         await p.click(`.help-more [data-help=${id}]`); await p.waitForTimeout(40);
@@ -68,7 +68,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         d.tasks.push(touch(makeTask({ name: 'One off', minutes: 5, repeats: false })));
         const start = addDays(todayString(), 3); d.events.push(touch({ id: 'trip1', kind: 'trip', name: 'Lake', date: start, endDate: addDays(start, 2) }));
       }));
-      await p.click('[data-view=today]'); await look('today'); await p.click('#packing'); await look('today'); await p.evaluate(() => { tapSuitcase(); showView('today'); }); await p.waitForTimeout(100); await closeAll(); await p.click('[data-timer-tip] .tip-x'); await look('today');
+      await p.click('#bottomNav [data-view=today]'); await look('today'); await p.click('#packing'); await look('today'); await p.evaluate(() => { tapSuitcase(); showView('today'); }); await p.waitForTimeout(100); await closeAll(); await p.click('[data-today-tip] .tip-x'); await look('today');
       await p.click('[data-action=timer]'); await look('today'); await p.click('[data-timer=cancel]');
       await p.click('[data-view=week]'); await look('week'); await p.locator('.plan-task-toggle').first().click(); await look('week');
       await p.click('[data-view=tasks]'); await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'One off'); await p.locator('.task-toggle').first().click(); await look('tasks'); await p.click('[data-action=task-settings]'); await look('tasks'); await p.goBack(); await p.waitForTimeout(150);

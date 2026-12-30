@@ -2140,7 +2140,7 @@ function everyDayTasks(data, today) {
   const month = parseDate(today).getMonth() + 1;
   return inOrder(data.tasks.filter(t => !t.paused && isEveryDayTask(t) && isRepeating(t) && taskActiveIn(t, [month]) && allowedOn(t, weekdayOf(today))), data.settings?.dailyOrder, t => [t.id]);
 }
-/* S269 (her ask 2026-12-30): the order she drags the tasks on Today into. settings.dailyOrder: ids of the daily tasks, kept from day to day.
+/* S273 (her ask 2026-12-30): the order she drags the tasks on Today into. settings.dailyOrder: ids of the daily tasks, kept from day to day.
    data.dayOrder: { date: [order keys] }, that day's order of the other rows (Planned tasks, and Meal prep with Smorgas Board's to-dos).
    An order key says what a row is, not which line, so it stays right after Re-plan and when next week starts: 't:taskId:partId', else the row's own
    line key ('d:', 'q:' a trip's or visit's job, 'm:'). What isn't in the order comes after it; a new step comes with its task. */

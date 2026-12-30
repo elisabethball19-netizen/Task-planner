@@ -76,7 +76,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     ok(await tpPage.isDisabled('#undo'), `${T}: Task Planner's Undo starts fresh, so it can't take back Today's tick`);
     // A change in Task Planner afterwards keeps Today's tick.
     const planned = tpPage.locator('.days-open').first().locator('.days-planned .days-task').first(), plannedName = await planned.locator('.days-task-name').textContent();
-    await planned.locator('.days-task-name').click(); await tpPage.waitForTimeout(60);
+    await planned.locator('.done-check').click(); await tpPage.waitForTimeout(60);
     await p.waitForTimeout(60);
     const both = await p.evaluate(([k, n]) => { const d = JSON.parse(localStorage.getItem(k + 'data')); return d.tasks.find(t => t.name === n).lastDone; }, [prefix, dailyName]);
     ok(both === '2026-12-19', `${T}: ticking ${plannedName} in Task Planner afterwards keeps Today's tick`);
@@ -89,7 +89,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     const entryDone = await p.evaluate(k => JSON.parse(localStorage.getItem(k + 'data')).week.entries.filter(e => e.done).length, prefix);
     ok(entryDone === 1 && JSON.stringify(await tpList()) === JSON.stringify(await tdList()), `${T}: ticking a planned task here marks it done in Task Planner`);
     // Coming back to a page that was hidden: Today reloads (no storage event when it was not running).
-    await tpPage.locator('.days-open').first().locator('.days-daily .days-task', { hasText: dailyName }).locator('.days-task-name').click(); await tpPage.waitForTimeout(60);
+    await tpPage.locator('.days-open').first().locator('.days-daily .days-task', { hasText: dailyName }).locator('.done-check').click(); await tpPage.waitForTimeout(60);
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(30);
     ok(!(await tdList()).join('|').includes(`[x] ${dailyName}`), `${T}: unticked in Task Planner, shown unticked here`);
 

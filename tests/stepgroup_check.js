@@ -50,7 +50,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // Today
     const row = () => p.locator('.days-steps').first(), list = () => p.locator('.days-steps-list').first();
     ok(await p.locator('.days-steps').count() === 1 && /Wipe baseboards 5 steps/.test(await row().textContent()) && /40 min/.test(await row().textContent()) && await p.locator('.days-steps-list').count() === 0, `${N}: Today, one closed row (${await row().textContent()})`); await p.screenshot({ path: `${shots}/${N}-sg-today-closed-360.png` });
-    const before = await all(); await row().locator('.days-steps-open').click(); await wait(); ok(await list().locator('.days-task').count() === 5 && await all() === before, `${N}: tapping the name opens it and ticks nothing`);
+    const before = await all(); await row().locator('.days-task-more').click(); await wait(); ok(await list().locator('.days-task').count() === 5 && await all() === before, `${N}: the arrow opens it and ticks nothing`);
     await p.screenshot({ path: `${shots}/${N}-sg-today-open-360.png`, fullPage: true });
     await list().locator('.done-check').nth(0).click(); await wait(); ok(/4 steps/.test(await row().textContent()) && (await p.locator('.days-done').textContent()).includes('Wipe baseboards: Dining'), `${N}: a ticked step goes to Completed`);
     await list().locator('.done-check').nth(0).click(); await wait(); ok(await p.locator('.days-done .days-steps').count() === 1, `${N}: two of them share a line there`);
