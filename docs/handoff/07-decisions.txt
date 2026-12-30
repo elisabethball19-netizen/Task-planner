@@ -353,3 +353,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 2:57 PM S275: a plain X on the closed Not this week line, not the calendar icon ('pretty ugly'); the button on the opened task keeps it.
 - 2026-12-30 2:58 PM S276: 'now that the postponed items are collapsed under a different view, their font should match the font of the completed tasks, and no italics', with an X in front; 'for completed tasks, move the time and date over so it lines up with the name of the task'. Replaces the S246 look.
 - 2026-12-30 3:02 PM S277: her arrow moves the time planned up beside This week / Next week, so its own line goes away.
+- 2026-12-30 3:15 PM (her yes) S250: a linked task shows up every time its main task does, not once a week. Claude's choice: a linked task whose own How often is weekly or longer keeps that, so mopping linked to sweeping doesn't come at every sweep.
