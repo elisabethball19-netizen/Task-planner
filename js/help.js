@@ -7,7 +7,7 @@
 const HELP_TASK_ROWS = {
   timer: ['timer', 'Start timer', 'Time how long the task takes you.'],
   move: ['move', 'Reschedule', 'Move it to another day. For a repeating task, choose Just this once or Always.'],
-  skip: ['skip', 'Not this week', 'Leave it off this week. A one-time task comes back next week.'],
+  skip: ['skip', 'Not this week', 'Leave it off this week. If another task is waiting that fits, you can put that in its place. A one-time task comes back next week.'],
   edit: ['edit', 'Edit task', 'Permanently change the task.']
 };
 const HELP_PAGES = [

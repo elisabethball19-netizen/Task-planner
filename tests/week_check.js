@@ -16,6 +16,7 @@ const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true }
 let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
 const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room, including the very top one';
 
+const removeIt = p => p.evaluate(() => { document.querySelector('.form-dialog input[value=remove]')?.click(); }).then(() => p.waitForTimeout(80));   // Not this week may ask for a replacement first (S232)
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch();
@@ -134,6 +135,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));   // a Wednesday
     await p.goto(`${base}/${page}`);
+    await p.evaluate(() => noteBackup({ asked: '2026-12-16' }));   // the backup reminder (S227) stays away on the later days
     const top = () => p.locator('.form-dialog').last();
     const week = () => p.evaluate(() => appData.week);
     const lineOf = name => p.locator(`.plan-task:has(.plan-task-title:text-is("${name}"))`);
@@ -187,7 +189,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
 
     // Not this week
     const before = await p.evaluate(() => plannedMinutes(appData));
-    await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=skip]').click();
+    await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=skip]').click(); await removeIt(p);
     ok(await lineOf(second.name).count() === 0 && await p.evaluate(() => plannedMinutes(appData)) < before && await p.locator('.undo-toast').count() === 0, `${T}: Not this week takes it off the cards, with Undo`);
     await p.click('[data-action=replan]');
     ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.skipped, second.id) === true && await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.done, first.id) === true && await p.locator('.undo-toast').count() === 0, `${T}: Re-plan keeps done and Not this week`);

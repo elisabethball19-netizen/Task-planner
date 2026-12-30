@@ -17,7 +17,7 @@ let failures = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
       await p.click('#undo'); await p.waitForTimeout(60); ok(await raw() === was, `${T}: ${name}: the Undo arrow puts it all back`);
     };
     await p.click('#bottomNav [data-view=week]');
-    await quiet('Not this week', () => entrySkip(appData.week.entries.find(e => !e.done && !e.skipped).id));
+    await quiet('Not this week', () => { entrySkip(appData.week.entries.find(e => !e.done && !e.skipped).id); document.querySelector('.form-dialog input[value=remove]')?.click(); });
     await quiet('Week start day', () => setWeekStart((firstWeekday(appData) + 2) % 7));
     await quiet('Mark several done', () => { const t = appData.tasks.filter(t => !t.paused).slice(0, 2); taskSelection.clear(); t.forEach(x => taskSelection.add(x.id)); batchDone(); });
     // Kept: the section a task moves to, a delete, and an older message goes when something else changes
@@ -25,7 +25,7 @@ let failures = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
     await p.evaluate(i => setTaskPaused(i, true), id); ok(/paused$/.test(await said()), `${T}: Pause still says so`);
     await p.evaluate(i => setTaskPaused(i, false), id); ok(/moved to /.test(await said()), `${T}: Resume still says the section (${await said()})`);
     await p.evaluate(i => deleteTask(i), id); ok(await said() === 'Mop floors deleted', `${T}: a delete still says so`);
-    await p.evaluate(() => entrySkip(appData.week.entries.find(e => !e.done && !e.skipped).id)); ok(await said() === '', `${T}: the next change takes the older message away`);
+    await p.evaluate(() => { entrySkip(appData.week.entries.find(e => !e.done && !e.skipped).id); document.querySelector('.form-dialog input[value=remove]')?.click(); }); ok(await said() === '', `${T}: the next change takes the older message away`);
     await p.click('#undo'); await p.waitForTimeout(50); ok(await p.evaluate(i => !findTask(i), id), `${T}: Undo takes back only that change`);
     await p.click('#undo'); await p.waitForTimeout(50); ok(await p.evaluate(i => !!findTask(i), id), `${T}: and the next Undo brings the task back`);
     await p.evaluate(i => deleteTask(i), id); await p.click('#undo'); await p.waitForTimeout(50); ok(await said() === '' && await p.evaluate(i => !!findTask(i), id), `${T}: the Undo arrow takes its message away too`);

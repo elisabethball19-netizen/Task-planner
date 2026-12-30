@@ -75,6 +75,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));
     await p.goto(`${base}/${page}`);
+    await p.evaluate(() => noteBackup({ asked: '2026-12-16' }));   // the backup reminder (S227) stays away on the later days
     await p.click('[data-action=starter]');
     await p.click('#bottomNav [data-view=week]');
     const firstCard = () => p.locator('.day-cards .day-card').first();

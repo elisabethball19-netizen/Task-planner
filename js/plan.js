@@ -6,7 +6,7 @@
      startDay (0 = the week's first day; the first day the plan covers),
      budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'), spreadOn (the day Spread these out was last used),
      entries: [{ id, taskId, partId (null for a whole task), day (0-6 counted from weekStart, not a weekday), done, doneDate, doneLogId,
-                 prevLastDone, skipped (Not this week), oneTime (scheduled from Other groups),
+                 prevLastDone, skipped (Not this week; emptied: with nothing in its place, S232), oneTime (scheduled from Other groups),
                  moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), drop (left out of next week, S185: it lands there as Not this week on that date), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  added (she put it on that day with Schedule on the Tasks page, so it isn't one the app planned),
@@ -1071,6 +1071,11 @@ function leftOver(data) { const week = data.week; return week ? notPlanned(data,
 // The lines that go past her time (entry.past).
 function pastTime(data) { return (data.week?.entries || []).filter(e => e.past && !e.done && !e.skipped && !e.picked && entryTask(data, e)); }
 
+// The due and waiting tasks that could go on a date, in that order (shared with replaceChoices).
+function waitingFor(data, week, date) {
+  return stillOpen(data, week).filter(c => c.minutes && !activeLinks(data, c.task).length && !data.tasks.some(t => activeLinks(data, t).some(l => !l.roughly && l.taskId === c.task.id)) && dayFits(data, c.task, date))
+    .map(c => ({ ...c, waited: hasWaited(data, c, week.weekStart) })).sort((a, b) => b.waited - a.waited || !!b.lastDone - !!a.lastDone || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task));
+}
 /* S226: a line ticked before its day leaves room there, and what is due and waiting takes it: late ones first, then new ones (S225), the
    more frequent first. Nothing already planned moves, and one-time tasks don't come forward. Run after every change (commitChange),
    once for each ticked line (entry.refilled); what came in its place (entry.fills = its id) goes again when she unticks it. Left out: linked tasks
@@ -1084,12 +1089,12 @@ function settleFreed(data, today) {
     src.refilled = true;
     let freed = taskHelper(data, entryTask(data, src)) ? 0 : entryMinutes(data, src); if (!freed) continue;
     const date = addDays(week.weekStart, src.day), rules = apartRules(data), own = ownTimes(data); if (filledByAppointment(data, date, week.nudge)) continue;
-    const list = stillOpen(data, week).filter(c => c.minutes && !activeLinks(data, c.task).length && !data.tasks.some(t => activeLinks(data, t).some(l => !l.roughly && l.taskId === c.task.id)) && dayFits(data, c.task, date))
-      .map(c => ({ ...c, waited: hasWaited(data, c, week.weekStart) })).sort((a, b) => b.waited - a.waited || !!b.lastDone - !!a.lastDone || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task));
+    // What she took off that day without a replacement stays empty (S232).
+    const list = waitingFor(data, week, date), emptied = week.entries.filter(e => e.emptied && e.skipped && e.day === src.day && entryTask(data, e)).reduce((n, e) => n + entryMinutes(data, e), 0);
     for (const c of list) {
       const line = { taskId: c.task.id, partId: c.partId };
       // Without her own day times only the time that came free is filled.
-      if ((!own && c.minutes > freed) || spareLoad(data, week, src.day) + c.minutes > dayRoom(data, date, week.nudge)) continue;
+      if ((!own && c.minutes > freed) || spareLoad(data, week, src.day) + emptied + c.minutes > dayRoom(data, date, week.nudge)) continue;
       if (week.entries.some(e => e.day === src.day && !e.skipped && apartClash(rules, e, line))) continue;
       week.entries.push(newEntry({ ...line, day: src.day, fills: src.id })); freed -= c.minutes;
     }
@@ -1179,7 +1184,7 @@ function makeWeekPlan(data, today, nudge = null, whole = false) {
 
 // Re-plan the days still ahead (today on): done entries and scheduled one-time tasks stay.
 function replanWeek(data, week, today, nudge = week.nudge) {
-  const todayIdx = daysBetween(week.weekStart, today);
+  const todayIdx = daysBetween(week.weekStart, today); week.entries.forEach(e => { delete e.emptied; });
   const base = Math.round(usualBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
   // 'Not this week' sticks through a re-plan, and so does a carried-over task still waiting (D20: it stays until done).
   // A day she picked with Reschedule stays too (a task that comes every few days is simply spread again).
@@ -1288,6 +1293,25 @@ function spreadToday(data, today, ids, chosen = {}) {
   for (const { id, date } of plan) if (data.week.entries.some(e => e.id === id)) rescheduleEntry(data, id, date, today);
   if (plan.length) data.week.spreadOn = today;
   return plan.length;
+}
+/* S232 (her ask 2026-12-30: 'When I select not this week, I want to be asked if I want to replace it with another task, or just
+   remove the task'): what could take the place of lines left out of `day`, best first: [{ taskId, partId, minutes, lastDone }]. after:
+   the data with those lines left out already. First what is due and waiting (waitingFor; one missed earlier this week counts, as in a
+   re-plan), then one-time tasks without a date. Each fits the time that came free, or what the day has room for. */
+function replaceChoices(data, after, ids, day, today) {
+  const week = after.week, from = daysBetween(week.weekStart, today), date = addDays(week.weekStart, day);
+  if (day < from || filledByAppointment(after, date, week.nudge)) return [];
+  const load = spareLoad(after, week, day), freed = spareLoad(data, data.week, day) - load, rules = apartRules(after), gone = new Set(data.week.entries.filter(e => ids.includes(e.id)).map(e => e.taskId));
+  const open = { ...week, entries: week.entries.filter(e => e.done || e.skipped || e.day >= from || carriesOver(after, e)) };
+  const someday = isTripDay(after, date) || rangeOn(after, date, 'company') ? [] : somedayTasks(after, week.weekStart).filter(t => !taskLastDone(t) && dayFits(after, t, date) && !week.entries.some(e => e.taskId === t.id));
+  return [...waitingFor(after, open, date), ...someday.sort((a, b) => (a.offered || '').localeCompare(b.offered || '')).map(t => ({ task: t, partId: null, minutes: taskMinutes(t), lastDone: null }))]
+    .filter(c => !gone.has(c.task.id) && (c.minutes <= freed || load + c.minutes <= dayRoom(after, date, week.nudge)) && !week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: c.task.id, partId: c.partId })))
+    .map(c => ({ taskId: c.task.id, partId: c.partId, minutes: c.minutes, lastDone: c.lastDone }));
+}
+// Puts the one she took on that day (inside a commitChange draft). She picked it, so it stays through a re-plan; a one-time task stays until done.
+function placeReplacement(d, choice, day, today) {
+  const task = d.tasks.find(t => t.id === choice.taskId);
+  if (isRepeating(task)) scheduleTurn(d, task.id, addDays(d.week.weekStart, day), today, [choice.partId]); else d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));
 }
 /* 'Not this week' on a one-time task (agreed 2026-12-25): it comes back on the first day of the next week, by the same
    setting aside. A repeating task just waits for its next turn. */

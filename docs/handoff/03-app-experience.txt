@@ -24,7 +24,7 @@ THIS WEEK
 - On This Week a task is its name with one small line under it: '10 min · Last done Dec 27' (S224); both parts have a switch in Settings.
 - What is done moves under a closed Completed line on the day she did it, planned for that day or not (S170, S184). A past day shows '6 of 9 tasks completed in 40 minutes' (S171); a tap opens it to a short list of Completed and Not completed (S203).
 - This week / Next week: next week is a preview, nothing is saved by looking (S129). Its tasks have the same options as This Week's (S185).
-- Reschedule goes to any date; for a repeating task only that turn moves (S130). Every opened task on Tasks that isn't daily has Schedule or Reschedule (S179) and Delete task (S174). Not this week leaves it out.
+- Reschedule goes to any date; for a repeating task only that turn moves (S130). Every opened task on Tasks that isn't daily has Schedule or Reschedule (S179) and Delete task (S174). Not this week asks whether to replace it with a waiting task that fits that day (the app names one, Show me a different task gives the next) or just remove it; with nothing that fits it goes right away (S232).
 - Opened cards have their icons in the same spots on every page: Edit task first, Done under it, Reschedule last (S181, S182).
 - Undone Set days, Exact date and one-time tasks wait on the list until done; Roughly tasks are planned again later (D20). A one-time task with no date goes into a week with time left, one or two a week, marked 'If there’s time'; not done, it waits for another turn (S220).
 

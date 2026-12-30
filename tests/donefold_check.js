@@ -19,6 +19,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
   for (const page of ['index.html', 'test.html']) {
     const T = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2 }), p = await ctx.newPage(), errors = [];
     p.on('pageerror', e => errors.push(e.message)); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/${page}`);
+    await p.evaluate(() => noteBackup({ asked: '2026-12-16' }));   // the backup reminder (S227) stays away on the later days
     await p.evaluate(LONG => {
       commitChange('Setup', d => {
         d.tasks = [['a', 'Groceries'], ['b', LONG], ['c', 'Tidy the entry'], ['d', 'Vacuum']].map(([id, name]) => makeTask({ id, name, minutes: 10, lastDone: '2026-12-01', kind: 'pinned', days: [id === 'd' ? 2 : 0], pinnedDay: id === 'd' ? 2 : 0 }));
