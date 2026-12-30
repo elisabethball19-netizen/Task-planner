@@ -6,7 +6,7 @@
      startDay (0 = the week's first day; the first day the plan covers),
      budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'), spreadOn (the day Spread these out was last used),
      entries: [{ id, taskId, partId (null for a whole task), day (0-6 counted from weekStart, not a weekday), done, doneDate, doneLogId,
-                 prevLastDone, skipped (Not this week; emptied: with nothing in its place, S232), oneTime (scheduled from Other groups),
+                 prevLastDone, skipped (Not this week; crossed: shown crossed out on its day, S237; emptied: its room stays free until a re-plan), oneTime (scheduled from Other groups),
                  moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), drop (left out of next week, S185: it lands there as Not this week on that date), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  added (she put it on that day with Schedule on the Tasks page, so it isn't one the app planned),
@@ -1402,10 +1402,9 @@ function spreadToday(data, today, ids, chosen = {}) {
   if (plan.length) data.week.spreadOn = today;
   return plan.length;
 }
-/* S232 (her ask 2026-12-30: 'When I select not this week, I want to be asked if I want to replace it with another task, or just
-   remove the task'): what could take the place of lines left out of `day`, best first: [{ taskId, partId, minutes, lastDone }]. after:
-   the data with those lines left out already. First what is due and waiting (waitingFor; one missed earlier this week counts, as in a
-   re-plan), then one-time tasks without a date. Each fits the time that came free, or what the day has room for. */
+/* S232, S236 (her asks 2026-12-30): Change task. What the app would put in the place of lines left out of `day`, best first:
+   [{ taskId, partId, minutes, lastDone }]. after: the data with those lines left out already. First what is due and waiting (waitingFor;
+   one missed earlier this week counts, as in a re-plan), then one-time tasks without a date. Each fits the time that came free, or what the day has room for. */
 function replaceChoices(data, after, ids, day, today) {
   const week = after.week, from = daysBetween(week.weekStart, today), date = addDays(week.weekStart, day);
   if (day < from || filledByAppointment(after, date, week.nudge)) return [];
@@ -1416,10 +1415,88 @@ function replaceChoices(data, after, ids, day, today) {
     .filter(c => !gone.has(c.task.id) && (c.minutes <= freed || load + c.minutes <= dayRoom(after, date, week.nudge)) && !week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: c.task.id, partId: c.partId })))
     .map(c => ({ taskId: c.task.id, partId: c.partId, minutes: c.minutes, lastDone: c.lastDone }));
 }
-// Puts the one she took on that day (inside a commitChange draft). She picked it, so it stays through a re-plan; a one-time task stays until done.
+/* Puts the picked task (or step) on that day (inside a commitChange draft). One already on another day of this week, or missed or set for
+   later, moves there; else it gets a turn of its own, and its other days stay. She picked it, so it stays through a re-plan. */
 function placeReplacement(d, choice, day, today) {
-  const task = d.tasks.find(t => t.id === choice.taskId);
-  if (isRepeating(task)) scheduleTurn(d, task.id, addDays(d.week.weekStart, day), today, [choice.partId]); else d.week.entries.push(newEntry({ taskId: task.id, partId: choice.partId, day, oneTime: true }));
+  const week = d.week, task = d.tasks.find(t => t.id === choice.taskId), date = addDays(week.weekStart, day);
+  if (!isRepeating(task)) { if (choice.partId) setStepDate(d, touch(task), choice.partId, date, today); else setOneTimeDate(d, touch(task), date, today); return; }
+  const line = openLines(d, choice.taskId, choice.partId, day)[0];
+  if (line) rescheduleEntry(d, line.id, date, today); else scheduleTurn(d, task.id, date, today, [choice.partId]);
+}
+// Its lines still to do on other days than `day`: this week's coming ones first, then missed ones, then one waiting for a later date.
+function openLines(data, taskId, partId, day) {
+  const from = e => e.moveTo ? 20 : e.day < day ? 10 - e.day : e.day - 7, task = data.tasks.find(t => t.id === taskId);
+  return data.week.entries.filter(e => e.taskId === taskId && (e.partId || null) === (partId || null) && !e.done && !e.drop && (e.moveTo ? !manyTurns(task) && !moveSettled(data, e) : !e.skipped && e.day !== day)).sort((a, b) => from(a) - from(b));
+}
+// Everything she can pick herself instead: each task, or each step of a repeating one, that isn't on that day already. Daily, paused and finished ones aren't there.
+// A one-time task that goes by steps (S235) is there with its next one.
+function pickChoices(data, day, today) {
+  const there = new Set(data.week.entries.filter(e => e.day === day && !e.skipped).map(e => `${e.taskId}:${e.partId || ''}`)), out = [];
+  for (const task of data.tasks) {
+    if (task.paused || (isRepeating(task) ? isEveryDayTask(task) : isFinished(data, task))) continue;
+    if (!isRepeating(task)) {
+      const piece = somedayPiece(data, task, today);
+      if (!data.week.entries.some(e => e.taskId === task.id && e.day === day && !e.skipped)) out.push({ taskId: task.id, ...piece, lastDone: taskLastDone(task), on: data.week.entries.filter(e => e.taskId === task.id && (!e.partId || !piece.partId || e.partId === piece.partId) && !e.done && (!e.skipped || e.moveTo)).map(e => e.moveTo || addDays(data.week.weekStart, e.day))[0] || oneTimeDate(data, task) });
+      continue;
+    }
+    for (const p of task.parts.length ? task.parts : [null]) {
+      if (there.has(`${task.id}:${p?.id || ''}`)) continue;
+      const line = openLines(data, task.id, p?.id, day)[0], at = line ? line.moveTo || addDays(data.week.weekStart, line.day) : null;
+      out.push({ taskId: task.id, partId: p?.id || null, minutes: p ? partMinutes(task, p) : taskMinutes(task), lastDone: p ? p.lastDone : taskLastDone(task), on: at });
+    }
+  }
+  return out.sort((a, b) => (a.lastDone || '') < (b.lastDone || '') ? -1 : (a.lastDone || '') > (b.lastDone || '') ? 1 : 0);
+}
+// Takes lines off their day and puts another task there (inside a commitChange draft). The old one is off this week, like Not this week.
+function changeTask(d, ids, choice, day, today) {
+  const gone = new Set(d.week.entries.filter(e => ids.includes(e.id)).map(e => `${e.taskId}:${e.partId || ''}`)), had = new Set(d.week.entries);
+  ids.forEach(id => leaveOut(d, id, today));
+  placeReplacement(d, choice, day, today);
+  d.week.entries = d.week.entries.filter(e => had.has(e) || !gone.has(`${e.taskId}:${e.partId || ''}`));   // one that strictly follows the new task doesn't come straight back
+}
+/* The other days left in this week, for Swap day: [{ day, off, lines: [{ ids, taskId, partId, off }] }], a task's steps on one day as one
+   (partId null). off: that would put a task on a day twice, or the two are linked and move together. */
+function swapDays(data, ids, today) {
+  const week = data.week, mine = week.entries.filter(e => ids.includes(e.id)), day = mine[0].day, key = e => `${e.taskId}:${e.partId || ''}`, own = new Set(mine.map(key)), out = [];
+  const open = d => week.entries.filter(e => e.day === d && !e.skipped && entryTask(data, e)), here = new Set(open(day).filter(e => !ids.includes(e.id)).map(key)), tied = new Set(ids.flatMap(id => linkedEntries(week, id).map(e => e.id)));
+  for (let d = Math.max(0, daysBetween(week.weekStart, today)); d < 7; d++) {
+    if (d === day) continue;
+    const there = open(d), off = there.some(e => own.has(key(e))), byTask = new Map();
+    for (const e of there) if (!e.done) byTask.set(e.taskId, [...(byTask.get(e.taskId) || []), e]);
+    out.push({ day: d, off, lines: [...byTask.values()].map(list => ({ ids: list.map(e => e.id), taskId: list[0].taskId, partId: list.length > 1 ? null : list[0].partId || null, minutes: list.reduce((n, e) => n + entryMinutes(data, e), 0),
+      off: off || list.some(e => here.has(key(e)) || tied.has(e.id) || linkedEntries(week, e.id).some(x => ids.includes(x.id))) })) });
+  }
+  return out;
+}
+// Swaps lines with those of another day (others = [] just moves them). Inside a commitChange draft.
+function swapLines(d, ids, others, day, today) {
+  const at = n => addDays(d.week.weekStart, n), was = d.week.entries.find(e => e.id === ids[0]).day;
+  ids.forEach(id => rescheduleEntry(d, id, at(day), today)); others.forEach(id => rescheduleEntry(d, id, at(was), today));
+}
+
+/* S237 (her ask 2026-12-30: 'If I select not this week, show the task in strikethrough, possibly with an X ... That way I can restore
+   it'): a line left out by hand keeps its place on its day, crossed out (entry.crossed), until the week is over. It takes no time, isn't counted,
+   and a re-plan leaves it. Gone from the card once the task is on the week again, or done. */
+function leaveOut(d, id, today, crossed = false) {
+  const e = d.week.entries.find(x => x.id === id), mark = crossed ? { crossed: true, emptied: true } : {};
+  if (isRepeating(entryTask(d, e)) || e.spare) touch(Object.assign(e, { skipped: true, ...mark })); else Object.assign(setAside(d.week, e, today), mark);
+  skipLinked(d, id, crossed ? { crossed: true } : {});
+}
+function isCrossed(data, e) {
+  const task = e.skipped && (e.crossed || e.emptied) && entryTask(data, e); if (!task || task.paused) return false;
+  const once = !isRepeating(task) || !manyTurns(task), last = ((e.partId && task.parts.find(p => p.id === e.partId)) || task).lastDone;
+  if (!isRepeating(task) ? last || taskLastDone(task) : once && last >= data.week.weekStart) return false;
+  return !data.week.entries.some(x => x !== e && x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && (once || x.day === e.day));
+}
+// Brings crossed-out lines back, on today when their day is over, with the ones that went along. Inside a commitChange draft.
+function restoreLines(d, ids, today) {
+  const week = d.week, from = Math.max(0, daysBetween(week.weekStart, today));
+  for (let k = 0, todo = [...ids]; k < todo.length; k++) {
+    const e = week.entries.find(x => x.id === todo[k]); if (!e || !isCrossed(d, e)) continue;
+    ['crossed', 'emptied', 'moveTo', 'movedOn'].forEach(f => { delete e[f]; });
+    touch(Object.assign(e, { skipped: false, day: Math.max(from, e.day) }));
+    todo.push(...week.entries.filter(x => x.linkedTo === e.id && x.crossed).map(x => x.id));
+  }
 }
 /* 'Not this week' on a one-time task (agreed 2026-12-25): it comes back on the first day of the next week, by the same
    setting aside. A repeating task just waits for its next turn. */
@@ -1430,14 +1507,14 @@ function landMoved(data, entries, week, today) {
     if (!e.moveTo) continue;
     const day = daysBetween(week.weekStart, e.moveTo), task = entryTask(data, e); if (day > 6) continue;
     if (e.drop) {   // left out of this week (S185): it lands as Not this week
-      const { moveTo, movedOn, drop, linkedTo, ...rest } = e, own = week.entries.indexOf(e); if (own >= 0) week.entries.splice(own, 1);
-      if (task && day >= 0) week.entries.push({ ...rest, id: newId(), day, skipped: true, changedAt: Date.now() });
+      const { moveTo, movedOn, drop, linkedTo, emptied, ...rest } = e, own = week.entries.indexOf(e); if (own >= 0) week.entries.splice(own, 1);
+      if (task && day >= 0) week.entries.push({ ...rest, id: newId(), day, skipped: true, crossed: true, changedAt: Date.now() });
       continue;
     }
     const at = Math.max(0, day, daysBetween(week.weekStart, today));
     const mine = week.entries.indexOf(e); if (mine >= 0) week.entries.splice(mine, 1);
     if (!task || at > 6 || moveSettled(data, e) || week.entries.some(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && !x.gone && (x.day === at || e.oneTime))) continue;
-    const { moveTo, movedOn, linkedTo, ...rest } = e;
+    const { moveTo, movedOn, linkedTo, crossed, emptied, ...rest } = e;
     week.entries.push({ ...rest, id: newId(), day: at, skipped: false, carried: day < at, changedAt: Date.now() });
   }
 }

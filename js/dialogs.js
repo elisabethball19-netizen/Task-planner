@@ -157,14 +157,13 @@ function afterDialogClosed(fn) {
    One tap picks and closes, no check (S149, her yes 2026-12-27 5:10 PM); a tap on the row already picked keeps it; the X,
    Back and a tap outside change nothing. value: only what is really set now, never a guess, since its row shows as picked. */
 // allowNone: tapping the picked choice again clears it, calling onPick('') (Trip kind, her ask 2026-12-21 4:28 PM: no 'No kind' row).
-// A choice may have a small line under it (small). more: { after, label, next }: a link under the choice `after` that swaps the choices for the ones next() gives.
-function openChoiceDialog({ title, choices, value, onPick, search = false, allowNone = false, more = null }) {
-  const row = c => `<label class="choice-option"><input type="radio" name="choice" value="${escapeHtml(String(c.value))}"${String(c.value) === String(value) ? ' checked' : ''}><span>${escapeHtml(c.label)}${c.small ? `<small>${escapeHtml(c.small)}</small>` : ''}</span></label>${more && c.value === more.after ? `<button type="button" class="pocket-next choice-next" data-choice-next>${escapeHtml(more.label)}</button>` : ''}`;
+function openChoiceDialog({ title, choices, value, onPick, search = false, allowNone = false }) {
   const dialog = openFormDialog({
     title, noSave: true,
     build: body => {
       // search: the app's search bar (searchLine in js/library.js) above the list; it hides choices that don't match (her ask 2026-12-20).
-      body.innerHTML = `${search ? searchLine('choice-search', '') : ''}<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(row).join('')}</div>${search ? '<p class="empty-note choice-none" hidden>No tasks match.</p>' : ''}`;
+      body.innerHTML = `${search ? searchLine('choice-search', '') : ''}<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(c =>
+        `<label class="choice-option"><input type="radio" name="choice" value="${escapeHtml(String(c.value))}"${String(c.value) === String(value) ? ' checked' : ''}><span>${escapeHtml(c.label)}</span></label>`).join('')}</div>${search ? '<p class="empty-note choice-none" hidden>No tasks match.</p>' : ''}`;
       if (search) body.querySelector('[data-action-input=choice-search]').addEventListener('input', event => {
         const q = event.target.value.trim().toLowerCase(); let shown = 0;
         body.querySelectorAll('.choice-option').forEach(o => { const hit = !q || o.textContent.toLowerCase().includes(q); o.hidden = !hit; shown += hit; });
@@ -178,10 +177,7 @@ function openChoiceDialog({ title, choices, value, onPick, search = false, allow
       // On a keyboard the arrows only move through the rows; Enter or Space picks.
       let arrows = false;
       body.addEventListener('keydown', e => { if (e.target.name !== 'choice') return; if (e.key.startsWith('Arrow')) { arrows = true; setTimeout(() => { arrows = false; }, 0); } else if (e.key === 'Enter') { e.preventDefault(); pick(e.target); } });
-      body.addEventListener('click', e => {
-        if (e.target.closest('[data-choice-next]')) { choices = more.next(); body.querySelector('.choice-list').innerHTML = choices.map(row).join(''); body.querySelector('[data-choice-next]').focus({ preventScroll: true }); return; }
-        if (e.target.name === 'choice' && !arrows) pick(e.target);
-      });
+      body.addEventListener('click', e => { if (e.target.name === 'choice' && !arrows) pick(e.target); });
     }
   });
   return dialog;

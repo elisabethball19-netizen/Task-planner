@@ -16,7 +16,6 @@ const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true }
 let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
 const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room, including the very top one';
 
-const removeIt = p => p.evaluate(() => { document.querySelector('.form-dialog input[value=remove]')?.click(); }).then(() => p.waitForTimeout(80));   // Not this week may ask for a replacement first (S232)
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch();
@@ -156,7 +155,7 @@ const removeIt = p => p.evaluate(() => { document.querySelector('.form-dialog in
     // Done, Undo, Not done
     const first = await p.evaluate(() => { const e = dayEntries(appData, 2)[0]; return { id: e.id, name: entryName(appData, e), taskId: e.taskId }; });
     await lineOf(first.name).locator('.plan-task-toggle').click();
-    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Edit task|Start timer|Done|Not this week|Reschedule', `${T}: a task opens to Edit task, Start timer, Done, Not this week, Reschedule (S182)`);
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Edit task|Start timer|Done|Not this week|Reschedule|Change task', `${T}: a task opens to Edit task, Start timer, Done, Not this week, Reschedule (S182)`);
     await lineOf(first.name).locator('[data-action=edit-entry]').click(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 1 && await p.locator('.form-dialog [data-field=name]').inputValue() === await p.evaluate(id => appData.tasks.find(t => t.id === id).name, first.taskId), `${T}: Edit task opens that task's editor`);
     await p.locator('.form-dialog [aria-label=Cancel]').click(); await p.waitForTimeout(80);
@@ -189,7 +188,7 @@ const removeIt = p => p.evaluate(() => { document.querySelector('.form-dialog in
 
     // Not this week
     const before = await p.evaluate(() => plannedMinutes(appData));
-    await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=skip]').click(); await removeIt(p);
+    await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=skip]').click(); await p.waitForTimeout(80);
     ok(await lineOf(second.name).count() === 0 && await p.evaluate(() => plannedMinutes(appData)) < before && await p.locator('.undo-toast').count() === 0, `${T}: Not this week takes it off the cards, with Undo`);
     await p.click('[data-action=replan]');
     ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.skipped, second.id) === true && await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.done, first.id) === true && await p.locator('.undo-toast').count() === 0, `${T}: Re-plan keeps done and Not this week`);
