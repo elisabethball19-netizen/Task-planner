@@ -524,7 +524,7 @@ function stepsAct(action, keys) {
     if (k[0] === 'l') { markUndone(d, ids[i]); return; }
     const e = findEntry(d, ids[i]); if (e?.done) { markUndone(d, e.doneLogId); reopenEntry(d, e); } }); });
   else if (action === 'earlier') pickEarlier(date => { commitChange('Done earlier', d => { tick(d, date); }); });
-  else if (action === 'skip') commitChange(ahead ? 'Not next week' : 'Not this week', d => { if (ahead) skipPreview(d, task.id, parts, shown, today); else ids.forEach(id => skipEntry(d, id)); });
+  else if (action === 'skip') { if (ahead) commitChange('Not next week', d => skipPreview(d, task.id, parts, shown, today)); else entriesSkip(ids.filter(id => findEntry(appData, id))); }
   else if (action === 'move') { if (ahead) previewsMove(task.id, parts, shown); else entriesMove(ids); }
 }
 // The task a line on Today or This Week belongs to, by its key.
@@ -623,9 +623,25 @@ function everyDayNotDone(taskId) {
   if (logs.length) commitChange('Not done', d => logs.forEach(l => markUndone(d, l.id)));
 }
 function skipEntry(d, id) { const e = findEntry(d, id); if (isRepeating(entryTask(d, e)) || e.spare) touch(Object.assign(e, { skipped: true })); else setAside(d.week, e, todayString()); skipLinked(d, id); }
-function entrySkip(id) {
-  // A task strictly linked to this one (mop with sweep, O9) is skipped with it; skipping the linked task leaves the main one.
-  if (commitChange('Not this week', d => skipEntry(d, id))) { openEntry = null; renderView(); }
+// A task strictly linked to this one (mop with sweep, O9) is skipped with it; skipping the linked task leaves the main one.
+function entrySkip(id) { entriesSkip([id]); }
+/* S232 (her ask 2026-12-30): asks whether another task takes its place, naming the one the app would pick (replaceChoices in js/plan.js).
+   With nothing waiting that fits there is nothing to ask, so it just goes. One Undo step either way. */
+function entriesSkip(ids) {
+  const today = todayString(), entry = findEntry(appData, ids[0]), task = entryTask(appData, entry), day = entry.day, after = clone(appData);
+  ids.forEach(id => skipEntry(after, id));
+  const options = replaceChoices(appData, after, ids, day, today); let at = 0;
+  const save = choice => {
+    openEntry = null;
+    if (commitChange(choice ? 'Replace task' : 'Not this week', d => { ids.forEach(id => { skipEntry(d, id); if (!choice) findEntry(d, id).emptied = true; }); if (choice) placeReplacement(d, choice, day, today); })) renderView();
+  };
+  if (!options.length) { save(null); return; }
+  const rows = () => { const o = options[at]; return [
+    { value: 'replace', label: `Replace it with ${entryName(appData, o)}`, small: [displaySetting('showMinutes') ? minutesText(o.minutes) : '', lastDoneText(o.lastDone)].filter(Boolean).join(' · ') },
+    { value: 'remove', label: 'Just remove it', small: isRepeating(task) || entry.spare ? '' : 'It comes back next week.' }]; };
+  openChoiceDialog({ title: `Not this week: ${ids.length > 1 ? task.name : entryName(appData, entry)}`, value: null, choices: rows(),
+    more: options.length > 1 ? { after: 'replace', label: 'Show me a different task', next: () => { at = (at + 1) % options.length; return rows(); } } : null,
+    onPick: value => save(value === 'replace' ? options[at] : null) });
 }
 // Done and Not next week on Next week (S185); line as in previewMove. The Undo arrow takes it back.
 function previewFinish(line) {

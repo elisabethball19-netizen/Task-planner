@@ -15,6 +15,7 @@ const server = http.createServer((req, res) => {
 const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true });
 let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
 const LONG = 'Call the state park office to reserve our two summer camping spots by the lake before they sell out';
+const removeIt = p => p.evaluate(() => { document.querySelector('.form-dialog input[value=remove]')?.click(); }).then(() => p.waitForTimeout(80));   // Not this week may ask for a replacement first (S232)
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch();
@@ -240,10 +241,10 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=move]').click();
     await top().locator('.choice-option').filter({ hasText: /Sat/ }).click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     ok(await days() === 'S4,M5', `${T}: moving the follower leaves the main task (${await days()})`);
-    await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=skip]').click(); await p.waitForTimeout(80);
+    await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=skip]').click(); await removeIt(p);
     ok(await days() === 'S4,M5x', `${T}: skipping the follower leaves the main task (${await days()})`);
     await p.click('#undo'); await p.waitForTimeout(60);
-    await lineOf(leadName).locator('.plan-task-toggle').click(); await lineOf(leadName).locator('[data-action=skip]').click(); await p.waitForTimeout(80);
+    await lineOf(leadName).locator('.plan-task-toggle').click(); await lineOf(leadName).locator('[data-action=skip]').click(); await removeIt(p);
     ok(await days() === 'S4x,M5x', `${T}: skipping the main task skips the one that needs it (${await days()})`);
     await p.click('#undo'); await p.waitForTimeout(60);
     ok(await days() === 'S4,M5', `${T}: one Undo brings both back`);
