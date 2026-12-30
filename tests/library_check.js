@@ -206,6 +206,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-set-day="1"]'); await p.click('[data-set-day="3"]');
     ok(await p.textContent('[data-sched-ask]') === 'Pick at least one day.', `${T}: with no day the sentence asks for one`);
     ok(await p.locator('[data-sched-note]:visible').count() === 0, `${T}: S272 and no note then`);
+    ok((await p.textContent('[data-tags-hint]')).trim().startsWith('Tags help you find, filter, and combine tasks.'), `${T}: S282 the note under Tags`);
     await pickSched(p, 'interval');
     // S272: each kind's note closes by itself; the i shows only for the one that is picked, and brings it back.
     const note = () => p.locator('[data-sched-note]:visible'), i = () => p.isVisible('.tip-restore'), said = async () => (await note().count()) ? (await note().innerText()).trim() : '';
