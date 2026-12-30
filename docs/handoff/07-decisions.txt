@@ -348,5 +348,7 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 2:45 PM (her yes) S269: each In a full week choice says what it means. WHY: Can slip a week and Can wait longer sounded the same to her.
 - 2026-12-30 3:03 PM S271, above Some other week / Later this week: 'Change this to say "move (task) to:"'. No minutes there; they show higher up.
 - 2026-12-30 3:15 PM (her yes) S250: a linked task shows up every time its main task does, not once a week. Claude's choice: a linked task whose own How often is weekly or longer keeps that, so mopping linked to sweeping doesn't come at every sweep.
-- 2026-12-30 3:17 PM (her ask) S272: Plan ahead shows tasks only if they 'truly are planned ahead, beyond the two week' view (3:18 PM). Replaces Claude's choice in S178 to keep every dated task under its day. Claude's reading: past next week, only tasks she put on a date, not turns of a repeating task.
-- 2026-12-30 3:18 PM (her picture) S273: the arrow on Coming up's folded sections is on the right.
+- 2026-12-30 3:09 PM (her ask and wording) S272: the note under Schedule is closable and explains how the app picks, one note per kind of schedule. The sentence about full weeks is gone: In a full week explains itself (S269).
+- 2026-12-30 3:13 PM (her wording) S273: the lines under Must get done and Can wait longer are in her words, the last with the task's own time.
+- 2026-12-30 3:17 PM (her ask) S274: Plan ahead shows tasks only if they 'truly are planned ahead, beyond the two week' view (3:18 PM). Replaces Claude's choice in S178 to keep every dated task under its day. Claude's reading: past next week, only tasks she put on a date, not turns of a repeating task.
+- 2026-12-30 3:18 PM (her picture) S275: the arrow on Coming up's folded sections is on the right.

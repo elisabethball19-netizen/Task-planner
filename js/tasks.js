@@ -79,7 +79,9 @@ function isRepeating(task) { return !!task && task.repeats !== false; }
    with three choices: null = slips into the next week at most, 'must' = Must get done (task.mustDo, S135), 'wait' = may wait a whole
    other turn (task.canWait). Edit task's 'In a full week', the Full weeks window and This Week's Didn't fit list all set it here. */
 // The third part says what each one means (S269, her question and yes 2026-12-30 2:44 PM).
-const FULL_WEEK = [['', 'Can slip a week', 'If it doesn’t fit, it goes first next week'], ['must', 'Must get done', 'Always gets a spot the week it’s due'], ['wait', 'Can wait longer', 'Can miss a whole turn before it goes first']];
+const FULL_WEEK = [['', 'Can slip a week', 'If it doesn’t fit, it goes first next week'], ['must', 'Must get done', 'It’s always scheduled the week it’s due'], ['wait', 'Can wait longer', 'May skip a whole turn before it’s rescheduled']];
+// The last one with the task's own time in it: 'a whole month', '3 whole weeks' (her wording 2026-12-30 3:13 PM, S273).
+const mayWait = (every, unit) => `May skip ${every > 1 ? `${every} whole ${unit}s` : `a whole ${unit}`} before it’s rescheduled`;
 function fullWeek(task) { return mustDo(task) ? 'must' : canWait(task) ? 'wait' : ''; }
 function setFullWeek(task, value) { delete task.mustDo; delete task.canWait; if (value === 'must') task.mustDo = true; else if (value === 'wait') task.canWait = true; return task; }
 function canWait(task) { return !!task?.canWait && !task.mustDo && task.kind === 'turn' && isRepeating(task); }

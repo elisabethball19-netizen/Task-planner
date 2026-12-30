@@ -1,6 +1,6 @@
 /* Plan ahead (D12): the calendar button by the This Week title opens it, like Meal Rotation's Plan ahead button.
    Step one (O11, her go 2026-12-18 23:15): dated reminders and busy days. Since 2026-12-23 reminders are tasks
-   (remindersToTasks in js/plan.js); the month shows these events, and past next week the tasks she put on a date (S272, plannedAheadDates).
+   (remindersToTasks in js/plan.js); the month shows these events, and past next week the tasks she put on a date (S274, plannedAheadDates).
    Step two (O12, built overnight 2026-12-19 on her "work on things we've discussed"): trips and company.
 
    Event shape (data.events):
@@ -433,7 +433,7 @@ function monthOf(date) { return date.slice(0, 8) + '01'; }
 /* Coming up (S256, her asks 2026-12-30 12:34 PM): two or more of a kind share one closed section that still says the nearest one; one
    alone is a plain row. Everything in the order of its nearest date. */
 const COMING_NAME = { busy: 'Appointments', trip: 'Trips', company: 'Company', birthday: 'Birthdays' };
-// Title at the left edge, the arrow on the right under the suitcases (S273, her picture 2026-12-30 3:18 PM).
+// Title at the left edge, the arrow on the right under the suitcases (S275, her picture 2026-12-30 3:18 PM).
 function comingFold(kind, items, open, rows) {
   return `<section class="coming-fold${open ? ' open' : ''}"><button type="button" class="coming-fold-btn" data-coming-fold="${kind}" aria-expanded="${open}"><span class="pack-fold-text"><span class="pack-fold-name">${COMING_NAME[kind]} (${items.length})</span><span class="pack-fold-count">${escapeHtml(`${eventDateText(items[0].date)} · ${items[0].event.name}`)}</span></span><span class="coming-fold-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? `<div class="coming-fold-items">${rows}</div>` : ''}</section>`;
 }
@@ -444,7 +444,7 @@ function comingGroups(list) {
 }
 // Plan ahead: the month, the picked day's plans with Add, and what's coming up.
 function openPlanAhead(start = todayString()) {
-  // Tasks (her asks 2026-12-30 3:17 PM, S272): none through next week, which This Week shows; after that only ones she put on a date.
+  // Tasks (her asks 2026-12-30 3:17 PM, S274): none through next week, which This Week shows; after that only ones she put on a date.
   let ahead = null;
   const tasksOn = date => (ahead = ahead || appData.tasks.map(t => [t, plannedAheadDates(appData, t)]).filter(x => x[1].length)).filter(x => x[1].includes(date)).map(x => x[0]);
   const state = { month: monthOf(start), selected: start, marked: date => eventsOn(appData, date).length > 0 || tasksOn(date).length > 0 };
