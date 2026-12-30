@@ -75,7 +75,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await row.click(); await wait(); ok(await last('d') === '-,-' && await logs('d') === '', `${N}: unticking it clears them`); await on('d:d'); await row.click(); await wait(); await on('d:d'); await tick(1); ok(!await row.isChecked() && await last('d') === '14,-', `${N}: ticked whole, one step back`);
     // Not shown: no steps, paused, a step's own line. Hold opens Edit task and ticks nothing.
     ok(await p.evaluate(() => stepsBox(findTask('s')) === '' && stepsBox({ ...findTask('k'), paused: true }) === ''), `${N}: none without steps or when paused`);
-    await p.evaluate(() => { showView('week'); }); await p.evaluate(() => { openEntry = 'e:' + appData.week.entries.find(e => e.partId === 'b').id; renderView(); }); ok(await box().count() === 0, `${N}: none on a step's own line`);
+    await p.evaluate(() => { showView('week'); }); await p.evaluate(() => { openEntry = 'e:' + appData.week.entries.find(e => e.partId === 'b').id; renderView(); }); ok(await box().count() === 1 && await box().locator('[data-action=add-steps]').count() === 1, `${N}: the bar with a + on a step's own line (S262)`);
     await lib('k'); was = await all(); await box().scrollIntoViewIfNeeded(); const r = await box().locator('.step-row').nth(1).boundingBox(); await p.mouse.move(r.x + 60, r.y + 12); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(250);
     ok((await p.locator('.form-dialog-title').last().textContent().catch(() => '')) === 'Edit task' && await all() === was, `${N}: holding a step edits the task and ticks nothing`);
     // S189: a task stays in its place when marked done; the new order comes when the page is opened again

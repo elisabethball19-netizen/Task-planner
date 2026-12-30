@@ -54,7 +54,7 @@ const HELP_PAGES = [
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
     ['Tap a task', 'Tap a task to see these options:', [
       HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer, ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move, HELP_TASK_ROWS.change]],
-    ['Links and Steps', 'Under those options, tap Links to see the tasks it goes with, or {plus} to link one. Tap Steps to see its steps. Tap a step for its own options.'],
+    ['Links and Steps', 'Under those options, tap Links to see the tasks it goes with, or {plus} to link one. Tap Steps to see its steps, or {plus} to add some. Tap a step for its own options.'],
     ['Completed', 'What you finish moves under Completed on the day you do it, even if it was planned for another day or not at all. Tap Completed to see it. To take a task back, tap it there, then Not done. A day that has gone by shows how many tasks you completed and how long they take. Tap it to see which ones.'],
     ['How much gets planned', 'The app starts with about 2 hours for the whole week. Then it goes by how much you finished in the last 4 weeks. To choose the time yourself for each day, open Settings, then This Week. The app plans what is due, so a day can have time left.'],
     ['If there’s time', 'When everything due fits and your week has time left, the app adds one or two one-time tasks that have no due date. They say If there’s time. If you don’t get to one, it will be planned again another week. Reschedule it to keep it on a day. To have a task go first, tap it, then Pin {pin}. Tasks on a to-do list, or with 0 minutes, are only added if you pin them.'],
@@ -78,7 +78,7 @@ const HELP_PAGES = [
       ['link', 'All links', 'See and change every link between tasks.'],
       ['tag', 'Planned together', 'Turn on a tag, like Upstairs, to plan its tasks on the same day. Tap its arrow to see and choose its tasks.']]],
     ['Too long for your days', 'This shows on a task that takes longer than any of your days has time for. Open it and tap Split it up {split} to make parts that fit. When a week has time left, a one-time task gets its parts one after another, one a day, until it’s finished. A repeating task gets all its parts every time it’s due. To change the parts, tap Edit task.'],
-    ['Steps', 'If a task has steps, they show on its card. Tick the ones you did today, even if they weren’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
+    ['Steps', 'If a task has steps, they show on its card. Tap {plus} beside Steps to add some. Tick the ones you did today, even if they weren’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
     ['All tasks', 'One list of all your tasks, with these buttons at the top:', [

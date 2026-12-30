@@ -612,13 +612,13 @@ function openQuickAdd(preset = {}) {
 /* Several one-time tasks at once (S223, her ask 2026-12-29 to import a list from her notebook): one per line, typed or
    pasted, all with no date. A line may end in its time: 'Fix the gate, 90 min', 'Fix the gate 1.5 hours', 'Fix the gate, 90'.
    A number with neither a comma nor a unit is part of the name. Names she already has, or that are in the list twice, are left out. */
-function readTaskLines(text, tasks) {
+function readTaskLines(text, tasks, noTime = typedMinutes('')) {   // noTime: the minutes of a line without a time
   const key = n => n.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim(), have = new Set(tasks.map(t => key(t.name))), rows = [], skipped = [];
   for (const raw of String(text).split('\n')) {
     const line = raw.trim().replace(/^(?:[-*•·]\s*)+/, '').trim(); if (!line) continue;
     const m = line.match(/^(.*?\S)\s*[,(]?\s*\b(\d+(?:\.\d+)?)\s*(minutes?|mins?|hours?|hrs?|h)\.?\)?$/i) || line.match(/^(.*?\S)\s*,\s*(\d+)$/);
     const name = (m ? m[1].replace(/[\s,(–—-]+$/, '') : line).replace(/\s+/g, ' ');
-    const minutes = m && name ? Math.round(Number(m[2]) * (/^h/i.test(m[3] || '') ? 60 : 1)) : typedMinutes('');
+    const minutes = m && name ? Math.round(Number(m[2]) * (/^h/i.test(m[3] || '') ? 60 : 1)) : noTime;
     if (have.has(key(name || line))) { skipped.push(name || line); continue; }
     have.add(key(name || line)); rows.push({ name: name || line, minutes });
   }
@@ -645,6 +645,30 @@ function openAddSeveral(text = '') {
       if (!rows.length) throw Error(skipped.length ? 'You already have all of these tasks.' : 'Type at least one task.');
       for (const r of rows) { try { validateTask(makeTask({ repeats: false, ...r }), appData.groups); } catch (err) { throw Error(`${r.name}: ${err.message}`); } }
       return commitChange('Add several tasks', d => { for (const r of rows) addOneTimeTask(d, today, { ...r, dueDate: null }); });
+    }
+  });
+  return dialog;
+}
+
+/* S262 (her ask 2026-12-30): the + on the Steps bar of an opened card adds steps to the task, one per line like Add several tasks.
+   from: the + itself; the card stays open afterwards with its steps showing. */
+function openAddSteps(taskId, from) {
+  const day = Number(from.closest('.day-card, [data-day]')?.dataset.day ?? NaN), has = () => findTask(taskId)?.parts || [];
+  const dialog = openFormDialog({
+    title: 'Add steps', saveLabel: 'Add steps',
+    build: body => {
+      body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
+      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(findTask(taskId).name)}</p><label class="field"><span class="field-label">Steps, one per line</span><textarea class="field-input pack-names" data-field="lines" rows="4" aria-label="Steps, one per line" placeholder="Sweep, 10 min&#10;Mop"></textarea></label>
+        <p class="field-hint">You can put a time after a comma: Sweep, 10 min.</p><p class="field-hint" data-several-count aria-live="polite" hidden></p>`;
+      const box = body.querySelector('[data-field=lines]'), note = body.querySelector('[data-several-count]');
+      box.addEventListener('input', () => { const { skipped } = readTaskLines(box.value, has(), null); note.hidden = !skipped.length; note.textContent = `Left out, already there: ${skipped.join(', ')}.`; });
+    },
+    onSave: () => {
+      const { rows, skipped } = readTaskLines(dialog.panel.querySelector('[data-field=lines]').value, has(), null);
+      if (!rows.length) throw Error(skipped.length ? 'The task already has these steps.' : 'Type at least one step.');
+      const ok = commitChange('Add steps', d => { addSteps(d, taskId, rows, Number.isNaN(day) ? null : day); validateTask(d.tasks.find(t => t.id === taskId), d.groups); });
+      if (ok) showStepsAdded(taskId, day);
+      return ok;
     }
   });
   return dialog;

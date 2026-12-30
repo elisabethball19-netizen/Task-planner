@@ -1089,6 +1089,22 @@ function followTaskEdit(data, old, task) {
   }
 }
 
+/* S262: more steps from the + on an opened card. rows: [{ name, minutes (null = none) }]; nearDay: the day of the card on This Week.
+   The first ones share out the task's lines (followTaskEdit); later ones go beside the steps still open that day, or on every day still
+   open for a task that comes several times a week. A repeating task's new step takes the task's last done date, so it comes with the rest. */
+function addSteps(data, taskId, rows, nearDay = null) {
+  const task = data.tasks.find(t => t.id === taskId), old = structuredClone(task), last = isRepeating(task) && old.parts.length ? taskLastDone(old) : null;
+  const parts = rows.map(r => touch({ id: newId(), name: r.name, minutes: r.minutes, lastDone: last }));
+  task.parts.push(...parts); touch(task);
+  const timed = task.parts.filter(p => p.minutes !== null), sum = timed.reduce((n, p) => n + p.minutes, 0), untimed = task.parts.length - timed.length;
+  if (!untimed) task.minutes = sum; else if (sum || task.minutes) task.minutes = Math.max(task.minutes, sum ? sum + 5 * untimed : untimed);
+  followTaskEdit(data, old, task);
+  if (!old.parts.length || !data.week) return;
+  const open = data.week.entries.filter(e => e.taskId === taskId && e.partId && e.day >= 0 && !e.done && !e.skipped && !e.moveTo).sort((a, b) => a.day - b.day), byDay = new Map(open.map(e => [e.day, e]));
+  const beside = manyTurns(task) ? [...byDay.values()] : [byDay.get(nearDay) || open[0]].filter(Boolean);
+  for (const e of beside) data.week.entries.push(...parts.map(p => touch({ ...e, id: newId(), partId: p.id })));
+}
+
 /* S217 (her answer 2026-12-29: 'If it doesn't fit within my selected time for the week, I would need to know that'): the About
    every tasks and steps that are due this week without a line on it: no room, or no day left that suits them. Not ones that go
    along with a main task, that someone else does, that are kept off every day (a trip), that are new (S225) or can wait (S218) and haven't waited a turn, or that she left out or set for later. */

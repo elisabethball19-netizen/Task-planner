@@ -199,7 +199,7 @@ function taskRow(task, showGroup = false) {
   if (isOpen) {
     const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
     html += taskNoteHtml(task);
-    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = stepsBox(task) + linksBox(task), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
+    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = linksBox(task) + stepsBox(task, null, !finished), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
