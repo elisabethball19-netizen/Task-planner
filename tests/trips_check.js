@@ -403,6 +403,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // Plan ahead: a trip row opens the trip's window; its suitcase opens Pack
     await p.click('#bottomNav [data-view=week]'); await p.waitForTimeout(100);
     await p.click('[data-action=plan-ahead]'); await p.waitForTimeout(150);
+    await p.click('.form-dialog [data-coming-fold=trip]'); await p.waitForTimeout(100);   // two trips share a closed section (S256)
     const ta = p.locator('.form-dialog [data-coming] .cal-event-wrap', { hasText: 'Idaho' });
     ok(await ta.locator('[data-pack-trip=tA]').count() === 1, `${tag}: a trip row in Plan ahead has a suitcase`);
     await p.screenshot({ path: `${shots}/${tag}-o19-8-plan-ahead.png` });
