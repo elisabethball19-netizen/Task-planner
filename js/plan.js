@@ -1529,9 +1529,12 @@ function replaceChoices(data, after, ids, day, today) {
 }
 /* Puts the picked task (or step) on that day (inside a commitChange draft). One already on another day of this week, or missed or set for
    later, moves there; else it gets a turn of its own, and its other days stay. She picked it, so it stays through a re-plan. */
+// One replacement or several (S266). Twice: placing one can pull along another that is linked to it.
+function placeAll(choice, place) { const list = [].concat(choice); list.forEach(place); if (list.length > 1) list.forEach(place); }
 function placeReplacement(d, choice, day, today) {
   const week = d.week, task = d.tasks.find(t => t.id === choice.taskId), date = addDays(week.weekStart, day);
   if (!isRepeating(task)) { if (choice.partId) setStepDate(d, touch(task), choice.partId, date, today); else setOneTimeDate(d, touch(task), date, today); return; }
+  if (week.entries.some(e => e.taskId === task.id && (e.partId || null) === (choice.partId || null) && e.day === day && !e.skipped)) return;   // it came along with another pick
   const line = openLines(d, choice.taskId, choice.partId, day)[0];
   if (line) rescheduleEntry(d, line.id, date, today); else scheduleTurn(d, task.id, date, today, [choice.partId]);
 }
@@ -1572,7 +1575,7 @@ function changeTask(d, ids, choice, day, today, later = null) {
   const wait = () => { if (later) ids.forEach(id => rescheduleEntry(d, id, later.date, today)); }; wait();
   const gone = new Set(d.week.entries.filter(e => ids.includes(e.id)).map(e => `${e.taskId}:${e.partId || ''}`)), had = new Set(d.week.entries);
   if (!later) ids.forEach(id => leaveOut(d, id, today));
-  placeReplacement(d, choice, day, today); wait(); makeRoom(d, later, today);   // again: it moves along when it follows the new one
+  placeAll(choice, c => placeReplacement(d, c, day, today)); wait(); makeRoom(d, later, today);   // again: it moves along when it follows the new one
   d.week.entries = d.week.entries.filter(e => had.has(e) || !gone.has(`${e.taskId}:${e.partId || ''}`));   // one that strictly follows the new task doesn't come straight back
 }
 /* Later this week (S245, her asks 2026-12-30), in Change task and Reschedule: { date, take, move }. The next day of the week after these lines' own with
@@ -1666,6 +1669,7 @@ function swapDays(data, ids, today) {
 // Swaps lines with those of another day (others = [] just moves them). Inside a commitChange draft.
 function swapLines(d, ids, others, day, today) {
   const at = n => addDays(d.week.weekStart, n), was = d.week.entries.find(e => e.id === ids[0]).day;
+  others = others.filter(id => !others.some(o => linkedEntries(d.week, o).some(e => e.id === id)));   // one that goes along with another pick moves once (S266)
   ids.forEach(id => rescheduleEntry(d, id, at(day), today)); others.forEach(id => rescheduleEntry(d, id, at(was), today));
 }
 
@@ -1694,16 +1698,20 @@ function placeNext(d, choice, date, today) {
 }
 function changeNext(d, taskId, parts, shown, choice, today, later = null) {
   if (later) reschedulePreview(d, taskId, parts, shown, later.date, today); else skipPreview(d, taskId, parts, shown, today, true);
-  const had = new Set(d.week.entries), end = addDays(d.week.weekStart, 13); placeNext(d, choice, shown, today);
-  d.week.entries = d.week.entries.filter(e => had.has(e) || e.taskId !== taskId || choice.taskId === taskId || !parts.includes(e.partId || null) || e.moveTo > end);   // as in changeTask
+  const had = new Set(d.week.entries), end = addDays(d.week.weekStart, 13); placeAll(choice, c => placeNext(d, c, shown, today));
+  d.week.entries = d.week.entries.filter(e => had.has(e) || e.taskId !== taskId || [].concat(choice).some(c => c.taskId === taskId) || !parts.includes(e.partId || null) || e.moveTo > end);   // as in changeTask
   if (!later) return;
   const next = previewNextWeek(d, today), on = next.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && !e.skipped).map(e => addDays(next.weekStart, e.day));
   if (on.length && !on.includes(later.date)) reschedulePreview(d, taskId, parts, on[0], later.date, today, next);
   makeRoom(d, later, today);
 }
 // other: { taskId, parts } on `date`, or null to just move it there.
-function swapNext(d, taskId, parts, shown, other, date, today) {
-  const seen = previewNextWeek(d, today); reschedulePreview(d, taskId, parts, shown, date, today, seen); if (other) reschedulePreview(d, other.taskId, other.parts, date, shown, today, seen);
+// others = [{ taskId, parts }], all on `date` ([] just moves it).
+function swapNext(d, taskId, parts, shown, others, date, today) {
+  const seen = previewNextWeek(d, today), on = daysBetween(seen.weekStart, date), line = o => seen.entries.filter(e => e.taskId === o.taskId && o.parts.includes(e.partId || null) && e.day === on && !e.skipped);
+  const along = new Set(others.flatMap(line).flatMap(e => linkedEntries(seen, e.id).filter(x => x.taskId !== e.taskId).map(x => x.id)));   // one that goes along with another pick moves once (S266)
+  reschedulePreview(d, taskId, parts, shown, date, today, seen);
+  others.filter(o => { const l = line(o); return !l.length || l.some(e => !along.has(e.id)); }).forEach(o => reschedulePreview(d, o.taskId, o.parts, date, shown, today, seen));
 }
 
 /* S237 (her ask 2026-12-30: 'If I select not this week, show the task in strikethrough, possibly with an X ... That way I can restore
