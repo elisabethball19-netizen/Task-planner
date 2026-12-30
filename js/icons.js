@@ -57,6 +57,8 @@ const ICONS = {
   chevronRight: '<path d="m9 6 6 6-6 6"/>',
   chevronLeft: '<path d="M15 18l-6-6 6-6"/>',
   skip: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M9.5 12.5l5 5M14.5 12.5l-5 5"/>',
+  restoreTask: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8.5 15l2.5 2.5 4.5-5"/>',   // Meal Rotation rotation.js appIconSvg restore-meal (S237)
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.7 8.7h.01M15.3 8.7h.01M12 12h.01M8.7 15.3h.01M15.3 15.3h.01" stroke-width="2.6"/>',   // Meal Rotation appIconSvg.dice (Suggest meal, S236)
   sort: '<path d="M3 6h13M3 12h9M3 18h5M18 8v10m0 0-3-3m3 3 3-3"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>', // Meal Rotation rotation.js appIconSvg.more (Meal Groups ⋯ menu)
   filter: '<path d="M3 4h18l-7 8v7l-4 2v-9z"/>',
