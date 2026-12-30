@@ -1572,7 +1572,7 @@ function changeTask(d, ids, choice, day, today, later = null) {
 /* Later this week (S245, her asks 2026-12-30), in Change task and Reschedule: { date, take, move }. The next day of the week after these lines' own with
    room for them. With none, one 'About every' line on a later day makes room (her words: 'Try to fit it in first, but if it doesn't fit, have it replace'):
    take = that line, an 'If there's time' one first, then one that can wait longer, then the one least due. If no single line is long enough, the day
-   that goes over the least; one small line there moves to another day when that makes the longest overrun shorter (S248, her note 11:53 AM: '2 days
+   that goes over the least; one small line there moves to another day when that makes the longest overrun shorter (S249, her note 11:53 AM: '2 days
    only a little bit over instead of one day a lot over'): move = { line, date }. Nothing else moves for it. null: no day left that can take them (dayTakes). data.week: this week, or next week's preview. */
 function laterSpot(data, ids, today) {
   const week = data.week, mine = week.entries.filter(e => ids.includes(e.id)), rules = apartRules(data); if (!mine.length) return null;
@@ -1629,7 +1629,7 @@ function makeRoom(d, spot, today) {
   const had = new Set(week.entries); skipPreview(d, e.taskId, e.partId || null, spot.date, today, true);
   week.entries.forEach(x => { if (!had.has(x)) x.room = true; });
 }
-// The small line that goes to another day instead (S248), under the same conditions. It keeps that day through a re-plan, like one she moved.
+// The small line that goes to another day instead (S249), under the same conditions. It keeps that day through a re-plan, like one she moved.
 function shiftLine(d, spot, today) {
   const { line: e, date } = spot.move, week = d.week;
   if (date <= addDays(week.weekStart, 6)) {
