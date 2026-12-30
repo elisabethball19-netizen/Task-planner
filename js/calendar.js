@@ -531,6 +531,16 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
   const birthdayWas = event && isBirthday(event) ? nextOccurrence(event, todayString()) || event.date : null; if (birthdayWas) draft.date = birthdayWas;
   const lists = {};
   const listDraft = kind => lists[kind] || (lists[kind] = (l => ({ prep: l.prep.map(p => ({ ...p })), ...keepDraft(kind), changed: false }))(prepListFor(appData, kind)));
+  // The trip, company and birthday lists are shared by all of that kind; saved here only when changed.
+  const saveLists = d => {
+    for (const [kind, l] of Object.entries(lists)) {
+      if (!l.changed) continue;
+      if (!Array.isArray(d.prepLists)) d.prepLists = [];
+      let rec = d.prepLists.find(x => x.kind === kind);
+      if (!rec) { rec = { id: newId(), kind }; d.prepLists.push(rec); }
+      saveKeep(d, rec, kind, l);
+    }
+  };
   const dateButton = (field, value, label, text = eventDateText(value)) => `<button type="button" class="field-input field-picker" data-field="${field}" aria-label="${label}: ${escapeHtml(text)}"><span class="field-picker-text">${escapeHtml(text)}</span>${icon('week')}</button>`;
   let body;
   const length = () => draft.start && draft.end ? clockMinutes(draft.end) - clockMinutes(draft.start) : 0;
@@ -640,7 +650,10 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
           }, null, null, false, false);
           else openPrepItemDialog(null, draft.kind, next => { l.prep.push({ id: newId(), ...next }); l.changed = true; draw(); });
         } else if (action === 'found-birthdays') {
-          openFoundBirthdays(() => { after?.(); dialog.close(); });
+          /* S255 (her report 2026-12-30 12:32 PM: prep added here was dropped): with no name typed, the prep set up in this window is for the
+             birthdays brought in. With a name or notes it belongs to the new birthday, so the window stays open with everything in it. */
+          const l = listDraft('birthday'), own = !!(draft.name.trim() || draft.notes.trim());
+          openFoundBirthdays(own ? null : { prepOver: draft.prepOver, extraPrep: draft.extraPrep, list: l, save: saveLists }, () => { after?.(); if (own) draw(); else dialog.close(); });
         } else if (action === 'all-keep') {
           const l = listDraft(draft.kind);
           openKeepDialog(draft.kind, l.keep, keep => { syncKeep(l, draft.kind); l.keep = keep; l.changed = true; draw(); });
@@ -695,14 +708,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
           ensurePackSetup(d); const { list } = packListDraft(d, savedId, s);
           packed = applyTripFilters(d, saved, s, list, draft.pack); packAfter(d, saved, s, list);
         }
-        // The trip and company lists are shared by every trip (or visit); saved here only when changed.
-        for (const [kind, l] of Object.entries(lists)) {
-          if (!l.changed) continue;
-          if (!Array.isArray(d.prepLists)) d.prepLists = [];
-          let rec = d.prepLists.find(x => x.kind === kind);
-          if (!rec) { rec = { id: newId(), kind }; d.prepLists.push(rec); }
-          saveKeep(d, rec, kind, l);
-        }
+        saveLists(d);
         if (fields.kind !== 'reminder') { const had = new Set((d.week?.entries || []).filter(e => e.moveTo).map(e => e.id)); moved = easeBusyDays(d, today); waiting = (d.week?.entries || []).filter(e => e.moveTo && !had.has(e.id)).length; }
       });
       if (!ok) return false;
@@ -763,21 +769,23 @@ function birthdaysFound(data) {
   const today = todayString();
   return out.map(x => ({ ...x, next: nextOccurrence({ kind: 'birthday', repeat: 'year', date: x.date }, today) })).sort((a, b) => a.next.localeCompare(b.next));
 }
-function bringInBirthdays(d, list) {
+// setup: the prep set up in the window they are brought in from ({ prepOver, extraPrep }), else what the master list starts with.
+function bringInBirthdays(d, list, setup = null) {
+  const master = prepListFor(d, 'birthday').prep, over = setup?.prepOver || {};
   for (const x of list) {
     const task = x.taskId && d.tasks.find(t => t.id === x.taskId);
     d.events.push(touch({ id: newId(), kind: 'birthday', name: x.name, date: x.date, endDate: null, repeat: 'year', repeatUntil: null, start: null, end: null, busy: null, guests: null, done: {},
       ...(x.personId ? { personId: x.personId, born: true } : {}), ...(task?.notes ? { notes: task.notes } : {}),
-      prepOver: Object.fromEntries(prepListFor(d, 'birthday').prep.map(p => [p.id, { hidden: !!p.off }])),
-      extraPrep: (task?.parts || []).map(p => ({ id: newId(), name: p.name, minutes: p.minutes, daysBefore: 0 })) }));   // a task's steps stay, on the day itself
+      prepOver: Object.fromEntries(master.map(p => [p.id, { ...(over[p.id] || {}), hidden: over[p.id]?.hidden ?? !!p.off }])),
+      extraPrep: [...(setup?.extraPrep || []).map(p => ({ ...p, id: newId() })), ...(task?.parts || []).map(p => ({ id: newId(), name: p.name, minutes: p.minutes, daysBefore: 0 }))] }));   // a task's steps stay, on the day itself
   }
   const gone = new Set(list.map(x => x.taskId).filter(Boolean));
   d.tasks = d.tasks.filter(t => !gone.has(t.id));
   (d.todoLists || []).forEach(l => { if (l.taskIds.some(id => gone.has(id))) touch(Object.assign(l, { taskIds: l.taskIds.filter(id => !gone.has(id)) })); });
 }
-function openFoundBirthdays(after) {
+function openFoundBirthdays(setup, after) {
   const found = birthdaysFound(appData), on = new Set(found.map(x => x.id));
-  const usual = prepListFor(appData, 'birthday').prep.filter(p => !p.off).map(p => p.name);
+  const usual = birthdayRows(setup || { prepOver: {}, extraPrep: [] }, setup?.list || prepListFor(appData, 'birthday')).filter(x => !x.hidden).map(x => x.prep.name);
   return openFormDialog({
     title: 'Birthdays in the app',
     build: b => {
@@ -788,7 +796,7 @@ function openFoundBirthdays(after) {
     },
     onSave: () => {
       const list = found.filter(x => on.has(x.id)); if (!list.length) throw Error('Turn on at least one.');
-      if (!commitChange('Bring in birthdays', d => { if (!Array.isArray(d.events)) d.events = []; bringInBirthdays(d, list); easeBusyDays(d, todayString()); })) return false;
+      if (!commitChange('Bring in birthdays', d => { if (!Array.isArray(d.events)) d.events = []; setup?.save(d); bringInBirthdays(d, list, setup); easeBusyDays(d, todayString()); })) return false;
       afterDialogClosed(() => after?.());
       return true;
     }

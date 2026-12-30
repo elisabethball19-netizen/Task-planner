@@ -43,6 +43,26 @@ const D = (p, fn, a) => p.evaluate(fn, a);
     await D(p, () => undoChange?.()).catch(() => {}); if (await D(p, () => appData.events.length)) await p.locator('#topActions [aria-label^=Undo]').first().click(); await wait();
     ok(await D(p, () => appData.events.length === 0 && appData.tasks.length === 5), `${tag}: one Undo puts it all back`);
     await p.locator('#topActions [aria-label^=Redo]').first().click(); await wait();
+    // S255: prep set up in the window goes to the ones brought in; a typed name keeps the window open
+    await p.locator('#topActions [aria-label^=Undo]').first().click(); await wait();
+    const start = async () => { await D(p, () => openEventDialog(null, todayString(), null, 'birthday')); await wait(); };
+    const addPrep = async (n, master) => { await top().locator('[data-action=add-prep]').click(); await wait(); await top().locator('[data-prep=name]').fill(n); await top().locator('[data-prep=days]').fill('5'); if (master) await top().locator('[data-prep=to-master]').check(); await save(); };
+    const bring = async () => { await top().locator('[data-action=found-birthdays]').click(); await wait(); };
+    await start(); await addPrep('Mail the card'); await addPrep('Order balloons', true); await top().locator('[data-birthday-on=birthday-wrap]').click(); await top().locator('[data-birthday-prep=birthday-shop]').click(); await wait(); await top().locator('[data-prep=days]').fill('9'); await save();
+    await bring(); const hint = await top().locator('.field-hint').first().innerText(); ok(/Shop for a gift, (Mail the card, Order balloons|Order balloons, Mail the card)\./.test(hint), `${tag}: it says what each starts with (${hint})`);
+    await top().locator('[aria-label=Cancel]').click(); await wait(); ok(await top().getByText('Mail the card').count() === 1, `${tag}: X there keeps what was added`);
+    await bring(); await shot('kept'); await save();
+    const got = await D(p, () => appData.events.map(e => prepItems(appData, e, '2027-06-01').map(x => x.prep.name + x.prep.daysBefore).sort().join())); ok(await p.locator('.form-dialog').count() === 0 && got.length === 3 && got.every(x => /Mail the card5/.test(x) && /Order balloons5/.test(x) && /Shop for a gift9/.test(x) && !/Wrap/.test(x)), `${tag}: every birthday has it (${got[0]})`);
+    ok(await D(p, () => prepListFor(appData, 'birthday').prep.some(x => x.name === 'Order balloons') && !prepListFor(appData, 'birthday').prep.some(x => x.name === 'Mail the card') && new Set(appData.events.flatMap(e => e.extraPrep.map(x => x.id))).size === appData.events.flatMap(e => e.extraPrep).length), `${tag}: only the ticked one is on the master list`);
+    // Added to the master list later: reaches the ones already in, also in their own window
+    await D(p, () => openPrepListDialog('birthday')); await wait(); await p.locator('.form-dialog-panel [data-action=add-prep]').last().click(); await wait(); await top().locator('[data-prep=name]').fill('Bake cookies'); await save(); await save();
+    ok(await D(p, () => appData.events.every(e => prepItems(appData, e, '2027-06-01').some(x => x.prep.name === 'Bake cookies'))), `${tag}: a task added in Settings reaches every birthday`);
+    for (let i = 0; i < 2; i++) { await p.locator('#topActions [aria-label^=Undo]').first().click(); await wait(); }
+    ok(await D(p, () => appData.events.length === 0 && appData.tasks.length === 5 && !appData.prepLists.some(l => l.kind === 'birthday' && l.prep.some(x => x.name === 'Order balloons'))), `${tag}: Undo takes it all back`);
+    await start(); await top().locator('[data-field=name]').fill('Aunt Lou'); await top().locator('[data-field=notes]').fill('Likes tea'); await addPrep('Buy tea'); await bring(); await save();
+    ok(await p.locator('.form-dialog').count() === 1 && await top().locator('[data-field=name]').inputValue() === 'Aunt Lou' && await top().locator('[data-field=notes]').inputValue() === 'Likes tea' && await top().locator('.birthday-found').count() === 0 && await top().getByText('Buy tea').count() === 1, `${tag}: a birthday being typed stays open, nothing lost`);
+    await save(); ok(await D(p, () => { const n = appData.events.filter(e => e.extraPrep.some(x => x.name === 'Buy tea')); return appData.events.length === 4 && n.length === 1 && n[0].name === 'Aunt Lou’s birthday' && n[0].notes === 'Likes tea'; }), `${tag}: its own prep stays its own`);
+    await p.locator('#topActions [aria-label^=Undo]').first().click(); await wait();
     // Days, waiting, day's time
     ok(await preps('Austin’s birthday', '2027-01-06') === 'Shop for a gift' && await preps('Austin’s birthday', '2027-01-18') === 'Shop for a gift,Wrap the gift' && await preps('Austin’s birthday', '2027-01-21') === '', `${tag}: shop 14 days before, wrap 2, unticked waits until the day`);
     ok(await D(p, () => busyMinutesOn(appData, '2027-01-06')) === 45, `${tag}: its minutes count toward the day`);
