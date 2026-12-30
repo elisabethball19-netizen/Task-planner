@@ -45,14 +45,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const p = await page([full, { id: 'Sweep floors', on: 1, minutes: 20, ...late }, { id: long, minutes: 15, ...late }, { id: 'Dust the shelves', on: 3, minutes: 20 }, { id: 'new', minutes: 20 }], {}, file), s0 = await show(p), snap = f => file === 'index.html' ? p.screenshot({ path: `${shots}/${f}.png` }) : null;
     await skip(p, 'Sweep floors'); await wait(p);
     ok(!await dialogs(p) && !await p.locator('.undo-toast').count() && await show(p) === 'full' && await crossed(p) === 'Sweep floors', `${file}: Not this week is one tap, no question, crossed out`);
-    ok(await line(p, 'Sweep floors').locator('s').count() === 1 && await line(p, 'Sweep floors').locator('.plan-task-check svg').count() === 1, `${file}: struck through with an X`);
+    ok(await line(p, 'Sweep floors').locator('s').count() === 0 && await line(p, 'Sweep floors').locator('.plan-task-minutes').innerText() === 'Not this week' && await line(p, 'Sweep floors').locator('.plan-task-check, .plan-task-title svg').count() === 0 && await line(p, 'Sweep floors').locator('.plan-task-title').evaluate(e => getComputedStyle(e).color + getComputedStyle(e).fontStyle + getComputedStyle(e).textDecorationLine) === 'rgb(138, 145, 152)italicnone', `${file}: gray and italic, no X, no line through (S246)`);
     await line(p, 'Sweep floors').locator('.plan-task-toggle').click(); await snap('crossed-week');
     ok((await line(p, 'Sweep floors').locator('.task-action').allInnerTexts()).join('|') === 'Edit task|Restore task', `${file}: opens to Edit task and Restore task`);
     await line(p, 'Sweep floors').locator('[data-action=restore-task]').click(); await wait(p); ok(await show(p) === s0 && !await crossed(p), `${file}: Restore task`);
     await undo(p); ok(await crossed(p) === 'Sweep floors', `${file}: Undo crosses it out again`);
     await p.evaluate(() => replan()); ok(await crossed(p) === 'Sweep floors' && !/Sweep/.test(await p.evaluate(() => [0, 1, 2, 3, 4, 5, 6].map(show).join())), `${file}: Re-plan leaves it out`); await undo(p);
     await p.evaluate(() => showView('today')); const t = p.locator('.days-task.crossed', { hasText: 'Sweep floors' }); await snap('crossed-today');
-    ok(await t.count() === 1 && await t.locator('.crossed-check:checked').count() === 1 && !await t.locator('.days-task-more').count(), `${file}: on Today, an X in the box`);
+    ok(await t.count() === 1 && await t.locator('.crossed-check:checked').evaluate(e => getComputedStyle(e).backgroundImage + getComputedStyle(e).borderTopColor) === 'nonergba(0, 0, 0, 0)' && await t.locator('.days-task-name').evaluate(e => getComputedStyle(e).color + getComputedStyle(e).fontStyle + getComputedStyle(e).textDecorationLine) === 'rgb(138, 145, 152)italicnone' && /Not this week/.test(await t.innerText()) && !await t.locator('.days-task-more').count(), `${file}: on Today, no X (S246)`);
     await p.evaluate(() => { const s = document.querySelector('.hide-checked input'); if (s) s.click(); }); ok(!await t.count(), `${file}: Hide checked hides it`); await p.evaluate(() => document.querySelector('.hide-checked input').click());
     await t.locator('.days-task-name').click(); await wait(p); ok(await show(p) === s0, `${file}: a tap on Today restores it`);
     // Change task: her own pick
@@ -74,8 +74,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await change(p, 'Sweep floors'); await top(p).locator('[data-change=swap]').click(); await top(p).locator('.swap-day').first().locator('.choice-option').click(); await check(p); await wait(p); ok(await show(p, 2) === 'Sweep floors' && await show(p) === 'full', `${file}: a day with nothing just takes it`); await undo(p);
     // Suggest task
     await change(p, 'Sweep floors'); await top(p).locator('[data-change=suggest]').click(); await wait(p); await snap('change-suggest');
-    ok(/Wipe down/.test(await top(p).locator('.suggest-task').innerText()) && /15 min · Last done Nov 1/.test(await top(p).locator('.suggest-task').innerText()), `${file}: the late one first`);
-    await top(p).locator('[data-another]').click(); ok(/new/.test(await top(p).locator('.suggest-task').innerText()), `${file}: Another idea`); await check(p); await wait(p);
+    ok(/new/.test(await top(p).locator('.suggest-task').innerText()), `${file}: the one as long first (S247)`);
+    await top(p).locator('[data-another]').click(); ok(/Wipe down/.test(await top(p).locator('.suggest-task').innerText()) && /15 min · Last done Nov 1/.test(await top(p).locator('.suggest-task').innerText()), `${file}: Another idea`); await top(p).locator('[data-another]').click(); await check(p); await wait(p);
     ok(!await dialogs(p) && await show(p) === 'full new', `${file}: the check uses it (${await show(p)})`); await undo(p);
     await p.evaluate(() => showView('today')); await p.locator('.days-task', { hasText: 'Sweep floors' }).locator('.days-task-more').click(); await snap('change-today'); await p.locator('.days-task-actions [data-action=change]').click(); await top(p).locator('.tl-search').fill('new'); await pickRow(p, 'new'); await check(p); ok(await show(p) === 'full new', `${file}: the same on Today`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: nothing runs off the side`);
@@ -139,6 +139,114 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const p = await page([{ id: 'a', on: 1 }, { id: 'b', on: 1 }, { id: 'c', on: 3 }]); await p.evaluate(() => { entryDone(idOf('a')); entrySkip(idOf('b')); });
     await p.goto(`${base}/test.html`); await p.clock.setFixedTime(new Date('2026-12-31T09:00:00')); await p.reload(); await p.evaluate(() => { noteBackup({ asked: '2026-12-31' }); showView('week'); toggleDone('2026-12-30'); });
     const past = await p.locator('.day-card[data-day="1"]').innerText(); ok(/1 of 1 task completed/.test(past) && /Not this week\s*b/i.test(past), `a past day (${past.replace(/\s+/g, ' ')})`);
+  }
+  // S244: Next week. pv: the preview's days; nx: crossed out there; go: the days pass to the next week.
+  const pv = p => p.evaluate(() => { const n = previewNextWeek(appData, todayString()); return n.entries.filter(e => !e.skipped).map(e => `${e.taskId}${e.partId ? '/' + e.partId : ''}@${e.day}`).sort().join(' '); });
+  const nx = p => p.evaluate(() => { const n = previewNextWeek(appData, todayString()); return [0, 1, 2, 3, 4, 5, 6].flatMap(d => withCrossed(d, n).filter(x => x.crossed).map(x => `${x.taskId}@${d}`)).join(' '); });
+  const go = async p => { await p.clock.setFixedTime(new Date('2027-01-05T09:00:00')); await p.reload(); await p.evaluate(() => noteBackup({ asked: '2027-01-05' })); await p.evaluate(() => showView('week')); await wait(p); return p.evaluate(() => [0, 1, 2, 3, 4, 5, 6].flatMap(d => withCrossed(d).map(e => (e.crossed ? 'x:' : '') + e.taskId + (e.partId ? '/' + e.partId : '') + '@' + d)).sort().join(' ')); };
+  const on = d => '2027-01-' + String(5 + d).padStart(2, '0'), pin = (id, days, x = {}) => ({ id, kind: 'pinned', days, pinnedDay: days[0], every: 1, unit: 'week', ...x });
+  const week2 = [pin('Take out the big trash and recycling bins', [2]), pin('Sweep floors', [2]), pin('Dust the shelves', [4]), { id: long, minutes: 15, lastDone: '2026-12-29' }];
+  for (const file of ['index.html', 'test.html']) {
+    const p = await page(week2, {}, file), nline = name => p.locator('.plan-task', { hasText: name }).first(), snap = f => file === 'index.html' ? p.screenshot({ path: `${shots}/${f}.png` }) : null;
+    await p.locator('.week-selector input[value="1"]').click(); const s0 = await pv(p);
+    await nline('Sweep').locator('.plan-task-toggle').click(); await nline('Sweep').locator('[data-action=skip]').click(); await wait(p);
+    ok(await nx(p) === 'Sweep floors@1' && !/Sweep/.test(await pv(p)) && await nline('Sweep').locator('.plan-task-minutes').innerText() === 'Not next week', `${file}: Not next week crosses it out on its day (${await nx(p)})`);
+    await nline('Sweep').locator('.plan-task-toggle').click(); await snap('next-crossed'); ok((await nline('Sweep').locator('.task-action').allInnerTexts()).join('|') === 'Edit task|Restore task', `${file}: Edit task, Restore task`);
+    await nline('Sweep').locator('[data-action=restore-task]').click(); await wait(p); ok(await pv(p) === s0 && !await nx(p), `${file}: restored, all as before`); await undo(p); ok(await nx(p) === 'Sweep floors@1', `${file}: Undo`); await undo(p); ok(await pv(p) === s0, `${file}: Undo again`);
+    const open = async () => { if (!await nline('Sweep').evaluate(e => e.classList.contains('open'))) await nline('Sweep').locator('.plan-task-toggle').click(); await nline('Sweep').locator('[data-action=change]').click(); await wait(p); };
+    await open(); await snap('next-change'); ok(/Not next week\s+Later next week \(Thursday\)/.test(await top(p).innerText()), `${file}: the window`);
+    await top(p).locator('.tl-search').fill('Wipe'); await pickRow(p, 'Wipe'); await check(p); ok(new RegExp(long + '@1').test(await pv(p)) && !/Sweep/.test(await pv(p)) && !await nx(p), `${file}: her own pick is there, the old one gone and not crossed out (${await pv(p)})`); await undo(p); ok(await pv(p) === s0, `${file}: one Undo`);
+    await open(); await top(p).locator('[data-change=swap]').click(); await wait(p); await snap('next-swap'); ok(await top(p).locator('.swap-day').count() === 6, `${file}: all six other days`);
+    await pickRow(p, 'Dust'); await check(p); await wait(p); ok(/Dust the shelves@1/.test(await pv(p)) && /Sweep floors@3/.test(await pv(p)) && !await dialogs(p), `${file}: they trade days (${await pv(p)})`);
+    ok(await p.evaluate(() => document.querySelector('.view-page-title').textContent) === 'Next Week’s Tasks', `${file}: still on Next week`);
+    const kept = await pv(p); await p.evaluate(() => previewSkip('Take out the big trash and recycling bins::2027-01-06')); const real = await go(p); ok(/Dust the shelves@1/.test(real) && /Sweep floors@3/.test(real) && /x:Take out the big trash and recycling bins@1/.test(real), `${file}: still so when the week starts (${real})`);
+  }
+  {
+    // Coming up shows it too; a tap restores.
+    const p = await page(week2); await p.clock.setFixedTime(new Date('2027-01-02T09:00:00')); await p.reload(); await p.evaluate(() => { noteBackup({ asked: '2027-01-02' }); previewSkip('Sweep floors::2027-01-06'); showView('today'); });
+    await p.locator('.coming-grid button').nth(3).click(); await wait(p); const row = p.locator('.coming-day .days-task.crossed', { hasText: 'Sweep' }); ok(await row.count() === 1, 'crossed out under Coming up'); await row.locator('.days-task-name').click(); await wait(p); ok(!await nx(p) && /Sweep floors@1/.test(await pv(p)), 'a tap restores it');
+  }
+  {
+    // Every kind: left out and restored there; left out and there when the week starts, then restored; swapped; replaced.
+    const kinds = [{ id: 'z', on: 1, minutes: 5 }, pin('s', [2]), { id: 'm', lastDone: '2026-12-04', minutes: 10 }, { id: 'w', unit: 'week', lastDone: '2026-12-30', minutes: 10 }, { id: 'k', lastDone: '2026-12-04', minutes: 20, parts: [{ id: 's1', name: 'A', minutes: 10, lastDone: '2026-12-04' }, { id: 's2', name: 'B', minutes: 10, lastDone: '2026-12-04' }] },
+      { id: 'dated', repeats: false, kind: 'once', dueDate: '2027-01-08' }, { id: 'idle', repeats: false, kind: 'once', minutes: 10 }, { id: 'swe', kind: 'pinned', days: [5], pinnedDay: 5, unit: 'week' }, { id: 'mop', unit: 'week', lastDone: '2026-12-20', minutes: 10, link: { taskId: 'swe', roughly: false, days: 1 } }, pin('other', [6])];
+    const bad = [], start = async (p, at0) => (await go(p)).replace(at0 ? '' : /\b(s|swe|other)@0 ?/g, '');   // @0: this week's set-day turns, missed in the test, come along to the new week
+    for (const what of ['m', 'w', 's', 'k', 'dated', 'idle', 'swe']) {
+      const p = await page(kinds, { own: 120 }), s0 = await pv(p), at = await p.evaluate(t => { const n = previewNextWeek(appData, todayString()), l = n.entries.filter(e => e.taskId === t); return l.length ? { d: l[0].day, parts: l.filter(e => e.day === l[0].day).map(e => e.partId) } : null; }, what);
+      if (!at) { bad.push(`${what}: not on next week (${s0})`); continue; }
+      const still = x => at.parts.some(q => x.split(' ').some(y => y.startsWith(`${what}${q ? '/' + q : ''}@`)));
+      const raw = await p.evaluate(() => JSON.stringify(appData)), load = () => p.evaluate(raw => { appStorage.write(DATA_KEY, JSON.parse(raw)); loadData(); undoStack = []; renderView(); }, raw), arg = [what, at.parts, on(at.d)];
+      const skipIt = () => p.evaluate(([t, ps, d]) => commitChange('x', x => skipPreview(x, t, ps, d, todayString())), arg);
+      await skipIt(); const c = await nx(p), hidden = await pv(p); if (!c.includes(`${what}@${at.d}`) || hidden.includes(`${what}@${at.d}`)) bad.push(`${what} left out: ${c} / ${hidden}`); if (what === 'swe' && !c.includes('mop')) bad.push('mop did not go along: ' + c);
+      await p.evaluate(t => { const n = previewNextWeek(appData, todayString()); restoreCrossed([0, 1, 2, 3, 4, 5, 6].flatMap(d => withCrossed(d, n)).find(x => x.crossed && x.taskId === t).ids); }, what); if (await pv(p) !== s0 || await nx(p)) bad.push(`${what} restored: ${await pv(p)} instead of ${s0}; ${await nx(p)}`);
+      await load(); await p.evaluate(([t, ps, d]) => commitChange('x', x => swapNext(x, t, ps, d, { taskId: 'other', parts: [null] }, '2027-01-10', todayString())), arg);
+      { const now = await pv(p); if (at.d !== 5 && !(now.includes('other@' + at.d) && at.parts.every(q => now.includes(`${what}${q ? '/' + q : ''}@5`)))) bad.push(`${what} swapped: ${now}`); await p.clock.setFixedTime(new Date('2026-12-30T09:00:00')); const r = await start(p, !at.d); if (at.d !== 5 && !(r.includes('other@' + at.d) && at.parts.every(q => r.includes(`${what}${q ? '/' + q : ''}@5`)))) bad.push(`${what} swapped, week started: ${r}`); await p.clock.setFixedTime(new Date('2026-12-30T09:00:00')); }
+      await load(); await p.evaluate(([t, ps, d]) => commitChange('x', x => changeNext(x, t, ps, d, { taskId: 'other', partId: null }, todayString())), arg);
+      { const now = await pv(p); if (!now.includes('other@' + at.d) || still(now) || await nx(p)) bad.push(`${what} replaced: ${now} | ${await nx(p)}`); const r = await start(p, !at.d); if (!r.includes('other@' + at.d) || still(r)) bad.push(`${what} replaced, week started: ${r}`); await p.clock.setFixedTime(new Date('2026-12-30T09:00:00')); }
+      await load(); await skipIt(); { const r = await start(p, !at.d); if (!r.includes(`x:${what}`)) bad.push(`${what} left out, week started: ${r}`); await p.evaluate(t => restoreCrossed([0, 1, 2, 3, 4, 5, 6].flatMap(d => withCrossed(d)).find(x => x.crossed && x.taskId === t).ids), what);
+        const back = await p.evaluate(([t, ps, d]) => appData.week.entries.filter(e => e.taskId === t && !e.skipped && ps.includes(e.partId) && (e.day || d === '2027-01-05')).map(e => e.day).join() + '|' + appData.week.entries.filter(e => e.taskId === t && e.moveTo).length + '|' + (previewNextWeek(appData, todayString()).entries.filter(e => e.taskId === t && !isRepeating(findTask(t))).length), arg); if (back !== at.parts.map(() => at.d).join() + '|0|0') bad.push(`${what} restored in its week: ${back}`); }
+      await p.close();
+    }
+    ok(!bad.length, `seven kinds of task on Next week: left out, restored, swapped, replaced, and all again once the week starts${bad.map(x => '\n   ' + x).join('')}`);
+  }
+  {
+    // Suggest: what is planned this week or waiting isn't offered; ones with a day this week show it.
+    const p = await page([pin('a', [2]), { id: 'busy', on: 3, ...late }, { id: 'left', lastDone: '2026-12-09', minutes: 200 }, { id: 'idle', repeats: false, kind: 'once', minutes: 60 }], { own: 60 });
+    const r = await p.evaluate(() => { const T = todayString(), sim = previewData(appData, T), l = sim.week.entries.filter(e => e.taskId === 'a'); return { ideas: nextIdeas(appData, sim, l.map(e => e.id), l[0].day, T).map(c => c.taskId).join(' '), on: nextChoices(appData, sim, l[0].day, T).map(c => `${c.taskId}:${c.on || ''}`).join(' ') }; });
+    ok(!/busy/.test(r.ideas), `not suggested: one planned this week (${r.ideas})`); ok(/busy:2027-01-01/.test(r.on), `its day shows (${r.on})`);
+    await p.evaluate(() => { const T = todayString(); commitChange('x', d => changeNext(d, 'a', [null], '2027-01-06', { taskId: 'busy', partId: null }, T)); }); ok(/busy@1/.test(await pv(p)) && !await show(p, 3), 'picking it moves it there');
+  }
+  {
+    // S245: Later this week. Friday (day 3) is the next day with room, else one About every task makes room; Must get done, set days, picked, linked and done ones stay.
+    const spot = (p, id) => p.evaluate(id => { const s = laterSpot(appData, [idOf(id)], todayString()); return s && `${daysBetween(appData.week.weekStart, s.date)}${s.take ? ' for ' + s.take.taskId : ''}`; }, id);
+    const old = '2026-11-20', week = (x = {}) => [{ id: 'a', on: 1, minutes: 30, lastDone: old }, { id: 'thu', on: 2, minutes: 60, lastDone: '2026-10-01', ...x.thu }, { id: 'fri', on: 3, minutes: 50, lastDone: '2026-11-25', ...x.fri }, { id: 'sat', on: 4, minutes: 60, lastDone: '2026-10-01', ...x.sat }, { id: 'sun', on: 5, minutes: 60, lastDone: '2026-10-01', ...x.sun }, { id: 'last', on: 6, minutes: 60, lastDone: '2026-10-01', ...x.last }];
+    let p = await page(week({ fri: { minutes: 20 } })); ok(await spot(p, 'a') === '3', `a day with room comes first (${await spot(p, 'a')})`);
+    p = await page(week()); ok(await spot(p, 'a') === '3 for fri', `none has room: the one least due makes room (${await spot(p, 'a')})`);
+    p = await page(week({ last: { canWait: true } })); await p.evaluate(() => commitChange('x', d => { d.tasks.find(t => t.id === 'last').lastDone = '2026-12-01'; })); ok(await spot(p, 'a') === '6 for last', `one that can wait longer goes first (${await spot(p, 'a')})`);
+    p = await page(week({ fri: { mustDo: true } })); ok(/ for (thu|sat|sun|last)$/.test(await spot(p, 'a')), `not one that must get done (${await spot(p, 'a')})`);
+    p = await page(week({ fri: { kind: 'pinned', days: [4], pinnedDay: 4, unit: 'week' } })); ok(/ for (thu|sat|sun|last)$/.test(await spot(p, 'a')), 'not one on a set day');
+    p = await page(week()); await p.evaluate(() => commitChange('x', d => { d.week.entries.find(e => e.taskId === 'fri').picked = true; })); ok(/ for (thu|sat|sun|last)$/.test(await spot(p, 'a')), 'not one whose day she picked');
+    p = await page([...week(), { id: 'fol', link: { taskId: 'fri', roughly: false, days: 0 } }]); ok(!/fri/.test(await spot(p, 'a')), 'not one another follows');
+    p = await page(week({ thu: { mustDo: true }, fri: { mustDo: true }, sat: { mustDo: true }, sun: { mustDo: true }, last: { mustDo: true } })); ok(await spot(p, 'a') === '3', `nothing can go: the day with the most time (${await spot(p, 'a')})`);
+    p = await page([{ id: 'a', on: 6 }]); await p.clock.setFixedTime(new Date('2027-01-04T09:00:00')); await p.evaluate(() => showView('week')); ok(await spot(p, 'a') === null, 'the last day of the week: nothing');
+    p = await page(week()); await p.evaluate(() => commitChange('x', d => { d.events = [touch({ id: 'trip', kind: 'trip', name: 'T', date: '2026-12-31', endDate: '2027-01-04', repeat: 'none', repeatUntil: null, busy: null, guests: null, extraPrep: [], done: {} })]; })); ok(await spot(p, 'a') === null, `away: nothing (${await spot(p, 'a')})`);
+    // Reschedule: the top row, no Always, both back with one Undo, the one that made room under Didn't fit this week.
+    for (const file of ['index.html', 'test.html']) {
+      p = await page([{ id: 'Sweep floors', on: 1, minutes: 30, lastDone: old }, ...week().slice(1, 2), { ...week()[2], id: long, canWait: true }, ...week().slice(3)], {}, file); const T = file, was = await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day])));
+      await p.evaluate(() => entryMove(idOf('Sweep floors'))); await wait(p); const first = top(p).locator('.choice-option').first(), label = `Later this week (Friday, in place of ${long})`;
+      ok((await first.innerText()).trim() === label, `${T}: the top row names both (${await first.innerText()})`); ok(await top(p).locator('[data-always]').count() === 2, `${T}: Just this once and Always at first`); if (file === 'index.html') await p.screenshot({ path: `${shots}/later-reschedule-0.png` });
+      await first.click(); await wait(p); ok(await top(p).locator('[data-always]').count() === 0, `${T}: not with Later this week`); if (file === 'index.html') await p.screenshot({ path: `${shots}/later-reschedule.png` }); await check(p); await wait(p);
+      ok(await show(p, 3) === 'Sweep floors' && !await show(p, 1) && await p.evaluate(() => leftOver(appData).map(c => c.task.id).join()) === long, `${T}: it takes that day, the other didn't fit (${await show(p, 3)}; ${await p.evaluate(() => leftOver(appData).map(c => c.task.id).join())} ${await p.evaluate(() => JSON.stringify(appData.week.madeRoom))})`);
+      await p.reload(); await p.evaluate(() => { noteBackup({ asked: '2026-12-30' }); showView('week'); }); await p.locator('[data-action=toggle-done][data-date=unfit]').click(); if (file === 'index.html') await p.screenshot({ path: `${shots}/later-unfit.png` }); ok(await p.locator('.left-over .plan-task').count() === 1, `${T}: listed after opening again`);
+      await p.evaluate(() => commitChange('Fit it in', d => scheduleTurn(d, leftOver(appData)[0].task.id, '2027-01-04', todayString(), [null]))); ok(await p.evaluate(() => !leftOver(appData).length), `${T}: fit back in, off the list`);
+      p = await page([{ id: 'Sweep floors', on: 1, minutes: 30, lastDone: old }, ...week().slice(1)], {}, file); const w0 = await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day])));
+      // Change task: the replaced one goes there with her pick, or a suggested one, in its place.
+      await p.evaluate(() => commitChange('x', d => { d.tasks.push(makeTask({ id: 'new', name: 'new', minutes: 25, every: 1, unit: 'month', lastDone: '2026-10-01' })); })); await p.evaluate(() => showView('week'));
+      await change(p, 'Sweep floors'); ok(await top(p).locator('[data-goes=off]').getAttribute('aria-pressed') === 'true', `${T}: starts on Not this week`); if (file === 'index.html') await p.screenshot({ path: `${shots}/later-change.png` });
+      await top(p).locator('[data-goes=later]').click(); await top(p).locator('.tl-search').fill('new'); await pickRow(p, 'new'); await check(p); await wait(p);
+      ok(await show(p, 1) === 'new' && await show(p, 3) === 'Sweep floors' && await p.evaluate(() => leftOver(appData).some(c => c.task.id === 'fri')), `${T}: her pick today, the old one Friday (${await show(p, 1)} / ${await show(p, 3)})`);
+      await undo(p); ok(await p.evaluate(() => JSON.stringify(appData.week.entries.map(e => [e.id, e.day]))) === w0 && !await p.evaluate(() => (appData.week.madeRoom || []).length), `${T}: one Undo puts all back`);
+      await change(p, 'Sweep floors'); await top(p).locator('[data-goes=later]').click(); await top(p).locator('.tl-search').fill('fri'); await pickRow(p, 'fri'); await check(p); await wait(p); ok(await show(p, 1) === 'fri' && await show(p, 3) === 'Sweep floors' && await p.evaluate(() => !leftOver(appData).some(c => c.task.id === 'fri')), `${T}: picking the one that would make room just trades them (${await show(p, 1)} / ${await show(p, 3)})`);
+      await undo(p); await change(p, 'Sweep floors'); await top(p).locator('[data-goes=later]').click(); await top(p).locator('[data-change=suggest]').click(); await wait(p); await check(p); await wait(p); ok(await show(p, 3) === 'Sweep floors' && !!await show(p, 1) && !/Sweep/.test(await show(p, 1)), `${T}: also with Suggest task (${await show(p, 1)})`);
+    }
+    // S247: ideas about as long first, then the nearest time group; the replaced task's minutes show in all three windows.
+    p = await page([{ id: 'Sweep floors', on: 1, minutes: 10 }, { id: 'm5', minutes: 5, ...late }, { id: 'm12', minutes: 12, every: 2 }, { id: 'm10', minutes: 10, every: 3 }, { id: 'm15', minutes: 15, ...late }, { id: 'm20', minutes: 20, ...late }, { id: 'm45', minutes: 45, ...late }], { own: 90 });
+    const order = await p.evaluate(() => { const T = todayString(), id = idOf('Sweep floors'), a = clone(appData); leaveOut(a, id, T); return replaceChoices(appData, a, [id], 1, T).map(c => c.taskId).join(' '); }); ok(order === 'm10 m12 m15 m5 m20 m45', `same length first (${order})`);
+    await change(p, 'Sweep floors'); ok(/do Sweep floors \(10 min\):/.test(await top(p).innerText()), 'Change task shows its minutes'); await p.screenshot({ path: `${shots}/size-change.png` });
+    await top(p).locator('[data-change=suggest]').click(); await wait(p); ok(/To take the place of Sweep floors \(10 min\)\.\s+m10\s/.test(await top(p).innerText()), `Suggest task too, m10 first (${await top(p).innerText()})`); await p.screenshot({ path: `${shots}/size-suggest.png` }); await p.goBack(); await wait(p);
+    await top(p).locator('[data-change=swap]').click(); await wait(p); ok(/Pick what Sweep floors \(10 min\) trades days with/.test(await top(p).innerText()), 'and Swap day'); await p.screenshot({ path: `${shots}/size-swap.png` });
+    p = await page([{ id: 'none', on: 1, minutes: 0 }, { id: 'b', on: 3 }]); await change(p, 'none'); ok(!/\(/.test((await top(p).innerText()).split('Search')[0].replace(/Later this week \(\w+\)/, '')), 'no minutes: left out');
+    // Two tasks kept apart: one can still take the other's place on Next week.
+    for (const link of [{}, { apart: [{ taskId: 'aa', partId: null, part: null }] }]) for (const bb of [pin('bb', [4]), { id: 'bb', lastDone: '2026-12-08' }, { id: 'bb', every: 2, unit: 'day', lastDone: '2026-12-29' }]) {
+      p = await page([{ id: 'z', on: 1, minutes: 5 }, pin('aa', [2]), { ...bb, ...link }]); const b0 = await pv(p); await p.evaluate(() => { const T = todayString(); commitChange('x', d => changeNext(d, 'aa', [null], '2027-01-06', { taskId: 'bb', partId: null }, T)); }); ok(/bb@1/.test(await pv(p)) && !/aa@1/.test(await pv(p)), `kept apart, one takes the other's place (${b0} -> ${await pv(p)})`); await p.close();
+    }
+    // Next week: the same, still so when the week starts.
+    const full2 = [{ id: 'z', on: 1, minutes: 5 }, pin('s', [2], { minutes: 40 }), pin('p3', [3], { minutes: 35 }), pin('p4', [4], { minutes: 35 }), pin('p5', [5], { minutes: 35 }), pin('p6', [6], { minutes: 35 }), pin('p1', [1], { minutes: 60 }), pin('p0', [0], { minutes: 20 }), { id: 'ab', minutes: 40, lastDone: '2026-12-08' }];
+    const nextLabel = q => q.evaluate(() => { const sim = previewData(appData, todayString()), l = sim.week.entries.filter(e => e.taskId === 's' && !e.skipped); return laterRow(sim, l.map(e => e.id), todayString())?.label; });
+    p = await page(full2); ok(/ab@6/.test(await pv(p)), `the week: ${await pv(p)}`); ok(await nextLabel(p) === 'Later next week (Monday, in place of ab)', `next week: ${await nextLabel(p)}`);
+    await p.evaluate(() => previewsMove('s', [null], '2027-01-06')); await wait(p); await top(p).locator('.choice-option').first().click(); await check(p); await wait(p); ok(/\bs@6/.test(await pv(p)) && !/ab@6/.test(await pv(p)), `moved there (${await pv(p)})`); const n1 = await pv(p), r1 = await go(p);
+    ok(/\bs@6/.test(r1) && !/ab@6/.test(r1) && (/ab@/.test(n1) || await p.evaluate(() => leftOver(appData).some(c => c.task.id === 'ab'))), `and when the week starts (${r1})`);
+    p = await page([...full2, { id: 'new', repeats: false, kind: 'once', minutes: 300 }]); await p.evaluate(() => openChangeNext('s', [null], '2027-01-06')); await wait(p); await top(p).locator('[data-goes=later]').click(); await top(p).locator('.tl-search').fill('new'); await pickRow(p, 'new'); await check(p); await wait(p); ok(/new@1/.test(await pv(p)) && /\bs@6/.test(await pv(p)), `Change task on Next week, later next week (${await pv(p)})`); const r2 = await go(p); ok(/new@1/.test(r2) && /\bs@6/.test(r2), `and when it starts (${r2})`);
   }
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASSED'); process.exit(failures ? 1 : 0);
 })();

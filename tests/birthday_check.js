@@ -1,4 +1,4 @@
-/* Birthdays (S245, her ask 2026-12-30): kind 'birthday' in Plan ahead with its own prep tasks, the Birthday prep master list, bringing in
+/* Birthdays (S248, her ask 2026-12-30): kind 'birthday' in Plan ahead with its own prep tasks, the Birthday prep master list, bringing in
    birthdays from People and yearly tasks, trips, ticks per year, Undo. Both app files, 360px, fixed clock.
    Run from the repo root: node tests/birthday_check.js */
 const { chromium } = require('playwright');

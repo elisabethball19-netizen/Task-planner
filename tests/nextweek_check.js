@@ -163,7 +163,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // Edit from next week
     await card(2).locator('.plan-task-name', { hasText: 'recycling' }).click();
     const acts = await card(2).locator('.task-action').allTextContents();
-    ok(acts.map(x => x.trim()).join() === 'Edit task,Start timer,Done,Not next week,Reschedule', `${T}: a tap shows the options of This Week (${acts})`);
+    ok(acts.map(x => x.trim()).join() === 'Edit task,Start timer,Done,Not next week,Reschedule,Change task', `${T}: a tap shows the options of This Week (${acts})`);
     await card(2).scrollIntoViewIfNeeded(); await p.mouse.wheel(0, 250); await p.waitForTimeout(100);
     await p.screenshot({ path: `${shots}/${T}-s138-menu.png` });
     await card(2).locator('[data-action=edit-entry]').click();
@@ -171,7 +171,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.goBack(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 0 && await title() === 'Next Week’s Tasks', `${T}: Back closes it and stays on Next week`);
     // S185: Done, Start timer and Not next week, by their buttons.
-    const raw = await saved(), act = async a => { await card(2).locator(`[data-action=${a}]`).click(); await p.waitForTimeout(60); }, on = () => card(2).textContent(), said = () => p.evaluate(() => [...document.querySelectorAll('[class*=toast]')].map(x => x.textContent).join('|'));
+    const raw = await saved(), act = async a => { await card(2).locator(`[data-action=${a}]`).click(); await p.waitForTimeout(60); }, on = async () => (await card(2).locator('.plan-task:not(.crossed)').allTextContents()).join(' '), said = () => p.evaluate(() => [...document.querySelectorAll('[class*=toast]')].map(x => x.textContent).join('|'));
     const openIt = async () => { if (!await card(2).locator('.plan-task.open').count()) await card(2).locator('.plan-task-name', { hasText: 'recycling' }).click(); };
     await openIt(); await act('done');
     ok(!(await on()).includes('recycling') && !(await said()) && await title() === 'Next Week’s Tasks' && await p.evaluate(() => findTask('bins').lastDone === '2026-12-16' && appData.doneLog.some(l => l.taskId === 'bins' && l.forDate === '2026-12-23')), `${T}: Done takes it off Wednesday the 23rd, done today, no message (S211)`);
@@ -192,7 +192,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const weekWas = await p.evaluate(() => JSON.stringify(appData.week.entries)), shows = n => card(n).textContent();
     await card(2).locator('[data-action=move]').click();
     const opts = await p.locator('.form-dialog .choice-option').allTextContents();
-    ok(opts.length === 9 && opts[7].includes('Wednesday, Dec 23') && await p.locator('.form-dialog .choice-option input:checked').count() === 1, `${T}: the day list has the coming days, its own day and Pick a date (${opts.map(x => x.trim())}; ${await p.locator('.form-dialog .choice-option input:checked').count()})`);
+    ok(opts.length === 10 && opts[0].trim() === 'Later next week (Thursday)' && opts[8].includes('Wednesday, Dec 23') && await p.locator('.form-dialog .choice-option input:checked').count() === 1, `${T}: the day list has the coming days, its own day and Pick a date (${opts.map(x => x.trim())}; ${await p.locator('.form-dialog .choice-option input:checked').count()})`);
     await p.screenshot({ path: `${shots}/${T}-s138-days.png` });
     await p.locator('.form-dialog .choice-option', { hasText: 'Monday' }).click(); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(100);
     ok((await shows(0)).includes('recycling') && !(await shows(2)).includes('recycling') && await title() === 'Next Week’s Tasks', `${T}: moved to Monday the 21st, gone from Wednesday, still on Next week`);
