@@ -308,10 +308,10 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.click('#bottomNav [data-view=week]');
     await p.screenshot({ path: `${shots}/${T}-o12-week-360.png`, fullPage: true });
     // Daily tasks card under the week (her ask 2026-12-19)
-    ok((await p.locator('.daily-card .daily-card-name').allTextContents()).join() === (await p.evaluate(() => everyDayTasks(appData, '2026-12-16').map(t => t.name).join())) && await p.locator('.day-cards + .daily-card').count() === 1, `${T}: This Week ends with the Daily tasks card listing every daily task`);
+    ok((await p.locator('.daily-card .daily-card-name').allTextContents()).map(x => x.trim()).join() === (await p.evaluate(() => everyDayTasks(appData, '2026-12-16').map(t => t.name).join())) && await p.locator('.day-cards + .daily-card').count() === 1, `${T}: This Week ends with the Daily tasks card listing every daily task`);
     // S154: the lines between rows run straight (a border image ignores rounded corners); the press shade stays rounded
-    ok(await p.evaluate(() => [...document.querySelectorAll('.daily-card-row')].slice(1).every(r => { const c = getComputedStyle(r); return c.borderTopWidth === '1px' && c.borderImageSource !== 'none' && c.borderTopLeftRadius === '8px'; })), `${T}: straight lines between the daily tasks, rounded press shade`);
-    await p.locator('.daily-card-row').first().click();
+    ok(await p.evaluate(() => [...document.querySelectorAll('.daily-card-row')].slice(1).every(r => { const c = getComputedStyle(r); return c.borderTopWidth === '1px' && c.borderImageSource !== 'none'; })), `${T}: straight lines between the daily tasks`);
+    await p.locator('.daily-card-row .plan-task-name').first().click(); await p.locator('.daily-card-row.open [data-action=edit-entry]').click();   // S261
     ok(await top().getAttribute('aria-label') === 'Edit task', `${T}: a daily task opens from the card`);
     await top().locator('[aria-label=Cancel]').click();
     await p.click('[data-action=add-daily]');

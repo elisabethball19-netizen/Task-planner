@@ -59,7 +59,7 @@ const HELP_PAGES = [
     ['How much gets planned', 'The app starts with about 2 hours for the whole week. Then it goes by how much you finished in the last 4 weeks. To choose the time yourself for each day, open Settings, then This Week. The app plans what is due, so a day can have time left.'],
     ['If there’s time', 'When everything due fits and your week has time left, the app adds one or two one-time tasks that have no due date. They say If there’s time. If you don’t get to one, it will be planned again another week. Reschedule it to keep it on a day. To have a task go first, tap it, then Pin {pin}. Tasks on a to-do list, or with 0 minutes, are only added if you pin them.'],
     ['Hold to edit', 'On any page, hold an item, then let go, to edit it. To change how long you hold, open Settings, then Display.'],
-    ['Daily tasks', 'Tasks you do every day are listed under the week. Tap one to edit it, or tap {plus} to add one.']
+    ['Daily tasks', 'Tasks you do every day are listed under the week. Tap one for its options, or tap {plus} to add one.']
   ] },
   { id: 'tasks', label: 'Tasks', intro: 'This page has all your tasks.', items: [
     ['How often', 'Your tasks, sorted by how often you do them. Tap a heading to see its tasks. Then tap {plus} to add one.'],

@@ -171,7 +171,7 @@ function lastDoneText(last) { return !displaySetting('showLastDone') ? '' : last
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task'], ['change', 'shuffle', 'Change task']];
 /* Every opened card has its icons in the same spots (S182, her asks 2026-12-28), two to a row like on the Tasks page (taskRow):
    Edit task, Start timer / Done, Not this week / Reschedule, Change task (S236). Give the list in any order. */
-const ACTION_ORDER = ['edit-entry', 'timer', 'done', 'not-done', 'restore-task', 'skip', 'move', 'change', 'pin', 'split'];
+const ACTION_ORDER = ['edit-entry', 'timer', 'done', 'not-done', 'pause', 'restore-task', 'skip', 'move', 'change', 'pin', 'split'];
 function actionButtons(list) {
   const at = a => ACTION_ORDER.includes(a[0]) ? ACTION_ORDER.indexOf(a[0]) : ACTION_ORDER.length;
   list = [...list].sort((a, b) => at(a) - at(b));
@@ -320,9 +320,19 @@ function leftOverAct(action, line) {
     e.doneLogId = markDone(d, taskId, partId, false, today); e.done = true; e.doneDate = today;
   });
 }
+/* S261 (her ask 2026-12-30): a daily task opens like the others, with the icons that make sense every day: no Reschedule, Not this week or
+   Change task. A done one keeps its place, with a check. */
+function dailyLine(task) {
+  const key = `d:${task.id}`, isOpen = openEntry === key, done = taskLastDone(task) === todayString(), safe = escapeHtml(task.name);
+  return `<div class="plan-task daily-card-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}" data-task-id="${escapeHtml(task.id)}"><div class="plan-task-line"><div class="plan-task-text"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
+    <span class="plan-task-title daily-card-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>
+    ${metaRow(LINE_TOGGLE, taskMinutes(task), helperName(appData, task), lastDoneLink(taskLastDone(task), task.name))}</div>
+    <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
+    ${isOpen ? `${taskNoteHtml(task)}<div class="task-actions plan-task-actions">${actionButtons([['edit-entry', 'edit', 'Edit task'], ...(done ? [['not-done', 'undo', 'Not done']] : [TIMER_ACTION, ['done', 'check', 'Done']]), ['pause', 'pause', 'Pause']])}</div>${stepsBox(task, `${key}|steps`)}` : ''}</div>`;
+}
 function dailyTasksCard(today) {
   const tasks = everyDayTasks(appData, today);
-  const rows = tasks.map(t => `<button type="button" class="daily-card-row" data-action="edit-daily" data-task-id="${t.id}"><span class="daily-card-name">${escapeHtml(t.name)}${helperName(appData, t) ? ` <span class="who-note">${escapeHtml(helperName(appData, t))}</span>` : ''}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="plan-task-minutes">${taskMinutes(t)} min</span>` : ''}</button>`).join('');
+  const rows = tasks.map(dailyLine).join('');
   return `<section class="daily-card" aria-label="Daily tasks"><div class="daily-card-head"><strong>Daily tasks</strong>
     <button type="button" class="iconbtn" data-action="add-daily" title="Add a daily task" aria-label="Add a daily task">${icon('plus')}</button></div>
     ${rows || '<p class="daily-card-empty">No daily tasks yet.</p>'}</section>`;
@@ -1099,10 +1109,10 @@ function handleWeekClick(event) {
     case 'skip': kind === 'p' ? previewSkip(id) : entrySkip(id); break;
     case 'change': if (kind === 'p') { const [t, part, date] = id.split(':'); openChangeNext(t, [part || null], date); } else openChangeTask([id]); break;   // js/changetask.js
     case 'restore-task': restoreCrossed(id.split(' ')); break;
-    case 'done': kind === 'p' ? previewFinish(id) : entryDone(id); break;
+    case 'done': kind === 'p' ? previewFinish(id) : kind === 'd' ? doneFromLibrary(id) : entryDone(id); break;
     case 'timer': kind === 'p' ? startAheadTimer(id) : kind === 'd' ? startDailyTimer(id) : startTimer(id); break;
     case 'edit-entry': { if (kind === 'g' || kind === 'x') { const t = findTask(lineTaskId(line)); if (t) openTaskDialog(t); break; } if (kind === 'l') { const t = findTask(appData.doneLog.find(l => l.id === id)?.taskId); if (t) openTaskDialog(t); break; } if (kind === 'd' || kind === 'p' || kind === 'u') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
-    case 'not-done': kind === 'l' ? logNotDone(id) : entryNotDone(id); break;
+    case 'not-done': kind === 'l' ? logNotDone(id) : kind === 'd' ? notDoneFromLibrary(id) : entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;
     case 'replan': replan(); break;
@@ -1115,7 +1125,6 @@ function handleWeekClick(event) {
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;
     case 'coming-day': openComingDay(button.dataset.date); break;
     case 'plan-ahead': openPlanAhead(); break;
-    case 'edit-daily': { const t = findTask(button.dataset.taskId); if (t) openTaskDialog(t); break; }
     case 'add-daily': openTaskDialog(null, null, { kind: 'always', every: 1, unit: 'day' }); break;
     // O19: Pack (and a trip's line) opens the trip's own page, straight to its packing list (her ask 2026-12-20 10:37 PM).
     case 'open-packing': if (typeof openTripPage === 'function') openTripPage(button.dataset.eventId, button.dataset.start || null); break;
