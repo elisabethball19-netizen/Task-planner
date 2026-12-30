@@ -45,6 +45,15 @@ const server = http.createServer((req, res) => {
       const a = await p.evaluate(() => !!navigator.serviceWorker.controller), f1 = await flag(); await cdp.send('Network.setBypassServiceWorker', { bypass: false }); await p.reload(); await p.waitForTimeout(1000);
       ok(!a && f1 === 1 && await p.evaluate(() => !!navigator.serviceWorker.controller) && await flag() === 0, `${T}: opened without its worker, it tries again once (${a}, ${f1})`); await p.close(); }
     await c.setOffline(true); fail.add('service-worker.js'); [p, seen] = await open(); ok(seen === '9003,9003', `${T}: opens offline (${seen})`); fail.clear();
+    // S270: an update opened while its worker still waits (the app stays open behind) is saved too: the app never goes back to an older one
+    await c.setOffline(false); live = 9010; [p] = await open(); await settle(p, 9010); const [behind] = await open();
+    live = 9012; [p, seen] = await open(url.replace('index', 'test')); ok(seen === '9012,9012', `${T}: the next update opens in the test version while the app is still open behind it (${seen})`); await p.waitForTimeout(1500);
+    ok(await p.evaluate(async () => (await (await fetch(navigator.serviceWorker.controller.scriptURL)).text()).length > 0 && !!(await navigator.serviceWorker.getRegistration()).waiting), `${T}: its worker waits`); await p.close();
+    live = 9013; stale.add('js/dialogs.js'); [p, seen] = await open(); stale.clear(); ok(seen === '9012,9012', `${T}: a half-arrived update after that keeps the last one opened, in the app itself too (${seen})`); await p.close();
+    live = 9011; [p, seen] = await open(url.replace('index', 'test')); ok(seen === '9012,9012', `${T}: a host still handing out the last update does not take it back (${seen})`); await p.close();
+    await c.setOffline(true); fail.add('service-worker.js'); [p, seen] = await open(); ok(seen === '9012,9012', `${T}: offline too (${seen})`); fail.clear(); await p.close(); await c.setOffline(false);
+    live = 9014; [p, seen] = await open(); ok(seen === '9014,9014', `${T}: the next whole update opens (${seen})`); await behind.close(); await settle(p, 9014);
+    [p, seen] = await open(); const kept = await p.evaluate(async d => (await caches.keys()).filter(k => k.startsWith(d ? 'today-shell' : 'task-planner-shell')), dir); ok(seen === '9014,9014' && kept.length <= 2 && kept.some(k => k.endsWith('v9014')), `${T}: only the newest saved copy and the worker's own stay (${seen}, ${kept.length})`); await p.close();
     ok(!errors.length, `${T}: no page errors ${errors.join(' | ')}`); await c.close();
   };
   await Promise.all([app('', 'Task Planner')]); if (!process.env.OLD_WORKER) await app('today/', 'Today');
