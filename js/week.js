@@ -85,7 +85,7 @@ function entryLine(entry, step = false) {
       <span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}`;
-  if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS])}</div>`;
+  if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS, ...(isSpare(entry) ? pinAction(task) : [])])}</div>`;
   if (isOpen) html += (entry.partId ? '' : stepsBox(task)) + linksBox(task, entry.partId);
   return html + '</div>';
 }
@@ -97,7 +97,7 @@ function previewLine(entry, date, step = false) {
     <span class="plan-task-title">${safe}</span>
     ${entryMeta(entry, task)}</button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}
-    ${isOpen ? (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a)])}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
+    ${isOpen ? (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a), ...(isSpare(entry) ? pinAction(task) : [])])}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
 }
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
@@ -125,7 +125,7 @@ function lastDoneText(last) { return !displaySetting('showLastDone') ? '' : last
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task']];
 /* Every opened card has its icons in the same spots (S182, her asks 2026-12-28), two to a row like on the Tasks page (taskRow):
    Edit task, Start timer / Done (Today: Done earlier), Not this week / Reschedule. Give the list in any order. */
-const ACTION_ORDER = ['edit-entry', 'timer', 'done', 'earlier', 'not-done', 'skip', 'move'];
+const ACTION_ORDER = ['edit-entry', 'timer', 'done', 'earlier', 'not-done', 'skip', 'move', 'pin'];
 function actionButtons(list, onlyEdit = false) {
   const at = a => ACTION_ORDER.includes(a[0]) ? ACTION_ORDER.indexOf(a[0]) : ACTION_ORDER.length;
   list = [...list].sort((a, b) => at(a) - at(b));
@@ -133,6 +133,12 @@ function actionButtons(list, onlyEdit = false) {
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${(onlyEdit && action !== 'edit-entry') || (action === 'timer' && appData.timer) ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
 function entryActions() { return actionButtons(ENTRY_ACTIONS); }
+// S233: an If there’s time task can be pinned right here too (on Tasks: taskRow in js/library.js).
+const pinAction = task => [['pin', task.pinTop ? 'pinOn' : 'pin', task.pinTop ? 'Unpin' : 'Pin']];
+function togglePin(taskId) {
+  const task = findTask(taskId); if (!task) return;
+  commitChange(task.pinTop ? 'Unpin task' : 'Pin task', d => { const t = d.tasks.find(x => x.id === taskId); if (t.pinTop) delete t.pinTop; else t.pinTop = true; touch(t); });
+}
 const TIMER_ACTION = ['timer', 'timer', 'Start timer'];   // O7 js/timer.js
 const TODAY_ACTIONS = [TIMER_ACTION, ['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS];
 
@@ -337,7 +343,7 @@ function todayRow(item, day) {
   html += withActions && !item.step ? more(isOpen ? 'chevronUp' : 'chevronDown', 'days-task-more') : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
   // An Every day task has a menu only for its note and its steps (such rows: just those and Edit task).
-  if (isOpen) html += `${item.spare ? `<div class="days-task-open">${spareNoteHtml()}</div>` : ''}${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : TODAY_ACTIONS, done)}${item.partId ? '' : stepsBox(findTask(item.taskId))}${item.noteOnly || !item.taskId ? '' : linksBox(findTask(item.taskId), item.partId)}</div>`;
+  if (isOpen) html += `${item.spare ? `<div class="days-task-open">${spareNoteHtml()}</div>` : ''}${item.notes ? `<div class="days-task-open">${taskNoteHtml(item)}</div>` : ''}<div class="task-actions days-task-actions" data-line="${escapeHtml(key)}">${actionButtons(item.noteOnly ? [['edit-entry', 'edit', 'Edit task']] : item.spare ? [...TODAY_ACTIONS, ...pinAction(findTask(item.taskId))] : TODAY_ACTIONS, done)}${item.partId ? '' : stepsBox(findTask(item.taskId))}${item.noteOnly || !item.taskId ? '' : linksBox(findTask(item.taskId), item.partId)}</div>`;
   return html;
 }
 // A task's steps for the day as one row on Today (S199). The box ticks them all; the name and the arrow open the steps.
@@ -966,6 +972,7 @@ function handleWeekClick(event) {
     case 'move': kind === 'p' ? previewMove(id) : entryMove(id); break;
     case 'earlier': entryDoneEarlier(id); break;
     case 'pocket': openPocket(); break;
+    case 'pin': togglePin(lineTaskId(line)); break;
     case 'skip': kind === 'p' ? previewSkip(id) : entrySkip(id); break;
     case 'done': kind === 'p' ? previewFinish(id) : entryDone(id); break;
     case 'timer': kind === 'p' ? startAheadTimer(id) : startTimer(id); break;

@@ -54,7 +54,7 @@ const HELP_PAGES = [
       HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer, ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move]],
     ['Completed', 'What you finish moves under Completed on the day you do it, even if it was planned for another day or not at all. Tap Completed to see it. To take a task back, tap it there, then Not done. A day that has gone by shows how many tasks you completed and how long they take. Tap it to see which ones.'],
     ['How much gets planned', 'The app starts with about 2 hours for the whole week. Then it goes by how much you finished in the last 4 weeks. To choose the time yourself for each day, open Settings, then This Week. The app plans what is due, so a day can have time left.'],
-    ['If there’s time', 'When everything due fits and your week has time left, the app adds one or two one-time tasks that have no due date. They say If there’s time. If you don’t get to one, it will be planned again another week. Reschedule it to keep it on a day. Tasks on a to-do list, or with 0 minutes, aren’t added.'],
+    ['If there’s time', 'When everything due fits and your week has time left, the app adds one or two one-time tasks that have no due date. They say If there’s time. If you don’t get to one, it will be planned again another week. Reschedule it to keep it on a day. To have a task go first, tap it, then Pin {pin}. Tasks on a to-do list, or with 0 minutes, are only added if you pin them.'],
     ['Hold to edit', 'On any page, hold an item, then let go, to edit it. To change how long you hold, open Settings, then Display.'],
     ['Daily tasks', 'Tasks you do every day are listed under the week. Tap one to edit it, or tap {plus} to add one.']
   ] },
@@ -66,7 +66,8 @@ const HELP_PAGES = [
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
       ['check', 'Done today', 'Mark it done today. The button then says Not done, which takes it back.'],
       ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.'],
-      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.']]],
+      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.'],
+      ['pin', 'Pin', 'For a one-time task with no date: it goes first when the app has time to fit one in, until it’s done. Tap Unpin to take it back.']]],
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
       ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip. The rest go on a day after, or wait for their next turn.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],

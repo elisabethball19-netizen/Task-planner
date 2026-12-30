@@ -121,7 +121,7 @@ function taskListRow(task, today) {
   const weekly = isRepeating(task), last = taskLastDone(task);
   // Minutes in brackets after the name (her ask 2026-12-19, S18), not on the line under it.
   const bits = [helperName(appData, task), weekly ? scheduleText(task) : 'One-time',
-    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : last ? `Done ${friendlyDate(last, parseDate(today))}` : '', mustDo(task) ? 'Must get done' : canWait(task) ? 'Can wait longer' : '', task.paused ? 'Paused' : ''].filter(Boolean);
+    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : last ? `Done ${friendlyDate(last, parseDate(today))}` : '', mustDo(task) ? 'Must get done' : canWait(task) ? 'Can wait longer' : '', task.pinTop && canPin(appData, task) ? 'Pinned' : '', task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="pick-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
     <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title"><span class="tl-title-text">${safe}${displaySetting('showMinutes') && taskMinutes(task) ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span>${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;

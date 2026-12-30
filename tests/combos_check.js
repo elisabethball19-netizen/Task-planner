@@ -87,7 +87,7 @@ const randomWeek = ({ seed, steps }) => {
   const mkTask = i => { const k = P(['turn', 'turn', 'turn', 'pinned', 'pinned', 'interval', 'interval', 'always', 'once', 'once']); const o = { id: 'k' + i, name: 'K' + i, minutes: C(.15) ? 0 : 5 + I(40) };
     if (C(.3)) o.parts = Array.from({ length: 2 + I(2) }, (_, j) => ({ id: `k${i}p${j}`, name: 'p' + j, minutes: C(.5) ? 5 + I(5) : null, lastDone: C(.5) ? addDays(T(), -I(30)) : null }));
     if (o.parts) o.minutes = 40;
-    if (k === 'once') { o.repeats = false; if (C(.7)) o.dueDate = addDays(T(), I(14) - 3); return makeTask(o); }
+    if (k === 'once') { o.repeats = false; if (C(.7)) o.dueDate = addDays(T(), I(14) - 3); else if (seed % 2) o.pinTop = true; return makeTask(o); }
     o.kind = k; if (C(.7)) o.lastDone = addDays(T(), -I(30)); if (C(.15)) o.months = C(.5) ? [12] : [1]; if (C(.15)) o.who = 'px';
     if (k === 'turn') { const [e, u] = P([[2, 'day'], [3, 'day'], [1, 'week'], [1, 'week'], [2, 'week'], [1, 'month']]); o.every = e; o.unit = u; if (C(.2)) o.noTrips = false; if (C(.25)) o.days = [...new Set([I(7), I(7), I(7)])].sort(); if (C(.35)) o.mustDo = true; if (C(.2)) o.noCompany = true; }
     if (k === 'pinned') { o.days = [...new Set(Array.from({ length: 1 + I(4) }, () => I(7)))].sort(); o.pinnedDay = o.days[0]; if (C(.3)) o.noTrips = true; if (C(.2)) o.noCompany = true; }

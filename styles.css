@@ -1062,6 +1062,11 @@ body.trip-selecting .quick-add-fab{display:none}
 .task-note{margin:2px 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line;overflow-wrap:anywhere}
 .days-task-open .task-note{padding-left:32px}
 .spare-note{margin:2px 0 8px}
+/* S233: the filled pin at the far right of a closed pinned task, before its arrow (UI rule 19; Meal Rotation's .extra-meal-pin-mark) */
+.task-name-line:has(.task-pin-mark){display:flex;align-items:flex-start}
+.task-name-line:has(.task-pin-mark)>.task-name{flex:1;min-width:0;width:auto}
+.task-pin-mark{flex:0 0 36px;width:36px;height:42px;color:#637080}
+.task-pin-mark svg{width:20px;height:20px}
 .days-task-open .spare-note{padding-left:32px}
 .backup-copy{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.45;color:#34383c}
 .settings-panel .backup-line{margin:10px 0 0}

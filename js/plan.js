@@ -1101,11 +1101,13 @@ function settleFreed(data, today) {
    the week's time; never on a trip, company, busy or free day. Not ones on a to-do list, someone else's, or without minutes (the app can't tell if those fit).
    One she doesn't get to isn't carried along: its day goes by, it is without a date again, and the others go first
    (task.offered = the first day of the last week it was in and not done). Once she picks a day for it, it is hers like any dated task. */
+/* Pinned ones (S233, her ask 2026-12-30; task.pinTop) go before all others and keep that place until done or unpinned; with more than
+   there is room for they take turns among themselves. A pin is her own word for it, so it counts for one on a to-do list or with 0 minutes too. */
 const SPARE_TASKS = 2;
 const isSpare = e => !!e.spare && !e.done && !e.skipped;
 function somedayTasks(data, weekStart) {
   const listed = new Set((data.todoLists || []).flatMap(l => l.taskIds || []));
-  return data.tasks.filter(t => !isRepeating(t) && !t.paused && !t.dueDate && taskMinutes(t) && !taskHelper(data, t) && !listed.has(t.id) && !(t.offered >= weekStart)
+  return data.tasks.filter(t => !isRepeating(t) && !t.paused && !t.dueDate && !taskHelper(data, t) && (t.pinTop || (taskMinutes(t) && !listed.has(t.id))) && !(t.offered >= weekStart)
     && (!taskLastDone(t) || doneAheadSpare(data, t.id, weekStart)));
 }
 // One ticked on Next week keeps its place there until the end, so the others stay as they are (as in S152).
@@ -1137,7 +1139,7 @@ function placeSpare(data, week, from) {
   const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), weight = d => dayWeight(data, addDays(week.weekStart, d));
   let left = ownTimes(data) ? Infinity : week.budget * days.reduce((n, d) => n + weight(d), 0) / 7 - days.reduce((n, d) => n + spareLoad(data, week, d, true), 0);
   let open = SPARE_TASKS - week.entries.filter(e => e.spare && e.done).length;
-  const pool = somedayTasks(data, week.weekStart).filter(t => !week.entries.some(e => e.taskId === t.id)).map((t, i) => ({ t, i })).sort((a, b) => (a.t.offered || '').localeCompare(b.t.offered || '') || a.i - b.i);
+  const pool = somedayTasks(data, week.weekStart).filter(t => !week.entries.some(e => e.taskId === t.id)).map((t, i) => ({ t, i })).sort((a, b) => !!b.t.pinTop - !!a.t.pinTop || (a.t.offered || '').localeCompare(b.t.offered || '') || a.i - b.i);
   const held = [];
   for (const { t } of pool) {
     if (open <= 0) break;
@@ -1157,6 +1159,20 @@ function settleSpare(data, today) {
     const day = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from && spareFits(data, rest, task, d)).sort((a, b) => spareLoad(data, rest, a) - spareLoad(data, rest, b) || a - b)[0];
     if (day === undefined) week.entries.splice(at, 1); else touch(e).day = day;
   }
+}
+// Which tasks can be pinned: one-time, no date, still to do. (One she gives a date keeps its pin for when the date is taken off again.)
+function canPin(data, task) { return !!task && !isRepeating(task) && !task.paused && !taskLastDone(task) && !oneTimeDate(data, task); }
+// Whether a task is longer than any day in the next two weeks, or than a whole week's time: it never fits by itself, pinned or not.
+function neverFits(data, task, today) {
+  const m = taskMinutes(task); if (!ownTimes(data)) return m > usualBudget(data, weekStartOf(today, firstWeekday(data)));
+  return !Array.from({ length: 14 }, (_, k) => addDays(today, k)).some(d => dayKindOn(data, d) !== 'busy' && m <= dayRoom(data, d) - dailyLoad(data, d) && dayWeight(data, d) > 0);
+}
+// What the opened task says about its pin.
+function pinText(data, task, today) {
+  if (!task.pinTop || !canPin(data, task)) return '';
+  if (taskHelper(data, task)) return `Pinned, but the app only fits in your own tasks. Tap Schedule to pick a day for ${helperName(data, task)}.`;
+  if (neverFits(data, task, today)) return `Pinned, but ${taskMinutes(task)} minutes is more than ${ownTimes(data) ? 'any of your days has' : 'your week has'} time for. Tap Schedule to pick a day yourself.`;
+  return 'Pinned: goes first when a week has time left.';
 }
 // When a week is over, the ones not done go to the back of the line.
 function sparePassed(data, week) {
