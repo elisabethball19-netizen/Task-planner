@@ -1252,7 +1252,7 @@ function somedayPiece(data, task, today) {
 }
 // Which steps of a one-time task were ticked ahead for a week: they keep their place, so the others stay where they are.
 function aheadSteps(data, task, weekStart) { return data.doneLog.filter(l => l.spare && l.taskId === task.id && l.forDate >= weekStart && l.forDate <= addDays(weekStart, 6)).map(l => l.partId || null); }
-/* S242, S249 (her asks 2026-12-30: 'get all of their steps scheduled consecutively', 'whether or not the task is pinned'): a one-time task that
+/* S242, S250 (her asks 2026-12-30: 'get all of their steps scheduled consecutively', 'whether or not the task is pinned'): a one-time task that
    goes by steps gets them all, one after another (placeSteps), and is finished before another one-time task has a turn, unless that one is pinned. */
 function inARow(data, task, weekStart) { return !isRepeating(task) && (goesBySteps(data, task, weekStart) || aheadSteps(data, task, weekStart).some(Boolean)); }
 // Whether a day can take one. Without her own day times a task longer than a plain day may have an empty day to itself.

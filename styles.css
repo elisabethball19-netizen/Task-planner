@@ -1220,3 +1220,10 @@ body.trip-selecting .quick-add-fab{display:none}
 .suggest-task{padding:10px 0 14px;overflow-wrap:anywhere}
 .suggest-task strong{display:block;font-size:calc(18px * var(--text-factor,1))}
 .suggest-task small{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+/* Birthday prep: a switch, then the task's name (a tap changes it) */
+.birthday-prep{display:flex;flex-direction:column}
+.birthday-prep-row{display:flex;align-items:center;gap:12px;min-height:44px}
+.birthday-prep-row .preference-switch{flex:none}
+.birthday-prep-row .prep-line{flex:1 1 auto;min-width:0;padding:5px 0}
+.birthday-found{align-self:flex-start;text-align:left}
+.birthday-date{display:block;margin:0}
