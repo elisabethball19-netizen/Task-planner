@@ -4,7 +4,7 @@
    Step two (O12, built overnight 2026-12-19 on her "work on things we've discussed"): trips and company.
 
    Event shape (data.events):
-   { id, kind ('busy' | 'trip' | 'company'), name, date ('YYYY-MM-DD'; first day of the first time),
+   { id, kind ('busy' | 'trip' | 'company' | 'birthday', see isBirthday), name, date ('YYYY-MM-DD'; first day of the first time),
      start, end (appointments, kind 'busy' since before S175: 'HH:MM', or null for All day and for older ones saved with only a length),
      endDate (trips and company: last day of the first time), repeat ('none' | 'week' | 'month' | 'year'; O15, older
      ones have yearly: true instead), repeatUntil (last day a repeat may start, or null), busy (appointments: minutes, worked out from start and end, or 'day' = All day),
@@ -15,7 +15,7 @@
      read its day through prepDays, prepDate and prepWhenText.
      prepOver (trips, v91: { <master prep id>: { name, minutes, daysBefore } changed for this trip, or { hidden: true } }), changedAt }
    Prep lists (data.prepLists, one record per kind, her answers 2026-12-18 23:12-23:15):
-   { id, kind ('trip' | 'company'), prep: [{ id, name, minutes, daysBefore }] (the same every time, editable),
+   { id, kind ('trip' | 'company' | 'birthday'), prep: [{ id, name, minutes, daysBefore }] (the same every time, editable),
      keep: [task ids] (company: tasks that never move off those days; an Every day task there goes by its own noCompany, read
      the list through keepSet, S176; trip: tasks that can't wait
      while she's away, offered as an Arrange cover task when she adds a trip), changedAt }
@@ -56,7 +56,7 @@ function isAfterJob(p) { return Number.isInteger(p?.daysAfter); }
 function prepDays(p) { return isAfterJob(p) ? -1 - Math.max(0, p.daysAfter) : Math.max(0, Number(p?.daysBefore) || 0); }
 function prepDate(event, p, start = event.date) { return isAfterJob(p) ? addDays(start, spanDays(event) + Math.max(0, p.daysAfter)) : addDays(start, -prepDays(p)); }
 function isRange(event) { return RANGE_KINDS.includes(event.kind); }
-/* Birthdays (her ask 2026-12-30): kind 'birthday', one day, every year, with prep tasks like a trip's: the Birthday prep master list
+/* Birthdays (S245, her ask 2026-12-30): kind 'birthday', one day, every year, with prep tasks like a trip's: the Birthday prep master list
    (prepLists, kind 'birthday'), prepOver (what this birthday changes; which tasks are on is saved for each) and extraPrep (only this one).
    date = the day she was told, or the date of birth when it is known (born: true, so the age shows); personId = from Settings > People
    (its date follows the person's); notes = gift ideas and so on. A prep task that falls on a trip goes on the day before the trip. */
