@@ -78,7 +78,8 @@ function isRepeating(task) { return !!task && task.repeats !== false; }
 /* What an About every task does in a full week (S218, her ask 2026-12-29: 'remember which tasks I allow to be put off'), one setting
    with three choices: null = slips into the next week at most, 'must' = Must get done (task.mustDo, S135), 'wait' = may wait a whole
    other turn (task.canWait). Edit task's 'In a full week', the Full weeks window and This Week's Didn't fit list all set it here. */
-const FULL_WEEK = [['', 'Can slip a week'], ['must', 'Must get done'], ['wait', 'Can wait longer']];
+// The third part says what each one means (S268, her question and yes 2026-12-30 2:44 PM).
+const FULL_WEEK = [['', 'Can slip a week', 'If it doesn’t fit, it goes first next week'], ['must', 'Must get done', 'Always gets a spot the week it’s due'], ['wait', 'Can wait longer', 'Can miss a whole turn before it goes first']];
 function fullWeek(task) { return mustDo(task) ? 'must' : canWait(task) ? 'wait' : ''; }
 function setFullWeek(task, value) { delete task.mustDo; delete task.canWait; if (value === 'must') task.mustDo = true; else if (value === 'wait') task.canWait = true; return task; }
 function canWait(task) { return !!task?.canWait && !task.mustDo && task.kind === 'turn' && isRepeating(task); }

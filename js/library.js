@@ -537,7 +537,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
         sched: { title: 'Schedule', choices: () => SCHEDULE_CHOICES.map(([value, label]) => ({ value, label })) },
-        'full-week': { title: 'In a full week', choices: () => FULL_WEEK.map(([value, label]) => ({ value, label })) },
+        'full-week': { title: 'In a full week', choices: () => FULL_WEEK.map(([value, label, means]) => ({ value, label, html: `<span>${label}<small>${means}</small></span>` })) },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
       if (quick) body.addEventListener('click', event => {
