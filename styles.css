@@ -217,6 +217,8 @@ input.preference-switch:checked::after{left:17px}
 .choice-option.is-off{opacity:.45}
 .choice-more{width:100%;border:0;background:none;color:inherit;font-family:inherit;text-align:left;cursor:pointer}
 .choice-more svg{flex:0 0 20px;width:20px;height:20px;margin-top:1px;stroke:#555;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.choice-new{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:40px;padding:8px 0;margin:0 0 4px;border:0;background:none;color:inherit;font-family:inherit;font-size:calc(16px * var(--text-factor,1));text-align:left;overflow-wrap:anywhere;cursor:pointer}.choice-new[hidden]{display:none}
+.choice-new svg{flex:0 0 20px;margin-top:1px;width:20px;height:20px;stroke:#327453;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}.choice-new>span{min-width:0}.choice-new small{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}   /* 'Add “name”' over a search's matches, Meal Rotation's .serving-add-simple (S249) */
 .choice-option input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--sage-active)}
 .field-hint{margin:0;font-size:calc(13px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary)}
 .field-hint[hidden],.field-hint.tip-closed{display:none}
