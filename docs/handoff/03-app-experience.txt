@@ -26,7 +26,7 @@ THIS WEEK
 - This week / Next week: next week is a preview, nothing is saved by looking (S129). Its tasks have the same options as This Week's (S185).
 - Reschedule goes to any date; for a repeating task only that turn moves (S130). Every opened task on Tasks that isn't daily has Schedule or Reschedule (S179) and Delete task (S174). Not this week asks whether to replace it with a waiting task that fits that day (the app names one, Show me a different task gives the next) or just remove it; with nothing that fits it goes right away (S232).
 - Opened cards have their icons in the same spots on every page: Edit task first, Done under it, Reschedule last (S181, S182).
-- Undone Set days, Exact date and one-time tasks wait on the list until done; Roughly tasks are planned again later (D20). A one-time task with no date goes into a week with time left, one or two a week, marked 'If there’s time'; not done, it waits for another turn (S220).
+- Undone Set days, Exact date and one-time tasks wait on the list until done; Roughly tasks are planned again later (D20). A one-time task with no date goes into a week with time left, one or two a week, marked 'If there’s time'; not done, it waits for another turn (S220). Pinned ones go first, until done or unpinned (S233).
 
 TASKS
 - Three dots on How often (js/setlists.js, S195-S198, S205): Company and trips, How long tasks take, Must get done, All links, Planned together (tags whose tasks go on one day); the same settings as in each task.

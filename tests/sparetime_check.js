@@ -67,11 +67,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const names = d => sp(d).replace(/\d+(,|$)/g, m => m.endsWith(',') ? m.slice(0, -2) + ',' : m.slice(0, -1)).split(',').sort().join(), weeks = (d, n) => { const w = [names(d)]; for (let k = 1; k < n; k++) { ensureWeek(d, addDays(MON, 7 * k)); w.push(names(d)); } return w.join('/'); };
       out.pin = weeks(start(pins(5, ['s5'])), 3); out.pin3 = weeks(start(pins(5, ['s3', 's4', 's5'])), 3); out.pinList = names(start(pins(5, ['s4'], 0), L)); out.pinZero = names(start(pins(4, ['s4'], 0, { minutes: 0 })));
       out.pinFull = sp(start([T('a', { minutes: 60 }), T('b', { minutes: 60 }), S('s', { pinTop: true })])); out.pinPaused = names(start(pins(3, ['s3'], 0, { paused: true })));
+      { const d = start(pins(5, ['s5'])); const l = d.week.entries.find(e => e.taskId === 's1'), a = clone(d); a.week.entries.find(e => e.id === l.id).skipped = true; a.tasks.find(t => t.id === 's4').pinTop = true;
+        out.pinReplace = replaceChoices(d, a, [l.id], l.day, MON).map(c => c.taskId).join(); }
+      { const d = { ...emptyData(), tasks: pins(3, ['s3']) }; out.pinPocket = JSON.stringify(pocketOptions(d, MON, 20)).match(/s\d/)[0]; }
       const say = (t, f = {}) => { const d = { ...emptyData(), tasks: [t], ...f }; return pinText(d, t, MON); };
       out.say = [say(S('a', { pinTop: true })), say(S('a', { pinTop: true, minutes: 90 }), own(60)), say(S('a', { pinTop: true, minutes: 300 })), say(S('a', { pinTop: true, who: 'px' }), { people: [touch({ id: 'px', name: 'Robin' })] }), say(S('a', { pinTop: true, dueDate: WED })), say(S('a'))].map(x => x.slice(0, 30)).join('|');
       out.sayReal = [90, 60].map(m => neverFits({ ...emptyData(), ...own(60) }, S('a', { minutes: m }), MON) + '' + !sp(start([S('a', { minutes: m })], own(60)))).join();
       // Not next week still leaves a pinned one out of that week.
-      appData = start(pins(5, ['s5'])); { const l5 = appData.week.entries.find(e => e.taskId === 's5'); entrySkip(l5.id); const d5 = addDays(NEXT, previewNextWeek(appData, MON).entries.find(e => e.taskId === 's5').day); previewSkip(`s5::${d5}`); out.pinSkip = !pv().includes('s5') && !findTask('s5').dueDate; }
+      appData = start(pins(5, ['s5'])); { const l5 = appData.week.entries.find(e => e.taskId === 's5'); entrySkip(l5.id); document.querySelector('.form-dialog input[value=remove]')?.click(); const d5 = addDays(NEXT, previewNextWeek(appData, MON).entries.find(e => e.taskId === 's5').day); previewSkip(`s5::${d5}`); out.pinSkip = !pv().includes('s5') && !findTask('s5').dueDate; }
       validateData(q); out.empty = sp(start([])); return out;
     });
     const is = (k, want, msg) => ok(String(r[k]) === want, `${msg} (${r[k]})`);
@@ -84,6 +87,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(/^s21\|s2\d,s3\d\|s4\d,s1\d\|null$/.test(r.skip), `Not this week, Re-plan, then next week (${r.skip})`); is('none', 'null0', 'it has no date of its own'); is('hers', '2026-12-15|2c', 'Reschedule gives it a date and it stays until done');
     is('tick', 'true', 'ticked on Next week the other stays, unticked it is back'); is('real', 'true', 'the same when the week starts'); is('nextskip', 'true', 'Not next week: another gets the turn, no date');
     is('moved', 's10|s11', 'an appointment moves it'); is('carried', 's11|', 'a carried task takes its room'); is('pocket', 'a,s', 'I have a few minutes: after what is due'); is('again', '1|true|', 'missed, then done another day: finished'); is('undone', 'true|null|null', 'Not done brings it back without a date'); is('pin', 's1,s5/s2,s5/s3,s5', 'a pinned one goes first, week after week until done'); is('pin3', 's3,s4/s3,s5/s3,s4', 'three pinned take turns, before the rest'); is('pinList', 's1,s4', 'also from a to-do list'); is('pinZero', 's1,s4', 'also with 0 minutes');
+    is('pinReplace', 's4,s2,s3', 'Not this week offers a pinned one first'); is('pinPocket', 's3', 'so does I have a few minutes');
     is('pinFull', '', 'a pin never goes past the week’s time'); is('pinPaused', 's1,s2', 'nor when paused'); is('say', 'Pinned: goes first when a week|Pinned, but 90 minutes is more|Pinned, but 300 minutes is mor|Pinned, but the app only fits ||', 'the opened task says what its pin does'); is('sayReal', 'truetrue,falsefalse', 'and it is right about what fits'); is('pinSkip', 'true', 'Not next week leaves a pinned one out too'); is('empty', '', 'nothing to place');
   }
   for (const [file, width] of [['index.html', 360], ['test.html', 412], ['today/index.html', 360]]) {

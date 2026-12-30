@@ -1144,7 +1144,7 @@ function placeSpare(data, week, from) {
   const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), weight = d => dayWeight(data, addDays(week.weekStart, d));
   let left = ownTimes(data) ? Infinity : week.budget * days.reduce((n, d) => n + weight(d), 0) / 7 - days.reduce((n, d) => n + spareLoad(data, week, d, true), 0);
   let open = SPARE_TASKS - week.entries.filter(e => e.spare && e.done).length;
-  const pool = somedayTasks(data, week.weekStart).filter(t => !week.entries.some(e => e.taskId === t.id)).map((t, i) => ({ t, i })).sort((a, b) => !!b.t.pinTop - !!a.t.pinTop || (a.t.offered || '').localeCompare(b.t.offered || '') || a.i - b.i);
+  const pool = somedayTasks(data, week.weekStart).filter(t => !week.entries.some(e => e.taskId === t.id)).map((t, i) => ({ t, i })).sort((a, b) => somedayOrder(a.t, b.t) || a.i - b.i);
   const held = [];
   for (const { t } of pool) {
     if (open <= 0) break;
@@ -1165,6 +1165,8 @@ function settleSpare(data, today) {
     if (day === undefined) week.entries.splice(at, 1); else touch(e).day = day;
   }
 }
+// Pinned ones first, then the one that has waited longest for a turn.
+function somedayOrder(a, b) { return !!b.pinTop - !!a.pinTop || (a.offered || '').localeCompare(b.offered || ''); }
 // Which tasks can be pinned: one-time, no date, still to do. (One she gives a date keeps its pin for when the date is taken off again.)
 function canPin(data, task) { return !!task && !isRepeating(task) && !task.paused && !taskLastDone(task) && !oneTimeDate(data, task); }
 // Whether a task is longer than any day in the next two weeks, or than a whole week's time: it never fits by itself, pinned or not.
@@ -1320,7 +1322,7 @@ function replaceChoices(data, after, ids, day, today) {
   const load = spareLoad(after, week, day), freed = spareLoad(data, data.week, day) - load, rules = apartRules(after), gone = new Set(data.week.entries.filter(e => ids.includes(e.id)).map(e => e.taskId));
   const open = { ...week, entries: week.entries.filter(e => e.done || e.skipped || e.day >= from || carriesOver(after, e)) };
   const someday = isTripDay(after, date) || rangeOn(after, date, 'company') ? [] : somedayTasks(after, week.weekStart).filter(t => !taskLastDone(t) && dayFits(after, t, date) && !week.entries.some(e => e.taskId === t.id));
-  return [...waitingFor(after, open, date), ...someday.sort((a, b) => (a.offered || '').localeCompare(b.offered || '')).map(t => ({ task: t, partId: null, minutes: taskMinutes(t), lastDone: null }))]
+  return [...waitingFor(after, open, date), ...someday.sort(somedayOrder).map(t => ({ task: t, partId: null, minutes: taskMinutes(t), lastDone: null }))]
     .filter(c => !gone.has(c.task.id) && (c.minutes <= freed || load + c.minutes <= dayRoom(after, date, week.nudge)) && !week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: c.task.id, partId: c.partId })))
     .map(c => ({ taskId: c.task.id, partId: c.partId, minutes: c.minutes, lastDone: c.lastDone }));
 }
@@ -1734,7 +1736,7 @@ function pocketOptions(data, today, minutes) {
     .filter(e => !e.done && !e.skipped && e.day >= todayIdx && entryTask(data, e) && !taskHelper(data, entryTask(data, e)))
     .map(e => {
       const task = entryTask(data, e), part = e.partId && task.parts.find(p => p.id === e.partId);
-      return { entryId: e.id, taskId: task.id, partId: e.partId, minutes: entryMinutes(data, e), rank: e.spare ? -1 : rankOn(task, (part || task).lastDone, today) + 10 };
+      return { entryId: e.id, taskId: task.id, partId: e.partId, minutes: entryMinutes(data, e), rank: e.spare ? (task.pinTop ? -.5 : -1) : rankOn(task, (part || task).lastDone, today) + 10 };
     });
   const planned = new Set(weekItems.map(x => `${x.taskId}:${x.partId}`));
   const doneThisWeek = new Set((data.week?.entries || []).filter(e => e.done).map(e => `${e.taskId}:${e.partId}`));
@@ -1747,7 +1749,7 @@ function pocketOptions(data, today, minutes) {
   // (her yes 2026-12-22: so 'someday' jobs aren't forgotten). Not in planCandidates: the week plan only takes them into spare time (placeSpare).
   const onWeek = new Set((data.week?.entries || []).filter(e => !(isSpare(e) && e.day < todayIdx)).map(e => e.taskId));
   const someday = data.tasks.filter(t => !taskHelper(data, t) && !isRepeating(t) && !t.paused && !t.dueDate && !taskLastDone(t) && !onWeek.has(t.id))
-    .map(t => ({ entryId: null, taskId: t.id, partId: null, minutes: taskMinutes(t), rank: -1 }));
+    .map(t => ({ entryId: null, taskId: t.id, partId: null, minutes: taskMinutes(t), rank: t.pinTop ? -.5 : -1 }));
   const items = [...weekItems, ...pool, ...someday].map((x, i) => ({ ...x, i })).sort((a, b) => b.rank - a.rank || a.i - b.i).filter(x => x.minutes && x.minutes <= minutes);   // a 0-minute task isn't something to fill time with
   const options = [], seen = new Set();
   for (const x of items) {
