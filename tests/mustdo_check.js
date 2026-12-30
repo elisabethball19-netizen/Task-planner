@@ -117,7 +117,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await box.isVisible() && !(await box.isChecked()) && /^About /.test(await text()), `${file}: Quick add > Repeats shows the switch, off at first`);
     const lines = async () => { await p.locator('[data-field=full-week]').last().click(); await p.waitForTimeout(300); const t = (await p.locator('.form-dialog').last().locator('.choice-option small').allInnerTexts()).join('|'); await p.screenshot({ path: '/tmp/task-planner-shots/fullweek-choices.png' }); await p.goBack(); await p.waitForTimeout(300); return t; };
     const every = p.locator('[data-field=every]').last(), was = await every.inputValue(), l1 = await lines(); await every.fill('3'); const l3 = await lines(); await every.fill(was);
-    ok(l1 === 'If it doesn’t fit, it goes first next week|It’s always scheduled the week it’s due|May skip a whole week before it’s rescheduled' && l3.endsWith('|May skip 3 whole weeks before it’s rescheduled'), `${file}: S269, S273 a line under each choice, the last with the time she picked (${l1} / ${l3})`);
+    ok(l1 === 'If it doesn’t fit this week, it’s scheduled first next week|It’s always scheduled the week it’s due|May skip a whole week before it’s rescheduled' && l3.endsWith('|May skip 3 whole weeks before it’s rescheduled'), `${file}: S269, S273 a line under each choice, the last with the time she picked (${l1} / ${l3})`);
     await box.click(); ok(await box.isChecked(), `${file}: Must get done is picked`);
     await box.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/mustdo-add-${width}.png` });
     await pickSched(p, 'days'); ok(!(await box.isVisible()), `${file}: hidden for Set days`);
