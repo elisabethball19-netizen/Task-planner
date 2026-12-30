@@ -6,7 +6,7 @@
      startDay (0 = the week's first day; the first day the plan covers),
      budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'), spreadOn (the day Spread these out was last used),
      entries: [{ id, taskId, partId (null for a whole task), day (0-6 counted from weekStart, not a weekday), done, doneDate, doneLogId,
-                 prevLastDone, skipped (Not this week; crossed: shown crossed out on its day, S237; emptied: its room stays free until a re-plan), oneTime (scheduled from Other groups),
+                 prevLastDone, skipped (Not this week; crossed: shown crossed out on its day, S237; emptied: its room is open, freedRoom, until a re-plan), oneTime (scheduled from Other groups),
                  moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), drop (left out of next week, S185: it lands there as Not this week on that date), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  added (she put it on that day with Schedule on the Tasks page, so it isn't one the app planned),
@@ -1083,7 +1083,7 @@ function waitingFor(data, week, date) {
   return stillOpen(data, week).filter(c => c.minutes && !activeLinks(data, c.task).length && !data.tasks.some(t => activeLinks(data, t).some(l => !l.roughly && l.taskId === c.task.id)) && dayFits(data, c.task, date))
     .map(c => ({ ...c, waited: hasWaited(data, c, week.weekStart) })).sort((a, b) => b.waited - a.waited || !!b.lastDone - !!a.lastDone || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task));
 }
-/* S238 (her yes 2026-12-30; first built as S226, when it filled by itself): a line ticked before its day leaves room there. The day says so
+/* S238 (her yes 2026-12-30; first built as S226, when it filled by itself): a line ticked before its day, or left out of it, leaves room there. The day says so
    ('40 min open · Fill it') while something due and waiting would fit, and only her tap brings it in: getting ahead may also be for an
    easier day. Late tasks first, then new ones (S225), the more frequent first. Nothing already planned moves.
    Left out: linked tasks and ones others strictly follow (they come with their own plan), and anything the day's kind, trips or Keep apart keep away.
@@ -1091,11 +1091,12 @@ function waitingFor(data, week, date) {
 function freedRoom(data, day, today) {
   const week = data.week; if (!week || day < daysBetween(week.weekStart, today) || day > 6) return null;
   const here = week.entries.filter(e => e.day === day && !e.skipped && entryTask(data, e)), took = e => taskHelper(data, entryTask(data, e)) ? 0 : entryMinutes(data, e);
-  const spots = here.filter(e => doneBefore(week, e) && took(e)).map(e => ({ id: e.id, left: took(e) - here.filter(x => x.fills === e.id).reduce((n, x) => n + took(x), 0) }));
+  // Also what she took off that day with Not this week (S241, her note 2026-12-30 11:08 AM). Without her own day times a re-plan has already given that time away.
+  const own = ownTimes(data), gone = week.entries.filter(e => e.day === day && e.skipped && (e.emptied || (own && e.crossed)) && entryTask(data, e));
+  const spots = [...here.filter(e => doneBefore(week, e) && (own || !e.refilled)), ...gone].filter(took).map(e => ({ id: e.id, left: took(e) - here.filter(x => x.fills === e.id).reduce((n, x) => n + took(x), 0) }));
   const date = addDays(week.weekStart, day); if (!spots.length || filledByAppointment(data, date, week.nudge)) return null;
-  // What she took off that day without a replacement stays empty (S232). Without her own day times only the time that came free counts.
-  const emptied = week.entries.filter(e => e.emptied && e.skipped && e.day === day && entryTask(data, e)).reduce((n, e) => n + entryMinutes(data, e), 0);
-  const room = dayRoom(data, date, week.nudge) - spareLoad(data, week, day) - emptied, minutes = ownTimes(data) ? room : Math.min(room, spots.reduce((n, s) => n + s.left, 0));
+  // Without her own day times only the time that came free counts.
+  const room = dayRoom(data, date, week.nudge) - spareLoad(data, week, day), minutes = own ? room : Math.min(room, spots.reduce((n, s) => n + s.left, 0));
   const rules = apartRules(data), lines = []; let left = minutes;
   for (const c of minutes > 0 ? waitingFor(data, week, date) : []) {
     const line = { taskId: c.task.id, partId: c.partId, day };
@@ -1112,10 +1113,10 @@ function freedRoom(data, day, today) {
 }
 // Inside commitChange: her tap on Fill it.
 function fillFreed(d, day, today) { const open = freedRoom(d, day, today); if (open) d.week.entries.push(...open.lines.map(newEntry)); }
-// Run by commitChange: a ticked line that is open again takes its room back.
+// Run by commitChange: a ticked or left out line that is open again takes its room back.
 function settleFreed(data) {
   const week = data.week; if (!week) return;
-  const open = new Set(week.entries.filter(e => !e.done).map(e => e.id));
+  const open = new Set(week.entries.filter(e => !e.done && !e.skipped).map(e => e.id));
   week.entries = week.entries.filter(e => !(e.fills && open.has(e.fills) && !e.done && !e.skipped && !e.picked && !e.moveTo));
 }
 
@@ -1303,7 +1304,7 @@ function makeWeekPlan(data, today, nudge = null, whole = false) {
 
 // Re-plan the days still ahead (today on): done entries and scheduled one-time tasks stay.
 function replanWeek(data, week, today, nudge = week.nudge) {
-  const todayIdx = daysBetween(week.weekStart, today); week.entries.forEach(e => { delete e.emptied; });
+  const todayIdx = daysBetween(week.weekStart, today); week.entries.forEach(e => { delete e.emptied; if (doneBefore(week, e)) e.refilled = true; });
   const base = Math.round(usualBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
   // 'Not this week' sticks through a re-plan, and so does a carried-over task still waiting (D20: it stays until done).
   // A day she picked with Reschedule stays too (a task that comes every few days is simply spread again).
@@ -1499,7 +1500,7 @@ function swapLines(d, ids, others, day, today) {
 function leaveOut(d, id, today, crossed = false) {
   const e = d.week.entries.find(x => x.id === id), mark = crossed ? { crossed: true, emptied: true } : {};
   if (isRepeating(entryTask(d, e)) || e.spare) touch(Object.assign(e, { skipped: true, ...mark })); else Object.assign(setAside(d.week, e, today), mark);
-  skipLinked(d, id, crossed ? { crossed: true } : {});
+  skipLinked(d, id, mark);
 }
 function isCrossed(data, e) {
   const task = e.skipped && (e.crossed || e.emptied) && entryTask(data, e); if (!task || task.paused) return false;
