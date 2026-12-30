@@ -1504,10 +1504,14 @@ function spreadToday(data, today, ids, chosen = {}) {
   if (plan.length) data.week.spreadOn = today;
   return plan.length;
 }
-/* S232, S236 (her asks 2026-12-30): Change task. What the app would put in the place of lines left out of `day`, best first:
-   [{ taskId, partId, minutes, lastDone }]. after: the data with those lines left out already. First what is due and waiting (waitingFor;
+/* S232, S236 (her asks 2026-12-30): Change task. What the app would put in the place of lines left out of `day`, the closest in length first (S247):
+   [{ taskId, partId, minutes, lastDone }]. after: the data with those lines left out already. As long: first what is due and waiting (waitingFor;
    one missed earlier this week counts, as in a re-plan), then one-time tasks without a date. Each fits the time that came free, or what the day has room for. */
 function replaceChoices(data, after, ids, day, today) {
+  // S247 (her ask 2026-12-30: 'always pull a task that takes a similar amount of time before moving on to other times'): her time groups, the replaced
+  // task's own first, then the nearest; in a group the closest in minutes. As close: the order above.
+  const size = data.week.entries.filter(e => ids.includes(e.id)).reduce((n, e) => n + entryMinutes(data, e), 0), at = m => TIME_GROUPS.findIndex(g => g[0] === timeGroup(m));
+  const nearest = (a, b) => size ? Math.abs(at(a.minutes) - at(size)) - Math.abs(at(b.minutes) - at(size)) || Math.abs(a.minutes - size) - Math.abs(b.minutes - size) : 0;
   const week = after.week, from = daysBetween(week.weekStart, today), date = addDays(week.weekStart, day);
   if (day < from || filledByAppointment(after, date, week.nudge)) return [];
   const load = spareLoad(after, week, day), freed = spareLoad(data, data.week, day) - load, rules = apartRules(after), gone = new Set(data.week.entries.filter(e => ids.includes(e.id)).map(e => e.taskId));
@@ -1515,7 +1519,7 @@ function replaceChoices(data, after, ids, day, today) {
   const someday = isTripDay(after, date) || rangeOn(after, date, 'company') ? [] : somedayTasks(after, week.weekStart).filter(t => !taskLastDone(t) && dayFits(after, t, date) && !week.entries.some(e => e.taskId === t.id));
   return [...waitingFor(after, open, date), ...someday.sort(somedayOrder).map(t => ({ task: t, ...somedayPiece(after, t, today), lastDone: null }))]
     .filter(c => !gone.has(c.task.id) && (c.minutes <= freed || load + c.minutes <= dayRoom(after, date, week.nudge)) && !week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: c.task.id, partId: c.partId })))
-    .map(c => ({ taskId: c.task.id, partId: c.partId, minutes: c.minutes, lastDone: c.lastDone }));
+    .sort(nearest).map(c => ({ taskId: c.task.id, partId: c.partId, minutes: c.minutes, lastDone: c.lastDone }));
 }
 /* Puts the picked task (or step) on that day (inside a commitChange draft). One already on another day of this week, or missed or set for
    later, moves there; else it gets a turn of its own, and its other days stay. She picked it, so it stays through a re-plan. */
