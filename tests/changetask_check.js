@@ -150,7 +150,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const p = await page(week2, {}, file), nline = name => p.locator('.plan-task', { hasText: name }).first(), snap = f => file === 'index.html' ? p.screenshot({ path: `${shots}/${f}.png` }) : null;
     await p.locator('.week-selector input[value="1"]').click(); const s0 = await pv(p);
     await nline('Sweep').locator('.plan-task-toggle').click(); await nline('Sweep').locator('[data-action=skip]').click(); await wait(p);
-    ok(await nx(p) === 'Sweep floors@1' && !/Sweep/.test(await pv(p)) && /Not next week 1/.test(await p.locator('[data-date^="out|"]').innerText()), `${file}: Not next week crosses it out on its day (${await nx(p)})`);
+    ok(await nx(p) === 'Sweep floors@1' && !/Sweep/.test(await pv(p)) && /Not next week \(1\)/.test(await p.locator('[data-date^="out|"]').innerText()), `${file}: Not next week crosses it out on its day (${await nx(p)})`);
     await nline('Sweep').locator('.plan-task-toggle').click(); await snap('next-crossed'); ok((await nline('Sweep').locator('.task-action').allInnerTexts()).join('|') === 'Edit task|Restore task', `${file}: Edit task, Restore task`);
     await nline('Sweep').locator('[data-action=restore-task]').click(); await wait(p); ok(await pv(p) === s0 && !await nx(p), `${file}: restored, all as before`); await undo(p); ok(await nx(p) === 'Sweep floors@1', `${file}: Undo`); await undo(p); ok(await pv(p) === s0, `${file}: Undo again`);
     const open = async () => { if (!await nline('Sweep').evaluate(e => e.classList.contains('open'))) await nline('Sweep').locator('.plan-task-toggle').click(); await nline('Sweep').locator('[data-action=change]').click(); await wait(p); };
