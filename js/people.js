@@ -70,7 +70,10 @@ function openPersonDialog(person, after = null) {
       if (!name) throw Error('Type a name.');
       if (peopleList(appData).some(p => p.id !== person?.id && p.name.toLowerCase() === name.toLowerCase())) throw Error(`${name} is already on the list.`);
       const ok = commitChange(person ? 'Rename person' : 'Add person', d => {
-        if (person) { const p = d.people.find(x => x.id === person.id); if (p) { Object.assign(p, { name }); if (birthday) p.birthday = birthday; else delete p.birthday; if (me) p.me = true; else delete p.me; touch(p); } }
+        if (person) { const p = d.people.find(x => x.id === person.id); if (p) { Object.assign(p, { name }); if (birthday) p.birthday = birthday; else delete p.birthday; if (me) p.me = true; else delete p.me; touch(p); }
+          // Their birthday in Plan ahead follows a corrected date.
+          if (birthday) for (const e of d.events || []) if (e.personId === person.id && e.date !== birthday) touch(Object.assign(e, { date: birthday, born: true }));
+        }
         else {
           // Packing items for everyone so far are for the new person too (v72).
           // (Items for an age group pick the new person up by their birthday.)
