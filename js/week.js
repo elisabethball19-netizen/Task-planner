@@ -784,6 +784,9 @@ function previewSkip(line) {
 /* The day list of Schedule and Reschedule: today and the next six days, then Pick a date for any later day (her ask
    2026-12-27; it used to stop at the end of the week). A date further off that is already set shows as its own row. */
 function longDateText(date) { const d = parseDate(date), y = date.slice(0, 4); return `${WEEKDAYS[weekdayOf(date)]}, ${MONTHS[d.getMonth()]} ${d.getDate()}${y !== todayString().slice(0, 4) && date > addDays(todayString(), 300) ? `, ${y}` : ''}`; }
+// A weekday in a list of days to pick: its name on a pill in its color, as in Meal Rotation's Schedule window (.schedule-day-pill; S263). The comma is only for screen readers.
+const weekdayPill = (wd, comma = '') => `<b class="weekday-pill day-${wd}">${WEEKDAYS[wd]}${comma && `<i class="sr-only">${comma}</i>`}</b>`;
+const dayRowHtml = (date, more = '') => `${weekdayPill(weekdayOf(date), ', ')}<span class="day-row-date">${longDateText(date).replace(/^\w+, /, '')}${date === todayString() ? ' (today)' : ''}${escapeHtml(more)}</span>`;
 // Unlike other choice lists it has a check (her ask 2026-12-28, S210), and Pick a date comes back here with the date as its own row.
 // always(date): what Always would change (alwaysRule in js/plan.js), only passed on when there is something to change for good. onPick(date, rule): rule is null for Just this once.
 // once: the line under Just this once, when there are no other days to speak of.
@@ -795,7 +798,7 @@ function pickDay(title, value, onPick, always = null, once = 'Its other days sta
     build: body => {
       const draw = () => {
         const rows = at && at !== 'later' && !dates.includes(at) ? [...dates, at] : dates, rule = forever && at && always(at), forGood = always && at !== 'later';
-        body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${later ? `<label class="choice-option"><input type="radio" name="choice" value="later"${at === 'later' ? ' checked' : ''}><span>${escapeHtml(later.label)}</span></label>` : ''}${rows.map(d => `<label class="choice-option"><input type="radio" name="choice" value="${d}"${d === at ? ' checked' : ''}><span>${d === today ? `Today (${longDateText(d)})` : longDateText(d)}</span></label>`).join('')}
+        body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${later ? `<label class="choice-option"><input type="radio" name="choice" value="later"${at === 'later' ? ' checked' : ''}><span>${escapeHtml(later.label)}</span></label>` : ''}${rows.map(d => `<label class="choice-option"><input type="radio" name="choice" value="${d}"${d === at ? ' checked' : ''}>${dayRowHtml(d)}</label>`).join('')}
           <button type="button" class="choice-option choice-more" data-pick-date>${icon('week')}<span>Pick a date</span></button></div>
           ${forGood ? `<div class="radio-picks two-up day-repeat" role="group" aria-label="How often">${[['', 'Just this once'], ['1', 'Always']].map(([k, t]) => `<button type="button" class="radio-pick" data-always="${k}" aria-pressed="${forever === !!k}">${t}</button>`).join('')}</div>
           <p class="field-hint always-text" role="status">${escapeHtml(rule ? rule.error || `From now on: ${rule.text}.` : forever ? '' : once)}</p>` : ''}`;
@@ -869,7 +872,7 @@ function spreadOut() {
         body.querySelectorAll('.pick-check').forEach(i => {
           const row = i.closest('label'), day = row.querySelector('.spread-day'), date = days.get(i.value);
           i.checked = picked.has(i.value); row.classList.toggle('selected', i.checked); day.hidden = !i.checked;
-          day.textContent = date ? dayText(date) : 'Day?'; day.setAttribute('aria-label', `${nameOf(i.value)}: ${date ? `${longDateText(date)}, change day` : 'choose a day'}`);
+          day.className = `spread-day${date ? ` day-${weekdayOf(date)}` : ''}`; day.textContent = date ? dayText(date) : 'Day?'; day.setAttribute('aria-label', `${nameOf(i.value)}: ${date ? `${longDateText(date)}, change day` : 'choose a day'}`);
         });
         dialog?.showError('');
       };
@@ -981,7 +984,7 @@ function scheduleTask(taskId) {
     pickDay('Schedule for', now, date => date === now || save(d => setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today)));
     return;
   }
-  const turns = comingTurns(appData, task, today), dayName = date => date === today ? `Today (${longDateText(date)})` : longDateText(date);
+  const turns = comingTurns(appData, task, today);
   if (!turns.length) { pickDay('Schedule for', null, date => save(d => scheduleTurn(d, taskId, date, today))); return; }
   const turnLater = turn => {
     const ids = turn.ids.filter(id => !findEntry(appData, id)?.moveTo); if (ids.length === turn.parts.length) return laterRow(appData, ids, today);
@@ -997,7 +1000,7 @@ function scheduleTask(taskId) {
   };
   if (turns.length === 1) { move(turns[0]); return; }
   const stepsOf = t => task.parts.length ? `: ${task.parts.filter(p => t.parts.includes(p.id)).map(p => p.name).join(', ')}` : '';
-  const dialog = openChoiceDialog({ title: 'Which day should move?', value: null, choices: turns.map(t => ({ value: t.date, label: dayName(t.date) + stepsOf(t) })),
+  const dialog = openChoiceDialog({ title: 'Which day should move?', value: null, choices: turns.map(t => ({ value: t.date, label: longDateText(t.date) + stepsOf(t), html: dayRowHtml(t.date, stepsOf(t)) })),
     onPick: date => { swapDialog(dialog, () => move(turns.find(t => t.date === date))); } });
 }
 

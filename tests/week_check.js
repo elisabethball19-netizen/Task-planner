@@ -178,11 +178,11 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Move, with Back and X
     const second = await p.evaluate(() => { const e = appData.week.entries.find(x => !x.done && x.day < 6); return { id: e.id, name: entryName(appData, e), day: e.day }; });
     await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=move]').click();
-    ok((await top().locator('.choice-option span').allTextContents()).filter((t, i) => i || t !== 'Later this week').join('|') === 'Today (Wednesday, Dec 16)|Thursday, Dec 17|Friday, Dec 18|Saturday, Dec 19|Sunday, Dec 20|Monday, Dec 21|Tuesday, Dec 22|Pick a date', `${T}: Move offers the next seven days and Pick a date`);
-    await top().locator('.choice-option:has(span:text-is("Sunday, Dec 20"))').isVisible(); await p.goBack(); await p.waitForTimeout(50);
+    ok((await top().locator('.choice-option').allTextContents().then(x => x.map(t => t.trim()))).filter((t, i) => i || t !== 'Later this week').join('|') === 'Wednesday, Dec 16 (today)|Thursday, Dec 17|Friday, Dec 18|Saturday, Dec 19|Sunday, Dec 20|Monday, Dec 21|Tuesday, Dec 22|Pick a date', `${T}: Move offers the next seven days and Pick a date`);
+    await top().locator('.choice-option:has(.day-row-date:text-is("Dec 20"))').isVisible(); await p.goBack(); await p.waitForTimeout(50);
     ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, second.id) === second.day, `${T}: Back closes Move without moving`);
     await lineOf(second.name).locator('[data-action=move]').click();
-    await top().locator('.choice-option:has(span:text-is("Sunday, Dec 20"))').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120);
+    await top().locator('.choice-option:has(.day-row-date:text-is("Dec 20"))').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120);
     ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, second.id) === 6 && await p.locator(`.day-card[data-day="6"] .plan-task-title:text-is("${second.name}")`).count() === 1, `${T}: Move puts it on Sunday's card`);
     await p.click('#undo'); ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, second.id) === second.day, `${T}: Undo moves it back`);
 
@@ -250,10 +250,10 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-bucket=once] [data-action=toggle-group]'); await p.click('[data-bucket=once] .task-toggle');
     ok(await p.isVisible('[data-bucket=once] [data-action=schedule]') && !(await p.isVisible('.bucket-card:not([data-bucket=once]) [data-action=schedule]')), `${T}: Schedule shows for one-time tasks only`);
     await p.click('[data-bucket=once] [data-action=schedule]');
-    await top().locator('.choice-option:has(span:text-is("Saturday, Dec 19"))').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120);
+    await top().locator('.choice-option:has(.day-row-date:text-is("Dec 19"))').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120);
     ok(await p.evaluate(() => appData.week.entries.filter(e => e.oneTime && e.day === 5).length) === 1 && await p.locator('.undo-toast').count() === 0, `${T}: Schedule puts the trip packing on Saturday`);
     await p.click('[data-bucket=once] [data-action=schedule]');
-    await top().locator('.choice-option:has(span:text-is("Friday, Dec 18"))').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120);
+    await top().locator('.choice-option:has(.day-row-date:text-is("Dec 18"))').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120);
     ok(await p.evaluate(() => appData.week.entries.filter(e => e.oneTime).map(e => e.day).join()) === '4', `${T}: scheduling again moves it instead of adding a second`);
     await p.click('#bottomNav [data-view=week]');
     ok(await p.locator('.day-card[data-day="4"] .plan-task-title:text-is("Pack for a trip")').count() === 1, `${T}: it shows on Friday's card`);

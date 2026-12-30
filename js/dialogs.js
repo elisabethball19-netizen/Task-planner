@@ -165,7 +165,7 @@ function openChoiceDialog({ title, choices, value, onPick, search = false, allow
     build: body => {
       // search: the app's search bar (searchLine in js/library.js) above the list; it hides choices that don't match (her ask 2026-12-20).
       body.innerHTML = `${search ? searchLine('choice-search', '', addNew ? 'Search or type a new task' : undefined) : ''}${addNew ? `<button type="button" class="choice-new" hidden>${icon('plus')}<span><span></span><small>${escapeHtml(addNew.note)}</small></span></button>` : ''}<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(c =>
-        `<label class="choice-option"><input type="radio" name="choice" value="${escapeHtml(String(c.value))}"${String(c.value) === String(value) ? ' checked' : ''}><span>${escapeHtml(c.label)}</span></label>`).join('')}</div>${search ? '<p class="empty-note choice-none" hidden>No tasks match.</p>' : ''}`;
+        `<label class="choice-option"><input type="radio" name="choice" value="${escapeHtml(String(c.value))}"${String(c.value) === String(value) ? ' checked' : ''}>${c.html || `<span>${escapeHtml(c.label)}</span>`}</label>`).join('')}</div>${search ? '<p class="empty-note choice-none" hidden>No tasks match.</p>' : ''}`;
       if (search) body.querySelector('[data-action-input=choice-search]').addEventListener('input', event => {
         const q = event.target.value.trim().toLowerCase(); let shown = 0;
         body.querySelectorAll('.choice-list .choice-option').forEach(o => { const hit = !q || o.textContent.toLowerCase().includes(q); o.hidden = !hit; shown += hit; });
