@@ -63,7 +63,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       // Repeating: the parts come every time, each on its own day, now in this week.
       appData = start([T('a', { unit: 'month', lastDone: '2026-11-10' }), T('b', { minutes: 60, lastDone: '2026-12-07' })]); out.rep = lines(appData); splitUp('a'); out.rep += '|' + lines(appData) + '|' + a().parts.map(x => x.lastDone).join() + '|' + ('bySteps' in a()) + '|' + pastTime(appData).length;
       appData = start([T('a', { unit: 'month', lastDone: '2026-11-10' })], own([60, 0, 0, 0, 0, 0, 0])); splitUp('a'); out.unfit = lines(appData) + '|' + leftOver(appData).length;
-      // S238 a pinned one gets up to two parts a week, in order, on different days; other pinned tasks first, the rest after.
+      // S239 a pinned one gets up to two parts a week, in order, on different days; other pinned tasks first, the rest after.
       const PN = (ms, f) => S('a', { bySteps: true, pinTop: true, minutes: ms.reduce((x, y) => x + y, 0), parts: P(...ms), ...f }), names = (d, w) => lines(d, w).replace(/@\d/g, ''), D3 = [60, 60, 60];
       out.two = lines(start([PN(D3)])); out.others = names(start([PN(D3), S('u', { minutes: 20 })])) + '|' + names(start([PN(D3), S('q', { minutes: 20, pinTop: true }), S('u', { minutes: 20 })])) + '|' + names(start([PN(D3, { pinTop: undefined }), S('u', { minutes: 20 })]));
       out.room = names(start([PN(D3)], own([60, 0, 0, 0, 0, 0, 0]))) + '|' + names(start([PN(D3)], {}));

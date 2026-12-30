@@ -997,7 +997,7 @@ function skipPreview(data, taskId, partId, shown, today) {
   ensureWeek(data, today);
   const task = data.tasks.find(t => t.id === taskId), week = data.week, preview = previewNextWeek(data, today), start = preview.weekStart;
   if (!isRepeating(task)) {
-    // One step of it: only that one is left out, like a step of a repeating task (S238).
+    // One step of it: only that one is left out, like a step of a repeating task (S239).
     const step = [].concat(partId || null)[0], line = step && preview.entries.find(e => e.taskId === taskId && e.partId === step && e.spare);
     if (line) { week.entries.push(newEntry({ taskId, partId: step, day: line.day, forDate: shown, oneTime: true, spare: true, skipped: true, moveTo: shown, movedOn: today, drop: true })); return; }
     if (preview.entries.some(e => e.taskId === taskId && e.spare)) touch(task).offered = start; else reschedulePreview(data, taskId, partId, shown, addDays(start, 7), today); return; }
@@ -1197,7 +1197,7 @@ function somedayPiece(data, task, today) {
   return p ? { partId: p.id, minutes: partMinutes(task, p) } : { partId: null, minutes: taskMinutes(task) };
 }
 /* What placeSpare puts on a week next, given the lines a task has there already (null = nothing more): all of it, or its next step. One step a
-   week; a pinned one gets two (S238, her yes 2026-12-30). A step ticked ahead keeps its place, so the others stay where they are. */
+   week; a pinned one gets two (S239, her yes 2026-12-30). A step ticked ahead keeps its place, so the others stay where they are. */
 function sparePiece(data, task, weekStart, lines) {
   const logs = data.doneLog.filter(l => l.spare && l.taskId === task.id && l.forDate >= weekStart && l.forDate <= addDays(weekStart, 6)), ahead = id => logs.some(l => (l.partId || null) === id);
   if (!goesBySteps(data, task, weekStart) && !logs.some(l => l.partId)) return lines.length ? null : { partId: null, minutes: taskMinutes(task), ahead: ahead(null) };
@@ -1623,7 +1623,7 @@ function setOneTimeDate(d, task, date, today) {
 // Puts one step of a one-time task on a date (S235). The date is only on its line: once that is done, the app finds a place for the next step.
 function setStepDate(d, task, partId, date, today) {
   ensureWeek(d, today); task.dueDate = null;
-  d.week.entries = d.week.entries.filter(e => e.taskId !== task.id || e.done || (e.partId && e.partId !== partId));   // its other steps keep their days (S238)
+  d.week.entries = d.week.entries.filter(e => e.taskId !== task.id || e.done || (e.partId && e.partId !== partId));   // its other steps keep their days (S239)
   const day = daysBetween(d.week.weekStart, date), e = newEntry({ taskId: task.id, partId, day: day > 6 ? 0 : day, oneTime: true });
   if (day > 6) Object.assign(e, { skipped: true, moveTo: date, movedOn: movedSince(d, e, today) });
   d.week.entries.push(e);
