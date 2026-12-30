@@ -1191,8 +1191,9 @@ body.trip-selecting .quick-add-fab{display:none}
 .links-head .box-count{margin-left:3px;font-size:calc(13px * var(--text-factor,1));font-weight:400;color:var(--text-secondary)}
 .links-box .iconbtn{flex:0 0 36px;width:36px;height:36px;min-height:36px;margin-right:-4px;color:#444}
 .links-add svg{width:20px;height:20px}
-.plan-task .links-head{min-height:40px}
-.plan-task .links-box .iconbtn,.box-arrow{margin-right:-7px}   /* under the card's own arrow */
+.plan-task .links-head,.task-row .links-head{min-height:40px}
+.plan-task .links-box .iconbtn,.task-row .links-box .iconbtn,.box-arrow{margin-right:-7px}
+.task-row .box-arrow svg{width:21px;height:21px}   /* under the card's own arrow */
 .link-row-head{display:flex;align-items:flex-start}
 .link-row-toggle{flex:1;min-width:0;display:flex;align-items:flex-start;gap:6px;min-height:40px;padding:5px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .link-row-arrow{flex:0 0 20px;height:22px;display:flex;align-items:center;margin-left:-3px}
@@ -1237,8 +1238,12 @@ body.trip-selecting .quick-add-fab{display:none}
 .change-task-ways{display:flex;gap:8px;margin:4px 0 8px}
 .change-task-ways>.smallbtn{flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding-left:6px;padding-right:6px}
 .change-task-ways svg{flex:0 0 20px;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.change-task-goes{display:block;margin-top:14px;overflow-wrap:anywhere}
-.change-task-goes+.radio-picks{margin-bottom:6px}
+/* between the list and the check: what is picked and its minutes; for Change task also what the old one does (S266, S267) */
+.pick-foot{flex-shrink:0;padding-top:8px;border-top:1px solid #e3e5e8;overflow-wrap:anywhere}.pick-foot[hidden]{display:none}
+.pick-foot+.form-dialog-error+.form-dialog-actions{border-top:0;padding-top:0}
+.pick-foot p{margin:0}.pick-total{font-size:calc(15px * var(--text-factor,1))}.pick-total strong{font-weight:500;color:var(--sage-active)}
+.pick-total+.field-label,.pick-total+.field-hint{display:block;margin-top:6px!important}
+.pick-foot .radio-pick{padding:6px 0;min-height:36px}
 .change-task-list{margin-top:8px}
 .change-task-list>.group-card{margin-bottom:8px}
 .change-task-rows{padding:0 10px 4px}
@@ -1246,6 +1251,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .change-task-name{flex:1;min-width:0}
 .change-task-rows .task-day-pill{flex:none;margin-top:2px}
 .swap-day{margin:0 0 8px;padding:8px 10px 4px;border-radius:10px;color:#2b3340}
+.swap-day>.choice-option.selected{background:none;box-shadow:none}   /* the day keeps its color; the filled circle shows the pick */
 .swap-day>strong{font-weight:500;color:#3c4850}
 .suggest-task{padding:10px 0 14px;overflow-wrap:anywhere}
 .suggest-task strong{display:block;font-size:calc(18px * var(--text-factor,1))}
@@ -1258,3 +1264,4 @@ body.trip-selecting .quick-add-fab{display:none}
 .birthday-found{align-self:flex-start;text-align:left}
 .birthday-date{display:block;margin:0}
 .coming-fold .pack-fold-items{padding:0 0 0 28px;border-bottom:0}
+[data-full-means]{margin:2px 0 8px}   /* Full weeks: what the open tab means (S269) */

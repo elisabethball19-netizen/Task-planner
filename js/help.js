@@ -8,7 +8,7 @@ const HELP_TASK_ROWS = {
   timer: ['timer', 'Start timer', 'Time how long the task takes you.'],
   move: ['move', 'Reschedule', 'Move it to another day. Later this week lets the app find the day and make room. For a repeating task, choose Just this once or Always for a day you pick.'],
   skip: ['skip', 'Not this week', 'Leave it off this week. It goes under Not this week on its day. Tap it there to restore it, until the day is over. A one-time task comes back next week.'],
-  change: ['shuffle', 'Change task', 'Put another task in its place: one you choose, or one the app suggests, starting with tasks about as long. Choose if this one waits for its next turn or goes later this week. Swap day trades it with a task on another day.'],
+  change: ['shuffle', 'Change task', 'Put other tasks in its place: one or more you pick, or one the app suggests, starting with tasks about as long. Then choose if this one waits for its next turn or goes later this week. Swap day trades it with one or more tasks from another day.'],
   edit: ['edit', 'Edit task', 'Permanently change the task.']
 };
 const HELP_PAGES = [
@@ -78,7 +78,7 @@ const HELP_PAGES = [
       ['link', 'All links', 'See and change every link between tasks.'],
       ['tag', 'Planned together', 'Turn on a tag, like Upstairs, to plan its tasks on the same day. Tap its arrow to see and choose its tasks.']]],
     ['Too long for your days', 'This shows on a task that takes longer than any of your days has time for. Open it and tap Split it up {split} to make parts that fit. When a week has time left, a one-time task gets its parts one after another, one a day, until it’s finished. A repeating task gets all its parts every time it’s due. To change the parts, tap Edit task.'],
-    ['Steps', 'If a task has steps, they show on its card. Tap {plus} beside Steps to add some. Tick the ones you did today, even if they weren’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
+    ['Steps', 'If a task has steps, tap Steps on its card to see them. Tap {plus} there to add some. Tick the ones you did today, even if they weren’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
     ['All tasks', 'One list of all your tasks, with these buttons at the top:', [
