@@ -746,7 +746,7 @@ function saveMove(taskId, from, was, parts, date, rule, move) {
   if (date === from && !(rule && Object.keys(rule.set).some(k => JSON.stringify(rule.set[k]) !== JSON.stringify(task[k])))) return true;   // nothing changed
   return commitChange(rule ? 'Change its day' : 'Move task', d => { if (date !== from) move(d); if (rule) rescheduleAlways(d, taskId, rule, was, parts, date, today); });
 }
-// Later this week for these lines, with the day it would be and what makes room there, or null (not said in the row: 'I don't want to think about it', S252), when no day left can take them (laterSpot in js/plan.js).
+// Later this week for these lines, with the day it would be and what makes room there, or null (not said in the row: 'I don't want to think about it', S253), when no day left can take them (laterSpot in js/plan.js).
 function laterRow(data, ids, today) {
   const spot = laterSpot(data, ids, today); return spot && { ...spot, label: data.week.weekStart > today ? 'Later next week' : 'Later this week' };
 }
