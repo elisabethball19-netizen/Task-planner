@@ -76,21 +76,34 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(!(await p.locator('[data-day-tip]').isVisible()), `${T}: its X hides it for good`);
 
     // ---- Backup reminder
-    const due = await p.evaluate(() => [[{}, '2026-12-23'], [{ first: '2026-12-16' }, '2026-12-22'], [{ first: '2026-12-16' }, '2026-12-23'], [{ first: '2026-01-01', saved: '2026-12-16' }, '2027-01-14'], [{ first: '2026-01-01', saved: '2026-12-16' }, '2027-01-15'], [{ first: '2026-01-01', saved: '2026-12-01', asked: '2026-12-20' }, '2027-01-10'], [{ first: 'x', saved: 5 }, '2027-01-10']].map(([n, t]) => backupDue(n, t)).join());
-    ok(due === 'false,false,true,false,true,false,false', `${T}: asks after 7 days, then 30 days after the last backup or reminder (${due})`);
+    const due = await p.evaluate(() => [[{}, '2026-12-23'], [{ first: '2026-12-16' }, '2026-12-17'], [{ first: '2026-12-16' }, '2026-12-18'], [{ first: '2026-01-01', saved: '2026-12-16' }, '2027-01-14'], [{ first: '2026-01-01', saved: '2026-12-16' }, '2027-01-15'], [{ first: '2026-01-01', saved: '2026-12-01', asked: '2026-12-20' }, '2027-01-10'], [{ first: 'x', saved: 5 }, '2027-01-10']].map(([n, t]) => backupDue(n, t)).join());
+    ok(due === 'false,false,true,false,true,false,false', `${T}: asks after 2 days (S227), then 30 days after the last backup or reminder (${due})`);
     const at = async d => { await p.clock.setFixedTime(new Date(`${d}T10:00:00`)); await p.reload(); await p.waitForTimeout(150); };
     await at('2026-12-16'); ok(!(await p.locator('.form-dialog').count()), `${T}: nothing on the first day`);
-    await at('2026-12-23'); ok((await top().getAttribute('aria-label')) === 'Save a backup?', `${T}: after a week it asks`);
+    await at('2026-12-17'); ok(!(await p.locator('.form-dialog').count()), `${T}: nor on the second`);
+    await at('2026-12-18'); ok((await top().getAttribute('aria-label')) === 'Save a backup?', `${T}: after two days it asks`);
     await p.screenshot({ path: `${shots}/${T}-backup-reminder-360.png` });
     await p.goBack(); await p.waitForTimeout(80); ok(!(await p.locator('.form-dialog').count()) && await p.locator('.days-card').count() > 0, `${T}: Back closes it, still on Today`);
-    await at('2026-12-24'); ok(!(await p.locator('.form-dialog').count()), `${T}: not again the next day`);
-    await at('2027-01-22');
+    await at('2026-12-19'); ok(!(await p.locator('.form-dialog').count()), `${T}: not again the next day`);
+    await at('2027-01-22'); ok((await top().innerText()).includes('Clearing the browser’s data'), `${T}: the reminder says what erases the data`);
     const [dl] = await Promise.all([p.waitForEvent('download'), top().locator('[data-backup-now]').click()]);
     ok(dl.suggestedFilename().startsWith('task-planner-backup 2027-01-22') && (await p.evaluate(() => backupNote().saved)) === '2027-01-22', `${T}: Save backup saves the file and remembers the day`);
     await p.waitForTimeout(100); await p.click('#settings'); await p.locator('[data-settings-group=backups] summary').click();
     ok((await p.textContent('#backupLine')).includes('Jan 22'), `${T}: Settings > Backups shows the last backup (${await p.textContent('#backupLine')})`);
     await at('2027-02-20'); ok(!(await p.locator('.form-dialog').count()), `${T}: quiet for 30 days after a backup`);
     ok(!(await p.evaluate(() => JSON.stringify(makeBackup()).includes('backupReminder'))), `${T}: the reminder's dates stay out of the backup`);
+    // S227, S228: before the start, Samsung's browser suggests Chrome, other browsers say to install first, the installed app says neither
+    { const link = `${base}/${T === 'index' ? '' : 'test.html'}`, samsung = 'Mozilla/5.0 (Linux; Android 15; SM-S921U) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36';
+    for (const [ua, installed, want] of [[undefined, false, 'Installing the app?'], [undefined, true, ''], [samsung, false, 'Your tasks are kept inside this browser'], [samsung, true, 'Your tasks are kept inside this browser']]) {
+      const c2 = await browser.newContext({ viewport: { width: 360, height: 760 }, userAgent: ua }), q = await c2.newPage();
+      await q.addInitScript(on => { if (on) { const real = window.matchMedia.bind(window); window.matchMedia = x => x === '(display-mode: standalone)' ? { matches: true, addEventListener() {} } : real(x); } navigator.clipboard.writeText = async t => { window.copied = t; }; }, installed);
+      await q.goto(`${base}/${page}`); await q.waitForSelector('.welcome-card');
+      const text = await q.locator('.install-note').count() ? await q.locator('.install-note').innerText() : '';
+      ok(want ? text.startsWith(want) : text === '', `${T}: before the start, ${ua ? 'Samsung' : 'another browser'}${installed ? ', installed' : ''}: ${want || 'no note'}`);
+      if (!installed) await q.screenshot({ path: `${shots}/${T}-${ua ? 'samsung' : 'install'}-360.png` });
+      if (ua) { await q.click('.install-note button'); await q.waitForTimeout(100); ok(await q.locator('.install-note button').innerText() === 'Link copied' && await q.evaluate(() => window.copied) === link, `${T}: Copy link copies this app's link`); }
+      await q.click('[data-action=starter]'); await q.waitForTimeout(100); ok(!(await q.locator('.install-note').count()), `${T}: gone once started`);
+      await c2.close(); } }
     // Quick add has the same line (S73)
     { const q = p.locator('.form-dialog').last(), f = x => q.locator(x), last = () => p.evaluate(() => { const t = appData.tasks[appData.tasks.length - 1]; return { name: t.name, notes: t.notes, who: t.who, kind: t.kind, repeats: t.repeats }; }), saveQ = async () => { await f('[data-dialog-act=save]').click(); await p.waitForTimeout(150); };
     await p.evaluate(() => { commitChange('x', d => { d.people.push(touch({ id: 'kid', name: 'Bartholomew-Alexander' })); d.events.push(touch({ id: 'tq', kind: 'trip', name: 'Lake', date: addDays(todayString(), 5), endDate: addDays(todayString(), 6), repeat: 'none' })); }); openQuickAdd(); });

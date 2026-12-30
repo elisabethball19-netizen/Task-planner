@@ -22,10 +22,10 @@ function saveBackup() {
   noteBackup({ saved: localDateString(), asked: null });
 }
 
-/* Backup reminder (her go 2026-12-23; Meal Rotation asks once, a week after first use). The first one comes 7 days after
-   she starts, then one 30 days after the last backup or the last reminder, so it never nags. Kept outside the data
+/* Backup reminder (her go 2026-12-23; Meal Rotation asks once, a week after first use). The first one comes 2 days after
+   the start (7 before S227), then one 30 days after the last backup or the last reminder, so it never nags. Kept outside the data
    (which day a backup was saved belongs to this phone, not to a backup). { first, saved, asked }: dates or null. */
-const BACKUP_NOTE_KEY = 'ui:backupReminder', BACKUP_FIRST_DAYS = 7, BACKUP_EVERY_DAYS = 30;
+const BACKUP_NOTE_KEY = 'ui:backupReminder', BACKUP_FIRST_DAYS = 2, BACKUP_EVERY_DAYS = 30;
 function backupNote() { const v = appStorage.read(BACKUP_NOTE_KEY, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
 function noteBackup(patch) { const ok = appStorage.write(BACKUP_NOTE_KEY, { ...backupNote(), ...patch }); if (typeof renderBackupLine === 'function') renderBackupLine(); return ok; }
 // Whether to ask today (plain function): last = the later of the last backup and the last reminder.
@@ -45,7 +45,7 @@ function maybeRemindBackup() {
   const dialog = openFormDialog({
     title: 'Save a backup?', noSave: true, cancelLabel: 'Not now',
     build: body => {
-      body.innerHTML = `<p class="backup-copy">Your tasks are saved only on this phone. A backup file keeps them safe if you lose or change it.</p><button type="button" class="welcome-primary" data-backup-now>Save backup</button>`;
+      body.innerHTML = `<p class="backup-copy">Your tasks are saved only in this phone’s browser. Clearing the browser’s data, or turning the browser off, can erase them all. A backup file keeps a copy.</p><button type="button" class="welcome-primary" data-backup-now>Save backup</button>`;
       body.querySelector('[data-backup-now]').onclick = () => { dialog.close(); saveBackup(); };
     }
   });

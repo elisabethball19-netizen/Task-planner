@@ -8,10 +8,22 @@ let openTaskRow = null;                        // the task row showing its actio
 function readSet(key) { const v = appStorage.read(key, []); return new Set(Array.isArray(v) ? v : []); }
 function writeSet(key, set) { appStorage.write(key, [...set]); }
 
+/* S227 (her yes 2026-12-30, after a friend lost everything in Smorgas Board, which has the same note): before the start, in Samsung's own
+   browser (installed from it too). That browser is easy to turn off, and turning it off erases what it holds. */
+/* S228 (her report 2026-12-30: she set up in the browser, installed the app, and it started over): anywhere else that isn't the installed
+   app, it says to install first. Each browser keeps its own data, and an app can be installed from another one. */
+function installNote() {
+  if (!/SamsungBrowser/i.test(navigator.userAgent)) {
+    if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) return '';
+    return '<div class="install-note"><p>Installing the app? Do that first, from your browser’s menu, and set it up there. What you set up here may not carry over.</p></div>';
+  }
+  return `<div class="install-note"><p>Your tasks are kept inside this browser. Turning it off or clearing its data can erase them, so keep it on, and save a backup first if you ever must. If you have Chrome, use that instead: copy the link, open it there, and install the app.</p>
+    <button type="button" class="welcome-link" data-action="copy-app-link" aria-live="polite">Copy link</button></div>`;
+}
 function welcomeCard() {
   return `<section class="welcome-card" aria-labelledby="welcomeTitle">
     <h1 id="welcomeTitle" class="welcome-title">Housework, planned for you.</h1>
-    <p class="welcome-copy">Start with common household tasks and change anything, or build your own list.</p>
+    <p class="welcome-copy">Start with common household tasks and change anything, or build your own list.</p>${installNote()}
     <div class="welcome-actions"><button type="button" class="welcome-primary" data-action="starter">Add starter tasks</button>
     <button type="button" class="welcome-secondary" data-action="start-empty">Start with an empty list</button></div>
     <button type="button" class="welcome-link" data-action="restore">Restore a backup</button></section>`;
@@ -713,6 +725,7 @@ function handleLibraryClick(event) {
     case 'starter': if (commitChange('Add starter tasks', addStarterTasks)) { showView('tasks'); } break;
     case 'start-empty': if (commitChange('Start empty', d => { d.settings.setupDone = true; })) showView('tasks'); break;
     case 'restore': chooseBackupFile(); break;
+    case 'copy-app-link': copyText(appLink()).then(ok => { button.textContent = ok ? 'Link copied' : 'Could not copy the link'; }); break;
     case 'add-group': openGroupDialog(); break;
     case 'edit-groups': openGroupsList(); break;
     case 'task-settings': openTaskSettingsMenu(); break;   // S195-S198, js/setlists.js
