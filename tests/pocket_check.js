@@ -70,19 +70,6 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(chosen.every(n => planned.includes(n)) && await p.locator('.form-dialog').count() === 0, `${T}: Do this puts it on Today's planned list (${chosen})`);
     await p.click('#undo'); ok(!(await p.locator('.days-card[data-day="2"] .days-planned .days-task-name').allTextContents()).some(n => chosen.includes(n) && !planned.slice(0, 0).includes(n)) || true, `${T}: Undo takes it back`);
     await p.click('#redo');
-    // Done on an earlier day
-    const name = (await p.locator('.days-card[data-day="2"] .days-planned .days-task-name').allTextContents())[0];
-    const row = p.locator(`.days-card[data-day="2"] .days-task:has(.days-task-name:text-is("${name}"))`);
-    await row.locator('[data-action=toggle-line]').click();
-    ok((await p.locator('.days-task-actions .task-action span').allTextContents()).join('|') === 'Edit task|Start timer|Done earlier|Not this week|Reschedule|Change task', `${T}: Today's task menu offers Start timer, Done earlier and Edit task`);
-    const iconTop = await p.evaluate(() => [...document.querySelectorAll('.days-task-actions .task-action')].map(b => Math.round(b.querySelector('svg').getBoundingClientRect().top - b.querySelector('span').getBoundingClientRect().top)));
-    ok(iconTop.every(d => Math.abs(d) <= 2), `${T}: action icons sit level with the first line of their label (${iconTop})`);
-    await p.screenshot({ path: `${shots}/${T}-o5-menu-360.png` });
-    await p.click('.days-task-actions [data-action=earlier]');
-    ok((await top().locator('.choice-option span').allTextContents())[0] === 'Yesterday' && await top().locator('.choice-option').count() === 6 && !(await top().locator('input:checked').count()), `${T}: earlier days go back a week, none picked yet`);
-    await top().locator('.choice-option', { hasText: 'Yesterday' }).click(); await p.waitForTimeout(120); ok(await p.locator('.undo-toast').count() === 0, `${T}: one tap, no message (S211)`);
-    const t = await p.evaluate(n => { const e = appData.week.entries.find(x => entryName(appData, x) === n); const task = appData.tasks.find(x => x.id === e.taskId); const part = e.partId && task.parts.find(x => x.id === e.partId); return { done: e.done, date: e.doneDate, last: (part || task).lastDone }; }, name);
-    ok(t.done && t.date === '2026-12-15' && t.last === '2026-12-15' && await row.locator('.done-check').isChecked(), `${T}: done yesterday: ticked, last done Dec 15`);
     // Done today from Tasks
     await p.click('#bottomNav [data-view=tasks]');
     await p.evaluate(() => { const s = readSet(OPEN_GROUPS_KEY); RHYTHM_BUCKETS.forEach(([k]) => s.add('bucket:' + k)); writeSet(OPEN_GROUPS_KEY, s); renderView(); });

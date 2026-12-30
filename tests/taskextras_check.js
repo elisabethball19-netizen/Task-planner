@@ -58,12 +58,12 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-view=today]');
     ok(await p.locator('.task-note').count() === 0, `${T}: Today shows no note on a closed task`);
     await p.locator('.days-planned [data-action=toggle-line][aria-label*=Vacuum]').first().click();
-    ok((await p.locator('.task-note').textContent()).startsWith('<b>Bag type C</b>') && await p.locator('.days-task-actions .task-action').count() === 6, `${T}: opening it on Today shows the note above its actions`);
+    ok((await p.locator('.task-note').textContent()).startsWith('<b>Bag type C</b>') && await p.locator('.days-card .task-action').count() === 0, `${T}: opening it on Today shows just the note (S258)`);
     await p.screenshot({ path: `${shots}/${T}-note-today-360.png` });
     await p.locator('.days-daily [data-action=toggle-line]').click();
-    ok(await p.locator('.task-note').count() === 1 && await p.locator('.days-task-actions .task-action').allTextContents().then(x => x.join()) === 'Edit task', `${T}: a daily task with a note opens to the note and Edit task`);
-    await p.locator('.days-task-actions [data-action=edit-entry]').click(); await p.waitForTimeout(60);
-    ok((await box('[data-field=name]').inputValue()) === 'Dishes and kitchen reset', `${T}: Edit task opens that daily task`);
+    ok(await p.locator('.task-note').count() === 1 && await p.locator('.days-card .task-action').count() === 0, `${T}: a daily task with a note opens to the note`);
+    await p.evaluate(() => holdLine(document.querySelector('.days-daily .days-task:has(.days-task-more)'))()); await p.waitForTimeout(60);
+    ok((await box('[data-field=name]').inputValue()) === 'Dishes and kitchen reset', `${T}: holding that daily task edits it`);
     await p.goBack(); await p.waitForTimeout(80);
     ok(await p.locator('.days-daily [data-action=toggle-line]').count() === 1, `${T}: daily tasks without a note keep no menu`);
     await p.click('[data-view=week]'); await p.locator('.plan-task [data-action=toggle-line]', { hasText: 'Vacuum' }).first().click();

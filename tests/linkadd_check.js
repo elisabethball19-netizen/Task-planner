@@ -18,7 +18,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const browser = await chromium.launch();
   for (const page of ['index.html', 'test.html']) {
     const N = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
-    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/${page}`);
+    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); /* the Links and Steps bars open (S257; closed at first: tests/todayplain_check.js) */ await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { openBoxes.has = () => true; })); await p.goto(`${base}/${page}`);
     await p.evaluate(() => { commitChange('x', d => { d.settings.setupDone = true; const T = f => d.tasks.push(makeTask({ minutes: 10, lastDone: '2026-12-01', ...f }));
       T({ id: 's', name: 'Feed the sourdough starter and the backup jar in the fridge', kind: 'pinned', days: [0, 3], pinnedDay: 0, parts: [] });
       T({ id: 'w', name: 'Wash laundry', kind: 'pinned', days: [2], pinnedDay: 2, parts: [{ id: 'h', name: 'Household laundry', lastDone: '2026-12-01' }, { id: 'k', name: 'Kids laundry', lastDone: '2026-12-01' }] });
@@ -26,7 +26,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       T({ id: 'i', name: 'Pay bills', kind: 'interval', unit: 'month', startDate: '2026-12-16', every: 1 }); T({ id: 'd', name: 'Dishes', kind: 'always' }); }); refreshWeek(); undoStack = []; showView('week'); });
     const wait = () => p.waitForTimeout(140), top = () => p.locator('.form-dialog').last(), count = () => p.evaluate(() => appData.tasks.length), dialogs = () => p.locator('.form-dialog').count();
     const byName = n => p.evaluate(n => { const t = appData.tasks.find(t => t.name === n); return t && { ...t, days: appData.week.entries.filter(e => e.taskId === t.id && !e.skipped).map(e => e.day).join() }; }, n);
-    const openLink = async (id, part = '') => { await p.evaluate(([id, part]) => { showView('week'); const e = appData.week.entries.find(e => e.taskId === id && (e.partId || '') === part); openEntry = 'e:' + e.id; if (e.partId) openSteps.add(`${id}|${e.day}`); renderView(); document.querySelector('.links-box').scrollIntoView({ block: 'center' }); }, [id, part]); await p.locator('.links-box [data-link-act=add]').click(); await wait(); };
+    const openLink = async (id, part = '') => { await p.evaluate(([id, part]) => { showView('week'); const e = appData.week.entries.find(e => e.taskId === id && (e.partId || '') === part); openEntry = 'e:' + e.id; if (e.partId) openSteps.add(`${id}|${e.day}`); renderView(); document.querySelector('.links-box').scrollIntoView({ block: 'center' }); }, [id, part]); await p.locator('.links-box[data-links-task]:not(.plan-steps>.links-box) [data-link-act=add]').click(); await wait(); };
     const type = async t => { await top().locator('[data-field=link]').click(); await wait(); await top().locator('.tl-search').fill(t); await wait(); }, add = () => top().locator('.choice-new'), summary = () => top().locator('[data-link-summary]').textContent();
     const save = async (l = 'Save link') => { await top().locator(`[aria-label="${l}"]`).click(); await wait(); }, shot = n => p.screenshot({ path: `${shots}/${N}-la-${n}-360.png` });
     // The row in Link to a task

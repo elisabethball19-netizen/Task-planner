@@ -43,7 +43,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await shown() > 0 && await corner() === 0, `${T}: This Week's tips are back`); await p.screenshot({ path: `${shots}/${T}-showtips-back.png` });
     await pages.restock(); await wait(200); ok(await shown() === 0, `${T}: Restock's tip stays closed`); await help(); await row.click(); await wait(300); ok(await shown() === 1, `${T}: until asked for there`);
     await p.reload(); await wait(300); await pages.restock(); await wait(200); ok(await shown() === 1, `${T}: still there after a reload`);
-    for (const [name, go] of [['Today', () => p.click('[data-view=today]')], ['Tasks', () => p.click('[data-view=tasks]')], ['Settings', async () => { await pages.week(); await wait(); await p.click('#settings'); }]]) { await go(); await wait(200); await help(); ok(await row.count() === 0, `${T}: ${name} has no page tips, so no row`); await back(); }
+    for (const [name, go] of [['Tasks', () => p.click('[data-view=tasks]')], ['Settings', async () => { await pages.week(); await wait(); await p.click('#settings'); }]]) { await go(); await wait(200); await help(); ok(await row.count() === 0, `${T}: ${name} has no page tips, so no row`); await back(); }
     ok(!errors.length, `${T}: no errors ${errors.join()}`); await ctx.close();
   }));
   console.log(failures ? failures + ' FAILED' : 'ALL PASS'); await browser.close(); server.close(); process.exit(failures ? 1 : 0);

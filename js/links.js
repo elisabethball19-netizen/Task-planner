@@ -71,11 +71,13 @@ function saveLinkRows(d, t, was, rows, today) {
 /* ---------- the Links box on an opened card ---------- */
 let openLinkRow = null;   // the link showing its actions: 'task|step|its key'
 // partId: the step this card is for; links of the task's other steps are left off it.
+// fold: on This Week it is a bar that opens (S257, boxHead in js/week.js); its id in openBoxes.
 // only: just these rows, under the task's own name (All links, js/setlists.js).
-function linksBox(task, partId = null, only = null) {
+function linksBox(task, partId = null, only = null, fold = null) {
   if (!task || !isRepeating(task) || (task.kind === 'always' && !only)) return '';
   const rows = only || linkRows(appData, task).filter(r => !partId || !r.part || r.part === partId);
-  return `<div class="links-box" data-links-task="${escapeHtml(task.id)}" data-links-part="${escapeHtml(partId || '')}"><div class="links-head"><strong${only && task.paused ? ' class="links-paused"' : ''}>${only ? escapeHtml(task.name) : 'Links'}</strong><button type="button" class="iconbtn links-add" data-link-act="add" title="Link task" aria-label="Link a task to ${escapeHtml(task.name)}">${icon('plus')}</button></div>${rows.map(r => {
+  const add = `<button type="button" class="iconbtn links-add" data-link-act="add" title="Link task" aria-label="Link a task to ${escapeHtml(task.name)}">${icon('plus')}</button>`;
+  return `<div class="links-box"${fold ? ` data-links-fold="${escapeHtml(fold)}"` : ''} data-links-task="${escapeHtml(task.id)}" data-links-part="${escapeHtml(partId || '')}">${fold ? boxHead('Links', rows.length, fold, add) : `<div class="links-head"><strong${only && task.paused ? ' class="links-paused"' : ''}>${only ? escapeHtml(task.name) : 'Links'}</strong>${add}</div>`}${fold && !openBoxes.has(fold) ? '' : rows.map(r => {
     const key = linkRowKey(r), isOpen = openLinkRow === `${task.id}|${partId || ''}|${key}`, name = escapeHtml(linkRowName(appData, r)), other = findTask(r.other);
     return `<div class="link-row${isOpen ? ' open' : ''}${other.paused ? ' link-paused' : ''}" data-link-row="${escapeHtml(key)}"><div class="link-row-head"><button type="button" class="link-row-toggle" data-link-act="toggle" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${name}</span><small>${escapeHtml(linkWhen(r, task, partId))}${other.paused ? ' · Paused' : rowMissed(appData, r, task) ? ' · Doesn’t fit this week' : ''}</small></span></button>${isOpen ? `<button type="button" class="iconbtn link-row-remove" data-link-act="remove" title="Remove link" aria-label="Remove link to ${name}">${icon('close')}</button>` : ''}</div>
       ${isOpen ? `<div class="task-actions link-row-actions">${linkButtons(r, other)}</div>` : ''}</div>`;
@@ -115,8 +117,8 @@ function linkInBox(el) {
   return { task, part: box.dataset.linksPart || null, rows, key, row: rows.find(r => linkRowKey(r) === key) || null };
 }
 function editBoxLink(el) {
-  const x = linkInBox(el); if (!x) return;
-  openLinkDialog({ me: x.task, rows: x.rows, row: x.row, part: x.part, canFollow: x.task.kind === 'turn', onSave: rows => { openLinkRow = null; return commitLinks(x.row ? 'Edit link' : 'Link task', x.task.id, x.rows, rows); } });
+  const x = linkInBox(el), fold = el.closest('.links-box')?.dataset.linksFold; if (!x) return;
+  openLinkDialog({ me: x.task, rows: x.rows, row: x.row, part: x.part, canFollow: x.task.kind === 'turn', onSave: rows => { openLinkRow = null; if (fold) openBoxes.add(fold); return commitLinks(x.row ? 'Edit link' : 'Link task', x.task.id, x.rows, rows); } });
 }
 function handleLinksClick(event) {
   const button = event.target.closest('[data-link-act]'); if (!button || !button.closest('.links-box')) return false;

@@ -310,6 +310,7 @@ input.preference-switch:checked::after{left:17px}
 .plan-task-check svg{display:block;width:18px;height:18px;margin-top:3px;stroke:var(--sage-active);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .day-done-head{display:flex;align-items:center;gap:5px;width:100%;min-height:48px;padding:0;border:0;background:transparent;color:#4a5563;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1))}   /* S170 */
 .day-done-head .plan-task-check svg{margin-top:0}
+.day-out-mark svg{stroke:#4a5563;stroke-width:1.9}
 .day-fill{display:block;width:100%;min-height:44px;padding:4px 0;border:0;background:transparent;text-align:left;font:inherit;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}   /* S238 */
 .day-fill span{color:#3a424b;text-decoration:underline;text-underline-offset:3px}
 .days-card .day-fill{padding:4px 12px}
@@ -363,11 +364,11 @@ input.preference-switch:checked::after{left:17px}
 .days-task-name{flex:1;min-width:0;padding:6px 0;border:0;background:transparent;color:inherit;font:inherit;font-size:calc(15px * var(--text-factor,1));line-height:1.3;text-align:left;overflow-wrap:anywhere}
 .days-task-min{flex:none;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
 .days-task.done .days-task-name{text-decoration:line-through;color:#9aa3a0}
-/* Not this week (S237): stays on its day in the light gray of a skipped side in Meal Rotation (.side-sometimes-off), italic, with 'Not this week' beside it; no X and no line through it, which reads as done (S246, her asks 2026-12-30). On Today its box is only blank space, so the names line up; a tap on the row restores it */
-.crossed-check{border-color:transparent;background:none!important}
-.plan-task.crossed .plan-task-title,.days-task.crossed .days-task-name{color:#8a9198;font-style:italic}
-.days-task.crossed .who-note{font-style:normal;color:var(--text-secondary)}
-.days-task-actions{margin:0;padding:0 0 6px 32px}
+/* Not this week (S237): on This Week it stays on its day in the light gray of a skipped side in Meal Rotation (.side-sometimes-off), italic, under
+   its own closed line (S260); no X and no line through it, which reads as done (S246, her asks 2026-12-30). On Today it is under its own
+   heading in regular letters, with an X in the box to tap to bring it back (S259, her ask the same day). */
+.plan-task.crossed .plan-task-title{color:#8a9198;font-style:italic}
+.crossed-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 7l10 10M17 7L7 17' fill='none' stroke='%23444' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")}
 .days-none{padding:8px 0;color:#999}
 /* Today groups (no labels): Every day plain, Planned on a light tint of the day colour, Completed last */
 .day-nudges{display:flex;align-items:center;gap:10px;padding:8px 12px}
@@ -375,12 +376,11 @@ input.preference-switch:checked::after{left:17px}
 .day-nudges .day-kind-line{margin:0}
 .days-group{padding:2px 12px;border-top:1px solid #ececec}
 .days-group .days-none{display:block}
-.days-task.planned,.days-task-actions.day-tint-0,.days-task-actions.day-tint-1,.days-task-actions.day-tint-2,.days-task-actions.day-tint-3,.days-task-actions.day-tint-4,.days-task-actions.day-tint-5,.days-task-actions.day-tint-6{margin:0 -12px;padding-left:12px;padding-right:12px}
+.days-task.planned{margin:0 -12px;padding-left:12px;padding-right:12px}
 .days-planned{padding-top:0;padding-bottom:0}
 .days-planned>.days-task:first-child{padding-top:2px}.days-planned>:last-child{padding-bottom:2px}
 .day-tint-0{background:color-mix(in srgb,var(--day-0) 45%,#fff)}.day-tint-1{background:color-mix(in srgb,var(--day-1) 45%,#fff)}.day-tint-2{background:color-mix(in srgb,var(--day-2) 45%,#fff)}.day-tint-3{background:color-mix(in srgb,var(--day-3) 45%,#fff)}.day-tint-4{background:color-mix(in srgb,var(--day-4) 45%,#fff)}.day-tint-5{background:color-mix(in srgb,var(--day-5) 45%,#fff)}.day-tint-6{background:color-mix(in srgb,var(--day-6) 45%,#fff)}
 .days-done .days-task.planned{margin:0 -12px}
-.days-task-actions{padding-left:44px}
 /* Small group heading, same style as the group name above a task on This Week (.plan-task-group) */
 .days-group-label{margin:0;padding:6px 0 0;font-size:calc(10px * var(--text-factor,1));line-height:13px;letter-spacing:.6px;text-transform:uppercase;color:#4a5563}
 .days-planned{padding-top:0}
@@ -389,7 +389,7 @@ input.preference-switch:checked::after{left:17px}
 .days-done{background:var(--done-bg)}
 .days-done .days-task.planned{background:transparent}
 /* v14 (her ask 2026-12-18): no colour on task rows; groups are told apart by their small heading and a thin line */
-.days-task.planned,.days-task-actions[class*=day-tint-],.days-group[class*=day-tint-],.days-done{background:transparent}
+.days-task.planned,.days-group[class*=day-tint-],.days-done{background:transparent}
 /* "I have a few minutes" (button styled like the welcome card's secondary button) and its suggestion dialog */
 .pocket-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin:0 0 10px;padding:10px 15px;border:1px solid #cfd5dd;border-radius:11px;background:#fff;color:var(--nav-current);font-size:calc(15px * var(--text-factor,1));font-weight:600}
 .pocket-btn svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -1059,7 +1059,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .pack-fold-head{border-image:linear-gradient(#e3e6e8,#e3e6e8) 1}
 .trip-list-row{border-image:linear-gradient(#e8ebee,#e8ebee) 1}
 .daily-card-row{border-image:linear-gradient(#b7bdc4,#b7bdc4) 1}
-.plan-task+.day-done,.day-done-head+.plan-task{border-top:1px solid #56626c24;border-image:linear-gradient(#56626c24,#56626c24) 1}
+.plan-task+.day-done,.day-done+.day-done,.day-done-head+.plan-task{border-top:1px solid #56626c24;border-image:linear-gradient(#56626c24,#56626c24) 1}
 .plan-task+.plan-task{border-image:linear-gradient(#56626c24,#56626c24) 1}
 :where(button,a,label,summary,[role=button],[role=tab],[role=option]):where(:not(:disabled,label.field,.bottom-sheet *,.sel-action,.pocket-time)):active{box-shadow:inset 0 0 0 999px rgba(63,122,92,.16)}
 /* Quick bar when scrolling back up: Meal Rotation's #topQuickBar (styles.css v663) */
@@ -1171,11 +1171,14 @@ body.trip-selecting .quick-add-fab{display:none}
 .prep-row>.pick-check{margin-top:10px;align-self:flex-start}
 /* S172: Links on an opened task card, copied from Meal Rotation's Sides box (.serving-sides-box: white over the day's colour, 10px corners, 16px names) */
 .links-box{margin:4px 0 8px;padding:2px 10px 4px;border-radius:10px;background:#ffffff70}
-.task-row .links-box,.days-task-actions .links-box{background:#eef3ef}
-.days-task-actions .links-box{grid-column:1/-1;margin:4px 0 6px}
+.task-row .links-box,.days-task-open .links-box{background:#eef3ef}
+.days-task-open .links-box{margin:0 0 6px 32px}
 .task-row .links-box{margin-right:-36px}   /* as wide as the row, like its actions */
 .links-head{display:flex;align-items:center;min-height:36px;font-size:calc(15px * var(--text-factor,1));color:#242424}
 .links-head strong{flex:1;font-weight:650}
+/* S257: Links and Steps as closed bars on This Week; the arrow sits where the rows' arrows do. */
+.box-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.links-head .box-count{margin-left:3px;font-size:calc(13px * var(--text-factor,1));font-weight:400;color:var(--text-secondary)}
 .links-box .iconbtn{flex:0 0 36px;width:36px;height:36px;min-height:36px;margin-right:-4px;color:#444}
 .links-add svg{width:20px;height:20px}
 .link-row-head{display:flex;align-items:flex-start}
@@ -1190,22 +1193,24 @@ body.trip-selecting .quick-add-fab{display:none}
 .link-row-remove svg{width:20px;height:20px}
 .link-row-actions.task-actions{margin:0;padding:0 0 4px 23px}
 /* S199: a day's steps under their task, on This Week and Today. */
-.steps-list{border-top:1px solid #56626c24;padding:4px 0}
+.steps-list{padding:0 0 2px}
 .steps-list>.plan-task{border:0}
-.steps-list .plan-task-actions,.steps-list .links-box{margin-left:23px}
+.steps-list .plan-task-actions{margin:0 -6px 0 0}
+.steps-list .links-box{margin-left:23px}
+.steps-list .links-box{background:#ffffff80}
 .steps-list .plan-task.done .link-row-name{color:#4a5563}
-.days-task>.days-step-arrow{flex:0 0 32px;width:32px;height:36px;margin:-2px -10px 0 -32px;color:#444}
-.days-step-arrow svg{width:19px;height:19px}
-.steps-all{display:block;margin:0;padding:8px 0 2px}
-.steps-list+.steps-all{border-top:1px solid #56626c24}
+/* S258: a task's minutes on Today start the timer; ::after makes them easier to hit without reaching the name's tap area. */
+.days-min-timer{position:relative;padding:8px 0 0;border:0;background:transparent;font:inherit;font-size:calc(12px * var(--text-factor,1));line-height:inherit;text-align:right;cursor:pointer}
+.days-min-timer::after{content:"";position:absolute;inset:-2px -8px -12px}
+.days-min-timer u{text-underline-offset:2px}
+.days-min-timer:disabled{cursor:default}
+.days-min-timer:disabled u{text-decoration:none}
 .days-steps-box{flex:none;padding:5px 0 8px;cursor:pointer}
 .days-steps-box .done-check{display:block}
 .days-steps-open{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .days-steps-open .who-note{white-space:nowrap}
 .days-steps-list{padding-left:32px}
 .days-steps-list .task-note{padding-left:0}
-.days-steps-list>.days-task-actions{padding-left:32px}
-.days-steps-list>div>.days-task-actions{padding-left:0}
 /* S187: the Steps box, same look; a tap anywhere on a row ticks it, done rows look like Today's. */
 .step-row{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:5px 0;box-sizing:border-box;cursor:pointer}
 .step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}

@@ -1,10 +1,12 @@
-/* O7 task timer (her answers 2026-12-19): "Start timer" in a planned task's menu on Today and This Week. While it
+/* O7 task timer (her answers 2026-12-19): "Start timer" in a planned task's menu on This Week, or a tap on its minutes on Today (S258). While it
    runs, a bar above the bottom menu shows the task, the time counting up, Pause, a check mark (Stop: done) and Cancel; it lives in the
    saved document (data.timer), so it carries on across pages and after the app is closed.
    Stop marks the task (or the one step on that line) done today with the minutes taken, with Undo; the task's (or
    step's) minutes become the average of its last 3 timed runs (target.timedRuns). Cancel throws the time away.
    data.timer: { entryId, taskId, partId, startedAt (ms), pausedMs (time spent paused), pausedAt (ms or null),
-   forDate (started on Next week, S185: the turn it is for; entryId is null then) } */
+   forDate (started on Next week, S185: the turn it is for; entryId is null then),
+   steps ([{ entryId, partId }]: all of a task's steps on one day timed together; Stop shares the minutes out by how long each is set to),
+   everyDay (true for a daily task, which has no line on the week) } */
 const TIMER_RUNS = 3;
 function timerElapsed(timer, now = Date.now()) {
   if (!timer) return 0;
@@ -41,6 +43,24 @@ function startAheadTimer(line) {
   openEntry = null;
   commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId: partId || null, forDate, startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
 }
+// All the open steps of a grouped line at once (S257, S258). keys: its lines, 'e:id' or 'p:taskId:partId:shown date'.
+function startStepsTimer(keys) {
+  if (appData.timer) return;
+  const steps = keys.map(k => { if (k[0] === 'p') return { entryId: null, partId: k.split(':')[2] }; const e = k[0] === 'e' && findEntry(appData, k.slice(2)); return e && !e.done ? { entryId: e.id, partId: e.partId } : null; }).filter(Boolean);
+  const taskId = lineTaskId(keys[0]); if (!steps.length || !findTask(taskId)) return;
+  openEntry = null;
+  commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId: null, steps, ...(keys[0][0] === 'p' ? { forDate: keys[0].split(':')[3] } : {}), startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
+}
+function startDailyTimer(taskId) {
+  if (appData.timer || !findTask(taskId)) return;
+  openEntry = null;
+  commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId: null, everyDay: true, startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
+}
+// Whole minutes shared out by weight; they add up to the total (at least 1 each).
+function shareMinutes(total, weights) {
+  const all = weights.reduce((a, b) => a + b, 0); let sum = 0, given = 0;
+  return weights.map(w => { sum += all ? w : 1; const upTo = Math.round(total * sum / (all || weights.length)), n = upTo - given; given = upTo; return Math.max(1, n); });
+}
 function pauseTimer() {
   const t = appData.timer; if (!t) return;
   const now = Date.now();
@@ -58,21 +78,36 @@ function stopTimer() {
   if (!task) { commitChange('Cancel timer', d => { d.timer = null; }); return; }
   commitChange('Done', d => {
     d.timer = null;
-    const task = d.tasks.find(x => x.id === t.taskId), part = t.partId && task.parts.find(p => p.id === t.partId);
-    if (t.partId && !part) return;
-    ensureWeek(d, today);
-    // The line it was started from; after a re-plan, the same task's open line this week; else a new done line today.
-    // Started from Next week: that turn's line when its week has begun, or the done line when it was ticked meanwhile.
-    const mine = x => x.taskId === t.taskId && (x.partId || null) === (t.partId || null), ahead = t.forDate > addDays(d.week.weekStart, 6);
-    let e = d.week.entries.find(x => x.id === t.entryId) || (t.forDate && d.week.entries.find(x => mine(x) && !x.skipped && (ahead ? x.ahead && x.done && x.forDate === t.forDate : addDays(d.week.weekStart, x.day) === t.forDate))) || (!ahead && d.week.entries.find(x => x.taskId === t.taskId && (x.partId || null) === (t.partId || null) && !x.done && !x.skipped));
-    recordTimedRun(task, part, minutes); touch(task); if (part) touch(part);
-    if (e && e.done) { const log = d.doneLog.find(l => l.id === e.doneLogId); if (log) { log.minutes = minutes; touch(log); } return; }
-    if (ahead) { const id = markAhead(d, t.taskId, t.partId || null, t.forDate, today); d.doneLog.find(l => l.id === id).minutes = minutes; return; }
-    const logId = markDone(d, t.taskId, t.partId, false, today, e?.late, e?.forDate);
-    const log = d.doneLog.find(l => l.id === logId); log.minutes = minutes;
-    if (!e) { e = newEntry({ taskId: t.taskId, partId: t.partId, day: dayIndex(today, firstWeekday(d)) }); d.week.entries.push(e); }
-    Object.assign(e, { done: true, doneDate: today, doneLogId: logId, day: Math.max(e.day, 0) }); touch(e);
+    const task = d.tasks.find(x => x.id === t.taskId);
+    if (t.everyDay) { finishDaily(d, task, minutes, today); return; }
+    const steps = (t.steps || []).filter(s => task.parts.some(p => p.id === s.partId)); if (t.steps && !steps.length) return;
+    if (!t.steps) { finishTimed(d, t, minutes, today); return; }
+    const shares = shareMinutes(minutes, steps.map(s => partMinutes(task, task.parts.find(p => p.id === s.partId))));
+    steps.forEach((s, i) => finishTimed(d, { ...t, ...s }, shares[i], today));
   });
+}
+// A daily task: done for today, or the time goes on the mark it already has.
+function finishDaily(d, task, minutes, today) {
+  recordTimedRun(task, null, minutes); touch(task);
+  const had = d.doneLog.filter(l => l.taskId === task.id && l.everyDay && l.date === today), id = !had.length || taskLastDone(task) !== today ? markDone(d, task.id, null, true, today) : had.length === 1 && !had[0].partId ? had[0].id : null;
+  const log = d.doneLog.find(l => l.id === id); if (log) touch(log).minutes = minutes;
+}
+// One timed task or step. t: { entryId, taskId, partId, forDate }. Used inside commitChange.
+function finishTimed(d, t, minutes, today) {
+  const task = d.tasks.find(x => x.id === t.taskId), part = t.partId && task.parts.find(p => p.id === t.partId);
+  if (t.partId && !part) return;
+  ensureWeek(d, today);
+  // The line it was started from; after a re-plan, the same task's open line this week; else a new done line today.
+  // Started from Next week: that turn's line when its week has begun, or the done line when it was ticked meanwhile.
+  const mine = x => x.taskId === t.taskId && (x.partId || null) === (t.partId || null), ahead = t.forDate > addDays(d.week.weekStart, 6);
+  let e = d.week.entries.find(x => x.id === t.entryId) || (t.forDate && d.week.entries.find(x => mine(x) && !x.skipped && (ahead ? x.ahead && x.done && x.forDate === t.forDate : addDays(d.week.weekStart, x.day) === t.forDate))) || (!ahead && d.week.entries.find(x => x.taskId === t.taskId && (x.partId || null) === (t.partId || null) && !x.done && !x.skipped));
+  recordTimedRun(task, part, minutes); touch(task); if (part) touch(part);
+  if (e && e.done) { const log = d.doneLog.find(l => l.id === e.doneLogId); if (log) { log.minutes = minutes; touch(log); } return; }
+  if (ahead) { const id = markAhead(d, t.taskId, t.partId || null, t.forDate, today); d.doneLog.find(l => l.id === id).minutes = minutes; return; }
+  const logId = markDone(d, t.taskId, t.partId, false, today, e?.late, e?.forDate);
+  const log = d.doneLog.find(l => l.id === logId); log.minutes = minutes;
+  if (!e) { e = newEntry({ taskId: t.taskId, partId: t.partId, day: dayIndex(today, firstWeekday(d)) }); d.week.entries.push(e); }
+  Object.assign(e, { done: true, doneDate: today, doneLogId: logId, day: Math.max(e.day, 0) }); touch(e);
 }
 
 // The bar above the bottom menu (fixed, so it stays on every page); the clock updates every second.

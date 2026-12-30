@@ -133,7 +133,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const ctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const p = await ctx.newPage();
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.clock.setFixedTime(new Date('2026-12-16T10:00:00'));   // a Wednesday
-    await p.goto(`${base}/${page}`);
+    await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const has = openDone.has.bind(openDone); openDone.has = k => String(k).startsWith('out|') || has(k); })); await p.goto(`${base}/${page}`);
     await p.evaluate(() => noteBackup({ asked: '2026-12-16' }));   // the backup reminder (S227) stays away on the later days
     const top = () => p.locator('.form-dialog').last();
     const week = () => p.evaluate(() => appData.week);
@@ -245,11 +245,6 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     const align = await p.evaluate(() => { const row = [...document.querySelectorAll('.days-task')].find(r => r.querySelector('.days-task-name').getBoundingClientRect().height > 30);
       if (!row) return null; const box = row.querySelector('.done-check').getBoundingClientRect(), name = row.querySelector('.days-task-name').getBoundingClientRect(); return Math.round(box.top - name.top); });
     ok(align !== null && align >= 2 && align <= 8, `${T}: on a wrapped name the tick box sits by the first line (${align}px below its top)`);
-    // Reschedule from Today
-    const tName = await p.evaluate(() => { const e = dayEntries(appData, 3)[0]; return e && entryName(appData, e); });
-    if (tName) { await p.click('.coming-square >> nth=0'); await dayLine(tName).locator('[data-action=toggle-line]').click(); await p.click('.days-task-actions [data-action=move]');
-      ok(await top().locator('.form-dialog-title').textContent() === 'Reschedule to', `${T}: Reschedule opens from Today`); await top().locator('[aria-label=Cancel]').click(); }
-
     // Schedule a one-time task
     await p.click('#bottomNav [data-view=tasks]');
     await p.click('[data-bucket=once] [data-action=toggle-group]'); await p.click('[data-bucket=once] .task-toggle');

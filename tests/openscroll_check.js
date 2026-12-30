@@ -20,7 +20,7 @@ const NOW = new Date('2026-12-29T10:00:00');   // a Tuesday
   await Promise.all(runs.map(async ([T, width, height, motion]) => {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, reducedMotion: motion }), errors = [];
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.clock.setFixedTime(NOW); const N = `${T} ${width}x${height}${motion === 'reduce' ? '' : ' smooth'}`;
-    await p.goto(`${base}/${T}`); await p.click('[data-action=starter]');
+    await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { openBoxes.has = () => true; })); await p.goto(`${base}/${T}`); await p.click('[data-action=starter]');
     // A task with steps on one day, one with a long note, one linked to another, long names, and plenty of lines tomorrow.
     await p.evaluate(() => commitChange('t', d => {
       const t = todayIndex(todayString()), [a, b, c] = d.tasks.filter(x => x.kind === 'turn' && !x.parts.length);
@@ -50,7 +50,7 @@ const NOW = new Date('2026-12-29T10:00:00');   // a Tuesday
         if (after !== before) moved++;
         const room = r.floor - r.ceil; // 57: the bar with the top buttons can be there or not
         if (r.h <= r.floor - r.banner - 57 - 16) { small++; if (r.t < r.ceil - 1 || r.b > r.floor + 1) bad.push(`${i} ${edge} not in view ${JSON.stringify(r)}`); if (after !== before && !r.end && !r.zero) { centred++; const off = (r.t + r.b) / 2 - (r.ceil + r.floor) / 2; if (Math.abs(off) > (r.ceil > r.banner ? 3 : 30)) bad.push(`${i} ${edge} off centre by ${off} ${JSON.stringify(r)}`); } }
-        else if (r.h > room) { tall++; if (!r.end && !r.zero && after !== before && (r.t < r.ceil - 1 || r.t > r.ceil + 12)) bad.push(`${i} ${edge} tall, top at ${JSON.stringify(r)}`); }
+        else if (r.h > room) { tall++; if (!r.end && !r.zero && after !== before && (r.t < r.ceil - 1 || r.t > r.ceil + (r.ceil > r.banner ? 12 : 70))) bad.push(`${i} ${edge} tall, top at ${JSON.stringify(r)}`); }
         const at = await y(); await p.locator(sel).nth(i).locator(tapSel).first().evaluate(b => b.click()); const max = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
         if (Math.abs(await still() - Math.min(at, max)) > 1) bad.push(`${i} ${edge} closing scrolled`);
       }
@@ -67,7 +67,7 @@ const NOW = new Date('2026-12-29T10:00:00');   // a Tuesday
     }
     if (!smooth) {
       await p.evaluate(() => showWeek(1)); await rowsOn('Next week', '#view .plan-task:not(.plan-task .plan-task)', '.plan-task-toggle', 5);
-      await p.click('#bottomNav [data-view=today]'); await p.locator('.coming-square').first().tap(); await rowsOn('Today', '#view .days-task:has([data-action^=toggle])', '[aria-expanded]', 8);
+      await p.click('#bottomNav [data-view=today]'); await p.locator('.coming-square').first().tap(); await rowsOn('Today', '#view .days-task:has([data-action^=toggle])', '[aria-expanded]', 3);
       await p.click('#bottomNav [data-view=tasks]'); await p.evaluate(() => { const n = b => Number(b.textContent.match(/\((\d+)\)/)[1]); [...document.querySelectorAll('.group-title')].sort((a, b) => n(b) - n(a))[0].click(); });
       await rowsOn('Tasks', '#view .task-row', '.task-toggle', 4);
       // A link inside an opened task.

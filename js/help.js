@@ -7,17 +7,17 @@
 const HELP_TASK_ROWS = {
   timer: ['timer', 'Start timer', 'Time how long the task takes you.'],
   move: ['move', 'Reschedule', 'Move it to another day. Later this week lets the app find the day and make room. For a repeating task, choose Just this once or Always for a day you pick.'],
-  skip: ['skip', 'Not this week', 'Leave it off this week. It stays on its day in gray, and you can restore it until the day is over. A one-time task comes back next week.'],
+  skip: ['skip', 'Not this week', 'Leave it off this week. It goes under Not this week on its day. Tap it there to restore it, until the day is over. A one-time task comes back next week.'],
   change: ['shuffle', 'Change task', 'Put another task in its place: one you choose, or one the app suggests, starting with tasks about as long. Choose if this one waits for its next turn or goes later this week. Swap day trades it with a task on another day.'],
   edit: ['edit', 'Edit task', 'Permanently change the task.']
 };
 const HELP_PAGES = [
   { id: 'today', label: 'Today', intro: 'This page shows what to do today.', items: [
     ['Tick off a task', 'Tap a task when it’s done. Tap it again if it isn’t.'],
-    ['More for a task', 'Tap the down arrow {chevronDown} beside a planned task to see these options:', [
-      HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer,
-      ['doneEarlier', 'Done earlier', 'Say which day you did it.'],
-      HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move, HELP_TASK_ROWS.change]],
+    ['Not this week', 'Tasks you left out of the week are listed here. Tap the X to bring one back.'],
+    ['Time a task', 'Tap a task’s minutes to start a timer.', null, 'timer'],
+    ['Steps and notes', 'A down arrow {chevronDown} beside a task means it has steps or a note. Tap it to see them and tick off one step at a time.'],
+    ['Change a task', 'To move a task, leave it out or put another in its place, go to This Week and tap it there. Did it on an earlier day? Tap its last done date, there or in Tasks, and pick the day.'],
     ['While the timer runs', 'A bar at the bottom shows the time and these buttons:', [
       ['pause', 'Pause', 'Stop the clock for a bit.'],
       ['check', 'Done', 'Mark the task done. The app learns how long it takes you.'],
@@ -54,6 +54,7 @@ const HELP_PAGES = [
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
     ['Tap a task', 'Tap a task to see these options:', [
       HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer, ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move, HELP_TASK_ROWS.change]],
+    ['Links and Steps', 'Under those options, tap Links to see the tasks it goes with, or {plus} to link one. Tap Steps to see its steps. Tap a step for its own options.'],
     ['Completed', 'What you finish moves under Completed on the day you do it, even if it was planned for another day or not at all. Tap Completed to see it. To take a task back, tap it there, then Not done. A day that has gone by shows how many tasks you completed and how long they take. Tap it to see which ones.'],
     ['How much gets planned', 'The app starts with about 2 hours for the whole week. Then it goes by how much you finished in the last 4 weeks. To choose the time yourself for each day, open Settings, then This Week. The app plans what is due, so a day can have time left.'],
     ['If there’s time', 'When everything due fits and your week has time left, the app adds one or two one-time tasks that have no due date. They say If there’s time. If you don’t get to one, it will be planned again another week. Reschedule it to keep it on a day. To have a task go first, tap it, then Pin {pin}. Tasks on a to-do list, or with 0 minutes, are only added if you pin them.'],

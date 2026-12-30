@@ -55,9 +55,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.click('[data-timer=pause]'); await p.clock.runFor(4 * 60 * 1000);
     // Only one timer at a time
     await p.click('#bottomNav [data-view=today]'); await p.waitForTimeout(80);
-    await p.locator('.days-task.planned:not(.done) [data-action=toggle-line]').first().click();
-    ok(await p.locator('.days-task-actions [data-action=timer]').isDisabled(), `${T}: while one runs, Start timer is muted on other tasks`);
-    await p.locator('.days-task.planned [data-action=toggle-line][aria-expanded=true]').click();
+    ok(await p.locator('.days-min-timer').count() > 0 && await p.locator('.days-min-timer:not(:disabled)').count() === 0, `${T}: while one runs, the minutes on Today start nothing`);
     await p.click('[data-timer=stop]'); await p.waitForTimeout(100);
     const s = await p.evaluate(n => { const t = appData.tasks.find(x => x.name === n), e = appData.week.entries.find(x => x.taskId === t.id); return { done: e.done, date: e.doneDate, runs: (t.timedRuns || []).join(), min: t.minutes, log: appData.doneLog.find(l => l.id === e.doneLogId)?.minutes, timer: appData.timer }; }, taskName);
     ok(s.done && s.date === '2026-12-14' && s.runs === '14' && s.min === 14 && s.log === 14 && s.timer === null && !(await p.isVisible('#timerBar')), `${T}: Stop marks it done today with the 14 minutes taken (${JSON.stringify(s)})`);

@@ -118,9 +118,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await tr.locator('.task-toggle').click(); ok((await tr.innerText()).includes('goes first when a week has time left') && await tr.locator('.task-actions [data-action=pin-task]').innerText() === 'Unpin', `${file}: opened, it says what the pin does`); await tr.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/pin-open-${width}.png` });
     ok(!(await p.evaluate(() => canPin(appData, findTask('a')))) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: not on a repeating task, nothing sticks out`);
     await p.evaluate(() => { openEntry = null; openTaskRow = null; showView('today'); }); const row = p.locator('.days-task[data-line]', { hasText: 'Sort the big box' }).first(); ok((await row.innerText()).includes('If there’s time'), `${file}: Today says it too`);
-    await row.locator('.days-task-more').click(); await p.screenshot({ path: `${shots}/spare-today-${width}.png` });
+    await p.screenshot({ path: `${shots}/spare-today-${width}.png` });
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: nothing sticks out`);
-    await p.locator('.days-task-actions [data-action=skip]').click(); ok(await p.locator('.days-task.crossed', { hasText: 'Sort the big box' }).count() === 1 && !(await p.locator('.undo-toast').count()), `${file}: Not this week crosses it out, no message`);
+    await p.evaluate(() => { entrySkip(appData.week.entries.find(e => e.taskId === 's1').id); }); ok(await p.locator('.days-task.crossed', { hasText: 'Sort the big box' }).count() === 1 && !(await p.locator('.undo-toast').count()), `${file}: Not this week crosses it out, no message`);
     await p.evaluate(() => undoChange()); await p.locator('.days-task', { hasText: 'Sort the big box' }).locator('input').click(); ok(await p.evaluate(() => !!findTask('s1').lastDone && !document.querySelector('.days-task.done .who-note')), `${file}: ticked, it is done and the words go`);
     ok(!errors.length, `${file}: no page errors ${errors}`); await ctx.close();
   }

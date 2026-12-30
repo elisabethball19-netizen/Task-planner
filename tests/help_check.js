@@ -68,7 +68,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         d.tasks.push(touch(makeTask({ name: 'One off', minutes: 5, repeats: false })));
         const start = addDays(todayString(), 3); d.events.push(touch({ id: 'trip1', kind: 'trip', name: 'Lake', date: start, endDate: addDays(start, 2) }));
       }));
-      await p.click('[data-view=today]'); await look('today'); await p.click('#packing'); await look('today'); await p.evaluate(() => { tapSuitcase(); showView('today'); }); await p.waitForTimeout(100); await closeAll(); await p.locator('.days-planned [data-action=toggle-line]').first().click(); await look('today');
+      await p.click('[data-view=today]'); await look('today'); await p.click('#packing'); await look('today'); await p.evaluate(() => { tapSuitcase(); showView('today'); }); await p.waitForTimeout(100); await closeAll(); await p.click('[data-timer-tip] .tip-x'); await look('today');
       await p.click('[data-action=timer]'); await look('today'); await p.click('[data-timer=cancel]');
       await p.click('[data-view=week]'); await look('week'); await p.locator('.plan-task-toggle').first().click(); await look('week');
       await p.click('[data-view=tasks]'); await p.click('[data-tab=groups]'); await p.fill('.tl-search', 'One off'); await p.locator('.task-toggle').first().click(); await look('tasks'); await p.click('[data-action=task-settings]'); await look('tasks'); await p.goBack(); await p.waitForTimeout(150);

@@ -714,6 +714,7 @@ function openLastDoneDialog(task) {
         const was = t.parts.length ? t.parts.map(p => p.lastDone) : [t.lastDone], same = list => list.every(v => v === list[0]);
         t.parts.forEach((p, i) => moveDoneMarks(d, t.id, p.id, was[i], values[i]));
         if (same(was) && same(values)) moveDoneMarks(d, t.id, null, was[0], values[0]);
+        if (t.parts.length) t.parts.forEach((p, i) => settleEarlier(d, t, p.id, was[i], values[i], today)); else settleEarlier(d, t, null, was[0], values[0], today);
         if (t.parts.length) t.parts.forEach((p, i) => { if (p.lastDone !== values[i]) touch(Object.assign(p, { lastDone: values[i] })); });
         else t.lastDone = values[0];
         touch(t);

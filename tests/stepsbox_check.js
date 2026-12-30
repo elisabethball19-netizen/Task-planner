@@ -18,7 +18,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const browser = await chromium.launch();
   for (const page of ['index.html', 'test.html']) {
     const N = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
-    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/${page}`);
+    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); /* the Links and Steps bars open (S257; closed at first: tests/todayplain_check.js) */ await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { openBoxes.has = () => true; })); await p.goto(`${base}/${page}`);
     await p.evaluate(() => { commitChange('x', d => { d.settings.setupDone = true; const T = f => d.tasks.push(makeTask({ minutes: 10, ...f }));
         T({ id: 'k', name: 'Kitchen sink', every: 1, unit: 'month', notes: 'Disposal cleaner pods', parts: [{ id: 'a', name: 'Disposal', minutes: 5 }, { id: 'b', name: 'Scrub the whole kitchen sink, the faucet and the drain with baking soda', minutes: 5 }] });
         T({ id: 'g', name: 'Clear out the garage', repeats: false, dueDate: '2026-12-14', parts: [{ id: 'g1', name: 'Shelves', minutes: 20 }, { id: 'g2', name: 'Floor', minutes: 10 }] });

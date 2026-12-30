@@ -18,7 +18,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   // Lines go exactly where a case puts them (on: day), so what waits is known. on 1 = today.
   const page = async (tasks, f = {}, file = 'test.html') => {
     const p = await (await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 })).newPage(); p.setDefaultTimeout(4000); p.on('pageerror', e => ok(false, 'page error: ' + e.message));
-    await p.clock.setFixedTime(new Date('2026-12-30T09:00:00')); await p.goto(`${base}/${file}`);
+    await p.clock.setFixedTime(new Date('2026-12-30T09:00:00')); /* Not this week open (S260) */ await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const has = openDone.has.bind(openDone); openDone.has = k => String(k).startsWith('out|') || has(k); })); await p.goto(`${base}/${file}`);
     await p.evaluate(({ tasks, f }) => {
       const T = ({ on, ...x }) => makeTask({ name: x.id, minutes: 20, every: 1, unit: 'month', lastDone: null, ...x });
       window.show = d => appData.week.entries.filter(e => e.day === d && !e.skipped).map(e => e.taskId + (e.partId ? '/' + e.partId : '') + (e.done ? '*' : '')).sort().join(' ');
@@ -45,14 +45,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const p = await page([full, { id: 'Sweep floors', on: 1, minutes: 20, ...late }, { id: long, minutes: 15, ...late }, { id: 'Dust the shelves', on: 3, minutes: 20 }, { id: 'new', minutes: 20 }], {}, file), s0 = await show(p), snap = f => file === 'index.html' ? p.screenshot({ path: `${shots}/${f}.png` }) : null;
     await skip(p, 'Sweep floors'); await wait(p);
     ok(!await dialogs(p) && !await p.locator('.undo-toast').count() && await show(p) === 'full' && await crossed(p) === 'Sweep floors', `${file}: Not this week is one tap, no question, crossed out`);
-    ok(await line(p, 'Sweep floors').locator('s').count() === 0 && await line(p, 'Sweep floors').locator('.plan-task-minutes').innerText() === 'Not this week' && await line(p, 'Sweep floors').locator('.plan-task-check, .plan-task-title svg').count() === 0 && await line(p, 'Sweep floors').locator('.plan-task-title').evaluate(e => getComputedStyle(e).color + getComputedStyle(e).fontStyle + getComputedStyle(e).textDecorationLine) === 'rgb(138, 145, 152)italicnone', `${file}: gray and italic, no X, no line through (S246)`);
+    ok(await line(p, 'Sweep floors').locator('s').count() === 0 && await line(p, 'Sweep floors').locator('.plan-task-minutes').count() === 0 && await p.locator('[data-date^="out|"]').innerText() === 'Not this week 1' && await line(p, 'Sweep floors').locator('.plan-task-check, .plan-task-title svg').count() === 0 && await line(p, 'Sweep floors').locator('.plan-task-title').evaluate(e => getComputedStyle(e).color + getComputedStyle(e).fontStyle + getComputedStyle(e).textDecorationLine) === 'rgb(138, 145, 152)italicnone', `${file}: gray and italic, no X, no line through (S246)`);
     await line(p, 'Sweep floors').locator('.plan-task-toggle').click(); await snap('crossed-week');
     ok((await line(p, 'Sweep floors').locator('.task-action').allInnerTexts()).join('|') === 'Edit task|Restore task', `${file}: opens to Edit task and Restore task`);
     await line(p, 'Sweep floors').locator('[data-action=restore-task]').click(); await wait(p); ok(await show(p) === s0 && !await crossed(p), `${file}: Restore task`);
     await undo(p); ok(await crossed(p) === 'Sweep floors', `${file}: Undo crosses it out again`);
     await p.evaluate(() => replan()); ok(await crossed(p) === 'Sweep floors' && !/Sweep/.test(await p.evaluate(() => [0, 1, 2, 3, 4, 5, 6].map(show).join())), `${file}: Re-plan leaves it out`); await undo(p);
     await p.evaluate(() => showView('today')); const t = p.locator('.days-task.crossed', { hasText: 'Sweep floors' }); await snap('crossed-today');
-    ok(await t.count() === 1 && await t.locator('.crossed-check:checked').evaluate(e => getComputedStyle(e).backgroundImage + getComputedStyle(e).borderTopColor) === 'nonergba(0, 0, 0, 0)' && await t.locator('.days-task-name').evaluate(e => getComputedStyle(e).color + getComputedStyle(e).fontStyle + getComputedStyle(e).textDecorationLine) === 'rgb(138, 145, 152)italicnone' && /Not this week/.test(await t.innerText()) && !await t.locator('.days-task-more').count(), `${file}: on Today, no X (S246)`);
+    ok(await t.count() === 1 && await t.locator('.crossed-check:checked').evaluate(e => getComputedStyle(e).backgroundImage.includes('M7 7l10') + getComputedStyle(e).borderTopColor) === 'truergb(68, 68, 68)' && await t.locator('.days-task-name').evaluate(e => getComputedStyle(e).color + getComputedStyle(e).fontStyle + getComputedStyle(e).textDecorationLine) === 'rgb(36, 36, 36)normalnone' && !/Not this week/.test(await t.innerText()) && await p.locator('.days-out .days-group-label').innerText() === 'NOT THIS WEEK' && !await t.locator('.days-task-more').count(), `${file}: on Today, its own section, regular letters, an X in the box (S259) ${await t.locator('.days-task-name').evaluate(e => getComputedStyle(e).color + getComputedStyle(e).fontStyle)}`);
     await p.evaluate(() => { const s = document.querySelector('.hide-checked input'); if (s) s.click(); }); ok(!await t.count(), `${file}: Hide checked hides it`); await p.evaluate(() => document.querySelector('.hide-checked input').click());
     await t.locator('.days-task-name').click(); await wait(p); ok(await show(p) === s0, `${file}: a tap on Today restores it`);
     // Change task: her own pick
@@ -77,7 +77,6 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(/new/.test(await top(p).locator('.suggest-task').innerText()), `${file}: the one as long first (S247)`);
     await top(p).locator('[data-another]').click(); ok(/Wipe down/.test(await top(p).locator('.suggest-task').innerText()) && /15 min · Last done Nov 1/.test(await top(p).locator('.suggest-task').innerText()), `${file}: Another idea`); await top(p).locator('[data-another]').click(); await check(p); await wait(p);
     ok(!await dialogs(p) && await show(p) === 'full new', `${file}: the check uses it (${await show(p)})`); await undo(p);
-    await p.evaluate(() => showView('today')); await p.locator('.days-task', { hasText: 'Sweep floors' }).locator('.days-task-more').click(); await snap('change-today'); await p.locator('.days-task-actions [data-action=change]').click(); await top(p).locator('.tl-search').fill('new'); await pickRow(p, 'new'); await check(p); ok(await show(p) === 'full new', `${file}: the same on Today`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: nothing runs off the side`);
   }
   {
@@ -150,7 +149,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const p = await page(week2, {}, file), nline = name => p.locator('.plan-task', { hasText: name }).first(), snap = f => file === 'index.html' ? p.screenshot({ path: `${shots}/${f}.png` }) : null;
     await p.locator('.week-selector input[value="1"]').click(); const s0 = await pv(p);
     await nline('Sweep').locator('.plan-task-toggle').click(); await nline('Sweep').locator('[data-action=skip]').click(); await wait(p);
-    ok(await nx(p) === 'Sweep floors@1' && !/Sweep/.test(await pv(p)) && await nline('Sweep').locator('.plan-task-minutes').innerText() === 'Not next week', `${file}: Not next week crosses it out on its day (${await nx(p)})`);
+    ok(await nx(p) === 'Sweep floors@1' && !/Sweep/.test(await pv(p)) && /Not next week 1/.test(await p.locator('[data-date^="out|"]').innerText()), `${file}: Not next week crosses it out on its day (${await nx(p)})`);
     await nline('Sweep').locator('.plan-task-toggle').click(); await snap('next-crossed'); ok((await nline('Sweep').locator('.task-action').allInnerTexts()).join('|') === 'Edit task|Restore task', `${file}: Edit task, Restore task`);
     await nline('Sweep').locator('[data-action=restore-task]').click(); await wait(p); ok(await pv(p) === s0 && !await nx(p), `${file}: restored, all as before`); await undo(p); ok(await nx(p) === 'Sweep floors@1', `${file}: Undo`); await undo(p); ok(await pv(p) === s0, `${file}: Undo again`);
     const open = async () => { if (!await nline('Sweep').evaluate(e => e.classList.contains('open'))) await nline('Sweep').locator('.plan-task-toggle').click(); await nline('Sweep').locator('[data-action=change]').click(); await wait(p); };

@@ -45,11 +45,6 @@ const LONG = 'Wipe down the kitchen cabinets, the pantry shelves and the top of 
     ok(open1 && !(await windows()) && await p.evaluate(() => appData.week.entries[0].day) === 5 && await steps() === n0 + 1 && !(await p.locator('.undo-toast').count()), `${T}: Saturday is only picked; the (double) check moves it once, with no message`);
     await p.screenshot({ path: `${shots}/${T}-onetap-toast.png` }); await p.click('#undo'); await wait(); ok(await p.evaluate(() => appData.week.entries[0].day) === 2, `${T}: the Undo arrow puts it back`);
 
-    // Done on: nothing picked beforehand
-    await p.evaluate(() => entryDoneEarlier(appData.week.entries[0].id)); await wait(); const none = await picked(); await row('Monday').click(); await wait();
-    ok(none === 0 && !(await windows()) && await p.evaluate(() => appData.week.entries[0].doneDate) === '2026-12-14' && await p.locator('.undo-toast').count() === 0, `${T}: Done on: nothing picked beforehand, one tap marks it done Monday, no message`);
-    await p.click('#undo'); await wait(); ok(await p.evaluate(() => !appData.week.entries[0].done && !appData.tasks[0].lastDone), `${T}: Undo takes it back`);
-
     // Schedule a task without a date: Today isn't shown as picked and can be tapped; again on the same day adds no Undo step
     await p.evaluate(() => scheduleTask('o')); await wait(); const free = await picked(); await top().locator('[data-dialog-act=save]').click(); await wait(); const asks = await top().locator('.form-dialog-error').textContent() === 'Pick a day.'; await row('Today').click(); await top().locator('[data-dialog-act=save]').click(); await wait(); const n1 = await steps();
     const when = await p.evaluate(() => oneTimeDate(appData, findTask('o'))); await p.evaluate(() => scheduleTask('o')); await wait(); const now = await picked(); await row('Today').click(); await top().locator('[data-dialog-act=save]').click(); await wait();
