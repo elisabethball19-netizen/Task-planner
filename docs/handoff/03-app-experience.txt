@@ -24,6 +24,7 @@ THIS WEEK
 - On This Week a task is its name with one small line under it: '10 min · Last done Dec 27' (S224); both parts have a switch in Settings.
 - What is done moves under a closed Completed line on the day she did it, planned for that day or not (S170, S184). A past day shows '6 of 9 tasks completed in 40 minutes' (S171); a tap opens it to a short list of Completed and Not completed (S203).
 - This week / Next week: next week is a preview, nothing is saved by looking (S129). Its tasks have the same options as This Week's (S185).
+- An opened task that doesn't show in full scrolls to the middle of the screen (S242).
 - Reschedule goes to any date; for a repeating task only that turn moves (S130). Every opened task on Tasks that isn't daily has Schedule or Reschedule (S179) and Delete task (S174). Not this week is one tap: the task stays on its day crossed out with an X, takes no time and isn't counted; Restore task (This Week) or a tap (Today, Coming up, Smorgas Today) brings it back (S237). Change task puts another task in its place: Swap day, Suggest task, or her own pick, grouped by how long tasks take (S236, S240).
 - A task longer than any of her days says 'Too long for your days'; Split it up on its card makes parts (steps) that fit, and a one-time one is planned one part a week (S235), up to two when it's pinned (S239).
 - Opened cards have their icons in the same spots on every page: Edit task first, Done under it, Reschedule last (S181, S182).
