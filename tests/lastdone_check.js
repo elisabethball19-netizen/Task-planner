@@ -1,4 +1,4 @@
-/* S249 Tapping the last done date under a task on This Week or Next week changes it: `lastDoneLink`, `metaRow`, `moveDoneMarks` in
+/* S251 Tapping the last done date under a task on This Week or Next week changes it: `lastDoneLink`, `metaRow`, `moveDoneMarks` in
    js/week.js, `openLastDoneDialog` in js/library.js. Fixed clock. Run from the repo root: node tests/lastdone_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');

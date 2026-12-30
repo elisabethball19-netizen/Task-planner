@@ -157,18 +157,29 @@ function afterDialogClosed(fn) {
    One tap picks and closes, no check (S149, her yes 2026-12-27 5:10 PM); a tap on the row already picked keeps it; the X,
    Back and a tap outside change nothing. value: only what is really set now, never a guess, since its row shows as picked. */
 // allowNone: tapping the picked choice again clears it, calling onPick('') (Trip kind, her ask 2026-12-21 4:28 PM: no 'No kind' row).
-function openChoiceDialog({ title, choices, value, onPick, search = false, allowNone = false }) {
+// addNew: a search that can also make a new one: { note, onAdd(name) }, the row 'Add “name”' on top while something is typed that isn't
+// in the list, like a typed side in Meal Rotation's Add a side (S249, her ask 2026-12-30).
+function openChoiceDialog({ title, choices, value, onPick, search = false, allowNone = false, addNew = null }) {
   const dialog = openFormDialog({
     title, noSave: true,
     build: body => {
       // search: the app's search bar (searchLine in js/library.js) above the list; it hides choices that don't match (her ask 2026-12-20).
-      body.innerHTML = `${search ? searchLine('choice-search', '') : ''}<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(c =>
+      body.innerHTML = `${search ? searchLine('choice-search', '', addNew ? 'Search or type a new task' : undefined) : ''}${addNew ? `<button type="button" class="choice-new" hidden>${icon('plus')}<span><span></span><small>${escapeHtml(addNew.note)}</small></span></button>` : ''}<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${choices.map(c =>
         `<label class="choice-option"><input type="radio" name="choice" value="${escapeHtml(String(c.value))}"${String(c.value) === String(value) ? ' checked' : ''}><span>${escapeHtml(c.label)}</span></label>`).join('')}</div>${search ? '<p class="empty-note choice-none" hidden>No tasks match.</p>' : ''}`;
       if (search) body.querySelector('[data-action-input=choice-search]').addEventListener('input', event => {
         const q = event.target.value.trim().toLowerCase(); let shown = 0;
-        body.querySelectorAll('.choice-option').forEach(o => { const hit = !q || o.textContent.toLowerCase().includes(q); o.hidden = !hit; shown += hit; });
-        body.querySelector('.choice-none').hidden = shown > 0;
+        body.querySelectorAll('.choice-list .choice-option').forEach(o => { const hit = !q || o.textContent.toLowerCase().includes(q); o.hidden = !hit; shown += hit; });
+        const add = body.querySelector('.choice-new');
+        if (add) { add.hidden = !typed() || choices.some(c => c.label.trim().toLowerCase() === typed().toLowerCase()); add.querySelector('span>span').textContent = `Add “${typed()}”`; }
+        body.querySelector('.choice-none').hidden = shown > 0 || !!add && (!add.hidden || !q);
       });
+      const typed = () => body.querySelector('[data-action-input=choice-search]').value.trim().replace(/\s+/g, ' ');
+      if (addNew) {
+        const add = body.querySelector('.choice-new');
+        add.addEventListener('click', () => { if (dialog.picked) return; dialog.picked = true; addNew.onAdd(typed()); dialog.close(); });
+        // Enter adds it when nothing in the list matches.
+        body.querySelector('[data-action-input=choice-search]').addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (!add.hidden && !body.querySelector('.choice-list .choice-option:not([hidden])')) add.click(); });
+      }
       const pick = input => {
         if (dialog.picked) return; dialog.picked = true;
         try { onPick(allowNone && String(value) === input.value ? '' : choices.find(c => String(c.value) === input.value).value); dialog.close(); }
