@@ -346,4 +346,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 2:36 PM S265: 'I think I should be able to collapse steps on this page' (Tasks). Steps and, by Claude's choice, Links there are the bars from This Week: closed at first with a count, arrow on the right, adding inside. Replaces the always open boxes there.
 - 2026-12-30 2:54 PM S268, Change task: 'Rename to "some other week"' (was Not this week, above the check), and the green '1 picked, 20 min' line removed: 'For the longest time I thought it was associated with the bathroom task. It was confusing'. The total stays in Swap day, where it is one sentence.
 - 2026-12-30 2:45 PM (her yes) S269: each In a full week choice says what it means. WHY: Can slip a week and Can wait longer sounded the same to her.
-- 2026-12-30 3:03 PM S270, above Some other week / Later this week: 'Change this to say "move (task) to:"'. No minutes there; they show higher up.
+- 2026-12-30 3:03 PM S271, above Some other week / Later this week: 'Change this to say "move (task) to:"'. No minutes there; they show higher up.
