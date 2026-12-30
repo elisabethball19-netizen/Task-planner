@@ -51,11 +51,13 @@ const foldKey = (group, day) => `${group.taskId}|${day}${group.steps.every(x => 
    openBoxes: the bars opened, 'card|links' or 'card|steps' (card = the line's key, or foldKey for a task's steps). Closing a card closes them. */
 const openBoxes = new Set();
 const closeBoxes = card => ['links', 'steps'].forEach(x => openBoxes.delete(`${card}|${x}`));
-// The bar itself. With nothing to open yet there is no arrow, and its name starts at the left edge (her picture 2026-12-30, S262).
-function boxHead(name, count, id, extra = '') {
-  const open = openBoxes.has(id), inner = `${count ? `<span class="link-row-arrow">${icon(open ? 'chevronDown' : 'chevronRight')}</span>` : ''}<strong>${name}${count ? ` <span class="box-count">${count}</span>` : ''}</strong>`;
-  return `<div class="links-head">${count ? `<button type="button" class="box-toggle" data-action="toggle-box" data-box="${escapeHtml(id)}" aria-expanded="${open}">${inner}</button>` : `<span class="box-toggle">${inner}</span>`}${extra}</div>`;
+// The bar itself: its name at the left edge (her picture 2026-12-30, S262). Empty it has a + on the right; with something in it a down
+// arrow there instead, and adding more is the last row inside (boxAddRow; her ask 2026-12-30 2:09 PM, S263).
+function boxHead(name, count, id, add = '') {
+  const open = openBoxes.has(id);
+  return `<div class="links-head">${count ? `<button type="button" class="box-toggle" data-action="toggle-box" data-box="${escapeHtml(id)}" aria-expanded="${open}"><strong>${name} <span class="box-count">${count}</span></strong><span class="box-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>` : `<strong>${name}</strong>${add}`}</div>`;
 }
+const boxAddRow = (attrs, text, label) => `<button type="button" class="box-add" ${attrs} aria-label="${escapeHtml(label)}"><span class="box-add-icon">${icon('plus')}</span><span>${text}</span></button>`;
 function toggleBox(id) {
   if (!openBoxes.delete(id)) openBoxes.add(id);
   if (id.endsWith('|steps')) openEntry = id.startsWith(`${openEntry}|`) ? openEntry : null;   // a step opened in a closed bar is closed too
@@ -100,7 +102,7 @@ function stepsLine(group, day, date = null) {
     ${metaRow(toggle, minutes, `${steps.length} steps`, who, lastDoneLink(taskLastDone(task), task.name))}</div>
     <button type="button" class="iconbtn plan-task-toggle" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `${taskNoteHtml(task)}<div class="task-actions plan-task-actions">${actionButtons(actions)}</div>${linksBox(task, null, null, `${key}|links`)}
-      <div class="links-box steps-box">${boxHead('Steps', steps.length, box, done ? '' : addStepsButton(task))}${openBoxes.has(box) ? `<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>` : ''}</div>` : ''}</div>`;
+      <div class="links-box steps-box">${boxHead('Steps', steps.length, box, done ? '' : addStepsButton(task))}${openBoxes.has(box) ? `<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>${done ? '' : addStepsRow(task)}` : ''}</div>` : ''}</div>`;
 }
 // S220: what a someday task in spare time says under its name, and why it is there when opened.
 const SPARE_TEXT = 'If there’s time';
@@ -683,6 +685,7 @@ function reopenEntry(d, e) {
    (one-time and Every day tasks); a repeating task's steps have their own lines on Today and This Week. */
 // add: with the + for more steps, and then also shown for a task without any (S262, her ask 2026-12-30); not on Today, nor on a finished line.
 const addStepsButton = task => `<button type="button" class="iconbtn links-add" data-action="add-steps" data-steps-for="${escapeHtml(task.id)}" title="Add steps" aria-label="Add steps to ${escapeHtml(task.name)}">${icon('plus')}</button>`;
+const addStepsRow = task => boxAddRow(`data-action="add-steps" data-steps-for="${escapeHtml(task.id)}"`, 'Add step', `Add steps to ${task.name}`);
 // After steps were added the card is open with its steps showing: the task's line on that day may have become several.
 function showStepsAdded(taskId, day) {
   if (document.getElementById('view').dataset.view !== 'week') return;
@@ -699,7 +702,7 @@ function stepsBox(task, fold = null, add = false) {
   return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}">${fold ? boxHead('Steps', task.parts.length, fold, add ? addStepsButton(task) : '') : `<div class="links-head"><strong>Steps</strong>${add ? addStepsButton(task) : ''}</div>`}${fold && !openBoxes.has(fold) ? '' : task.parts.map(p => {
     const done = stepIsDone(task, p, today), when = !p.lastDone ? 'Not done yet' : p.lastDone === today ? 'Done today' : `Last done ${friendlyDate(p.lastDone, parseDate(today))}`;
     return `<label class="step-row${done ? ' done' : ''}"><input type="checkbox" class="done-check" data-step-tick="${escapeHtml(p.id)}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(p.name)}"><span class="link-row-text"><span class="link-row-name">${escapeHtml(p.name)}</span><small>${[displaySetting('showMinutes') ? minutesText(partMinutes(task, p)) : '', when].filter(Boolean).join(' · ')}</small></span></label>`;
-  }).join('')}</div>`;
+  }).join('') + (fold && add && task.parts.length ? addStepsRow(task) : '')}</div>`;
 }
 // Ticks or unticks one step. Used inside commitChange.
 function setStepDone(d, taskId, partId, on, today) {

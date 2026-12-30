@@ -58,7 +58,7 @@ const NOW = new Date('2026-12-29T10:00:00');   // a Tuesday
     };
     await p.click('#bottomNav [data-view=week]'); await rowsOn('This Week', '#view .plan-task:not(.plan-task .plan-task)', '.plan-task-toggle', 15);
     // One that already shows doesn't move the page.
-    await p.evaluate(() => { openEntry = null; renderView(); scrollBy({ top: document.querySelector('.plan-task').getBoundingClientRect().top - 130, behavior: 'instant' }); }); const was = await still(); await p.locator('.plan-task-toggle').first().tap(); ok(await still() === was, `${N}: a task that shows in full stays put`);
+    await p.evaluate(() => { window.wereOpen = openBoxes.has; openBoxes.has = () => false; openEntry = null; renderView(); scrollBy({ top: document.querySelector('.plan-task').getBoundingClientRect().top - 130, behavior: 'instant' }); }); const was = await still(); await p.locator('.plan-task-toggle').first().tap(); ok(await still() === was, `${N}: a task that shows in full stays put`); await p.evaluate(() => { openBoxes.has = window.wereOpen; });   // with its bars closed, as it opens
     // Opened steps, then a step inside.
     await p.evaluate(() => { openEntry = null; openSteps.clear(); renderView(); }); await p.locator('.plan-steps .plan-task-toggle').first().tap(); await rowsOn('steps', '#view .steps-list .plan-task', '.link-row-toggle', 3);
     if (T === 'index.html' && width === 360 && !smooth) {

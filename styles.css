@@ -1176,11 +1176,20 @@ body.trip-selecting .quick-add-fab{display:none}
 .task-row .links-box{margin-right:-36px}   /* as wide as the row, like its actions */
 .links-head{display:flex;align-items:center;min-height:36px;font-size:calc(15px * var(--text-factor,1));color:#242424}
 .links-head strong{flex:1;font-weight:650}
-/* S257: Links and Steps as closed bars on This Week; the arrow sits where the rows' arrows do. */
+/* S257, S263: Links and Steps as closed bars on This Week; the arrow is on the right, where an empty one has its +. */
+.box-arrow{flex:0 0 36px;height:36px;display:flex;align-items:center;justify-content:center}
+.box-arrow svg{width:25px;height:25px;stroke:#444;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.box-add{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;padding:0;border:0;background:none;color:#3a424b;font:inherit;font-size:calc(15px * var(--text-factor,1));text-align:left}
+.box-add-icon{flex:0 0 20px;margin-left:-3px;display:flex}
+.step-row~.box-add{gap:10px}   /* under the tick boxes */
+.step-row~.box-add .box-add-icon{flex-basis:22px;margin:0;justify-content:center}
+.box-add-icon svg{width:19px;height:19px;stroke:#444;stroke-width:1.9;fill:none;stroke-linecap:round}
 .box-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .links-head .box-count{margin-left:3px;font-size:calc(13px * var(--text-factor,1));font-weight:400;color:var(--text-secondary)}
 .links-box .iconbtn{flex:0 0 36px;width:36px;height:36px;min-height:36px;margin-right:-4px;color:#444}
 .links-add svg{width:20px;height:20px}
+.plan-task .links-head{min-height:40px}
+.plan-task .links-box .iconbtn,.box-arrow{margin-right:-7px}   /* under the card's own arrow */
 .link-row-head{display:flex;align-items:flex-start}
 .link-row-toggle{flex:1;min-width:0;display:flex;align-items:flex-start;gap:6px;min-height:40px;padding:5px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .link-row-arrow{flex:0 0 20px;height:22px;display:flex;align-items:center;margin-left:-3px}

@@ -81,7 +81,7 @@ function linksBox(task, partId = null, only = null, fold = null) {
     const key = linkRowKey(r), isOpen = openLinkRow === `${task.id}|${partId || ''}|${key}`, name = escapeHtml(linkRowName(appData, r)), other = findTask(r.other);
     return `<div class="link-row${isOpen ? ' open' : ''}${other.paused ? ' link-paused' : ''}" data-link-row="${escapeHtml(key)}"><div class="link-row-head"><button type="button" class="link-row-toggle" data-link-act="toggle" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${name}</span><small>${escapeHtml(linkWhen(r, task, partId))}${other.paused ? ' · Paused' : rowMissed(appData, r, task) ? ' · Doesn’t fit this week' : ''}</small></span></button>${isOpen ? `<button type="button" class="iconbtn link-row-remove" data-link-act="remove" title="Remove link" aria-label="Remove link to ${name}">${icon('close')}</button>` : ''}</div>
       ${isOpen ? `<div class="task-actions link-row-actions">${linkButtons(r, other)}</div>` : ''}</div>`;
-  }).join('')}</div>`;
+  }).join('') + (fold && rows.length ? boxAddRow('data-link-act="add"', 'Add link', `Link a task to ${task.name}`) : '')}</div>`;
 }
 // The same places as on a task card: Edit task and Pause on top, Done today under them (her asks 2026-12-28 1:31 PM).
 // Pause is the linked task's own, like on its card (her note 1:52 PM); a paused task's links are gray and crossed out.
