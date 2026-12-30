@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v313';
+const APP_VERSION = 'v314';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -232,7 +232,7 @@ document.getElementById('topActions').addEventListener('click', event => {
 let quickBar = null, quickBarShown = false, lastScrollY = window.scrollY;
 function syncQuickBar() {
   if (!quickBar) return;
-  for (const b of quickBar.children) {
+  for (const b of quickBar.querySelectorAll('[data-quick]')) {
     const real = document.getElementById(b.dataset.quick); b.hidden = !real; if (!real) continue;
     b.innerHTML = real.innerHTML; b.title = real.title; b.setAttribute('aria-label', real.getAttribute('aria-label')); b.disabled = real.disabled;
   }
@@ -240,7 +240,7 @@ function syncQuickBar() {
 function showQuickBar(shown) {
   if (shown && !quickBar) {
     quickBar = document.createElement('div'); quickBar.id = 'topQuickBar'; quickBar.setAttribute('role', 'toolbar'); quickBar.setAttribute('aria-label', 'Quick actions');
-    quickBar.innerHTML = [...TOP_ACTIONS.map(a => a.id), 'copyLink'].map(id => `<button type="button" class="iconbtn" data-quick="${id}"></button>`).join('');   // copyLink: js/copylink.js, hidden unless on
+    quickBar.innerHTML = [...TOP_ACTIONS.map(a => a.id), 'copyLink'].map(id => `<button type="button" class="iconbtn" data-quick="${id}"></button>`).join('') + `<span class="app-version" aria-label="Version ${APP_VERSION}">${APP_VERSION}</span>`;   // the version as at the top (S231); copyLink: js/copylink.js, hidden unless on
     quickBar.addEventListener('click', event => { const b = event.target.closest('button'); if (b) document.getElementById(b.dataset.quick).click(); });
     document.body.append(quickBar); quickBar.getBoundingClientRect();   // laid out hidden first, so the first time slides in too
   }
