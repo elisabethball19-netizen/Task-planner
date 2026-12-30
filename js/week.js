@@ -48,7 +48,7 @@ function groupSteps(rows) {
 }
 const foldKey = (group, day) => `${group.taskId}|${day}${group.steps.every(x => x.done) ? '|done' : ''}`;
 /* S257 (her drawing 2026-12-30): an opened card on This Week is its icons, then a closed Links bar, then a closed Steps bar.
-   openBoxes: the bars opened, 'card|links' or 'card|steps' (card = the line's key, or foldKey for a task's steps). Closing a card closes them. */
+   openBoxes: the bars opened, 'card|links' or 'card|steps' (card = the line's key, foldKey for a task's steps, or 't:id' for a card on Tasks, S265). Closing a card closes them. */
 const openBoxes = new Set();
 const closeBoxes = card => ['links', 'steps'].forEach(x => openBoxes.delete(`${card}|${x}`));
 // The bar itself: its name at the left edge (her picture 2026-12-30, S262). Empty it has a + on the right; with something in it a down
@@ -191,7 +191,7 @@ const splitAction = task => canSplit(appData, task, todayString()) ? [['split', 
 // Why it is offered, and which piece it is about: the task or this step.
 function longEntryNote(entry, task) { return !entry.done && longPieces(appData, task, todayString()).some(x => x.partId === (entry.partId || null)) ? longWords(appData) : ''; }
 const longHtml = task => { const text = longText(appData, task, todayString()); return text ? `<p class="field-hint spare-note">${escapeHtml(text)}</p>` : ''; };
-function splitUp(taskId) { const today = todayString(); openEntry = null; commitChange('Split it up', d => splitTask(d, taskId, today)); }
+function splitUp(taskId) { const today = todayString(); openEntry = null; openBoxes.add(`t:${taskId}|steps`); commitChange('Split it up', d => splitTask(d, taskId, today)); }
 const TIMER_ACTION = ['timer', 'timer', 'Start timer'];   // O7 js/timer.js
 
 // day 7 to 13 is next week, whose tasks come from the preview (S129).
@@ -688,14 +688,14 @@ const addStepsButton = task => `<button type="button" class="iconbtn links-add" 
 const addStepsRow = task => boxAddRow(`data-action="add-steps" data-steps-for="${escapeHtml(task.id)}"`, 'Add step', `Add steps to ${task.name}`);
 // After steps were added the card is open with its steps showing: the task's line on that day may have become several.
 function showStepsAdded(taskId, day) {
-  if (document.getElementById('view').dataset.view !== 'week') return;
+  if (document.getElementById('view').dataset.view !== 'week') { openBoxes.add(`t:${taskId}|steps`); renderView(); return; }   // on Tasks (S265)
   const mine = root => [...root.querySelectorAll('.plan-task[data-line]:not(.steps-list .plan-task):not(.done):not(.crossed)')].filter(r => lineTaskId(r.dataset.line) === taskId);
   const row = [...document.querySelectorAll('.day-tasks')].filter(x => Number(x.closest('[data-day]')?.dataset.day) === day).flatMap(mine)[0] || mine(document)[0]; if (!row) return;
   const fold = row.querySelector('[data-steps-fold]')?.dataset.stepsFold, key = fold || row.dataset.line;
   if (fold) { openSteps.add(fold); openEntry = null; } else openEntry = key;
   openBoxes.add(`${key}|steps`); renderView();
 }
-// fold: on This Week it is a bar that opens (S257); its id in openBoxes.
+// fold: on This Week and Tasks it is a bar that opens (S257, S265); its id in openBoxes. Without it (Today) the steps just show.
 function stepsBox(task, fold = null, add = false) {
   if (!task || task.paused || !(add || task.parts.length)) return '';
   const today = todayString();

@@ -71,7 +71,7 @@ function saveLinkRows(d, t, was, rows, today) {
 /* ---------- the Links box on an opened card ---------- */
 let openLinkRow = null;   // the link showing its actions: 'task|step|its key'
 // partId: the step this card is for; links of the task's other steps are left off it.
-// fold: on This Week it is a bar that opens (S257, boxHead in js/week.js); its id in openBoxes.
+// fold: on This Week and Tasks it is a bar that opens (S257, boxHead in js/week.js); its id in openBoxes.
 // only: just these rows, under the task's own name (All links, js/setlists.js).
 function linksBox(task, partId = null, only = null, fold = null) {
   if (!task || !isRepeating(task) || (task.kind === 'always' && !only)) return '';
