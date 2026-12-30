@@ -178,7 +178,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Move, with Back and X
     const second = await p.evaluate(() => { const e = appData.week.entries.find(x => !x.done && x.day < 6); return { id: e.id, name: entryName(appData, e), day: e.day }; });
     await lineOf(second.name).locator('.plan-task-toggle').click(); await lineOf(second.name).locator('[data-action=move]').click();
-    ok((await top().locator('.choice-option span').allTextContents()).filter((t, i) => i || !/^Later this week \(\w+(, in place of .+)?\)$/.test(t)).join('|') === 'Today (Wednesday, Dec 16)|Thursday, Dec 17|Friday, Dec 18|Saturday, Dec 19|Sunday, Dec 20|Monday, Dec 21|Tuesday, Dec 22|Pick a date', `${T}: Move offers the next seven days and Pick a date`);
+    ok((await top().locator('.choice-option span').allTextContents()).filter((t, i) => i || t !== 'Later this week').join('|') === 'Today (Wednesday, Dec 16)|Thursday, Dec 17|Friday, Dec 18|Saturday, Dec 19|Sunday, Dec 20|Monday, Dec 21|Tuesday, Dec 22|Pick a date', `${T}: Move offers the next seven days and Pick a date`);
     await top().locator('.choice-option:has(span:text-is("Sunday, Dec 20"))').isVisible(); await p.goBack(); await p.waitForTimeout(50);
     ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(id => appData.week.entries.find(e => e.id === id).day, second.id) === second.day, `${T}: Back closes Move without moving`);
     await lineOf(second.name).locator('[data-action=move]').click();

@@ -192,7 +192,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const weekWas = await p.evaluate(() => JSON.stringify(appData.week.entries)), shows = n => card(n).textContent();
     await card(2).locator('[data-action=move]').click();
     const opts = await p.locator('.form-dialog .choice-option').allTextContents();
-    ok(opts.length === 10 && opts[0].trim() === 'Later next week (Thursday)' && opts[8].includes('Wednesday, Dec 23') && await p.locator('.form-dialog .choice-option input:checked').count() === 1, `${T}: the day list has the coming days, its own day and Pick a date (${opts.map(x => x.trim())}; ${await p.locator('.form-dialog .choice-option input:checked').count()})`);
+    ok(opts.length === 10 && opts[0].trim() === 'Later next week' && opts[8].includes('Wednesday, Dec 23') && await p.locator('.form-dialog .choice-option input:checked').count() === 1, `${T}: the day list has the coming days, its own day and Pick a date (${opts.map(x => x.trim())}; ${await p.locator('.form-dialog .choice-option input:checked').count()})`);
     await p.screenshot({ path: `${shots}/${T}-s138-days.png` });
     await p.locator('.form-dialog .choice-option', { hasText: 'Monday' }).click(); await p.click('.form-dialog [data-dialog-act=save]'); await p.waitForTimeout(100);
     ok((await shows(0)).includes('recycling') && !(await shows(2)).includes('recycling') && await title() === 'Next Week’s Tasks', `${T}: moved to Monday the 21st, gone from Wednesday, still on Next week`);

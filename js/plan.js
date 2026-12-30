@@ -1590,16 +1590,18 @@ function dayTakes(data, lines, day, rules) {
   if (!dayWeight(data, date) || isTripDay(data, date) || keptOff(data, task, date) || (task.kind === 'turn' && isRepeating(task) && !allowedOn(task, weekdayOf(date)))) return false;
   return !lines.some(e => there.some(x => (x.taskId === e.taskId && (x.partId || null) === (e.partId || null)) || apartClash(rules, x, e)));
 }
+// A step of a one-time task whose steps go one after another (S252): off its day, the row would have a gap.
+function stepInRow(data, e) { return !!e.partId && inARow(data, entryTask(data, e), data.week.weekStart); }
 // A line the app may put on another day of the week by itself: one it planned, that nothing ties to its day.
 function canShift(data, e) {
   const task = entryTask(data, e); if (!task || e.done || e.picked || e.late || e.linkedTo || !entryMinutes(data, e) || taskHelper(data, task)) return false;
-  return isSpare(e) || (!e.oneTime && isRepeating(task) && task.kind === 'turn' && !manyTurns(task) && !togetherKey(data, task) && !activeLinks(data, task).length && !data.tasks.some(t => activeLinks(data, t).some(l => l.taskId === task.id)));
+  return (isSpare(e) && !stepInRow(data, e)) || (!e.oneTime && isRepeating(task) && task.kind === 'turn' && !manyTurns(task) && !togetherKey(data, task) && !activeLinks(data, task).length && !data.tasks.some(t => activeLinks(data, t).some(l => l.taskId === task.id)));
 }
 /* What may make room, the lowest first; null: it stays. Only what the app planned itself: not a day she picked, a set day or a date, Must get done, one that
    comes more than once a week, one that is linked, someone else's, or done. */
 function roomRank(data, week, e, notTask) {
   const task = entryTask(data, e); if (!task || e.taskId === notTask || e.done || e.picked || e.late || e.linkedTo || !entryMinutes(data, e) || taskHelper(data, task)) return null;
-  if (isSpare(e)) return [0, 0];
+  if (isSpare(e)) return stepInRow(data, e) ? null : [0, 0];
   if (e.oneTime || !isRepeating(task) || task.kind !== 'turn' || manyTurns(task) || mustDo(task) || activeLinks(data, task).length || data.tasks.some(t => activeLinks(data, t).some(l => l.taskId === task.id))) return null;
   const c = planCandidates(data, week.weekStart, 0).find(x => x.task.id === task.id && x.partId === (e.partId || null)); if (!c || c.lastDone >= week.weekStart) return null;
   return [canWait(task) && !hasWaited(data, c, week.weekStart) ? 1 : 2, c.lastDone ? c.rank : 1 + 7 * waitedWeeks(data, `${task.id}:${c.partId || ''}`, week.weekStart) / rhythmDays(task)];

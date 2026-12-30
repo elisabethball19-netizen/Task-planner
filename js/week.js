@@ -139,7 +139,7 @@ function metaText(minutes, rest) {
 }
 function metaLine(minutes, ...rest) { const text = metaText(minutes, rest); return text ? `<span class="plan-task-minutes">${text}</span>` : ''; }
 // The same line under a task that opens: a tap opens the task like its name does, but the last done date (underlined, as on Tasks)
-// is its own button for changing it (S253, her ask 2026-12-30). toggle: what the name's button does.
+// is its own button for changing it (S254, her ask 2026-12-30). toggle: what the name's button does.
 const LINE_TOGGLE = 'data-action="toggle-line"';
 function metaRow(toggle, minutes, ...rest) { const text = metaText(minutes, rest); return text ? `<div class="plan-task-minutes" ${toggle.replace(/ aria-expanded="\w+"/, '')}>${text}</div>` : ''; }
 function entryMeta(entry, task) {
@@ -607,7 +607,7 @@ function markAhead(d, taskId, partId, date, today) {
   return logId;
 }
 // S184: a done mark with no line on the week (Done today on Tasks).
-/* The last done date changed by hand (S253): when it moves back or is cleared, the done mark of this week goes along, so Completed
+/* The last done date changed by hand (S254): when it moves back or is cleared, the done mark of this week goes along, so Completed
    and the day's count agree with it. A later date leaves the mark: it was done that day too. partId null: the task as a whole. */
 function moveDoneMarks(d, taskId, partId, from, to) {
   if (!from || !d.week || from < d.week.weekStart || (to && to >= from)) return;
@@ -727,7 +727,7 @@ function longDateText(date) { const d = parseDate(date), y = date.slice(0, 4); r
 // Unlike other choice lists it has a check (her ask 2026-12-28, S210), and Pick a date comes back here with the date as its own row.
 // always(date): what Always would change (alwaysRule in js/plan.js), only passed on when there is something to change for good. onPick(date, rule): rule is null for Just this once.
 // once: the line under Just this once, when there are no other days to speak of.
-// later: { date, label } = Later this week, the first row (S245): the app picks the day, which its label says; Always has no say in it.
+// later: { date, label } = Later this week, the first row (S245): the app picks the day; Always has no say in it.
 function pickDay(title, value, onPick, always = null, once = 'Its other days stay the same.', later = null) {
   const today = todayString(), dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)); let at = value && value >= today ? value : null, forever = false;
   const dialog = openFormDialog({
@@ -764,9 +764,9 @@ function saveMove(taskId, from, was, parts, date, rule, move) {
   if (date === from && !(rule && Object.keys(rule.set).some(k => JSON.stringify(rule.set[k]) !== JSON.stringify(task[k])))) return true;   // nothing changed
   return commitChange(rule ? 'Change its day' : 'Move task', d => { if (date !== from) move(d); if (rule) rescheduleAlways(d, taskId, rule, was, parts, date, today); });
 }
-// Later this week for these lines, with the day it would be and what makes room there, or null when no day left can take them (laterSpot in js/plan.js).
+// Later this week for these lines, with the day it would be and what makes room there, or null (not said in the row: 'I don't want to think about it', S253), when no day left can take them (laterSpot in js/plan.js).
 function laterRow(data, ids, today) {
-  const spot = laterSpot(data, ids, today), move = spot?.move; return spot && { ...spot, label: `Later ${data.week.weekStart > today ? 'next' : 'this'} week (${WEEKDAYS[weekdayOf(spot.date)]}${spot.take ? `, in place of ${entryName(data, spot.take)}` : move ? `, and ${entryName(data, move.line)} moves to ${WEEKDAYS[weekdayOf(move.date)]}` : ''})` };
+  const spot = laterSpot(data, ids, today); return spot && { ...spot, label: data.week.weekStart > today ? 'Later next week' : 'Later this week' };
 }
 function entryMove(id) { entriesMove([id]); }
 function entriesMove(ids) {
