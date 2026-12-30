@@ -426,6 +426,7 @@ function showLongNote(body, task) {
 }
 function wireTaskTips(body) {
   const panelEl = body.closest('.form-dialog-panel');
+  body.querySelectorAll('[data-sched-note]').forEach(el => dismissibleTip(panelEl, el, `task-sched-${el.dataset.schedNote}`));
   dismissibleTip(panelEl, body.querySelector('[data-who-hint]'), 'task-who');
   dismissibleTip(panelEl, body.querySelector('[data-tags-hint]'), 'task-tags');
   dismissibleTip(panelEl, body.querySelector('[data-steps-hint]'), 'task-steps');
@@ -451,7 +452,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           <div class="field-row sched-row">${pickerButton('sched', scheduleMode(draft), scheduleWord(scheduleMode(draft)), 'Schedule')}
             <span class="sched-often" data-often-field><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.kind === 'pinned' ? 1 : draft.every}">
             ${pickerButton('unit', draft.kind === 'pinned' ? 'week' : draft.unit, (draft.kind === 'pinned' ? 'week' : draft.unit) + 's', 'Days, weeks, months or years')}</span></div>
-          <p class="sched-summary" data-sched-summary role="status"></p></div>
+          <p class="sched-summary" data-sched-ask role="status" hidden></p>${['turn', 'interval', 'days'].map(k => `<p class="field-hint sched-summary" data-sched-note="${k}" role="status" hidden><span data-sched-summary></span><span data-sched-how></span></p>`).join('')}</div>
         <div class="field" data-weekly-only data-sched="turn"><span class="field-label">When <span class="field-note" data-turn-note></span></span>
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
         ${settingLine('In a full week', pickerButton('full-week', fullWeek(draft), FULL_WEEK.find(x => x[0] === fullWeek(draft))[1], 'In a full week'), 'data-sched="turn"')}
@@ -496,8 +497,23 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           const start = body.querySelector('[data-field=start]').dataset.value;
           return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, monthWeeks) : ''}, starting ${friendlyDate(firstTurn({ unit, startDate: start, monthWeeks }))}`;
         }
-        const d = circles('turn-day');
-        return `About ${often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : d.length ? 'on ' + list(d) : 'pick a day'}. ${fullPick() === 'must' ? 'It always gets a spot, even in a full week. If you miss it, it moves to the next day until it’s done.' : 'The app picks a light day near when it\'s due. ' + (fullPick() === 'wait' ? 'In full weeks it goes last, and it can wait until its next turn.' : 'In a full week it can slip into the next one.')}`;
+        const d = circles('turn-day'); if (!d.length) return 'Pick at least one day.';
+        return `About ${every === 1 ? `once a ${unit}` : often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : 'on ' + list(d)}`;
+      };
+      // S272 (her wording 2026-12-30 3:09 PM for About every): how the app plans each kind; every kind's note closes on its own.
+      const howPlanned = () => {
+        if (mode() === 'turn') return 'The app plans flexible tasks like this from their last done date. The most overdue ones are scheduled first.';
+        const late = 'If you miss it, it stays on your list until it’s done.', n = circles('set-day').length;
+        if (mode() === 'interval') return `It always goes on that date, even in a full week. ${late}`;
+        return n >= 6 ? 'It shows with your daily tasks. If you miss a day, it isn’t carried over.' : `It always goes on ${n === 1 ? 'that day' : 'those days'}, even in a full week. ${late}`;
+      };
+      const showSummary = () => {
+        const text = summary(), ask = text.startsWith('Pick '), line = body.querySelector('[data-sched-ask]'); line.hidden = !ask; line.textContent = ask ? text : '';   // still asked with the note closed
+        body.querySelectorAll('[data-sched-note]').forEach(el => {
+          el.hidden = ask || el.dataset.schedNote !== mode(); if (el.hidden) return;
+          el.querySelector('[data-sched-summary]').textContent = text; el.querySelector('[data-sched-how]').textContent = `. ${howPlanned()}`;
+        });
+        body.closest('.form-dialog-panel')._syncTips?.();
       };
       const refresh = () => {
         setPicker('months', months.join(), activeMonthsText(months), 'Active months');
@@ -522,7 +538,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           body.querySelectorAll('[data-sched]').forEach(el => { el.hidden = el.dataset.sched !== mode(); });
           body.querySelector('[data-often-field]').hidden = mode() === 'days';
           showMonthDays();
-          body.querySelector('[data-sched-summary]').textContent = summary();
+          showSummary();
           // O9: Goes with is for Roughly tasks, Keep apart (S165) for any that isn't daily. Shown like Meal Rotation's To-dos (her ask 2026-12-19): a + by the heading,
           // one line per link in the sentence's words ('A few days after Clean the microwave', her note 2026-12-19); a tap opens it in its own small window.
           body.querySelector('[data-link-field]').hidden = mode() === 'days' && circles('set-day').length >= 6;
@@ -537,7 +553,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
         sched: { title: 'Schedule', choices: () => SCHEDULE_CHOICES.map(([value, label]) => ({ value, label })) },
-        'full-week': { title: 'In a full week', choices: () => FULL_WEEK.map(([value, label, means]) => ({ value, label, html: `<span>${label}<small>${means}</small></span>` })) },
+        'full-week': { title: 'In a full week', choices: () => FULL_WEEK.map(([value, label, means]) => ({ value, label, html: `<span>${label}<small>${value === 'wait' ? mayWait(Number(body.querySelector('[data-field=every]').value) || 1, body.querySelector('[data-field=unit]').dataset.value) : means}</small></span>` })) },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
       if (quick) body.addEventListener('click', event => {
