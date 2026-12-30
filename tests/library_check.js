@@ -189,25 +189,33 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-field=sched]'); await p.waitForTimeout(80);
     ok((await p.locator('.form-dialog').last().locator('.choice-option').allTextContents()).join('|') === 'About every|Exactly every|On set days' && await p.locator('input[name=choice]:checked').getAttribute('value') === 'turn', `${T}: Schedule is a drop-down: About every, Exactly every, On set days (S207)`);
     await p.goBack(); await p.waitForTimeout(140); ok(await schedOf(p) === 'turn' && await p.locator('.form-dialog').count() === 1, `${T}: Back out of the drop-down keeps the pick and the window`);
-    ok((await p.textContent('[data-sched-summary]')).startsWith('About every 3 months, any day') && !(await p.locator('[data-action=turn-days]').count()), `${T}: Roughly says what happens in a sentence (${await p.textContent('[data-sched-summary]')})`);
+    ok((await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')).startsWith('About every 3 months, any day') && !(await p.locator('[data-action=turn-days]').count()), `${T}: Roughly says what happens in a sentence (${await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')})`);
     ok(await p.isVisible('[data-turn-day="0"]') && await p.locator('[data-turn-day][aria-pressed=true]').count() === 7 && await p.textContent('[data-turn-note]') === '(any day)'
       && (await p.locator('[data-sched="turn"]:not(:has(.setting-line)) .field-label').textContent()).startsWith('When') && (await p.textContent('[data-turn-hint]')).includes('Select which days the app can schedule this task on.'), `${T}: Roughly's When section is always open: seven day circles, all on, with its closable note`);
     const circle = await p.locator('[data-turn-day="0"]').boundingBox();
     ok(Math.abs(circle.width - circle.height) < 1, `${T}: day circles are round (${Math.round(circle.width)}x${Math.round(circle.height)})`);
     await p.click('[data-turn-day="5"]'); await p.click('[data-turn-day="6"]');
-    ok((await p.textContent('[data-sched-summary]')).startsWith('About every 3 months, on Mon–Fri'), `${T}: the sentence follows the days (${await p.textContent('[data-sched-summary]')})`);
+    ok((await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')).startsWith('About every 3 months, on Mon–Fri'), `${T}: the sentence follows the days (${await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')})`);
     await p.click('[data-turn-day="5"]'); await p.click('[data-turn-day="6"]');
     await pickSched(p, 'days');
     const wd = await p.evaluate(() => weekdayOf(todayString()));
-    ok(await p.locator('[data-set-day][aria-pressed=true]').count() === 1 && await p.getAttribute(`[data-set-day="${wd}"]`, 'aria-pressed') === 'true' && (await p.textContent('[data-sched-summary]')).startsWith('Every '), `${T}: Set days starts with today's day picked (${await p.textContent('[data-sched-summary]')})`);
+    ok(await p.locator('[data-set-day][aria-pressed=true]').count() === 1 && await p.getAttribute(`[data-set-day="${wd}"]`, 'aria-pressed') === 'true' && (await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')).startsWith('Every '), `${T}: Set days starts with today's day picked (${await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')})`);
     await p.screenshot({ path: `${shots}/${T}-schedule-setdays-360.png` });
     await p.click(`[data-set-day="${wd}"]`); await p.click('[data-set-day="1"]'); await p.click('[data-set-day="3"]');
-    ok(await p.textContent('[data-sched-summary]') === 'Every Tue and Thu', `${T}: Set days sentence (${await p.textContent('[data-sched-summary]')})`);
+    ok(await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]') === 'Every Tue and Thu', `${T}: Set days sentence (${await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')})`);
     await p.click('[data-set-day="1"]'); await p.click('[data-set-day="3"]');
-    ok(await p.textContent('[data-sched-summary]') === 'Pick at least one day.', `${T}: with no day the sentence asks for one`);
+    ok(await p.textContent('[data-sched-ask]') === 'Pick at least one day.', `${T}: with no day the sentence asks for one`);
+    ok(await p.locator('[data-sched-note]:visible').count() === 0, `${T}: S272 and no note then`);
     await pickSched(p, 'interval');
-    ok(/^Every \d* ?\w+( on the \d+\w\w( \(the last day in shorter months\))?)?, starting \w{3} \d+$/.test(await p.textContent('[data-sched-summary]')) && await p.isVisible('[data-field=start]')
-      && await p.isVisible('[data-field=every]') && await p.isVisible('[data-field=until]'), `${T}: Exactly every shows how often, Starting and Ends (${await p.textContent('[data-sched-summary]')})`);
+    // S272: each kind's note closes by itself; the i shows only for the one that is picked, and brings it back.
+    const note = () => p.locator('[data-sched-note]:visible'), i = () => p.isVisible('.tip-restore'), said = async () => (await note().count()) ? (await note().innerText()).trim() : '';
+    ok(/^Every .*, starting \w+ \d+\. It always goes on that date, even in a full week\. If you miss it, it stays on your list until it’s done\.$/.test(await said()), `${T}: Exactly every note (${await said()})`); await p.screenshot({ path: `${shots}/${T}-note-interval.png` });
+    await note().locator('.tip-x').click(); ok(await said() === '' && await i(), `${T}: X closes it, the i shows`);
+    await pickSched(p, 'turn'); ok(/^About every 3 months, .+\. The app plans flexible tasks like this from their last done date\. The most overdue ones are scheduled first\.$/.test(await said()) && !(await i()), `${T}: About every keeps its own note (${await said()})`); await p.screenshot({ path: `${shots}/${T}-note-turn.png` });
+    await p.fill('[data-field=every]', '1'); ok((await said()).startsWith('About once a month, '), `${T}: once a month`); await p.fill('[data-field=every]', '3');
+    await pickSched(p, 'interval'); ok(await said() === '' && await i(), `${T}: still closed`); await p.click('.tip-restore'); ok((await said()).startsWith('Every ') && !(await i()), `${T}: the i brings it back`);
+    ok(/^Every \d* ?\w+( on the \d+\w\w( \(the last day in shorter months\))?)?, starting \w{3} \d+$/.test(await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')) && await p.isVisible('[data-field=start]')
+      && await p.isVisible('[data-field=every]') && await p.isVisible('[data-field=until]'), `${T}: Exactly every shows how often, Starting and Ends (${await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')})`);
     await pickSched(p, 'turn'); ok(await p.isVisible('[data-field=every]') && !(await p.isVisible('[data-field=start]')) && !(await p.isVisible('[data-field=until]')), `${T}: back on About every, Starting and Ends go`);
     await pickSched(p, 'interval');
     await p.screenshot({ path: `${shots}/${T}-schedule-exact-360.png` });
