@@ -1066,7 +1066,7 @@ body.trip-selecting .quick-add-fab{display:none}
 /* S233: the filled pin at the far right of a closed pinned task, before its arrow (UI rule 19; Meal Rotation's .extra-meal-pin-mark) */
 .task-name-line:has(.task-pin-mark){display:flex;align-items:flex-start}
 .task-name-line:has(.task-pin-mark)>.task-name{flex:1;min-width:0;width:auto}
-.task-pin-mark{flex:0 0 36px;width:36px;height:36px;color:#637080}
+.task-pin-mark{position:relative;flex:0 0 36px;width:36px;height:36px;margin-bottom:-12px;color:#637080}   /* never makes its row taller than the others (S234) */
 .task-pin-mark svg{width:20px;height:20px}
 .days-task-open .spare-note{padding-left:32px}
 .backup-copy{margin:0;font-size:calc(15px * var(--text-factor,1));line-height:1.45;color:#34383c}
