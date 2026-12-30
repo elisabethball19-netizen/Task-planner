@@ -121,7 +121,7 @@ function taskListRow(task, today) {
   const weekly = isRepeating(task), last = taskLastDone(task);
   // Minutes in brackets after the name (her ask 2026-12-19, S18), not on the line under it.
   const bits = [helperName(appData, task), weekly ? scheduleText(task) : 'One-time',
-    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : last ? `Done ${friendlyDate(last, parseDate(today))}` : '', mustDo(task) ? 'Must get done' : canWait(task) ? 'Can wait longer' : '', task.pinTop && canPin(appData, task) ? 'Pinned' : '', task.paused ? 'Paused' : ''].filter(Boolean);
+    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : last ? `Done ${friendlyDate(last, parseDate(today))}` : '', mustDo(task) ? 'Must get done' : canWait(task) ? 'Can wait longer' : '', task.pinTop && canPin(appData, task) ? 'Pinned' : '', longNote(appData, task, today), task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="pick-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
     <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title"><span class="tl-title-text">${safe}${displaySetting('showMinutes') && taskMinutes(task) ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span>${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
@@ -526,7 +526,7 @@ function openQuickAdd(preset = {}) {
       body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard, both tabs (S158)
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
       const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = pickedWho(body, draft); } };
-      const showMore = () => { readMore(); showStepMinutes(body, draft.parts); };
+      const showMore = () => { readMore(); showStepMinutes(body, draft.parts); showLongNote(body, draft.when === 'none' ? makeTask({ repeats: false, who: draft.who, parts: draft.parts, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) }) : null); };
       const renderStepsTags = wireStepsTags(body, draft, tagNames, showMore);
       const draw = () => {
         readMore();
@@ -542,7 +542,7 @@ function openQuickAdd(preset = {}) {
           return;
         }
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
-          <label class="field"><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
+          <label class="field"><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
@@ -551,7 +551,7 @@ function openQuickAdd(preset = {}) {
         wireTaskTips(body); renderStepsTags();
       };
       body.addEventListener('input', e => {
-        if (e.target.matches('[data-field=notes]')) showMore();
+        if (e.target.matches('[data-field=notes],[data-field=minutes]')) showMore();
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
         if (row) { row.hidden = body.querySelector('[data-new-more]').hidden = !!findPackItemByName(appData, e.target.value); redrawPack(); }
       });

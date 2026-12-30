@@ -19,6 +19,7 @@
      monthWeeks ('interval' in months or years, S209, her yes 2026-12-28; missing = on startDate's date): { weekday (0 = Monday),
        weeks: some of 1-4 and 5 = the last }, like the third and fourth Thursday. startDate needs not be such a day: the first
        one on or after it counts. (Before v296: onWeekday 'nth' / 'last', read from startDate; weekdayToWeeks changes it once.)
+     bySteps (true = a one-time task made with Split it up, S234: its steps are planned one at a time, never as a whole),
      pinTop (true = a one-time task she pinned, goes first into spare time, S233), dueDate (one-time tasks: 'YYYY-MM-DD' to plan it on, or null = no date), paused (true = in Paused),
      link (O9, her design 2026-12-19; missing = none): { taskId, partId (S167, missing = the whole task), roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold

@@ -26,7 +26,8 @@
    filter, filterOff           - Meal Groups' filter button (rotation.js appIconSvg filter, filter-off: struck while a filter is on)
    print                       - new: a printer in the same stroke style (This Week: Print), the same drawing in Meal Rotation
    suitcase                    - new: a suitcase in the same stroke style (Pack prep task opens the trip's packing list)
-   suitcaseOff                 - the same, struck like filterOff while the Pack tab shows (S110) */
+   suitcaseOff                 - the same, struck like filterOff while the Pack tab shows (S110)
+   split                       - grocery.js GROCERY_SPLIT_ICON (Unmerge): Split it up (S234) */
 const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',
@@ -76,6 +77,7 @@ const ICONS = {
   reset: '<path d="M3 12a9 9 0 1 0 9-9c-2.5 0-4.8 1-6.4 2.6L3 8"/><path d="M3 3v5h5"/>',   // Meal Rotation recipes.js reset (Pack rows' reset)
   pin: '<g transform="translate(12 12) scale(.8) translate(-12 -12) rotate(-45 12 12)"><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="M12 17v5"/></g>',   // Meal Rotation ui.js pinSvgMarkup: outline to pin, filled while pinned (S233)
   pinOn: '<g transform="translate(12 12) scale(.8) translate(-12 -12) rotate(-45 12 12)"><path fill="currentColor" d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="M12 17v5"/></g>',
+  split: '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3"/><path d="m15 9 6-6"/>',
   tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>'
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }

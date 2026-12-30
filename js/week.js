@@ -85,7 +85,7 @@ function entryLine(entry, step = false) {
       <span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span>
       ${entryMeta(entry, task)}</button>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}`;
-  if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS, ...(isSpare(entry) ? pinAction(task) : [])])}</div>`;
+  if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + (longEntryNote(entry, task) ? longHtml(task) : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ['edit-entry', 'edit', 'Edit task']]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS, ...(isSpare(entry) ? pinAction(task) : []), ...(longEntryNote(entry, task) ? splitAction(task) : [])])}</div>`;
   if (isOpen) html += (entry.partId ? '' : stepsBox(task)) + linksBox(task, entry.partId);
   return html + '</div>';
 }
@@ -97,7 +97,7 @@ function previewLine(entry, date, step = false) {
     <span class="plan-task-title">${safe}</span>
     ${entryMeta(entry, task)}</button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}
-    ${isOpen ? (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a), ...(isSpare(entry) ? pinAction(task) : [])])}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
+    ${isOpen ? (step ? '' : (isSpare(entry) ? spareNoteHtml() : '') + (longEntryNote(entry, task) ? longHtml(task) : '') + taskNoteHtml(task)) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a), ...(isSpare(entry) ? pinAction(task) : []), ...(longEntryNote(entry, task) ? splitAction(task) : [])])}</div>${linksBox(task, entry.partId)}` : ''}</div>`;
 }
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
@@ -116,7 +116,7 @@ function metaLine(minutes, ...rest) {
   return text ? `<span class="plan-task-minutes">${escapeHtml(text)}</span>` : '';
 }
 function entryMeta(entry, task) {
-  return metaLine(entryMinutes(appData, entry), helperName(appData, task), isSpare(entry) ? SPARE_TEXT : '', entryLastDone(entry, task));
+  return metaLine(entryMinutes(appData, entry), helperName(appData, task), isSpare(entry) ? SPARE_TEXT : '', entryLastDone(entry, task), longEntryNote(entry, task));
 }
 function entryLastDone(entry, task) { return lastDoneText(((entry.partId && task.parts.find(p => p.id === entry.partId)) || task).lastDone); }
 function lastDoneText(last) { return !displaySetting('showLastDone') ? '' : last ? `Last done ${friendlyDate(last, parseDate(todayString()))}` : 'Not done yet'; }
@@ -125,7 +125,7 @@ function lastDoneText(last) { return !displaySetting('showLastDone') ? '' : last
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task']];
 /* Every opened card has its icons in the same spots (S182, her asks 2026-12-28), two to a row like on the Tasks page (taskRow):
    Edit task, Start timer / Done (Today: Done earlier), Not this week / Reschedule. Give the list in any order. */
-const ACTION_ORDER = ['edit-entry', 'timer', 'done', 'earlier', 'not-done', 'skip', 'move', 'pin'];
+const ACTION_ORDER = ['edit-entry', 'timer', 'done', 'earlier', 'not-done', 'skip', 'move', 'pin', 'split'];
 function actionButtons(list, onlyEdit = false) {
   const at = a => ACTION_ORDER.includes(a[0]) ? ACTION_ORDER.indexOf(a[0]) : ACTION_ORDER.length;
   list = [...list].sort((a, b) => at(a) - at(b));
@@ -139,6 +139,12 @@ function togglePin(taskId) {
   const task = findTask(taskId); if (!task) return;
   commitChange(task.pinTop ? 'Unpin task' : 'Pin task', d => { const t = d.tasks.find(x => x.id === taskId); if (t.pinTop) delete t.pinTop; else t.pinTop = true; touch(t); });
 }
+// S234: a task longer than any of her days (on Tasks: taskRow in js/library.js). It opens the steps it made; the Undo arrow takes it back.
+const splitAction = task => canSplit(appData, task, todayString()) ? [['split', 'split', 'Split it up']] : [];
+// Why it is offered, and which piece it is about: the task or this step.
+function longEntryNote(entry, task) { return !entry.done && longPieces(appData, task, todayString()).some(x => x.partId === (entry.partId || null)) ? longWords(appData) : ''; }
+const longHtml = task => { const text = longText(appData, task, todayString()); return text ? `<p class="field-hint spare-note">${escapeHtml(text)}</p>` : ''; };
+function splitUp(taskId) { const today = todayString(); openEntry = null; commitChange('Split it up', d => splitTask(d, taskId, today)); }
 const TIMER_ACTION = ['timer', 'timer', 'Start timer'];   // O7 js/timer.js
 const TODAY_ACTIONS = [TIMER_ACTION, ['earlier', 'doneEarlier', 'Done earlier'], ...ENTRY_ACTIONS];
 
@@ -237,9 +243,9 @@ function leftOverCard() {
 function leftOverLine(c) {
   const key = `u:${c.key}`, isOpen = openEntry === key, e = { taskId: c.task.id, partId: c.partId }, safe = escapeHtml(entryName(appData, e));
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title">${safe}</span>${metaLine(c.minutes, entryLastDone(e, c.task))}</button>
+    <span class="plan-task-title">${safe}</span>${metaLine(c.minutes, entryLastDone(e, c.task), longEntryNote(e, c.task))}</button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
-    ${isOpen ? taskNoteHtml(c.task) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], ['move', 'move', 'Fit it in'], ['skip', 'skip', 'Let it wait'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
+    ${isOpen ? (longEntryNote(e, c.task) ? longHtml(c.task) : '') + taskNoteHtml(c.task) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], ['move', 'move', 'Fit it in'], ['skip', 'skip', 'Let it wait'], ['edit-entry', 'edit', 'Edit task'], ...(longEntryNote(e, c.task) ? splitAction(c.task) : [])])}</div>` : ''}</div>`;
 }
 // Its actions; line = '<taskId>:<partId>'.
 function leftOverAct(action, line) {
@@ -989,6 +995,7 @@ function handleWeekClick(event) {
     case 'earlier': entryDoneEarlier(id); break;
     case 'pocket': openPocket(); break;
     case 'pin': togglePin(lineTaskId(line)); break;
+    case 'split': splitUp(lineTaskId(line)); break;
     case 'skip': kind === 'p' ? previewSkip(id) : entrySkip(id); break;
     case 'done': kind === 'p' ? previewFinish(id) : entryDone(id); break;
     case 'timer': kind === 'p' ? startAheadTimer(id) : startTimer(id); break;
