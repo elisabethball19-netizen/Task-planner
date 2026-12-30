@@ -29,7 +29,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         d.week = null; ensureWeek(d, MON); });
       entryDone(appData.week.entries.find(e => e.taskId === 'dishes').id); });
     await p.click('#bottomNav [data-view=week]'); await p.waitForTimeout(100);
-    const rows = async () => (await p.locator('.day-card .plan-task').evaluateAll(l => l.map(x => [...x.querySelectorAll('.plan-task-name > *')].map(s => s.textContent.trim()).join(' / '))));
+    const rows = async () => (await p.locator('.day-card .plan-task').evaluateAll(l => l.map(x => [...x.querySelectorAll('.plan-task-title, .plan-task-minutes, .plan-task-group')].map(s => s.textContent.trim()).join(' / '))));
     const has = (l, t) => ok(l.includes(t), `${page}: ${t}`);
     await p.locator('.day-done-head').first().evaluate(b => b.click()); for (const b of await p.locator('.day-card .day-done-head[aria-expanded=false]').all()) await b.click();
     let l = await rows(); console.log(l);

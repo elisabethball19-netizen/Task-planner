@@ -711,6 +711,9 @@ function openLastDoneDialog(task) {
       if (values.some(v => v && (!isDateString(v) || v > today))) throw Error('Pick a date that is today or earlier.');
       return commitChange('Edit last done', d => {
         const t = d.tasks.find(x => x.id === task.id);
+        const was = t.parts.length ? t.parts.map(p => p.lastDone) : [t.lastDone], same = list => list.every(v => v === list[0]);
+        t.parts.forEach((p, i) => moveDoneMarks(d, t.id, p.id, was[i], values[i]));
+        if (same(was) && same(values)) moveDoneMarks(d, t.id, null, was[0], values[0]);
         if (t.parts.length) t.parts.forEach((p, i) => { if (p.lastDone !== values[i]) touch(Object.assign(p, { lastDone: values[i] })); });
         else t.lastDone = values[0];
         touch(t);
@@ -719,6 +722,8 @@ function openLastDoneDialog(task) {
     onDelete: () => {
       if (!commitChange('Clear last done', d => {
         const t = d.tasks.find(x => x.id === task.id);
+        const was = t.parts.map(p => p.lastDone);
+        t.parts.forEach((p, i) => moveDoneMarks(d, t.id, p.id, was[i], null)); for (const from of new Set([t.lastDone, ...was])) moveDoneMarks(d, t.id, null, from, null);
         t.lastDone = null; t.parts.forEach(p => touch(Object.assign(p, { lastDone: null }))); touch(t);
       })) return false;
       afterDialogClosed(() => showUndoToast('Last done date cleared')); return true;

@@ -290,6 +290,17 @@ input.preference-switch:checked::after{left:17px}
 .plan-task+.plan-task{border-top:1px solid #56626c24}
 .plan-task-line{display:flex;align-items:center;gap:4px;min-height:48px}
 .plan-task-name{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 0;border:0;background:transparent;color:inherit;text-align:left;font:inherit}
+.plan-task-text{flex:1;min-width:0}
+.plan-task-text>.plan-task-name{width:100%}
+.plan-task-text>.plan-task-name:not(:last-child){padding-bottom:1px}
+.plan-task-text>.plan-task-minutes{padding-bottom:5px;cursor:pointer}
+/* The last done date is its own button (S249); ::after makes it easier to hit than its small letters. */
+.line-last-done{position:relative;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.line-last-done::after{content:"";position:absolute;inset:-5px -10px -7px}
+.line-last-done u{text-underline-offset:2px}
+.step-head{flex-direction:column;align-items:stretch}
+.step-head>.link-row-toggle:not(:last-child){min-height:0;padding-bottom:0}
+.step-head>.plan-task-minutes{margin-left:23px;padding-bottom:5px;font-size:calc(12px * var(--text-factor,1));line-height:16px}
 .plan-task-group{font-size:calc(10px * var(--text-factor,1));line-height:13px;letter-spacing:.6px;text-transform:uppercase;color:#4a5563}
 .plan-task-title{display:flex;align-items:flex-start;gap:5px;font-size:calc(18px * var(--text-factor,1));line-height:1.3;color:#000;overflow-wrap:anywhere}
 .plan-task-minutes{font-size:calc(11px * var(--text-factor,1));line-height:15px;color:var(--text-secondary)}
