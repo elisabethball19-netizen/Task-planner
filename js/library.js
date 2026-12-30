@@ -751,7 +751,7 @@ function handleLibraryClick(event) {
     case 'toggle-group': if (groupSearch.trim()) { toggleSearchFold(groupId); renderView(); break; } heldDates.key = ''; setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
     case 'edit-group': openGroupDialog(findGroup(groupId)); break;
     case 'add-task': openTaskDialog(null); break;
-    case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; renderView(); break;
+    case 'toggle-task': openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
     case 'delete-task': deleteTask(taskId); break;

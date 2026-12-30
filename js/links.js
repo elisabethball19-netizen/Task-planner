@@ -114,7 +114,7 @@ function handleLinksClick(event) {
   const button = event.target.closest('[data-link-act]'); if (!button || !button.closest('.links-box')) return false;
   const x = linkInBox(button); if (!x) return true;
   switch (button.dataset.linkAct) {
-    case 'toggle': { const id = `${x.task.id}|${x.part || ''}|${x.key}`; openLinkRow = openLinkRow === id ? null : id; renderView(); break; }
+    case 'toggle': { const id = `${x.task.id}|${x.part || ''}|${x.key}`; openLinkRow = openLinkRow === id ? null : id; const boxOf = r => { const d = r.closest('.links-box').dataset; return `${d.linksTask}|${d.linksPart}|${r.dataset.linkRow}`; }; redrawOpened('.link-row', r => boxOf(r) === id); break; }
     case 'add': case 'edit': editBoxLink(button); break;
     case 'pause': case 'resume': if (x.row) setTaskPaused(x.row.other, button.dataset.linkAct === 'pause'); break;
     case 'done': case 'not-done': if (x.row) setLinkedDone(x.row, button.dataset.linkAct === 'done'); break;   // no message, like on a task card

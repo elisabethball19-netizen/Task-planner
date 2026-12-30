@@ -47,7 +47,30 @@ function groupSteps(rows) {
   return out;
 }
 const foldKey = (group, day) => `${group.taskId}|${day}${group.steps.every(x => x.done) ? '|done' : ''}`;
-function toggleSteps(key) { if (!openSteps.delete(key)) openSteps.add(key); openEntry = null; renderView(); [...document.querySelectorAll('[data-steps-fold]')].find(b => b.dataset.stepsFold === key)?.focus({ preventScroll: true }); }
+function toggleSteps(key) {
+  if (!openSteps.delete(key)) openSteps.add(key); openEntry = null; renderView();
+  const button = [...document.querySelectorAll('[data-steps-fold]')].find(b => b.dataset.stepsFold === key); button?.focus({ preventScroll: true });
+  if (openSteps.has(key)) showOpened(button?.closest('.plan-task, .days-task'));
+}
+// S243: an opened task that doesn't show in full scrolls to the middle of the screen, or its top to the top when it is taller
+// than the screen (her ask 2026-12-30). One that already shows, a closed one and a ticked one don't move the page.
+function showOpened(row) {
+  if (!row) return;
+  let last = row; while (last.nextElementSibling?.matches('.days-task-open, .days-task-actions, .days-steps-list')) last = last.nextElementSibling;   // on Today the open part comes after the row
+  const top = row.getBoundingClientRect().top, bottom = last.getBoundingClientRect().bottom, bar = document.getElementById('topQuickBar'), banner = testBannerHeight();
+  // What floats over the page: the bottom menu, the + and the timer's or trip types' bar below, the bar with the top buttons above.
+  const floor = Math.min(innerHeight, ...[...document.querySelectorAll('#bottomNav, #quickAdd, .timer-bar, .type-bar')].filter(x => x.offsetHeight).map(x => x.getBoundingClientRect().top));
+  if (top >= banner + (bar?.classList.contains('show') ? bar.offsetHeight : 0) && bottom <= floor) return;
+  const move = ceiling => top - ceiling - Math.max(8, (floor - ceiling - (bottom - top)) / 2);
+  let by = move(banner); if (by < 0) by = Math.min(0, move(banner + (bar?.offsetHeight || 56)));   // scrolling up brings that bar down
+  window.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+// Redraws after a tap on a row's arrow, then shows the row if that opened it.
+function redrawOpened(selector, same) {
+  renderView();
+  const row = [...document.querySelectorAll('#view ' + selector)].find(same);
+  if (row?.querySelector('[aria-expanded]')?.getAttribute('aria-expanded') === 'true') showOpened(row);
+}
 function stepName(entry) { return findTask(entry.taskId)?.parts.find(p => p.id === entry.partId)?.name || ''; }
 const entryKey = (e, date) => date ? `p:${e.taskId}:${e.partId || ''}:${date}` : e.logId ? `l:${e.logId}` : `e:${e.id}`;
 // The buttons for all the steps of an opened line, under their own small heading, so it is clear they aren't one step's.
@@ -1004,7 +1027,7 @@ function handleWeekClick(event) {
   if (kind === 'u' && ['done', 'skip', 'move'].includes(action)) { leftOverAct(action, id); return true; }
   switch (action) {
     case 'toggle-steps': toggleSteps(button.dataset.stepsFold); break;
-    case 'toggle-line': openEntry = openEntry === line ? null : line; renderView(); break;
+    case 'toggle-line': openEntry = openEntry === line ? null : line; redrawOpened(':is(.plan-task, .days-task)', r => r.dataset.line === line); break;
     case 'toggle-done': toggleDone(button.dataset.date); break;
     case 'move': kind === 'p' ? previewMove(id) : entryMove(id); break;
     case 'earlier': entryDoneEarlier(id); break;
