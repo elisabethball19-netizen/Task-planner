@@ -185,19 +185,19 @@ function dayPills(task) {
 // A task's note, shown wherever the task is open (her go 2026-12-23).
 function taskNoteHtml(task) { return task?.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ''; }
 function taskRow(task, showGroup = false) {
-  const isOpen = openTaskRow === task.id, name = escapeHtml(task.name);
+  const isOpen = openTaskRow === task.id, name = escapeHtml(task.name), long = longNote(appData, task, todayString());   // S235
   const done = task.parts.length && task.parts.some(p => p.lastDone) && task.parts.some(p => !p.lastDone)
     ? 'In progress' : friendlyDate(taskLastDone(task));
   // A closed row is just its name, like Meal Groups, plus 'Last done: … · N min' when Show last done dates is on (her asks 2026-12-22).
   let html = `<div class="task-row${isOpen ? ' open' : ''}" data-task-id="${task.id}">
     <div class="task-name-line"><button type="button" class="task-name" data-action="toggle-task">${name}</button>${task.paused ? '' : dayPills(task)}${task.pinTop && !isOpen && canPin(appData, task) ? `<button type="button" class="iconbtn task-pin-mark" data-action="pin-task" title="Unpin" aria-label="Unpin ${name}">${icon('pinOn')}</button>` : ''}
       <button type="button" class="iconbtn task-toggle" data-action="toggle-task" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${name}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
-    ${isOpen ? `<div class="task-summary">${taskSummary(task, isRepeating(task)).split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</div>
+    ${isOpen ? `<div class="task-summary">${[taskSummary(task, isRepeating(task)), long].filter(Boolean).join(' · ').split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</div>
     <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>`
       // Closed with Show last done dates on: one line, 'Last done: Never · 30 min' (her ask 2026-12-22 8:12 PM).
-      : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') && taskMinutes(task) ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}</div>` : ''}`;
+      : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') && taskMinutes(task) ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}${long ? `<span class="task-closed-min"> · ${long}</span>` : ''}</div>` : long ? `<div class="task-closed-line">${[displaySetting('showMinutes') ? minutesText(taskMinutes(task)) : '', long].filter(Boolean).join(' · ')}</div>` : ''}`;
   if (isOpen) {
-    const pinned = pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
+    const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
     html += taskNoteHtml(task);
     const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = stepsBox(task) + linksBox(task), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">
@@ -205,7 +205,7 @@ function taskRow(task, showGroup = false) {
       ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
       ${!task.paused || finished ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
       <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button>
-      ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}</div>${boxes}`;
+      ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}</div>${boxes}`;
   }
   return html + '</div>';
 }
@@ -418,6 +418,12 @@ function showStepMinutes(body, parts, note = '') {
   body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : note || (parts.length ? '(whole task)' : '');
 }
 const stepsText = parts => parts.length ? (parts.length === 1 ? '1 step' : `${parts.length} steps`) : '';
+// S235: under How long, while a task is typed in or changed, that it is longer than any of her days (longNote in js/plan.js). task: as the window has it now.
+const LONG_FIELD = '<p class="field-hint" data-long-note role="status" hidden></p>';
+function showLongNote(body, task) {
+  const el = body.querySelector('[data-long-note]'), text = task ? longNote(appData, task, todayString()) : '';
+  el.hidden = !text; el.textContent = text && `${text}.${canSplit(appData, task, todayString()) ? ' Once it’s saved, you can split it up on Tasks.' : ''}`;
+}
 function wireTaskTips(body) {
   const panelEl = body.closest('.form-dialog-panel');
   dismissibleTip(panelEl, body.querySelector('[data-who-hint]'), 'task-who');
@@ -439,7 +445,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
-        <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${task || preset.minutes != null ? draft.minutes : ''}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>
+        <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${task || preset.minutes != null ? draft.minutes : ''}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
         ${repeatSwitch(quick ? true : isRepeating(draft))}
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
           <div class="field-row sched-row">${pickerButton('sched', scheduleMode(draft), scheduleWord(scheduleMode(draft)), 'Schedule')}
@@ -524,6 +530,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         }
         if (!tripsByHand) body.querySelector('[data-field=noTrips]').checked = tripsStart();
         body.querySelector('[data-keep-off]').hidden = !keepOffShown();
+        const who = pickedWho(body, draft), days = circles('turn-day');
+        showLongNote(body, weekly ? mode() !== 'turn' ? null : { ...draft, who, repeats: true, kind: 'turn', days, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) }
+          : due.dataset.value ? null : { ...draft, who, repeats: false, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) });
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
@@ -747,6 +756,7 @@ function handleLibraryClick(event) {
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
     case 'delete-task': deleteTask(taskId); break;
     case 'pin-task': togglePin(taskId); break;
+    case 'split-task': splitUp(taskId); break;
     case 'pause': setTaskPaused(taskId, true); break;
     case 'resume': setTaskPaused(taskId, false); break;
     case 'schedule': if (task) scheduleTask(taskId); break;

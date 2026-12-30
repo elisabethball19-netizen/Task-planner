@@ -44,7 +44,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       // The preview counts this week's as done.
       out.preview = sp({ week: previewNextWeek(start(some(4)), MON) });
       // Not this week: gone from this week, back in line, no date; Re-plan gives another the turn.
-      appData = start(some(4)); entrySkip(appData.week.entries.find(e => e.taskId === 's1').id); document.querySelector('.form-dialog input[value=remove]')?.click(); out.skip = sp(appData) + '|'; replan(); out.skip += sp(appData) + '|'; { const d = clone(appData); ensureWeek(d, NEXT); out.skip += sp(d) + '|' + oneTimeDate(d, d.tasks[0]); }
+      appData = start(some(4)); entrySkip(appData.week.entries.find(e => e.taskId === 's1').id); out.skip = sp(appData) + '|'; replan(); out.skip += sp(appData) + '|'; { const d = clone(appData); ensureWeek(d, NEXT); out.skip += sp(d) + '|' + oneTimeDate(d, d.tasks[0]); }
       // Reschedule makes it hers: a date, and it stays until done.
       appData = start(some(3)); const id = appData.week.entries.find(e => e.taskId === 's1').id; out.none = String(oneTimeDate(appData, findTask('s1'))) + taskDatesBetween(appData, findTask('s1'), MON, NEXT).length;
       commitChange('m', d => rescheduleEntry(d, id, '2026-12-15', MON)); { const d = clone(appData); ensureWeek(d, WED); out.hers = findTask('s1').dueDate + '|' + d.week.entries.filter(e => e.taskId === 's1').map(e => e.day + (e.carried ? 'c' : '')); }
@@ -72,7 +72,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       { const d = { ...emptyData(), tasks: pins(3, ['s3']) }; out.pinPocket = JSON.stringify(pocketOptions(d, MON, 20)).match(/s\d/)[0]; }
       const say = (t, f = {}) => { const d = { ...emptyData(), tasks: [t], ...f }; return pinText(d, t, MON); };
       out.say = [say(S('a', { pinTop: true })), say(S('a', { pinTop: true, minutes: 90 }), own(60)), say(S('a', { pinTop: true, minutes: 300 })), say(S('a', { pinTop: true, who: 'px' }), { people: [touch({ id: 'px', name: 'Robin' })] }), say(S('a', { pinTop: true, dueDate: WED })), say(S('a'))].map(x => x.slice(0, 30)).join('|');
-      out.sayReal = [90, 60].map(m => neverFits({ ...emptyData(), ...own(60) }, S('a', { minutes: m }), MON) + '' + !sp(start([S('a', { minutes: m })], own(60)))).join();
+      out.sayReal = [90, 60].map(m => !!longNote({ ...emptyData(), ...own(60) }, S('a', { minutes: m }), MON) + '' + !sp(start([S('a', { minutes: m })], own(60)))).join();
       // Not next week still leaves a pinned one out of that week.
       appData = start(pins(5, ['s5'])); { const l5 = appData.week.entries.find(e => e.taskId === 's5'); entrySkip(l5.id); document.querySelector('.form-dialog input[value=remove]')?.click(); const d5 = addDays(NEXT, previewNextWeek(appData, MON).entries.find(e => e.taskId === 's5').day); previewSkip(`s5::${d5}`); out.pinSkip = !pv().includes('s5') && !findTask('s5').dueDate; }
       validateData(q); out.empty = sp(start([])); return out;
@@ -88,7 +88,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     is('tick', 'true', 'ticked on Next week the other stays, unticked it is back'); is('real', 'true', 'the same when the week starts'); is('nextskip', 'true', 'Not next week: another gets the turn, no date');
     is('moved', 's10|s11', 'an appointment moves it'); is('carried', 's11|', 'a carried task takes its room'); is('pocket', 'a,s', 'I have a few minutes: after what is due'); is('again', '1|true|', 'missed, then done another day: finished'); is('undone', 'true|null|null', 'Not done brings it back without a date'); is('pin', 's1,s5/s2,s5/s3,s5', 'a pinned one goes first, week after week until done'); is('pin3', 's3,s4/s3,s5/s3,s4', 'three pinned take turns, before the rest'); is('pinList', 's1,s4', 'also from a to-do list'); is('pinZero', 's1,s4', 'also with 0 minutes');
     is('pinReplace', 's4,s2,s3', 'Not this week offers a pinned one first'); is('pinPocket', 's3', 'so does I have a few minutes');
-    is('pinFull', '', 'a pin never goes past the week’s time'); is('pinPaused', 's1,s2', 'nor when paused'); is('say', 'Pinned: goes first when a week|Pinned, but 90 minutes is more|Pinned, but 300 minutes is mor|Pinned, but the app only fits ||', 'the opened task says what its pin does'); is('sayReal', 'truetrue,falsefalse', 'and it is right about what fits'); is('pinSkip', 'true', 'Not next week leaves a pinned one out too'); is('empty', '', 'nothing to place');
+    is('pinFull', '', 'a pin never goes past the week’s time'); is('pinPaused', 's1,s2', 'nor when paused'); is('say', 'Pinned: goes first when a week|||Pinned, but the app only fits ||', 'the opened task says what its pin does (one that is too long says that instead: splitlong_check)'); is('sayReal', 'truetrue,falsefalse', 'and it is right about what fits'); is('pinSkip', 'true', 'Not next week leaves a pinned one out too'); is('empty', '', 'nothing to place');
   }
   for (const [file, width] of [['index.html', 360], ['test.html', 412], ['today/index.html', 360]]) {
     const errors = []; const today = file.startsWith('today'); const ctx = await browser.newContext({ viewport: { width, height: 760 }, deviceScaleFactor: 2 }); const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
@@ -120,7 +120,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { openEntry = null; openTaskRow = null; showView('today'); }); const row = p.locator('.days-task[data-line]', { hasText: 'Sort the big box' }).first(); ok((await row.innerText()).includes('If there’s time'), `${file}: Today says it too`);
     await row.locator('.days-task-more').click(); await p.screenshot({ path: `${shots}/spare-today-${width}.png` });
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${file}: nothing sticks out`);
-    await p.locator('.days-task-actions [data-action=skip]').click(); await p.evaluate(() => { document.querySelector('.form-dialog input[value=remove]')?.click(); }); await p.waitForTimeout(80); ok(!(await p.locator('.days-task', { hasText: 'Sort the big box' }).count()) && !(await p.locator('.undo-toast').count()), `${file}: Not this week takes it off, no message`);
+    await p.locator('.days-task-actions [data-action=skip]').click(); ok(await p.locator('.days-task.crossed', { hasText: 'Sort the big box' }).count() === 1 && !(await p.locator('.undo-toast').count()), `${file}: Not this week crosses it out, no message`);
     await p.evaluate(() => undoChange()); await p.locator('.days-task', { hasText: 'Sort the big box' }).locator('input').click(); ok(await p.evaluate(() => !!findTask('s1').lastDone && !document.querySelector('.days-task.done .who-note')), `${file}: ticked, it is done and the words go`);
     ok(!errors.length, `${file}: no page errors ${errors}`); await ctx.close();
   }

@@ -61,12 +61,24 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   {
     // Late ones first, then new ones; nothing that isn't due, no one-time tasks.
     const p = await page([fixed('wed', 2), ...[1, 3, 4, 5, 6, 0].map(d => fixed('x' + d, d, { minutes: 60 })), { id: 'new', minutes: 40 }, { id: 'late', minutes: 40, lastDone: '2026-11-01' }, { id: 'fresh', minutes: 40, lastDone: '2026-12-27' }, { id: 'some', repeats: false, kind: 'once', minutes: 10 }], { own: 60 });
+    await p.evaluate(() => saveQuietly(d => { d.week.entries = d.week.entries.filter(e => e.taskId !== 'late' && e.taskId !== 'some'); }));
     await p.evaluate(() => { appData.week.entries.filter(e => e.taskId === 'wed').forEach(e => entryDone(e.id)); }); await fill(p);
     ok(await p.evaluate(() => show(1)) === 'late wed*', `the late one comes, not the new, the fresh or the one-time one (${await p.evaluate(() => show(1))})`);
   }
   {
     const p = await page([fixed('wed', 2), ...[1, 3, 4, 5, 6, 0].map(d => fixed('x' + d, d, { minutes: 60 })), { id: 'fresh', minutes: 40, lastDone: '2026-12-27' }], { own: 60 });
     await p.evaluate(() => entryDone(DAY(1)[0].id)); ok(await fill(p) === '' && await p.evaluate(() => show(1)) === 'wed*', 'nothing waiting, no line: the day just gets lighter');
+  }
+  {
+    // Nothing due waiting: a one-time task without a date, one a tap, the pinned one first; not ones with a date, on a list, or too long.
+    const one = (id, x = {}) => ({ id, kind: 'once', repeats: false, minutes: 15, ...x });
+    const p = await page([fixed('wed', 2), ...[1, 3, 4, 5, 6, 0].map(d => fixed('x' + d, d, { minutes: 60 })), one('long', { minutes: 70, pinTop: true }), one('box'), one('listed'), one('dated', { dueDate: '2027-01-20' }), one('pin', { pinTop: true }), { id: 'late', minutes: 10, lastDone: '2026-11-01', paused: true }], { own: 60, data: { todoLists: [{ id: 'l', name: 'L', taskIds: ['listed'], changedAt: 1 }] } });
+    await p.evaluate(() => saveQuietly(d => { d.week.entries = d.week.entries.filter(e => !e.spare); })); await p.evaluate(() => entryDone(DAY(1).find(e => e.taskId === 'wed').id));
+    ok(await fill(p) === '60 min open · Fill it' && await p.evaluate(() => show(1)) === 'pin wed*', `one-time: the pinned one first (${await p.evaluate(() => show(1))})`);
+    ok(await p.evaluate(() => { const e = DAY(1).find(e => e.taskId === 'pin'); return e.spare && e.oneTime && document.querySelector('.day-card[data-day="1"]').innerText.includes('If there’s time'); }), 'it says If there’s time, as others do');
+    ok(await fill(p) === '45 min open · Fill it' && await p.evaluate(() => show(1)) === 'box pin wed*', 'a second tap brings the next'); ok(await line(p) === '', 'then nothing is left that fits: no line');
+    await p.evaluate(() => { commitChange('x', d => { d.week.entries = d.week.entries.filter(e => !e.spare); d.tasks.find(t => t.id === 'late').paused = false; }); });
+    await fill(p); ok(await p.evaluate(() => show(1)) === 'late wed*', 'something due goes before the pinned one');
   }
   {
     // Keep apart, picked days, links, long ones.

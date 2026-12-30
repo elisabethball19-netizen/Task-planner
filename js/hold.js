@@ -32,7 +32,7 @@ function holdLine(row) {
   const key = row.dataset.line, kind = key.slice(0, 1), id = key.slice(2);
   if (kind === 'e') { const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); return t?.id ? holdTask(t.id) : null; }
   if (kind === 'l') return holdTask(appData.doneLog.find(l => l.id === id)?.taskId);
-  if (kind === 'g') return holdTask(lineTaskId(key));   // a task's steps on one day (S199)
+  if (kind === 'g' || kind === 'x') return holdTask(lineTaskId(key));   // a task's steps on one day (S199)
   if (kind === 'd') return holdTask(id);
   if (kind === 'p' || kind === 'u') return holdTask(id.split(':')[0]);
   if (kind === 'b') return holdEvent(id);

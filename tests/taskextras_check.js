@@ -58,7 +58,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-view=today]');
     ok(await p.locator('.task-note').count() === 0, `${T}: Today shows no note on a closed task`);
     await p.locator('.days-planned [data-action=toggle-line][aria-label*=Vacuum]').first().click();
-    ok((await p.locator('.task-note').textContent()).startsWith('<b>Bag type C</b>') && await p.locator('.days-task-actions .task-action').count() === 5, `${T}: opening it on Today shows the note above its actions`);
+    ok((await p.locator('.task-note').textContent()).startsWith('<b>Bag type C</b>') && await p.locator('.days-task-actions .task-action').count() === 6, `${T}: opening it on Today shows the note above its actions`);
     await p.screenshot({ path: `${shots}/${T}-note-today-360.png` });
     await p.locator('.days-daily [data-action=toggle-line]').click();
     ok(await p.locator('.task-note').count() === 1 && await p.locator('.days-task-actions .task-action').allTextContents().then(x => x.join()) === 'Edit task', `${T}: a daily task with a note opens to the note and Edit task`);

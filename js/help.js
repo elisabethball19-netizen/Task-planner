@@ -7,7 +7,8 @@
 const HELP_TASK_ROWS = {
   timer: ['timer', 'Start timer', 'Time how long the task takes you.'],
   move: ['move', 'Reschedule', 'Move it to another day. For a repeating task, choose Just this once or Always.'],
-  skip: ['skip', 'Not this week', 'Leave it off this week. If another task is waiting that fits, you can put that in its place. A one-time task comes back next week.'],
+  skip: ['skip', 'Not this week', 'Leave it off this week. It stays on its day crossed out, and you can restore it until the day is over. A one-time task comes back next week.'],
+  change: ['shuffle', 'Change task', 'Put another task in its place: one you choose, or one the app suggests. Swap day trades it with a task on another day.'],
   edit: ['edit', 'Edit task', 'Permanently change the task.']
 };
 const HELP_PAGES = [
@@ -16,7 +17,7 @@ const HELP_PAGES = [
     ['More for a task', 'Tap the down arrow {chevronDown} beside a planned task to see these options:', [
       HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer,
       ['doneEarlier', 'Done earlier', 'Say which day you did it.'],
-      HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move]],
+      HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move, HELP_TASK_ROWS.change]],
     ['While the timer runs', 'A bar at the bottom shows the time and these buttons:', [
       ['pause', 'Pause', 'Stop the clock for a bit.'],
       ['check', 'Done', 'Mark the task done. The app learns how long it takes you.'],
@@ -47,11 +48,11 @@ const HELP_PAGES = [
       ['print', 'Print', 'Print this week or next week for a paper planner, or save it as a PDF. Pick a list, a grid or a half page. With Smorgas Board, your meals can be on it too.'],
       ['week', 'Plan ahead', 'Open the calendar to add appointments, trips, company and tasks with a date.']]],
     ['This week and Next week', 'Tap Next week to see what’s coming. It’s a preview: the app plans next week when it starts, so tasks can still change. Tap a task there for the same options as This Week. Done marks it done today, ahead of its day.'],
-    ['Didn’t fit this week', 'When a task is due but your week is full, it shows here at the top of This Week. Tap one, then Fit it in to pick a day or Let it wait. Choose Always and the app remembers it for that task. If you leave it, it goes first next week. Tasks you’ve never done come in little by little, so they don’t show here at first. Finish a later day’s tasks early and that day shows how much time is open. Tap Fill it to bring waiting tasks in, or leave it for an easier day. If you didn’t set your own time for each day, one that waited a week already is planned anyway, and you see that here too.'],
+    ['Didn’t fit this week', 'When a task is due but your week is full, it shows here at the top of This Week. Tap one, then Fit it in to pick a day or Let it wait. Choose Always and the app remembers it for that task. If you leave it, it goes first next week. Tasks you’ve never done come in little by little, so they don’t show here at first. Finish a later day’s tasks early and that day shows how much time is open. Tap Fill it to bring waiting tasks in, or a one-time task if nothing is waiting. Or leave it for an easier day. If you didn’t set your own time for each day, one that waited a week already is planned anyway, and you see that here too.'],
     ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
     ['Tap a date', 'Tap a date, like MON, to make that day busy or light, or to keep it free. Choose just that week or every week.'],
     ['Tap a task', 'Tap a task to see these options:', [
-      HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer, ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move]],
+      HELP_TASK_ROWS.edit, HELP_TASK_ROWS.timer, ['check', 'Done', 'Mark it done today.'], HELP_TASK_ROWS.skip, HELP_TASK_ROWS.move, HELP_TASK_ROWS.change]],
     ['Completed', 'What you finish moves under Completed on the day you do it, even if it was planned for another day or not at all. Tap Completed to see it. To take a task back, tap it there, then Not done. A day that has gone by shows how many tasks you completed and how long they take. Tap it to see which ones.'],
     ['How much gets planned', 'The app starts with about 2 hours for the whole week. Then it goes by how much you finished in the last 4 weeks. To choose the time yourself for each day, open Settings, then This Week. The app plans what is due, so a day can have time left.'],
     ['If there’s time', 'When everything due fits and your week has time left, the app adds one or two one-time tasks that have no due date. They say If there’s time. If you don’t get to one, it will be planned again another week. Reschedule it to keep it on a day. To have a task go first, tap it, then Pin {pin}. Tasks on a to-do list, or with 0 minutes, are only added if you pin them.'],
@@ -74,6 +75,7 @@ const HELP_PAGES = [
       ['week', 'Full weeks', 'Pick the tasks that must get done and the ones that can wait when a week is full.'],
       ['link', 'All links', 'See and change every link between tasks.'],
       ['tag', 'Planned together', 'Turn on a tag, like Upstairs, to plan its tasks on the same day. Tap its arrow to see and choose its tasks.']]],
+    ['Too long for your days', 'This shows on a task that takes longer than any of your days has time for. Open it and tap Split it up {split} to make parts that fit. A one-time task gets one part at a time. A repeating task gets all its parts every time it’s due. To change the parts, tap Edit task.'],
     ['Steps', 'If a task has steps, they show on its card. Tick the ones you did today, even if they weren’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
