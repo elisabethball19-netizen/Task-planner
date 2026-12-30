@@ -119,17 +119,17 @@ function openKeepOffList() {
    switches. A task is on in one at most: turning it on in one takes it off the other. Only Roughly tasks have it. */
 function openMustDoList() {
   const draft = new Map(), now = t => draft.has(t.id) ? draft.get(t.id) : fullWeek(t); let tab = 'must';
-  const tabs = [['must', 'Must get done'], ['wait', 'Can wait longer']];
+  const tabs = FULL_WEEK.filter(x => x[0]), means = () => tabs.find(x => x[0] === tab)[2];
   return switchList({
     title: 'Full weeks', none: 'No “About every” tasks yet.', what: () => tabs.find(x => x[0] === tab)[1],
-    top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-full-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
-    tip: () => tab === 'must' ? ['set-must-4', 'Turn on the tasks that can’t wait at all. They always get a spot the week they’re due, and one you miss moves to the next day until it’s done. Other tasks can slip into the next week when yours is full, and then they go first. Tasks with set days or dates always get their spot.']
-      : ['set-wait-1', 'Turn on the tasks you don’t mind putting off. In a full week they go last, and they can wait until their next turn. This Week doesn’t ask you about them.'],
+    top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-full-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div><p class="field-hint" data-full-means>${means()}</p>`,
+    tip: () => tab === 'must' ? ['set-must-4', 'Turn on the tasks that can’t wait at all. One you miss moves to the next day until it’s done. Other tasks can slip into the next week when yours is full, and then they go first. Tasks with set days or dates always get their spot.']
+      : ['set-wait-1', 'Turn on the tasks you don’t mind putting off. In a full week they go last. This Week doesn’t ask you about them.'],
     sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
     isOn: t => now(t) === tab, set: (t, on) => { const to = on ? tab : now(t) === tab ? '' : now(t); if (fullWeek(t) === to) draft.delete(t.id); else draft.set(t.id, to); },
     wire: ({ body, redraw }) => body.addEventListener('click', e => {
       const b = e.target.closest('[data-full-tab]'); if (!b) return;
-      tab = b.dataset.fullTab; body.querySelectorAll('[data-full-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
+      tab = b.dataset.fullTab; body.querySelector('[data-full-means]').textContent = means(); body.querySelectorAll('[data-full-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
     }),
     onSave: () => commitTaskSettings('Full weeks', appData.tasks.filter(t => draft.has(t.id)).map(t => setFullWeek(clone(t), draft.get(t.id))))
   });

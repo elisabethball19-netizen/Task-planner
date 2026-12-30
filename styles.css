@@ -1276,3 +1276,4 @@ body.trip-selecting .quick-add-fab{display:none}
 .birthday-found{align-self:flex-start;text-align:left}
 .birthday-date{display:block;margin:0}
 .coming-fold .pack-fold-items{padding:0 0 0 28px;border-bottom:0}
+[data-full-means]{margin:2px 0 8px}   /* Full weeks: what the open tab means (S269) */
