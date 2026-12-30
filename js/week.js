@@ -75,7 +75,7 @@ function stepHead(entry, task, isOpen) {
   return `<div class="link-row-head"><button type="button" class="link-row-toggle" data-action="toggle-line" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${escapeHtml(stepName(entry))}</span>${small ? `<small>${escapeHtml(small)}</small>` : ''}</span></button></div>`;
 }
 // A day's lines, steps grouped.
-function dayLines(entries, day, date = null) { return groupSteps(entries).map(x => x.crossed ? crossedLine(x) : x.steps ? stepsLine(x, day, date) : date ? previewLine(x, date) : entryLine(x)); }
+function dayLines(entries, day, date = null) { return groupSteps(entries).map(x => x.crossed ? crossedLine(x, !!date) : x.steps ? stepsLine(x, day, date) : date ? previewLine(x, date) : entryLine(x)); }
 // step: the line is inside its task's group, so it shows only the step's name (the note is on the group).
 function entryLine(entry, step = false) {
   const key = entryKey(entry), task = entryTask(appData, entry), isOpen = openEntry === key;
@@ -133,7 +133,7 @@ function actionButtons(list, onlyEdit = false) {
   // A done task's menu still opens; everything but Edit task is muted (her note 2026-12-19, S27).
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${(onlyEdit && action !== 'edit-entry') || (action === 'timer' && appData.timer) ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
-const NEXT_ACTIONS = ENTRY_ACTIONS.filter(a => a[0] !== 'change').map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a);   // a preview: nothing to change there yet
+const NEXT_ACTIONS = ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a);
 function entryActions() { return actionButtons(ENTRY_ACTIONS); }
 // S233: an If there’s time task can be pinned right here too (on Tasks: taskRow in js/library.js).
 const pinAction = task => [['pin', task.pinTop ? 'pinOn' : 'pin', task.pinTop ? 'Unpin' : 'Pin']];
@@ -153,7 +153,7 @@ const TODAY_ACTIONS = [TIMER_ACTION, ['earlier', 'doneEarlier', 'Done earlier'],
 // day 7 to 13 is next week, whose tasks come from the preview (S129).
 function dayCard(day, today, preview = null) {
   const date = addDays(appData.week.weekStart, day), todayIdx = todayIndex(today);
-  const entries = day > 6 ? dayEntries({ ...appData, week: preview }, day - 7) : withCrossed(day), past = day < todayIdx;
+  const entries = day > 6 ? withCrossed(day - 7, preview) : withCrossed(day), past = day < todayIdx;
   const cls = ['day-card', `day-${weekdayAt(day)}`, day === todayIdx ? 'today-card' : '', past ? 'past-day' : ''].filter(Boolean).join(' ');
   const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span></div>`;
   // O17: a tap on the date picks Busy day / Light day / Don't schedule anything; the kind shows as a quiet first line.
@@ -337,8 +337,8 @@ function dayHead(date, today, handoff, ahead = false) {
 }
 
 function todayRow(item, day) {
-  // Not this week (S237): crossed out, with an X in its box; a tap on the row brings it back, as a tap takes a done mark back.
-  if (item.crossed) return `<div class="days-task planned crossed" data-line="${escapeHtml(item.key)}"><label class="days-task-hit"><input type="checkbox" class="done-check crossed-check" data-check="${escapeHtml(item.key)}" checked aria-label="Not this week: ${escapeHtml(item.name)}. Untick to restore it"><span class="days-task-name">${escapeHtml(item.name)}</span></label><span class="days-task-more-space" aria-hidden="true"></span></div>`;
+  // Not this week (S237): gray and italic, its box left blank (S246); a tap on the row brings it back, as a tap takes a done mark back.
+  if (item.crossed) return `<div class="days-task planned crossed" data-line="${escapeHtml(item.key)}"><label class="days-task-hit"><input type="checkbox" class="done-check crossed-check" data-check="${escapeHtml(item.key)}" checked aria-label="${notText(item.next)}: ${escapeHtml(item.name)}. Untick to restore it"><span class="days-task-name">${escapeHtml(item.name)} <span class="who-note">${notText(item.next)}</span></span></label><span class="days-task-more-space" aria-hidden="true"></span></div>`;
   const { key, name, done, minutes, actions: withActions, planned } = item;
   // O11: a busy day is a plain line (nothing to tick); a tap opens it.
   if (item.busy) return `<div class="days-task days-busy" data-line="${escapeHtml(key)}"><button type="button" class="days-task-hit days-busy-hit" data-action="edit-event" data-event-id="${item.eventId}"><span class="days-busy-icon">${icon('week')}</span><span class="days-task-name">${escapeHtml(name)}</span><span class="days-task-min">${escapeHtml(item.busyText)}</span></button><span class="days-task-more-space" aria-hidden="true"></span></div>`;
@@ -416,7 +416,7 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
   return parts.join('');
 }
 function plannedItems(day) {
-  return withCrossed(day).map(e => e.crossed ? { key: crossedKey(e), name: entryName(appData, e), crossed: true, planned: true, taskId: e.taskId, partId: e.partId } : ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true, taskId: e.taskId, partId: e.partId || null, notes: entryTask(appData, e).notes, spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
+  return withCrossed(day).map(e => e.crossed ? crossedItem(e) : ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: true, planned: true, taskId: e.taskId, partId: e.partId || null, notes: entryTask(appData, e).notes, spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
 }
 // Every day tasks as rows, for Today here and in the Today app.
 function everyDayItems(today) {
@@ -475,7 +475,7 @@ function renderToday(main) {
     const day = daysBetween(appData.week.weekStart, date);
     if (day <= 6) return plannedItems(day);
     preview = preview === undefined ? previewNextWeek(appData, today) : preview;
-    return (preview?.entries || []).filter(e => e.day === day - 7 && entryTask(appData, e)).map(e => ({ key: `p:${e.taskId}:${e.partId || ''}:${date}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true, taskId: e.taskId, partId: e.partId || null, spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
+    return withCrossed(day - 7, preview).map(e => e.crossed ? crossedItem(e, true) : ({ key: `p:${e.taskId}:${e.partId || ''}:${date}`, name: entryName(appData, e), done: false, minutes: entryMinutes(appData, e), actions: false, planned: true, taskId: e.taskId, partId: e.partId || null, spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
   };
   const nextWeek = date => daysBetween(appData.week.weekStart, date) > 6;
   let html = `<section class="days-card days-open" data-day="${todayIdx}">${dayHead(today, today, handoff)}${dayList(todayIdx, dailyItems, itemsFor(today), [...prepItems, ...meals(today)], calendarItems(today, today), restockAskHtml(today), canSpread(appData, today) ? '<button type="button" class="week-nudge spread-btn" data-action="spread">Spread these out</button>' : '')}</section>`;
@@ -540,7 +540,7 @@ function stepsAct(action, keys) {
     const e = findEntry(d, ids[i]); if (e?.done) { markUndone(d, e.doneLogId); reopenEntry(d, e); } }); });
   else if (action === 'earlier') pickEarlier(date => { commitChange('Done earlier', d => { tick(d, date); }); });
   else if (action === 'skip') { if (ahead) commitChange('Not next week', d => skipPreview(d, task.id, parts, shown, today)); else commitChange('Not this week', d => ids.forEach(id => skipEntry(d, id))); }
-  else if (action === 'change') openChangeTask(ids);
+  else if (action === 'change') { if (ahead) openChangeNext(task.id, parts, shown); else openChangeTask(ids); }
   else if (action === 'move') { if (ahead) previewsMove(task.id, parts, shown); else entriesMove(ids); }
 }
 // The task a line on Today or This Week belongs to, by its key.
@@ -644,22 +644,30 @@ function skipEntry(d, id) { leaveOut(d, id, todayString(), true); }
 function entrySkip(id) { if (commitChange('Not this week', d => skipEntry(d, id))) { openEntry = null; renderView(); } }
 function restoreCrossed(ids) { openEntry = null; if (!commitChange('Restore task', d => restoreLines(d, ids, todayString()))) renderView(); }
 // A day's lines with the crossed-out ones in their places; several steps of one task are one row: { crossed: true, ids, taskId, partId }.
-function withCrossed(day) {
+// next: next week's preview, for its days (0 to 6, S244).
+function withCrossed(day, next = null) {
   const out = [], byTask = new Map();
-  for (const e of appData.week.entries) {
-    if (e.day !== day || !entryTask(appData, e)) continue;
+  let lines = appData.week.entries;
+  if (next) {
+    lines = dayEntries({ ...appData, week: next }, day);
+    droppedNext(appData, next).filter(e => e.moveTo === addDays(next.weekStart, day)).sort((a, b) => (a.at ?? 99) - (b.at ?? 99)).forEach(e => lines.splice(e.at ?? 99, 0, e));
+  }
+  for (const e of lines) {
+    if (!entryTask(appData, e) || (!next && (e.day !== day || e.drop))) continue;
     if (!e.skipped) { out.push(e); continue; }
-    if (!isCrossed(appData, e)) continue;
-    const row = byTask.get(e.taskId); if (row) { row.ids.push(e.id); row.partId = null; continue; }
+    if (!next && !isCrossed(appData, e)) continue;
+    const row = byTask.get(e.taskId); if (row) { row.ids.push(e.id); if (row.partId !== (e.partId || null)) row.partId = null; continue; }
     const made = { crossed: true, ids: [e.id], taskId: e.taskId, partId: e.partId || null }; byTask.set(e.taskId, made); out.push(made);
   }
   return out;
 }
+const crossedItem = (e, next = false) => ({ key: crossedKey(e), name: entryName(appData, e), crossed: true, next, planned: true, taskId: e.taskId, partId: e.partId });   // on Today and Coming up
 const crossedKey = row => `x:${row.ids.join(' ')}`;
-function crossedLine(row) {
+const notText = next => next ? 'Not next week' : 'Not this week';
+function crossedLine(row, next = false) {
   const key = crossedKey(row), isOpen = openEntry === key, safe = escapeHtml(entryName(appData, row));
   return `<div class="plan-task crossed${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title"><span class="plan-task-check" role="img" aria-label="Not this week">${icon('close')}</span><s>${safe}</s></span></button>
+    <span class="plan-task-title">${safe}</span><span class="plan-task-minutes">${notText(next)}</span></button>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons([['restore-task', 'restoreTask', 'Restore task'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
 }
@@ -678,29 +686,30 @@ function longDateText(date) { const d = parseDate(date), y = date.slice(0, 4); r
 // Unlike other choice lists it has a check (her ask 2026-12-28, S210), and Pick a date comes back here with the date as its own row.
 // always(date): what Always would change (alwaysRule in js/plan.js), only passed on when there is something to change for good. onPick(date, rule): rule is null for Just this once.
 // once: the line under Just this once, when there are no other days to speak of.
-function pickDay(title, value, onPick, always = null, once = 'Its other days stay the same.') {
+// later: { date, label } = Later this week, the first row (S245): the app picks the day, which its label says; Always has no say in it.
+function pickDay(title, value, onPick, always = null, once = 'Its other days stay the same.', later = null) {
   const today = todayString(), dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)); let at = value && value >= today ? value : null, forever = false;
   const dialog = openFormDialog({
     title, saveLabel: 'Save day',
     build: body => {
       const draw = () => {
-        const rows = at && !dates.includes(at) ? [...dates, at] : dates, rule = forever && at && always(at);
-        body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${rows.map(d => `<label class="choice-option"><input type="radio" name="choice" value="${d}"${d === at ? ' checked' : ''}><span>${d === today ? `Today (${longDateText(d)})` : longDateText(d)}</span></label>`).join('')}
+        const rows = at && at !== 'later' && !dates.includes(at) ? [...dates, at] : dates, rule = forever && at && always(at), forGood = always && at !== 'later';
+        body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${later ? `<label class="choice-option"><input type="radio" name="choice" value="later"${at === 'later' ? ' checked' : ''}><span>${escapeHtml(later.label)}</span></label>` : ''}${rows.map(d => `<label class="choice-option"><input type="radio" name="choice" value="${d}"${d === at ? ' checked' : ''}><span>${d === today ? `Today (${longDateText(d)})` : longDateText(d)}</span></label>`).join('')}
           <button type="button" class="choice-option choice-more" data-pick-date>${icon('week')}<span>Pick a date</span></button></div>
-          ${always ? `<div class="radio-picks two-up day-repeat" role="group" aria-label="How often">${[['', 'Just this once'], ['1', 'Always']].map(([k, t]) => `<button type="button" class="radio-pick" data-always="${k}" aria-pressed="${forever === !!k}">${t}</button>`).join('')}</div>
+          ${forGood ? `<div class="radio-picks two-up day-repeat" role="group" aria-label="How often">${[['', 'Just this once'], ['1', 'Always']].map(([k, t]) => `<button type="button" class="radio-pick" data-always="${k}" aria-pressed="${forever === !!k}">${t}</button>`).join('')}</div>
           <p class="field-hint always-text" role="status">${escapeHtml(rule ? rule.error || `From now on: ${rule.text}.` : forever ? '' : once)}</p>` : ''}`;
       };
-      body.addEventListener('change', e => { if (e.target.name === 'choice') { at = e.target.value; dialog.showError(''); if (always) { draw(); body.querySelector('input[name=choice]:checked').focus({ preventScroll: true }); } } });
+      body.addEventListener('change', e => { if (e.target.name === 'choice') { at = e.target.value; if (at === 'later') forever = false; dialog.showError(''); if (always) { draw(); body.querySelector('input[name=choice]:checked').focus({ preventScroll: true }); } } });
       body.addEventListener('click', e => {
         const b = e.target.closest('[data-always]'); if (b) { forever = !!b.dataset.always; dialog.showError(''); draw(); body.querySelector(`[data-always="${b.dataset.always}"]`).focus({ preventScroll: true }); return; }
-        if (e.target.closest('[data-pick-date]')) openDatePicker(at || today, date => { at = date; dialog.showError(''); draw(); }, today);
+        if (e.target.closest('[data-pick-date]')) openDatePicker(at && at !== 'later' ? at : today, date => { at = date; dialog.showError(''); draw(); }, today);
       });
       draw();
     },
     onSave: () => {
       if (!at) throw Error('Pick a day.');
       const rule = forever ? always(at) : null; if (rule?.error) throw Error(rule.error);
-      return onPick(at, rule);
+      return at === 'later' ? onPick(later.date, null, later) : onPick(at, rule);
     }
   });
   return dialog;
@@ -714,25 +723,29 @@ function saveMove(taskId, from, was, parts, date, rule, move) {
   if (date === from && !(rule && Object.keys(rule.set).some(k => JSON.stringify(rule.set[k]) !== JSON.stringify(task[k])))) return true;   // nothing changed
   return commitChange(rule ? 'Change its day' : 'Move task', d => { if (date !== from) move(d); if (rule) rescheduleAlways(d, taskId, rule, was, parts, date, today); });
 }
+// Later this week for these lines, with the day it would be and what makes room there, or null when no day left can take them (laterSpot in js/plan.js).
+function laterRow(data, ids, today) {
+  const spot = laterSpot(data, ids, today); return spot && { ...spot, label: `Later ${data.week.weekStart > today ? 'next' : 'this'} week (${WEEKDAYS[weekdayOf(spot.date)]}${spot.take ? `, in place of ${entryName(data, spot.take)}` : ''})` };
+}
 function entryMove(id) { entriesMove([id]); }
 function entriesMove(ids) {
   const today = todayString(), lines = ids.map(id => findEntry(appData, id)), entry = lines[0], task = findTask(entry.taskId), parts = lines.map(e => e.partId || null);
   const from = addDays(appData.week.weekStart, entry.day), was = turnDate(task, entry, from);
-  pickDay('Reschedule to', from, (date, rule) => {
+  pickDay('Reschedule to', from, (date, rule, later) => {
     openEntry = null;
     // Tasks strictly linked to this one move with it, keeping their gap in days (O9).
-    return saveMove(task.id, from, was, parts, date, rule, d => ids.forEach(id => rescheduleEntry(d, id, date, today)));
-  }, alwaysFor(task, was, appData.week.entries, parts, entry.day));
+    return saveMove(task.id, from, was, parts, date, rule, d => { ids.forEach(id => rescheduleEntry(d, id, date, today)); makeRoom(d, later, today); });
+  }, alwaysFor(task, was, appData.week.entries, parts, entry.day), undefined, laterRow(appData, ids, today));
 }
 // Reschedule on Next week: line = 'taskId:partId:shown date'; several steps of one task move together.
 function previewMove(line) { const [taskId, partId, shown] = line.split(':'); previewsMove(taskId, [partId || null], shown); }
 function previewsMove(taskId, parts, shown) {
-  const today = todayString(), task = findTask(taskId), next = previewNextWeek(appData, today), day = daysBetween(next.weekStart, shown);
+  const today = todayString(), task = findTask(taskId), sim = previewData(appData, today), next = sim.week, day = daysBetween(next.weekStart, shown);
   const was = turnDate(task, next.entries.find(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped), shown);
-  pickDay('Reschedule to', shown, (date, rule) => {
+  pickDay('Reschedule to', shown, (date, rule, later) => {
     openEntry = null;
-    return saveMove(taskId, shown, was, parts, date, rule, d => reschedulePreview(d, taskId, parts, shown, date, today));
-  }, alwaysFor(task, was, next.entries, parts, day));
+    return saveMove(taskId, shown, was, parts, date, rule, d => { reschedulePreview(d, taskId, parts, shown, date, today); makeRoom(d, later, today); });
+  }, alwaysFor(task, was, next.entries, parts, day), undefined, laterRow(sim, next.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped).map(e => e.id), today));
 }
 // She picks what leaves today (S168). Beside each picked task is the day it would go to; a tap on it chooses another (S169).
 function spreadOut() {
@@ -869,12 +882,17 @@ function scheduleTask(taskId) {
   }
   const turns = comingTurns(appData, task, today), dayName = date => date === today ? `Today (${longDateText(date)})` : longDateText(date);
   if (!turns.length) { pickDay('Schedule for', null, date => save(d => scheduleTurn(d, taskId, date, today))); return; }
+  const turnLater = turn => {
+    const ids = turn.ids.filter(id => !findEntry(appData, id)?.moveTo); if (ids.length === turn.parts.length) return laterRow(appData, ids, today);
+    const sim = previewData(appData, today), lines = sim.week.entries.filter(e => e.taskId === taskId && turn.parts.includes(e.partId || null) && !e.skipped && addDays(sim.week.weekStart, e.day) === turn.date);
+    return lines.length ? laterRow(sim, lines.map(e => e.id), today) : null;
+  };
   const move = turn => {
     const was = turnDate(task, appData.week.entries.find(e => e.id === turn.ids[0]), turn.date), whole = task.kind !== 'turn' || turns.length === 1;
-    pickDay('Reschedule to', turn.date, (date, rule) => {
+    pickDay('Reschedule to', turn.date, (date, rule, later) => {
       if (date !== turn.date && turns.some(t => t.date === date && t.parts.some(p => turn.parts.includes(p)))) throw Error('It’s already on that day. Pick another day.');
-      return saveMove(taskId, turn.date, was, turn.parts, date, rule, d => { ensureWeek(d, today); moveTurn(d, taskId, turn, date, today); });
-    }, whole && alwaysRule(appData, task, was, was) ? date => alwaysRule(appData, task, was, date) : null);
+      return saveMove(taskId, turn.date, was, turn.parts, date, rule, d => { ensureWeek(d, today); moveTurn(d, taskId, turn, date, today); makeRoom(d, later, today); });
+    }, whole && alwaysRule(appData, task, was, was) ? date => alwaysRule(appData, task, was, date) : null, undefined, turnLater(turn));
   };
   if (turns.length === 1) { move(turns[0]); return; }
   const stepsOf = t => task.parts.length ? `: ${task.parts.filter(p => t.parts.includes(p.id)).map(p => p.name).join(', ')}` : '';
@@ -1012,7 +1030,7 @@ function handleWeekClick(event) {
     case 'pin': togglePin(lineTaskId(line)); break;
     case 'split': splitUp(lineTaskId(line)); break;
     case 'skip': kind === 'p' ? previewSkip(id) : entrySkip(id); break;
-    case 'change': openChangeTask([id]); break;   // js/changetask.js
+    case 'change': if (kind === 'p') { const [t, part, date] = id.split(':'); openChangeNext(t, [part || null], date); } else openChangeTask([id]); break;   // js/changetask.js
     case 'restore-task': restoreCrossed(id.split(' ')); break;
     case 'done': kind === 'p' ? previewFinish(id) : entryDone(id); break;
     case 'timer': kind === 'p' ? startAheadTimer(id) : startTimer(id); break;

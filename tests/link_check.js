@@ -238,7 +238,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('.choice-option').filter({ hasText: /Fri/ }).click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     ok(await days() === 'S4,M4', `${T}: moving the main task moves the one that needs it (${await days()})`);
     await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=move]').click();
-    await top().locator('.choice-option').filter({ hasText: /Sat/ }).click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
+    await top().locator('.choice-option').filter({ hasText: /Saturday, \w/ }).click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     ok(await days() === 'S4,M5', `${T}: moving the follower leaves the main task (${await days()})`);
     await lineOf(mopName).locator('.plan-task-toggle').click(); await lineOf(mopName).locator('[data-action=skip]').click(); await p.waitForTimeout(80);
     ok(await days() === 'S4,M5x', `${T}: skipping the follower leaves the main task (${await days()})`);
