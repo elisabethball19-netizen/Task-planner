@@ -297,6 +297,10 @@ input.preference-switch:checked::after{left:17px}
 .plan-task-check svg{display:block;width:18px;height:18px;margin-top:3px;stroke:var(--sage-active);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .day-done-head{display:flex;align-items:center;gap:5px;width:100%;min-height:48px;padding:0;border:0;background:transparent;color:#4a5563;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1))}   /* S170 */
 .day-done-head .plan-task-check svg{margin-top:0}
+.day-fill{display:block;width:100%;min-height:44px;padding:4px 0;border:0;background:transparent;text-align:left;font:inherit;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}   /* S238 */
+.day-fill span{color:#3a424b;text-decoration:underline;text-underline-offset:3px}
+.days-card .day-fill{padding:4px 12px}
+.plan-task+.day-fill,.day-fill+.day-done{border-top:1px solid #56626c24}
 .day-done-name{flex:1;min-width:0}
 .day-done-count{margin-left:3px;font-size:calc(13px * var(--text-factor,1))}
 .day-done-arrow{flex:0 0 44px;display:flex;align-items:center;justify-content:center}

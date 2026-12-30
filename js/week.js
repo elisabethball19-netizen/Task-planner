@@ -169,7 +169,7 @@ function dayCard(day, today, preview = null) {
   const isDone = e => day < 7 && e.done, plans = calendarItemsFor(appData, date, today).filter(x => x.date === date);
   const lines = dayLines(entries.filter(e => !isDone(e)), day, day > 6 ? date : null).join(''), events = plans.filter(x => !x.done).map(eventLine).join('');
   const jobs = jobsDoneOn(appData, date).map(eventLine), doneEntries = doneOnDate(appData, date), done = [...jobs, ...dayLines(doneEntries, day)];
-  return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${doneFold(date, done, jobs.length + doneEntries.length)}${events || lines || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
+  return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${fillLine(day, today)}${doneFold(date, done, jobs.length + doneEntries.length)}${events || lines || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
 }
 function pastList(title, items, done) {
   if (!items.length) return '';
@@ -177,6 +177,11 @@ function pastList(title, items, done) {
   return `<div class="past-list"><p class="plan-task-group">${title}</p><ul>${items.map(row).join('')}</ul></div>`;
 }
 // count: every step counts, as on a past day.
+// S238: time that came free on a day by ticking its tasks early, and a tap that brings waiting tasks in (freedRoom in js/plan.js).
+function fillLine(day, today) {
+  const open = freedRoom(appData, day, today); if (!open) return '';
+  return `<button type="button" class="day-fill" data-action="fill-day" data-day="${day}">${displaySetting('showMinutes') ? minutesText(open.minutes) : 'Time'} open · <span>Fill it</span></button>`;
+}
 function doneFold(date, rows, count) {
   if (!rows.length) return '';
   const open = openDone.has(date);
@@ -473,7 +478,7 @@ function renderToday(main) {
   const shown = days.find(x => x.date === comingDay);
   if (shown) {
     const { date } = shown, day = daysBetween(appData.week.weekStart, date);
-    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}">${dayHead(date, today, handoff, nextWeek(date))}${dayNudges(date)}${dayList(day, [], shown.items, shown.meals, shown.cal)}</section>`;
+    html += `<section class="days-card days-open" data-day="${day}" data-date="${date}">${dayHead(date, today, handoff, nextWeek(date))}${dayNudges(date)}${dayList(day, [], shown.items, shown.meals, shown.cal)}${fillLine(day, today)}</section>`;
   }
   html += '</div>';
   main.innerHTML = head + `<div class="days-view">${html}</div>`;
@@ -1001,6 +1006,7 @@ function handleWeekClick(event) {
     case 'spread': spreadOut(); break;
     case 'see-hours': openHours(); break;   // S219, js/hours.js
     case 'rhythm-yes': case 'rhythm-no': answerRhythm(button.closest('[data-rhythm-task]').dataset.rhythmTask, action === 'rhythm-yes'); break;
+    case 'fill-day': if (commitChange('Fill it', d => fillFreed(d, Number(button.dataset.day), todayString()))) renderView(); break;
     case 'day-nudge': setDayNudge(button.dataset.date, button.dataset.nudge); break;
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;
     case 'coming-day': openComingDay(button.dataset.date); break;
