@@ -996,7 +996,11 @@ function reschedulePreview(data, taskId, partId, shown, date, today) {
 function skipPreview(data, taskId, partId, shown, today) {
   ensureWeek(data, today);
   const task = data.tasks.find(t => t.id === taskId), week = data.week, preview = previewNextWeek(data, today), start = preview.weekStart;
-  if (!isRepeating(task)) { if (preview.entries.some(e => e.taskId === taskId && e.spare)) touch(task).offered = start; else reschedulePreview(data, taskId, partId, shown, addDays(start, 7), today); return; }
+  if (!isRepeating(task)) {
+    // One step of it: only that one is left out, like a step of a repeating task (S238).
+    const step = [].concat(partId || null)[0], line = step && preview.entries.find(e => e.taskId === taskId && e.partId === step && e.spare);
+    if (line) { week.entries.push(newEntry({ taskId, partId: step, day: line.day, forDate: shown, oneTime: true, spare: true, skipped: true, moveTo: shown, movedOn: today, drop: true })); return; }
+    if (preview.entries.some(e => e.taskId === taskId && e.spare)) touch(task).offered = start; else reschedulePreview(data, taskId, partId, shown, addDays(start, 7), today); return; }
   // partId: one step, or a list of them, all looked up in the same preview (as in reschedulePreview).
   const parts = [].concat(partId || null), lines = preview.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && addDays(start, e.day) === shown && !e.skipped); if (!lines.length) return;
   const before = new Set(preview.entries.filter(e => e.skipped));
@@ -1117,7 +1121,7 @@ function somedayTasks(data, weekStart) {
   const listed = new Set((data.todoLists || []).flatMap(l => l.taskIds || []));
   return data.tasks.filter(t => !isRepeating(t) && !t.paused && !t.dueDate && !taskHelper(data, t) && (t.pinTop || (taskMinutes(t) && !listed.has(t.id))) && !(t.offered >= weekStart)
     && (!taskLastDone(t) || !!doneAheadSpare(data, t.id, weekStart))
-    && !(data.week?.entries || []).some(e => e.taskId === t.id && e.partId && e.moveTo > addDays(weekStart, 6) && !e.done && !moveSettled(data, e)));   // a step she put on a later day (S235)
+    && !(data.week?.entries || []).some(e => e.taskId === t.id && e.partId && !e.drop && e.moveTo > addDays(weekStart, 6) && !e.done && !moveSettled(data, e)));   // a step she put on a later day (S235)
 }
 // One ticked on Next week keeps its place there until the end, so the others stay as they are (as in S152).
 function doneAheadSpare(data, taskId, weekStart) { return data.doneLog.find(l => l.spare && l.taskId === taskId && l.forDate >= weekStart && l.forDate <= addDays(weekStart, 6)); }
@@ -1164,7 +1168,7 @@ function longText(data, task, today) {
   if (!longPieces(data, task, today).length) return '';
   const most = longestDay(data, task, today), once = !isRepeating(task), some = !once && taskDays(task).length < 7;
   const why = !ownTimes(data) ? `Your week has time for about ${most} minutes.` : some ? `The days it can go on have time for ${most} minutes at most.` : `Your longest day has time for ${most} minutes.`;
-  const split = canSplit(data, task, today) ? ` Split it up, and the app plans ${once ? 'one part at a time' : 'each part on its own'}.` : '';
+  const split = canSplit(data, task, today) ? ` Split it up, and the app plans ${!once ? 'each part on its own' : task.pinTop ? 'up to two parts a week' : 'one part a week, or two if you pin it'}.` : '';
   return why + split + (once ? ` ${split ? 'Or tap' : 'Tap'} Schedule to pick a day yourself.` : '');
 }
 /* Split it up (inside a commitChange draft): steps named Part 1, Part 2; a step that is too long itself becomes 'Name, part 1' and so on. The
@@ -1192,6 +1196,15 @@ function somedayPiece(data, task, today) {
   const p = goesBySteps(data, task, today) && task.parts.find(x => !x.lastDone);
   return p ? { partId: p.id, minutes: partMinutes(task, p) } : { partId: null, minutes: taskMinutes(task) };
 }
+/* What placeSpare puts on a week next, given the lines a task has there already (null = nothing more): all of it, or its next step. One step a
+   week; a pinned one gets two (S238, her yes 2026-12-30). A step ticked ahead keeps its place, so the others stay where they are. */
+function sparePiece(data, task, weekStart, lines) {
+  const logs = data.doneLog.filter(l => l.spare && l.taskId === task.id && l.forDate >= weekStart && l.forDate <= addDays(weekStart, 6)), ahead = id => logs.some(l => (l.partId || null) === id);
+  if (!goesBySteps(data, task, weekStart) && !logs.some(l => l.partId)) return lines.length ? null : { partId: null, minutes: taskMinutes(task), ahead: ahead(null) };
+  if (lines.some(e => !e.partId) || lines.length >= (task.pinTop ? 2 : 1)) return null;
+  const p = task.parts.find(x => (!x.lastDone || ahead(x.id)) && !lines.some(e => e.partId === x.id));
+  return p ? { partId: p.id, minutes: partMinutes(task, p), ahead: ahead(p.id) } : null;
+}
 // Whether a day can take one. Without her own day times a task longer than a plain day may have an empty day to itself.
 function spareFits(data, week, task, day, piece = { partId: null, minutes: taskMinutes(task) }) {
   const date = addDays(week.weekStart, day), load = spareLoad(data, week, day), m = piece.minutes, rules = apartRules(data);
@@ -1211,18 +1224,28 @@ function placeSpare(data, week, from) {
   const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), weight = d => dayWeight(data, addDays(week.weekStart, d));
   let left = ownTimes(data) ? Infinity : week.budget * days.reduce((n, d) => n + weight(d), 0) / 7 - days.reduce((n, d) => n + spareLoad(data, week, d, true), 0);
   let open = SPARE_TASKS - week.entries.filter(e => e.spare && e.done).length;
-  const pool = somedayTasks(data, week.weekStart).filter(t => !week.entries.some(e => e.taskId === t.id)).map((t, i) => ({ t, i })).sort((a, b) => somedayOrder(a.t, b.t) || a.i - b.i);
-  const held = [];
-  for (const { t } of pool) {
-    if (open <= 0) break;
-    // One ticked ahead holds its place; the step after it waits for a later week.
-    const ahead = doneAheadSpare(data, t.id, week.weekStart), piece = ahead ? { partId: ahead.partId || null, minutes: entryMinutes(data, ahead) } : somedayPiece(data, t, week.weekStart);
-    const m = piece.minutes; if (m > left) continue;
-    const full = d => spareLoad(data, week, d) / weight(d), day = days.filter(d => spareFits(data, week, t, d, piece)).reduce((a, d) => a < 0 || full(d) < full(a) ? d : a, -1);
-    if (day < 0) continue;
+  const pool = somedayTasks(data, week.weekStart).map((t, i) => ({ t, i })).sort((a, b) => somedayOrder(a.t, b.t) || a.i - b.i).map(x => x.t), end = addDays(week.weekStart, 6), held = [];
+  // Its lines on this week, and steps left out of it on Next week (S185), which land when it starts.
+  const linesOf = t => [...week.entries, ...(data.week && data.week !== week ? data.week.entries.filter(e => e.drop && e.moveTo >= week.weekStart && e.moveTo <= end) : [])].filter(e => e.taskId === t.id && !(e.ahead && e.forDate > end) && !(e.drop && e.moveTo > end));
+  const place = (t, second = false) => {
+    if (open <= 0) return;
+    const lines = linesOf(t), piece = sparePiece(data, t, week.weekStart, lines); if (!piece || !!lines.length !== second) return;
+    const m = piece.minutes; if (m > left) return;
+    const full = d => spareLoad(data, week, d) / weight(d), best = list => list.filter(d => spareFits(data, week, t, d, piece)).reduce((a, d) => a < 0 || full(d) < full(a) ? d : a, -1);
+    let day = best(days);
+    // Two steps in a week keep their order: they trade days, or the second one looks for a day after the first.
+    const first = second && week.entries.find(e => e.taskId === t.id && !e.skipped);
+    if (first && day >= 0 && t.parts.findIndex(p => p.id === piece.partId) > t.parts.findIndex(p => p.id === first.partId) && day < timeDay(week, first)) {
+      const rest = { ...week, entries: week.entries.filter(e => e !== first) }, was = first.day, moved = { ...first, day };
+      if (isSpare(first) && spareFits(data, rest, t, day, { partId: first.partId, minutes: entryMinutes(data, first) }) && spareFits(data, { ...rest, entries: [...rest.entries, moved] }, t, was, piece)) { first.day = day; day = was; }
+      else day = best(days.filter(d => d >= timeDay(week, first)));
+    }
+    if (day < 0) return;
     const e = newEntry({ taskId: t.id, partId: piece.partId, day, oneTime: true, spare: true }); week.entries.push(e); left -= m; open--;
-    if (ahead) held.push(e);
-  }
+    if (piece.ahead) held.push(e);
+  };
+  const pinned = pool.filter(t => t.pinTop);
+  pinned.forEach(t => place(t)); pinned.forEach(t => place(t, true)); pool.filter(t => !t.pinTop).forEach(t => place(t));
   week.entries = week.entries.filter(e => !held.includes(e));
 }
 // After tasks were carried onto today, or an appointment, trip or visit was added: one whose day has no room left moves to another day, or waits for a later week.
@@ -1242,11 +1265,11 @@ function canPin(data, task) { return !!task && !isRepeating(task) && !task.pause
 function pinText(data, task, today) {
   const steps = canPin(data, task) && goesBySteps(data, task, today);
   if (longPieces(data, task, today).length) return '';
-  if (!task.pinTop) return steps && appPicksDay(data, task) ? 'The app plans one step at a time, when a week has time left.' : '';
+  if (!task.pinTop) return steps && appPicksDay(data, task) ? 'The app plans one step a week, when there’s time left. Pin it to get up to two.' : '';
   if (!canPin(data, task)) return '';
   if (taskHelper(data, task)) return `Pinned, but the app only fits in your own tasks. Tap Schedule to pick a day for ${helperName(data, task)}.`;
   if (taskMinutes(task) && !longestDay(data, task, today)) return 'Pinned, but none of your days has time for it. Tap Schedule to pick a day yourself.';
-  return `Pinned: goes first when a week has time left${steps ? ', one step at a time' : ''}.`;
+  return `Pinned: goes first when a week has time left${steps ? ', up to two steps a week' : ''}.`;
 }
 // When a week is over, the ones not done go to the back of the line.
 function sparePassed(data, week) {
@@ -1523,7 +1546,7 @@ function setOneTimeDate(d, task, date, today) {
 // Puts one step of a one-time task on a date (S235). The date is only on its line: once that is done, the app finds a place for the next step.
 function setStepDate(d, task, partId, date, today) {
   ensureWeek(d, today); task.dueDate = null;
-  d.week.entries = d.week.entries.filter(e => e.taskId !== task.id || e.done);
+  d.week.entries = d.week.entries.filter(e => e.taskId !== task.id || e.done || (e.partId && e.partId !== partId));   // its other steps keep their days (S238)
   const day = daysBetween(d.week.weekStart, date), e = newEntry({ taskId: task.id, partId, day: day > 6 ? 0 : day, oneTime: true });
   if (day > 6) Object.assign(e, { skipped: true, moveTo: date, movedOn: movedSince(d, e, today) });
   d.week.entries.push(e);

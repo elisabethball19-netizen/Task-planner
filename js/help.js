@@ -74,7 +74,7 @@ const HELP_PAGES = [
       ['week', 'Full weeks', 'Pick the tasks that must get done and the ones that can wait when a week is full.'],
       ['link', 'All links', 'See and change every link between tasks.'],
       ['tag', 'Planned together', 'Turn on a tag, like Upstairs, to plan its tasks on the same day. Tap its arrow to see and choose its tasks.']]],
-    ['Too long for your days', 'This shows on a task that takes longer than any of your days has time for. Open it and tap Split it up {split} to make parts that fit. A one-time task gets one part at a time. A repeating task gets all its parts every time it’s due. To change the parts, tap Edit task.'],
+    ['Too long for your days', 'This shows on a task that takes longer than any of your days has time for. Open it and tap Split it up {split} to make parts that fit. A one-time task gets one part a week when there’s time left, or up to two if you pin it. A repeating task gets all its parts every time it’s due. To change the parts, tap Edit task.'],
     ['Steps', 'If a task has steps, they show on its card. Tick the ones you did today, even if they weren’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
