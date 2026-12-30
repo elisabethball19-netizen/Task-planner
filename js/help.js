@@ -46,7 +46,8 @@ const HELP_PAGES = [
     ['At the top', '', [
       ['shuffle', 'Re-plan', 'Plan the rest of the week again. Tasks you’ve done stay as they are.'],
       ['print', 'Print', 'Print this week or next week for a paper planner, or save it as a PDF. Pick a list, a grid or a half page. With Smorgas Board, your meals can be on it too.'],
-      ['week', 'Plan ahead', 'Open the calendar to add appointments, trips, company and tasks with a date.']]],
+      ['week', 'Plan ahead', 'Open the calendar to add appointments, trips, company, birthdays and tasks with a date.']]],
+    ['Birthdays', 'In Plan ahead {week}, tap Add to the calendar and pick Birthday. Turn on what you want to be reminded to do, like shop for a gift, and tap a name to change how many days before. The + adds your own. It all comes back every year.'],
     ['This week and Next week', 'Tap Next week to see what’s coming. It’s a preview: the app plans next week when it starts, so tasks can still change. Tap a task there for the same options as This Week. Done marks it done today, ahead of its day.'],
     ['Didn’t fit this week', 'When a task is due but your week is full, it shows here at the top of This Week. Tap one, then Fit it in to pick a day or Let it wait. Choose Always and the app remembers it for that task. If you leave it, it goes first next week. Tasks you’ve never done come in little by little, so they don’t show here at first. Finish a later day’s tasks early, or tap Not this week, and that day shows how much time is open. Tap Fill it to bring waiting tasks in, or a one-time task if nothing is waiting. Or leave it for an easier day. If you didn’t set your own time for each day, one that waited a week already is planned anyway, and you see that here too.'],
     ['Busy week and Light week', 'Tap Busy week to plan fewer tasks, or Light week to plan more. Tap it again to go back to normal.'],
@@ -126,7 +127,7 @@ const HELP_PAGES = [
     ['Today', 'Move done tasks to the bottom of the list.'],
     ['This Week', 'Tap the circle beside a day to start your week on it. Choose how much time you want to spend on tasks each day. The app says how much time your repeating tasks need, and can suggest times that keep up. Tap Hours you finish each day to see how much you get done on each day of the week. After your first month it also suggests how to divide your time.'],
     ['People', 'Add your family, so you can choose who does a task and pack for each person.'],
-    ['Master lists', 'Change your full packing list, the jobs to do before trips and company, and your tags. A tag like Upstairs can also plan its tasks on the same day: tap the tag and turn on Plan these tasks together.'],
+    ['Master lists', 'Change your full packing list, the jobs to do before trips, company and birthdays, and your tags. A tag like Upstairs can also plan its tasks on the same day: tap the tag and turn on Plan these tasks together.'],
     ['Display', 'Change the text size, what shows on your tasks and when Pack shows in the bottom bar.'],
     ['Backups', 'Your tasks are saved only in this phone’s browser. Clearing the browser’s data, or turning the browser off, can erase them all. Save a backup now and then, and keep the file somewhere safe. Restoring a backup replaces everything in the app.']
   ] }
