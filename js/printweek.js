@@ -7,7 +7,7 @@ function printMealData() {
   return p && Array.isArray(p.meals) ? { meals: p.meals.filter(m => m && typeof m.date === 'string' && m.name), todos: Array.isArray(p.todos) ? p.todos.filter(t => t && typeof t.due === 'string' && t.text) : [] } : { meals: [], todos: [] };
 }
 // Everything on the pages for one week (offset 0 = this week, 1 = next week as it would be planned now).
-// A day's tasks to print, in the order she dragged them into on Today (S275).
+// A day's tasks to print, in the order she dragged them into on Today (S277).
 function printTasks(date, day, jobs, todos, entries, note) {
   const job = x => ({ key: `q:${x.event.id}|${x.prep.id}|${x.start}`, text: `${x.prep.name} (${x.event.name})`, note: note(Number(x.prep.minutes) || 0), done: x.done });
   const todo = t => ({ key: `m:${t.id}`, text: String(t.text), done: !!t.done });

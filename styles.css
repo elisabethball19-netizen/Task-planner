@@ -242,7 +242,7 @@ input.preference-switch:checked::after{left:17px}
 .week-selector input[type=radio]{width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:#3f7a5c}
 .week-selector>label:has(input:focus-visible){outline:2px solid #3f7a5c;outline-offset:2px;border-radius:4px}
 .week-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
-.week-top{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;margin:0 0 8px}.week-top>.week-selector{flex:1 0 auto;margin:0}   /* S279: the time planned at the right end, on its own line when it can't fit */
+.week-top{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;margin:0 0 8px}.week-top>.week-selector{flex:1 0 auto;margin:0}   /* S281: the time planned at the right end, on its own line when it can't fit */
 .week-planned{flex:0 1 auto;min-width:0;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
 .week-nudges{display:flex;gap:6px}
 .week-nudge{min-height:34px;padding:4px 10px;font-size:calc(14px * var(--text-factor,1));background:#fafafa;border:1px solid #e2e2e2;border-radius:5px;color:#626262;font-size:calc(14px * var(--text-factor,1));font-weight:400}
@@ -371,8 +371,8 @@ input.preference-switch:checked::after{left:17px}
 /* Not this week (S237): on This Week it stays on its day in the light gray of a skipped side in Meal Rotation (.side-sometimes-off), italic, under
    its own closed line (S260); no X and no line through it, which reads as done (S246, her asks 2026-12-30). On Today it is under its own
    heading in regular letters, with an X in the box to tap to bring it back (S259, her ask the same day). */
-.plan-task.crossed .plan-task-title{color:#4a5563}   /* S278: as in Completed, with an X in front */
-.plan-task.done .plan-task-minutes{padding-left:23px}.plan-task.done .step-head>.plan-task-minutes{padding-left:0}   /* under the name, not the check (S278) */
+.plan-task.crossed .plan-task-title{color:#4a5563}   /* S280: as in Completed, with an X in front */
+.plan-task.done .plan-task-minutes{padding-left:23px}.plan-task.done .step-head>.plan-task-minutes{padding-left:0}   /* under the name, not the check (S280) */
 .crossed-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 7l10 10M17 7L7 17' fill='none' stroke='%23444' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")}
 .days-none{padding:8px 0;color:#999}
 /* Today groups (no labels): Every day plain, Planned on a light tint of the day colour, Completed last */
@@ -408,7 +408,7 @@ input.preference-switch:checked::after{left:17px}
 .days-task{align-items:flex-start}
 .days-task-hit{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .days-task-hit>.done-check{margin-top:5px}
-/* S274: only the box ticks; its tap area runs from the card's edge to the name and over the row's full height. */
+/* S276: only the box ticks; its tap area runs from the card's edge to the name and over the row's full height. */
 .days-task-hit.days-task-box{flex:none;align-self:stretch;margin:0 -10px 0 -12px;padding:0 10px 0 12px}
 a.days-task-name{text-decoration:none}
 button.days-task-name{cursor:pointer}
@@ -1092,7 +1092,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .field-notes{min-height:64px;padding-top:9px;padding-bottom:9px;line-height:1.4;resize:none;field-sizing:content;font-family:inherit}
 .task-note{margin:2px 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line;overflow-wrap:anywhere}
 .days-task-open .task-note{padding-left:32px}
-/* S276: a note sits right under its own task, with clearly more room below it (her pictures 2026-12-30). */
+/* S278: a note sits right under its own task, with clearly more room below it (her pictures 2026-12-30). */
 .days-task:has(+.days-task-open>.task-note:first-child),.days-task:has(+.days-steps-list>.task-note:first-child){min-height:0;padding-bottom:0}
 .days-task:has(+.days-task-open>.task-note:first-child) .days-task-more,.days-task:has(+.days-steps-list>.task-note:first-child) .days-task-more{margin-bottom:-12px}
 .days-task-open>.task-note,.days-steps-list>.task-note{position:relative;margin:-5px 0 14px}
