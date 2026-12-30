@@ -748,7 +748,7 @@ function saveMove(taskId, from, was, parts, date, rule, move) {
 }
 // Later this week for these lines, with the day it would be and what makes room there, or null when no day left can take them (laterSpot in js/plan.js).
 function laterRow(data, ids, today) {
-  const spot = laterSpot(data, ids, today); return spot && { ...spot, label: `Later ${data.week.weekStart > today ? 'next' : 'this'} week (${WEEKDAYS[weekdayOf(spot.date)]}${spot.take ? `, in place of ${entryName(data, spot.take)}` : ''})` };
+  const spot = laterSpot(data, ids, today), move = spot?.move; return spot && { ...spot, label: `Later ${data.week.weekStart > today ? 'next' : 'this'} week (${WEEKDAYS[weekdayOf(spot.date)]}${spot.take ? `, in place of ${entryName(data, spot.take)}` : move ? `, and ${entryName(data, move.line)} moves to ${WEEKDAYS[weekdayOf(move.date)]}` : ''})` };
 }
 function entryMove(id) { entriesMove([id]); }
 function entriesMove(ids) {
