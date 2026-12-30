@@ -7,7 +7,7 @@ const changeName = c => entryName(appData, { taskId: c.taskId, partId: c.partId 
 function openChangeTask(ids) {
   const today = todayString(), lines = ids.map(id => findEntry(appData, id)).filter(e => e && !e.done && !e.skipped); if (!lines.length) return;
   const day = lines[0].day; ids = lines.map(e => e.id);
-  changeWindow({ lines, day, data: appData, week: 'this week', off: 'Not this week', next: 'Next week', choices: pickChoices(appData, day, today),
+  changeWindow({ lines, day, data: appData, week: 'this week', off: 'Some other week', next: 'Next week', choices: pickChoices(appData, day, today),
     change: (d, choice, later) => changeTask(d, ids, choice, day, today, later), swap: (d, others, to) => swapLines(d, ids, others.map(e => e.id), to, today),
     ideas: () => { const after = structuredClone(appData); ids.forEach(id => leaveOut(after, id, today)); return replaceChoices(appData, after, ids, day, today); } });
 }
@@ -15,7 +15,7 @@ function openChangeNext(taskId, parts, shown) {
   const today = todayString(), sim = previewData(appData, today), day = daysBetween(sim.week.weekStart, shown);
   const lines = sim.week.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped); if (!lines.length) return;
   const mine = lines.map(e => e.partId || null);
-  changeWindow({ lines, day, data: sim, week: 'next week', off: 'Not next week', next: 'The week after', choices: nextChoices(appData, sim, day, today),
+  changeWindow({ lines, day, data: sim, week: 'next week', off: 'Some other week', next: 'The week after', choices: nextChoices(appData, sim, day, today),
     change: (d, choice, later) => changeNext(d, taskId, mine, shown, choice, today, later),
     swap: (d, others, to) => swapNext(d, taskId, mine, shown, [...new Set(others.map(e => e.taskId))].map(t => ({ taskId: t, parts: others.filter(e => e.taskId === t).map(e => e.partId || null) })), addDays(sim.week.weekStart, to), today),
     ideas: () => nextIdeas(appData, sim, lines.map(e => e.id), day, today) });
@@ -45,7 +45,7 @@ function changeWindow(at) {
         <p class="field-hint">Or pick one or more tasks to replace ${escapeHtml(sized)}.</p>
         <div class="tdl-pick-top">${searchLine('change-task', '')}</div><div class="change-task-list" role="group" aria-label="Tasks"></div>`;
       const list = body.querySelector('.change-task-list'), foot = pickFoot(body); foot.addEventListener('click', goesTap);
-      const paintFoot = () => { foot.hidden = !picked.size; foot.innerHTML = picked.size ? `${pickedLine(all.filter(c => picked.has(key(c))))}${goesHtml()}` : ''; };
+      const paintFoot = () => { foot.hidden = !picked.size; foot.innerHTML = picked.size ? goesHtml() : ''; };
       const row = c => {
         const small = [displaySetting('showMinutes') ? minutesText(c.minutes) : '', lastDoneText(c.lastDone)].filter(Boolean).join(' · '), on = dated(c) ? c.on : null;
         const pill = on ? `<span class="task-day-pill day-${weekdayOf(on)}">${on === today ? 'Today' : daysBetween(today, on) < 7 ? WEEKDAYS[weekdayOf(on)].slice(0, 3) : friendlyDate(on, parseDate(today))}</span>` : '';
@@ -79,7 +79,7 @@ function changeWindow(at) {
     }
   });
 }
-// What is picked and how long it takes together, between the list and the check so it stays in sight (S266).
+// Between the list and the check, so it stays in sight. The total is only for Swap day (S266): above the replaced task's name in Change task it read as part of that task (S268).
 function pickFoot(body) { const foot = document.createElement('div'); foot.className = 'pick-foot'; foot.setAttribute('role', 'status'); foot.hidden = true; body.after(foot); return foot; }
 const pickedLine = (list, after = '') => `<p class="pick-total"><strong>${list.length} picked${displaySetting('showMinutes') ? `, ${minutesText(list.reduce((n, c) => n + c.minutes, 0))}` : ''}</strong>${escapeHtml(after)}</p>`;
 // Swap day: the other days left in the week in their colors, each with its open tasks; a day with none just takes the task.
