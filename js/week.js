@@ -67,7 +67,7 @@ function stepsLine(group, day, date = null) {
 }
 // S220: what a someday task in spare time says under its name, and why it is there when opened.
 const SPARE_TEXT = 'If there’s time';
-const spareNoteHtml = () => '<p class="field-hint spare-note">This task has no date. The app added it because there’s time left. If you don’t get to it, another one gets a turn.</p>';
+const spareNoteHtml = () => '<p class="field-hint spare-note">This task has no due date. If you don’t get to it, it will be planned again another week.</p>';
 // A step's own line: the arrow is on its left, like a side dish in Smorgas Board and a row in the Links box (S204, her ask 2026-12-28).
 function stepHead(entry, task, isOpen) {
   const small = [displaySetting('showMinutes') ? minutesText(entryMinutes(appData, entry)) : '', entryLastDone(entry, task)].filter(Boolean).join(' · ');

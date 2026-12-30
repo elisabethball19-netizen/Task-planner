@@ -86,7 +86,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       await p.screenshot({ path: `${shots}/spare-todayapp-${width}.png` }); ok(!errors.length, `${file}: no page errors ${errors}`); await ctx.close(); continue;
     }
     await p.evaluate(() => showView('week')); const card = p.locator('.plan-task[data-line]', { hasText: 'Sort the big box' }).first();
-    ok(/20 min · If there’s time/i.test(await card.innerText()), `${file}: This Week says If there’s time`); await card.locator('.plan-task-name').click(); ok((await card.innerText()).includes('has no date'), `${file}: opened, it says why`);
+    ok(/20 min · If there’s time/i.test(await card.innerText()), `${file}: This Week says If there’s time`); await card.locator('.plan-task-name').click(); ok((await card.innerText()).includes('This task has no due date. If you don’t get to it, it will be planned again another week.'), `${file}: opened, it says why`);
     await card.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/spare-week-${width}.png` });
     await p.evaluate(() => { openEntry = null; showView('today'); }); const row = p.locator('.days-task[data-line]', { hasText: 'Sort the big box' }).first(); ok((await row.innerText()).includes('If there’s time'), `${file}: Today says it too`);
     await row.locator('.days-task-more').click(); await p.screenshot({ path: `${shots}/spare-today-${width}.png` });
