@@ -341,7 +341,7 @@ window.addEventListener('popstate', event => {
   setSettingsShown(!!event.state?.settings);
   const from = currentView;
   showView(event.state?.taskPlannerView || 'today', { push: false, params: event.state?.params ?? null });
-  if (event.state?.spot && from !== 'today' && currentView === 'today') openTodaySpot(event.state.spot);   // back from a task opened on This Week (S272)
+  if (event.state?.spot && from !== 'today' && currentView === 'today') openTodaySpot(event.state.spot);   // back from a task opened on This Week (S274)
 });
 onDataChange(() => { updateTopActions(); renderView(); });
 // Coming back to the app on a later day moves undone tasks to today (or plans the new week).
