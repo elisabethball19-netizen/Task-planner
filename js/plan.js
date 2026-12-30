@@ -1083,6 +1083,16 @@ function moveSettled(data, e) {
 }
 // Repeating tasks' lines still waiting for a later date.
 function waitingMoves(data) { return (data.week?.entries || []).filter(e => e.moveTo && !e.drop && isRepeating(data.tasks.find(t => t.id === e.taskId)) && !moveSettled(data, e)); }
+// Dates past next week that she put a task on herself, for Plan ahead (S274): a one-time task's date, a turn moved there, or the first
+// day of a repeating task that starts there. Turns that only come round by themselves aren't in it.
+function plannedAheadDates(data, task) {
+  const week = data.week; if (!week || task.paused) return [];
+  const from = addDays(week.weekStart, 14), far = '9999-12-31';
+  if (!isRepeating(task)) return taskDatesBetween(data, task, from, far);
+  const out = waitingMoves(data).filter(e => e.taskId === task.id).map(e => e.moveTo);
+  if (task.kind === 'interval' && isDateString(task.startDate) && firstTurn(task) >= from && !out.length) out.push(...taskDatesBetween(data, task, from, addDays(firstTurn(task), 60)).slice(0, 1));
+  return [...new Set(out)].filter(x => x >= from).sort();
+}
 // The date after this week that a task is set for: a one-time task's, or a turn moved there (null = none).
 function laterDate(data, task) {
   const week = data.week; if (!week || task.paused) return null;

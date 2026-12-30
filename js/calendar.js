@@ -1,6 +1,6 @@
 /* Plan ahead (D12): the calendar button by the This Week title opens it, like Meal Rotation's Plan ahead button.
    Step one (O11, her go 2026-12-18 23:15): dated reminders and busy days. Since 2026-12-23 reminders are tasks
-   (remindersToTasks in js/plan.js); the month shows tasks with a date beside these events (taskDatesBetween).
+   (remindersToTasks in js/plan.js); the month shows these events, and past next week the tasks she put on a date (S274, plannedAheadDates).
    Step two (O12, built overnight 2026-12-19 on her "work on things we've discussed"): trips and company.
 
    Event shape (data.events):
@@ -433,6 +433,10 @@ function monthOf(date) { return date.slice(0, 8) + '01'; }
 /* Coming up (S256, her asks 2026-12-30 12:34 PM): two or more of a kind share one closed section that still says the nearest one; one
    alone is a plain row. Everything in the order of its nearest date. */
 const COMING_NAME = { busy: 'Appointments', trip: 'Trips', company: 'Company', birthday: 'Birthdays' };
+// Title at the left edge, the arrow on the right under the suitcases (S275, her picture 2026-12-30 3:18 PM).
+function comingFold(kind, items, open, rows) {
+  return `<section class="coming-fold${open ? ' open' : ''}"><button type="button" class="coming-fold-btn" data-coming-fold="${kind}" aria-expanded="${open}"><span class="pack-fold-text"><span class="pack-fold-name">${COMING_NAME[kind]} (${items.length})</span><span class="pack-fold-count">${escapeHtml(`${eventDateText(items[0].date)} · ${items[0].event.name}`)}</span></span><span class="coming-fold-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? `<div class="coming-fold-items">${rows}</div>` : ''}</section>`;
+}
 function comingGroups(list) {
   const out = [];
   for (const x of list) { const g = out.find(o => o.kind === x.event.kind); if (g) g.items.push(x); else out.push({ kind: x.event.kind, items: [x] }); }
@@ -440,8 +444,10 @@ function comingGroups(list) {
 }
 // Plan ahead: the month, the picked day's plans with Add, and what's coming up.
 function openPlanAhead(start = todayString()) {
-  const tasksOn = date => appData.tasks.filter(t => taskDatesBetween(appData, t, date, date).length);
-  const state = { month: monthOf(start), selected: start, marked: date => eventsOn(appData, date).length > 0 || (date >= todayString() && tasksOn(date).length > 0) };
+  // Tasks (her asks 2026-12-30 3:17 PM, S274): none through next week, which This Week shows; after that only ones she put on a date.
+  let ahead = null;
+  const tasksOn = date => (ahead = ahead || appData.tasks.map(t => [t, plannedAheadDates(appData, t)]).filter(x => x[1].length)).filter(x => x[1].includes(date)).map(x => x[0]);
+  const state = { month: monthOf(start), selected: start, marked: date => eventsOn(appData, date).length > 0 || tasksOn(date).length > 0 };
   let body;
   const openKinds = new Set();
   const when = (e, date) => { if (!isRange(e)) return eventDateText(date); const s = occurrenceOn(e, date) || date; return `${eventDateText(s)} – ${eventDateText(addDays(s, spanDays(e)))}`; };
@@ -450,20 +456,27 @@ function openPlanAhead(start = todayString()) {
     const ev = `<button type="button" class="cal-event" data-event-id="${e.id}" data-start="${s}">
       ${showDate ? `<span class="cal-event-date">${escapeHtml(when(e, date))}</span>` : ''}<span class="cal-event-name">${escapeHtml(e.name)}</span><span class="cal-event-tag">${escapeHtml(eventTag(e, date))}</span></button>`;
     return e.kind === 'trip' && typeof openTripPage === 'function' ? `<div class="cal-event-wrap">${ev}<button type="button" class="iconbtn cal-event-pack" data-pack-trip="${e.id}" data-start="${s}" title="${escapeHtml(`Packing for ${e.name}`)}" aria-label="${escapeHtml(`Packing for ${e.name}`)}">${icon('suitcase')}</button></div>` : ev; };
-  // Tasks with a date (one-time or Exact date, so reminders too) show under the picked day, after its plans; a tap opens the task.
   const taskRow = t => `<button type="button" class="cal-event" data-plan-task="${t.id}"><span class="cal-event-name">${escapeHtml(t.name)}</span><span class="cal-event-tag">${escapeHtml(['Task', isRepeating(t) ? rhythmText(t).replace(/^E/, 'e') : '', helperName(appData, t)].filter(Boolean).join(' · '))}</span></button>`;
+  // A task added here for this week or next isn't in this window, so a message says it was saved and for which day.
+  let adding = null;
+  const sayAdded = () => {
+    const t = adding && appData.tasks.find(x => !adding.has(x.id)); if (!t) return;
+    adding = null; if (plannedAheadDates(appData, t).length) return;   // it's right here
+    const today = todayString(), date = taskDatesBetween(appData, t, today, addDays(today, 400))[0];
+    afterDialogClosed(() => showUndoToast(date ? `${t.name} added for ${date === today ? 'today' : eventDateText(date)}` : `${t.name} added to your tasks`));
+  };
   const draw = () => {
-    const today = todayString(), on = eventsOn(appData, state.selected), tasks = tasksOn(state.selected), coming = upcomingEvents(appData, today, Infinity);   // no tasks here (her ask 2026-12-28, S178); they show on their day
+    ahead = null; const today = todayString(), on = eventsOn(appData, state.selected), coming = upcomingEvents(appData, today, Infinity);
     drawMonth(body.querySelector('[data-month]'), state);
     body.querySelector('[data-day-plans]').innerHTML = `<p class="days-group-label">${escapeHtml(state.selected === today ? 'Today' : eventDateText(state.selected))}</p>
-      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasks.map(t => taskRow(t)).join('') || '<p class="cal-none">Nothing on this day.</p>'}
+      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasksOn(state.selected).map(taskRow).join('') || '<p class="cal-none">Nothing on the calendar.</p>'}
       <button type="button" class="add-part" data-action="add-dated-task">${icon('plus')}<span>Add a task</span></button>
       <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add to the calendar</span></button>`;
     body.querySelector('[data-coming]').innerHTML = coming.length ? `<p class="days-group-label">Coming up</p>${comingGroups(coming).map(({ kind, items }) => { const rows = items.map(x => row(x.event, x.date, true)).join('');
-      return items.length === 1 ? rows : masterFold({ key: kind, name: `${COMING_NAME[kind]} (${items.length})`, count: `${eventDateText(items[0].date)} · ${items[0].event.name}`, open: openKinds.has(kind), cls: 'coming-fold', data: `data-coming-kind="${kind}"`, tap: `data-coming-fold="${kind}"`, body: `<div class="pack-fold-items">${rows}</div>` }); }).join('')}` : '';
+      return items.length === 1 ? rows : comingFold(kind, items, openKinds.has(kind), rows); }).join('')}` : '';
   };
   const dialog = openFormDialog({
-    title: 'Plan ahead', noSave: true, refresh: () => draw(),
+    title: 'Plan ahead', noSave: true, refresh: () => { draw(); sayAdded(); },
     build: b => {
       body = b;
       b.innerHTML = '<div class="cal-month" data-month></div><div class="cal-section" data-day-plans></div><div class="cal-section" data-coming></div>';
@@ -471,7 +484,7 @@ function openPlanAhead(start = todayString()) {
       b.addEventListener('click', event => {
         const fold = event.target.closest('[data-coming-fold]')?.dataset.comingFold; if (fold) { if (!openKinds.delete(fold)) openKinds.add(fold); draw(); return; }
         if (event.target.closest('[data-action=add-event]')) openEventDialog(null, state.selected, draw);
-        if (event.target.closest('[data-action=add-dated-task]')) openQuickAdd({ date: state.selected, mode: 'task' });
+        if (event.target.closest('[data-action=add-dated-task]')) { adding = new Set(appData.tasks.map(t => t.id)); openQuickAdd({ date: state.selected, mode: 'task' }); }
         const planTask = event.target.closest('[data-plan-task]'); if (planTask && findTask(planTask.dataset.planTask)) { openTaskDialog(findTask(planTask.dataset.planTask)); return; }
         const pack = event.target.closest('[data-pack-trip]');
         if (pack) { const id = pack.dataset.packTrip, s = pack.dataset.start; leaveDialogsThen(() => openTripPage(id, s)); return; }
