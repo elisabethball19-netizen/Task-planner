@@ -139,7 +139,7 @@ function metaText(minutes, rest) {
 }
 function metaLine(minutes, ...rest) { const text = metaText(minutes, rest); return text ? `<span class="plan-task-minutes">${text}</span>` : ''; }
 // The same line under a task that opens: a tap opens the task like its name does, but the last done date (underlined, as on Tasks)
-// is its own button for changing it (S251, her ask 2026-12-30). toggle: what the name's button does.
+// is its own button for changing it (S252, her ask 2026-12-30). toggle: what the name's button does.
 const LINE_TOGGLE = 'data-action="toggle-line"';
 function metaRow(toggle, minutes, ...rest) { const text = metaText(minutes, rest); return text ? `<div class="plan-task-minutes" ${toggle.replace(/ aria-expanded="\w+"/, '')}>${text}</div>` : ''; }
 function entryMeta(entry, task) {
@@ -607,7 +607,7 @@ function markAhead(d, taskId, partId, date, today) {
   return logId;
 }
 // S184: a done mark with no line on the week (Done today on Tasks).
-/* The last done date changed by hand (S251): when it moves back or is cleared, the done mark of this week goes along, so Completed
+/* The last done date changed by hand (S252): when it moves back or is cleared, the done mark of this week goes along, so Completed
    and the day's count agree with it. A later date leaves the mark: it was done that day too. partId null: the task as a whole. */
 function moveDoneMarks(d, taskId, partId, from, to) {
   if (!from || !d.week || from < d.week.weekStart || (to && to >= from)) return;
@@ -766,7 +766,7 @@ function saveMove(taskId, from, was, parts, date, rule, move) {
 }
 // Later this week for these lines, with the day it would be and what makes room there, or null when no day left can take them (laterSpot in js/plan.js).
 function laterRow(data, ids, today) {
-  const spot = laterSpot(data, ids, today); return spot && { ...spot, label: `Later ${data.week.weekStart > today ? 'next' : 'this'} week (${WEEKDAYS[weekdayOf(spot.date)]}${spot.take ? `, in place of ${entryName(data, spot.take)}` : ''})` };
+  const spot = laterSpot(data, ids, today), move = spot?.move; return spot && { ...spot, label: `Later ${data.week.weekStart > today ? 'next' : 'this'} week (${WEEKDAYS[weekdayOf(spot.date)]}${spot.take ? `, in place of ${entryName(data, spot.take)}` : move ? `, and ${entryName(data, move.line)} moves to ${WEEKDAYS[weekdayOf(move.date)]}` : ''})` };
 }
 function entryMove(id) { entriesMove([id]); }
 function entriesMove(ids) {

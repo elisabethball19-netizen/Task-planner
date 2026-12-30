@@ -296,7 +296,7 @@ input.preference-switch:checked::after{left:17px}
 .plan-task-text>.plan-task-name{width:100%}
 .plan-task-text>.plan-task-name:not(:last-child){padding-bottom:1px}
 .plan-task-text>.plan-task-minutes{padding-bottom:5px;cursor:pointer}
-/* The last done date is its own button (S251); ::after makes it easier to hit than its small letters. */
+/* The last done date is its own button (S252); ::after makes it easier to hit than its small letters. */
 .line-last-done{position:relative;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
 .line-last-done::after{content:"";position:absolute;inset:-5px -10px -7px}
 .line-last-done u{text-underline-offset:2px}

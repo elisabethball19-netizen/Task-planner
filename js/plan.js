@@ -1569,26 +1569,41 @@ function changeTask(d, ids, choice, day, today, later = null) {
   placeReplacement(d, choice, day, today); wait(); makeRoom(d, later, today);   // again: it moves along when it follows the new one
   d.week.entries = d.week.entries.filter(e => had.has(e) || !gone.has(`${e.taskId}:${e.partId || ''}`));   // one that strictly follows the new task doesn't come straight back
 }
-/* Later this week (S245, her asks 2026-12-30), in Change task and Reschedule: { date, take }. The next day of the week after these lines' own with
+/* Later this week (S245, her asks 2026-12-30), in Change task and Reschedule: { date, take, move }. The next day of the week after these lines' own with
    room for them. With none, one 'About every' line on a later day makes room (her words: 'Try to fit it in first, but if it doesn't fit, have it replace'):
    take = that line, an 'If there's time' one first, then one that can wait longer, then the one least due. If no single line is long enough, the day
-   with the most time left, take null. Nothing else moves for it. null: no day left that can take them (a day off, a trip, a day the task stays
-   off or isn't picked for, one it is on already, one with a task it is kept apart from). data.week: this week, or next week's preview. */
+   that goes over the least; one small line there moves to another day when that makes the longest overrun shorter (S251, her note 11:53 AM: '2 days
+   only a little bit over instead of one day a lot over'): move = { line, date }. Nothing else moves for it. null: no day left that can take them (dayTakes). data.week: this week, or next week's preview. */
 function laterSpot(data, ids, today) {
   const week = data.week, mine = week.entries.filter(e => ids.includes(e.id)), rules = apartRules(data); if (!mine.length) return null;
+  const roomOn = day => dayRoom(data, addDays(week.weekStart, day), week.nudge) - spareLoad(data, week, day);
   const task = entryTask(data, mine[0]), minutes = taskHelper(data, task) ? 0 : mine.reduce((n, e) => n + entryMinutes(data, e), 0), days = [];
   for (let day = Math.max(mine[0].day, daysBetween(week.weekStart, today)) + 1; day < 7; day++) {
-    const date = addDays(week.weekStart, day), there = week.entries.filter(e => e.day === day && !e.skipped);
-    if (!dayWeight(data, date) || isTripDay(data, date) || keptOff(data, task, date) || (task.kind === 'turn' && isRepeating(task) && !allowedOn(task, weekdayOf(date)))) continue;
-    if (mine.some(e => there.some(x => (x.taskId === e.taskId && (x.partId || null) === (e.partId || null)) || apartClash(rules, x, e)))) continue;
-    days.push({ date, there, room: dayRoom(data, date, week.nudge) - spareLoad(data, week, day) });
+    if (dayTakes(data, mine, day, rules)) days.push({ date: addDays(week.weekStart, day), there: week.entries.filter(e => e.day === day && !e.skipped), room: roomOn(day) });
   }
   if (!days.length) return null;
   const free = days.find(d => d.room >= minutes); if (free) return { date: free.date, take: null };
   const could = days.flatMap(d => d.there.filter(e => d.room + entryMinutes(data, e) >= minutes).map(e => ({ date: d.date, take: e, rank: roomRank(data, week, e, task.id) })).filter(c => c.rank));
   const less = (a, b) => a.rank.reduce((n, x, k) => n || x - b.rank[k], 0);
   if (could.length) { const { date, take } = could.sort(less)[0]; return { date, take }; }
-  return { date: days.reduce((a, d) => d.room > a.room ? d : a).date, take: null };
+  const least = days.reduce((a, d) => d.room > a.room ? d : a), best = { date: least.date, move: null, worst: minutes - least.room, sum: minutes - least.room };
+  // Not onto the day these lines leave: it is getting lighter, or another task takes the place.
+  for (const d of days) for (const line of d.there.filter(e => e.taskId !== task.id && canShift(data, e))) for (let day = Math.max(0, daysBetween(week.weekStart, today)); day < 7; day++) {
+    const m = entryMinutes(data, line), over = [minutes - d.room - m, m - roomOn(day)].map(n => Math.max(0, n)), worst = Math.max(...over), sum = over[0] + over[1]; if (day === line.day || day === mine[0].day || !dayTakes(data, [line], day, rules)) continue;
+    if (worst < best.worst || (best.move && worst === best.worst && sum < best.sum)) Object.assign(best, { date: d.date, move: { line, date: addDays(week.weekStart, day) }, worst, sum });
+  }
+  return { date: best.date, take: null, move: best.move };
+}
+// Whether a day of the week can take these lines of one task: not a day off, a trip, a day the task stays off or isn't picked for, one it is on already, or one with a task it is kept apart from.
+function dayTakes(data, lines, day, rules) {
+  const week = data.week, date = addDays(week.weekStart, day), task = entryTask(data, lines[0]), there = week.entries.filter(e => e.day === day && !e.skipped);
+  if (!dayWeight(data, date) || isTripDay(data, date) || keptOff(data, task, date) || (task.kind === 'turn' && isRepeating(task) && !allowedOn(task, weekdayOf(date)))) return false;
+  return !lines.some(e => there.some(x => (x.taskId === e.taskId && (x.partId || null) === (e.partId || null)) || apartClash(rules, x, e)));
+}
+// A line the app may put on another day of the week by itself: one it planned, that nothing ties to its day.
+function canShift(data, e) {
+  const task = entryTask(data, e); if (!task || e.done || e.picked || e.late || e.linkedTo || !entryMinutes(data, e) || taskHelper(data, task)) return false;
+  return isSpare(e) || (!e.oneTime && isRepeating(task) && task.kind === 'turn' && !manyTurns(task) && !togetherKey(data, task) && !activeLinks(data, task).length && !data.tasks.some(t => activeLinks(data, t).some(l => l.taskId === task.id)));
 }
 /* What may make room, the lowest first; null: it stays. Only what the app planned itself: not a day she picked, a set day or a date, Must get done, one that
    comes more than once a week, one that is linked, someone else's, or done. */
@@ -1602,6 +1617,7 @@ function roomRank(data, week, e, notTask) {
 /* Takes that line off (inside a commitChange draft, once the task is on the day): it is listed under Didn't fit this week (week.madeRoom, leftOver).
    Not when it has moved to another day by itself, or is what she just picked. */
 function makeRoom(d, spot, today) {
+  if (spot?.move) { shiftLine(d, spot, today); return; }
   const e = spot?.take, week = d.week, key = e && `${e.taskId}:${e.partId || ''}`; if (!e) return;
   if (spot.date <= addDays(week.weekStart, 6)) {
     const line = week.entries.find(x => x.id === e.id); if (!line || line.done || line.skipped || line.picked || line.day !== e.day) return;
@@ -1612,6 +1628,17 @@ function makeRoom(d, spot, today) {
   if (!line || line.picked || isSpare(line)) return;   // spare time is filled again after the rest, so an 'If there's time' one gives way by itself
   const had = new Set(week.entries); skipPreview(d, e.taskId, e.partId || null, spot.date, today, true);
   week.entries.forEach(x => { if (!had.has(x)) x.room = true; });
+}
+// The small line that goes to another day instead (S251), under the same conditions. It keeps that day through a re-plan, like one she moved.
+function shiftLine(d, spot, today) {
+  const { line: e, date } = spot.move, week = d.week;
+  if (date <= addDays(week.weekStart, 6)) {
+    const line = week.entries.find(x => x.id === e.id); if (!line || line.done || line.skipped || line.picked || line.day !== e.day) return;
+    if (isSpare(line)) moveEntry(d, line.id, daysBetween(week.weekStart, date), today); else rescheduleEntry(d, line.id, date, today);
+    return;
+  }
+  const line = previewNextWeek(d, today).entries.find(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && x.day === e.day);
+  if (line && !line.picked && !isSpare(line)) reschedulePreview(d, e.taskId, e.partId || null, spot.date, date, today);
 }
 /* The other days left in this week, for Swap day: [{ day, off, lines: [{ ids, taskId, partId, off }] }], a task's steps on one day as one
    (partId null). off: that would put a task on a day twice, or beside one it is kept apart from, or the two are linked and move together. */
