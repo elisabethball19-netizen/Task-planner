@@ -474,7 +474,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
     return last === c.lastDone ? c : { ...c, lastDone: last, rank: rankOn(c.task, last, dateAt(6)) };
   };
   const chosen = [], linked = [];
-  const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).map(asBefore).filter(c => !keptOf(c).length || (manyTurns(c.task) && !linkLeader(data, c.task)))
+  const candidates = planCandidates(data, weekStart, startDay).filter(c => !doneAhead(c)).map(asBefore).filter(c => !keptOf(c).length || (manyTurns(c.task) && (!linkLeader(data, c.task) || eachTurn(data, c.task))))
     .map((c, i) => { const helper = !!taskHelper(data, c.task); return { ...c, i, helper, own: c.minutes, minutes: helper ? 0 : c.minutes, waited: hasWaited(data, c, weekStart), rank: c.lastDone ? c.rank : 1 + 7 * waitedWeeks(data, `${c.task.id}:${c.partId || ''}`, weekStart) / rhythmDays(c.task) }; })
     // 'Must get done' tasks first, so the others make room, then the ones that waited a week already (S217), and last the ones that can wait (S218). Then most due first; on a tie the more frequent task goes first (it matters sooner), then library order.
     // With her own day times, tasks that keep their day go before all of them, so the rest fit around them.
@@ -623,10 +623,10 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   // The days a strict link asks for: its main task's days shifted.
   const linkTargets = (task, link) => {
     const shift = linkShift(link), leader = data.tasks.find(t => t.id === link.taskId), targets = leaderDays(link).map(d => ({ day: d + shift, lead: d })).filter(t => placeable(t.day, task));
-    if (targets.length || !shift || !leader || leader.paused) return targets;
+    if ((targets.length && !eachTurn(data, task)) || !shift || !leader || leader.paused) return targets;
     // Next door: a fixed main task in the week before (after-links) or after (before-links).
     const from = addDays(weekStart, shift < 0 ? 7 : -7);
-    return fixedDates(leader, from, addDays(from, 6)).map(date => ({ day: daysBetween(weekStart, addDays(date, shift)), lead: null })).filter(t => placeable(t.day, task));
+    return [...targets, ...fixedDates(leader, from, addDays(from, 6)).map(date => ({ day: daysBetween(weekStart, addDays(date, shift)), lead: null })).filter(t => placeable(t.day, task))];
   };
   // The days on the right side of a Roughly link's main task, with how far they are from the linked day.
   const linkSides = (task, link, leader, shift) => {
@@ -653,6 +653,18 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
     const inFit = d => !fitting || fitting.includes(d);
     const targets = !link.roughly ? linkTargets(c.task, link).filter(t => inFit(t.day)) : [];
     if (fitting) targets.sort((a, b) => allowedOn(c.task, weekdayOf(dateAt(b.day))) - allowedOn(c.task, weekdayOf(dateAt(a.day))));
+    if (!link.roughly && targets.length && eachTurn(data, c.task)) {
+      // S250: with every turn of its main task, or with those its own How often asks for when the main task comes more often than that.
+      const all = r <= turnGap(leader), mine = keptOf(c), days = mine.map(e => e.day); if (c.lastDone) days.push(daysBetween(weekStart, c.lastDone));
+      for (const target of [...targets].sort((a, b) => a.day - b.day)) {
+        const t = pickedDay(target, shift, c.task);
+        if (days.includes(t.day) && (t.day > startDay || mine.some(e => e.day === t.day)) || mine.some(e => e.forDate === dateAt(t.day))) continue;
+        if (!all && days.some(d => Math.abs(t.day - d) < RANK_FLOOR * r)) continue;
+        chosen.push({ c, day: t.day, after: t.lead === null ? null : { link, day: t.lead } }); days.push(t.day); left -= c.minutes; load[t.day] += c.minutes;
+      }
+      continue;
+    }
+    if (keptOf(c).length) continue;   // no linked day left: the line it has is enough
     if (!link.roughly) {
       if (c.rank < RANK_FLOOR || (!targets.length && !mustDo(c.task))) continue;
       // A 'Must get done' one whose main task isn't on this week gets a day of its own (below).
@@ -710,6 +722,11 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   }
   return out;
 }
+// Whether a task linked to an exact day comes with its main task more than once a week (S250, her yes 2026-12-30): its own How often is
+// under a week. One she set to weekly or less stays at that, however often its main task comes.
+function eachTurn(data, task) { const l = activeLinks(data, task); return l.length > 0 && !l.every(x => x.roughly) && rhythmDays(task) < 7; }
+// The days between two turns of a main task, on average.
+function turnGap(task) { return task.kind === 'pinned' ? 7 / pinnedDays(task).length : rhythmDays(task); }
 // How far from its main task's day a link puts a task: -1 is the day before.
 function linkShift(link) { return (link.before ? -1 : 1) * Math.max(0, link.days || 0); }
 // Whether a line on `day` keeps a link whose main task is on `leadDays`.
@@ -737,16 +754,25 @@ function placeLinked(d, task, today) {
   const fresh = fillWeek(near, week.weekStart, first, week.budget, rest, week.nudge, byLink).filter(e => e.taskId === task.id && byLink.has(e));
   const near2 = (link, day) => { const shift = linkShift(link), all = targetsAll(rest.filter(e => linkFollows(d, link, e) && !e.skipped).map(e => e.day), shift, d.tasks.find(t => t.id === link.taskId), week.weekStart); return all.length ? all.some(t => Math.abs(day - t.day) <= 2 && linkSide(link, day, t.day - shift)) : null; };
   const nearBy = day => { if (!links.every(l => l.roughly)) return false; const kept = links.map(l => near2(l, day)).filter(x => x !== null); return kept.length > 0 && kept.every(Boolean); };
-  for (const f of fresh) {
+  const next = e => { const linkTo = x => links.find(l => linkFollows(d, l, x)), at = week.entries.findIndex(x => linkTo(x) && x.day === e.day && !x.skipped); if (at < 0) week.entries.push(e); else week.entries.splice(linkTo(week.entries[at]).before ? at : at + 1, 0, e); };   // listed next to its main task, like in fillWeek
+  // S250: one that comes with every turn: its lines on the linked days stay, others move there or are added. Lines it has beyond those stay too.
+  if (fresh.length && eachTurn(d, task)) {
+    for (const partId of new Set(fresh.map(f => f.partId || null))) {
+      const same = e => (e.partId || null) === partId, had = open.filter(same), want = fresh.filter(same), here = f => had.find(e => e.day === f.day), used = new Set(want.map(here).filter(Boolean)), spare = had.filter(e => !used.has(e));
+      for (const f of want) {
+        const e = here(f) && used.has(here(f)) ? here(f) : spare.shift() || f;
+        if (e !== f) { used.delete(e); moveEntry(d, e.id, f.day, today); delete e.picked; if (f.linkedTo) e.linkedTo = f.linkedTo; touch(e); week.entries.splice(week.entries.indexOf(e), 1); }
+        next(e);
+      }
+    }
+  } else for (const f of fresh) {
     const had = open.filter(e => (e.partId || null) === (f.partId || null));
     // A new line only when it wasn't done this week already.
     if (!had.length && rhythmDays(task) >= 7 && ((f.partId && task.parts.find(p => p.id === f.partId)) || task).lastDone >= week.weekStart) continue;
     if (had.length > 1 || (had.length && nearBy(had[0].day))) continue;   // comes several times this week, or is fine where it is
     const e = had[0] || f;
     if (had.length) { moveEntry(d, e.id, f.day, today); delete e.picked; if (f.linkedTo) e.linkedTo = f.linkedTo; touch(e); week.entries.splice(week.entries.indexOf(e), 1); }
-    // Listed next to its main task, like in fillWeek.
-    const linkTo = x => links.find(l => linkFollows(d, l, x)), at = week.entries.findIndex(x => linkTo(x) && x.day === e.day && !x.skipped);
-    if (at < 0) week.entries.push(e); else week.entries.splice(linkTo(week.entries[at]).before ? at : at + 1, 0, e);
+    next(e);
   }
   settleApart(d, today, was);
 }
