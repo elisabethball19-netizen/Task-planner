@@ -90,7 +90,7 @@ function stepsLine(group, day, date = null) {
 }
 // S220: what a someday task in spare time says under its name, and why it is there when opened.
 const SPARE_TEXT = 'If there’s time';
-// A step of a pinned task goes on the next day with room instead (S242).
+// A missed step goes on the next day with room instead (S242).
 const spareNoteHtml = (task, partId) => `<p class="field-hint spare-note">This task has no due date. If you don’t get to it, it will be planned again another ${partId && inARow(appData, task, appData.week.weekStart) ? 'day' : 'week'}.</p>`;
 // A step's own line: the arrow is on its left, like a side dish in Smorgas Board and a row in the Links box (S204, her ask 2026-12-28).
 function stepHead(entry, task, isOpen) {
@@ -139,7 +139,7 @@ function metaText(minutes, rest) {
 }
 function metaLine(minutes, ...rest) { const text = metaText(minutes, rest); return text ? `<span class="plan-task-minutes">${text}</span>` : ''; }
 // The same line under a task that opens: a tap opens the task like its name does, but the last done date (underlined, as on Tasks)
-// is its own button for changing it (S252, her ask 2026-12-30). toggle: what the name's button does.
+// is its own button for changing it (S253, her ask 2026-12-30). toggle: what the name's button does.
 const LINE_TOGGLE = 'data-action="toggle-line"';
 function metaRow(toggle, minutes, ...rest) { const text = metaText(minutes, rest); return text ? `<div class="plan-task-minutes" ${toggle.replace(/ aria-expanded="\w+"/, '')}>${text}</div>` : ''; }
 function entryMeta(entry, task) {
@@ -607,7 +607,7 @@ function markAhead(d, taskId, partId, date, today) {
   return logId;
 }
 // S184: a done mark with no line on the week (Done today on Tasks).
-/* The last done date changed by hand (S252): when it moves back or is cleared, the done mark of this week goes along, so Completed
+/* The last done date changed by hand (S253): when it moves back or is cleared, the done mark of this week goes along, so Completed
    and the day's count agree with it. A later date leaves the mark: it was done that day too. partId null: the task as a whole. */
 function moveDoneMarks(d, taskId, partId, from, to) {
   if (!from || !d.week || from < d.week.weekStart || (to && to >= from)) return;
