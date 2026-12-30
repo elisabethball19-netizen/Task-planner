@@ -30,7 +30,7 @@ function changeWindow(at) {
   const save = choice => commitChange('Change task', d => at.change(d, choice, goes === 'later' ? later : null));
   const done = () => { openEntry = null; renderView(); };
   // Asked only once a replacement is picked, right above the check (S267, her note 2026-12-30 2:40 PM: at the top it is 'irrelevant and confusing' for Swap day).
-  const goesHtml = () => later ? `<span class="field-label">${escapeHtml(sized)}:</span><div class="radio-picks" role="group" aria-label="When to do it instead">${[['off', off], ['later', later.label]].map(([k, t]) => `<button type="button" class="radio-pick" data-goes="${k}" aria-pressed="${goes === k}">${escapeHtml(t)}</button>`).join('')}</div>`
+  const goesHtml = () => later ? `<span class="field-label">Move ${escapeHtml(name)} to:</span><div class="radio-picks" role="group" aria-label="When to do it instead">${[['off', off], ['later', later.label]].map(([k, t]) => `<button type="button" class="radio-pick" data-goes="${k}" aria-pressed="${goes === k}">${escapeHtml(t)}</button>`).join('')}</div>`
     : `<p class="field-hint">${escapeHtml(sized)} ${once ? `goes to ${at.next.toLowerCase()}` : `comes off ${at.week}`}. No later day ${at.week} can take it.</p>`;
   const goesTap = e => { const go = e.target.closest('[data-goes]'); if (!go) return; goes = go.dataset.goes; go.parentElement.querySelectorAll('[data-goes]').forEach(b => b.setAttribute('aria-pressed', b === go)); };
   const key = c => `${c.taskId}:${c.partId || ''}`, all = at.choices.filter(c => c.taskId !== task.id || (lines[0].partId && !lines.some(e => e.partId === c.partId)));
