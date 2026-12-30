@@ -87,8 +87,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   {
     // A later early tick doesn't fill what she emptied.
     const p = await page([{ id: 'b', on: 2, minutes: 20 }, { id: 'a', on: 2, minutes: 20 }, { id: 'c', on: 2, minutes: 20 }, { id: 'w1', ...late }, { id: 'w2', ...late }, { id: 'w3', ...late }]);
-    await p.evaluate(() => entrySkip(idOf('a'))); await p.evaluate(() => entryDone(idOf('b')));
-    ok((await show(p, 2)).split(' ').length === 3, `ticking one early fills that one's time only (${await show(p, 2)})`);
+    await p.evaluate(() => entrySkip(idOf('a'))); await p.evaluate(() => { entryDone(idOf('b')); commitChange('Fill it', d => fillFreed(d, 2, todayString())); });
+    ok((await show(p, 2)).split(' ').length === 3, `ticking one early and Fill it (S238): that one's time only (${await show(p, 2)})`);
     await p.evaluate(() => replan()); ok(await p.evaluate(() => !appData.week.entries.some(e => e.emptied)) && await crossed(p, 2) === 'a', 'Re-plan uses the room again, and it stays crossed out');
   }
   {

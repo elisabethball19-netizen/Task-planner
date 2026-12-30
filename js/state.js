@@ -133,7 +133,7 @@ function dropOldMessage() { document.querySelector('.undo-toast')?.remove(); }
 function commitChange(label, change) {
   const before = appData;
   const draft = clone(before);
-  try { change(draft); settleFreed(draft, todayString()); } catch (error) { showAppMessage(error.message || 'That change could not be made.'); return false; }
+  try { change(draft); settleFreed(draft); } catch (error) { showAppMessage(error.message || 'That change could not be made.'); return false; }
   draft.changedAt = Date.now();
   try { validateData(draft); } catch (error) { showAppMessage('That change could not be saved. Nothing was changed.'); return false; }
   if (!writeData(draft)) { showAppMessage('Your phone could not save that change. Nothing was changed.'); return false; }

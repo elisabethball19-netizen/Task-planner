@@ -1083,29 +1083,40 @@ function waitingFor(data, week, date) {
   return stillOpen(data, week).filter(c => c.minutes && !activeLinks(data, c.task).length && !data.tasks.some(t => activeLinks(data, t).some(l => !l.roughly && l.taskId === c.task.id)) && dayFits(data, c.task, date))
     .map(c => ({ ...c, waited: hasWaited(data, c, week.weekStart) })).sort((a, b) => b.waited - a.waited || !!b.lastDone - !!a.lastDone || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task));
 }
-/* S226: a line ticked before its day leaves room there, and what is due and waiting takes it: late ones first, then new ones (S225), the
-   more frequent first. Nothing already planned moves, and one-time tasks don't come forward. Run after every change (commitChange),
-   once for each ticked line (entry.refilled); what came in its place (entry.fills = its id) goes again when she unticks it. Left out: linked tasks
-   and ones others strictly follow (they come with their own plan), and anything the day's kind, trips or Keep apart keep away. */
-function settleFreed(data, today) {
-  const week = data.week; if (!week) return;
-  const from = daysBetween(week.weekStart, today), byId = new Map(week.entries.map(e => [e.id, e]));
-  week.entries = week.entries.filter(e => !(e.fills && byId.get(e.fills) && !byId.get(e.fills).done && !e.done && !e.skipped && !e.picked && !e.moveTo));
-  week.entries.forEach(e => { if (e.refilled && !e.done) delete e.refilled; });
-  for (const src of week.entries.filter(e => e.day > from && !e.skipped && !e.refilled && doneBefore(week, e) && entryTask(data, e))) {
-    src.refilled = true;
-    let freed = taskHelper(data, entryTask(data, src)) ? 0 : entryMinutes(data, src); if (!freed) continue;
-    const date = addDays(week.weekStart, src.day), rules = apartRules(data), own = ownTimes(data); if (filledByAppointment(data, date, week.nudge)) continue;
-    // What she took off that day without a replacement stays empty (S232).
-    const list = waitingFor(data, week, date), emptied = week.entries.filter(e => e.emptied && e.skipped && e.day === src.day && entryTask(data, e)).reduce((n, e) => n + entryMinutes(data, e), 0);
-    for (const c of list) {
-      const line = { taskId: c.task.id, partId: c.partId };
-      // Without her own day times only the time that came free is filled.
-      if ((!own && c.minutes > freed) || spareLoad(data, week, src.day) + emptied + c.minutes > dayRoom(data, date, week.nudge)) continue;
-      if (week.entries.some(e => e.day === src.day && !e.skipped && apartClash(rules, e, line))) continue;
-      week.entries.push(newEntry({ ...line, day: src.day, fills: src.id })); freed -= c.minutes;
-    }
+/* S238 (her yes 2026-12-30; first built as S226, when it filled by itself): a line ticked before its day leaves room there. The day says so
+   ('40 min open · Fill it') while something due and waiting would fit, and only her tap brings it in: getting ahead may also be for an
+   easier day. Late tasks first, then new ones (S225), the more frequent first. Nothing already planned moves.
+   Left out: linked tasks and ones others strictly follow (they come with their own plan), and anything the day's kind, trips or Keep apart keep away.
+   Returns { minutes: still open, lines: what would come } or null. What came (entry.fills = the id of the ticked line whose room it took) goes again when she unticks that one. */
+function freedRoom(data, day, today) {
+  const week = data.week; if (!week || day < daysBetween(week.weekStart, today) || day > 6) return null;
+  const here = week.entries.filter(e => e.day === day && !e.skipped && entryTask(data, e)), took = e => taskHelper(data, entryTask(data, e)) ? 0 : entryMinutes(data, e);
+  const spots = here.filter(e => doneBefore(week, e) && took(e)).map(e => ({ id: e.id, left: took(e) - here.filter(x => x.fills === e.id).reduce((n, x) => n + took(x), 0) }));
+  const date = addDays(week.weekStart, day); if (!spots.length || filledByAppointment(data, date, week.nudge)) return null;
+  // What she took off that day without a replacement stays empty (S232). Without her own day times only the time that came free counts.
+  const emptied = week.entries.filter(e => e.emptied && e.skipped && e.day === day && entryTask(data, e)).reduce((n, e) => n + entryMinutes(data, e), 0);
+  const room = dayRoom(data, date, week.nudge) - spareLoad(data, week, day) - emptied, minutes = ownTimes(data) ? room : Math.min(room, spots.reduce((n, s) => n + s.left, 0));
+  const rules = apartRules(data), lines = []; let left = minutes;
+  for (const c of minutes > 0 ? waitingFor(data, week, date) : []) {
+    const line = { taskId: c.task.id, partId: c.partId, day };
+    if (c.minutes > left || [...here, ...lines].some(e => apartClash(rules, e, line))) continue;
+    const spot = spots.find(s => s.left > 0) || spots.at(-1); spot.left -= c.minutes; left -= c.minutes; lines.push({ ...line, fills: spot.id });
   }
+  // Nothing due is waiting (her yes 2026-12-30 10:27 AM): one one-time task without a date that fits, pinned ones first, by the rules of spare time.
+  if (!lines.length && minutes > 0) {
+    const fit = somedayTasks(data, week.weekStart).filter(t => !taskLastDone(t) && !week.entries.some(e => e.taskId === t.id && !e.done)).sort(somedayOrder)
+      .map(t => ({ t, piece: somedayPiece(data, t, today) })).find(({ t, piece }) => piece.minutes && piece.minutes <= minutes && spareFits(data, week, t, day, piece));
+    if (fit) lines.push({ taskId: fit.t.id, partId: fit.piece.partId, day, oneTime: true, spare: true, fills: (spots.find(s => s.left > 0) || spots.at(-1)).id });
+  }
+  return lines.length ? { minutes: Math.round(minutes), lines } : null;
+}
+// Inside commitChange: her tap on Fill it.
+function fillFreed(d, day, today) { const open = freedRoom(d, day, today); if (open) d.week.entries.push(...open.lines.map(newEntry)); }
+// Run by commitChange: a ticked line that is open again takes its room back.
+function settleFreed(data) {
+  const week = data.week; if (!week) return;
+  const open = new Set(week.entries.filter(e => !e.done).map(e => e.id));
+  week.entries = week.entries.filter(e => !(e.fills && open.has(e.fills) && !e.done && !e.skipped && !e.picked && !e.moveTo));
 }
 
 /* S220 (her yes 2026-12-29): someday tasks in spare time. Once a week is planned and has time left, up to two one-time tasks with no
