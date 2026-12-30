@@ -22,6 +22,8 @@ function openChangeNext(taskId, parts, shown) {
 }
 function changeWindow(at) {
   const { lines, day } = at, today = todayString(), ids = lines.map(e => e.id), task = entryTask(appData, lines[0]), name = changeName({ taskId: task.id, partId: lines.length > 1 ? null : lines[0].partId });
+  // Its minutes too, as she compares lengths here (S247).
+  const size = lines.reduce((n, e) => n + entryMinutes(appData, e), 0), sized = displaySetting('showMinutes') && size ? `${name} (${minutesText(size)})` : name;
   let q = '', picked = null, goes = 'off';
   // S245: what happens to this one when another takes its place (also with Suggest task).
   const later = laterRow(at.data, ids, today), once = !isRepeating(task) && !isSpare(lines[0]), off = once ? at.next : at.off;
@@ -30,14 +32,14 @@ function changeWindow(at) {
   const key = c => `${c.taskId}:${c.partId || ''}`, all = at.choices.filter(c => c.taskId !== task.id || (lines[0].partId && !lines.some(e => e.partId === c.partId)));
   // In a group, tasks with no day yet come first; each part stays least recently done first.
   const dated = c => !!c.on && c.on >= today, sorted = [...all.filter(c => !dated(c)), ...all.filter(dated)];
-  const openSecs = new Set([openTimeGroup(all, lines.reduce((n, e) => n + entryMinutes(appData, e), 0))]);
+  const openSecs = new Set([openTimeGroup(all, size)]);
   const days = swapDays(at.data, ids, today);
   const dialog = openFormDialog({
     title: `Change ${name}`, saveLabel: 'Use this task',
     build: body => {
       body.innerHTML = `<div class="change-task-ways">${days.length ? `<button type="button" class="smallbtn" data-change="swap">${icon('move')}<span>Swap day</span></button>` : ''}<button type="button" class="smallbtn" data-change="suggest">${icon('dice')}<span>Suggest task</span></button></div>
-        ${later ? `<span class="field-label change-task-goes">If another task takes its place, do ${escapeHtml(name)}:</span><div class="radio-picks stacked" role="group" aria-label="When to do it instead">${[['off', off], ['later', later.label]].map(([k, t]) => `<button type="button" class="radio-pick" data-goes="${k}" aria-pressed="${goes === k}">${escapeHtml(t)}</button>`).join('')}</div>`
-          : `<p class="field-hint">Or pick a task to take its place. ${escapeHtml(name)} ${once ? `goes to ${at.next.toLowerCase()}` : `comes off ${at.week}`}. No later day ${at.week} can take it.</p>`}
+        ${later ? `<span class="field-label change-task-goes">If another task takes its place, do ${escapeHtml(sized)}:</span><div class="radio-picks stacked" role="group" aria-label="When to do it instead">${[['off', off], ['later', later.label]].map(([k, t]) => `<button type="button" class="radio-pick" data-goes="${k}" aria-pressed="${goes === k}">${escapeHtml(t)}</button>`).join('')}</div>`
+          : `<p class="field-hint">Or pick a task to take its place. ${escapeHtml(sized)} ${once ? `goes to ${at.next.toLowerCase()}` : `comes off ${at.week}`}. No later day ${at.week} can take it.</p>`}
         <div class="tdl-pick-top">${searchLine('change-task', '')}</div><div class="change-task-list" role="radiogroup" aria-label="Tasks"></div>`;
       const list = body.querySelector('.change-task-list');
       const row = c => {
@@ -59,8 +61,8 @@ function changeWindow(at) {
         const go = e.target.closest('[data-goes]'); if (go) { goes = go.dataset.goes; body.querySelectorAll('[data-goes]').forEach(b => b.setAttribute('aria-pressed', b === go)); return; }
         const sec = e.target.closest('[data-sec]')?.dataset.sec, way = e.target.closest('[data-change]')?.dataset.change;
         if (sec && !q) { if (!openSecs.delete(sec)) openSecs.add(sec); draw(); list.querySelector(`[data-sec="${sec}"]`).focus({ preventScroll: true }); }
-        if (way === 'swap') openSwapDay(at, name, days, done);
-        if (way === 'suggest') openSuggestTask(at.ideas(), today, save, done);
+        if (way === 'swap') openSwapDay(at, sized, days, done);
+        if (way === 'suggest') openSuggestTask(sized, at.ideas(), today, save, done);
       });
       draw();
     },
@@ -90,15 +92,15 @@ function openSwapDay(at, name, days, done) {
     }
   });
 }
-// Suggest task: one idea at a time, best first, like Suggest meal. The check uses it.
-function openSuggestTask(ideas, today, save, done) {
+// Suggest task: one idea at a time, the closest in length first (replaceChoices), like Suggest meal. The check uses it.
+function openSuggestTask(name, ideas, today, save, done) {
   let at = 0;
   openFormDialog({
     title: 'Suggest task', saveLabel: 'Use this task', noSave: !ideas.length,
     build: body => {
       const draw = () => {
         const c = ideas[at];
-        body.innerHTML = c ? `<div class="suggest-task" aria-live="polite"><strong>${escapeHtml(changeName(c))}</strong><small>${escapeHtml([minutesText(c.minutes), c.lastDone ? `Last done ${friendlyDate(c.lastDone, parseDate(today))}` : 'Not done yet'].join(' · '))}</small></div>${ideas.length > 1 ? `<div class="change-task-ways"><button type="button" class="smallbtn" data-another>${icon('dice')}<span>Another idea</span></button></div>` : ''}`
+        body.innerHTML = c ? `<p class="field-hint">To take the place of ${escapeHtml(name)}.</p><div class="suggest-task" aria-live="polite"><strong>${escapeHtml(changeName(c))}</strong><small>${escapeHtml([minutesText(c.minutes), c.lastDone ? `Last done ${friendlyDate(c.lastDone, parseDate(today))}` : 'Not done yet'].join(' · '))}</small></div>${ideas.length > 1 ? `<div class="change-task-ways"><button type="button" class="smallbtn" data-another>${icon('dice')}<span>Another idea</span></button></div>` : ''}`
           : '<p class="empty-note">No waiting task fits that day. You can pick one yourself from the list.</p>';
       };
       body.addEventListener('click', e => { if (!e.target.closest('[data-another]')) return; at = (at + 1) % ideas.length; draw(); body.querySelector('[data-another]').focus({ preventScroll: true }); });

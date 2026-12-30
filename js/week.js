@@ -125,7 +125,7 @@ function previewLine(entry, date, step = false) {
 // O11: a busy day, trip, visit or prep task on This Week's card; a tap opens it in the Plan ahead editor.
 function eventLine(item) {
   const e = item.event, title = item.prep ? `${item.prep.name} (${e.name})` : e.name;
-  const note = e.kind === 'busy' && !item.prep ? busyText(e) : '';
+  const note = (e.kind === 'busy' || isBirthday(e)) && !item.prep ? busyText(e, item.date) : '';
   // O6: the trip's Pack task opens its packing list instead of the trip.
   const pack = item.prep && e.kind === 'trip' && typeof openPackingList === 'function' && isPackPrep(item.prep);
   return `<div class="plan-task plan-event${item.done ? ' done' : ''}"><div class="plan-task-line"><button type="button" class="plan-task-name" ${pack ? 'data-action="open-packing"' : 'data-action="edit-event"'}${item.start ? ` data-start="${item.start}"` : ''} data-event-id="${e.id}">
@@ -427,7 +427,7 @@ function calendarItems(date, today) {
   return calendarItemsFor(appData, date, today).map(x => x.prep
     ? { key: `q:${x.event.id}|${x.prep.id}|${x.start}`, name: `${x.prep.name} (${x.event.name})`, done: x.done, minutes: Number(x.prep.minutes) || null, actions: false, planned: false,
       pack: x.event.kind === 'trip' && typeof isPackPrep === 'function' && isPackPrep(x.prep) ? { eventId: x.event.id, start: x.start } : null }
-    : { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false });
+    : { key: `b:${x.event.id}`, name: x.event.name, busy: true, busyText: busyText(x.event, x.date), eventId: x.event.id, done: false, minutes: null, actions: false, planned: false });
 }
 // ask: D11's 'running low?' questions (ready HTML, js/restock.js), after the tasks and before Completed.
 // spread: the 'Spread these out' button, by the Planned tasks heading.
