@@ -32,7 +32,7 @@ const NOW = new Date('2026-12-29T10:00:00');   // a Tuesday
     await sq.nth(0).tap(); const opened = await still(); let a = await at();
     ok(title0 > 100 && opened > before && Math.abs(a.title - 12) <= 1 && a.card < a.nav / 2, `${N}: opening a day scrolls down to it, squares above (${title0} to ${a.title}, card at ${a.card}, bottom bar ${a.nav})`);
     if (motion !== 'reduce' && T === 'index.html' && width === 360) await p.screenshot({ path: `${shots}/coming-scroll-long.png` });
-    await p.locator('.coming-day [data-action=toggle-line]').first().tap(); ok(await still() === opened, `${N}: a tick doesn't move the page`);
+    await p.locator('.coming-day .done-check').first().tap(); ok(await still() === opened, `${N}: a tick doesn't move the page`);
     await sq.nth(1).tap(); ok(await still() === opened, `${N}: an empty day: the squares stay put (${await y()} / ${opened})`);
     if (motion !== 'reduce' && T === 'index.html' && width === 360) await p.screenshot({ path: `${shots}/coming-scroll-short.png` });
     await p.evaluate(() => renderView()); ok(await still() === opened, `${N}: a redraw doesn't move it`);
