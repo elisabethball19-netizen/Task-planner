@@ -35,9 +35,9 @@ function needsWelcome() { return !appData.settings.setupDone && !appData.groups.
 const heldDates = { key: '', byTask: new Map() };
 function holdOrder(key) { if (heldDates.key !== key) { heldDates.key = key; heldDates.byTask.clear(); } }
 function heldTask(task) {
-  if (!heldDates.byTask.has(task.id)) heldDates.byTask.set(task.id, { lastDone: task.lastDone, parts: new Map(task.parts.map(p => [p.id, p.lastDone])) });
+  if (!heldDates.byTask.has(task.id)) heldDates.byTask.set(task.id, { lastDone: task.lastDone, pinTop: !!task.pinTop && canPin(appData, task), parts: new Map(task.parts.map(p => [p.id, p.lastDone])) });
   const was = heldDates.byTask.get(task.id);
-  return { ...task, lastDone: was.lastDone, parts: task.parts.map(p => was.parts.has(p.id) ? { ...p, lastDone: was.parts.get(p.id) } : p) };
+  return { ...task, lastDone: was.lastDone, pinTop: was.pinTop, parts: task.parts.map(p => was.parts.has(p.id) ? { ...p, lastDone: was.parts.get(p.id) } : p) };
 }
 // S221: in Completed only once the page is opened again (or a section is), so one ticked here stays in its place; one brought back leaves at once.
 function showsFinished(task) { return isFinished(appData, task) && isFinished(appData, heldTask(task)); }
@@ -123,12 +123,14 @@ function bottomCard(id, name, isOpen, tasks) {
 }
 // A how-often section: title and count, a + that starts a task with that rhythm, and its tasks.
 function bucketCard(key, label, isOpen, tasks) {
+  // Pinned one-time tasks at the top (S234); one pinned here moves up once the page or a section is opened again.
+  const rows = sortByLastDone(tasks, heldTask).sort((a, b) => heldTask(b).pinTop - heldTask(a).pinTop);
   let html = `<section class="group-card bucket-card${isOpen ? ' open' : ''}" data-group-id="bucket:${key}" data-bucket="${key}">
     <div class="group-header"><button type="button" class="group-title" data-action="toggle-group" aria-expanded="${isOpen}">
       <strong><span class="group-name">${label}</span><span class="group-count"> (${tasks.length})</span></strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>`;
   if (isOpen) html += `<button type="button" class="iconbtn group-edit" data-action="add-bucket" title="Add task" aria-label="Add a ${escapeHtml(label.toLowerCase())} task">${icon('plus')}</button>`;
   html += '</div>';
-  if (isOpen) html += `<div class="group-body"><div class="section-tasks">${sortByLastDone(tasks, heldTask).map(t => taskRow(t, true)).join('')}</div></div>`;
+  if (isOpen) html += `<div class="group-body"><div class="section-tasks">${rows.map(t => taskRow(t, true)).join('')}</div></div>`;
   return html + '</section>';
 }
 // Edit tags (was Edit groups; her ask 2026-12-22: groups became tags). Opened from Settings > Master lists > Tags. Every tag
