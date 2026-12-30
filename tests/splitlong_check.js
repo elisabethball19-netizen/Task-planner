@@ -1,4 +1,4 @@
-/* S234 A task longer than any of her days: 'Too long for your days' on its row and while it is typed in, and Split it up on the opened card
+/* S235 A task longer than any of her days: 'Too long for your days' on its row and while it is typed in, and Split it up on the opened card
    (`longestDay`, `longPieces`, `splitTask`, `somedayPiece`, `setStepDate` in js/plan.js; `splitUp` in js/week.js; `showLongNote` in js/library.js). Fixed clock.
    Run from the repo root: node tests/splitlong_check.js */
 const { chromium } = require('playwright');

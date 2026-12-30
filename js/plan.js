@@ -853,7 +853,7 @@ function moveEntry(data, id, day, today) {
 function rescheduleEntry(data, id, date, today) {
   const week = data.week, entry = week.entries.find(e => e.id === id), task = data.tasks.find(t => t.id === entry.taskId), was = entry.moveTo || addDays(week.weekStart, entry.day);
   if (date === was) return;
-  if (entry.spare) { delete entry.spare; if (!entry.partId) task.dueDate = date; touch(task); touch(entry); }   // the day she picked is its date now (S220); a step's date is only on its line (S234)
+  if (entry.spare) { delete entry.spare; if (!entry.partId) task.dueDate = date; touch(task); touch(entry); }   // the day she picked is its date now (S220); a step's date is only on its line (S235)
   if (!isRepeating(task)) { if (!entry.moveTo && date <= addDays(week.weekStart, 6)) moveEntry(data, id, daysBetween(week.weekStart, date), today); else if (entry.partId) setStepDate(data, task, entry.partId, date, today); else setOneTimeDate(data, task, date, today); return; }
   const shift = daysBetween(was, date), group = [entry, ...linkedEntries(week, id).filter(e => !e.skipped && data.tasks.some(t => t.id === e.taskId))];   // not the line of a task she deleted since
   for (const e of group) {
@@ -1039,7 +1039,7 @@ function followTaskEdit(data, old, task) {
   if (had && !has) task.lastDone = taskLastDone(old);
   if (!has) delete task.bySteps;
   if (!week) return;
-  // The line of a step that was deleted would keep a one-time task on that day (S234).
+  // The line of a step that was deleted would keep a one-time task on that day (S235).
   if (has && !isRepeating(task)) week.entries = week.entries.filter(e => e.taskId !== task.id || !e.partId || e.done || task.parts.some(p => p.id === e.partId));
   if (isEveryDayTask(task) && isRepeating(task)) { week.entries = week.entries.filter(e => e.taskId !== task.id || e.done); return; }
   if (!had && has) week.entries = week.entries.flatMap(e => e.taskId !== task.id || e.partId || e.done || e.oneTime ? [e]
@@ -1117,7 +1117,7 @@ function somedayTasks(data, weekStart) {
   const listed = new Set((data.todoLists || []).flatMap(l => l.taskIds || []));
   return data.tasks.filter(t => !isRepeating(t) && !t.paused && !t.dueDate && !taskHelper(data, t) && (t.pinTop || (taskMinutes(t) && !listed.has(t.id))) && !(t.offered >= weekStart)
     && (!taskLastDone(t) || !!doneAheadSpare(data, t.id, weekStart))
-    && !(data.week?.entries || []).some(e => e.taskId === t.id && e.partId && e.moveTo > addDays(weekStart, 6) && !e.done && !moveSettled(data, e)));   // a step she put on a later day (S234)
+    && !(data.week?.entries || []).some(e => e.taskId === t.id && e.partId && e.moveTo > addDays(weekStart, 6) && !e.done && !moveSettled(data, e)));   // a step she put on a later day (S235)
 }
 // One ticked on Next week keeps its place there until the end, so the others stay as they are (as in S152).
 function doneAheadSpare(data, taskId, weekStart) { return data.doneLog.find(l => l.spare && l.taskId === taskId && l.forDate >= weekStart && l.forDate <= addDays(weekStart, 6)); }
@@ -1129,7 +1129,7 @@ function spareLoad(data, week, day, tasksOnly = false) {
   return (tasksOnly ? 0 : busyMinutesOn(data, date, false)) + dailyLoad(data, date) + week.entries.filter(e => timeDay(week, e) === day && !e.skipped && entryTask(data, e) && hers(e.taskId)).reduce((n, e) => n + entryMinutes(data, e), 0)
     + ahead.reduce((n, l) => n + entryMinutes(data, l), 0);
 }
-/* S234 (her yes 2026-12-30: 'Is there a way for the app to catch stuff like that in general?'): a task longer than any of her days never
+/* S235 (her yes 2026-12-30: 'Is there a way for the app to catch stuff like that in general?'): a task longer than any of her days never
    finds room by itself, so its row says so, and Split it up makes steps of it that do fit. */
 // The most time a day of hers has, by her usual week: not for one busy or free date, a trip or a visit. Without her own day times, a whole week's.
 function longestDay(data, task, today) {
@@ -1513,14 +1513,14 @@ function setOneTimeDate(d, task, date, today) {
   ensureWeek(d, today);
   d.week.entries = d.week.entries.filter(e => e.taskId !== task.id || e.done);
   task.dueDate = date; if (!date) return;
-  // Split it up: only its next step goes on that day (S234).
+  // Split it up: only its next step goes on that day (S235).
   const next = task.bySteps && !taskLastDone(task) && task.parts.find(p => !p.lastDone); if (next) { setStepDate(d, task, next.id, date, today); return; }
   task.lastDone = null; task.parts.forEach(p => { p.lastDone = null; });
   if (task.bySteps && task.parts.length) { setStepDate(d, task, task.parts[0].id, date, today); return; }
   const day = daysBetween(d.week.weekStart, date);
   if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));
 }
-// Puts one step of a one-time task on a date (S234). The date is only on its line: once that is done, the app finds a place for the next step.
+// Puts one step of a one-time task on a date (S235). The date is only on its line: once that is done, the app finds a place for the next step.
 function setStepDate(d, task, partId, date, today) {
   ensureWeek(d, today); task.dueDate = null;
   d.week.entries = d.week.entries.filter(e => e.taskId !== task.id || e.done);

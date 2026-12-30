@@ -185,7 +185,7 @@ function dayPills(task) {
 // A task's note, shown wherever the task is open (her go 2026-12-23).
 function taskNoteHtml(task) { return task?.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ''; }
 function taskRow(task, showGroup = false) {
-  const isOpen = openTaskRow === task.id, name = escapeHtml(task.name), long = longNote(appData, task, todayString());   // S234
+  const isOpen = openTaskRow === task.id, name = escapeHtml(task.name), long = longNote(appData, task, todayString());   // S235
   const done = task.parts.length && task.parts.some(p => p.lastDone) && task.parts.some(p => !p.lastDone)
     ? 'In progress' : friendlyDate(taskLastDone(task));
   // A closed row is just its name, like Meal Groups, plus 'Last done: … · N min' when Show last done dates is on (her asks 2026-12-22).
@@ -418,7 +418,7 @@ function showStepMinutes(body, parts, note = '') {
   body.querySelector('[data-minutes-note]').textContent = allTimed ? '(from the steps)' : note || (parts.length ? '(whole task)' : '');
 }
 const stepsText = parts => parts.length ? (parts.length === 1 ? '1 step' : `${parts.length} steps`) : '';
-// S234: under How long, while a task is typed in or changed, that it is longer than any of her days (longNote in js/plan.js). task: as the window has it now.
+// S235: under How long, while a task is typed in or changed, that it is longer than any of her days (longNote in js/plan.js). task: as the window has it now.
 const LONG_FIELD = '<p class="field-hint" data-long-note role="status" hidden></p>';
 function showLongNote(body, task) {
   const el = body.querySelector('[data-long-note]'), text = task ? longNote(appData, task, todayString()) : '';

@@ -27,7 +27,7 @@
    print                       - new: a printer in the same stroke style (This Week: Print), the same drawing in Meal Rotation
    suitcase                    - new: a suitcase in the same stroke style (Pack prep task opens the trip's packing list)
    suitcaseOff                 - the same, struck like filterOff while the Pack tab shows (S110)
-   split                       - grocery.js GROCERY_SPLIT_ICON (Unmerge): Split it up (S234) */
+   split                       - grocery.js GROCERY_SPLIT_ICON (Unmerge): Split it up (S235) */
 const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',

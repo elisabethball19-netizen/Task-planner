@@ -139,7 +139,7 @@ function togglePin(taskId) {
   const task = findTask(taskId); if (!task) return;
   commitChange(task.pinTop ? 'Unpin task' : 'Pin task', d => { const t = d.tasks.find(x => x.id === taskId); if (t.pinTop) delete t.pinTop; else t.pinTop = true; touch(t); });
 }
-// S234: a task longer than any of her days (on Tasks: taskRow in js/library.js). It opens the steps it made; the Undo arrow takes it back.
+// S235: a task longer than any of her days (on Tasks: taskRow in js/library.js). It opens the steps it made; the Undo arrow takes it back.
 const splitAction = task => canSplit(appData, task, todayString()) ? [['split', 'split', 'Split it up']] : [];
 // Why it is offered, and which piece it is about: the task or this step.
 function longEntryNote(entry, task) { return !entry.done && longPieces(appData, task, todayString()).some(x => x.partId === (entry.partId || null)) ? longWords(appData) : ''; }
