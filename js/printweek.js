@@ -7,6 +7,14 @@ function printMealData() {
   return p && Array.isArray(p.meals) ? { meals: p.meals.filter(m => m && typeof m.date === 'string' && m.name), todos: Array.isArray(p.todos) ? p.todos.filter(t => t && typeof t.due === 'string' && t.text) : [] } : { meals: [], todos: [] };
 }
 // Everything on the pages for one week (offset 0 = this week, 1 = next week as it would be planned now).
+// A day's tasks to print, in the order she dragged them into on Today (S269).
+function printTasks(date, day, jobs, todos, entries, note) {
+  const job = x => ({ key: `q:${x.event.id}|${x.prep.id}|${x.start}`, text: `${x.prep.name} (${x.event.name})`, note: note(Number(x.prep.minutes) || 0), done: x.done });
+  const todo = t => ({ key: `m:${t.id}`, text: String(t.text), done: !!t.done });
+  const line = e => ({ key: taskOrderKey(e), text: entryName(appData, e), note: [note(entryMinutes(appData, e), helperName(appData, entryTask(appData, e))), isSpare(e) ? SPARE_TEXT.toLowerCase() : ''].filter(Boolean).join(' · '), done: !!e.done });
+  const order = list => inDayOrder(appData, date, list, x => x.key), out = appData.dayOrder?.[date] ? [...order(todos.map(todo)), ...order([...jobs.map(job), ...entries.map(line)])] : [...jobs.map(job), ...todos.map(todo), ...entries.map(line)];
+  return out.map(({ key, ...x }) => x);
+}
 function printWeekData(offset, { daily = true, meals = true, layout = 'list' } = {}, today = todayString()) {
   const start = addDays(appData.week.weekStart, offset * 7), dates = [0, 1, 2, 3, 4, 5, 6].map(d => addDays(start, d));
   const entries = offset ? previewNextWeek(appData, today)?.entries || [] : appData.week.entries, short = date => parseDate(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -18,9 +26,7 @@ function printWeekData(offset, { daily = true, meals = true, layout = 'list' } =
       name: WEEKDAYS[weekdayOf(date)], date: short(date),
       meals: mine.filter(m => m.date === date).map(m => ({ label: tabs ? String(m.plan || '') : '', name: String(m.name), sides: Array.isArray(m.sides) ? m.sides.map(String) : [] })),
       events: cal.filter(x => x.busy).map(x => (x.event.kind === 'trip' ? 'Away: ' : x.event.kind === 'company' ? 'Company: ' : x.event.start ? `${busyText(x.event)} ` : '') + x.event.name),
-      tasks: [...cal.filter(x => x.prep).map(x => ({ text: `${x.prep.name} (${x.event.name})`, note: note(Number(x.prep.minutes) || 0), done: x.done })),
-        ...(displaySetting('showMealTodos') ? plan.todos.filter(t => t.due === date).map(t => ({ text: String(t.text), done: !!t.done })) : []),
-        ...entries.filter(e => e.day === day && !e.skipped && entryTask(appData, e)).map(e => ({ text: entryName(appData, e), note: [note(entryMinutes(appData, e), helperName(appData, entryTask(appData, e))), isSpare(e) ? SPARE_TEXT.toLowerCase() : ''].filter(Boolean).join(' · '), done: !!e.done }))]
+      tasks: printTasks(date, day, cal.filter(x => x.prep), displaySetting('showMealTodos') ? plan.todos.filter(t => t.due === date) : [], entries.filter(e => e.day === day && !e.skipped && entryTask(appData, e)), note)
     };
   });
   const everyDay = new Map();

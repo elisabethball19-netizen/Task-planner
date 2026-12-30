@@ -406,6 +406,10 @@ input.preference-switch:checked::after{left:17px}
 .days-task{align-items:flex-start}
 .days-task-hit{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .days-task-hit>.done-check{margin-top:5px}
+/* S268: only the box ticks; its tap area runs from the card's edge to the name and over the row's full height. */
+.days-task-hit.days-task-box{flex:none;align-self:stretch;margin:0 -10px 0 -12px;padding:0 10px 0 12px}
+a.days-task-name{text-decoration:none}
+button.days-task-name{cursor:pointer}
 .days-task-more{flex:0 0 36px;width:36px;height:36px;margin:-2px -8px 0 0;color:#555}
 .days-task-more svg{width:20px;height:20px}
 .days-task-more-space{flex:0 0 28px}
@@ -1085,6 +1089,11 @@ body.trip-selecting .quick-add-fab{display:none}
 .field-notes{min-height:64px;padding-top:9px;padding-bottom:9px;line-height:1.4;resize:none;field-sizing:content;font-family:inherit}
 .task-note{margin:2px 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line;overflow-wrap:anywhere}
 .days-task-open .task-note{padding-left:32px}
+/* S270: a note sits right under its own task, with clearly more room below it (her pictures 2026-12-30). */
+.days-task:has(+.days-task-open>.task-note:first-child),.days-task:has(+.days-steps-list>.task-note:first-child){min-height:0;padding-bottom:0}
+.days-task:has(+.days-task-open>.task-note:first-child) .days-task-more,.days-task:has(+.days-steps-list>.task-note:first-child) .days-task-more{margin-bottom:-12px}
+.days-task-open>.task-note,.days-steps-list>.task-note{position:relative;margin:-5px 0 14px}
+.plan-task-line:has(+.task-note){min-height:0}
 .spare-note{margin:2px 0 8px}
 /* S233: the filled pin at the far right of a closed pinned task, before its arrow (UI rule 19; Meal Rotation's .extra-meal-pin-mark) */
 .task-name-line:has(.task-pin-mark){display:flex;align-items:flex-start}

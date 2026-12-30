@@ -27,7 +27,7 @@ function holdSwitch(row) {
 }
 const holdTrip = () => { const t = viewTrip(); return t ? holdEvent(t.event.id, t.start) : null; };
 const holdSection = id => { const s = packSections(appData).find(x => x.id === id); return s ? () => openPackSectionDialog(s, renderView) : null; };
-// A line of Today or This Week, by its key (see todayRow and entryLine in js/week.js).
+// A line of This Week, or of Today (called by installTodayDragging in js/week.js, whose rows also drag), by its key (see todayRow and entryLine in js/week.js).
 function holdLine(row) {
   const key = row.dataset.line, kind = key.slice(0, 1), id = key.slice(2);
   if (kind === 'e') { const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); return t?.id ? holdTask(t.id) : null; }
@@ -57,7 +57,7 @@ const HOLD_ITEMS = [
   ['.tag-row>.tl-row', row => { const g = findGroup(row.parentElement.dataset.tagId); return g ? () => openGroupDialog(g) : null; }],
   ['.link-row[data-link-row]', row => () => editBoxLink(row)],
   ['.task-row[data-task-id],.tl-row[data-task-id],.daily-card-row[data-task-id]', row => holdTask(row.dataset.taskId)],
-  ['.plan-task[data-line],.days-task[data-line]', holdLine],
+  ['.plan-task[data-line]', holdLine],
   ['.past-item', row => row.dataset.taskId ? holdTask(row.dataset.taskId) : holdEvent(row.dataset.eventId, row.dataset.start)],
   ['.plan-event', row => { const b = row.querySelector('[data-event-id]'); return b ? holdEvent(b.dataset.eventId, b.dataset.start) : null; }],
   ['.supply-item,.restock-item[data-supply-id],.restock-ask', row => { const s = findSupply(row.dataset.supplyId); return s ? () => openSupplyDialog(s) : null; }],

@@ -2130,7 +2130,33 @@ function plannedMinutes(data) { return (data.week?.entries || []).filter(e => !e
 // Every day tasks for Today, with whether each is done today.
 function everyDayTasks(data, today) {
   const month = parseDate(today).getMonth() + 1;
-  return data.tasks.filter(t => !t.paused && isEveryDayTask(t) && isRepeating(t) && taskActiveIn(t, [month]) && allowedOn(t, weekdayOf(today)));
+  return inOrder(data.tasks.filter(t => !t.paused && isEveryDayTask(t) && isRepeating(t) && taskActiveIn(t, [month]) && allowedOn(t, weekdayOf(today))), data.settings?.dailyOrder, t => [t.id]);
+}
+/* S269 (her ask 2026-12-30): the order she drags the tasks on Today into. settings.dailyOrder: ids of the daily tasks, kept from day to day.
+   data.dayOrder: { date: [order keys] }, that day's order of the other rows (Planned tasks, and Meal prep with Smorgas Board's to-dos).
+   An order key says what a row is, not which line, so it stays right after Re-plan and when next week starts: 't:taskId:partId', else the row's own
+   line key ('d:', 'q:' a trip's or visit's job, 'm:'). What isn't in the order comes after it; a new step comes with its task. */
+function inOrder(list, order, keysOf) {
+  if (!Array.isArray(order) || !order.length) return list;
+  const at = new Map(order.map((k, i) => [k, i])), byTask = new Map(); order.forEach((k, i) => { const t = String(k).split(':'); if (t[0] === 't' && !byTask.has(t[1])) byTask.set(t[1], i); });
+  const place = x => { const k = keysOf(x)[0], t = k.split(':'); return at.get(k) ?? (t[0] === 't' ? byTask.get(t[1]) : undefined) ?? order.length; };
+  return list.map((x, i) => [x, place(x), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
+}
+const taskOrderKey = e => `t:${e.taskId}:${e.partId || ''}`;
+const inDayOrder = (data, date, list, keyOf) => inOrder(list, data.dayOrder?.[date], x => [keyOf(x)]);
+// all: every row of the section in its order, hidden ones too; shown: the rows on screen as they are now, each a list of order keys; moved: the one that moved.
+function setDayOrder(data, date, all, shown, moved, today) {
+  const next = all.filter(k => !moved.includes(k)), at = shown.indexOf(moved), before = shown[at - 1], after = shown[at + 1];
+  next.splice(before ? Math.max(...before.map(k => next.indexOf(k))) + 1 : after ? Math.min(...after.map(k => next.indexOf(k))) : 0, 0, ...moved);
+  const daily = next.filter(k => k.startsWith('d:')).map(k => k.slice(2));
+  if (daily.length) {
+    // These tasks take each other's places; the other daily tasks (Meal prep, or not on today) keep theirs.
+    const every = inOrder(data.tasks.filter(t => isEveryDayTask(t) && isRepeating(t)), data.settings.dailyOrder, t => [t.id]).map(t => t.id), mine = new Set(daily); let i = 0;
+    data.settings.dailyOrder = every.map(id => mine.has(id) ? daily[i++] : id);
+  }
+  if (daily.length === next.length && !data.dayOrder?.[date]?.some(k => next.includes(k))) return;
+  const days = Object.fromEntries(Object.entries(data.dayOrder || {}).filter(([d]) => d >= today));
+  days[date] = [...(days[date] || []).filter(k => !next.includes(k)), ...next]; data.dayOrder = days;
 }
 
 // "About 2 hours planned", calm and rounded.
