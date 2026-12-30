@@ -32,10 +32,10 @@ function linkLine(data, row, task) {
   return row.kind === 'lead' ? capitalize(linkText(row, linkRowName(data, row))) : `${linkRowName(data, row)} is ${linkText(row, row.part ? partName(task, row.part) : 'this')}`;
 }
 const linkRowKey = r => JSON.stringify([r.kind, r.other, r.otherPart || null, r.part || null, !!r.roughly, r.days || 0, !!r.before]);
-/* How often a task made in the Link task window comes up (S249): as often as the task it goes with, in the same months, and once a
-   week at most, since fillWeek gives a strictly linked task one day a week. */
+/* How often a task made in the Link task window comes up (S249): as often as the task it goes with, in the same months, so it comes
+   every time (S250). Several set days a week, or several weeks of a month, become that many days apart. */
 function sameRhythm(t) {
-  const often = t.kind === 'pinned' || rhythmDays(t) <= 7 ? { every: 1, unit: 'week' } : monthWeeksOf(t)?.weeks.length > 1 ? { every: Math.floor(rhythmDays(t)), unit: 'day' } : { every: t.every, unit: t.unit };
+  const often = t.kind === 'pinned' ? (pinnedDays(t).length > 1 ? { every: Math.floor(7 / pinnedDays(t).length), unit: 'day' } : { every: 1, unit: 'week' }) : monthWeeksOf(t)?.weeks.length > 1 ? { every: Math.floor(rhythmDays(t)), unit: 'day' } : { every: t.every, unit: t.unit };
   return { ...often, months: [...t.months] };
 }
 function linkRowsKey(rows) { return rows.map(linkRowKey).join(); }
@@ -200,7 +200,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
         $('[data-link-word]').textContent = l.days === 1 ? 'day' : 'days';
         // Her wording (2026-12-19): one short sentence, 'Scheduled the day after Wash laundry'.
         $('[data-link-summary]').textContent = !list.length ? '' : l.apart ? `${step ? `${step} is never` : 'Never'} on the same day as ${orList(picks.map(nameOf))}`
-          : `${step && follower(l) === 'other' ? `${step} is scheduled` : 'Scheduled'} ${linkText(l, nameOf(goes))}${isFresh(goes) ? `. It’s a new task that comes with ${me.name.trim() || 'this one'}, once a week at most.` : ''}`;
+          : `${step && follower(l) === 'other' ? `${step} is scheduled` : 'Scheduled'} ${linkText(l, nameOf(goes))}${isFresh(goes) ? `. It’s a new task that comes with ${me.name.trim() || 'this one'}, every time.` : ''}`;
       };
       // Goes with takes one task or step: several, or one that doesn't fit there, are taken off.
       const keepGoes = () => { if (goes && !choices(false).some(c => c.value === goes)) { const whole = asPick(goes).other; goes = choices(false).some(c => c.value === whole) ? whole : ''; } };
