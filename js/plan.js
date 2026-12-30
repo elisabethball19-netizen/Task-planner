@@ -11,7 +11,7 @@
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
                  added (she put it on that day with Schedule on the Tasks page, so it isn't one the app planned),
                  ahead (ticked from next week's preview), away (left out for a trip), afterAway (S214: a turn a trip or company took, on the first free day after; forDate is its own date), forDate (the date of the turn it stands for, once it was moved or carried off it),
-                 spare (S220: a one-time task with no date the app put in spare time; placeSpare), passed (S241: a missed step of a pinned one, laid out again),
+                 spare (S220: a one-time task with no date the app put in spare time; placeSpare), passed (S242: a missed step of a pinned one, laid out again),
                  past (S217: goes past her time: it waited a week already, or is longer than any of her days), missed (dates that went by with it on their card and not done, S171), changedAt }],
      waited ({ 'taskId:partId': weeks } for tasks never done, waitedWeeks), unfit (keys of the tasks that found no room when this plan was made, leftOver),
      changedAt }
@@ -1117,7 +1117,7 @@ function settleFreed(data) {
   const week = data.week; if (!week) return;
   const open = new Set(week.entries.filter(e => !e.done).map(e => e.id));
   week.entries = week.entries.filter(e => !(e.fills && open.has(e.fills) && !e.done && !e.skipped && !e.picked && !e.moveTo));
-  // S241: ticked on the day it was missed, the step's new line goes; no longer done, it gets one again (missedSteps).
+  // S242: ticked on the day it was missed, the step's new line goes; no longer done, it gets one again (missedSteps).
   week.entries.forEach(e => { if (e.done) delete e.passed; });
   week.entries = week.entries.filter(e => !(e.partId && isSpare(e) && !e.passed && entryTask(data, e)?.parts.find(p => p.id === e.partId)?.lastDone && week.entries.some(x => x !== e && x.done && x.taskId === e.taskId && x.partId === e.partId)));
 }
@@ -1214,7 +1214,7 @@ function somedayPiece(data, task, today) {
 }
 // Which steps of a one-time task were ticked ahead for a week: they keep their place, so the others stay where they are.
 function aheadSteps(data, task, weekStart) { return data.doneLog.filter(l => l.spare && l.taskId === task.id && l.forDate >= weekStart && l.forDate <= addDays(weekStart, 6)).map(l => l.partId || null); }
-/* S241 (her ask 2026-12-30: 'get all of their steps scheduled consecutively'): a pinned task that goes by steps gets them all, one after another
+/* S242 (her ask 2026-12-30: 'get all of their steps scheduled consecutively'): a pinned task that goes by steps gets them all, one after another
    (placeSteps), and is finished before another one-time task has a turn. */
 function inARow(data, task, weekStart) { return !!task.pinTop && !isRepeating(task) && (goesBySteps(data, task, weekStart) || aheadSteps(data, task, weekStart).some(Boolean)); }
 /* What placeSpare puts on a week next, given the lines a task has there already (null = nothing more): all of it, or its next step, one a week. */
@@ -1247,7 +1247,7 @@ function spareLines(data, week, task) {
   const end = addDays(week.weekStart, 6), dropped = data.week && data.week !== week ? data.week.entries.filter(e => e.drop && e.moveTo >= week.weekStart && e.moveTo <= end) : [];
   return [...week.entries, ...dropped].filter(e => e.taskId === task.id && !(e.ahead && e.forDate > end) && !(e.drop && e.moveTo > end));
 }
-/* S241: puts the steps still to do on the next days with room, in order: one a day, and more on the last such day when the week has no other.
+/* S242: puts the steps still to do on the next days with room, in order: one a day, and more on the last such day when the week has no other.
    What doesn't fit goes on in the next week. A step missed on an earlier day gets a new line; one with a line (hers, done, or left out) keeps it.
    Regular tasks are there already, so a full day is passed over. days: the ones it may use. old: lines to use again, by step (settleSteps).
    Returns { added, rest: some step found no place, last: the day of the last one }. */
@@ -1318,7 +1318,7 @@ function settleSpare(data, today) {
     if (day === undefined) week.entries.splice(at, 1); else touch(e).day = day;
   }
 }
-// Pinned ones first, of those one with a step done already (S241), then the one that has waited longest for a turn.
+// Pinned ones first, of those one with a step done already (S242), then the one that has waited longest for a turn.
 function somedayOrder(a, b) {
   const begun = t => !!t.pinTop && t.parts.some(p => p.lastDone); if (begun(a) && begun(b)) return 0;
   return !!b.pinTop - !!a.pinTop || begun(b) - begun(a) || (a.offered || '').localeCompare(b.offered || '');

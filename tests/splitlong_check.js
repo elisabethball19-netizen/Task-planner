@@ -1,5 +1,5 @@
 /* S235 A task longer than any of her days: 'Too long for your days' on its row and while it is typed in, and Split it up on the opened card
-   (`longestDay`, `longPieces`, `splitTask`, `somedayPiece`, `setStepDate` in js/plan.js; S241 all parts in a row when pinned: `inARow`, `placeSteps`, `missedSteps`, `followStep`; `splitUp` in js/week.js; `showLongNote` in js/library.js). Fixed clock.
+   (`longestDay`, `longPieces`, `splitTask`, `somedayPiece`, `setStepDate` in js/plan.js; S242 all parts in a row when pinned: `inARow`, `placeSteps`, `missedSteps`, `followStep`; `splitUp` in js/week.js; `showLongNote` in js/library.js). Fixed clock.
    Run from the repo root: node tests/splitlong_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -63,7 +63,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       // Repeating: the parts come every time, each on its own day, now in this week.
       appData = start([T('a', { unit: 'month', lastDone: '2026-11-10' }), T('b', { minutes: 60, lastDone: '2026-12-07' })]); out.rep = lines(appData); splitUp('a'); out.rep += '|' + lines(appData) + '|' + a().parts.map(x => x.lastDone).join() + '|' + ('bySteps' in a()) + '|' + pastTime(appData).length;
       appData = start([T('a', { unit: 'month', lastDone: '2026-11-10' })], own([60, 0, 0, 0, 0, 0, 0])); splitUp('a'); out.unfit = lines(appData) + '|' + leftOver(appData).length;
-      // S241 a pinned one gets its parts one after another, a day each, before any other one-time task goes on.
+      // S242 a pinned one gets its parts one after another, a day each, before any other one-time task goes on.
       const PN = (ms, f) => S('a', { bySteps: true, pinTop: true, minutes: ms.reduce((x, y) => x + y, 0), parts: P(...ms), ...f }), names = (d, w) => lines(d, w).replace(/@\d/g, ''), D3 = [60, 60, 60], D9 = Array(9).fill(60), R = (id, day, m = 60) => T(id, { kind: 'pinned', days: [day], pinnedDay: day, minutes: m });
       const seq = (d, w = d.week) => w.entries.filter(e => e.taskId === 'a' && !e.skipped && !(e.day < daysBetween(d.week.weekStart, d.on || MON) && !e.done && w === d.week)).map(e => +e.partId.slice(1) + 1 + '@' + e.day + (e.done ? 'x' : '')).sort().join();
       const go = (d, on) => { d.on = on; ensureWeek(d, on); return d; }, part = (d, p) => d.week.entries.filter(e => e.partId === p && !e.skipped).at(-1);
