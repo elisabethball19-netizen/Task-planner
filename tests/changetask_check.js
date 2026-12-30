@@ -95,10 +95,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await change(p, 'a'); await top(p).locator('[data-change=suggest]').click(); ok(/No waiting task fits/.test(await top(p).innerText()) && !await top(p).locator('[data-dialog-act=save]').count(), 'nothing fits: it says so');
   }
   {
-    // A later early tick doesn't fill what she emptied.
+    // S241: Fill it uses what an early tick and Not this week left open, and doesn't bring the same task back.
     const p = await page([{ id: 'b', on: 2, minutes: 20 }, { id: 'a', on: 2, minutes: 20 }, { id: 'c', on: 2, minutes: 20 }, { id: 'w1', ...late }, { id: 'w2', ...late }, { id: 'w3', ...late }]);
     await p.evaluate(() => entrySkip(idOf('a'))); await p.evaluate(() => { entryDone(idOf('b')); commitChange('Fill it', d => fillFreed(d, 2, todayString())); });
-    ok((await show(p, 2)).split(' ').length === 3, `ticking one early and Fill it (S238): that one's time only (${await show(p, 2)})`);
+    ok(await show(p, 2) === 'b* c w1 w2', `ticking one early and Fill it (S238, S241) (${await show(p, 2)})`);
     await p.evaluate(() => replan()); ok(await p.evaluate(() => !appData.week.entries.some(e => e.emptied)) && await crossed(p, 2) === 'a', 'Re-plan uses the room again, and it stays crossed out');
   }
   {

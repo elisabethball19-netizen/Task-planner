@@ -81,6 +81,23 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await fill(p); ok(await p.evaluate(() => show(1)) === 'late wed*', 'something due goes before the pinned one');
   }
   {
+    // S241 (her pictures 2026-12-30 11:07 AM): Not this week opens its time too, with or without an early tick; never the same task again; restoring takes it back.
+    const p = await page([fixed('wed', 2, { minutes: 24 }), fixed('sweep', 2, { minutes: 10 }), fixed('sills', 2, { minutes: 20 }), ...[1, 3, 4, 5, 6, 0].map(d => fixed('x' + d, d, { minutes: 60 })), ...many(9, { minutes: 5 })], { own: 60 });
+    await p.evaluate(() => saveQuietly(d => { d.week.entries = d.week.entries.filter(e => e.taskId[0] !== 'm'); }));
+    const id = t => p.evaluate(t => appData.week.entries.find(e => e.taskId === t).id, t), skip = async t => p.evaluate(i => entrySkip(i), await id(t));
+    ok(await line(p) === '', 'nothing ticked or taken off: no line'); await skip('sweep'); ok(await line(p) === '16 min open · Fill it', `Not this week alone: its 10 min and the 6 that were open (${await line(p)})`);
+    await p.evaluate(() => undoChange()); ok(await line(p) === '', 'Undo: no line'); await p.evaluate(i => entryDone(i), await id('wed')); ok(await line(p) === '30 min open · Fill it', 'one ticked early'); await skip('sweep'); ok(await line(p) === '40 min open · Fill it', `then one taken off: its time is added (${await line(p)})`);
+    ok(await p.evaluate(() => ['.day-fill', '.plan-task + .plan-task'].map(s => getComputedStyle(document.querySelector('.day-card[data-day="1"] ' + s)).borderImageSource).every((x, i, a) => x === a[0] && x !== 'none')), 'the line above it is straight, like the others');
+    await p.evaluate(() => document.querySelector('.day-card[data-day="1"]').scrollIntoView()); await p.locator('.day-card[data-day="1"]').screenshot({ path: shots + '/fill-skip.png' });
+    await fill(p); ok(await load(p, wed) === 60 && await p.evaluate(() => !DAY(1).some(e => e.taskId === 'sweep')), 'Fill it fills all of it, not with the one she took off');
+    await p.evaluate(i => { commitChange('Restore task', d => restoreLines(d, [i], todayString())); }, await id('sweep')); ok(await load(p, wed) <= 60 && await p.evaluate(() => DAY(1).some(e => e.taskId === 'sweep')), `Restore task takes its time back (${await load(p, wed)} min)`);
+  }
+  {
+    // The same without her own day times; a re-plan gives that time away, so it isn't offered twice.
+    const p = await page(many(40)); const n = await load(p, wed); await p.evaluate(() => entrySkip(DAY(1)[0].id)); ok(await line(p) === '20 min open · Fill it', `learned time: just what came free (${n}, ${await line(p)})`);
+    await fill(p); ok(await load(p, wed) === n && await line(p) === '', 'filled once'); await p.evaluate(() => undoChange()); await p.evaluate(() => replan()); ok(await line(p) === '', 'after Re-plan: no line');
+  }
+  {
     // Keep apart, picked days, links, long ones.
     const p = await page([fixed('wed', 2, { minutes: 30 }), fixed('stay', 2, { minutes: 20 }), ...[1, 3, 4, 5, 6, 0].map(d => fixed('x' + d, d, { minutes: 60 })), { id: 'apart', apart: [{ taskId: 'stay' }] }, { id: 'thu', days: [3] }, { id: 'long', minutes: 45 }, { id: 'tail', link: { taskId: 'x3', roughly: false, days: 0 } }, { id: 'good', minutes: 30 }], { own: 60 });
     const before = await p.evaluate(() => show(1)); await p.evaluate(() => entryDone(DAY(1).find(e => e.taskId === 'wed').id)); await fill(p);
