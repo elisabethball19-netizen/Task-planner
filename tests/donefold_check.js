@@ -32,7 +32,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     const act = async (n, name, action) => { const line = card(n).locator('.plan-task', { hasText: name }); await line.locator('.plan-task-toggle').click(); await line.locator(`[data-action=${action}]`).click(); await wait(); };
     ok((await names(0)).length === 3 && await p.locator('.day-done').count() === 0, `${T}: nothing done, no Completed line`);
     await act(0, LONG, 'done');
-    ok((await names(0)).join() === 'Groceries,Tidy the entry' && (await head(0).innerText()).replace(/\s+/g, ' ').trim() === 'Completed 1' && await head(0).getAttribute('aria-expanded') === 'false', `${T}: a done task goes under a closed Completed line`);
+    ok((await names(0)).join() === 'Groceries,Tidy the entry' && (await head(0).innerText()).replace(/\s+/g, ' ').trim() === 'Completed (1)' && await head(0).getAttribute('aria-expanded') === 'false', `${T}: a done task goes under a closed Completed line`);
     await act(0, 'Groceries', 'done'); await p.screenshot({ path: `${shots}/${T}-donefold-closed-360.png` });
     await head(0).click(); await wait();
     const at = await card(0).evaluate(c => [...c.querySelectorAll('.plan-task,.day-done-head')].map(x => x.matches('.day-done-head') ? '|' : x.querySelector('.plan-task-title').textContent.trim()));

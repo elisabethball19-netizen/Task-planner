@@ -359,3 +359,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 3:17 PM (her ask) S274: Plan ahead shows tasks only if they 'truly are planned ahead, beyond the two week' view (3:18 PM). Replaces Claude's choice in S178 to keep every dated task under its day. Claude's reading: past next week, only tasks she put on a date, not turns of a repeating task.
 - 2026-12-30 3:18 PM (her picture) S275: the arrow on Coming up's folded sections is on the right.
 - 2026-12-30 3:37 PM (her pick) S273: a task that didn't fit keeps going first the next week on any day with room, not only the first days; the line says 'If it doesn’t fit this week, it’s scheduled first next week'.
+- 2026-12-30 3:38 PM S282: 'Parentheses' around the counts on Not this week and Completed. Claude's choice: the Links and Steps bars too, so every count reads the same.
