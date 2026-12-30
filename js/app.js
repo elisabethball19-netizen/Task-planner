@@ -103,7 +103,7 @@ function renderMasterListsSlot() {
   const slot = document.getElementById('masterListsSlot'); if (!slot) return;
   const n = appData.packItems?.length || 0;
   const row = (list, text) => `<button type="button" class="prep-line" data-master-list="${list}">${escapeHtml(text)}</button>`;
-  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}${row('tags', `Tags · ${appData.groups.length === 1 ? '1 tag' : `${appData.groups.length} tags`}`)}</div>`;
+  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}${row('birthday', `${PREP_LIST_TITLE.birthday} · ${prepListSummary('birthday')}`)}${row('tags', `Tags · ${appData.groups.length === 1 ? '1 tag' : `${appData.groups.length} tags`}`)}</div>`;
   // Tags (her ask 2026-12-22 9:48 PM): Edit tags lives here, not as a pencil on Tasks.
 }
 function openMasterList(list) {
