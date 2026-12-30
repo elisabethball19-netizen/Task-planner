@@ -383,7 +383,7 @@ function moreNotesWho(draft) {
 function pickedWho(body, draft) { const f = body.querySelector('[data-field=who]'); return f ? f.dataset.value : draft.who || ''; }
 // Steps and Tags, the same in both windows (Quick add since 2026-12-27, S126).
 const MORE_STEPS_TAGS = () => `<div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>
-        <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find tasks with search and the filter on All tasks.</p><div class="recipe-tag-chips" data-tags></div></div>`;
+        <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find, filter, and combine tasks.</p><div class="recipe-tag-chips" data-tags></div></div>`;
 /* Their lists and taps. draft.parts and tagNames (an array changed in place) hold what's picked; after() runs on every change.
    The taps are wired once; render() fills the lists, again after a redraw. */
 function wireStepsTags(body, draft, tagNames, after) {
