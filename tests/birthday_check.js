@@ -101,7 +101,16 @@ const D = (p, fn, a) => p.evaluate(fn, a);
     // Master list
     await D(p, () => openPrepListDialog('birthday')); await wait(); for (const f of await top().locator('[data-prep-fold]').all()) await f.click(); await wait(); await shot('master'); await top().locator('[data-birthday-on=birthday-cake]').click(); await save();
     ok(await D(p, () => !prepListFor(appData, 'birthday').prep.find(x => x.id === 'birthday-cake').off && eventPrepAll(appData, appData.events.find(x => x.name.startsWith('Aunt'))).find(x => x.prep.id === 'birthday-cake').hidden), `${tag}: a switch on the master list is for new birthdays only`);
-    await D(p, () => openPlanAhead('2027-01-25')); await wait(); await shot('plan'); await p.goBack(); await wait();
+    await D(p, () => openPlanAhead('2027-01-25')); await wait(); await shot('plan');
+    // S256: Coming up folds a kind with two or more
+    const cu = () => top().locator('[data-coming]');
+    ok(await cu().locator('.coming-fold').count() === 1 && /^Birthdays \(4\)\s*Mon, Jan 25 · Austin’s birthday$/.test((await cu().locator('.coming-fold').innerText()).trim()) && await cu().locator('.cal-event', { hasText: 'Lake' }).count() === 1 && await cu().locator('.cal-event', { hasText: 'Dentist' }).count() === 1, `${tag}: birthdays fold up with the nearest showing, one trip and one appointment stay plain`);
+    await cu().locator('[data-coming-fold=birthday]').click(); await wait(); ok(await cu().locator('.coming-fold .cal-event').count() === 4, `${tag}: a tap opens them all`); await cu().locator('.coming-fold').scrollIntoViewIfNeeded(); await shot('plan-open');
+    await cu().locator('.cal-event', { hasText: 'Austin' }).click(); await wait(); await save(); ok(await cu().locator('.coming-fold .cal-event').count() === 4, `${tag}: still open after changing one`);
+    await cu().locator('[data-coming-fold=birthday]').click(); await wait(); ok(await cu().locator('.coming-fold .cal-event').count() === 0, `${tag}: and closes`);
+    await p.goBack(); await wait();
+    await D(p, () => commitChange('more', d => { for (const [k, n, a, b] of [['trip', 'Beach', '2027-07-01', '2027-07-04'], ['busy', 'Checkup for the whole family at the new clinic downtown', '2027-03-03', null], ['company', 'Grandma', '2027-04-01', '2027-04-02'], ['company', 'Lou', '2027-05-01', '2027-05-02']]) d.events.push(touch({ id: n, kind: k, name: n, date: a, endDate: b, repeat: 'none', done: {}, extraPrep: [], busy: k === 'busy' ? 60 : null })); }));
+    await D(p, () => openPlanAhead('2027-01-19')); await wait(); ok((await cu().locator('.pack-fold-name').allInnerTexts()).join() === 'Birthdays (4),Appointments (2),Trips (2),Company (2)', `${tag}: every kind folds, nearest first`); await cu().locator('.coming-fold').last().scrollIntoViewIfNeeded(); await shot('plan-all'); await p.goBack(); await wait();
     ok(await D(p, () => { const h = calendarHandoff(appData, '2027-01-25'); return !h.days['2027-01-25']; }), `${tag}: Smorgas Board's calendar is unchanged`);
     await p.goto(`${base}/today/${tag}.html`); await wait(300); ok(!errors.length, `${tag}: no errors ${errors}`);
     await ctx.close();
