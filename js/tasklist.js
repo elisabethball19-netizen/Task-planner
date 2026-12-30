@@ -284,7 +284,7 @@ function openBatchEdit() {
           group: { title: 'Add a tag', choices: [{ value: '', label: 'Keep as is' }, ...appData.groups.map(g => ({ value: g.id, label: g.name }))], set: v => { draft.groupId = v || null; } },
           unit: { title: 'How often', choices: [{ value: '', label: 'Keep as is' }, ...UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' }))], set: v => { draft.unit = v || null; } },
           who: { title: 'Who does it?', choices: [{ value: 'keep', label: 'Keep as is' }, ...doerChoices()], set: v => { draft.who = v === 'keep' ? null : v; } },
-          day: { title: 'Day', choices: WEEKDAYS.map((d, i) => ({ value: i, label: d })), set: v => { draft.pinnedDay = Number(v); } }
+          day: { title: 'Day', choices: WEEKDAYS.map((d, i) => ({ value: i, label: d, html: weekdayPill(i) })), set: v => { draft.pinnedDay = Number(v); } }
         }, spec = specs[picker.dataset.field];
         openChoiceDialog({ title: spec.title, choices: spec.choices, value: picker.dataset.value, onPick: v => { spec.set(v); draw(); } });
       });

@@ -220,6 +220,9 @@ input.preference-switch:checked::after{left:17px}
 .choice-new{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:40px;padding:8px 0;margin:0 0 4px;border:0;background:none;color:inherit;font-family:inherit;font-size:calc(16px * var(--text-factor,1));text-align:left;overflow-wrap:anywhere;cursor:pointer}.choice-new[hidden]{display:none}
 .choice-new svg{flex:0 0 20px;margin-top:1px;width:20px;height:20px;stroke:#327453;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}.choice-new>span{min-width:0}.choice-new small{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}   /* 'Add “name”' over a search's matches, Meal Rotation's .serving-add-simple (S249) */
 .choice-option input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--sage-active)}
+.weekday-pill{flex:none;min-width:calc(110px * var(--text-factor,1));box-sizing:border-box;margin:-3px 0;padding:3px 9px;border-radius:8px;color:#2f3a48;font-weight:400;text-align:center}   /* Meal Rotation's .schedule-day-pill (S263) */
+.day-row-date{min-width:0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .field-hint{margin:0;font-size:calc(13px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary)}
 .field-hint[hidden],.field-hint.tip-closed{display:none}
 .field-input[readonly]{background:#f4f5f6;color:#555}
@@ -1110,8 +1113,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .days-group-head .days-group-label{padding-top:0}
 .spread-list .choice-option>span:not(.spread-spot){flex:1;min-width:0}
 .spread-spot{flex:none;width:calc(58px * var(--text-factor,1))}   /* its own spot, so names never re-wrap when picked */
-.spread-day{position:relative;display:block;width:100%;height:32px;margin:-5px 0;padding:0 2px;border:1px solid #3f7a5c;border-radius:8px;background:#fff;color:var(--nav-current);font:inherit;font-size:calc(14px * var(--text-factor,1));white-space:nowrap;cursor:pointer}   /* a tap chooses another day (S169) */
-.spread-day[hidden]{display:none}
+.spread-day{position:relative;display:block;width:100%;height:32px;margin:-5px 0;padding:0 2px;border:1px solid #3f7a5c;border-radius:8px;color:var(--nav-current);font:inherit;font-size:calc(14px * var(--text-factor,1));white-space:nowrap;cursor:pointer}   /* a tap chooses another day (S169) */
+.spread-day[hidden]{display:none}.spread-day:not([class*=' day-']){background:#fff}
 .spread-day::after{content:'';position:absolute;inset:-6px -8px}
 .rhythm-ask{padding:10px 12px 12px}
 /* Who does it: a small green name after the task (UI rule 20). */
@@ -1176,7 +1179,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .task-row .links-box{margin-right:-36px}   /* as wide as the row, like its actions */
 .links-head{display:flex;align-items:center;min-height:36px;font-size:calc(15px * var(--text-factor,1));color:#242424}
 .links-head strong{flex:1;font-weight:650}
-/* S257, S263: Links and Steps as closed bars on This Week; the arrow is on the right, where an empty one has its +. */
+/* S257, S264: Links and Steps as closed bars on This Week; the arrow is on the right, where an empty one has its +. */
 .box-arrow{flex:0 0 36px;height:36px;display:flex;align-items:center;justify-content:center}
 .box-arrow svg{width:25px;height:25px;stroke:#444;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .box-add{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;padding:0;border:0;background:none;color:#3a424b;font:inherit;font-size:calc(15px * var(--text-factor,1));text-align:left}
