@@ -1263,7 +1263,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .step-head>.link-row-toggle:not(:last-child),.step-head>.name-with-note>.link-row-toggle{min-height:0;padding-bottom:0}
 .name-with-note>.link-row-toggle{flex:0 1 auto}
 .step-row.open{padding-bottom:0;min-height:0}
-.step-row-actions.task-actions{margin:0 -8px 0 0;padding:0 0 6px 55px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* under the name, as S293 */
+.step-row-actions.task-actions{margin:0;padding:0 0 6px 55px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* under the name, as S293 */
 .step-row-actions .task-action{gap:6px}
 .steps-box .step-head .note-mark{margin:-2px 0 -12px}
 .step-min{position:relative;padding:0;border:0;background:none;color:inherit;font:inherit}
