@@ -486,6 +486,17 @@ function openTodaySpot(spot) {
   comingDay = spot.day; comingHeight = spot.room; openEntry = spot.entry; spot.steps.forEach(x => openSteps.add(x)); renderView();
   window.scrollTo({ top: spot.y, behavior: 'instant' });
 }
+/* S316 (her ask and two pictures 2026-12-30): on Today a task's steps are plain rows right under it, a box each, no heading and no colored
+   box; the number of steps still left stands after the task's name. A tap anywhere ticks, on the minutes it starts the step's timer. */
+const countText = left => left ? ` <span class="step-count" aria-label="${left} ${left === 1 ? 'step' : 'steps'} left">(${left})</span>` : '';
+const stepCount = task => countText(task ? task.parts.filter(p => !stepIsDone(task, p, todayString())).length : 0);
+function todayStepRows(task) {
+  if (!task || task.paused || !task.parts.length) return '';
+  return `<div class="days-steps-list" data-steps-task="${escapeHtml(task.id)}">${task.parts.map(p => {
+    const done = stepIsDone(task, p, todayString()), name = escapeHtml(p.name), id = escapeHtml(p.id), n = displaySetting('showMinutes') ? partMinutes(task, p) : 0;
+    return `<div class="step-row days-step${done ? ' done' : ''}" data-step="${id}"><label class="days-task-hit"><input type="checkbox" class="done-check" data-step-tick="${id}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${name}"><span class="days-task-name">${name}</span></label>${n ? `${todayMinutes(`${n} min`, canTimeRow({ done, taskId: task.id }), p.name)}<span class="days-task-more-space" aria-hidden="true"></span>` : ''}</div>${taskNoteHtml(p, true).replace('task-note', 'task-note step-note')}`;
+  }).join('')}</div>`;
+}
 function todayRow(item, day) {
   // Not this week (S237): under its own heading, regular letters and an X in the box (S259); a tap on the X brings it back, as a tap takes a done mark back.
   const label = nameOpens() ? 'days-task-hit days-task-box' : 'days-task-hit';
@@ -500,7 +511,7 @@ function todayRow(item, day) {
   // only a task with a note or steps of its own has a small chevron on the right, to read or tick them (S258).
   const mins = todayMinutes(minutes && displaySetting('showMinutes') ? `${minutes} min` : '', canTimeRow(item), name);
   let html = `<div class="days-task${done ? ' done' : ''}${planned ? ' planned' : ''}" data-line="${escapeHtml(key)}"><label class="${label}">${doneBox(key, done, name)}`;
-  const words = `${safe}${item.who ? ` <span class="who-note">${escapeHtml(item.who)}</span>` : ''}${item.spare ? ` <span class="who-note">${SPARE_TEXT}</span>` : ''}`;
+  const words = `${safe}${item.who ? ` <span class="who-note">${escapeHtml(item.who)}</span>` : ''}${item.spare ? ` <span class="who-note">${SPARE_TEXT}</span>` : ''}${withActions && !item.partId && !done ? stepCount(findTask(item.taskId)) : ''}`;
   html += nameOpens() ? `</label>${nameButton(item, words)}${mins}` : `<span class="days-task-name">${words}</span>${canTimeRow(item) ? '' : mins}</label>${canTimeRow(item) ? mins : ''}`;
   // O6: the trip's Pack task opens its packing list (the Today app has no packing list, so it keeps the space).
   const packBtn = item.pack && typeof openPackingList === 'function' ? `<button type="button" class="iconbtn days-task-more" data-action="open-packing" data-event-id="${item.pack.eventId}" data-start="${item.pack.start}" title="Packing list" aria-label="Packing list for ${safe}">${icon('suitcase')}</button>` : '';
@@ -510,18 +521,18 @@ function todayRow(item, day) {
   const what = item.notes ? 'Note' : 'Steps';
   html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="${what}" aria-label="${what} for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
-  if (isOpen) html += `<div class="days-task-open" data-line="${escapeHtml(key)}">${item.notes ? taskNoteHtml(item, true) : ''}${item.partId ? '' : stepsBox(findTask(item.taskId))}</div>`;
+  if (isOpen) html += `<div class="days-task-open" data-line="${escapeHtml(key)}">${item.notes ? taskNoteHtml(item, true) : ''}${item.partId ? '' : todayStepRows(findTask(item.taskId))}</div>`;
   return html;
 }
 // A task's steps for the day as one row on Today (S199). The box ticks them all; the arrow opens the steps, the name the task on This Week (in the Today app the steps too).
 function todaySteps(group, day) {
   const { steps } = group, task = findTask(group.taskId), left = steps.filter(x => !x.done), done = !left.length, key = foldKey(group, day), isOpen = openSteps.has(key), safe = escapeHtml(task.name), who = helperName(appData, task);
   const minutes = displaySetting('showMinutes') ? minutesText((done ? steps : left).reduce((n, x) => n + (x.minutes || 0), 0)) : '', line = `g:${steps.map(x => x.key).join(' ')}`;
-  const count = done || left.length === steps.length ? `${steps.length} steps` : `${left.length} of ${steps.length} steps left`, toggle = `data-action="toggle-steps" data-steps-fold="${escapeHtml(key)}" aria-expanded="${isOpen}"`;
+  const toggle = `data-action="toggle-steps" data-steps-fold="${escapeHtml(key)}" aria-expanded="${isOpen}"`;
   const canTime = canTimeRow({ done, taskId: task.id }), mins = todayMinutes(minutes, canTime, task.name);
   const open = nameOpens() ? 'data-action="on-week"' : toggle;   // S276
   let html = `<div class="days-task planned days-steps${done ? ' done' : ''}" data-line="${escapeHtml(line)}"><label class="days-steps-box">${doneBox(line, done, `all steps of ${task.name}`)}</label>
-    <button type="button" class="days-steps-open" ${open}><span class="days-task-name">${safe} <span class="who-note">${[count, who && escapeHtml(who)].filter(Boolean).join(' · ')}</span></span>${canTime ? '' : mins}</button>${canTime ? mins : ''}
+    <button type="button" class="days-steps-open" ${open}><span class="days-task-name">${safe}${who ? ` <span class="who-note">${escapeHtml(who)}</span>` : ''}${countText(left.length)}</span>${canTime ? '' : mins}</button>${canTime ? mins : ''}
     <button type="button" class="iconbtn days-task-more" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
   if (isOpen) html += `<div class="days-steps-list">${steps.some(x => x.actions) ? taskNoteHtml(task, true) : ''}${steps.map(x => todayRow({ ...x, name: stepName(x), notes: '', who: '', actions: false }, day) + (x.crossed ? '' : taskNoteHtml(stepOfTask(task, x.partId), true).replace('task-note', 'task-note step-note'))).join('')}</div>`;
   return html;
@@ -836,20 +847,17 @@ function showStepsAdded(taskId, day) {
 }
 // fold: on This Week and Tasks it is a bar that opens (S257, S265); its id in openBoxes. Without it (Today) the steps just show.
 let openStepRow = null;   // the step of a Steps bar showing its options (S298): 'task|step'
-function stepsBox(task, fold = null, add = false) {
-  if (!task || (task.paused && !fold) || !(add || task.parts.length)) return '';
+function stepsBox(task, fold, add = false) {
+  if (!task || !(add || task.parts.length)) return '';
   const today = todayString();
-  return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}">${fold ? boxHead('Steps', task.parts.length, fold, add ? addStepsButton(task) : '') : `<div class="links-head"><strong>Steps</strong>${add ? addStepsButton(task) : ''}</div>`}${fold && !openBoxes.has(fold) ? '' : task.parts.map(p => {
+  return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}">${boxHead('Steps', task.parts.length, fold, add ? addStepsButton(task) : '')}${!openBoxes.has(fold) ? '' : task.parts.map(p => {
     const done = stepIsDone(task, p, today), when = !p.lastDone ? 'Not done yet' : p.lastDone === today ? 'Done today' : `Last done ${friendlyDate(p.lastDone, parseDate(today))}`;
-    const mins = displaySetting('showMinutes') ? minutesText(partMinutes(task, p)) : '', name = escapeHtml(p.name), id = escapeHtml(p.id);
-    const tick = `<input type="checkbox" class="done-check" data-step-tick="${id}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${name}">`;
-    // On Today a tap anywhere ticks, but on the minutes it starts the step's timer, as on the other rows there (S258); its note is under it.
-    if (!fold) return `<label class="step-row${done ? ' done' : ''}">${tick}<span class="link-row-text"><span class="link-row-name">${name}</span><small>${[mins && canTimeRow({ done, taskId: task.id }) ? `<button type="button" class="step-min" data-action="timer" data-step="${id}" aria-label="${escapeHtml(`${mins}. Start timer for ${p.name}`)}"${appData.timer ? ' disabled' : ''}><u>${mins}</u></button>` : mins, when].filter(Boolean).join(' · ')}</small>${p.notes ? `<span class="step-note"><b>Note:</b> ${escapeHtml(p.notes)}</span>` : ''}</span></label>`;
+    const name = escapeHtml(p.name), id = escapeHtml(p.id);
     // On a card there is no box (S302): the name opens the step's options (S298), Done among them, and a done step has a green check in front, as a task there.
     const key = `${task.id}|${p.id}`, isOpen = openStepRow === key, toggle = `data-action="toggle-step" aria-expanded="${isOpen}"`;
     const actions = [['edit-step', 'edit', 'Edit step'], ...(task.paused ? [] : done ? [['not-done', 'undo', 'Not done']] : [['done', 'check', 'Done'], TIMER_ACTION])];
     return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
-  }).join('') + (fold && add && task.parts.length ? addStepsRow(task) : '')}</div>`;
+  }).join('') + (add && task.parts.length ? addStepsRow(task) : '')}</div>`;
 }
 // Ticks or unticks one step. Used inside commitChange.
 function setStepDone(d, taskId, partId, on, today) {

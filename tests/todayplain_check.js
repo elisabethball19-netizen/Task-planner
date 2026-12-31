@@ -42,7 +42,7 @@ const LONG = 'Downstairs, with the kids’ bathroom and the whole long hallway';
     await p.click('[data-today-tip] .tip-x'); await p.evaluate(() => { showView('week'); showView('today'); }); ok(!await p.locator('[data-today-tip]').isVisible(), `${T}: closed, it stays closed`);
     await p.click('#help'); await p.click('[data-help-tips]'); await wait(); ok(await p.locator('[data-today-tip]').isVisible(), `${T}: Show tips for this page brings it back`); await p.click('[data-today-tip] .tip-x');
     await row('Take out trash').locator('.days-task-more').click(); await wait(); ok(await p.locator('.days-task-open').innerText() === 'Note: Blue bin', `${T}: the arrow shows the note only`);
-    await row('Sort the garage').locator('.days-task-more').click(); await wait(); await p.locator('.days-task-open .step-row').first().click(); await wait(); ok(await p.evaluate(() => findTask('o').parts[0].lastDone === '2026-12-30' && !findTask('o').parts[1].lastDone), `${T}: steps of a one-time task are ticked there`);
+    await row('Sort the garage').locator('.days-task-more').click(); await wait(); await p.locator('.days-task-open .step-row .days-task-hit').first().click(); await wait(); ok(await p.evaluate(() => findTask('o').parts[0].lastDone === '2026-12-30' && !findTask('o').parts[1].lastDone), `${T}: steps of a one-time task are ticked there`);
     // ---- the timer from the minutes
     await reset('today'); await row('Birthday gift').locator('.days-min-timer').click(); await wait();
     ok(await p.evaluate(() => appData.timer?.taskId) === 'gift' && await same() && await p.locator('.days-min-timer:not(:disabled)').count() === 0, `${T}: a tap on the minutes starts the timer, ticks nothing, and no second one starts`);

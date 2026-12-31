@@ -398,3 +398,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 9:20 PM S313, on the two columns of icons of an opened daily task: 'The spacing here is too wide'.
 - 2026-12-30 9:27 PM S314, two marked pictures without words of a step's Tags window: the name line crossed out, 'Tags for the whole task' moved under the note.
 - 2026-12-30 9:28 PM S315: 'the "tags help you filter" note should be closable'.
+- 2026-12-30 9:32 PM S316: 'I'd like the steps to be simpler. No colored box, and no "steps". Just the indented tasks, with check boxes, sitting directly under their parent tasks'; 9:33 PM yes to counting the steps left and to minutes on the right without 'Not done yet'.

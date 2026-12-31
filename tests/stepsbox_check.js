@@ -26,7 +26,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         T({ id: 'z', name: 'Someday closet', repeats: false, parts: [{ id: 'z1', name: 'Left' }, { id: 'z2', name: 'Right' }] });
         T({ id: 'd', name: 'Bedtime', kind: 'always', every: 1, unit: 'day', parts: [{ id: 'd1', name: 'Trash', minutes: 2 }, { id: 'd2', name: 'Lights', minutes: 3 }] });
         T({ id: 's', name: 'No steps' }); }); refreshWeek(); });
-    const wait = () => p.waitForTimeout(120), box = () => p.locator('.steps-box'), tick = async n => { await tickStepRow(p, box(), n); await wait(); }, isDone = n => box().locator('.step-row').nth(n).evaluate(e => e.classList.contains('done')), doneCount = () => box().locator('.step-row.done').count();
+    const wait = () => p.waitForTimeout(120), box = () => p.locator('.steps-box, .days-task-open .days-steps-list'), tick = async n => { await tickStepRow(p, box(), n); await wait(); }, isDone = n => box().locator('.step-row').nth(n).evaluate(e => e.classList.contains('done')), doneCount = () => box().locator('.step-row.done').count();
     const last = id => p.evaluate(id => findTask(id).parts.map(x => x.lastDone ? x.lastDone.slice(8) : '-').join(), id);
     const lines = id => p.evaluate(id => appData.week.entries.filter(e => e.taskId === id).map(e => (e.partId || 'all') + (e.done ? '+' : '')).sort().join(), id);
     const logs = id => p.evaluate(id => appData.doneLog.filter(l => l.taskId === id).map(l => `${l.partId || 'all'}:${l.minutes}`).join(), id);
@@ -75,7 +75,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await on('d:d'); await tick(0); const row = p.locator('.days-task[data-line="d:d"] .done-check'); ok(!await row.isChecked() && await last('d') === '14,-', `${N}: a daily task's step`); await tick(1); ok(await row.isChecked(), `${N}: all steps tick the daily task`);
     await row.click(); await wait(); ok(await last('d') === '-,-' && await logs('d') === '', `${N}: unticking it clears them`); await on('d:d'); await row.click(); await wait(); await on('d:d'); await tick(1); ok(!await row.isChecked() && await last('d') === '14,-', `${N}: ticked whole, one step back`);
     // Not shown: no steps, paused, a step's own line. Hold opens Edit task and ticks nothing.
-    ok(await p.evaluate(() => stepsBox(findTask('s')) === '' && stepsBox({ ...findTask('k'), paused: true }) === ''), `${N}: none without steps or when paused`);
+    ok(await p.evaluate(() => todayStepRows(findTask('s')) === '' && todayStepRows({ ...findTask('k'), paused: true }) === ''), `${N}: none without steps or when paused`);
     await p.evaluate(() => { showView('week'); }); await p.evaluate(() => { openEntry = 'e:' + appData.week.entries.find(e => e.partId === 'b').id; renderView(); }); ok(await box().count() === 1 && await box().locator('[data-action=add-steps]').count() === 1, `${N}: the bar with a + on a step's own line (S262)`);
     await lib('k'); was = await all(); await box().scrollIntoViewIfNeeded(); const r = await box().locator('.step-row').nth(1).boundingBox(); await p.mouse.move(r.x + 60, r.y + 12); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(250);
     ok((await p.locator('.form-dialog-title').last().textContent().catch(() => '')) === 'Edit step' && await all() === was, `${N}: holding a step edits it and ticks nothing`);

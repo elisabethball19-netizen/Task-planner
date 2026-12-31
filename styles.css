@@ -1211,8 +1211,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .prep-row>.pick-check{margin-top:10px;align-self:flex-start}
 /* S172: Links on an opened task card, copied from Meal Rotation's Sides box (.serving-sides-box: white over the day's colour, 10px corners, 16px names) */
 .links-box{margin:4px 0 8px;padding:2px 10px 4px;border-radius:10px;background:#ffffff70}
-.task-row .links-box,.days-task-open .links-box{background:#eef3ef}
-.days-task-open .links-box{margin:0 0 6px 32px}
+.task-row .links-box{background:#eef3ef}
 .task-row .links-box{margin-right:-36px}   /* as wide as the row, like its actions */
 .links-head{display:flex;align-items:center;min-height:36px;font-size:calc(15px * var(--text-factor,1));color:#242424}
 .links-head strong{flex:1;font-weight:650}
@@ -1263,6 +1262,10 @@ body:not(.icons-only) :is(.link-row-actions,.step-row-actions)>.task-action:last
 .days-steps-open{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .days-steps-open .who-note{white-space:nowrap}
 .days-steps-list{padding-left:32px}
+/* S316: a task's own steps on Today, rows like the task's (box, name, minutes in the same column). */
+.days-step.step-row{gap:10px;padding:0}
+.days-step.done .days-task-name{text-decoration:line-through;color:#9aa3a0}
+.step-count{color:var(--text-secondary);font-size:calc(13px * var(--text-factor,1));white-space:nowrap}
 .days-steps-list .task-note{padding-left:0}
 .days-steps-list>.step-note{padding-left:32px}
 /* S187: the Steps box, same look; a tap anywhere on a row ticks it, done rows look like Today's. */
@@ -1274,12 +1277,7 @@ body:not(.icons-only) :is(.link-row-actions,.step-row-actions)>.task-action:last
 .step-row-actions.task-actions{margin:0;padding:0 0 6px 23px}   /* under the name, as S293 */
 :is(.step-row-actions,.link-row-actions) .task-action{gap:6px}
 .steps-box .step-head .note-mark{margin:-2px 0 -12px}
-.step-min{position:relative;padding:0;border:0;background:none;color:inherit;font:inherit}
-.step-min::after{content:"";position:absolute;inset:-6px -8px -8px}
-.step-min:disabled{color:inherit}
-.step-row .step-note{display:block;margin-top:2px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line}
 .whole-note{white-space:pre-line}
-label.step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}
 div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check instead of a box, as a done task there (S302) */
 .step-row .plan-task-check svg{display:inline-block;margin:0 5px 0 0;vertical-align:-3px}
 

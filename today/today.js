@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v229';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v230';   // keep equal to SHELL_VERSION in today/service-worker.js
 const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
 
 // From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
@@ -23,12 +23,12 @@ function mealCard(today) {
 }
 
 // Today's to-dos: the same groups and order as the list under Today in Task Planner (js/week.js renderToday),
-// with no chevrons and nothing to open.
+// with a chevron only on a task with a note or steps of its own, to read or tick them (S317).
 function todoCard(today) {
   if (needsWelcome() || !appData.week) return '<section class="days-card today-todos"><div class="days-group"><span class="days-none">Nothing planned</span></div></section>';
   const todayIdx = todayIndex(today);
-  const everyDay = everyDayItems(today).map(x => ({ ...x, actions: false }));
-  const planned = plannedItems(todayIdx).map(x => ({ ...x, actions: false }));
+  const everyDay = everyDayItems(today);
+  const planned = plannedItems(todayIdx);
   const calendar = calendarItems(today, today);
   return `<section class="days-card today-todos">${dayList(todayIdx, everyDay.filter(x => !x.mealPrep), planned, [...everyDay.filter(x => x.mealPrep), ...mealItems(today)], calendar, restockAskHtml(today))}</section>`;
 }
@@ -78,6 +78,9 @@ function renderView() {
 function reload() { undoStack = []; redoStack = []; loadData(); renderView(); refreshWeather(); }
 
 document.getElementById('view').addEventListener('change', event => {
+  // One step of an opened task (S317), if it is still there.
+  const step = event.target.closest('[data-step-tick]');
+  if (step) { const id = step.closest('[data-steps-task]').dataset.stepsTask, part = step.dataset.stepTick, on = step.checked; loadData(); if (findTask(id)?.parts.some(p => p.id === part)) tickStep(id, part, on); else renderView(); return; }
   const box = event.target.closest('[data-check]'); if (!box) return;
   const key = box.dataset.check;
   loadData();
@@ -90,6 +93,7 @@ document.getElementById('view').addEventListener('change', event => {
 document.getElementById('view').addEventListener('click', event => {
   const button = event.target.closest('button[data-action]'); if (!button) return; event.preventDefault();
   if (button.dataset.action === 'toggle-steps') { toggleSteps(button.dataset.stepsFold); return; }   // a task's steps (S199)
+  if (button.dataset.action === 'toggle-line') { const line = button.closest('[data-line]').dataset.line; openEntry = openEntry === line ? null : line; redrawOpened('.days-task', r => r.dataset.line === line); return; }   // its note and steps (S317)
   if (button.dataset.action === 'warn-close') { loadData(); closeWarnCard(button.dataset.kind); return; }   // O25, js/weather.js
   // D11: 'running low?' is answered here too. Work from what is saved now, and only if the question still stands.
   if (!button.dataset.action.startsWith('restock-')) return;
