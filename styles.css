@@ -320,6 +320,10 @@ body:is([data-text-size=large],[data-text-size=extra]) .week-top{flex-wrap:wrap;
 .day-done-arrow{flex:0 0 44px;display:flex;align-items:center;justify-content:center}
 .day-done-arrow svg{width:25px;height:25px;stroke:#444;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .plan-task-toggle{flex:0 0 44px;width:44px;height:42px;color:#444}
+/* The arrow is level with the first line of the name, as on Smorgas Board's day cards (S419 there); a name with nothing under it keeps to the middle while it is one line. */
+.plan-task-line>.plan-task-toggle{align-self:flex-start;margin-top:calc(18px * var(--text-factor,1) * .65 - 16px)}
+.plan-task-line:not(:has(.plan-task-minutes))>.plan-task-toggle{margin-top:calc(18px * var(--text-factor,1) * .65 - 9px)}
+.plan-task-line:not(:has(.plan-task-minutes))>.plan-task-text{align-self:flex-start;padding:7px 0}
 .plan-task-actions{margin:0;padding:0 0 6px}
 /* Tick box, copied from Meal Rotation's input[type=checkbox] (2px #444 border, 5px corners, drawn check) */
 .done-check{-webkit-appearance:none;appearance:none;flex:0 0 22px;width:22px;height:22px;margin:0;box-sizing:border-box;border:2px solid #444;border-radius:5px;background:#fff no-repeat center/100% 100%;cursor:pointer}
@@ -1336,7 +1340,7 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .wx-tip .restock-ask-actions{gap:5px}
 .wx-tip .restock-ask-actions .week-nudge{padding:4px 5px;letter-spacing:-.01em;font-size:calc(14px * var(--text-factor,1))}
 [data-keep-off]:not([hidden])+[data-outdoor-row]{margin-top:-10px}
-.wx-credit{margin:2px 0 12px;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
+.wx-credit{margin:12px 60px 0 0;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
 .wx-credit a,#weatherSlot a{color:inherit}
 .wx-warn{position:relative;padding:11px 12px 12px;background:#fff9e3;border-color:#e6cf86}
 .wx-warn h3{display:flex;align-items:center;gap:7px;margin:0 34px 3px 0;font-size:calc(17px * var(--text-factor,1));font-weight:650;color:#242424}

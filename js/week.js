@@ -275,13 +275,13 @@ function renderWeek(main) {
   if (preview) {
     main.innerHTML = head + top(`Preview: ${lowerFirst(weekPlannedText({ ...appData, week: preview }))}`)
       + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so tasks can still change. A day you pick stays.</p>' + timeLeftTip(preview, today)
-      + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>${weekWeatherCredit()}` + dailyTasksCard(today);
+      + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>` + dailyTasksCard(today) + weekWeatherCredit();
     dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main);
     return;
   }
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + top(weekPlannedText(appData)) + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>${weekWeatherCredit()}` + dailyTasksCard(today);
+  main.innerHTML = head + top(weekPlannedText(appData)) + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today) + weekWeatherCredit();
   dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main); wireHoursNote(main);   // js/hours.js
 }
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
