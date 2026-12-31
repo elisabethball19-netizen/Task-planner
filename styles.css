@@ -253,7 +253,8 @@ body:is([data-text-size=large],[data-text-size=extra]) .week-top{flex-wrap:wrap;
 /* One of a few choices that stays picked (S186, her ask 2026-12-28): radio circles, like .choice-option's. A plain button (.week-nudge) is for something that happens on one tap. */
 .radio-picks{display:flex;flex-wrap:wrap;gap:0 18px}
 .radio-picks.two-up{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
-.radio-picks.link-kinds{grid-template-columns:repeat(2,minmax(max-content,1fr));gap:0 8px}.link-kinds .radio-pick{gap:7px}   /* one line each, also in larger text (S355) */
+.radio-picks.link-kinds{display:flex;gap:0 4px}.link-kinds .radio-pick{gap:6px;flex:1 0 auto}.link-kinds .radio-pick:nth-child(3){flex-basis:100%}
+[data-count-only]{display:grid;gap:14px}[data-count-only][hidden],[data-count-only] [hidden]{display:none}   /* one line each, also in larger text (S355) */
 .radio-picks.one-line{justify-content:space-between;gap:0 8px}
 .radio-picks.one-line .radio-pick{gap:6px;min-height:34px;padding:6px 0}   /* Add prep task still fits whole above the keyboard */
 .radio-picks.stacked{flex-direction:column;flex-wrap:nowrap}

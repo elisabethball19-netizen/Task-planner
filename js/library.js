@@ -302,7 +302,7 @@ function openGroupDialog(group = null, after = null, startOn = false) { // after
 
 // The Schedule choice: a drop-down that starts the sentence, 'About every 2 weeks' (S207, her pick 2026-12-28; three buttons
 // since D15), with a plain line below saying what will happen. Only what the picked one needs shows.
-const SCHEDULE_CHOICES = [['turn', 'About every'], ['interval', 'Exactly every'], ['days', 'On set days'], ['after', 'After another task']];   // after: S338, task.after
+const SCHEDULE_CHOICES = [['turn', 'About every'], ['interval', 'Exactly every'], ['days', 'On set days'], ['after', 'After another task']];   // after: S338, task.after; only offered to a task that has it, since it is set under Links (S357)
 const scheduleWord = mode => SCHEDULE_CHOICES.find(([k]) => k === mode)[1];
 // One setting on one line, its value on the right; a tap opens it (S207: nothing hidden, her S160 rule, but calmer).
 const settingLine = (label, button, attrs) => `<div class="field" data-weekly-only ${attrs}><div class="field-row setting-line"><span class="field-label">${label}</span>${button}</div></div>`;
@@ -444,7 +444,7 @@ function wireTaskTips(body) {
 function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) {
   const draft = clone(task || makeTask({ groupId, ...preset }));
   const linksWas = task ? linkRows(appData, draft) : [], follows = linksWas.filter(r => r.kind === 'lead');   // its links are changed on its card (js/links.js); here only a new schedule can take some off
-  const afterWas = afterOf(draft), afterMain = afterWas && findTask(afterWas.taskId), hadWas = afterWas && task ? afterCount(appData, draft) : 0;   // S338
+  const afterWas = afterOf(draft);   // S338: changed under Links (S357); here only another schedule takes it off
   let readForm = null;
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
@@ -460,11 +460,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             <span class="sched-often" data-often-field><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.kind === 'pinned' ? 1 : draft.every}">
             ${pickerButton('unit', draft.kind === 'pinned' ? 'week' : draft.unit, (draft.kind === 'pinned' ? 'week' : draft.unit) + 's', 'Days, weeks, months or years')}</span></div>
           <p class="sched-summary" data-sched-ask role="status" hidden></p>${['turn', 'interval', 'days', 'after'].map(k => `<p class="field-hint sched-summary" data-sched-note="${k}" role="status" hidden><span data-sched-summary></span><span data-sched-how></span></p>`).join('')}</div>
+        <p class="field-hint" data-after-lost role="status" hidden>${escapeHtml(afterWas ? `Saving takes off its link to ${findTask(afterWas.taskId)?.name || 'the other task'}.` : '')}</p>
         <p class="field-hint" data-links-lost role="status" hidden>${escapeHtml(follows.length ? `Saving takes off its link to ${orList(follows.map(r => linkRowName(appData, r))).replace(/ or ([^,]*)$/, ' and $1')}. Only “About every” tasks can follow another task.` : '')}</p>
-        <div class="field" data-weekly-only data-sched="after"><span class="field-label">Which task to count</span>${pickerButton('after-task', afterWas?.taskId || '', afterMain?.name || 'Pick a task', 'Which task to count')}</div>
-        ${settingLine('Times it’s done', `<input type="number" class="field-input field-number" data-field="after-times" inputmode="numeric" min="1" max="500" aria-label="Times it’s done" value="${afterWas?.times ?? 10}">`, 'data-sched="after"')}
-        ${settingLine('Done so far', `<input type="number" class="field-input field-number" data-field="after-had" inputmode="numeric" min="0" max="500" aria-label="Done so far" value="${hadWas}">`, 'data-sched="after"')}
-        <label class="switch-option" data-weekly-only data-sched="after" data-after-each><input type="checkbox" class="preference-switch" role="switch" data-field="after-each"${!afterWas || afterWas.each ? ' checked' : ''}><span>Count each step as one time</span></label>
         <div class="field" data-weekly-only data-sched="turn after"><span class="field-label">When <span class="field-note" data-turn-note></span></span>
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
         ${settingLine('In a full week', pickerButton('full-week', fullWeek(draft), FULL_WEEK.find(x => x[0] === fullWeek(draft))[1], 'In a full week'), 'data-sched="turn after"')}
@@ -483,7 +480,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // 2026-12-27; the company one on Every day tasks too since S176, where Keep doing in the Company list shows it as well). The trip one
       // follows the schedule's default, on for Roughly without Must get done, until she sets it by hand.
       let tripsByHand = draft.noTrips !== undefined;
-      let fullByHand = !!afterWas || !!fullWeek(draft);
       const fullPick = () => body.querySelector('[data-field=full-week]').dataset.value;
       const flexible = () => ['turn', 'after'].includes(mode()), tripsStart = () => flexible() && fullPick() !== 'must';
       body.addEventListener('change', event => { if (event.target.matches('[data-field=noTrips]')) tripsByHand = event.target.checked !== tripsStart(); });
@@ -510,19 +506,17 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           return `${often}${['month', 'year'].includes(unit) ? ' ' + monthDayText(start, unit, monthWeeks) : ''}, starting ${friendlyDate(firstTurn({ unit, startDate: start, monthWeeks }))}`;
         }
         const d = circles('turn-day'); if (!d.length) return 'Pick at least one day.';
-        if (mode() === 'after') { const main = findTask(afterNow().taskId), n = afterNow().times; return !main ? 'Pick the task to count.' : `After ${main.name} is done ${n} ${n === 1 ? 'time' : 'times'}, ${d.length === 7 ? 'any day' : 'on ' + list(d)}`; }
+        if (mode() === 'after') { return `${afterText({ ...draft, kind: 'turn', repeats: true, after: afterWas })}, ${d.length === 7 ? 'any day' : 'on ' + list(d)}`; }
         return `About ${every === 1 ? `once a ${unit}` : often.replace(/^E/, 'e')}, ${d.length === 7 ? 'any day' : 'on ' + list(d)}`;
       };
       // S272 (her wording 2026-12-30 3:09 PM for About every): how the app plans each kind; every kind's note closes on its own.
       const howPlanned = () => {
-        if (mode() === 'after') return 'The app then puts it on your week. Checking it off starts the count over.';
+        if (mode() === 'after') return 'The app then puts it on your week. Checking it off starts the count over. To change the number, tap its link under Links.';
         if (mode() === 'turn') return 'The app plans flexible tasks like this from their last done date. The most overdue ones are scheduled first.';
         const late = 'If you miss it, it stays on your list until it’s done.', n = circles('set-day').length;
         if (mode() === 'interval') return `It always goes on that date, even in a full week. ${late}`;
         return n >= 6 ? 'It shows with your daily tasks. If you miss a day, it isn’t carried over.' : `It always goes on ${n === 1 ? 'that day' : 'those days'}, even in a full week. ${late}`;
       };
-      // What is picked for After another task (S338).
-      const afterNow = () => ({ taskId: body.querySelector('[data-field=after-task]').dataset.value, times: Number(body.querySelector('[data-field=after-times]').value), had: Number(body.querySelector('[data-field=after-had]').value), each: body.querySelector('[data-field=after-each]').checked });
       const showSummary = () => {
         const text = summary(), ask = text.startsWith('Pick '), line = body.querySelector('[data-sched-ask]'); line.hidden = !ask; line.textContent = ask ? text : '';   // still asked with the note closed
         body.querySelectorAll('[data-sched-note]').forEach(el => {
@@ -542,6 +536,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         // A one-time task (Repeats off) has no rhythm, day or months.
         const weekly = body.querySelector('[data-field=repeat]').checked;
         body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
+        body.querySelector('[data-after-lost]').hidden = !afterWas || !task || (weekly && mode() === 'after');
         body.querySelector('[data-links-lost]').hidden = !follows.length || (weekly && flexible());
         // A one-time task has a date instead, or none, like Quick add's When.
         body.querySelector('[data-once-only]').hidden = weekly;
@@ -554,7 +549,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (weekly) {
           body.querySelectorAll('[data-sched]').forEach(el => { el.hidden = !el.dataset.sched.split(' ').includes(mode()); });
           body.querySelector('[data-often-field]').hidden = ['days', 'after'].includes(mode());
-          body.querySelector('[data-after-each]').hidden = mode() !== 'after' || !findTask(afterNow().taskId)?.parts.length;
           showMonthDays();
           showSummary();
         }
@@ -567,7 +561,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
-        sched: { title: 'Schedule', choices: () => SCHEDULE_CHOICES.map(([value, label]) => ({ value, label })) },
+        sched: { title: 'Schedule', choices: () => SCHEDULE_CHOICES.filter(([k]) => k !== 'after' || afterWas).map(([value, label]) => ({ value, label })) },
         'full-week': { title: 'In a full week', choices: () => FULL_WEEK.map(([value, label, means]) => ({ value, label, html: `<span>${label}<small>${value === 'wait' ? mayWait(Number(body.querySelector('[data-field=every]').value) || 1, body.querySelector('[data-field=unit]').dataset.value) : means}</small></span>` })) },
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
@@ -592,15 +586,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (event.target.closest('[data-due-clear]')) { dueBox.dataset.value = ''; refresh(); return; }
         if (event.target.closest('[data-field=due]')) { openDatePicker(isDateString(dueBox.dataset.value) && dueBox.dataset.value >= todayString() ? dueBox.dataset.value : todayString(), picked => { dueBox.dataset.value = picked; refresh(); }, todayString(), '', true); return; }
         const picker = event.target.closest('.field-picker');
-        if (picker?.dataset.field === 'after-task') {
-          const tasks = appData.tasks.filter(t => t.id !== draft.id && isRepeating(t) && (!t.paused || t.id === picker.dataset.value) && !afterLeadsTo(appData, t, draft.id)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-          if (!tasks.length) { dialog.showError('Add the task to count first.'); return; }
-          openChoiceDialog({ title: 'Which task to count', choices: tasks.map(t => ({ value: t.id, label: t.name })), value: picker.dataset.value, search: true, onPick: id => {
-            if (id !== picker.dataset.value) body.querySelector('[data-field=after-had]').value = id === afterWas?.taskId ? hadWas : 0;   // another task: a new count
-            setPicker('after-task', id, findTask(id).name, 'Which task to count'); dialog.showError(''); refresh();
-          } });
-          return;
-        }
         if (picker?.dataset.field === 'month-day') {
           const every = body.querySelector('[data-field=every]'), unit = body.querySelector('[data-field=unit]').dataset.value;
           openMonthDayDialog({ unit, every: Number(every.value) || 1, start, monthWeeks: unit === 'week' ? null : monthWeeks }, (to, weeks) => {
@@ -617,16 +602,13 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             const text = spec.text ? spec.text(value) : choices.find(c => c.value === value).label;
             picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text;
             picker.setAttribute('aria-label', `${spec.title}: ${text}`);
-            // One that counts another task starts as Must do: it goes on her week as soon as the count is up. Hers once she picks.
-            if (picker.dataset.field === 'full-week') fullByHand = true;
-            if (picker.dataset.field === 'sched' && !fullByHand) { const f = value === 'after' ? 'must' : fullWeek(draft); setPicker('full-week', f, FULL_WEEK.find(x => x[0] === f)[1], 'In a full week'); }
             refresh();
           } });
           return;
         }
       });
       body.addEventListener('change', refresh);
-      body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes],[data-field=after-times]')) refresh(); });
+      body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes]')) refresh(); });
       refresh();
       wireTaskTips(body);
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
@@ -653,15 +635,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           delete draft.days; delete draft.startDate; delete draft.until; delete draft.evenAway; delete draft.monthWeeks; draft.pinnedDay = null;
           if (flexible()) {
             const w = circles('turn-day'); if (!w.length) throw Error('Pick at least one day.');
-            if (m0 === 'after') {
-              const { taskId, times, had, each } = afterNow(), main = findTask(taskId); if (!main) throw Error('Pick the task to count.');
-              if (!(Number.isInteger(times) && times >= 1 && times <= 500)) throw Error('Times go from 1 to 500.');
-              if (!(Number.isInteger(had) && had >= 0 && had <= 500)) throw Error('Done so far goes from 0 to 500.');
-              // The same count goes on; another task, or a number she typed, starts from there.
-              const same = task && afterWas && taskId === afterWas.taskId && each === !!afterWas.each && had === hadWas;
-              draft.after = { taskId, times, each, had: same ? afterWas.had : had, since: same ? afterWas.since : Date.now() };
-              Object.assign(draft, afterRhythm(main, times, each));
-            }
+            if (m0 === 'after') draft.after = afterWas;
             draft.kind = 'turn'; if (w.length < 7) draft.days = w;
           } else if (m0 === 'days') {
             // 6 or 7 days make a daily task (her answer 2026-12-19); fewer, a task on each of those days every week.
