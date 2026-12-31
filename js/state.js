@@ -10,7 +10,7 @@ const UNDO_LIMIT = 50;
 function emptyData() {
   // week: this week's plan (js/plan.js); doneLog: every finished task or step, for learning her time;
   // weekHistory: one line per finished week ({ weekStart, budget, allDone }).
-  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], events: [], prepLists: [], todoLists: [], packSections: [], packItems: [], tripTypes: [], people: [], settings: { afterJobs: true }, week: null, doneLog: [], weekHistory: [], timer: null, changedAt: 0 };   // oldReminders (only when there were any): js/plan.js remindersToTasks
+  return { version: DATA_VERSION, groups: [], tasks: [], supplies: [], events: [], prepLists: [], todoLists: [], notes: [], packSections: [], packItems: [], tripTypes: [], people: [], settings: { afterJobs: true }, week: null, doneLog: [], weekHistory: [], timer: null, changedAt: 0 };   // oldReminders (only when there were any): js/plan.js remindersToTasks
 }
 
 function newId() {
@@ -18,7 +18,7 @@ function newId() {
   return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 }
 
-const RECORD_LISTS = ['groups', 'tasks', 'supplies', 'events', 'prepLists', 'todoLists', 'packSections', 'packItems', 'tripTypes', 'people'];   // packing lists: js/packing.js; people: js/people.js   // todoLists: js/tasklist.js   // events, prepLists: Plan ahead (js/calendar.js)
+const RECORD_LISTS = ['groups', 'tasks', 'supplies', 'events', 'prepLists', 'todoLists', 'notes', 'packSections', 'packItems', 'tripTypes', 'people'];   // packing lists: js/packing.js; people: js/people.js   // todoLists: js/tasklist.js; notes: js/notes.js   // events, prepLists: Plan ahead (js/calendar.js)
 
 // Throws an Error with a plain-language message when the document is not usable.
 function validateData(data) {

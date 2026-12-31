@@ -442,7 +442,7 @@ function openOnWeek(key, day) {
 }
 // S284: the task she was just taken to gets a shadow that fades, like a meal a to-do leads to in Meal Rotation (S289; first it was a soft blue).
 function flashRow(row) {
-  if (!row?.matches('.plan-task,.task-row,.tl-row')) return;
+  if (!row?.matches('.plan-task,.task-row,.tl-row,.tdl-item,.note-row')) return;
   // What is behind the row, a see-through box over its card too.
   const layers = []; for (let el = row.parentElement; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor, clear = c.match(/^rgba\(.*, ([\d.]+)\)$/); if (clear?.[1] === '0') continue; layers.push(`linear-gradient(${c},${c})`); if (!clear) break; }
   row.style.setProperty('--flash-surface', layers.join()); row.classList.add('locate-flash');

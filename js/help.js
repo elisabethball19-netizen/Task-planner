@@ -39,6 +39,7 @@ const HELP_PAGES = [
       ['redo', 'Redo', 'Put back what you undid.'],
       ['suitcase', 'Show the Pack tab', 'Open your packing list and keep Pack in the bottom bar. With no trip planned, you can add one here.'],
       ['suitcaseOff', 'Hide the Pack tab', 'Take Pack out of the bottom bar. Your list stays as it is.'],
+      ['notes', 'Notes', 'Open your notes: things to look up later, like paint colors or what guests can’t eat. Tap it again to go back.'],
       ['settings', 'Settings and backups', 'Change how the app looks and works, and save or restore a backup.']]],
     ['The bottom bar', '', [
       ['today', 'Today', 'What to do today, and the next six days.'],
@@ -98,7 +99,7 @@ const HELP_PAGES = [
       ['tag', 'Tags', 'Add a tag to all of them, or take one off.'],
       ['pause', 'Pause', 'Keep them, but stop planning them.'],
       ['trash', 'Delete', 'Delete them all.']]],
-    ['To-do lists', 'Lists you can use again and again, like one for errands and one for a helper. Tap New list to make one. Tap a list’s pencil to rename it, type new tasks or turn on ones you have. Turn one off to take it off the list. Tap a box to check off a task. Tap a task’s name to open it on How often; Back brings you here again. Hold a task and drag it to change the order.'],
+    ['To-do lists', 'Lists you can use again and again, like one for errands and one for a helper. Tap New list to make one. Tap a list’s pencil to rename it or turn on tasks you have. To make a new task, type its name there and tap Add; once you save it, it is on the list. Turn one off to take it off the list. Tap a box to check off a task. Tap a task’s name to open it on How often; Back brings you here again. Hold a task and drag it to change the order.'],
     ['When a task gets planned', 'When you edit a repeating task, pick one under Schedule. About every: the app picks a good day, never before its time is up. If you move one, the next ones move too. If it doesn’t fit this week, it’s scheduled next week. Tap In a full week to change that: Must do if it can’t wait at all, or Can wait if you don’t mind putting it off. Exactly every: it starts on a date you pick and repeats from there. Tap On for a day of the month: the same date, like the 1st, or one or more weekdays in the weeks you pick, like the first Friday or the last Monday and Wednesday. On set days: the same weekdays every week. After another task: it comes up once a task you pick was done as many times as you say, like making more bathroom cleaner after 10 cleanings. Done so far is for when you’re partway already.'],
     ['Add a whole list', 'Tap the +, scroll down and tap Add several tasks at once. Type or paste one task per line. Put its time after a comma, like Fix the gate, 90 min. They are added as one-time tasks with no date.'],
     ['Notes, steps and more', 'Notes, tags, steps and links are on the task’s card. Save a new task first, then tap it to open it. In Quick add or Edit task, scroll down to choose who does it. For a repeating task you can also pick the months you need it, or keep it off your trips, off days with company, or off holidays. A link makes two tasks go together or never share a day. You can link to a task you have or type a new one. “About every” tasks start with Don’t schedule during trips on, unless they’re a Must do.']
@@ -127,6 +128,15 @@ const HELP_PAGES = [
     ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you add items to a trip, a bar offers to add them to its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. Taking an item off a trip never changes the type. To do that, use the links at the bottom of Master list.'],
     ['On Trip prep', 'Check off a job any time, even weeks early. Until you do, it shows on Today when it’s time. Jobs under After returning, like Unpack, show from the day you’re back. Tap Master list there to choose which jobs this trip needs.'],
     ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. Below that are the trip types, who it’s for, how many, and the weather or months to take it. On Trip prep, the + adds a job.', null, 'plus']
+  ] },
+  { id: 'notes', label: 'Notes', intro: 'This page keeps things you want to look up later.', items: [
+    ['Add a note', 'Tap the + in the bottom corner. The title is optional.', null, 'plus'],
+    ['Find a note', 'Type a word at the top. Search looks at the titles and inside the notes, and shows the line that matches.'],
+    ['Tap a note', 'Tap a note to read it. To add to it, type under it in Add a line and tap the check mark {check}. At the top are:', [
+      ['pin', 'Pin note', 'Keep it at the top of the page. Tap it again to unpin it. The other notes are in order, with the ones you changed last first.'],
+      ['edit', 'Edit note', 'Change what it says, or delete it with the trash can there.']]],
+    ['Hold to edit', 'Hold a note, then let go, to edit it.'],
+    ['Other notes', 'A note about one task belongs on that task: tap the task, then Notes {note}. For things to check off, make a to-do list on Tasks.']
   ] },
   { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [
     ['At the bottom', '', [
