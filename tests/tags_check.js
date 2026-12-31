@@ -73,7 +73,7 @@ function oldData() {
     await p.click('.search-clear'); await p.waitForTimeout(80);
     // Edit task: Repeats switch both ways
     await p.click('.task-row[data-task-id=t1] [data-action=edit-task]'); await p.waitForTimeout(100);
-    ok(await p.isChecked('.form-dialog [data-field=repeat]') && await p.locator('.form-dialog [data-field=group]').count() === 0 && (await p.locator('.form-dialog [data-tags] .recipe-tag-chip').allTextContents()).join() === 'Kitchen×', `${T}: Edit task: Repeats on, no Group field, Kitchen as a tag chip`);
+    ok(await p.isChecked('.form-dialog [data-field=repeat]') && await p.locator('.form-dialog [data-field=group]').count() === 0 && await p.locator('.form-dialog [data-tags]').count() === 0, `${T}: Edit task: Repeats on, no Group field and no tags (S287)`);
     await p.click('.form-dialog [data-field=repeat]');
     ok(!(await p.isVisible('.form-dialog [data-field=sched]')) && !(await p.isVisible('.form-dialog [data-field=months]')), `${T}: Repeats off hides the schedule and months`);
     await p.screenshot({ path: `${shots}/${T}-tags-edit-onetime-360.png` });
@@ -91,13 +91,11 @@ function oldData() {
     // Many tags, long names, wrap in the editor
     await p.evaluate(l => commitChange('t', d => { d.tasks.find(t => t.id === 't2').tags.push(...tagIdsFor(d, [l, 'Weekend', 'Kids can help'])); }), LONG);
     await p.click('[data-bucket=fewweeks] [data-action=toggle-group], [data-bucket=weekly] [data-action=toggle-group]');
-    await p.evaluate(() => { openTaskDialog(appData.tasks.find(t => t.id === 't2')); }); await p.waitForTimeout(150);
-    await p.evaluate(() => document.querySelector('.form-dialog [data-tags-field]').scrollIntoView());
+    await p.evaluate(() => { openTagsDialog(appData.tasks.find(t => t.id === 't2')); }); await p.waitForTimeout(150);
     await p.screenshot({ path: `${shots}/${T}-tags-edit-chips-360.png` });
     ok(await p.evaluate(() => { const b = document.querySelector('.form-dialog-body'); return b.scrollWidth <= b.clientWidth + 1; }), `${T}: long tags wrap inside the window`);
-    await p.click('.form-dialog [data-action=add-tag]'); await p.waitForTimeout(120);
     await p.screenshot({ path: `${shots}/${T}-tags-add-360.png` });
-    await top().locator('[aria-label=Cancel]').click(); await p.click('.form-dialog [aria-label=Cancel]'); await p.waitForTimeout(80);
+    await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80);
     await p.click('#undo');
     // Quick add: no Group field; makes a one-time task with no tags
     await p.click('#quickAdd'); await p.waitForTimeout(100);

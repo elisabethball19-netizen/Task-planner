@@ -1125,6 +1125,12 @@ function followTaskEdit(data, old, task) {
   }
 }
 
+// The task's minutes after its steps changed: their total when each has its own, else at least enough for them.
+function fitStepMinutes(task) {
+  const timed = task.parts.filter(p => p.minutes !== null), sum = timed.reduce((n, p) => n + p.minutes, 0), untimed = task.parts.length - timed.length;
+  if (!task.parts.length) return;
+  if (!untimed) task.minutes = sum; else if (sum || task.minutes) task.minutes = Math.max(task.minutes, sum ? sum + 5 * untimed : untimed);
+}
 /* S262: more steps from the + on an opened card. rows: [{ name, minutes (null = none) }]; nearDay: the day of the card on This Week.
    The first ones share out the task's lines (followTaskEdit); later ones go beside the steps still open that day, or on every day still
    open for a task that comes several times a week. A repeating task's new step takes the task's last done date, so it comes with the rest. */
@@ -1132,8 +1138,7 @@ function addSteps(data, taskId, rows, nearDay = null) {
   const task = data.tasks.find(t => t.id === taskId), old = structuredClone(task), last = isRepeating(task) && old.parts.length ? taskLastDone(old) : null;
   const parts = rows.map(r => touch({ id: newId(), name: r.name, minutes: r.minutes, lastDone: last }));
   task.parts.push(...parts); touch(task);
-  const timed = task.parts.filter(p => p.minutes !== null), sum = timed.reduce((n, p) => n + p.minutes, 0), untimed = task.parts.length - timed.length;
-  if (!untimed) task.minutes = sum; else if (sum || task.minutes) task.minutes = Math.max(task.minutes, sum ? sum + 5 * untimed : untimed);
+  fitStepMinutes(task);
   followTaskEdit(data, old, task);
   if (!old.parts.length || !data.week) return;
   const open = data.week.entries.filter(e => e.taskId === taskId && e.partId && e.day >= 0 && !e.done && !e.skipped && !e.moveTo).sort((a, b) => a.day - b.day), byDay = new Map(open.map(e => [e.day, e]));

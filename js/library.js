@@ -190,7 +190,7 @@ function taskRow(task, showGroup = false) {
     ? 'In progress' : friendlyDate(taskLastDone(task));
   // A closed row is just its name, like Meal Groups, plus 'Last done: … · N min' when Show last done dates is on (her asks 2026-12-22).
   let html = `<div class="task-row${isOpen ? ' open' : ''}" data-task-id="${task.id}">
-    <div class="task-name-line"><button type="button" class="task-name" data-action="toggle-task">${name}</button>${task.paused ? '' : dayPills(task)}${task.pinTop && !isOpen && canPin(appData, task) ? `<button type="button" class="iconbtn task-pin-mark" data-action="pin-task" title="Unpin" aria-label="Unpin ${name}">${icon('pinOn')}</button>` : ''}
+    <div class="task-name-line">${withNoteMark(`<button type="button" class="task-name" data-action="toggle-task">${name}</button>`, task)}${task.paused ? '' : dayPills(task)}${task.pinTop && !isOpen && canPin(appData, task) ? `<button type="button" class="iconbtn task-pin-mark" data-action="pin-task" title="Unpin" aria-label="Unpin ${name}">${icon('pinOn')}</button>` : ''}
       <button type="button" class="iconbtn task-toggle" data-action="toggle-task" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${name}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `<div class="task-summary">${[taskSummary(task, isRepeating(task)), long].filter(Boolean).join(' · ').split(' · ').map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</div>
     <button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>`
@@ -198,14 +198,14 @@ function taskRow(task, showGroup = false) {
       : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') && taskMinutes(task) ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}${long ? `<span class="task-closed-min"> · ${long}</span>` : ''}</div>` : long ? `<div class="task-closed-line">${[displaySetting('showMinutes') ? minutesText(taskMinutes(task)) : '', long].filter(Boolean).join(' · ')}</div>` : ''}`;
   if (isOpen) {
     const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
-    html += taskNoteHtml(task);
     const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = linksBox(task, null, null, `t:${task.id}|links`) + stepsBox(task, `t:${task.id}|steps`, !finished), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
       ${!task.paused || finished ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
       <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button>
-      ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}</div>${boxes}`;
+      ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}
+      <button type="button" class="task-action" data-action="notes">${icon('note')}<span>Notes</span></button><button type="button" class="task-action" data-action="tags">${icon('tag')}<span>Tags</span></button>${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}</div>${boxes}`;
   }
   return html + '</div>';
 }
@@ -375,40 +375,34 @@ function pickDoer(picker, after) {
   } });
 }
 // Notes and Who does it, in every task window. Every field shows: no More options fold (S155, S160, her asks 2026-12-27).
-function moreNotesWho(draft) {
-  return `<label class="field"><span class="field-label">Notes</span><textarea class="field-input field-notes" data-field="notes" rows="2" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(draft.notes || '')}</textarea></label>
-        ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', doerValue(draft.who), doerText(draft.who), 'Who does it?')}<p class="field-hint" data-who-hint>Someone else’s tasks don’t use up your weekly time.</p></div>` : ''}`;
+function whoField(draft) {
+  return showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', doerValue(draft.who), doerText(draft.who), 'Who does it?')}<p class="field-hint" data-who-hint>Someone else’s tasks don’t use up your weekly time.</p></div>` : '';
 }
 // Who is picked in the window; with the field turned off (S127) the task keeps who it had.
 function pickedWho(body, draft) { const f = body.querySelector('[data-field=who]'); return f ? f.dataset.value : draft.who || ''; }
-// Steps and Tags, the same in both windows (Quick add since 2026-12-27, S126).
-const MORE_STEPS_TAGS = () => `<div class="field">${editorHead('Steps', 'add-part', 'Add step')}<p class="field-hint" data-steps-hint>Split a big task into steps. Each step can be done on its own when you have a few minutes.</p><div class="prep-lines" data-parts></div></div>
-        <div class="field" data-tags-field>${editorHead('Tags', 'add-tag', 'Add tags')}<p class="field-hint" data-tags-hint>Tags help you find, filter, and combine tasks.</p><div class="recipe-tag-chips" data-tags></div></div>`;
-/* Their lists and taps. draft.parts and tagNames (an array changed in place) hold what's picked; after() runs on every change.
-   The taps are wired once; render() fills the lists, again after a redraw. */
-function wireStepsTags(body, draft, tagNames, after) {
-  const render = () => {
-    body.querySelector('[data-parts]').innerHTML = draft.parts.map((p, i) =>
-      `<button type="button" class="prep-line" data-action="edit-part" data-index="${i}">${escapeHtml(p.name + (p.minutes !== null ? ` · ${p.minutes} min` : ''))}</button>`).join('');
-    body.querySelector('[data-steps-hint]').hidden = draft.parts.length > 0;
-    // Chips with an x, like Meal Rotation's recipe tags; the + on the heading opens Add tags.
-    body.querySelector('[data-tags]').innerHTML = tagNames.map((n, i) => `<span class="recipe-tag-chip">${escapeHtml(n)}<button type="button" class="recipe-tag-remove" data-action="remove-tag" data-index="${i}" aria-label="Remove tag ${escapeHtml(n)}">×</button></span>`).join('');
-    body.querySelector('[data-tags]').hidden = !tagNames.length;
-    body.querySelector('[data-tags-hint]').hidden = tagNames.length > 0;
-    after();
-  };
-  body.addEventListener('click', event => {
-    const button = event.target.closest('[data-action]'); if (!button) return;
-    const act = button.dataset.action, i = Number(button.dataset.index);
-    if (act === 'add-tag') openTagPicker(tagNames, names => { tagNames.splice(0, tagNames.length, ...names); render(); });
-    else if (act === 'remove-tag') { tagNames.splice(i, 1); render(); }
-    else if (act === 'add-part') openStepDialog(null, step => { draft.parts.push({ id: newId(), ...step, lastDone: null, changedAt: Date.now() }); render(); });
-    else if (act === 'edit-part') {
-      const part = draft.parts[i];
-      openStepDialog(part, step => { Object.assign(part, step, { changedAt: Date.now() }); render(); }, () => { draft.parts.splice(i, 1); render(); });
-    }
+/* S287 (her ask 2026-12-30): the windows that add or edit a task have its name and schedule only. Steps, links, notes and tags are on its
+   card: two bars and two icons. */
+function openNotesDialog(task) {
+  const save = text => commitChange(text ? 'Edit notes' : 'Delete notes', d => { const t = d.tasks.find(x => x.id === task.id); if (text) t.notes = text; else delete t.notes; validateTask(touch(t), d.groups); });
+  const dialog = openFormDialog({
+    title: 'Notes', saveLabel: 'Save notes', deleteLabel: 'Delete notes',
+    build: body => {
+      body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
+      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(task.name)}</p><textarea class="field-input field-notes" data-field="notes" rows="4" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(task.notes || '')}</textarea>`;
+    },
+    onSave: () => { const text = dialog.panel.querySelector('[data-field=notes]').value.trim(); return text === (task.notes || '') ? true : save(text); },
+    onDelete: task.notes ? () => save('') : null
   });
-  return render;
+  return dialog;
+}
+function openTagsDialog(task) {
+  const was = taskTags(appData, task).map(g => g.name);
+  return openTagPicker(task.name, was, names => names.length === was.length && names.every((n, i) => n === was[i]) ? true
+    : commitChange('Edit tags', d => { const t = touch(d.tasks.find(x => x.id === task.id)); t.tags = tagIdsFor(d, names); }));
+}
+// A task's row on This Week and How often: a small note icon right after its name when it has a note, like Needs Adjusting in Smorgas Board. A tap opens the note.
+function withNoteMark(nameHtml, task) {
+  return !task?.notes ? nameHtml : `<div class="name-with-note">${nameHtml}<button type="button" class="iconbtn note-mark" data-action="notes" title="Notes" aria-label="Notes for ${escapeHtml(task.name)}">${icon('note')}</button></div>`;
 }
 // With steps, the minutes box is the whole task; when every step has minutes it shows their total and can't be typed in.
 function showStepMinutes(body, parts, note = '') {
@@ -428,17 +422,13 @@ function wireTaskTips(body) {
   const panelEl = body.closest('.form-dialog-panel');
   body.querySelectorAll('[data-sched-note]').forEach(el => dismissibleTip(panelEl, el, `task-sched-${el.dataset.schedNote}`));
   dismissibleTip(panelEl, body.querySelector('[data-who-hint]'), 'task-who');
-  dismissibleTip(panelEl, body.querySelector('[data-tags-hint]'), 'task-tags');
-  dismissibleTip(panelEl, body.querySelector('[data-steps-hint]'), 'task-steps');
 }
 // quick: opened from Quick add's Repeats switch (her notes 2026-12-20): same title, tabs and switch on top, so it feels like one
 // window; the switch back off, or the Packing list tab, returns to Quick add with the name and minutes carried over.
 function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) {
   const draft = clone(task || makeTask({ groupId, ...preset }));
-  const linksWas = linkRows(appData, draft); let linkDraft = linksWas;   // its links, also the ones kept on the other task (js/links.js)
+  const linksWas = task ? linkRows(appData, draft) : [], follows = linksWas.filter(r => r.kind === 'lead');   // its links are changed on its card (js/links.js); here only a new schedule can take some off
   let readForm = null;
-  // Tags by name while the window is open (her ask 2026-12-22, like Meal Rotation's recipe Tags); new names become tags on save.
-  const tagNames = quick?.tagNames ? [...quick.tagNames] : taskTags(appData, draft).map(g => g.name);
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
@@ -453,6 +443,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             <span class="sched-often" data-often-field><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.kind === 'pinned' ? 1 : draft.every}">
             ${pickerButton('unit', draft.kind === 'pinned' ? 'week' : draft.unit, (draft.kind === 'pinned' ? 'week' : draft.unit) + 's', 'Days, weeks, months or years')}</span></div>
           <p class="sched-summary" data-sched-ask role="status" hidden></p>${['turn', 'interval', 'days'].map(k => `<p class="field-hint sched-summary" data-sched-note="${k}" role="status" hidden><span data-sched-summary></span><span data-sched-how></span></p>`).join('')}</div>
+        <p class="field-hint" data-links-lost role="status" hidden>${escapeHtml(follows.length ? `Saving takes off its link to ${orList(follows.map(r => linkRowName(appData, r))).replace(/ or ([^,]*)$/, ' and $1')}. Only “About every” tasks can follow another task.` : '')}</p>
         <div class="field" data-weekly-only data-sched="turn"><span class="field-label">When <span class="field-note" data-turn-note></span></span>
           <p class="field-hint" data-turn-hint>Select which days the app can schedule this task on.</p>${dayCircles('turn-day', draft.kind === 'turn' ? taskDays(draft) : [0, 1, 2, 3, 4, 5, 6])}</div>
         ${settingLine('In a full week', pickerButton('full-week', fullWeek(draft), FULL_WEEK.find(x => x[0] === fullWeek(draft))[1], 'In a full week'), 'data-sched="turn"')}
@@ -464,9 +455,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         <div class="field" data-once-only><span class="field-label">When</span><div class="field-row">
           <button type="button" class="field-input field-picker" data-field="due" data-value="${oneTimeDate(appData, draft) || ''}"><span class="field-picker-text"></span>${icon('week')}</button>
           <button type="button" class="iconbtn when-clear" data-due-clear title="No date" aria-label="No date">${icon('close')}</button></div></div>
-        ${moreNotesWho(draft)}
-        <div class="field" data-weekly-only data-link-field>${editorHead('Linked tasks', 'add-link', 'Link task')}<div class="prep-lines" data-links></div></div>
-        ${MORE_STEPS_TAGS()}
+        ${whoField(draft)}
         <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>`;
       // Which of the two switches the picked schedule has (S137): both are on every repeating task (S146, her ask
       // 2026-12-27; the company one on Every day tasks too since S176, where Keep doing in the Company list shows it as well). The trip one
@@ -526,6 +515,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         // A one-time task (Repeats off) has no rhythm, day or months.
         const weekly = body.querySelector('[data-field=repeat]').checked;
         body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
+        body.querySelector('[data-links-lost]').hidden = !follows.length || (weekly && mode() === 'turn');
         // A one-time task has a date instead, or none, like Quick add's When.
         body.querySelector('[data-once-only]').hidden = weekly;
         const due = body.querySelector('[data-field=due]'), dueText = !due.dataset.value ? 'No date' : due.dataset.value === todayString() ? 'Today' : due.dataset.value === addDays(todayString(), 1) ? 'Tomorrow' : eventDateText(due.dataset.value);
@@ -539,10 +529,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           body.querySelector('[data-often-field]').hidden = mode() === 'days';
           showMonthDays();
           showSummary();
-          // O9: Goes with is for Roughly tasks, Keep apart (S165) for any that isn't daily. Shown like Meal Rotation's To-dos (her ask 2026-12-19): a + by the heading,
-          // one line per link in the sentence's words ('A few days after Clean the microwave', her note 2026-12-19); a tap opens it in its own small window.
-          body.querySelector('[data-link-field]').hidden = mode() === 'days' && circles('set-day').length >= 6;
-          body.querySelector('[data-links]').innerHTML = linkDraft.map((r, i) => r.kind === 'lead' && mode() !== 'turn' ? '' : `<button type="button" class="prep-line${findTask(r.other)?.paused ? ' link-paused' : ''}" data-action="edit-link" data-index="${i}">${escapeHtml(linkLine(appData, r, draft))}</button>`).join('');
         }
         if (!tripsByHand) body.querySelector('[data-field=noTrips]').checked = tripsStart();
         body.querySelector('[data-keep-off]').hidden = !keepOffShown();
@@ -560,7 +546,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
         if (!sw && !tab) return;
         const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : null;
-        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, notes: body.querySelector('[data-field=notes]').value.trim(), who: pickedWho(body, draft), parts: draft.parts, tagNames }), { keepHeight: !!tab });
+        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, who: pickedWho(body, draft) }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {
         const dayChip = event.target.closest('[data-turn-day],[data-set-day]');
@@ -596,13 +582,10 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           } });
           return;
         }
-        const button = event.target.closest('[data-action]'); if (!button) return;
-        const act = button.dataset.action;
-        if (act === 'add-link' || act === 'edit-link') openLinkDialog({ me: draft, rows: linkDraft, row: act === 'edit-link' ? linkDraft[Number(button.dataset.index)] : null, canFollow: mode() === 'turn', onSave: rows => { linkDraft = rows; refresh(); } });
       });
       body.addEventListener('change', refresh);
-      body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes],[data-field=notes]')) refresh(); });
-      wireStepsTags(body, draft, tagNames, refresh)();
+      body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes]')) refresh(); });
+      refresh();
       wireTaskTips(body);
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
       readForm = () => {
@@ -615,7 +598,6 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const weeklyGroup = draft.repeats, m0 = mode();
         delete draft.mealPrep; // v30's switch is gone (v33): Meal prep now goes by the name, see isMealPrepTask
         draft.months = months.length === 12 ? [] : [...months];
-        const notes = body.querySelector('[data-field=notes]').value.trim(); if (notes) draft.notes = notes; else delete draft.notes;
         const who = pickedWho(body, draft); if (who) draft.who = who; else delete draft.who;
         setFullWeek(draft, weeklyGroup && m0 === 'turn' ? body.querySelector('[data-field=full-week]').dataset.value : '');
         if (weeklyGroup && tripsByHand) draft.noTrips = body.querySelector('[data-field=noTrips]').checked; else delete draft.noTrips;
@@ -635,33 +617,25 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
             const until = body.querySelector('[data-field=until]').dataset.value; if (until) draft.until = until;
             if (monthWeeks && ['month', 'year'].includes(draft.unit)) draft.monthWeeks = monthWeeks; }
         }
-        draft.parts = draft.parts.map(p => ({ ...p, name: p.name.trim() }));
         if (draft.parts.length && draft.parts.every(p => p.minutes !== null)) draft.minutes = taskMinutes(draft);
       };
     },
     onSave: () => {
       readForm();
       validateTask(draft, appData.groups);
-      // Tag names to ids; a new name makes a tag inside the same Undo step.
-      const known = tagNames.map(n => appData.groups.find(g => tagKey(g.name) === tagKey(n))?.id);
-      if (known.every(Boolean)) draft.tags = known;
-      // A task that is no longer Roughly follows nothing; a deleted step takes its Keep apart lines along, and what followed it follows the whole task.
-      const step = r => r.part && !draft.parts.some(p => p.id === r.part), links = linkDraft.filter(r => r.kind === 'lead' ? draft.kind === 'turn' && isRepeating(draft) : !(r.kind === 'apart' && step(r))).map(r => step(r) ? { ...r, part: null } : r), linksChanged = linkRowsKey(links) !== linkRowsKey(linksWas);
-      const withTags = d => { const t = touch(clone(draft)); t.tags = tagIdsFor(d, tagNames); return t; };
+      // A task that is no longer Roughly follows nothing.
+      const links = linksWas.filter(r => r.kind !== 'lead' || (draft.kind === 'turn' && isRepeating(draft))), linksChanged = linkRowsKey(links) !== linkRowsKey(linksWas);
       // A date shows in this week's plan at once: a one-time task's own date, or a Set days or Exact date task's next ones.
       const today = todayString(), due = dialog.panel.querySelector('[data-field=due]').dataset.value || null, dueMoved = !isRepeating(draft) && (due !== oneTimeDate(appData, task || draft) || (!!task && isRepeating(task)));
       const datesChanged = setDatesKey(draft) && setDatesKey(draft) !== (task ? setDatesKey(task) : '');
       const place = (d, t) => { if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); if (mustDoKey(t) !== mustDoKey(task)) placeMustDo(d, t, today); if (task && (offTrips(t) !== offTrips(task) || !!t.noCompany !== !!task.noCompany || mustDo(t) !== mustDo(task))) clearKeptOff(d, t, today); saveLinkRows(d, t, linksWas, links, today); };
       const before = task ? JSON.stringify(task) : null;
       if (task) {
-        // Parts that are new or edited get a fresh change time; untouched ones keep theirs.
-        const old = new Map(task.parts.map(p => [p.id, JSON.stringify(p)]));
-        draft.parts.forEach(p => { if (old.get(p.id) !== JSON.stringify(p)) touch(p); });
         if (JSON.stringify(draft) === before && !dueMoved && !linksChanged) return true;
         if (draft.every !== task.every || draft.unit !== task.unit) draft.rhythmSince = todayString();   // her own choice: suggestions start counting over
-        return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = withTags(d); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); }));
+        return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); }));
       }
-      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = withTags(d); d.tasks.push(t); d.settings.setupDone = true; place(d, t); }))) return false;
+      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); }))) return false;
       setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); renderView();
     },
     onDelete: task ? () => deleteTask(task.id) : null
@@ -672,7 +646,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
 /* Add tags (Meal Rotation v878's recipe tag pop-up, copied 2026-12-22): the task's tags as chips with an x, a box to type
    in, your other tags as '+ Kitchen' buttons that narrow as you type, and '+ Add "…"' for a new one. It stays open for
    several; the check keeps them (with anything still typed) and X drops them. Nothing is saved until the task is. */
-function openTagPicker(current, onDone) {
+function openTagPicker(taskName, current, onDone) {
   let draft = [...current];
   const addName = v => {   // an existing tag keeps its own spelling
     v = String(v || '').trim().replace(/\s+/g, ' '); if (!v) return;
@@ -680,9 +654,9 @@ function openTagPicker(current, onDone) {
     if (!draft.some(n => tagKey(n) === tagKey(known))) draft.push(known);
   };
   const dialog = openFormDialog({
-    title: 'Add tags',
+    title: 'Tags', saveLabel: 'Save tags',
     build: body => {
-      body.innerHTML = `<div class="recipe-tag-chips recipe-tag-dialog-chips" data-have></div>
+      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(taskName)}</p><p class="field-hint">Tags help you find, filter, and combine tasks.</p><div class="recipe-tag-chips recipe-tag-dialog-chips" data-have></div>
         <input type="text" class="field-input recipe-tag-dialog-field" data-field="tag" placeholder="Type a tag" aria-label="Type a tag" autocomplete="off">
         <div class="recipe-tag-chips recipe-tag-suggestions" data-suggest aria-label="Your tags"></div>`;
       const input = body.querySelector('[data-field=tag]');
@@ -708,7 +682,7 @@ function openTagPicker(current, onDone) {
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); put(input.value); } });
       paint();
     },
-    onSave: () => { addName(dialog.panel.querySelector('[data-field=tag]').value); onDone(draft); return true; }
+    onSave: () => { addName(dialog.panel.querySelector('[data-field=tag]').value); return onDone(draft); }
   });
   return dialog;
 }
@@ -775,6 +749,8 @@ function handleLibraryClick(event) {
     case 'add-task': openTaskDialog(null); break;
     case 'toggle-task': closeBoxes(`t:${openTaskRow}`); closeBoxes(`t:${taskId}`); openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
+    case 'notes': if (!task) return false; openNotesDialog(task); break;   // no row of Tasks: This Week's (js/week.js)
+    case 'tags': if (!task) return false; openTagsDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
     case 'delete-task': deleteTask(taskId); break;
     case 'pin-task': togglePin(taskId); break;

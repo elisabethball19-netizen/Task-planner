@@ -2,7 +2,7 @@
    them all, else the first wins and the app says so; the Links box, Edit task, Undo, removing, circles. Fixed clock (Mon
    2026-12-14). Run from the repo root: node tests/multilink_check.js */
 const { chromium } = require('playwright');
-const { pickSched } = require('./task_form.js');
+const { pickSched, openTaskCard, editCardLink, cardLinks } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -54,8 +54,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await rows() === 'Flip the mattress / The same day · Doesn’t fit this week', `${N}: Groceries' card says it too (${await rows()})`);
     await p.evaluate(() => document.querySelector('.undo-toast')?.remove()); await open('m'); ok(await rows() === 'Change bed sheets in every bedroom upstairs / The same day | Groceries / The same day · Doesn’t fit this week', `${N}: the mattress's card has both (${await rows()})`); await p.screenshot({ path: `${shots}/${N}-ml-card-360.png` });
     await link('m', 'Vacuum'); await save(); ok(await links() === 's,g,v' && await toast() === '' && await day('m') === '3', `${N}: a third one that fits: no message (${await links()} ${await toast()})`);
-    await p.evaluate(() => openTaskDialog(findTask('m'))); await wait(); ok(await top().locator('[data-links] .prep-line').count() === 3, `${N}: Edit task lists all three`); await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-ml-edit-360.png` });
-    await top().locator('[data-action=edit-link]').nth(1).click(); await wait(); await top().locator('[data-field=link-days]').fill('2'); await save(); await top().locator('[aria-label=Save]').click(); await wait(300);
+    await openTaskCard(p, 'm'); ok((await cardLinks(p)).length === 3, `${N}: its card on Tasks lists all three`); await p.screenshot({ path: `${shots}/${N}-ml-edit-360.png` });
+    await editCardLink(p, 1); await top().locator('[data-field=link-days]').fill('2'); await save(); await wait(300);
     ok(await links() === 's,g,v' && await p.evaluate(() => taskLinks(findTask('m'))[1].days) === 2 && await day('m') === '3' && await p.evaluate(() => !linkMissed(appData, findTask('m'), taskLinks(findTask('m'))[1])), `${N}: edited in place, 2 days after Tuesday's groceries fits Thursday`);
     await open('m'); await box().locator('[data-link-act=toggle]').first().click(); await wait(); await box().locator('[data-link-act=remove]').click(); await wait(); ok(await links() === 'g,v' && await day('m') === '3', `${N}: the first removed, the next one takes its place (${await links()} ${await day('m')})`);
     await p.evaluate(() => undoChange()); ok(await links() === 's,g,v', `${N}: Undo`); await p.evaluate(() => loadData()); ok(await links() === 's,g,v', `${N}: a reload keeps them`);

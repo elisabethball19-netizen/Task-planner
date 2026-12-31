@@ -25,7 +25,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         T({ id: 'z', name: 'Someday closet', repeats: false, parts: [{ id: 'z1', name: 'Left' }, { id: 'z2', name: 'Right' }] });
         T({ id: 'd', name: 'Bedtime', kind: 'always', every: 1, unit: 'day', parts: [{ id: 'd1', name: 'Trash', minutes: 2 }, { id: 'd2', name: 'Lights', minutes: 3 }] });
         T({ id: 's', name: 'No steps' }); }); refreshWeek(); });
-    const wait = () => p.waitForTimeout(120), box = () => p.locator('.steps-box'), tick = async n => { await box().locator('.step-row').nth(n).click(); await wait(); };
+    const wait = () => p.waitForTimeout(120), box = () => p.locator('.steps-box'), tick = async n => { await box().locator('.step-row input').nth(n).click(); await wait(); };
     const last = id => p.evaluate(id => findTask(id).parts.map(x => x.lastDone ? x.lastDone.slice(8) : '-').join(), id);
     const lines = id => p.evaluate(id => appData.week.entries.filter(e => e.taskId === id).map(e => (e.partId || 'all') + (e.done ? '+' : '')).sort().join(), id);
     const logs = id => p.evaluate(id => appData.doneLog.filter(l => l.taskId === id).map(l => `${l.partId || 'all'}:${l.minutes}`).join(), id);
@@ -77,7 +77,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await p.evaluate(() => stepsBox(findTask('s')) === '' && stepsBox({ ...findTask('k'), paused: true }) === ''), `${N}: none without steps or when paused`);
     await p.evaluate(() => { showView('week'); }); await p.evaluate(() => { openEntry = 'e:' + appData.week.entries.find(e => e.partId === 'b').id; renderView(); }); ok(await box().count() === 1 && await box().locator('[data-action=add-steps]').count() === 1, `${N}: the bar with a + on a step's own line (S262)`);
     await lib('k'); was = await all(); await box().scrollIntoViewIfNeeded(); const r = await box().locator('.step-row').nth(1).boundingBox(); await p.mouse.move(r.x + 60, r.y + 12); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); await p.waitForTimeout(250);
-    ok((await p.locator('.form-dialog-title').last().textContent().catch(() => '')) === 'Edit task' && await all() === was, `${N}: holding a step edits the task and ticks nothing`);
+    ok((await p.locator('.form-dialog-title').last().textContent().catch(() => '')) === 'Edit step' && await all() === was, `${N}: holding a step edits it and ticks nothing`);
     // S189: a task stays in its place when marked done; the new order comes when the page is opened again
     await p.goBack(); await wait();
     await p.evaluate(() => { saveQuietly(d => { for (const n of ['A', 'B', 'C']) d.tasks.push(makeTask({ id: 'q' + n, name: 'Q ' + n, every: 2, unit: 'week', minutes: 5 })); }); showView('today'); }); await lib('qA');

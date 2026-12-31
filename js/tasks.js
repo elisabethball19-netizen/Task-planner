@@ -150,7 +150,6 @@ function apartLines(data, task) {
     ...data.tasks.flatMap(t => t.id === task.id ? [] : (t.apart || []).filter(x => x.taskId === task.id).map(x => ({ taskId: t.id, partId: x.part || null, part: x.partId || null, from: t.id })))].filter(real);
 }
 function apartName(data, x) { const t = data.tasks.find(t => t.id === x.taskId), p = x.partId && t.parts.find(p => p.id === x.partId); return p ? `${t.name}: ${p.name}` : t.name; }
-function apartText(data, x, task) { const p = x.part && task.parts.find(p => p.id === x.part); return `${p ? `${p.name} is never` : 'Never'} on the same day as ${apartName(data, x)}`; }
 // Throws a plain-language Error when a task cannot be saved.
 function validateTask(task, groups) {
   if (!String(task.name || '').trim()) throw Error('Give the task a name.');

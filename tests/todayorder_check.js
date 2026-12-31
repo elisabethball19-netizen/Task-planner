@@ -39,7 +39,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await p.locator('[data-today-tip]').innerText() === 'Tap a box to check off a task. Tap a task’s name to open it on This Week, or its minutes to start a timer.', `${T}: the closable note`); await p.screenshot({ path: `${shots}/${T}-order-page.png`, fullPage: true });
     // ---- S276 the name
     await row('Windowsills').evaluate(e => e.scrollIntoView({ block: 'center' })); await wait(); const was = await y(); await name('Windowsills').tap(); await wait(); let o = p.locator('.plan-task.open').first();
-    ok(await view() === 'week0' && /Windowsills/.test(await o.innerText()) && await o.locator('.task-action').count() === 6 && await shown(o), `${T}: a planned task opens on This Week, in view`);
+    ok(await view() === 'week0' && /Windowsills/.test(await o.innerText()) && await o.locator('.task-action').count() === 8 && await shown(o), `${T}: a planned task opens on This Week, in view`);
     await p.goBack(); await wait(); ok(await view() === 'today0' && await y() === was, `${T}: Back is the same spot (${was} ${await y()})`); ok(await p.evaluate(() => !appData.week.entries.some(e => e.done)), `${T}: nothing ticked`);
     await name('Kegels').tap(); await wait(); o = p.locator('.daily-card .plan-task.open'); ok(await o.count() === 1 && /Kegels/.test(await o.innerText()) && await shown(o), `${T}: a daily task on its card at the bottom`); await p.goBack(); await wait();
     await name('Bathrooms').tap(); await wait(); o = p.locator('.plan-steps.open'); ok(await o.count() === 1 && await o.locator('.steps-list').count() === 0 && await shown(o), `${T}: a task with several steps opens as one`); await p.goBack(); await wait();

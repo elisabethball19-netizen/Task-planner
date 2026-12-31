@@ -500,15 +500,14 @@ function handleTaskListInput(event) {
 
 /* Quick add (her ask 2026-12-19): a one-time task from any page, by the + at the bottom right (like Meal Rotation's
    corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It is a one-time task
-   (repeats: false). It has notes, who, steps and tags too (S73, S126). A date in this week puts it on that
+   (repeats: false). It has who does it too; steps, links, notes and tags are on the task's card (S287). A date in this week puts it on that
    day's card; a later date is planned when that week comes (task.dueDate). */
 function openQuickAdd(preset = {}) {
   const today = todayString();
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
   // date: opened from a day in Plan ahead; Repeats then starts as an Exact date task from that day.
   const onDay = isDateString(preset.date) && preset.date >= today ? preset.date : null;
-  const draft = { when: onDay ? (onDay === today ? 'today' : onDay === addDays(today, 1) ? 'tomorrow' : 'date') : ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: onDay || today, mode: preset.mode === 'pack' ? 'pack' : 'task', notes: preset.notes || '', who: preset.who || '', parts: clone(preset.parts || []) };
-  const tagNames = [...(preset.tagNames || [])];   // by name, like Edit task: new ones become tags on save
+  const draft = { when: onDay ? (onDay === today ? 'today' : onDay === addDays(today, 1) ? 'tomorrow' : 'date') : ['today', 'tomorrow', 'none'].includes(preset.when) ? preset.when : 'today', date: onDay || today, mode: preset.mode === 'pack' ? 'pack' : 'task', who: preset.who || '' };
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   let trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
@@ -525,9 +524,8 @@ function openQuickAdd(preset = {}) {
     build: body => {
       body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard, both tabs (S158)
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
-      const readMore = () => { const n = body.querySelector('[data-field=notes]'); if (n) { draft.notes = n.value; draft.who = pickedWho(body, draft); } };
-      const showMore = () => { readMore(); showStepMinutes(body, draft.parts); showLongNote(body, draft.when === 'none' ? makeTask({ repeats: false, who: draft.who, parts: draft.parts, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) }) : null); };
-      const renderStepsTags = wireStepsTags(body, draft, tagNames, showMore);
+      const readMore = () => { draft.who = pickedWho(body, draft); };
+      const showMore = () => { readMore(); showLongNote(body, draft.when === 'none' ? makeTask({ repeats: false, who: draft.who, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value) }) : null); };
       const draw = () => {
         readMore();
         const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? (Number.isInteger(preset.minutes) && preset.minutes >= 0 ? String(preset.minutes) : '');   // optional (her ask 2026-12-22): empty counts as 15 min
@@ -542,16 +540,16 @@ function openQuickAdd(preset = {}) {
           return;
         }
         body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
-          <label class="field"><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
+          <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
             ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
-          ${moreNotesWho(draft)}${MORE_STEPS_TAGS()}${onDay ? '' : `<button type="button" class="add-part" data-add-several>${icon('plus')}<span>Add several tasks at once</span></button>`}`;
-        wireTaskTips(body); renderStepsTags();
+          ${whoField(draft)}${onDay ? '' : `<button type="button" class="add-part" data-add-several>${icon('plus')}<span>Add several tasks at once</span></button>`}`;
+        wireTaskTips(body); showMore();
       };
       body.addEventListener('input', e => {
-        if (e.target.matches('[data-field=notes],[data-field=minutes]')) showMore();
+        if (e.target.matches('[data-field=minutes]')) showMore();
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
         if (row) { row.hidden = body.querySelector('[data-new-more]').hidden = !!findPackItemByName(appData, e.target.value); redrawPack(); }
       });
@@ -561,10 +559,10 @@ function openQuickAdd(preset = {}) {
         const toRepeat = () => {
           readMore();
           const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : null;
-          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600 ? { minutes } : {}), ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}), ...(draft.who ? { who: draft.who } : {}), parts: draft.parts };
+          const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600 ? { minutes } : {}), ...(draft.who ? { who: draft.who } : {}) };
           const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, none: onDay }[draft.when];
           if (day) Object.assign(preset, { kind: 'interval', every: 1, unit: 'month', startDate: day });
-          swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day, tagNames }));
+          swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day }));
         };
         if (rp) { toRepeat(); return; }
         if (e.target.closest('[data-add-several]')) {
@@ -597,11 +595,11 @@ function openQuickAdd(preset = {}) {
         return ok;
       }
       // How long is optional (her ask 2026-12-22 11:35 PM): left empty, the task counts as 15 min for planning.
-      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = typedMinutes(dialog.panel.querySelector('[data-field=minutes]').value, draft.parts);
-      validateTask(makeTask({ repeats: false, name, minutes, parts: draft.parts }), appData.groups);
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = typedMinutes(dialog.panel.querySelector('[data-field=minutes]').value);
+      validateTask(makeTask({ repeats: false, name, minutes }), appData.groups);
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
       const ok = commitChange('Quick add', d => {
-        addOneTimeTask(d, today, { name, minutes, dueDate, notes: dialog.panel.querySelector('[data-field=notes]').value.trim(), who: pickedWho(dialog.panel, draft), parts: draft.parts, tags: tagIdsFor(d, tagNames) });   // js/plan.js, shared with the Today app
+        addOneTimeTask(d, today, { name, minutes, dueDate, who: pickedWho(dialog.panel, draft) });   // js/plan.js, shared with the Today app
       });
       return ok;
     }
@@ -652,6 +650,22 @@ function openAddSeveral(text = '') {
 
 /* S262 (her ask 2026-12-30): the + on the Steps bar of an opened card adds steps to the task, one per line like Add several tasks.
    from: the + itself; the card stays open afterwards with its steps showing. */
+/* S287: a step's name and minutes, and deleting it, from its row or its line (it was in Edit task). fields null = delete; what followed
+   the step then follows the whole task, and its Keep apart lines go. The task's minutes follow the steps like in addSteps. */
+function changeStep(data, taskId, partId, fields, today = todayString()) {
+  const task = data.tasks.find(t => t.id === taskId), old = clone(task), was = linkRows(data, task);
+  if (fields) touch(Object.assign(task.parts.find(p => p.id === partId), fields)); else task.parts = task.parts.filter(p => p.id !== partId);
+  touch(task); fitStepMinutes(task); if (task.minutes !== old.minutes) delete task.timedRuns;   // her own number starts the average over
+  if (fields) return;
+  followTaskEdit(data, old, task);
+  saveLinkRows(data, task, was, was.filter(r => !(r.kind === 'apart' && r.part === partId)).map(r => r.part === partId ? { ...r, part: null } : r), today);
+}
+function openEditStep(taskId, partId) {
+  const part = findTask(taskId)?.parts.find(p => p.id === partId); if (!part) return;
+  const save = (label, fields) => tellMissedLinks(() => commitChange(label, d => { changeStep(d, taskId, partId, fields); validateTask(d.tasks.find(t => t.id === taskId), d.groups); }));
+  return openStepDialog(part, fields => fields.name === part.name && fields.minutes === part.minutes ? true : save('Edit step', fields),
+    () => { if (save('Delete step', null)) afterDialogClosed(() => showUndoToast(`${part.name} deleted`)); });
+}
 function openAddSteps(taskId, from) {
   const day = Number(from.closest('.day-card, [data-day]')?.dataset.day ?? NaN), has = () => findTask(taskId)?.parts || [];
   const dialog = openFormDialog({

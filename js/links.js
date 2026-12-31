@@ -15,7 +15,7 @@ function linkRows(data, task) {
     ...apartLines(data, task).map(x => ({ kind: 'apart', other: x.taskId, otherPart: x.partId, part: x.part, from: x.from }))];
 }
 function linkOf(row, taskId) { const partId = row.kind === 'lead' ? row.otherPart : row.part; return { taskId, ...(partId ? { partId } : {}), roughly: row.roughly, days: row.days, before: row.before }; }
-function linkRowName(data, row) { return row.fresh ? row.fresh.name : apartName(data, { taskId: row.other, partId: row.otherPart }); }
+function linkRowName(data, row) { return apartName(data, { taskId: row.other, partId: row.otherPart }); }
 function partName(task, id) { return task.parts.find(p => p.id === id)?.name || ''; }
 /* The small line under a link's name: when that task is, seen from the card it is on ('The day after' on washing, 'The day before' on
    folding). A link to one step says so: 'this step' on that step's own card, else the step's name. */
@@ -25,11 +25,6 @@ function linkWhen(row, task, cardPart = null) {
   const n = row.days, side = (row.kind === 'lead') !== row.before ? 'before' : 'after', tail = what ? ` ${what}` : '', same = `The same day${what ? ` as ${what}` : ''}`;
   if (row.roughly) return n ? `About ${n === 1 ? '1 day' : `${n} days`} ${side}${tail}` : `${same} or up to 2 days ${side}`;
   return !n ? same : n === 1 ? `The day ${side}${tail}` : `${n} days ${side}${tail}`;
-}
-// One plain sentence per link in Edit task.
-function linkLine(data, row, task) {
-  if (row.kind === 'apart') return apartText(data, { taskId: row.other, partId: row.otherPart, part: row.part }, task);
-  return row.kind === 'lead' ? capitalize(linkText(row, linkRowName(data, row))) : `${linkRowName(data, row)} is ${linkText(row, row.part ? partName(task, row.part) : 'this')}`;
 }
 const linkRowKey = r => JSON.stringify([r.kind, r.other, r.otherPart || null, r.part || null, !!r.roughly, r.days || 0, !!r.before]);
 /* How often a task made in the Link task window comes up (S249): as often as the task it goes with, in the same months, so it comes
@@ -43,7 +38,7 @@ function linkRowsKey(rows) { return rows.map(linkRowKey).join(); }
    on whichever task keeps it, and only those tasks are planned anew. */
 function saveLinkRows(d, t, was, rows, today) {
   if (linkRowsKey(was) === linkRowsKey(rows)) return;
-  for (const { fresh: x } of rows) if (x && !d.tasks.some(o => o.id === x.id)) { const { typed, ...task } = clone(x); d.tasks.push(touch({ ...task, ...sameRhythm(t) })); }
+  for (const { fresh: x } of rows) if (x && !d.tasks.some(o => o.id === x.id)) d.tasks.push(touch({ ...clone(x), ...sameRhythm(t) }));
   const had = new Set(was.map(linkRowKey)), has = new Set(rows.map(linkRowKey)), gone = was.filter(r => !has.has(linkRowKey(r))), fresh = rows.filter(r => !had.has(linkRowKey(r))), moved = new Set();
   const find = id => d.tasks.find(x => x.id === id);
   if ([...gone, ...fresh].some(r => r.kind === 'lead')) { setTaskLinks(t, rows.filter(r => r.kind === 'lead').map(r => linkOf(r, r.other))); moved.add(t); }
@@ -110,7 +105,7 @@ function tellMissedLinks(save) {
   if (miss) { const kept = activeLinks(appData, miss.t).find(l => !linkMissed(appData, miss.t, l) && !linkMain(appData, miss.t, l).paused); afterDialogClosed(() => showUndoToast(`No day this week fits all of ${miss.t.name}’s links${kept ? `, so it stays with ${linkName(appData, kept)}` : ''}.`)); }
   return done;
 }
-function commitLinks(label, taskId, was, rows) { return tellMissedLinks(() => commitChange(label, d => saveLinkRows(d, d.tasks.find(t => t.id === taskId), was, rows, todayString()))); }
+function commitLinks(label, taskId, was, rows) { return linkRowsKey(was) === linkRowsKey(rows) ? true : tellMissedLinks(() => commitChange(label, d => saveLinkRows(d, d.tasks.find(t => t.id === taskId), was, rows, todayString()))); }
 function linkInBox(el) {
   const box = el.closest('.links-box'), task = findTask(box?.dataset.linksTask); if (!task) return null;
   const rows = linkRows(appData, task), key = el.closest('.link-row')?.dataset.linkRow;
@@ -144,7 +139,7 @@ function handleLinksClick(event) {
 function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, onSave }) {
   const rest = rows.filter(r => r !== row), asPick = v => { const [other, otherPart] = v.split('|'); return { other, otherPart: otherPart || null }; };
   const valueOf = r => r.other + (r.otherPart ? `|${r.otherPart}` : ''), nameOf = v => isFresh(v) ? fresh.name : linkRowName(appData, asPick(v)), isFresh = v => !!fresh && v === fresh.id;
-  let fresh = row?.fresh ? clone(row.fresh) : null;   // a task typed here, made when the link is saved (S249)
+  let fresh = null;   // a task typed here, made when the link is saved (S249)
   let goes = row && row.kind !== 'apart' ? valueOf(row) : '', picks = row?.kind === 'apart' ? [valueOf(row)] : [], myPart = (row ? row.part : part) || '';
   const meNow = setTaskLinks({ ...me }, rest.filter(r => r.kind === 'lead').map(r => linkOf(r, r.other)));
   const others = () => appData.tasks.filter(t => t.id !== me.id && (!t.paused || t.id === row?.other) && t.kind !== 'always' && isRepeating(t));
@@ -178,7 +173,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       const two = (cls, attr, list, on) => list.map(([k, t]) => `<button type="button" class="${cls}" ${attr}="${k}" aria-pressed="${k === on}">${t}</button>`).join('');
       body.innerHTML = `<div class="radio-picks two-up" role="group" aria-label="Kind of link">${two('radio-pick', 'data-link-kind', [['goes', 'Goes with'], ['apart', 'Keep apart']], row?.kind === 'apart' ? 'apart' : 'goes')}</div>
         ${pickerButton('link', '', '', 'Linked task')}
-        <label class="field-row link-new-row" data-link-new hidden><span class="field-word">Takes</span><input type="number" class="field-input field-number" data-field="link-minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${row?.fresh?.typed ?? ''}"><span class="field-word">min <span class="field-note">(optional)</span></span></label>
+        <label class="field-row link-new-row" data-link-new hidden><span class="field-word">Takes</span><input type="number" class="field-input field-number" data-field="link-minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value=""><span class="field-word">min <span class="field-note">(optional)</span></span></label>
         <div data-goes-only><label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${row?.roughly ? ' checked' : ''}><span>Roughly</span></label></div>
         <div class="field-row link-days-row" data-goes-only><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${row?.days || 0}">
           <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${two('week-nudge', 'data-link-before', [['0', 'after'], ['1', 'before']], isBefore ? '1' : '0')}</div></div>
@@ -237,7 +232,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       const n = Number(dialog.panel.querySelector('[data-field=link-days]').value);
       if (!Number.isInteger(n) || n < 0 || n > 60) throw Error('Days must be a whole number from 0 to 60.');
       if (isFresh(goes)) {
-        fresh.typed = dialog.panel.querySelector('[data-field=link-minutes]').value.trim(); fresh.minutes = typedMinutes(fresh.typed);
+        fresh.minutes = typedMinutes(dialog.panel.querySelector('[data-field=link-minutes]').value);
         validateTask(fresh, appData.groups);
       }
       const who = follower(l), before = who === 'this' ? l.before : !l.before;   // the link keeps the follower's side

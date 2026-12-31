@@ -3,6 +3,7 @@
    changes at once, and the choices that open another window go straight there. Both app files, fixed clock.
    Run from the repo root: node tests/onetap_check.js */
 const { chromium } = require('playwright');
+const { openTaskCard, addCardLink } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -68,10 +69,10 @@ const LONG = 'Wipe down the kitchen cabinets, the pantry shelves and the top of 
     await top().locator('[data-field=who]').click(); await wait(); await row('Add a person').click(); await p.waitForTimeout(250); const person = await windows() === 2 && !(await top().locator('.choice-list').count());
     await top().locator('[data-field=name], input[type=text]').first().fill('Grandma'); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(250);
     ok(who === 'Austin' && person && (await top().locator('[data-field=who]').innerText()).trim() === 'Grandma', `${T}: Who does it: one tap; Add a person goes straight on and the new person is filled in`);
-    await top().locator('[data-action=add-link]').click(); await wait(); await top().locator('[data-field=link]').click(); await wait(); const linkWindow = await noCheck() && await picked() === 0;
+    await p.goBack(); await wait(); await openTaskCard(p, 'b'); await addCardLink(p); await top().locator('[data-field=link]').click(); await wait(); const linkWindow = await noCheck() && await picked() === 0;
     await top().locator('[data-action-input=choice-search]').fill('pantry'); await wait(); await p.screenshot({ path: `${shots}/${T}-onetap-link.png` }); await top().locator('.choice-option:visible').click(); await wait();
-    ok(linkWindow && await windows() === 2 && (await top().locator('[data-field=link]').innerText()).trim() === LONG && await top().locator('[data-dialog-act=save]').count() === 1, `${T}: Link to a task: search, one tap, back in the link window, which keeps its check`);
-    await p.goBack(); await wait(); await p.goBack(); await wait();
+    ok(linkWindow && await windows() === 1 && (await top().locator('[data-field=link]').innerText()).trim() === LONG && await top().locator('[data-dialog-act=save]').count() === 1, `${T}: Link to a task: search, one tap, back in the link window, which keeps its check`);
+    await p.goBack(); await wait();
 
     // Busy / Light asks two things and keeps its check
     await p.click('#bottomNav [data-view=week]'); await p.click('[data-action=day-kind][data-day="3"]'); await wait(); ok(await top().locator('[data-dialog-act=save]').count() === 1 && await top().locator('[data-day-repeat]').count() === 2, `${T}: the Busy / Light window keeps its check`); await p.goBack(); await wait();

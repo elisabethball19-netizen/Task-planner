@@ -2,7 +2,7 @@
    delete with Undo, last-done dates, dialogs with save, cancel and Back. Both app files.
    Run from the repo root: node tests/library_check.js */
 const { chromium } = require('playwright');
-const { pickSched, schedOf, tapMonths } = require('./task_form.js');
+const { pickSched, schedOf, tapMonths, openTaskCard } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -104,7 +104,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.form-dialog [data-field=group]').count() === 0 && !(await p.isChecked('.form-dialog [data-field=repeat]')), `${T}: no Group field; a one-time task has Repeats off`);
     await p.click('.form-dialog [data-field=repeat]');
     ok(await p.isVisible('.form-dialog [data-field=every]') && await p.isVisible('.form-dialog [data-field=sched]'), `${T}: switching Repeats on shows how often again`);
-    ok(await p.isVisible('.form-dialog [data-tags-field]') && (await p.locator('.form-dialog [data-tags] .recipe-tag-chip').allTextContents()).join() === 'Trips and projects×', `${T}: Tags shows the old group as a tag chip`);
+    ok(await p.evaluate(() => taskTags(appData, appData.tasks.find(t => t.name === 'Pack for a trip')).map(g => g.name).join()) === 'Trips and projects', `${T}: the old group is a tag`);
     await p.click('.form-dialog [aria-label=Cancel]');
     await p.click('[data-bucket=once] [data-action=toggle-group]');
     ok(await p.locator('.group-card.open').count() === 0, `${T}: tapping a section heading closes it`);
@@ -153,25 +153,21 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Tasks: add with validation; a section's + starts with its rhythm
     await p.click('[data-bucket=monthly] [data-action=toggle-group]'); await p.click('[data-bucket=monthly] [data-action=add-bucket]');
     ok(await p.inputValue('[data-field=every]') === '1' && await p.textContent('[data-field=unit] .field-picker-text') === 'months' && await schedOf(p) === 'turn', `${T}: + on Monthly starts with Roughly every 1 month`);
-    // Tags: + on the heading opens Add tags (Meal Rotation's recipe tag pop-up)
-    ok(await p.isChecked('.form-dialog [data-field=repeat]') && await p.locator('.form-dialog [data-tags] .recipe-tag-chip').count() === 0 && await p.isVisible('.form-dialog [data-tags-hint]'), `${T}: a new task repeats, has no tags and shows the tags tip`);
-    await p.click('.form-dialog [data-action=add-tag]'); await p.waitForTimeout(120);
-    ok(await top().locator('.form-dialog-title').textContent() === 'Add tags' && await top().locator('.recipe-tag-suggestion').count() === 10, `${T}: Add tags offers every tag`);
+    // Tags: their own window from the card (S287; before, a field here)
+    await p.fill('.form-dialog [data-field=name]', 'Descale the kettle'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(120);
+    const kid = await p.evaluate(() => appData.tasks.find(x => x.name === 'Descale the kettle').id), tagBox = async () => { await p.locator(`.task-row[data-task-id="${kid}"] [data-action=tags]`).click(); await p.waitForTimeout(120); }, ktags = () => p.evaluate(id => taskTags(appData, findTask(id)).map(g => g.name).sort().join() + '/' + appData.groups.length, kid);
+    await p.click(`.task-row[data-task-id="${kid}"] .task-toggle`); await tagBox();
+    ok(await top().locator('.form-dialog-title').textContent() === 'Tags' && await top().locator('.recipe-tag-suggestion').count() === 10 && /Tags help you find, filter, and combine tasks\./.test(await top().innerText()), `${T}: Tags offers every tag and says what they are for (S282)`);
     await top().locator('[data-field=tag]').fill('kit');
     ok((await top().locator('.recipe-tag-suggestion').allTextContents()).join('|') === '+ Add “kit”|+ Kitchen', `${T}: typing narrows the list and offers a new tag`);
     await top().locator('[data-put=Kitchen]').click(); await top().locator('[data-field=tag]').fill('Appliances'); await top().locator('[data-field=tag]').press('Enter');
     ok((await top().locator('[data-have] .recipe-tag-chip').allTextContents()).join() === 'Kitchen×,Appliances×', `${T}: it stays open for several`);
     await p.screenshot({ path: `${shots}/${T}-add-tags-360.png` });
-    await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(100);
-    ok(await p.locator('.form-dialog').count() === 1 && await p.locator('.form-dialog [data-tags] .recipe-tag-chip').count() === 0, `${T}: X drops them`);
-    await p.click('.form-dialog [data-action=add-tag]'); await p.waitForTimeout(120);
-    await top().locator('[data-put=Kitchen]').click(); await top().locator('[data-field=tag]').fill('Appliances'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(100);
-    ok((await p.locator('.form-dialog [data-tags] .recipe-tag-chip').allTextContents()).join() === 'Kitchen×,Appliances×' && !(await p.isVisible('.form-dialog [data-tags-hint]')), `${T}: the check keeps them, with the typed one`);
-    await p.click('.form-dialog [data-action=remove-tag][data-index="0"]');
-    ok((await p.locator('.form-dialog [data-tags] .recipe-tag-chip').allTextContents()).join() === 'Appliances×', `${T}: a chip's x removes it`);
-    await p.fill('.form-dialog [data-field=name]', 'Descale the kettle'); await p.click('.form-dialog [aria-label=Save]'); await p.waitForTimeout(120);
-    const kt = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Descale the kettle'); return t && taskTags(appData, t).map(g => g.name).join() + '/' + t.repeats + '/' + appData.groups.length; });
-    ok(kt === 'Appliances/true/11', `${T}: saving makes the new tag and puts it on the task (${kt})`);
+    await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(100); ok(await p.locator('.form-dialog').count() === 0 && await ktags() === '/10', `${T}: X drops them (${await ktags()})`);
+    await tagBox(); await top().locator('[data-put=Kitchen]').click(); await top().locator('[data-field=tag]').fill('Appliances'); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(100);
+    ok(await ktags() === 'Appliances,Kitchen/11', `${T}: the check keeps them, with the typed one (${await ktags()})`);
+    await tagBox(); await top().locator('[data-have] [data-drop="0"]').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(100); ok((await ktags()).split('/')[0].split(',').length === 1, `${T}: a chip's x removes it (${await ktags()})`);
+    await p.click('#undo'); await p.click('#undo');
     await p.click('#undo');
     ok(await p.evaluate(() => !appData.groups.some(g => g.name === 'Appliances') && !appData.tasks.some(t => t.name === 'Descale the kettle')), `${T}: one Undo removes the task and its new tag`);
     await p.click('[data-bucket=monthly] [data-action=toggle-group]');
@@ -206,7 +202,6 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('[data-set-day="1"]'); await p.click('[data-set-day="3"]');
     ok(await p.textContent('[data-sched-ask]') === 'Pick at least one day.', `${T}: with no day the sentence asks for one`);
     ok(await p.locator('[data-sched-note]:visible').count() === 0, `${T}: S272 and no note then`);
-    ok((await p.textContent('[data-tags-hint]')).trim().startsWith('Tags help you find, filter, and combine tasks.'), `${T}: S282 the note under Tags`);
     await pickSched(p, 'interval');
     // S272: each kind's note closes by itself; the i shows only for the one that is picked, and brings it back.
     const note = () => p.locator('[data-sched-note]:visible'), i = () => p.isVisible('.tip-restore'), said = async () => (await note().count()) ? (await note().innerText()).trim() : '';
@@ -223,12 +218,6 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await pickSched(p, 'days');
     ok(!(await p.isVisible('[data-field=every]')) && await p.isVisible('[data-set-day="0"]') && !(await p.isVisible('[data-turn-day="0"]')), `${T}: Schedule days hides How often and shows its own day circles`);
     ok((await p.locator('[data-sched="days"] .field-label').textContent()).startsWith('When') && (await p.locator('.task-editor .field-label').first().textContent()) === 'Task', `${T}: Set days heading reads When; a Task heading sits above the name`);
-    ok(await p.isVisible('[data-steps-hint]') && !(await p.isVisible('.tip-restore')), `${T}: the steps tip shows, no (i) yet`);
-    await p.click('[data-steps-hint] .tip-x');
-    ok(!(await p.isVisible('[data-steps-hint]')) && await p.isVisible('.tip-restore'), `${T}: X hides the tip and shows the (i)`);
-    await p.click('.tip-restore'); ok(await p.isVisible('[data-steps-hint]') && !(await p.isVisible('.tip-restore')), `${T}: (i) brings the tip back`);
-    await p.click('[data-steps-hint] .tip-x');
-    ok(await p.evaluate(() => readHiddenTips()['task-steps'] === true), `${T}: a closed tip is remembered`);
     await p.fill('[data-field=minutes]', '25');
     await save(); ok(await err() === 'Pick the days for this task.', `${T}: Schedule days needs a day`);
     await p.click('[data-set-day="5"]');
@@ -251,53 +240,35 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click(`${row} [data-action=edit-task]`);
     const undoBefore = await p.evaluate(() => undoStack.length);
     await save(); ok(await p.evaluate(() => undoStack.length) === undoBefore, `${T}: saving without changes adds no Undo step`);
-    await p.click(`${row} [data-action=edit-task]`);
-    const topD = () => p.locator('.form-dialog').last();
-    const stepWin = async (name, minutes) => { await topD().locator('[data-step=name]').fill(name); await topD().locator('[data-step=minutes]').fill(minutes); await topD().locator('[aria-label="Save step"]').click(); await p.waitForTimeout(60); };
-    const lines = () => p.locator('[data-parts] .prep-line').allTextContents();
-    await p.click('[data-action=add-part]');
-    ok(await p.locator('.form-dialog').count() === 2 && await topD().locator('.form-dialog-title').textContent() === 'Add step' && !(await topD().locator('[aria-label="Delete step"]').count()), `${T}: + opens the Add step window (no delete)`);
-    ok(await p.evaluate(() => !document.activeElement || !document.activeElement.matches('input')), `${T}: the step window opens with nothing focused`);
-    await topD().locator('[aria-label="Save step"]').click(); ok((await topD().locator('.form-dialog-error').textContent()) === 'Give the step a name.', `${T}: unnamed step refused`);
-    await stepWin('Upstairs', '');
-    ok(JSON.stringify(await lines()) === '["Upstairs"]' && await p.isVisible('[data-minutes-field]') && await p.textContent('[data-minutes-note]') === '(whole task)' && !(await p.isVisible('[data-steps-hint]')), `${T}: a step without minutes shows as one line; task minutes stay as the whole task; hint hides`);
-    await p.click('[data-action=add-part]'); await stepWin('Downstairs', '25');
-    ok(JSON.stringify(await lines()) === '["Upstairs","Downstairs · 25 min"]', `${T}: lines read 'name · N min' (${await lines()})`);
-    await save();
-    ok((await err()).startsWith('The steps with minutes use up the whole task.'), `${T}: timed steps that use up the task's minutes are refused`);
-    await p.locator('[data-parts] .prep-line').nth(1).click();
-    ok(await topD().locator('.form-dialog-title').textContent() === 'Edit step' && await topD().locator('[data-step=minutes]').inputValue() === '25', `${T}: tapping a line opens Edit step with its values`);
-    await topD().locator('[data-step=minutes]').fill('10'); await topD().locator('[aria-label="Save step"]').click(); await p.waitForTimeout(60); await save();
-    const tU = await p.evaluate(i => appData.tasks.find(t => t.id === i), id);
-    const shares = await p.evaluate(t => t.parts.map(x => partMinutes(t, x)), tU);
-    ok(!(await p.isVisible('.form-dialog')) && tU.minutes === 25 && tU.parts[0].minutes === null && tU.parts[1].minutes === 10 && shares.join() === '15,10', `${T}: a step without minutes saves and gets the rest of the task's time (${shares})`);
-    await p.click('#undo'); await p.click(`${row} [data-action=edit-task]`);
-    await p.click('[data-action=add-part]'); await stepWin('Upstairs', '15');
-    await p.click('[data-action=add-part]'); await stepWin('Downstairs', '20');
-    await p.click('[data-action=add-part]'); await stepWin('Remove me', '');
-    await p.locator('[data-parts] .prep-line').nth(2).click(); await topD().locator('[aria-label="Delete step"]').click(); await p.waitForTimeout(60);
-    await p.locator('[data-parts] .prep-line').nth(0).click(); await topD().locator('[data-step=name]').fill('Changed'); await topD().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(60);
-    ok(JSON.stringify(await lines()) === '["Upstairs · 15 min","Downstairs · 20 min"]' && await p.locator('.form-dialog').count() === 1, `${T}: Delete step removes it, X in the step window keeps the old step (${await lines()})`);
-    await p.locator('[data-parts] .prep-line').nth(0).click(); await p.goBack(); await p.waitForTimeout(100);
-    ok(await p.locator('.form-dialog').count() === 1, `${T}: Back closes only the step window`);
-    ok(await p.inputValue('[data-field=minutes]') === '35' && await p.textContent('[data-minutes-note]') === '(from the steps)', `${T}: with every step timed, minutes show their total`);
-    await p.screenshot({ path: `${shots}/${T}-o3-steps-360.png` });
+    // Steps, from the card's Steps bar (S287; before, a field in Edit task)
+    const topD = () => p.locator('.form-dialog').last(), steps = () => p.evaluate(i => findTask(i).parts.map(x => x.name + (x.minutes === null ? '' : ` · ${x.minutes} min`)), id);
+    const add = async text => { await openTaskCard(p, id); await p.locator('.task-row.open [data-action=add-steps]').first().click(); await p.waitForTimeout(100); await topD().locator('[data-field=lines]').fill(text); await topD().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150); };
+    const editStep = async n => { await p.locator('.task-row.open .step-name').nth(n).click(); await p.waitForTimeout(100); }, saveStep = async () => { await topD().locator('[aria-label="Save step"]').click(); await p.waitForTimeout(100); };
+    await add('Upstairs\nDownstairs, 10 min');
+    const tU = await p.evaluate(i => appData.tasks.find(t => t.id === i), id), shares = await p.evaluate(t => t.parts.map(x => partMinutes(t, x)), tU);
+    ok(tU.minutes === 25 && tU.parts[0].minutes === null && tU.parts[1].minutes === 10 && shares.join() === '15,10', `${T}: a step without minutes gets the rest of the task's time (${shares})`);
+    await openTaskCard(p, id); await editStep(1);
+    ok(await topD().locator('.form-dialog-title').textContent() === 'Edit step' && await topD().locator('[data-step=minutes]').inputValue() === '10' && await p.evaluate(() => !document.activeElement || !document.activeElement.matches('input')), `${T}: tapping a step opens Edit step with its values, nothing focused`);
+    await topD().locator('[data-step=name]').fill(' '); await saveStep(); ok((await topD().locator('.form-dialog-error').textContent()) === 'Give the step a name.', `${T}: unnamed step refused`);
+    await topD().locator('[data-step=name]').fill('Changed'); await p.goBack(); await p.waitForTimeout(100); ok((await steps()).join('|') === 'Upstairs|Downstairs · 10 min' && await p.locator('.form-dialog').count() === 0, `${T}: Back keeps the old step`);
+    await add('Remove me'); await editStep(2); await topD().locator('[aria-label="Delete step"]').click(); await p.waitForTimeout(100); ok((await steps()).join('|') === 'Upstairs|Downstairs · 10 min', `${T}: Delete step removes it (${await steps()})`);
+    await editStep(0); await topD().locator('[data-step=minutes]').fill('15'); await saveStep(); await editStep(1); await topD().locator('[data-step=minutes]').fill('20'); await saveStep();
+    ok(await p.evaluate(i => findTask(i).minutes, id) === 35, `${T}: with every step timed, the task has their total`); await p.screenshot({ path: `${shots}/${T}-o3-steps-360.png` });
+    await p.click(`${row} [data-action=edit-task]`); ok(await p.inputValue('[data-field=minutes]') === '35' && await p.textContent('[data-minutes-note]') === '(from the steps)', `${T}: Edit task says the minutes come from the steps`);
     await pickSched(p, 'turn'); ok(!(await p.isVisible('[data-set-day="0"]')) && await p.isVisible('[data-field=every]'), `${T}: back to Roughly: How often shows`);
     await save();
     const t2 = await p.evaluate(i => appData.tasks.find(t => t.id === i), id);
-    ok(t2.parts.length === 2 && t2.minutes === 35 && t2.kind === 'turn' && t2.pinnedDay === null && t2.parts.every(x => x.id && x.changedAt), `${T}: parts saved, minutes 35, kind back to its turn`);
-    await p.click('#undo'); ok((await p.evaluate(i => appData.tasks.find(t => t.id === i).parts.length, id)) === 0, `${T}: Undo removes the parts edit`);
-    await p.click('#redo');
+    ok(t2.parts.length === 2 && t2.minutes === 35 && t2.kind === 'turn' && t2.pinnedDay === null && t2.parts.every(x => x.id && x.changedAt), `${T}: steps and minutes kept, kind back to its turn`);
+    await p.click('#undo'); ok(await p.evaluate(i => findTask(i).kind, id) === 'pinned', `${T}: Undo takes the edit back`); await p.click('#redo');
     // Cancel discards edits, Back too
     await p.click(`${row} [data-action=edit-task]`); await p.fill('[data-field=name]', 'Nope'); await p.click('.form-dialog [aria-label=Cancel]');
     ok(await p.evaluate(i => appData.tasks.find(t => t.id === i).name, id) === LONG, `${T}: X discards task edits`);
     await p.click(`${row} [data-action=edit-task]`); await p.fill('[data-field=name]', 'Nope'); await p.goBack(); await p.waitForTimeout(100);
     ok(await p.evaluate(i => appData.tasks.find(t => t.id === i).name, id) === LONG && !(await p.isVisible('.form-dialog')), `${T}: Back discards task edits`);
     // Add an existing tag
-    await p.click(`${row} [data-action=edit-task]`);
     const floorsId = await p.evaluate(() => appData.groups.find(g => g.name === 'Floors').id);
     ok(await p.evaluate(i => appData.tasks.find(t => t.id === i).tags.length, id) === 0, `${T}: a section's + starts with no tags`);
-    await p.click('.form-dialog [data-action=add-tag]'); await top().locator('[data-put=Floors]').click(); await top().locator('[aria-label=Save]').click(); await save();
+    await p.click(`${row} [data-action=tags]`); await top().locator('[data-put=Floors]').click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(120);
     ok(await p.evaluate(([i, k]) => JSON.stringify(appData.tasks.find(t => t.id === i).tags) === JSON.stringify([k]), [id, floorsId]), `${T}: an existing tag goes on the task (no new tag)`);
     await p.click('#undo');
 
@@ -354,7 +325,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Delete task on the opened card itself (S174): last in the row, gone at once, the Undo arrow brings it back as it was
     if (!await p.locator(`.task-row[data-task-id="${vac}"].open`).count()) await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`);
     const vacWas = await p.evaluate(v => JSON.stringify(findTask(v)), vac);
-    ok(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).nth(3).textContent() === 'Delete task' && /^(Res|S)chedule$/.test(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).last().textContent()), `${T}: Delete task is fourth, as on daily tasks, and Schedule comes last (S181)`);
+    ok(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).nth(3).textContent() === 'Delete task' && /^(Res|S)chedule$/.test(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).nth(4).textContent()) && (await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).allTextContents()).slice(5, 7).join() === 'Notes,Tags', `${T}: Delete task is fourth, as on daily tasks, and then Schedule, Notes and Tags (S181, S287)`);
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=delete-task]`);
     ok((await count()).t === before.t - 1 && await p.locator('.form-dialog').count() === 0 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: Delete task on the card deletes it at once with an Undo toast`);
     await p.click('#undo'); ok(await p.evaluate(v => JSON.stringify(findTask(v)), vac) === vacWas, `${T}: Undo brings it back unchanged`);

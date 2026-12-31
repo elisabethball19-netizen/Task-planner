@@ -113,7 +113,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok((await task(LONG)).dueDate === null, `${T}: no date saves`); await p.evaluate(() => undoChange()); ok((await task(LONG)).dueDate === '2027-01-08', `${T}: Undo puts it back`);
     // Exact date changed or ended this week
     await p.evaluate(() => openTaskDialog(appData.tasks.find(t => t.name === 'Pay the water bill'))); await box('[data-field=start]').click(); await wait(); await box('[data-date="2026-12-20"]').click(); await save(); await save(); ok(await days('Pay the water bill') === '6', `${T}: a changed first date moves this week's one`);
-    await p.evaluate(() => { const t = appData.tasks.find(t => t.name === 'Pay the water bill'); openTaskDialog(t); }); await box('[data-field=notes]').fill('Account on the fridge'); await save(); ok(await days('Pay the water bill') === '6', `${T}: other changes leave the plan alone`);
+    await p.evaluate(() => { const t = appData.tasks.find(t => t.name === 'Pay the water bill'); openTaskDialog(t); }); await box('[data-field=minutes]').fill('7'); await save(); ok(await days('Pay the water bill') === '6', `${T}: other changes leave the plan alone`);
     // ---- an older backup with reminders
     await p.evaluate(old => { const d = { ...clone(appData), events: old, tasks: appData.tasks.filter(t => t.repeats), week: null }; window.localStorage.setItem(STORAGE_PREFIX + 'data', JSON.stringify(d)); }, old);
     await p.reload(); await wait(); await p.click('#bottomNav [data-view=today]');
