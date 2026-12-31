@@ -46,7 +46,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { appData.settings.textSize = 'normal'; appData.settings.showLastDone = false; renderView(); }); has(await rows(), 'Water plants / 10 min');
     await p.evaluate(() => { appData.settings.showMinutes = false; renderView(); }); l = await rows(); has(l, 'Water plants'); has(l, 'Clean bathrooms / 2 steps');
     await p.evaluate(() => { appData.settings.showLastDone = true; renderView(); }); has(await rows(), 'Water plants / Last done Dec 8'); await p.evaluate(() => { appData.settings.showMinutes = true; renderView(); });
-    await p.locator('.week-selector input[value="1"]').click(); await p.waitForTimeout(100); has(await rows(), 'Water plants / 10 min · Last done Dec 8'); await p.screenshot({ path: `${shots}/oneline-next-${page}.png`, fullPage: true });
+    await p.locator('.week-selector [data-week-tab="1"]').click(); await p.waitForTimeout(100); has(await rows(), 'Water plants / 10 min · Last done Dec 8'); await p.screenshot({ path: `${shots}/oneline-next-${page}.png`, fullPage: true });
     ok(!errors.length, `${page}: no errors ${errors}`);
   }
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);

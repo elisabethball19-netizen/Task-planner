@@ -148,7 +148,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const week2 = [pin('Take out the big trash and recycling bins', [2]), pin('Sweep floors', [2]), pin('Dust the shelves', [4]), { id: long, minutes: 15, lastDone: '2026-12-29' }];
   for (const file of ['index.html', 'test.html']) {
     const p = await page(week2, {}, file), nline = name => p.locator('.plan-task', { hasText: name }).first(), snap = f => file === 'index.html' ? p.screenshot({ path: `${shots}/${f}.png` }) : null;
-    await p.locator('.week-selector input[value="1"]').click(); const s0 = await pv(p);
+    await p.locator('.week-selector [data-week-tab="1"]').click(); const s0 = await pv(p);
     await nline('Sweep').locator('.plan-task-toggle').click(); await nline('Sweep').locator('[data-action=skip]').click(); await wait(p);
     ok(await nx(p) === 'Sweep floors@1' && !/Sweep/.test(await pv(p)) && /Not next week \(1\)/.test(await p.locator('[data-date^="out|"]').innerText()), `${file}: Not next week crosses it out on its day (${await nx(p)})`);
     await nline('Sweep').locator('.plan-task-toggle').click(); await snap('next-crossed'); ok((await nline('Sweep').locator('.task-action').allInnerTexts()).join('|') === 'Edit task|Restore task|Notes|Tags', `${file}: Edit task, Restore task`);
@@ -197,7 +197,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       await undo(q); ok(await pv(q) === s0, 'S266 one Undo on Next week');
     }
     const line = q.locator('.plan-task', { hasText: 'big' }).first();
-    await q.locator('.week-selector input[value="1"]').click(); await line.locator('.plan-task-toggle').click(); await line.locator('[data-action=change]').click(); await wait(q); await top(q).locator('[data-change=swap]').click(); await pickRow(q, 'dated'); await pickRow(q, 'lead'); await top(q).locator('[data-dialog-act=save]').click(); await wait(q); await wait(q);
+    await q.locator('.week-selector [data-week-tab="1"]').click(); await line.locator('.plan-task-toggle').click(); await line.locator('[data-action=change]').click(); await wait(q); await top(q).locator('[data-change=swap]').click(); await pickRow(q, 'dated'); await pickRow(q, 'lead'); await top(q).locator('[data-dialog-act=save]').click(); await wait(q); await wait(q);
     const now = await pv(q); ok(/dated@1/.test(now) && /lead@1/.test(now) && /along@1/.test(now) && /big@3/.test(now) && /a@3/.test(now), `S266 next week in the window (${now})`); await undo(q); ok(await pv(q) === s0, 'S266 its Undo');
   }
   // S266, her Yes 2:40 PM: several tasks can take one's place too, from any group. S267: 'Not this week / Later this week' only after a pick.
