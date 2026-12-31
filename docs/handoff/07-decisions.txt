@@ -373,5 +373,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 4:38 PM S292: 'In today's view, I would like to see "Note:" before the note, so that I know what it is at first glance'.
 - 2026-12-30 4:39 PM S293, on the buttons under Not this week: 'indented a bit, so that they're lined up under the name not under the down arrow'.
 - 2026-12-30 4:48 PM S294, on the closed Not this week and Completed lines: 'These should sit a little closer together'.
-- 2026-12-30 4:37 PM (her ask) S295: steps get notes and their own timer ('You wouldn't let me tag, time, or add note to steps?').
+- 2026-12-30 4:37 PM (her ask) S298: steps get notes and their own timer ('You wouldn't let me tag, time, or add note to steps?').
 - 2026-12-30 4:40 PM (her ask) S296: 'I'd kind of like the icons in task app to match the icon order in the meal app as much as possible'. Claude's choice: icons Board doesn't have fill the other spots, Done beside Edit and Start timer beside Not this week. This replaces S181's Schedule last.
