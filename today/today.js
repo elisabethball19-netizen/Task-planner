@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v250';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v251';   // keep equal to SHELL_VERSION in today/service-worker.js
 const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
 
 // From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
@@ -84,7 +84,8 @@ document.getElementById('view').addEventListener('change', event => {
   const box = event.target.closest('[data-check]'); if (!box) return;
   const key = box.dataset.check;
   loadData();
-  const line = { d: () => appData.tasks.some(t => t.id === key.slice(2)), e: () => !!findEntry(appData, key.slice(2)), g: () => key.slice(2).split(' ').every(k => findEntry(appData, k.slice(2))) }[key[0]];
+  const hasLine = k => k[0] === 'l' ? appData.doneLog.some(l => l.id === k.slice(2)) : !!findEntry(appData, k.slice(2));   // l: a done mark with no line (S348)
+  const line = { d: () => appData.tasks.some(t => t.id === key.slice(2)), e: () => !!findEntry(appData, key.slice(2)), l: () => hasLine(key), g: () => key.slice(2).split(' ').every(hasLine) }[key[0]];
   // A task removed or re-planned in Task Planner meanwhile: show the list as it is now instead.
   if (line && !line()) { renderView(); return; }
   handleWeekChange(event);

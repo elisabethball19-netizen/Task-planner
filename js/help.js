@@ -18,7 +18,7 @@ const HELP_PAGES = [
     ['Check off a task', 'Tap the box beside a task when it’s done. Tap it again if it isn’t.'],
     ['Open a task', 'Tap a task’s name to open it on This Week, where you can move it, change it or leave it out. Back brings you here again.'],
     ['Change the order', 'Hold a task until it turns green, then drag it up or down in its section. Daily tasks stay in that order every day.'],
-    ['Not this week', 'Tasks you left out of the week are listed here. Tap the X to bring one back. Tap the heading to close the list or open it again. Completed tasks closes the same way, and shows how many minutes those tasks add up to.'],
+    ['Not this week', 'Tasks you left out of the week are listed here. Tap the X to bring one back. Tap the heading to close the list or open it again. Completed tasks closes the same way, and shows how many minutes those tasks add up to. Daily tasks are in it when Settings counts them toward your time.'],
     ['Time a task', 'Tap a task’s minutes to start a timer.', null, 'timer'],
     ['Steps and notes', 'A down arrow {chevronDown} beside a task means it has steps or a note. Tap it to see them and check off one step at a time.'],
     ['Did it on an earlier day?', 'Open that day on This Week and check the task’s box. Uncheck it if it wasn’t done. Or tap its last done date, on This Week or in Tasks, and pick the day.'],
