@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v231';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v232';   // keep equal to SHELL_VERSION in today/service-worker.js
 const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
 
 // From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
@@ -93,6 +93,7 @@ document.getElementById('view').addEventListener('change', event => {
 document.getElementById('view').addEventListener('click', event => {
   const button = event.target.closest('button[data-action]'); if (!button) return; event.preventDefault();
   if (button.dataset.action === 'toggle-steps') { toggleSteps(button.dataset.stepsFold); return; }   // a task's steps (S199)
+  if (button.dataset.action === 'toggle-today-fold') { toggleTodayFold(button); return; }   // S321
   if (button.dataset.action === 'toggle-line') { const line = button.closest('[data-line]').dataset.line; openEntry = openEntry === line ? null : line; redrawOpened('.days-task', r => r.dataset.line === line); return; }   // its note and steps (S317)
   if (button.dataset.action === 'warn-close') { loadData(); closeWarnCard(button.dataset.kind); return; }   // O25, js/weather.js
   // D11: 'running low?' is answered here too. Work from what is saved now, and only if the question still stands.

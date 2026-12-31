@@ -1,4 +1,4 @@
-/* S318: opening a section that closes a longer one above it (Tasks, a trip's Pack and Trip prep) keeps it in view: js/week.js redrawInPlace,
+/* S322: opening a section that closes a longer one above it (Tasks, a trip's Pack and Trip prep) keeps it in view: js/week.js redrawInPlace,
    redrawOpened. To-do lists too. Run from the repo root: node tests/opensection_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
