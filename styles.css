@@ -1271,7 +1271,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .step-row .step-note{display:block;margin-top:2px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line}
 .whole-note{white-space:pre-line}
 label.step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}
-div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check instead of a box, as a done task there (S299) */
+div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check instead of a box, as a done task there (S302) */
 .step-row .plan-task-check svg{display:inline-block;margin:0 5px 0 0;vertical-align:-3px}
 
 /* S200: the Hide checked switch on Today, Pack and Trip prep, small and grey so it stays behind the title (same as Smorgas Board's Shopping List) */

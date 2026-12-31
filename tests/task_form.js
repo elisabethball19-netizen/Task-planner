@@ -26,7 +26,7 @@ async function editCardLink(p, n = 0) {
   await p.locator(`${CARD} .link-row`).nth(n).locator('[data-link-act=edit]').click(); await p.waitForTimeout(140);
 }
 const cardLinks = p => p.locator(`${CARD} .link-row-text`).evaluateAll(l => l.filter(e => e.closest('.link-row')).map(e => e.innerText.replace(/\s*\n+\s*/g, ' / ').trim()));
-// Done or Not done on the nth step of a Steps bar: a box on Today, else in the step's options (S299).
+// Done or Not done on the nth step of a Steps bar: a box on Today, else in the step's options (S302).
 async function tickStepRow(p, box, n = 0) {
   const row = box.locator('.step-row').nth(n); if (await row.locator('input').count()) { await row.click(); return; }
   if (!await row.evaluate(e => e.classList.contains('open'))) { await row.locator('.step-name').click(); await p.waitForTimeout(100); }

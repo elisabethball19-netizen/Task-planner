@@ -38,7 +38,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await box().locator('.step-row').count() === 2 && (await box().textContent()).includes('5 min · Not done yet'), `${N}: the steps are on the card`);
     await p.screenshot({ path: `${shots}/${N}-sb-tasks-open-360.png` }); let was = await all();
     await tick(0); ok(await last('k') === '14,-' && await logs('k') === 'a:5' && await lines('k') === '', `${N}: Disposal done by itself, unplanned (${await last('k')} ${await logs('k')})`);
-    ok(await isDone(0) && !await isDone(1) && await box().locator('input').count() === 0 && await box().locator('.step-row .plan-task-check').count() === 1 && await box().locator('.step-row-actions [data-action=not-done]').count() === 1 && (await box().textContent()).includes('5 min · Done today'), `${N}: a green check in front and Not done, no boxes (S299); the sink has none`);
+    ok(await isDone(0) && !await isDone(1) && await box().locator('input').count() === 0 && await box().locator('.step-row .plan-task-check').count() === 1 && await box().locator('.step-row-actions [data-action=not-done]').count() === 1 && (await box().textContent()).includes('5 min · Done today'), `${N}: a green check in front and Not done, no boxes (S302); the sink has none`);
     ok(await p.evaluate(() => JSON.stringify(previewNextWeek(appData, todayString()).entries.filter(e => e.taskId === 'k').map(e => e.partId))) === '["b"]', `${N}: only the sink still gets planned`);
     await box().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-sb-tasks-360.png` });
     await p.evaluate(() => undoChange()); ok(await all() === was, `${N}: Undo`); await p.evaluate(() => redoChange()); ok(await last('k') === '14,-', `${N}: Redo`);

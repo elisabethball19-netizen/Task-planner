@@ -843,7 +843,7 @@ function stepsBox(task, fold = null, add = false) {
     const tick = `<input type="checkbox" class="done-check" data-step-tick="${id}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${name}">`;
     // On Today a tap anywhere ticks, but on the minutes it starts the step's timer, as on the other rows there (S258); its note is under it.
     if (!fold) return `<label class="step-row${done ? ' done' : ''}">${tick}<span class="link-row-text"><span class="link-row-name">${name}</span><small>${[mins && canTimeRow({ done, taskId: task.id }) ? `<button type="button" class="step-min" data-action="timer" data-step="${id}" aria-label="${escapeHtml(`${mins}. Start timer for ${p.name}`)}"${appData.timer ? ' disabled' : ''}><u>${mins}</u></button>` : mins, when].filter(Boolean).join(' · ')}</small>${p.notes ? `<span class="step-note"><b>Note:</b> ${escapeHtml(p.notes)}</span>` : ''}</span></label>`;
-    // On a card there is no box (S299): the name opens the step's options (S298), Done among them, and a done step has a green check in front, as a task there.
+    // On a card there is no box (S302): the name opens the step's options (S298), Done among them, and a done step has a green check in front, as a task there.
     const key = `${task.id}|${p.id}`, isOpen = openStepRow === key, toggle = `data-action="toggle-step" aria-expanded="${isOpen}"`;
     const actions = [['edit-step', 'edit', 'Edit step'], ...(task.paused ? [] : done ? [['not-done', 'undo', 'Not done']] : [['done', 'check', 'Done'], TIMER_ACTION])];
     return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
@@ -1263,7 +1263,7 @@ function handleWeekClick(event) {
   const [kind, id] = [line.slice(0, 1), line.slice(2)];
   if (kind === 'g' && ['done', 'not-done', 'timer', 'skip', 'move', 'change'].includes(action)) { stepsAct(action, id.split(' ')); return true; }
   if (kind === 'u' && ['done', 'skip', 'move'].includes(action)) { leftOverAct(action, id); return true; }
-  if ((action === 'done' || action === 'not-done') && button.closest('.step-row-actions')) { tickStep(...stepOf(button, line), action === 'done'); return true; }   // S299
+  if ((action === 'done' || action === 'not-done') && button.closest('.step-row-actions')) { tickStep(...stepOf(button, line), action === 'done'); return true; }   // S302
   switch (action) {
     case 'toggle-steps': toggleSteps(button.dataset.stepsFold); break;
     case 'edit-step': openEditStep(...stepOf(button, line)); break;   // js/tasklist.js
