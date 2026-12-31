@@ -71,7 +71,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
       d6.prepLists = [{ id: 'pl', kind: 'company', prep: [], keep: [d6.tasks[0].id], changedAt: 1 }];
       const wc = makeWeekPlan(d6, '2026-12-14');
       out.company = { before: pc.entries.filter(e => e.day === 6).length, after: wc.entries.filter(e => e.day === 6).length };
-      out.companyLoad = [busyMinutesOn(d6, '2026-12-19'), busyMinutesOn(d6, '2026-12-20')].join();
+      out.companyLoad = [awayLeft(d6, '2026-12-19'), awayLeft(d6, '2026-12-20')].join(); d6.settings.awayWork = { company: 30 }; out.companyHalf = [busyMinutesOn(d6, '2026-12-19'), busyMinutesOn(d6, '2026-12-20')].join();
       d6.prepLists[0].prep = [{ id: 'cp1', name: 'Clean guest room', minutes: 45, daysBefore: 0 }, { id: 'cp2', name: 'Big shop', minutes: 100, daysBefore: 0 }];
       out.companyPrep = busyMinutesOn(d6, '2026-12-19');
       d6.prepLists[0].prep = [{ id: 'cp1', name: 'Clean guest room', minutes: 45, daysBefore: 0 }];
@@ -125,8 +125,8 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(r.prepWait === 'trip-car,trip-mail,trip-laundry,trip-pack' && r.prepWaitAfter === 0, `prep not ticked waits on Today until the trip starts (${r.prepWait})`);
     ok(r.prepLoad === 60 && r.prepLoadDone === 0, `a prep task's minutes count on its day until it's ticked (${r.prepLoad}, ${r.prepLoadDone})`);
     ok(r.company.after < r.company.before || r.company.before === 0, `company days get fewer tasks (${JSON.stringify(r.company)})`);
-    ok(r.companyLoad === '120,120', `every day of a visit counts 2 hours taken (${r.companyLoad})`);
-    ok(r.companyPrep2 === 120 && r.companyPrep === 145, `company prep due that day counts within the 2 hours, more prep counts as itself (${r.companyPrep2}, ${r.companyPrep})`);
+    ok(r.companyLoad === '0,0' && r.companyHalf === '30,30', `every day of a visit takes no tasks that can wait, or as much as she wants (S357) (${r.companyLoad}, ${r.companyHalf})`);
+    ok(r.companyPrep2 === 75 && r.companyPrep === 175, `company prep due that day comes out of the time she wants (${r.companyPrep2}, ${r.companyPrep})`);
     ok(r.companyEvery === 'true,false', 'while company is here Every day tasks show, unless they have Don’t schedule during company (S176)');
     ok(r.companyKeep.startsWith('6,') && !r.companyKeep.endsWith(',6'), `a kept task stays on a company day, others move (${r.companyKeep})`);
     ok(r.tripEase === '2,2,true', `a trip added mid-week moves floating tasks off and leaves a set-day task for next time (${r.tripEase})`);

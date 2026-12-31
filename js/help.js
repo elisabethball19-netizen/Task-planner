@@ -7,7 +7,7 @@
 const HELP_TASK_ROWS = {
   timer: ['timer', 'Start timer', 'Time how long the task takes you. You can hide this icon in Settings, under Display, then Task cards.'],
   move: ['move', 'Reschedule', 'Move it to another day. Later this week lets the app find the day and make room. For a repeating task, choose Just this once or Always for a day you pick.'],
-  skip: ['skip', 'Not this week', 'Leave it off this week. It goes under Not this week on its day. Tap it there to restore it, until the day is over. A one-time task comes back next week.'],
+  skip: ['skip', 'Not this week', 'Leave it off this week. It goes under Not this week on its day. Tap it there to restore it, until the day is over. After that, open the day on This Week and check it if you did it that day. A one-time task comes back next week.'],
   change: ['shuffle', 'Change task', 'Put other tasks in its place: one or more you pick, or one the app suggests, starting with tasks about as long. Then choose if this one waits for its next turn or goes later this week. Swap day trades it with one or more tasks from another day; on a day that has the task already, the two become one.'],
   edit: ['edit', 'Edit task', 'Permanently change the task.'],
   notes: ['note', 'Notes', 'Write something down about the task, like the filter size. A task with a note shows this icon beside its name. Tap it to read the note.'],
@@ -78,7 +78,7 @@ const HELP_PAGES = [
       ['week', 'Schedule', 'Put the task on any day you like. For a repeating task that isn’t urgent, pick Soon and the app finds a day with room. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.'],
       ['pin', 'Pin', 'For a one-time task with no date: it goes first when the app has time to fit one in, until it’s done. Tap Unpin to take it back.']]],
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
-      ['people', 'Company, trips and holidays', 'Turn on the tasks that can be planned while you have company, are on a trip or on a holiday. The rest go on a day after, or wait for their next turn. You can also choose how much time company or a holiday takes up.'],
+      ['people', 'Company, trips and holidays', 'Turn on the tasks that can be planned while you have company, are on a trip or on a holiday. The rest go on a day after, or wait for their next turn. You can also choose how much time you want for tasks while company’s here and on holidays.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],
       ['person', 'Who does it', 'Pick who does each task. It shows here when Show “Who does it?” is on in Settings, under Display.'],
       ['week', 'Full weeks', 'Pick Must do, Can slip or Can wait for each task, for weeks that get too full.'],
@@ -145,7 +145,7 @@ const HELP_PAGES = [
       ['check', 'Save settings', 'Keep your changes.'],
       ['close', 'Cancel settings', 'Undo the changes you just made.']]],
     ['Today', 'Move done tasks to the bottom of the list.'],
-    ['This Week', 'Tap the circle beside a day to start your week on it. Choose how much time you want to spend on tasks each day. The app says how much time your repeating tasks need, and can suggest times that keep up. Tap Hours you finish each day to see how much you get done on each day of the week. After your first month it also suggests how to divide your time. Tap Holidays with fewer tasks to pick the holidays you want fewer tasks on, or to add your own. Each one counts as 2 hours taken, like a day with company.'],
+    ['This Week', 'Tap the circle beside a day to start your week on it. Choose how much time you want to spend on tasks each day. The app says how much time your repeating tasks need, and can suggest times that keep up. Tap Hours you finish each day to see how much you get done on each day of the week. After your first month it also suggests how to divide your time. Tap Holidays with fewer tasks to pick the holidays you want fewer tasks on, or to add your own. They get the time you choose for holidays: open Tasks, then the three dots, then Company, trips and holidays.'],
     ['Weather', 'Add your town to see the forecast on This Week, to plan outdoor tasks on dry days, and to get a card on Today before bad weather. To mark a task as outdoor, open Edit task, or use Outdoor tasks under the three dots on Tasks. Pick the warnings you want, and tap a pencil to change what you do to get ready. The forecast and warnings come from the National Weather Service, for the next 7 days.'],
     ['People', 'Add your family, so you can choose who does a task and pack for each person.'],
     ['Master lists', 'Change your full packing list, the jobs to do before trips, company and birthdays, and your tags. A tag like Upstairs can also plan its tasks on the same day: tap the tag and turn on Plan these tasks together. It works for a step with that tag too, like the upstairs part of Clean bathrooms.'],
