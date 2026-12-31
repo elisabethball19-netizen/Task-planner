@@ -1315,6 +1315,7 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .swap-day{margin:0 0 8px;padding:8px 10px 4px;border-radius:10px;color:#2b3340}
 .swap-day>.choice-option.selected{background:none;box-shadow:none}   /* the day keeps its color; the filled circle shows the pick */
 .swap-day>strong{font-weight:500;color:#3c4850}
+.swap-day>.swap-note{display:block;color:#3c4850;font-size:calc(13px * var(--text-factor,1))}
 .suggest-task{padding:10px 0 14px;overflow-wrap:anywhere}
 .suggest-task strong{display:block;font-size:calc(18px * var(--text-factor,1))}
 .suggest-task small{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}

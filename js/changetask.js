@@ -93,10 +93,12 @@ function openSwapDay(at, name, plain, days, done) {   // name: with its minutes;
     build: body => {
       const showMinutes = displaySetting('showMinutes');
       const row = (value, text, small, off) => `<label class="choice-option${off ? ' is-off' : ''}"><input type="checkbox" class="pick-check" value="${value}"${off ? ' disabled' : ''}><span class="change-task-name">${escapeHtml(text)}${small ? `<small>${escapeHtml(small)}</small>` : ''}</span></label>`;
-      const already = x => `${plain} is already on ${WEEKDAYS[weekdayAt(x.day)]}`;
-      body.innerHTML = `<p class="field-hint">Pick one or more tasks from one day to trade days with ${escapeHtml(name)}.</p>${days.map((x, i) => `<div class="swap-day day-${weekdayAt(x.day)}" role="group" aria-label="${WEEKDAYS[weekdayAt(x.day)]}"><strong>${WEEKDAYS[weekdayAt(x.day)]}</strong>${x.lines.length
-        ? x.lines.map((l, k) => row(`${i} ${k}`, changeName(l), l.off ? x.off || l.twin ? already(x) : 'Can’t trade with this one' : showMinutes ? minutesText(l.minutes) : '', l.off)).join('')
-        : row(`${i} -`, x.off ? already(x) : 'Nothing planned: move it here', '', x.off)}</div>`).join('')}`;
+      // S334: a task that is on that day already can be picked too; the two become one.
+      const already = (what, day) => `${what} is already on ${WEEKDAYS[weekdayAt(day)]}`;
+      const small = l => l.off ? 'Can’t trade with this one' : [showMinutes ? minutesText(l.minutes) : '', l.double ? already(changeName(l), at.day) : ''].filter(Boolean).join(' · ');
+      body.innerHTML = `<p class="field-hint">Pick one or more tasks from one day to trade days with ${escapeHtml(name)}.</p>${days.map((x, i) => `<div class="swap-day day-${weekdayAt(x.day)}" role="group" aria-label="${WEEKDAYS[weekdayAt(x.day)]}"><strong>${WEEKDAYS[weekdayAt(x.day)]}</strong>${x.twin ? `<small class="swap-note">${escapeHtml(already(plain, x.day))}</small>` : ''}${x.lines.length
+        ? x.lines.map((l, k) => row(`${i} ${k}`, changeName(l), small(l), l.off)).join('')
+        : row(`${i} -`, 'Nothing planned: move it here', '')}</div>`).join('')}`;
       const foot = pickFoot(body), paint = () => {
         body.querySelectorAll('.pick-check').forEach(i => { const [d, k] = i.value.split(' '); i.checked = +d === on && picked.has(k); i.closest('label').classList.toggle('selected', i.checked); });
         foot.hidden = !picked.size;

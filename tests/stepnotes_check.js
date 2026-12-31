@@ -21,8 +21,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     p.on('pageerror', e => errors.push(e.message)); p.setDefaultTimeout(5000);
     let now = new Date('2026-12-30T09:00:00'); await p.clock.setFixedTime(now); await p.goto(`${base}/${page}`);
     await p.evaluate(() => {
-      commitChange('x', d => { d.settings.setupDone = true; const add = f => d.tasks.push(makeTask({ kind: 'turn', every: 1, unit: 'week', minutes: 10, lastDone: '2026-12-20', ...f }));
-        const two = (a, n, m) => n.map((x, i) => ({ id: a + (i + 1), name: x, minutes: m, lastDone: '2026-12-20' }));
+      commitChange('x', d => { d.settings.setupDone = true; const add = f => d.tasks.push(makeTask({ kind: 'turn', every: 1, unit: 'week', minutes: 10, lastDone: '2026-11-20', ...f }));
+        const two = (a, n, m) => n.map((x, i) => ({ id: a + (i + 1), name: x, minutes: m, lastDone: '2026-11-20' }));
         add({ id: 'c', name: 'Clean bathrooms', minutes: 40, parts: two('c', ['Sinks and the counter around them, with the mirrors', 'Tubs'], 20), notes: 'Blue spray only' });
         add({ id: 'k', name: 'Kegels', kind: 'always', unit: 'day', minutes: 10, parts: two('k', ['Morning', 'Evening'], 5) });
         add({ id: 'z', name: 'Pool', paused: true, parts: two('z', ['Skim'], 5) });
@@ -73,7 +73,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => openTagsDialog(findTask('c'), 'c2')); await wait(); await dlg().locator('[data-drop]').click(); await save(); ok(!('tags' in await part('c2')), `${T}: taken off`);
     await p.evaluate(() => { showView('week'); }); await wait();
     // ---- Today: the notes are read there, a step's minutes start its timer
-    await p.evaluate(() => { commitChange('n', d => { d.tasks.find(t => t.id === 'k').parts[1].notes = 'Lying down'; d.week.entries.filter(e => e.partId === 'c2').forEach(e => { e.done = false; e.doneDate = null; e.doneLogId = null; }); }); showView('today'); }); await wait();
+    await p.evaluate(() => { commitChange('n', d => { d.tasks.find(t => t.id === 'k').parts[1].notes = 'Lying down'; d.week.entries.filter(e => e.partId === 'c2').forEach(e => { e.done = false; e.doneDate = null; e.doneLogId = null; }); d.tasks.find(t => t.id === 'c').parts[1].lastDone = '2026-11-20'; }); showView('today'); }); await wait();
     const today = t => p.locator('.days-task', { hasText: t }).first(); await today('Clean bathrooms').locator('.days-task-more').click(); await wait(); ok(await p.locator('.days-steps-list>.step-note').allInnerTexts().then(a => a.join()) === 'Note: Glass cleaner,Note: Scrub', `${T}: Today shows each step's note under it`); await p.screenshot({ path: `${shots}/${T}-stepnote-today.png` });
     await today('Wash windows').locator('.days-task-more').click(); await wait(); ok(/Ladder/.test(await p.locator('.days-task-open').innerText()), `${T}: also when one step is alone`);
     await today('Kegels').locator('.days-task-more').click(); await wait(); ok(/Lying down/.test(await p.locator('.days-task-open').innerText()) && await p.locator('.days-task-open .days-min-timer').count() === 1, `${T}: and in a daily task's steps, minutes to tap on the one left`); await p.screenshot({ path: `${shots}/${T}-stepnote-today2.png` });
