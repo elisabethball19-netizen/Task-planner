@@ -232,7 +232,7 @@ function dayCard(day, today, preview = null) {
   const jobs = jobsDoneOn(appData, date).map(eventLine), doneEntries = doneOnDate(appData, date), done = [...jobs, ...dayLines(doneEntries, day)];
   return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${fillLine(day, today)}${outFold}${dayFold(date, 'Completed', done, jobs.length + doneEntries.length)}${events || lines || out.length || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
 }
-// Its rows have a box to check or uncheck for that day (S332), also what she left out of the week (S357); only the box takes a tap.
+// Its rows have a box to check or uncheck for that day (S332), also what she left out of the week (S358); only the box takes a tap.
 function pastList(title, items, date, done = false) {
   if (!items.length) return '';
   const name = x => x.prep ? `${x.prep.name} (${x.event.name})` : entryName(appData, x);
@@ -1157,7 +1157,7 @@ function openDayKind(day) {
     build: body => {
       const current = dayKindOn(appData, date);
       const sky = date < today ? '' : dateWeatherWords(date);   // O25
-      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}${holiday && awayTime(appData, 'holidays') ? `<p class="field-hint">${escapeHtml(holiday)} counts as ${awayText(awayTime(appData, 'holidays')).toLowerCase()} taken, so fewer tasks are planned.</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
+      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}${holiday && awayWork(appData, 'holidays') !== 'usual' ? `<p class="field-hint">${escapeHtml(holiday)}: ${awayWork(appData, 'holidays') ? `up to ${timeText(awayWork(appData, 'holidays'))} of tasks` : 'only Must do tasks, daily tasks and ones with a set day or date'}.</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
         `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
         <div class="radio-picks day-repeat" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
           `<button type="button" class="radio-pick" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;
@@ -1304,7 +1304,7 @@ function markOneTimeNotDone(d, taskId, today) {
    Unchecked: as if it was never checked. Every done mark of that day goes, the last done date is the one before, and the line opens again under
    the rules for any missed task (carriesOver in js/plan.js); an About every one comes back this week if it can (placeAgain there). A task done that day without being planned for it goes back to where it was. */
 const sameTask = (x, taskId, partId) => x.taskId === taskId && (x.partId || null) === partId;
-// out: its line under Not this week, when it was left out (S357). It keeps how it was, so unchecking puts it back there (reopenEntry).
+// out: its line under Not this week, when it was left out (S358). It keeps how it was, so unchecking puts it back there (reopenEntry).
 function pastDone(d, taskId, partId, date, today, out = null) {
   const task = d.tasks.find(t => t.id === taskId), start = d.week.weekStart, day = daysBetween(start, date);
   const e = out || dayResult(d, day).leftList.find(x => !x.prep && sameTask(x, taskId, partId)); if (!task || !e) return;
@@ -1347,7 +1347,7 @@ function pastUndone(d, taskId, partId, date, today, step = null) {
     back.forEach(x => { if (addDays(d.week.weekStart, x.day) >= today && !d.week.entries.some(y => sameTask(y, taskId, x.partId || null) && y.day === x.day && !y.skipped)) d.week.entries.push(touch({ ...x })); });
   }
   if (isRepeating(task)) { for (const id of new Set([...logs, ...lines].flatMap(x => x.partId ? [x.partId] : task.parts.length ? task.parts.map(p => p.id) : [null]))) placeAgain(d, task, id, date, today); return; }
-  if (task.paused || (lines.length && lines.every(e => wasOut.has(e)))) return;   // back under Not this week (S357)
+  if (task.paused || (lines.length && lines.every(e => wasOut.has(e)))) return;   // back under Not this week (S358)
   // A one-time task goes on today, however full it is (her answer 2026-12-31 8:21 AM), and shows as not completed on the day it was unchecked.
   const now = dayIndex(today, firstWeekday(d)), open = d.week.entries.filter(e => e.taskId === taskId && !e.done && !e.skipped), mine = open.filter(e => lines.includes(e));
   const here = mine.length ? mine : open.filter(e => !e.partId || (e.partId || null) === partId); if (!here.length) { const e = newEntry({ taskId, partId, day: now, oneTime: true }); d.week.entries.push(e); here.push(e); }
@@ -1357,7 +1357,7 @@ function pastUndone(d, taskId, partId, date, today, step = null) {
 function checkPast(box) {
   const { pastCheck: key, date } = box.dataset, on = box.checked;
   if (key.startsWith('q:')) { setPrepDone(key.slice(2), on, date); return; }
-  if (key.startsWith('x:')) { const ids = key.slice(2).split(' '); if (!commitChange('Done', d => { for (const id of ids) { const e = findEntry(d, id); if (e?.skipped) pastDone(d, e.taskId, e.partId || null, date, todayString(), e); } })) renderView(); return; }   // left out of the week, done after all (S357)
+  if (key.startsWith('x:')) { const ids = key.slice(2).split(' '); if (!commitChange('Done', d => { for (const id of ids) { const e = findEntry(d, id); if (e?.skipped) pastDone(d, e.taskId, e.partId || null, date, todayString(), e); } })) renderView(); return; }   // left out of the week, done after all (S358)
   if (key.startsWith('d:')) { const id = key.slice(2); if (!commitChange('Not done', d => takeBackMarks(d, id, d.doneLog.filter(l => l.everyDay && l.taskId === id && l.date === date).reverse(), date))) renderView(); return; }   // a daily task (S350)
   const [taskId, partId, step] = key.slice(2).split('|');
   if (!commitChange(on ? 'Done' : 'Not done', d => (on ? pastDone : pastUndone)(d, taskId, partId || null, date, todayString(), step || null))) renderView();

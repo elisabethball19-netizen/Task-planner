@@ -1,6 +1,6 @@
 /* Logic checks for 'Just this once' / 'Always' in the Reschedule window (S210, 2026-12-28). Plain functions first, then both
    pages at 360px. Run from the repo root: node tests/always_check.js */
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'); require('./no_holidays');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };

@@ -12,7 +12,7 @@
                  added (she put it on that day with Schedule on the Tasks page, so it isn't one the app planned),
                  ahead (ticked from next week's preview), away (left out for a trip), afterAway (S214: a turn a trip or company took, on the first free day after; forDate is its own date), forDate (the date of the turn it stands for, once it was moved or carried off it),
                  spare (S220: a one-time task with no date the app put in spare time; placeSpare), passed (S242: a missed step, laid out again),
-                 past (S217: goes past her time: it waited a week already, or is longer than any of her days), missed (dates that went by with it on their card and not done, S171), wasOut (the line as it was under Not this week, before it was checked on a past day, S357), tookOff (later lines of the same turn, gone while a past day's box is checked, S332; on a line with `again`, what it replaced), again (the past day it was unchecked on, S335), changedAt }],
+                 past (S217: goes past her time: it waited a week already, or is longer than any of her days), missed (dates that went by with it on their card and not done, S171), wasOut (the line as it was under Not this week, before it was checked on a past day, S358), tookOff (later lines of the same turn, gone while a past day's box is checked, S332; on a line with `again`, what it replaced), again (the past day it was unchecked on, S335), changedAt }],
      waited ({ 'taskId:partId': weeks } for tasks never done, waitedWeeks), unfit (keys of the tasks that found no room when this plan was made, leftOver), madeRoom (keys of the ones taken off for Later this week, S245),
      changedAt }
    Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
@@ -225,8 +225,8 @@ function dayLimit(data, date, nudge = null) { return ownTimes(data) ? 60 * dayWe
    own time for that day, else about an hour (half on a Busy day). The appointment comes off it, so 3 hours leaves nothing. */
 const PLAIN_DAY = 60;
 function dayRoom(data, date, nudge = null) { return PLAIN_DAY * dayWeight(data, date) * (NUDGE[nudge] || 1); }
-// A holiday or company day set to take the whole day (S353) is filled too.
-function filledByAppointment(data, date, nudge = null) { if (awayMinutes(data, date) === Infinity) return true; const m = appointmentMinutes(data, date); return m > 0 && m >= dayRoom(data, date, nudge); }
+// A holiday or company day she wants no tasks on (S357) is filled too.
+function filledByAppointment(data, date, nudge = null) { if (awayLeft(data, date) === 0) return true; const m = appointmentMinutes(data, date); return m > 0 && m >= dayRoom(data, date, nudge); }
 /* How much time the week needs to keep up (S147, her ask 2026-12-27): every repeating task's minutes spread over how often it
    comes up, for the tasks that count toward her time (not paused, ended or someone else's; daily ones only when she counts them). A task with active months
    counts only in those months, where all its turns have to fit. pinned: the part on set weekdays, daily tasks included,
@@ -530,14 +530,15 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const load = Array(7).fill(0);
   keep.forEach(e => { if (!e.skipped) load[timeDay({ weekStart }, e)] += minutesOf(e); });
   // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
-  for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d), false); load[d] += b === Infinity ? 1e9 : b; }
+  for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d), false, nudge); load[d] += b === Infinity ? 1e9 : b; }
   // O25: an outdoor task stays off days with rain or strong wind while another day of the plan is fine (js/weather.js).
   const dry = new Map(), dryLeft = task => { if (!dry.has(task.id)) dry.set(task.id, [0, 1, 2, 3, 4, 5, 6].some(d => d >= startDay && dayFits(data, task, dateAt(d)) && !outdoorOff(data, task, dateAt(d)))); return dry.get(task.id); };
   const fits = (task, day) => dayFits(data, task, dateAt(day)) && !(outdoorOff(data, task, dateAt(day)) && dryLeft(task));
   // S194: nothing that can wait goes on a day an appointment has filled (unless that is every day of the week).
   const filled = [0, 1, 2, 3, 4, 5, 6].map(d => filledByAppointment(data, dateAt(d), nudge)), allFilled = filled.every(Boolean);
-  const taken = [0, 1, 2, 3, 4, 5, 6].map(d => awayMinutes(data, dateAt(d)) === Infinity);   // S353: these take nothing that can wait, also when the whole week is like that
-  const mayUse = (c, d) => taken[d] && c.minutes && !mustDo(c.task) ? false : !filled[d] || allFilled || !c.minutes || mustDo(c.task) || rhythmDays(c.task) < 7;
+  // S357: with no time wanted for tasks, a day takes nothing that can wait, also when the whole week is like that; with some, no more than that.
+  const wanted = [0, 1, 2, 3, 4, 5, 6].map(d => awayLeft(data, dateAt(d)));
+  const mayUse = (c, d) => wanted[d] !== Infinity && c.minutes && !mustDo(c.task) && (!wanted[d] || (!own && c.minutes > dayRoom(data, dateAt(d), nudge) - load[d])) ? false : !filled[d] || allFilled || !c.minutes || mustDo(c.task) || rhythmDays(c.task) < 7;
   // The days from `from` on for a task; a 'Must get done' one takes a day off when nothing else is left.
   const daysFor = (task, from) => {
     const ahead = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), open = ahead.filter(d => fits(task, d));
@@ -559,7 +560,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   // beside their set-day tasks, and this is the best of them with nothing else picked for it yet (so it isn't left out forever).
   const fixedLoad = [...dailies], usually = d => limit[d] - fixedLoad[d];
   const longest = task => Math.max(...[0, 1, 2, 3, 4, 5, 6].filter(d => fits(task, d)).map(usually));
-  const hasRoom = (c, d) => !own || !c.minutes || c.minutes <= room(d) || (c.minutes > longest(c.task) && usually(d) === longest(c.task) && !picked[d] && dailies[d] < limit[d] && busyMinutesOn(data, dateAt(d), false) < limit[d]);
+  const hasRoom = (c, d) => !own || !c.minutes || c.minutes <= room(d) || (c.minutes > longest(c.task) && usually(d) === longest(c.task) && !picked[d] && dailies[d] < limit[d] && busyMinutesOn(data, dateAt(d), false, nudge) < limit[d]);
   // The days with room; for a 'Must get done' task all its days when none has any.
   // S217: a task that waited a week already goes a bit past the week's usual time when it must; one longer than all of it goes once.
   // The times she set for her days are hers: nothing goes past those for this, This Week tells her what didn't fit instead (leftOver).

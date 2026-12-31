@@ -253,6 +253,7 @@ body:is([data-text-size=large],[data-text-size=extra]) .week-top{flex-wrap:wrap;
 /* One of a few choices that stays picked (S186, her ask 2026-12-28): radio circles, like .choice-option's. A plain button (.week-nudge) is for something that happens on one tap. */
 .radio-picks{display:flex;flex-wrap:wrap;gap:0 18px}
 .radio-picks.two-up{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.radio-picks.link-kinds{grid-template-columns:repeat(2,minmax(max-content,1fr));gap:0 8px}.link-kinds .radio-pick{gap:7px}   /* one line each, also in larger text (S355) */
 .radio-picks.one-line{justify-content:space-between;gap:0 8px}
 .radio-picks.one-line .radio-pick{gap:6px;min-height:34px;padding:6px 0}   /* Add prep task still fits whole above the keyboard */
 .radio-picks.stacked{flex-direction:column;flex-wrap:nowrap}
@@ -1396,7 +1397,8 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .note-pin svg{width:20px;height:20px;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .note-row.locate-flash::before{inset:0;border-radius:12px}
 .form-dialog-body.note-sheet{overflow:hidden;gap:10px}
-.note-sheet>.note-text{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;font-size:calc(16px * var(--text-factor,1));line-height:1.55;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.note-sheet>.note-text{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;font-size:calc(16px * var(--text-factor,1));line-height:1.55}
+.note-line[data-line-at]{touch-action:pan-y pinch-zoom}   /* a hold opens its options (S356); Copy line is one of them */
 .note-text a{color:#2f6b4d}
 .note-add{display:flex;align-items:center;gap:4px;margin:0}
 .note-add .field-input{flex:1;min-width:0}

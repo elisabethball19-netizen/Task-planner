@@ -95,7 +95,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     same(await place({ loose: true, room: true }), { me: '6' }, 'also one that was never planned for that day');
     same(await place({ loose: true, room: true, last: '2026-12-14' }), { me: '' }, 'but not before its time');
     same(await place({ room: true, me: { every: 3, unit: 'day' } }), { me: '2,6' }, 'every 3 days too');
-    // S357: Not this week has boxes too. Left out on that Wednesday: an About every one, a set-day one, a one-time one, two steps together.
+    // S358: Not this week has boxes too. Left out on that Wednesday: an About every one, a set-day one, a one-time one, two steps together.
     await p.evaluate(() => saveQuietly(d => { d.week.entries = d.week.entries.filter(e => !(e.taskId === 'sills' && e.day === 5)); for (const e of d.week.entries.filter(e => ['sills', 'trash', 'gift', 'bath'].includes(e.taskId))) { e.day = 2; delete e.missed; delete e.carried; delete e.late; delete e.forDate; } for (const e of d.week.entries.filter(e => ['sills', 'trash', 'gift', 'bath'].includes(e.taskId))) leaveOut(d, e.id, '2026-12-16', true); }));
     await p.reload(); await p.click('#bottomNav [data-view=week]'); await wait(); if (!await card.locator('.past-list').count()) { await card.locator('.past-day-toggle').click(); await wait(); }
     const oc = await count(), ol = await lists(), lines = id => p.evaluate(id => JSON.stringify(appData.week.entries.filter(e => e.taskId === id).map(e => ({ ...e, changedAt: 0 })).sort((a, b) => a.id.localeCompare(b.id))), id), total = s => s.match(/^(\d+) of (\d+)/).slice(1).map(Number), [d0, t0] = total(oc);

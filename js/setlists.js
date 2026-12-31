@@ -100,19 +100,18 @@ function switchList({ what, isOn, set, ...rest }) {
 /* Company, trips and holidays (S195, S343 her ask 2026-12-31 for the third tab): on = the app may plan the task then, her wording ('can be
    scheduled'), so the other way round from Edit task's 'Don't schedule…'. The tabs keep one draft. Holidays are the ones that are on in
    Settings (js/holidays.js). */
-const awayText = v => v === 0 ? 'None' : v === 'day' || v === Infinity ? 'The whole day' : timeText(v);
-// S353: which weekdays still have time for “About every” tasks when this much is taken, by her usual week; their switches do nothing on the others.
-function awayNote(data, taken) {
-  const usual = { ...data, events: [], settings: { ...data.settings, dayKinds: { ...data.settings.dayKinds, dates: {} }, holidays: { none: true } } };
-  const open = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(weekStartOf(todayString(), firstWeekday(data)), k)).filter(d => taken !== Infinity && dayLimit(usual, d) - dailyLoad(usual, d) > taken);
-  if (open.length === 7) return '';
-  if (!open.length) return 'That leaves no time for “About every” tasks on these days, even ones that are on. Only Must do ones are planned.';
-  return `“About every” tasks only fit on ${new Intl.ListFormat('en').format(open.map(d => parseDate(d).toLocaleDateString(undefined, { weekday: 'long' })))}. Your other days have no time left for them.`;
+const awayText = v => v === 0 ? 'None' : v === 'usual' ? 'My usual time' : timeText(v);
+const AWAY_ASKS = { company: 'How much time do you want for tasks while company’s here?', holidays: 'How much time do you want for tasks on holidays?' };
+// What that leaves out, so a switch that is on never looks like a promise (S353, shorter since S357).
+function awayNote(data, v) {
+  if (v === 0) return 'Only Must do tasks, daily tasks and ones with a set day or date are planned, even if others are on.';
+  const days = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(weekStartOf(todayString(), firstWeekday(data)), k));
+  return v !== 'usual' && days.every(d => dailyLoad(data, d) >= v) ? 'Your daily tasks already take all of that.' : '';
 }
-// Saves the picked times. When a day left this week takes up a different time now, its tasks move to lighter days, like after adding company.
+// Saves the picked times. When a day left this week gets a different time now, its tasks move to lighter days, like after adding company.
 function saveAwayTimes(d, times, today) {
-  const days = d.week ? [0, 1, 2, 3, 4, 5, 6].map(k => addDays(d.week.weekStart, k)).filter(x => x >= today) : [], taken = () => days.map(x => awayMinutes(d, x)).join(), was = taken();
-  d.settings.awayTime = { ...d.settings.awayTime, ...times };
+  const days = d.week ? [0, 1, 2, 3, 4, 5, 6].map(k => addDays(d.week.weekStart, k)).filter(x => x >= today) : [], taken = () => days.map(x => awayLeft(d, x)).join(), was = taken();
+  d.settings.awayWork = { ...d.settings.awayWork, ...times };
   if (taken() !== was) easeBusyDays(d, today);
 }
 const KEEP_OFF_TABS = [['noCompany', 'Company', 'Plan with company', 'set-company-3', 'while you have company.'], ['noTrips', 'Trips', 'Plan on trips', 'set-trips-3', 'while you’re on a trip.'],
@@ -121,14 +120,14 @@ function openKeepOffList() {
   const draft = { noCompany: new Map(), noTrips: new Map(), noHolidays: new Map() }; let tab = 'noCompany';
   const saved = { noCompany: t => !!t.noCompany, noTrips: offTrips, noHolidays: t => !!t.noHolidays }, off = (key, t) => draft[key].has(t.id) ? draft[key].get(t.id) : saved[key](t);
   const now = () => KEEP_OFF_TABS.find(([k]) => k === tab);
-  const times = {}, timeOf = kind => kind in times ? times[kind] : awayTime(appData, kind) === Infinity ? 'day' : awayTime(appData, kind), kindOf = () => ({ noCompany: 'company', noHolidays: 'holidays' })[tab];
-  const timesChanged = () => Object.keys(times).some(k => (times[k] === 'day' ? Infinity : times[k]) !== awayTime(appData, k));
+  const times = {}, timeOf = kind => kind in times ? times[kind] : awayWork(appData, kind), kindOf = () => ({ noCompany: 'company', noHolidays: 'holidays' })[tab];
+  const timesChanged = () => Object.keys(times).some(k => times[k] !== awayWork(appData, k));
   return switchList({
     title: 'Company, trips and holidays', changed: () => timesChanged() || Object.values(draft).some(m => m.size), none: 'No repeating tasks yet.',
     top: () => `<div class="library-tabs" role="tablist">${KEEP_OFF_TABS.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-off-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
     head: () => {
       const kind = kindOf(); if (!kind) return '';
-      const label = kind === 'company' ? 'Time company takes up each day' : 'Time a holiday takes up', v = timeOf(kind), note = awayNote(appData, v === 'day' ? Infinity : v);
+      const label = AWAY_ASKS[kind], v = timeOf(kind), note = awayNote(appData, v);
       return `<div class="field away-time"><span class="field-label">${label}</span>${pickerButton('away-time', v, awayText(v), label)}${note ? `<p class="field-hint" data-away-note>${escapeHtml(note)}</p>` : ''}</div>`;
     },
     tip: () => [now()[3], `Turn on the tasks that can be planned ${now()[4]} “About every” tasks that are off go on another day when there’s time. Tasks with set days or dates go on the first free day after, unless their next turn is within a week.`],
@@ -137,7 +136,7 @@ function openKeepOffList() {
     isOn: t => !off(tab, t), set: (t, on) => { if (saved[tab](t) === !on) draft[tab].delete(t.id); else draft[tab].set(t.id, !on); },
     wire: ({ body, redraw }) => body.addEventListener('click', e => {
       const pick = e.target.closest('[data-field=away-time]'), kind = kindOf();
-      if (pick) { openChoiceDialog({ title: pick.previousElementSibling.textContent, value: timeOf(kind), choices: AWAY_TIMES.map(v => ({ value: v, label: awayText(v) })), onPick: v => { times[kind] = v === 'day' ? v : Number(v); redraw(); } }); return; }
+      if (pick) { openChoiceDialog({ title: pick.previousElementSibling.textContent, value: timeOf(kind), choices: AWAY_WORK.map(v => ({ value: v, label: awayText(v) })), onPick: v => { times[kind] = v === 'usual' ? v : Number(v); redraw(); } }); return; }
       const b = e.target.closest('[data-off-tab]'); if (!b) return;
       tab = b.dataset.offTab; body.querySelectorAll('[data-off-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
     }),
@@ -245,7 +244,7 @@ function openTimeList() {
   });
 }
 
-/* All links (S198): every link once. Goes with: under the task the others go along with, one row for each that follows it; Keep apart:
+/* All links (S198): every link once. Goes with: under the task the others go along with, one row for each that follows it; Doesn’t go with:
    under the task that keeps it. The rows are the Links box's own (js/links.js): a tap opens Edit task, Pause, Done today and Edit link. */
 function allLinks(data) {
   const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }), tasks = data.tasks.filter(isRepeating).sort(name);
@@ -258,7 +257,7 @@ function openAllLinks() {
     if (!body) return;
     const all = allLinks(appData), n = list => list.reduce((sum, x) => sum + x.rows.length, 0), at = body.scrollTop;
     const sec = (key, title, list) => list.length ? masterFold({ key, name: title, count: n(list) === 1 ? '1 link' : `${n(list)} links`, open: !closed.has(key), cls: '', data: `data-set-sec="${key}"`, tap: `data-set-fold="${key}"`, body: `<div class="all-links">${list.map(x => linksBox(x.task, null, x.rows)).join('')}</div>` }) : '';
-    body.innerHTML = sec('goes', 'Goes with', all.goes) + sec('apart', 'Keep apart', all.apart) || '<p class="empty-note">No links yet. Tap + to link two tasks.</p>'; body.scrollTop = at;
+    body.innerHTML = sec('goes', 'Goes with', all.goes) + sec('apart', 'Doesn’t go with', all.apart) || '<p class="empty-note">No links yet. Tap + to link two tasks.</p>'; body.scrollTop = at;
   };
   const add = () => {
     const tasks = appData.tasks.filter(t => isRepeating(t) && t.kind !== 'always' && !t.paused).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));

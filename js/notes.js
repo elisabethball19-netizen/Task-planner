@@ -72,7 +72,7 @@ function openNote(id) {
     const n = findNote(id); if (!n) return;   // deleted from its editor, which closes this window too
     const title = n.title || 'Note', text = box.querySelector('.note-text');
     head().querySelector('.form-dialog-title').textContent = title; box.closest('.form-dialog').setAttribute('aria-label', title);
-    text.innerHTML = noteTextHtml(n.text); text.hidden = !n.text;
+    text.innerHTML = String(n.text || '').split('\n').map((l, i) => l.trim() ? `<div class="note-line" data-line-at="${i}">${noteTextHtml(l)}</div>` : '<div class="note-line"><br></div>').join(''); text.hidden = !n.text;
     const label = n.pinned ? 'Unpin note' : 'Pin note'; pin.title = label; pin.setAttribute('aria-label', label); pin.setAttribute('aria-pressed', String(!!n.pinned)); pin.innerHTML = icon(n.pinned ? 'pinOn' : 'pin');
   };
   const add = () => {
@@ -85,7 +85,7 @@ function openNote(id) {
   const dialog = openFormDialog({
     title: 'Note', sheet: true, noSave: true, cancelLabel: 'Close note', refresh: () => draw(),
     build: body => {
-      box = body; body.classList.add('note-sheet');
+      box = body; body.classList.add('note-sheet'); body.dataset.noteId = id;
       body.innerHTML = `<div class="note-text"></div><form class="note-add"><input type="text" class="field-input" data-field="line" maxlength="1000" autocomplete="off" enterkeyhint="done" placeholder="Add a line" aria-label="Add a line"><button type="submit" class="iconbtn" title="Add" aria-label="Add">${icon('check')}</button></form>`;
       const form = body.querySelector('form'); form.addEventListener('submit', e => { e.preventDefault(); add(); });
       form.querySelector('button').addEventListener('pointerdown', e => e.preventDefault());   // keeps the keyboard up for the next line
@@ -98,14 +98,16 @@ function openNote(id) {
   return dialog;
 }
 function openNoteEditor(note = null) {
+  const typed = () => { const value = f => dialog.panel.querySelector(`[data-field=${f}]`).value; return { title: value('title').trim().replace(/\s+/g, ' '), text: value('text').replace(/\r/g, '').replace(/^\s*\n/, '').trimEnd() }; };
   const dialog = openFormDialog({
     title: note ? 'Edit note' : 'New note', saveLabel: 'Save note', deleteLabel: 'Delete note',
     build: body => {
       body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
-      body.innerHTML = `<label class="field"><span class="field-label">Title</span><input type="text" class="field-input" data-field="title" maxlength="${NOTE_TITLE_MAX}" autocomplete="off" value="${escapeHtml(note?.title || '')}"></label><label class="field"><span class="field-label">Note</span><textarea class="field-input field-notes note-box" data-field="text" maxlength="${NOTE_TEXT_MAX}">${escapeHtml(note?.text || '')}</textarea></label>`;
+      body.innerHTML = `<label class="field"><span class="field-label">Title</span><input type="text" class="field-input" data-field="title" maxlength="${NOTE_TITLE_MAX}" autocomplete="off" value="${escapeHtml(note?.title || '')}"></label><label class="field"><span class="field-label">Note</span><textarea class="field-input field-notes note-box" data-field="text" maxlength="${NOTE_TEXT_MAX}">${escapeHtml(note?.text || '')}</textarea></label>${note ? `<button type="button" class="add-part" data-note-task>${icon('tasks')}<span>Make a task</span></button>` : ''}`;
+      body.querySelector('[data-note-task]')?.addEventListener('click', () => { const now = typed(); if (now.title || now.text.trim()) noteToTask(note.id, now, dialog); else dialog.showError('Type a title or a note.'); });
     },
     onSave: () => {
-      const value = f => dialog.panel.querySelector(`[data-field=${f}]`).value, title = value('title').trim().replace(/\s+/g, ' '), text = value('text').replace(/\r/g, '').replace(/^\s*\n/, '').trimEnd();
+      const { title, text } = typed();
       if (!title && !text.trim()) throw Error('Type a title or a note.');
       if (note) return title === (note.title || '') && text === (note.text || '') ? true : commitChange('Edit note', d => { const n = d.notes.find(x => x.id === note.id); n.title = title; n.text = text; touch(n); });
       const id = newId();
@@ -120,4 +122,71 @@ function openNoteEditor(note = null) {
     } : null
   });
   return dialog;
+}
+
+/* Notes into tasks (S356, her yes 2026-12-31 2:24 PM): hold a line of an opened note for Make a task, or tap Make a task in Edit note for the
+   whole note. Quick add opens with the name filled in and no date, and saving it comes back to the note. The note keeps what became a task,
+   unless the switch under it is turned on (off at the start). Both changes are one Undo step. */
+const TASK_NOTES_MAX = 1000;   // as the box in openNotesDialog
+// A line as a task: its bullet goes; one too long for a name is cut at a word, and stands whole in the task's notes.
+function lineAsTask(line) {
+  const all = String(line).trim().replace(/^(?:[-*•·]\s+)+/, '').replace(/\s+/g, ' ').trim() || String(line).trim();
+  if (all.length <= NOTE_TITLE_MAX) return { name: all, notes: '' };
+  const cut = all.slice(0, NOTE_TITLE_MAX - 1), at = cut.lastIndexOf(' ');
+  return { name: `${cut.slice(0, at > 40 ? at : undefined)}…`, notes: all };
+}
+// The whole note as a task: its title (or first line) is the name, the rest the task's notes.
+function noteAsTask({ title, text }) {
+  if (title) return { name: title, notes: String(text || '').trim() };
+  const lines = String(text || '').trim().split('\n'), first = lineAsTask(lines[0]);
+  return first.notes ? { name: first.name, notes: lines.join('\n') } : { name: first.name, notes: lines.slice(1).join('\n').trim() };
+}
+let noteTask = null;   // { remove }: the switch, kept while Quick add swaps to its Repeats form and back
+document.addEventListener('change', e => { if (noteTask && e.target.matches?.('[data-note-remove]')) noteTask.remove = e.target.checked; });
+// take(draft, remove) changes the note; back(done) runs once Quick add has closed; over: the window it takes the place of.
+function quickAddFromNote({ name, notes }, { removeText, restText, take, back = () => {}, over = null }) {
+  const state = noteTask = { remove: false }, cut = notes.length > TASK_NOTES_MAX;   // what doesn't fit in the task has to stay in the note
+  const list = {
+    extra: () => `${notes ? `<p class="field-hint">${cut ? 'Only the first part of this fits in the task’s notes, so your note stays as it is.' : restText}</p>` : ''}${cut ? '' : `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-note-remove${state.remove ? ' checked' : ''}><span>${removeText}</span></label>`}`,
+    put: (d, ids) => { if (notes) { const t = d.tasks.find(x => x.id === ids[0]); t.notes = notes.slice(0, TASK_NOTES_MAX).trim(); touch(t); } take(d, state.remove); },
+    // It went out of sight, so it says so (UI rule 95).
+    land: ids => { afterDialogClosed(() => back(() => showUndoToast(`“${findTask(ids[0])?.name || name}” is in your tasks`))); return true; }
+  };
+  const open = () => openQuickAdd({ name, when: 'none', list });
+  return over ? swapDialog(over, open) : open();
+}
+// What a hold on a line of an opened note offers.
+function openNoteLine(id, at) {
+  const line = findNote(id)?.text.split('\n')[at]?.trim(); if (!line) return null;
+  const act = {
+    task: () => quickAddFromNote(lineAsTask(line), { over: dialog, removeText: 'Remove from note', restText: 'The whole line goes in the task’s notes.', back: done => {
+      if (findNote(id)) done(); else leaveDialogsThen(done);   // it was all there was in the note
+    }, take: (d, remove) => {
+      const n = remove && d.notes.find(x => x.id === id); if (!n) return;
+      const lines = n.text.split('\n'), i = lines[at]?.trim() === line ? at : lines.findIndex(l => l.trim() === line); if (i < 0) return;
+      lines.splice(i, 1); n.text = lines.join('\n').trimEnd(); touch(n);
+      if (!n.title && !n.text.trim()) d.notes = d.notes.filter(x => x !== n);
+    } }),
+    copy: () => { dialog.close(); copyText(line).then(ok => showNote(ok ? 'Copied' : 'Could not copy that.')); },
+    edit: () => { const n = findNote(id); if (n) swapDialog(dialog, () => openNoteEditor(n)); }
+  };
+  const dialog = openFormDialog({
+    title: line.length > 70 ? `${line.slice(0, 68).trimEnd()}…` : line, label: 'Options for this line', sheet: true, noSave: true,
+    build: body => {
+      body.innerHTML = `<div class="sheet-choices">${[['task', 'tasks', 'Make a task'], ['copy', 'copy', 'Copy line'], ['edit', 'edit', 'Edit note']].map(([key, ic, text]) => `<button type="button" class="sheet-choice sheet-action" data-note-line="${key}">${icon(ic)}<span>${text}</span></button>`).join('')}</div>`;
+      body.addEventListener('click', e => { const b = e.target.closest('[data-note-line]'); if (b) act[b.dataset.noteLine](); });
+    }
+  });
+  return dialog;
+}
+// From Edit note: what was typed there is saved along with the task, and that window closes too.
+function noteToTask(id, now, editor) {
+  return quickAddFromNote(noteAsTask(now), { removeText: 'Delete this note', restText: 'The rest of your note goes in the task’s notes.', back: done => {
+    if (!findNote(id)) { leaveDialogsThen(done); return; }
+    editor.close(); afterDialogClosed(done);
+  }, take: (d, remove) => {
+    const n = d.notes.find(x => x.id === id); if (!n) return;
+    if (remove) d.notes = d.notes.filter(x => x !== n);
+    else if (n.title !== now.title || n.text !== now.text) { n.title = now.title; n.text = now.text; touch(n); }
+  } });
 }
