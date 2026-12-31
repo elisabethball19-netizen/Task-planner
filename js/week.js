@@ -73,8 +73,8 @@ function showOpened(row, behavior = matchMedia('(prefers-reduced-motion: reduce)
 }
 // S322: redraws with the tapped row staying where it was. Opening one often closes a longer one above it, and the page then
 // moved up under her finger, out of sight (her note 2026-12-30). It isn't her scrolling, so it doesn't bring the top bar down.
-function redrawInPlace(find) {
-  const was = find()?.getBoundingClientRect().top; renderView();
+function redrawInPlace(find, change = renderView) {
+  const was = find()?.getBoundingClientRect().top; change();
   const row = find(), by = row && was !== undefined ? row.getBoundingClientRect().top - was : 0;
   if (Math.abs(by) >= 1) { window.scrollBy({ top: by, behavior: 'instant' }); if (typeof lastScrollY !== 'undefined') lastScrollY = window.scrollY; }
   return row;
@@ -236,7 +236,7 @@ function dayCard(day, today, preview = null) {
 function pastList(title, items, date = '', done = false) {
   if (!items.length) return '';
   const name = x => x.prep ? `${x.prep.name} (${x.event.name})` : entryName(appData, x);
-  const row = x => `<li class="past-item" ${x.prep ? `data-event-id="${escapeHtml(x.event.id)}"${x.start ? ` data-start="${x.start}"` : ''}` : `data-task-id="${escapeHtml(x.taskId)}"`}>${date ? `<label class="past-item-mark"><input type="checkbox" class="done-check" data-past-check="${escapeHtml(x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : `t:${x.taskId}|${x.partId || ''}${done && entryStep(appData, x) ? `|${entryStep(appData, x).id}` : ''}`)}" data-date="${date}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(name(x))}"></label>` : `<span class="past-item-mark">${icon('close')}</span>`}<span>${escapeHtml(name(x))}</span></li>`;
+  const row = x => `<li class="past-item" ${x.prep ? `data-event-id="${escapeHtml(x.event.id)}"${x.start ? ` data-start="${x.start}"` : ''}` : `data-task-id="${escapeHtml(x.taskId)}"`}>${date ? `<label class="past-item-mark"><input type="checkbox" class="done-check" data-past-check="${escapeHtml(x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : x.daily ? x.id : `t:${x.taskId}|${x.partId || ''}${done && entryStep(appData, x) ? `|${entryStep(appData, x).id}` : ''}`)}" data-date="${date}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(name(x))}"></label>` : `<span class="past-item-mark">${icon('close')}</span>`}<span>${escapeHtml(name(x))}</span></li>`;
   return `<div class="past-list"><p class="plan-task-group">${title}</p><ul>${items.map(row).join('')}</ul></div>`;
 }
 // count: every step counts, as on a past day.
@@ -422,7 +422,7 @@ function nameButton(item, words) {
 // key: the row's line key; day: its card's day, counted from the week's start (7 to 13 is next week).
 function openOnWeek(key, day) {
   const keys = key.startsWith('g:') ? key.slice(2).split(' ') : [key], entry = k => k.startsWith('e:') ? findEntry(appData, k.slice(2)) : null;
-  const first = keys.find(k => !entry(k)?.done) || keys[0], done = entry(first)?.done && entry(first).doneDate;
+  const first = keys.find(k => !entry(k)?.done) || keys[0], done = first.startsWith('l:') ? todayString() : entry(first)?.done && entry(first).doneDate;
   // Back returns to the same spot on Today (openTodaySpot).
   history.replaceState({ ...history.state, spot: { y: scrollY, room: comingHeight, day: comingDay, steps: [...openSteps], entry: openEntry } }, '');
   showView('week'); weekOffset = day > 6 ? 1 : 0;
@@ -565,6 +565,7 @@ const todayOrder = {};   // each day's sections as last drawn, with the rows Hid
 // A row's order key (see dayOrder in js/plan.js) from its line key.
 function rowOrderKey(key) {
   if (key.startsWith('e:')) { const e = findEntry(appData, key.slice(2)); return e ? taskOrderKey(e) : key; }
+  if (key.startsWith('l:')) { const l = appData.doneLog.find(x => x.id === key.slice(2)); return l ? taskOrderKey(l) : key; }
   if (key.startsWith('p:')) { const [taskId, partId] = key.slice(2).split(':'); return taskOrderKey({ taskId, partId }); }
   return key;
 }
@@ -618,8 +619,13 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
   const labels = { calendar: 'Calendar', daily: 'Daily tasks', meal: 'Meal prep', planned: 'Planned tasks', out: notText(out[0]?.next), done: 'Completed tasks' };
   // S321: Not this week and Completed tasks close with the arrow on their heading, and stay that way (both apps, every day).
   const closed = appStorage.read(TODAY_CLOSED_KEY, []);
-  // S344: beside Completed tasks, the minutes of the tasks listed there, so the sum is what the rows show.
-  const foldMinutes = (kind, list) => { const n = kind === 'done' && displaySetting('showMinutes') ? list.reduce((sum, x) => sum + (Number(x.minutes) || 0), 0) : 0; return n ? ` · ${minutesText(n)}` : ''; };
+  // S344: beside Completed tasks, the minutes of the tasks listed there. Daily tasks are in it when they count toward her time (S350, Settings), as on
+  // a past day; else '+ daily' says that the ones in the list aren't.
+  const foldMinutes = (kind, list) => {
+    if (kind !== 'done' || !displaySetting('showMinutes')) return '';
+    const sum = l => l.reduce((n, x) => n + (Number(x.minutes) || 0), 0), all = countsDaily(appData), n = sum(all ? list : list.filter(x => !x.daily));
+    return n ? ` · ${minutesText(n)}${!all && sum(list) > n ? ' + daily' : ''}` : '';
+  };
   const foldHead = (kind, list) => `<button type="button" class="days-fold" data-action="toggle-today-fold" data-fold="${kind}" aria-expanded="${!closed.includes(kind)}"><span><span class="days-group-label">${labels[kind]}</span> <span class="days-fold-count">(${list.length})${foldMinutes(kind, list)}</span></span><span class="days-task-more">${icon(closed.includes(kind) ? 'chevronDown' : 'chevronUp')}</span></button>`;
   const parts = groups.map(([kind, list]) => kind === 'out' || kind === 'done' ? `<div class="days-group days-${kind}">${foldHead(kind, list)}${closed.includes(kind) ? '' : groupSteps(list).map(x => x.steps ? todaySteps(x, day) : todayRow(x, day)).join('')}</div>` : `<div class="days-group days-${kind}${kind === 'planned' ? ` day-tint-${day}` : ''}">${kind === 'planned' && spread ? `<div class="days-group-head"><p class="days-group-label">${labels[kind]}</p>${spread}</div>` : `<p class="days-group-label">${labels[kind]}</p>`}${groupSteps(list).map(x => x.steps ? todaySteps(x, day) : todayRow(x, day)).join('')}</div>`);
   const end = groups.findIndex(([kind]) => kind === 'out' || kind === 'done');
@@ -629,12 +635,18 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
 // A row on Today opens only for its note and, when it stands for the whole task, its steps to tick.
 const stepOfTask = (task, partId) => partId && stepsOf(task).find(p => p.id === partId) || null;
 const hasMore = (task, partId = null) => !!task.notes || !!stepOfTask(task, partId)?.notes || (!partId && task.parts.length > 0);
+// S349 (her ask 2026-12-31): a done task shows on the day it was done, not the day it was planned for, as on This Week: one done early leaves
+// its day, and Today also lists what was done today from another day or with no line. A step done today of a task still open here stays in that task.
 function plannedItems(day) {
-  return withCrossed(day).map(e => e.crossed ? crossedItem(e) : ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: hasMore(entryTask(appData, e), lineStepId(appData, e)), planned: true, taskId: e.taskId, partId: e.partId || null, notes: [stepOfTask(entryTask(appData, e), lineStepId(appData, e))?.notes, entryTask(appData, e).notes].filter(Boolean).join('\n'), spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
+  const today = todayString(), date = addDays(appData.week.weekStart, day), elsewhere = e => e.done && !e.crossed && e.doneDate && e.doneDate !== date;
+  const here = withCrossed(day).filter(e => !elsewhere(e)), has = new Set(here.map(e => e.id)), whole = new Set(here.filter(e => !e.crossed && !e.partId && !e.done).map(e => e.taskId));
+  const more = date === today ? doneOnDate(appData, date).filter(e => !has.has(e.id) && !(e.logId && e.partId && whole.has(e.taskId))) : [];
+  return [...here, ...more].map(e => e.crossed ? crossedItem(e) : ({ key: entryKey(e), name: entryName(appData, e), done: e.done, minutes: e.done ? entryDoneMinutes(appData, e) : entryMinutes(appData, e), actions: hasMore(entryTask(appData, e), lineStepId(appData, e)), planned: true, taskId: e.taskId, partId: e.partId || null, notes: [stepOfTask(entryTask(appData, e), lineStepId(appData, e))?.notes, entryTask(appData, e).notes].filter(Boolean).join('\n'), spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
 }
 // Every day tasks as rows, for Today here and in the Today app.
 function everyDayItems(today) {
-  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ t, step: stepToday(t, today) })).map(({ t, step }) => ({ key: `d:${t.id}`, name: step ? `${t.name}: ${step.name}` : t.name, done: taskLastDone(t) === today, minutes: step ? partMinutes(t, step) : taskMinutes(t), actions: hasMore(t, step?.id), taskId: t.id, notes: [step?.notes, t.notes].filter(Boolean).join('\n'), who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
+  const did = new Map(dailyDoneOn(appData, today).map(x => [x.taskId, x.minutes]));
+  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ t, step: stepToday(t, today) })).map(({ t, step }) => ({ key: `d:${t.id}`, daily: true, name: step ? `${t.name}: ${step.name}` : t.name, done: taskLastDone(t) === today, minutes: did.get(t.id) ?? (step ? partMinutes(t, step) : taskMinutes(t)), actions: hasMore(t, step?.id), taskId: t.id, notes: [step?.notes, t.notes].filter(Boolean).join('\n'), who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
 }
 let comingDay = null;       // the day open below the Coming up squares (none each time the app opens, her yes 2026-12-23)
 let comingHeight = 0;       // room kept below the squares so they stay put when a shorter day opens or the day closes
@@ -1311,16 +1323,20 @@ function pastDone(d, taskId, partId, date, today) {
   e.tookOff = extra; d.week.entries = d.week.entries.filter(x => !extra.includes(x));
   d.week.entries.forEach(x => { if (extra.some(y => y.id === x.linkedTo)) x.linkedTo = null; });
 }
-// step: of a task whose steps take turns (S340), the one that was unchecked; another step done that day stays.
-function pastUndone(d, taskId, partId, date, today, step = null) {
-  const task = d.tasks.find(t => t.id === taskId); if (!task) return;
-  const logs = d.doneLog.filter(l => l.taskId === taskId && l.date === date && !l.everyDay && (!partId || (l.partId || null) === partId) && (!step || l.turnStep === step)).reverse(), ids = new Set(logs.map(l => l.id));
-  const lines = d.week.entries.filter(e => e.taskId === taskId && e.done && (ids.has(e.doneLogId) || (!step && e.doneDate === date && (!partId || (e.partId || null) === partId))));
+// Takes back a past day's done marks of a task, the last first; a later mark then remembers the date before that day.
+function takeBackMarks(d, taskId, logs, date) {
   for (const l of logs) {
     markUndone(d, l.id);
     if (d.doneLog.some(x => x !== l && sameTask(x, taskId, l.partId || null) && x.date === date)) continue;
     d.doneLog.filter(x => sameTask(x, taskId, l.partId || null) && x.date > date).forEach(x => { if (x.prevLastDone === date) touch(x).prevLastDone = l.prevLastDone; for (const k in x.prevParts || {}) if (x.prevParts[k] === date) x.prevParts[k] = l.prevParts?.[k] ?? null; });
   }
+}
+// step: of a task whose steps take turns (S340), the one that was unchecked; another step done that day stays.
+function pastUndone(d, taskId, partId, date, today, step = null) {
+  const task = d.tasks.find(t => t.id === taskId); if (!task) return;
+  const logs = d.doneLog.filter(l => l.taskId === taskId && l.date === date && !l.everyDay && (!partId || (l.partId || null) === partId) && (!step || l.turnStep === step)).reverse(), ids = new Set(logs.map(l => l.id));
+  const lines = d.week.entries.filter(e => e.taskId === taskId && e.done && (ids.has(e.doneLogId) || (!step && e.doneDate === date && (!partId || (e.partId || null) === partId))));
+  takeBackMarks(d, taskId, logs, date);
   for (const e of lines) {
     const back = e.tookOff || []; delete e.tookOff; reopenEntry(d, e);
     back.forEach(x => { if (addDays(d.week.weekStart, x.day) >= today && !d.week.entries.some(y => sameTask(y, taskId, x.partId || null) && y.day === x.day && !y.skipped)) d.week.entries.push(touch({ ...x })); });
@@ -1336,6 +1352,7 @@ function pastUndone(d, taskId, partId, date, today, step = null) {
 function checkPast(box) {
   const { pastCheck: key, date } = box.dataset, on = box.checked;
   if (key.startsWith('q:')) { setPrepDone(key.slice(2), on, date); return; }
+  if (key.startsWith('d:')) { const id = key.slice(2); if (!commitChange('Not done', d => takeBackMarks(d, id, d.doneLog.filter(l => l.everyDay && l.taskId === id && l.date === date).reverse(), date))) renderView(); return; }   // a daily task (S350)
   const [taskId, partId, step] = key.slice(2).split('|');
   if (!commitChange(on ? 'Done' : 'Not done', d => (on ? pastDone : pastUndone)(d, taskId, partId || null, date, todayString(), step || null))) renderView();
 }
@@ -1345,14 +1362,19 @@ function handleWeekChange(event) {
   const past = event.target.closest('[data-past-check]'); if (past) { checkPast(past); return true; }
   const box = event.target.closest('[data-check]'); if (!box) return false;
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
-  if (kind === 'g') { stepsAct(box.checked ? 'done' : 'not-done', id.split(' ')); return true; }
-  if (kind === 'x') { restoreCrossed(id.split(' ')); return true; }
-  if (kind === 'p') { if (box.checked) previewDone(...id.split(':')); return true; }
-  if (kind === 'm') { setMealTick(id, box.checked); return true; }
-  if (kind === 'q') { setPrepDone(id, box.checked); return true; }
-  if (box.checked) kind === 'd' ? everyDayDone(id) : entryDone(id);
+  // A tick under Coming up puts the task in today's list above (S349): the day she is looking at stays where it is on the screen.
+  if (box.closest('.coming-day')) { redrawInPlace(() => document.querySelector('.coming-title'), () => tickLine(kind, id, box.checked)); return true; }
+  tickLine(kind, id, box.checked); return true;
+}
+function tickLine(kind, id, on) {
+  if (kind === 'g') return stepsAct(on ? 'done' : 'not-done', id.split(' '));
+  if (kind === 'x') return restoreCrossed(id.split(' '));
+  if (kind === 'p') { if (on) previewDone(...id.split(':')); return; }
+  if (kind === 'm') return setMealTick(id, on);
+  if (kind === 'q') return setPrepDone(id, on);
+  if (kind === 'l') { if (!on) logNotDone(id); return; }
+  if (on) kind === 'd' ? everyDayDone(id) : entryDone(id);
   else kind === 'd' ? everyDayNotDone(id) : entryNotDone(id);
-  return true;
 }
 function handleWeekClick(event) {
   const button = event.target.closest('[data-action]'); if (!button) return false;

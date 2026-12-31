@@ -32,11 +32,11 @@ const NOW = new Date('2026-12-29T10:00:00');   // a Tuesday
     await sq.nth(0).tap(); const opened = await still(); let a = await at();
     ok(title0 > 100 && opened > before && Math.abs(a.title - 12) <= 1 && a.card < a.nav / 2, `${N}: opening a day scrolls down to it, squares above (${title0} to ${a.title}, card at ${a.card}, bottom bar ${a.nav})`);
     if (motion !== 'reduce' && T === 'index.html' && width === 360) await p.screenshot({ path: `${shots}/coming-scroll-long.png` });
-    await p.locator('.coming-day .done-check').first().tap(); ok(await still() === opened, `${N}: a tick doesn't move the page`);
-    await sq.nth(1).tap(); ok(await still() === opened, `${N}: an empty day: the squares stay put (${await y()} / ${opened})`);
+    await p.locator('.coming-day .done-check').first().tap(); const day = await still(); a = await at(); ok(Math.abs(a.title - 12) <= 1 && day > opened, `${N}: a tick doesn't move the day, though today's list above got longer (S349; ${a.title})`);
+    await sq.nth(1).tap(); ok(await still() === day, `${N}: an empty day: the squares stay put (${await y()} / ${day})`);
     if (motion !== 'reduce' && T === 'index.html' && width === 360) await p.screenshot({ path: `${shots}/coming-scroll-short.png` });
-    await p.evaluate(() => renderView()); ok(await still() === opened, `${N}: a redraw doesn't move it`);
-    await sq.nth(1).tap(); ok(await still() === opened && await p.locator('.coming-day .days-card').count() === 0, `${N}: closing the day doesn't scroll`);
+    await p.evaluate(() => renderView()); ok(await still() === day, `${N}: a redraw doesn't move it`);
+    await sq.nth(1).tap(); ok(await still() === day && await p.locator('.coming-day .days-card').count() === 0, `${N}: closing the day doesn't scroll`);
     await p.evaluate(() => { scrollTo(0, 0); }); await sq.nth(1).evaluate(b => b.click()); await still(); a = await at();
     ok(Math.abs(a.title - 12) <= 1, `${N}: an empty day opened from the top scrolls as far (${a.title})`);
     await p.evaluate(() => scrollBy(0, 30)); const past = await still(); await sq.nth(0).tap(); ok(await still() === past, `${N}: already past it: never scrolls up`);

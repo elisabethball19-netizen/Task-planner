@@ -2476,8 +2476,10 @@ function mealTodoItems(handoff, today, ticks = [], date = today) {
   const upcoming = Array.isArray(handoff.upcoming) ? handoff.upcoming.filter(valid) : [];
   const seen = new Set(), out = [];
   const add = (x, text) => { if (!seen.has(x.id) && text) { seen.add(x.id); out.push({ id: x.id, text, done: done(x) }); } };
+  // One checked off here on an earlier day isn't part of today any more (S349).
+  const early = new Set(ticks.filter(t => t && t.done && localDateString(new Date(t.at)) < today).map(t => t.id));
   if (date === today) {
-    todos.filter(x => x.due <= today).forEach(x => add(x, typeof x.text === 'string' && x.text.trim() ? x.text.trim() : named(x) && plain(x)));
+    todos.filter(x => x.due <= today && !(done(x) && early.has(x.id))).forEach(x => add(x, typeof x.text === 'string' && x.text.trim() ? x.text.trim() : named(x) && plain(x)));
     if (!sameDay) upcoming.filter(x => !x.done && named(x) && x.due <= today && (x.mealDate || today) >= today).forEach(x => add(x, plain(x)));
   } else {
     [...todos, ...upcoming].filter(x => x.due === date && !x.done && named(x)).forEach(x => add(x, plain(x)));
@@ -2514,6 +2516,12 @@ function doneOnDate(data, date) {
   const all = [...lines, ...loose].filter(e => !seen.has(key(e)) && seen.add(key(e)));
   return all.filter(e => !e.partId || !seen.has(`${e.taskId}||`));
 }
+// The daily tasks done on a date, for a past day when they count toward her time (S350). Which ones were left undone isn't known: a daily task may be newer than that day.
+function dailyDoneOn(data, date) {
+  const logs = data.doneLog.filter(l => l.everyDay && l.date === date);
+  return data.tasks.filter(t => logs.some(l => l.taskId === t.id && !l.partId) || (t.parts.length && t.parts.every(p => logs.some(l => l.taskId === t.id && l.partId === p.id))))
+    .map(t => { const mine = logs.filter(l => l.taskId === t.id), last = mine.findLast(l => !l.partId); return { id: `d:${t.id}`, daily: true, taskId: t.id, partId: null, done: true, doneDate: date, doneLogId: last?.id || null, minutes: mine.reduce((n, l) => n + (l.minutes || 0), 0) }; });
+}
 // A trip's or visit's jobs ticked on a date, whatever day they were for.
 function jobsDoneOn(data, date) {
   return (data.events || []).filter(isRange).flatMap(event => prepAround(data, event, date).filter(x => x.done && x.doneOn === date).map(x => ({ ...x, event })));
@@ -2528,8 +2536,9 @@ function dayResult(data, day) {
   // One the app had put in spare time isn't something she missed (S220).
   const left = data.week.entries.filter(e => !isSpare(e) && (e.day !== day || !e.skipped) && onCard(e) && !(e.done && e.doneDate <= date) && entryTask(data, e) && !seen.has(key(e)) && seen.add(key(e)));
   const jobsDone = jobsDoneOn(data, date), jobsLeft = calendarItemsFor(data, date, date).filter(x => x.prep && x.date === date && !(x.done && x.doneOn <= date));
-  const minutes = done.reduce((n, e) => n + entryDoneMinutes(data, e), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0);
-  return { done: done.length + jobsDone.length, total: done.length + left.length + jobsDone.length + jobsLeft.length, minutes, doneList: [...jobsDone, ...done], leftList: [...jobsLeft, ...left] };
+  const daily = countsDaily(data) ? dailyDoneOn(data, date) : [];   // S350: only when daily tasks count toward her time
+  const minutes = done.reduce((n, e) => n + entryDoneMinutes(data, e), 0) + jobsDone.reduce((n, x) => n + (Number(x.prep.minutes) || 0), 0) + daily.reduce((n, x) => n + x.minutes, 0);
+  return { done: done.length + jobsDone.length + daily.length, total: done.length + left.length + jobsDone.length + jobsLeft.length + daily.length, minutes, doneList: [...jobsDone, ...done, ...daily], leftList: [...jobsLeft, ...left] };
 }
 // A line that stands for a whole task counts what was logged for it that day: steps ticked one by one have a log each (S187).
 function entryDoneMinutes(data, e) {
