@@ -28,7 +28,7 @@ const HELP_PAGES = [
       ['close', 'Cancel timer', 'Stop without marking it done.']]],
     ['I have a few minutes', 'Tap it and say how long you have. The app suggests a task that fits, and the check mark {check} adds it to today.', null, 'resume'],
     ['Hide checked', 'Turn this switch on to hide what you’ve ticked off. Turn it off to see it again.'],
-    ['Tasks you didn’t get to', 'A task with a set day or date stays on Today until it’s done, and so does one marked Must get done. Other tasks get planned again later. If a few pile up, tap Spread these out and pick the ones to move. Tap the day beside a task to choose another. The rest stay on today.'],
+    ['Tasks you didn’t get to', 'A task with a set day or date stays on Today until it’s done, and so does one marked Must do. Other tasks get planned again later. If a few pile up, tap Spread these out and pick the ones to move. Tap the day beside a task to choose another. The rest stay on today.'],
     ['Today’s dinner', 'If you use Smorgas Board on this phone, the day’s meal shows at the top. Tap it to open the recipe.'],
     ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or an appointment. On the day you open, tap Busy day to plan fewer tasks, or Light day to plan more, just for that date. Tap it again to go back to normal.'],
     ['Meal prep', 'To-dos from Smorgas Board show here if you use it on this phone. Tick one here and it’s ticked there too.'],
@@ -79,7 +79,7 @@ const HELP_PAGES = [
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
       ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip. The rest go on a day after, or wait for their next turn.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],
-      ['week', 'Full weeks', 'Pick the tasks that must get done and the ones that can wait when a week is full.'],
+      ['week', 'Full weeks', 'Pick Must do, Can slip or Can wait for each task, for weeks that get too full.'],
       ['link', 'All links', 'See and change every link between tasks.'],
       ['tag', 'Planned together', 'Turn on a tag, like Upstairs, to plan its tasks on the same day. Tap its arrow to see and choose its tasks.']]],
     ['Too long for your days', 'This shows on a task that takes longer than any of your days has time for. Open it and tap Split it up {split} to make parts that fit. When a week has time left, a one-time task gets its parts one after another, one a day, until it’s finished. A repeating task gets all its parts every time it’s due. To change the parts, tap Steps on its card.'],
@@ -97,9 +97,9 @@ const HELP_PAGES = [
       ['pause', 'Pause', 'Keep them, but stop planning them.'],
       ['trash', 'Delete', 'Delete them all.']]],
     ['To-do lists', 'Lists you can use again and again, like one for errands and one for a helper. Tap New list to make one. Tap a list’s pencil to rename it, type new tasks or turn on ones you have. Turn one off to take it off the list. Hold a task and drag it to change the order.'],
-    ['When a task gets planned', 'When you edit a repeating task, pick one under Schedule. About every: the app picks a good day. In a full week it can wait until the next one, and then it goes first. Tap In a full week to change that: Must get done if it can’t wait at all, or Can wait longer if you don’t mind putting it off. Exactly every: it starts on a date you pick and repeats from there. Tap On for a day of the month: the same date, like the 1st, or a weekday in the weeks you pick, like the first Friday or the third and fourth Thursday. On set days: the same weekdays every week.'],
+    ['When a task gets planned', 'When you edit a repeating task, pick one under Schedule. About every: the app picks a good day. If it doesn’t fit this week, it’s scheduled next week. Tap In a full week to change that: Must do if it can’t wait at all, or Can wait if you don’t mind putting it off. Exactly every: it starts on a date you pick and repeats from there. Tap On for a day of the month: the same date, like the 1st, or a weekday in the weeks you pick, like the first Friday or the third and fourth Thursday. On set days: the same weekdays every week.'],
     ['Add a whole list', 'Tap the +, scroll down and tap Add several tasks at once. Type or paste one task per line. Put its time after a comma, like Fix the gate, 90 min. They are added as one-time tasks with no date.'],
-    ['Notes, steps and more', 'Notes, tags, steps and links are on the task’s card. Save a new task first, then tap it to open it. In Quick add or Edit task, scroll down to choose who does it. For a repeating task you can also pick the months you need it, or keep it off your trips, or off days with company. A link makes two tasks go together or never share a day. You can link to a task you have or type a new one. “About every” tasks start with Don’t schedule during trips on, unless they must get done.']
+    ['Notes, steps and more', 'Notes, tags, steps and links are on the task’s card. Save a new task first, then tap it to open it. In Quick add or Edit task, scroll down to choose who does it. For a repeating task you can also pick the months you need it, or keep it off your trips, or off days with company. A link makes two tasks go together or never share a day. You can link to a task you have or type a new one. “About every” tasks start with Don’t schedule during trips on, unless they’re a Must do.']
   ] },
   { id: 'restock', label: 'Restock', intro: 'This page keeps track of household supplies and what to buy.', items: [
     ['Running low', 'Turn on the switch beside a supply to put it on To buy.'],

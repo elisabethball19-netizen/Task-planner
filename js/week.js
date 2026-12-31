@@ -316,7 +316,7 @@ function leftOverAct(action, line) {
   const keep = (d, value) => touch(setFullWeek(d.tasks.find(t => t.id === taskId), value));   // Always: remembered on the task (S218)
   if (action === 'move') {
     pickDay('Fit it in on', null, (date, rule) => { openEntry = null; return commitChange('Fit it in', d => { ensureWeek(d, today); scheduleTurn(d, taskId, date, today, [partId]); if (rule) { placeMustDo(d, keep(d, 'must'), today); } }); },
-      () => ({ text: 'it must get done, so it gets a spot even in a full week' }), 'Only this time.');
+      () => ({ text: 'it becomes a Must do, so it gets a spot even in a full week' }), 'Only this time.');
     return;
   }
   if (action === 'skip') {
