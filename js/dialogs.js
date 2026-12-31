@@ -89,7 +89,7 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
     let startY = null, dy = 0;
     const down = e => { if (e.target.closest('button')) return; startY = e.clientY; dy = 0; panel.style.transition = 'none'; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
     const move = e => { if (startY == null) return; dy = Math.max(0, e.clientY - startY); panel.style.transform = dy ? `translateY(${dy}px)` : ''; };
-    const up = () => { if (startY == null) return; startY = null; panel.style.transition = ''; if (dy > 70) close(); else panel.style.transform = ''; };
+    const up = () => { if (startY == null) return; startY = null; panel.style.transition = ''; if (dy > 70) leave(); if (!entry.closed) panel.style.transform = ''; };
     for (const el of [handle, head]) { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
   } else { panel.append(heading, body, error, actions); overlay.append(panel); }
   const entry = { overlay, closed: false, refresh, changed, ask: () => askToSave(() => save.click(), close) };

@@ -697,6 +697,8 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 .sheet-header{flex:0 0 auto;display:flex;align-items:center;gap:8px;touch-action:none}
 .sheet-header .form-dialog-title{flex:1;min-width:0}
 .sheet-header .iconbtn{width:44px;height:44px;margin-right:-10px;color:#444}
+/* A button only screen readers and keyboards find; it shows once a keyboard gets to it (S358). */
+.sheet-header .iconbtn.key-only:not(:focus-visible){position:absolute;width:1px;height:1px;min-width:0;min-height:0;margin:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
 .sheet-choices{display:flex;flex-direction:column}
 .sheet-choice{display:flex;align-items:center;gap:16px;min-height:54px;margin:0;padding:0 4px;border-bottom:1px solid #e6e8eb;font-size:calc(16px * var(--text-factor,1));overflow-wrap:anywhere}
 .sheet-choice:last-child{border-bottom:0}

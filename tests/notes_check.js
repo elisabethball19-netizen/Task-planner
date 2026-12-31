@@ -52,7 +52,23 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await top().locator('.note-add button').isHidden(), `${T}: no check until something is typed`); await line.press('Enter'); await wait(40);
     await line.fill('  Jo: lactose '); await top().locator('.note-add button').tap(); await wait(60); await line.fill('Leo: walnuts'); await line.press('Enter'); await wait(60);
     ok((await notes()).find(n => n[0].startsWith('What'))[1] === 'Priya: no gluten, no shellfish\nMarcus: vegetarian\nJo: lactose\nLeo: walnuts' && (await top().locator('.note-text').textContent()).endsWith('Leo: walnuts') && await line.inputValue() === '' && await line.evaluate(e => e === document.activeElement) && await p.evaluate(() => undoStack.length) === depth + 2, `${T}: Add a line with the check or Enter, shown at once, keyboard stays, one Undo each`); await shot('open');
-    await p.goBack(); await wait(); ok((await rows())[0] === 'What guests can’t eat', `${T}: the note written in last comes first`);
+    // ---- closing it: no X (S358), a line typed but not added asks first
+    const gone = async (how, msg) => { await how(); await wait(250); ok(await dialogs() === 0 && await view() === 'notes', `${T}: ${msg} closes a note`); await openRow('What guests'); };
+    const outside = () => p.touchscreen.tap(180, 30), swipe = async (dy = 160) => { const h = await top().locator('.sheet-handle').boundingBox(), x = h.x + h.width / 2, y = h.y + 2, t = await ctx.newCDPSession(p), send = (type, q) => t.send('Input.dispatchTouchEvent', { type, touchPoints: q == null ? [] : [{ x, y: q }] }); await send('touchStart', y); for (let i = 1; i <= 8; i++) { await send('touchMove', y + dy * i / 8); await wait(30); } await send('touchEnd'); };
+    const back1 = () => p.goBack(), key = async () => { await top().locator('[aria-label="Edit note"]').focus(); await p.keyboard.press('Tab'); ok(await p.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(); return e.getAttribute('aria-label') === 'Close note' && r.width === 44; }), `${T}: Tab gets to Close note, and it shows`); await p.keyboard.press('Enter'); };
+    ok(await top().locator('[aria-label="Close note"]').evaluate(e => { const r = e.getBoundingClientRect(); return r.width <= 1 && r.height <= 1; }) && await p.evaluate(() => { const e = document.querySelector('.sheet-header [aria-label="Edit note"]').getBoundingClientRect(); return Math.abs(innerWidth - e.right - 14) < 8; }), `${T}: no X in sight, the pencil is at the right end`);
+    await gone(outside, 'a tap outside'); await gone(swipe, 'a swipe down'); await gone(back1, 'Back'); await gone(key, 'the keyboard');
+    await swipe(30); await wait(); ok(await dialogs() === 1 && await p.evaluate(() => !document.querySelector('.form-dialog-panel').style.transform), `${T}: a small pull springs back`);
+    const pick = async t => { await top().locator('.sheet-choice', { hasText: t }).first().tap(); await wait(250); }, steps = () => p.evaluate(() => undoStack.length), base0 = await steps();
+    for (const [how, msg] of [[outside, 'a tap outside'], [swipe, 'a swipe down'], [back1, 'Back']]) {
+      await line.fill('Half a line'); await how(); await wait(250); ok(await dialogs() === 2 && await p.locator('.form-dialog-title').last().textContent() === 'Save your changes?' && await p.evaluate(() => !document.querySelector('.form-dialog-panel').style.transform), `${T}: a line not added yet: ${msg} asks`);
+      if (how === outside) await shot('ask');
+      await pick('Keep editing'); ok(await dialogs() === 1 && await line.inputValue() === 'Half a line', `${T}: Keep editing keeps it`);
+    }
+    await outside(); await wait(250); await pick('Don’t save'); ok(await dialogs() === 0 && await steps() === base0, `${T}: Don’t save drops it`);
+    await openRow('What guests'); await line.fill('Half a line'); await swipe(); await wait(250); await p.locator('.form-dialog').last().locator('.sheet-choice').first().tap(); await wait(250);
+    ok(await dialogs() === 0 && (await notes())[0][1].endsWith('Leo: walnuts\nHalf a line') && await steps() === base0 + 1 && await view() === 'notes', `${T}: Save adds the line and closes`); await p.evaluate(() => undoChange()); await openRow('What guests');
+    await line.fill('   '); await p.goBack(); await wait(); ok((await rows())[0] === 'What guests can’t eat' && await dialogs() === 0, `${T}: the note written in last comes first`);
     await p.evaluate(() => undoChange()); await wait(60); ok(!(await notes())[0][1].includes('Leo') , `${T}: Undo takes the last line off`); await p.evaluate(() => redoChange());
     // ---- pin
     await openRow('Only a title'); await top().locator('[aria-label="Pin note"]').tap(); await wait(60); ok(await top().locator('[aria-pressed=true][aria-label="Unpin note"]').count() === 1, `${T}: pinned shows on the button`); await p.goBack(); await wait();
