@@ -465,8 +465,9 @@ function handleTaskListInput(event) {
    corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It is a one-time task
    (repeats: false). It has who does it too; steps, links, notes and tags are on the task's card (S287). A date in this week puts it on that
    day's card; a later date is planned when that week comes (task.dueDate).
-   preset.list: opened from a to-do list's window (S348): { put(draft, ids) saves the list with the new tasks on it, land(ids) shows it }. A line or a note made into a task
-   uses it too (S355, js/notes.js), with extra() = what shows under Who does it; it is one task, so Add several isn't offered. */
+   preset.list: opened from a to-do list's window (S348): { put(draft, ids) saves the list with the new tasks on it, land(ids) shows it }.
+   Other windows use the same way back (Link task, S354): put is optional, check(task) may throw to refuse it. A line or a
+   note made into a task (S355, js/notes.js) has extra() = what shows under Who does it; it is one task, so Add several isn't offered. */
 function openQuickAdd(preset = {}) {
   const today = todayString();
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
@@ -567,7 +568,7 @@ function openQuickAdd(preset = {}) {
       let id = null;
       return commitChange('Quick add', d => {
         id = addOneTimeTask(d, today, { name, minutes, dueDate, thisWeek: draft.when === 'week', who: pickedWho(dialog.panel, draft) }).id;   // js/plan.js, shared with the Today app
-        preset.list?.put(d, [id]);
+        preset.list?.put?.(d, [id]);
       }) && (preset.list ? preset.list.land([id]) : goToNewTasks([id]));
     }
   });
@@ -610,7 +611,7 @@ function openAddSeveral(text = '', list = null) {   // list: as in openQuickAdd
       if (!rows.length) throw Error(skipped.length ? 'You already have all of these tasks.' : 'Type at least one task.');
       for (const r of rows) { try { validateTask(makeTask({ repeats: false, ...r }), appData.groups); } catch (err) { throw Error(`${r.name}: ${err.message}`); } }
       let ids = [];
-      return commitChange('Add several tasks', d => { ids = rows.map(r => addOneTimeTask(d, today, { ...r, dueDate: null }).id); list?.put(d, ids); }) && (list ? list.land(ids) : goToNewTasks(ids));
+      return commitChange('Add several tasks', d => { ids = rows.map(r => addOneTimeTask(d, today, { ...r, dueDate: null }).id); list?.put?.(d, ids); }) && (list ? list.land(ids) : goToNewTasks(ids));
     }
   });
   return dialog;

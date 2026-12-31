@@ -61,7 +61,7 @@ const TASK_NAME_HINT = 'What needs doing?'; // same hint in Quick add and the ta
 function quickAddTabs(mode) {
   return `<div class="library-tabs" role="tablist">${[['task', 'Task'], ['pack', 'Packing list']].map(([k, t]) => `<button type="button" class="library-tab" role="tab" data-mode="${k}" aria-selected="${mode === k}">${t}</button>`).join('')}</div>`;
 }
-function repeatSwitch(on) { return `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="repeat"${on ? ' checked' : ''}><span>Repeats</span></label>`; }
+function repeatSwitch(on, hidden = false) { return `<label class="switch-option"${hidden ? ' hidden' : ''}><input type="checkbox" class="preference-switch" role="switch" data-field="repeat"${on ? ' checked' : ''}><span>Repeats</span></label>`; }
 function searchLine(action, value, hint = 'Search tasks') {
   return `<div class="search-line"><input type="search" class="field-input tl-search" data-action-input="${action}" placeholder="${escapeHtml(hint)}" aria-label="${escapeHtml(hint)}" autocomplete="off" value="${escapeHtml(value)}">
     <button type="button" class="iconbtn search-clear" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
@@ -440,6 +440,7 @@ function wireTaskTips(body) {
 }
 // quick: opened from Quick add's Repeats switch (her notes 2026-12-20): same title, tabs and switch on top, so it feels like one
 // window; the switch back off, or the Packing list tab, returns to Quick add with the name and minutes carried over.
+// quick: as Quick add's repeat form: { trips, date, list as in openQuickAdd, always: it has to repeat, so no Repeats switch (S354) }.
 function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) {
   const draft = clone(task || makeTask({ groupId, ...preset }));
   const linksWas = task ? linkRows(appData, draft) : [], follows = linksWas.filter(r => r.kind === 'lead');   // its links are changed on its card (js/links.js); here only a new schedule can take some off
@@ -453,7 +454,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
         <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
         <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${task || preset.minutes != null ? draft.minutes : ''}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
-        ${repeatSwitch(quick ? true : isRepeating(draft))}
+        ${repeatSwitch(quick ? true : isRepeating(draft), !!quick?.always)}
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
           <div class="field-row sched-row">${pickerButton('sched', scheduleMode(draft), scheduleWord(scheduleMode(draft)), 'Schedule')}
             <span class="sched-often" data-often-field><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" aria-label="How many" value="${draft.kind === 'pinned' ? 1 : draft.every}">
@@ -676,7 +677,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
     },
     onSave: () => {
       readForm();
-      validateTask(draft, appData.groups);
+      validateTask(draft, appData.groups); quick?.list?.check?.(draft);
       // A task that is no longer Roughly follows nothing.
       const links = linksWas.filter(r => r.kind !== 'lead' || (draft.kind === 'turn' && isRepeating(draft))), linksChanged = linkRowsKey(links) !== linkRowsKey(linksWas);
       // A date shows in this week's plan at once: a one-time task's own date, or a Set days or Exact date task's next ones.
@@ -689,7 +690,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (draft.every !== task.every || draft.unit !== task.unit) draft.rhythmSince = todayString();   // her own choice: suggestions start counting over
         return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); }));
       }
-      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); quick?.list?.put(d, [t.id]); }))) return false;
+      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); quick?.list?.put?.(d, [t.id]); }))) return false;
       if (quick?.list) return quick.list.land([draft.id]);   // S348
       setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); return goToNewTasks([draft.id]);
     },
