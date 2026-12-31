@@ -21,7 +21,7 @@ const HELP_PAGES = [
     ['Not this week', 'Tasks you left out of the week are listed here. Tap the X to bring one back. Tap the heading to close the list or open it again. Completed tasks closes the same way.'],
     ['Time a task', 'Tap a task’s minutes to start a timer.', null, 'timer'],
     ['Steps and notes', 'A down arrow {chevronDown} beside a task means it has steps or a note. Tap it to see them and check off one step at a time.'],
-    ['Did it on an earlier day?', 'Tap its last done date, on This Week or in Tasks, and pick the day.'],
+    ['Did it on an earlier day?', 'Open that day on This Week and check the task’s box. Uncheck it if it wasn’t done. Or tap its last done date, on This Week or in Tasks, and pick the day.'],
     ['While the timer runs', 'A bar at the bottom shows the time and these buttons:', [
       ['pause', 'Pause', 'Stop the clock for a bit.'],
       ['check', 'Done', 'Mark the task done. The app learns how long it takes you.'],
