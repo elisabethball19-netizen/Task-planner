@@ -1077,7 +1077,9 @@ body.trip-selecting .quick-add-fab{display:none}
 /* S288 (her pick B2, 2026-12-30): a stronger line and room set Not this week and Completed apart from the open tasks; inside, smaller names, no lines,
    and the arrow on the left, sideways, down when open (week.js draws the up and down one, turned here). */
 .left-over .day-done+.day-done{border-top:1px solid #56626c24}
-.plan-task+.day-done,.day-fill+.day-done{margin-top:12px;padding-top:2px;border-top:2px solid #56626c55;border-image:linear-gradient(#56626c55,#56626c55) 2}
+.day-tasks>.day-done>.day-done-head{min-height:38px}   /* closer together (S294) */
+.day-tasks>.day-done:has(>.plan-task)+.day-done{margin-top:6px}
+.plan-task+.day-done,.day-fill+.day-done{margin-top:8px;padding-top:2px;border-top:2px solid #56626c55;border-image:linear-gradient(#56626c55,#56626c55) 2}
 .day-done>.plan-task{border:0;padding-left:1px}
 .day-done>.plan-task>.plan-task-line{align-items:flex-start;gap:3px;min-height:40px}
 .day-done>.plan-task>.plan-task-line>:is(.plan-task-toggle,.plan-task-toggle-space){order:-1;flex:0 0 22px;width:22px;min-width:22px;height:auto;min-height:32px;align-self:stretch;align-items:flex-start;margin:0;padding:6px 0 0}
@@ -1085,6 +1087,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .day-done>.plan-task.open>.plan-task-line>.plan-task-toggle svg{transform:rotate(180deg)}
 .day-done>.plan-task>.plan-task-line .plan-task-title{font-size:calc(16px * var(--text-factor,1));line-height:22px;color:#4a5563}
 .day-done>.plan-task>.plan-task-line .plan-task-check{display:none}
+.day-done>.plan-task>:not(.plan-task-line,.steps-list),.steps-list>.plan-task>.task-note,.steps-list>.plan-task>.spare-note{margin-left:25px}
+.day-done>.plan-task>.steps-list{margin-left:25px}
 .plan-task+.plan-task{border-image:linear-gradient(#56626c24,#56626c24) 1}
 :where(button,a,label,summary,[role=button],[role=tab],[role=option]):where(:not(:disabled,label.field,.bottom-sheet *,.sel-action,.pocket-time)):active{box-shadow:inset 0 0 0 999px rgba(63,122,92,.16)}
 /* Quick bar when scrolling back up: Meal Rotation's #topQuickBar (styles.css v663) */
@@ -1235,7 +1239,8 @@ body.trip-selecting .quick-add-fab{display:none}
 /* S199: a day's steps under their task, on This Week and Today. */
 .steps-list{padding:0 0 2px}
 .steps-list>.plan-task{border:0}
-.steps-list .plan-task-actions{margin:0 -6px 0 0}
+.steps-list .plan-task-actions{margin:0 -8px 0 23px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* as wide as Reschedule needs; under the step's name, not its arrow (S293) */
+.steps-list .plan-task-actions .task-action{gap:6px}
 .steps-list .links-box{margin-left:23px}
 .steps-list .links-box{background:#ffffff80}
 .steps-list .plan-task.done .link-row-name{color:#4a5563}
@@ -1258,7 +1263,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .step-head>.link-row-toggle:not(:last-child),.step-head>.name-with-note>.link-row-toggle{min-height:0;padding-bottom:0}
 .name-with-note>.link-row-toggle{flex:0 1 auto}
 .step-row.open{padding-bottom:0;min-height:0}
-.step-row-actions.task-actions{margin:0;padding:0 0 6px 32px}
+.step-row-actions.task-actions{margin:0 -8px 0 0;padding:0 0 6px 55px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* under the name, as S293 */
+.step-row-actions .task-action{gap:6px}
 .steps-box .step-head .note-mark{margin:-2px 0 -12px}
 .step-min{position:relative;padding:0;border:0;background:none;color:inherit;font:inherit}
 .step-min::after{content:"";position:absolute;inset:-6px -8px -8px}
@@ -1317,8 +1323,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .note-mark svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* S284, S289: where a tap on Today landed and what Change task brought in (`flashRow` in js/week.js) get the shadow a meal gets when a to-do leads to it
    (Meal Rotation's preparation-phone-feedback: same shadow and timing). The surface under the row has the card's own colour (--flash-surface), so the shadow falls round it, not on its words. */
-.plan-task.locate-flash{position:relative;isolation:isolate}
-.plan-task.locate-flash::before{content:'';position:absolute;z-index:-1;inset:0 -6px;border-radius:8px;pointer-events:none;background:var(--flash-surface);animation:locate-flash 2.2s ease-out forwards}
+.locate-flash{position:relative;isolation:isolate}
+.locate-flash::before{content:'';position:absolute;z-index:-1;inset:0 -6px;border-radius:8px;pointer-events:none;background:var(--flash-surface);animation:locate-flash 2.2s ease-out forwards}
 .plan-task.open.locate-flash::before{bottom:-3px}
 @keyframes locate-flash{0%,55%{filter:drop-shadow(0 3px 9px rgba(35,48,60,.48))}100%{filter:drop-shadow(0 0 0 transparent)}}
-@media (prefers-reduced-motion:reduce){.plan-task.locate-flash::before{animation:none;filter:drop-shadow(0 3px 8px rgba(35,48,60,.4))}}
+@media (prefers-reduced-motion:reduce){.locate-flash::before{animation:none;filter:drop-shadow(0 3px 8px rgba(35,48,60,.4))}}

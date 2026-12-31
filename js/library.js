@@ -183,7 +183,8 @@ function dayPills(task) {
   return `<span class="task-day-pills">${days.map(d => `<span class="task-day-pill day-${weekdayOf(d)}">${d === today ? 'Today' : WEEKDAYS[weekdayOf(d)].slice(0, 3)}</span>`).join(' ')}${later ? ` <span class="task-day-pill day-${weekdayOf(later)}">${MONTHS[parseDate(later).getMonth()]} ${parseDate(later).getDate()}</span>` : ''}</span>`;
 }
 // A task's note, shown wherever the task is open (her go 2026-12-23).
-function taskNoteHtml(task) { return task?.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ''; }
+// named: Today, where nothing else says what it is, starts it with Note: (S292, her ask 2026-12-30).
+function taskNoteHtml(task, named = false) { return task?.notes ? `<p class="task-note">${named ? '<b>Note:</b> ' : ''}${escapeHtml(task.notes)}</p>` : ''; }
 function taskRow(task, showGroup = false) {
   const isOpen = openTaskRow === task.id, name = escapeHtml(task.name), long = longNote(appData, task, todayString());   // S235
   const done = task.parts.length && task.parts.some(p => p.lastDone) && task.parts.some(p => !p.lastDone)
@@ -641,7 +642,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); }));
       }
       if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); }))) return false;
-      setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); renderView();
+      setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); return goToNewTasks([draft.id]);
     },
     onDelete: task ? () => deleteTask(task.id) : null
   });

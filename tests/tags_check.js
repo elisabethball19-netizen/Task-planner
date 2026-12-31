@@ -103,7 +103,7 @@ function oldData() {
     await p.screenshot({ path: `${shots}/${T}-tags-quickadd-360.png` });
     await top().locator('[data-field=name]').fill('Call the dentist'); await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(100);
     ok(await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Call the dentist'); return t.repeats === false && t.tags.length === 0 && t.groupId === null && appData.groups.length === 3; }), `${T}: it is one-time, no tags, and no group is made`);
-    await p.click('#undo');
+    await p.click('#undo'); await p.evaluate(() => showView('tasks'));   // it opened on This Week (S291)
     // All tasks: no tag on rows; filter and search by tag; batch edit adds a tag
     await p.click('[data-tab=all]'); await p.waitForTimeout(80);
     ok(!(await p.locator('.tl-meta').allTextContents()).some(t => /Kitchen|Floors|Trips/.test(t)), `${T}: All tasks rows don't show tags`);

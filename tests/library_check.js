@@ -226,6 +226,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.screenshot({ path: `${shots}/${T}-o3-new-task-360.png` });
     await save();
     ok(!(await p.isVisible('.form-dialog')), `${T}: valid task saves`);
+    await p.waitForTimeout(150); await p.evaluate(() => showView('tasks'));   // a new task takes her to its day (S291)
     const t1 = await p.evaluate(n => appData.tasks.find(t => t.name === n), LONG);
     ok(t1 && t1.every === 1 && t1.unit === 'week' && t1.minutes === 25 && t1.kind === 'pinned' && t1.pinnedDay === 5 && JSON.stringify(t1.days) === '[5]' && JSON.stringify(t1.months) === '[1,11,12]' && t1.lastDone === null && !t1.paused, `${T}: task fields saved exactly (Saturdays, every week)`);
     await p.click(`.task-row[data-task-id="${t1.id}"] .task-toggle`);
