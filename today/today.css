@@ -20,5 +20,8 @@ body.today-app #view{padding-bottom:0}
 .today-link span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:340px){.today-links{flex-direction:column}}
 
+/* "See what this page does" (S362), left of the +, under the two apps */
+.today-video{display:block;margin-top:8px}
+
 /* The + (Task Planner's Quick add corner button); no bottom nav here, so it sits near the bottom edge. */
 body.today-app .quick-add-fab{bottom:calc(18px + env(safe-area-inset-bottom,0px))}

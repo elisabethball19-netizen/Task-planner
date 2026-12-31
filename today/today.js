@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v262';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v263';   // keep equal to SHELL_VERSION in today/service-worker.js
 const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
 
 // From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
@@ -36,7 +36,8 @@ function todoCard(today) {
 function links() {
   return `<nav class="today-links" aria-label="Apps">
     <a class="today-link" href="${TASK_APP_URL}" aria-label="Smorgas Chored"><img src="../icons/${APP_IS_TEST ? 'test-' : ''}icon-192.png" alt="" width="28" height="28"><span>Chored</span></a>
-    <a class="today-link" href="${MEAL_APP_URL}" aria-label="Smorgas Board"><img src="./icons/meal-icon-192.png" alt="" width="28" height="28"><span>Board</span></a></nav>`;
+    <a class="today-link" href="${MEAL_APP_URL}" aria-label="Smorgas Board"><img src="./icons/meal-icon-192.png" alt="" width="28" height="28"><span>Board</span></a></nav>
+    <button type="button" class="text-link today-video" data-open-video>See what this page does</button>`;   // S362: no ? here, so the page's video is a quiet link at the end
 }
 
 /* The + (her ask 2026-12-21: 'a simple, one-time, just today task'): Task Planner's Quick add cut down to a name and
@@ -71,6 +72,7 @@ function renderView() {
   const today = todayString();
   document.body.dataset.textSize = displaySetting('textSize');
   main.innerHTML = `<div class="today-version"><span class="app-version">${TODAY_VERSION}</span></div>${needsWelcome() ? '' : warnCards(TASK_APP_URL)}${mealCard(today)}${todoCard(today)}${links()}`;
+  placePageVideoCard('smorgastoday', main);
   syncCopyLink();
 }
 
@@ -92,6 +94,7 @@ document.getElementById('view').addEventListener('change', event => {
 });
 // Busy days and other lines have nothing to open here.
 document.getElementById('view').addEventListener('click', event => {
+  if (event.target.closest('[data-open-video]')) { openPageVideo('smorgastoday'); return; }
   const button = event.target.closest('button[data-action]'); if (!button) return; event.preventDefault();
   if (button.dataset.action === 'toggle-steps') { toggleSteps(button.dataset.stepsFold); return; }   // a task's steps (S199)
   if (button.dataset.action === 'toggle-today-fold') { toggleTodayFold(button); return; }   // S321

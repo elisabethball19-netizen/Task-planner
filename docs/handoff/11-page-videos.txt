@@ -1,0 +1,25 @@
+PAGE VIDEOS ("See what this page does"), S362. How to change them by hand, without Claude.
+
+Every main page of Smorgas Chored has a short moving picture: Today, This Week, Tasks, Plan ahead, Packing, Restock, Notes. Smorgas Today has one too. Smorgas Board's are in the meal-rotation repository (its docs/handoff/11-page-videos.txt).
+They are not video files. The app draws them, so changing a word is changing a line of text. All words and scenes are in ONE file: js/pagevideos.js. Its top explains every part.
+
+WHERE THEY OPEN: under the ? on each page, second row. Plan ahead's is under the ? on This Week. Smorgas Today has no ?, so its video opens from the link at the bottom of the page.
+
+WHERE TO CHANGE THEM, in a browser:
+1. Open https://github.com/elisabethball19-netizen/task-planner/blob/main/js/pagevideos.js and tap the pencil (Edit this file).
+2. Change it (see below), then Commit changes, straight to main.
+3. Raise four numbers by one, the same way, or phones keep the old words:
+   service-worker.js: SHELL_VERSION, and js/app.js: APP_VERSION (these two must be the same, for example v409 to v410)
+   today/service-worker.js: SHELL_VERSION, and today/today.js: TODAY_VERSION (these two the same, for example v262 to v263)
+   A few minutes later, close and open the app.
+
+TURN A PAGE'S CARD ON (the card that shows by itself at the top, once for each person): find the page, for example  week: { card: false,  and make it  week: { card: true,
+   All of them are off. Plan ahead has no card, because it opens as a window.
+CHANGE THE BIG WORDS: say: ['Check off', 'your day.'] , one part for each line. About 12 letters a line, so it stays clear of the goose. Keep the quote marks; write an apostrophe as the curly one (’).
+CHANGE HOW LONG A SCENE LASTS: secs. Two to four seconds; nothing should stand still for more than two.
+LEAVE A SCENE OUT: delete from its { to its }, and the comma after it. A later scene may need what it did (a card it opened), so watch the video afterwards.
+IF THE APP STOPS OPENING after a change, a quote mark or a comma is missing. On GitHub, open the file's History, open the version before, and copy it back.
+
+A VIDEO FILE (MP4) FOR FRIENDS: on the private page "Smorgas Board videos", and in the project's files under page-videos. After changing words, a phone's own screen recording of the video in the app makes a new one.
+
+FOR A DEVELOPER: js/pagevideo.js plays the scenes (copied from Meal Rotation's pagevideo.js, the hats are this repo's own); the styles are the .pv- block near the end of styles.css; node tests/pagevideo_check.js checks every video (missing names, covered buttons, words too wide, screens that stand still). When a button on a page gets another name, change it in js/pagevideos.js too.

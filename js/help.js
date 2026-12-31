@@ -173,7 +173,7 @@ function openHelp(id = helpPageId()) {
     const panel = body.closest('.form-dialog-panel'), title = `${page.label} help`;
     if (panel.offsetHeight) panel.style.minHeight = `min(${panel.offsetHeight}px, 100%)`;   // a shorter page never shrinks the window (UI rule 64)
     panel.querySelector('.form-dialog-title').textContent = title; panel.closest('.form-dialog').setAttribute('aria-label', title);
-    body.innerHTML = (page === own ? helpTipsHtml() : '') + helpHtml(page); body.scrollTop = 0;
+    body.innerHTML = (page === own ? helpTipsHtml() + pageVideoHelpHtml(page.id) : '') + helpHtml(page); body.scrollTop = 0;
   };
   const find = key => HELP_PAGES.find(p => p.id === key) || HELP_PAGES[0], own = find(helpPageId());
   const dialog = openFormDialog({
@@ -182,6 +182,7 @@ function openHelp(id = helpPageId()) {
       body.classList.add('help-body'); show(body, find(id));
       body.addEventListener('click', event => {
         if (event.target.closest('[data-help-tips]')) { dialog.close(); showTips(document.getElementById('view')); window.scrollTo(0, 0); return; }
+        const video = event.target.closest('[data-help-video]'); if (video) { dialog.close(); afterDialogClosed(() => openPageVideo(video.dataset.helpVideo)); return; }
         const b = event.target.closest('[data-help]'); if (b) show(body, find(b.dataset.help)); });
     }
   });

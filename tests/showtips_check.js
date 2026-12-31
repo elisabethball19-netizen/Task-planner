@@ -23,7 +23,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.goto(`${base}/${page}`); await p.click('[data-action=starter]'); await wait();
     await p.evaluate(() => { seedPackStartersIfEmpty(); const start = addDays(todayString(), 3); commitChange('t', d => { d.events.push(touch({ id: 'trip1', kind: 'trip', name: 'Lake', date: start, endDate: addDays(start, 2), prep: [touch({ id: 'j1', name: 'Hold mail', daysBefore: 1 })] })); });
       commitChange('t', d => { d.events[0].packing = { [start]: touch({ people: [], daily: 1, items: d.packItems.slice(0, 3).map(i => ({ id: 'e' + i.id, itemId: i.id, name: i.name })) }) }; }); });
-    const row = p.locator('.help-tips-row'), help = async () => { await p.click('#help'); await wait(); }, back = async () => { await p.goBack(); await wait(); };
+    const row = p.locator('[data-help-tips]'), help = async () => { await p.click('#help'); await wait(); }, back = async () => { await p.goBack(); await wait(); };
     const shown = () => p.locator('#view .tip-line:visible').count(), corner = () => p.locator('#view .tip-restore').count();
     const pages = { week: () => p.click('[data-view=week]'), restock: () => p.click('[data-view=restock]'), pack: () => p.evaluate(() => { openPacking(); }), prep: () => p.evaluate(() => openTripTab('prep')) };
     for (const [name, go] of Object.entries(pages)) {
