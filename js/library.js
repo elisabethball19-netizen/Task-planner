@@ -574,7 +574,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
         if (!sw && !tab) return;
         const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : null;
-        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, who: pickedWho(body, draft) }), { keepHeight: !!tab });
+        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, who: pickedWho(body, draft), ...(quick.list ? { list: quick.list, when: 'none' } : {}) }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {
         const dayChip = event.target.closest('[data-turn-day],[data-set-day]');
@@ -689,7 +689,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (draft.every !== task.every || draft.unit !== task.unit) draft.rhythmSince = todayString();   // her own choice: suggestions start counting over
         return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); }));
       }
-      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); }))) return false;
+      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); quick?.list?.put(d, [t.id]); }))) return false;
+      if (quick?.list) return quick.list.land([draft.id]);   // S348
       setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); return goToNewTasks([draft.id]);
     },
     onDelete: task ? () => deleteTask(task.id) : null
