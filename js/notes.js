@@ -100,16 +100,20 @@ function openNote(id) {
   draw();
   return dialog;
 }
-function openNoteEditor(note = null) {
+// draft: { title, text, paste } to carry on with (resumeNotePhoto); without one it opens on the note as saved.
+function openNoteEditor(note = null, draft = null) {
   const typed = () => { const value = f => dialog.panel.querySelector(`[data-field=${f}]`).value; return { title: value('title').trim().replace(/\s+/g, ' '), text: value('text').replace(/\r/g, '').replace(/^\s*\n/, '').trimEnd() }; };
+  let photo;
   const dialog = openFormDialog({
     title: note ? 'Edit note' : 'New note', saveLabel: 'Save note', deleteLabel: 'Delete note',
     build: body => {
       body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
-      body.innerHTML = `<label class="field"><span class="field-label">Title</span><input type="text" class="field-input" data-field="title" maxlength="${NOTE_TITLE_MAX}" autocomplete="off" value="${escapeHtml(note?.title || '')}"></label><label class="field"><span class="field-label">Note</span><textarea class="field-input field-notes note-box" data-field="text" maxlength="${NOTE_TEXT_MAX}">${escapeHtml(note?.text || '')}</textarea></label>${note ? `<button type="button" class="add-part" data-note-task>${icon('tasks')}<span>Make a task</span></button>` : ''}`;
+      body.innerHTML = `<label class="field"><span class="field-label">Title</span><input type="text" class="field-input" data-field="title" maxlength="${NOTE_TITLE_MAX}" autocomplete="off" value="${escapeHtml(draft?.title ?? note?.title ?? '')}"></label><label class="field"><span class="field-label">Note</span><textarea class="field-input field-notes note-box" data-field="text" maxlength="${NOTE_TEXT_MAX}">${escapeHtml(draft?.text ?? note?.text ?? '')}</textarea></label>${note ? `<button type="button" class="add-part" data-note-task>${icon('tasks')}<span>Make a task</span></button>` : ''}`;
+      photo = notePhoto(body, note?.id || null, typed, text => dialog.showError(text), draft);
       body.querySelector('[data-note-task]')?.addEventListener('click', () => { const now = typed(); if (now.title || now.text.trim()) noteToTask(note.id, now, dialog); else dialog.showError('Type a title or a note.'); });
     },
     onSave: () => {
+      if (photo.waiting()) { photo.take(); return false; }   // an answer still in its box: filled in first, for a look
       const { title, text } = typed();
       if (!title && !text.trim()) throw Error('Type a title or a note.');
       if (note) return title === (note.title || '') && text === (note.text || '') ? true : commitChange('Edit note', d => { const n = d.notes.find(x => x.id === note.id); n.title = title; n.text = text; touch(n); });
@@ -192,4 +196,90 @@ function noteToTask(id, now, editor) {
     if (remove) d.notes = d.notes.filter(x => x !== n);
     else if (n.title !== now.title || n.text !== now.text) { n.title = now.title; n.text = now.text; touch(n); }
   } });
+}
+
+/* A note from a picture (S361, her ask 2026-12-31 3:05 PM, like Smorgas Board's photo icon in Add grocery item): the photo icon in New note and
+   Edit note opens the AI app she picked in Settings with the request, the picture is taken there, and its answer is pasted in a box here, which
+   fills in the title and the note for a look before saving. The app doesn't read pictures itself (that failed on handwriting there). */
+const AI_APPS = {
+  claude: { label: 'Claude', name: 'Claude', url: t => `https://claude.ai/new?q=${encodeURIComponent(t)}` },   // the only one that fills the request in and waits for the picture
+  chatgpt: { label: 'ChatGPT', name: 'ChatGPT', home: 'https://chatgpt.com/' },
+  copilot: { label: 'Copilot', name: 'Copilot', home: 'https://copilot.microsoft.com/' },
+  perplexity: { label: 'Perplexity', name: 'Perplexity', home: 'https://www.perplexity.ai/' },
+  gemini: { label: 'Gemini', name: 'Gemini', home: 'https://gemini.google.com/app' },
+  copy: { label: 'Another app (copies the request)', name: 'your AI app' }
+};
+const aiAppKey = () => { const v = displaySetting('aiApp'); return AI_APPS[v] ? v : 'claude'; };
+const PHOTO_REQUEST_START = 'Read the photo I am attaching and turn it into a note.';
+const photoRequest = withTitle => `${PHOTO_REQUEST_START} ${withTitle ? 'On the first line, write a short title of a few words. Below it, write' : 'Write'} what the photo says, exactly as it is written: keep my shorthand and spelling, and do not correct, expand or explain anything. Put each item or sentence on its own line. Leave out anything that is crossed out. If a word is hard to read, write your best guess with (?) after it. Reply with only ${withTitle ? 'the title and the text' : 'the text'}: no bullets, headings or other text.`;
+// The AI's answer as a note, without the marks and the opening line it may add anyway.
+function readPhotoAnswer(answer, withTitle) {
+  const lines = String(answer).replace(/\r/g, '').split('\n').filter(l => !/^\s*```/.test(l)).map(l => l.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\s*#{1,6}\s+/, '').replace(/^\s*[-*•▪◦‣]\s+/, '').replace(/^\s*\[[ xX]?\]\s+/, '').trimEnd());
+  const skip = () => { while (lines.length && !lines[0].trim()) lines.shift(); };
+  skip(); if (lines.length > 1 && /^(here|sure|certainly|of course)\b.*:$/i.test(lines[0].trim())) { lines.shift(); skip(); }
+  let title = '';
+  if (withTitle && lines.filter(l => l.trim()).length > 1) {
+    const first = lines[0].trim().replace(/^title:\s*/i, '').replace(/\s+/g, ' ');
+    if (first.length <= NOTE_TITLE_MAX) { title = first; lines.shift(); skip(); }
+  }
+  return { title, text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() };
+}
+/* While she is in the AI app, the phone may close this one: what was typed is kept for 3 hours, only as long as the box for the answer is
+   still open when the app goes out of sight. Not in the data and not in backups. */
+const NOTE_PHOTO_KEY = 'notePhoto', NOTE_PHOTO_HOURS = 3;
+let notePhotoDraft = null;   // the open box's { box, now() }
+function keepNotePhoto() {
+  if (notePhotoDraft?.box.isConnected) appStorage.write(NOTE_PHOTO_KEY, notePhotoDraft.now());
+  else { notePhotoDraft = null; appStorage.remove(NOTE_PHOTO_KEY); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepNotePhoto(); });
+window.addEventListener('pagehide', keepNotePhoto);
+function resumeNotePhoto() {
+  const was = appStorage.read(NOTE_PHOTO_KEY); if (!was) return;
+  appStorage.remove(NOTE_PHOTO_KEY);
+  if (!(Date.now() - was.at >= 0 && Date.now() - was.at < NOTE_PHOTO_HOURS * 36e5)) return;
+  showView('notes'); openNoteEditor(findNote(was.id) || null, was);
+}
+// The photo icon, its tip and the box for the answer in the note window. typed() = what is in the fields now.
+function notePhoto(body, id, typed, showError, draft) {
+  const panel = body.closest('.form-dialog-panel'), field = f => body.querySelector(`[data-field=${f}]`), app = () => AI_APPS[aiAppKey()];
+  const tip = document.createElement('p'); tip.className = 'field-hint'; tip.textContent = `Tap the photo icon to have ${app().name} read a picture, like a handwritten list or a label.`;
+  body.prepend(tip); dismissibleTip(panel, tip, 'note-photo');
+  let box = null, asked = null;
+  const waiting = () => !!box?.querySelector('textarea').value.trim();
+  const take = () => {
+    const answer = box.querySelector('textarea').value;
+    if (answer.replace(/\s+/g, ' ').trim().startsWith(PHOTO_REQUEST_START)) { box.querySelector('textarea').value = ''; showError(`That’s the request, not the answer. In ${app().name}, copy the answer, then paste it here.`); return; }
+    const got = readPhotoAnswer(answer, asked.withTitle), text = [field('text').value.trimEnd(), got.text].filter(t => t.trim()).join('\n');
+    if (text.length > NOTE_TEXT_MAX) { showError('That’s too long for this note. Paste a shorter part.'); return; }
+    showError(''); field('text').value = text; if (!field('title').value.trim()) field('title').value = got.title;
+    box.remove(); box = null; keepNotePhoto(); document.activeElement?.blur?.();
+    body.scrollTop = 0;
+  };
+  const showBox = () => {
+    if (!box) {
+      box = document.createElement('label'); box.className = 'field note-paste';
+      box.innerHTML = '<span class="field-label"></span><textarea class="field-input field-notes" data-field="answer" autocomplete="off"></textarea><span class="field-hint"></span>';
+      // Pasted all at once, it goes straight into the note; typed text waits for the check. Some keyboards paste without saying so.
+      const area = box.querySelector('textarea'); let was = 0;
+      area.addEventListener('input', e => { const more = area.value.length - was; was = area.value.length; if (waiting() && (e.inputType === 'insertFromPaste' || more > 40 || area.value.trim().includes('\n'))) { take(); was = 0; } });
+      body.prepend(box);
+    }
+    const { name } = app(), filled = aiAppKey() === 'claude';
+    box.querySelector('.field-label').textContent = `Paste the answer from ${name}`;
+    box.querySelector('.field-hint').textContent = filled ? `In ${name}, add your picture and send it. Then copy the answer and paste it here.` : `The request is copied. In ${name}, paste it, add your picture and send it. Then copy the answer and paste it here.`;
+    tip.hidden = true; panel._syncTips(); body.scrollTop = 0;
+    notePhotoDraft = { box, now: () => ({ at: asked.at, id, withTitle: asked.withTitle, title: field('title').value, text: field('text').value }) };
+  };
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'iconbtn group-pick-add'; button.title = 'Read a picture'; button.setAttribute('aria-label', 'Read a picture'); button.innerHTML = icon('photo');
+  button.onclick = async () => {
+    const now = typed(), target = app(); showError('');
+    asked = { at: Date.now(), withTitle: !now.title && !now.text.trim() }; showBox(); keepNotePhoto();
+    const request = photoRequest(asked.withTitle), copied = await copyText(request);
+    if (!target.url && !copied) { showError('Could not copy the request.'); return; }
+    if (target.url || target.home) window.open(target.url ? target.url(request) : target.home, '_blank', 'noopener');
+  };
+  panel.append(button);
+  if (draft) { asked = { at: draft.at, withTitle: draft.withTitle }; showBox(); }
+  return { waiting, take };
 }

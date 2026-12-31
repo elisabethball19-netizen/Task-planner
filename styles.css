@@ -1407,3 +1407,4 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .note-add .iconbtn{flex:none;width:44px;height:44px;margin-right:-10px;color:#444}
 .note-add .field-input:placeholder-shown+.iconbtn{display:none}
 .field-notes.note-box{min-height:150px}
+.note-paste>.field-hint{display:block;margin-top:4px}   /* S361 the box for the AI's answer */

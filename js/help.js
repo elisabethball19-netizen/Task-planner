@@ -131,6 +131,7 @@ const HELP_PAGES = [
   ] },
   { id: 'notes', label: 'Notes', intro: 'This page keeps things you want to look up later.', items: [
     ['Add a note', 'Tap the + in the bottom corner. The title is optional.', null, 'plus'],
+    ['Add a note from a picture', 'Tap the + and then the photo icon {photo}. Your AI app opens. Add a picture there, like a handwritten list or a label, and send it. Copy the answer, come back and paste it in the box. Check it over, then save. To add a picture’s text to a note you have, open the note, tap the pencil {edit}, then the photo icon. Choose your AI app in Settings, under Display.', null, 'photo'],
     ['Find a note', 'Type a word at the top. Search looks at the titles and inside the notes, and shows the line that matches.'],
     ['Tap a note', 'Tap a note to read it. To add to it, type under it in Add a line and tap the check mark {check}. At the top are:', [
       ['pin', 'Pin note', 'Keep it at the top of the page. Tap it again to unpin it. The other notes are in order, with the ones you changed last first.'],
@@ -149,7 +150,7 @@ const HELP_PAGES = [
     ['Weather', 'Add your town to see the forecast on This Week, to plan outdoor tasks on dry days, and to get a card on Today before bad weather. To mark a task as outdoor, open Edit task, or use Outdoor tasks under the three dots on Tasks. Pick the warnings you want, and tap a pencil to change what you do to get ready. The forecast and warnings come from the National Weather Service, for the next 7 days.'],
     ['People', 'Add your family, so you can choose who does a task and pack for each person.'],
     ['Master lists', 'Change your full packing list, the jobs to do before trips, company and birthdays, and your tags. A tag like Upstairs can also plan its tasks on the same day: tap the tag and turn on Plan these tasks together. It works for a step with that tag too, like the upstairs part of Clean bathrooms.'],
-    ['Display', 'Change the text size, what shows on your tasks and when Pack shows in the bottom bar.'],
+    ['Display', 'Change the text size, what shows on your tasks, when Pack shows in the bottom bar and which AI app reads your pictures.'],
     ['Backups', 'Your tasks are saved only in this phone’s browser. Clearing the browser’s data, or turning the browser off, can erase them all. Save a backup now and then, and keep the file somewhere safe. Restoring a backup replaces everything in the app.']
   ] }
 ];

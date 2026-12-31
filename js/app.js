@@ -33,7 +33,7 @@ const APP_VERSION = 'v407';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
-const DISPLAY_DEFAULTS = { textSize: 'normal', showMinutes: true, showLastDone: false, showActionLabels: true, showMealTodos: true, showWho: true, showTimer: true, packTabLead: '2m' };
+const DISPLAY_DEFAULTS = { textSize: 'normal', showMinutes: true, showLastDone: false, showActionLabels: true, showMealTodos: true, showWho: true, showTimer: true, packTabLead: '2m', aiApp: 'claude' };
 function displaySetting(key) { const v = appData.settings[key]; return v === undefined ? DISPLAY_DEFAULTS[key] : v; }
 function displaySettingsHtml() {
   const sub = (key, title, inner) => `<details class="settings-subgroup" data-display-section="${key}"><summary><svg class="settings-subarrow" viewBox="0 0 24 24" aria-hidden="true">${ICONS.chevronRight}</svg><span>${title}</span></summary><div class="settings-subgroup-content">${inner}</div></details>`;
@@ -42,7 +42,8 @@ function displaySettingsHtml() {
       <fieldset class="text-size-options hold-time-options"><legend class="text-size-label">Hold time</legend>${[['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="holdTime" value="${v}">${t}</label>`).join('')}<button type="button" class="hold-try">Hold here to try it</button></fieldset>`)
     + sub('cards', 'Task cards', sw('showMinutes', 'Show minutes') + sw('showLastDone', 'Show last done dates') + sw('showActionLabels', 'Show labels on task actions') + '<p class="field-hint setting-hint">Turn off to show only the icons.</p>' + sw('showTimer', 'Show Start timer') + '<p class="field-hint setting-hint">Turn off once your tasks are timed. You can still tap a task’s minutes on Today to time it.</p>' + sw('showWho', 'Show “Who does it?”') + '<p class="field-hint setting-hint">Turn off if you do all the tasks yourself. Every task then counts toward your time.</p>')
     + sub('meal', 'Meal to-dos', sw('showMealTodos', 'Show meal to-dos from Smorgas Board') + '<p class="field-hint setting-hint">Make-ahead reminders from your meal plan, under Meal prep on Today.</p>')
-    + sub('packing', 'Packing', `<fieldset class="text-size-options"><legend class="text-size-label">Show Pack in the bottom bar</legend>${PACK_TAB_LEADS.map(([v, t]) => `<label class="radio-row"><input type="radio" name="packTabLead" value="${v}">${t}</label>`).join('')}</fieldset><p class="field-hint setting-hint pack-tab-hint">Tap the suitcase at the top to show or hide it any time. It goes away 3 days after a trip.</p>`);
+    + sub('packing', 'Packing', `<fieldset class="text-size-options"><legend class="text-size-label">Show Pack in the bottom bar</legend>${PACK_TAB_LEADS.map(([v, t]) => `<label class="radio-row"><input type="radio" name="packTabLead" value="${v}">${t}</label>`).join('')}</fieldset><p class="field-hint setting-hint pack-tab-hint">Tap the suitcase at the top to show or hide it any time. It goes away 3 days after a trip.</p>`)
+    + sub('notes', 'Notes', `<fieldset class="text-size-options"><legend class="text-size-label">App that reads pictures for notes</legend>${Object.entries(AI_APPS).map(([v, a]) => `<label class="radio-row"><input type="radio" name="aiApp" value="${v}">${a.label}</label>`).join('')}</fieldset>`);
 }
 function applyDisplaySettings() {
   document.body.dataset.textSize = displaySetting('textSize');
@@ -81,6 +82,7 @@ function updateTopActions() {
   document.querySelectorAll('#settingsPanel input[name=textSize]').forEach(el => { el.checked = el.value === displaySetting('textSize'); });
   document.querySelectorAll('#settingsPanel input[name=holdTime]').forEach(el => { el.checked = el.value === holdTime(); });
   document.querySelectorAll('#settingsPanel input[name=packTabLead]').forEach(el => { el.checked = el.value === displaySetting('packTabLead'); });
+  document.querySelectorAll('#settingsPanel input[name=aiApp]').forEach(el => { el.checked = el.value === aiAppKey(); });   // js/notes.js
   applyDisplaySettings();
   // Like Meal Rotation: one Display section open at a time.
   document.querySelectorAll('#settingsPanel .settings-subgroup').forEach(d => { if (!d.dataset.wired) { d.dataset.wired = '1'; d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('#settingsPanel .settings-subgroup[open]').forEach(o => { if (o !== d) o.open = false; }); }); } });
@@ -348,6 +350,7 @@ document.getElementById('topActions').addEventListener('change', event => {
   if (event.target.dataset?.weather) { setWeather({ [event.target.dataset.weather]: event.target.checked }); return; }   // js/weather.js
   if (event.target.name === 'holdTime' && event.target.checked) { setHoldTime(event.target.value); return; }   // shared with Meal Rotation, not in the data (S95)
   if (event.target.name === 'packTabLead' && event.target.checked) { const v = event.target.value; appStorage.write(PACK_TAB_KEY, null); commitChange('Display setting', d => { d.settings.packTabLead = v; }); return; }   // a new pick starts over: a trip brought in early, or put away, goes back to it
+  if (event.target.name === 'aiApp' && event.target.checked) { const v = event.target.value; commitChange('Display setting', d => { d.settings.aiApp = v; }); return; }
   if (event.target.name === 'textSize' && event.target.checked) { const v = event.target.value; commitChange('Text size', d => { d.settings.textSize = v; }); return; }
   if (event.target.name === 'firstWeekday' && event.target.checked) { setWeekStart(Number(event.target.value)); return; }
   if (event.target.id === 'countDaily') { const on = event.target.checked; if (!commitChange('Time for each day', d => { d.settings.dayTimes = { ...d.settings.dayTimes, daily: on }; replanFromToday(d); })) renderDayTimes(); return; }
@@ -396,4 +399,4 @@ refreshWeather();
 // O19: the app icon's Packing shortcut (manifest shortcuts) opens on Today with Pack on top, so Back lands on Today.
 if (['trips', 'packing'].includes(new URLSearchParams(location.search).get('view'))) { history.replaceState({ taskPlannerView: 'today' }, '', location.pathname); openPacking(); }
 if (dataLoadNote) showAppMessage(dataLoadNote);
-else { takeMealTripFood(); takeMealRestockTicks(); maybeRemindBackup(); }   // trip food added and supplies ticked in Meal Rotation since the last visit
+else { takeMealTripFood(); takeMealRestockTicks(); resumeNotePhoto(); maybeRemindBackup(); }   // trip food added and supplies ticked in Meal Rotation since the last visit
