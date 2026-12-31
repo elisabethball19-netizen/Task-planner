@@ -403,4 +403,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 9:58 PM S319, on a step's icons on Tasks: 'The space here is too tight. And tags and notes should swap places' (so a step follows its task's columns on each page).
 - 2026-12-30 9:59 PM S320: 'Why does the name wrap in chored but not in today?' Minutes on a row without an arrow go to the edge in both.
 - 2026-12-30 10:01 PM S321: 'I think I'd like the collapse chevrons on not this week and completed, like we discussed' (Today, both apps).
+- 2026-12-30 10:08 PM S322, two pictures: 'when, for example, monthly is open, and then I open yearly, the view scrolls up so that most of yearlys tasks are out of view'. Claude's choice: the same rule as for opened tasks (S243), so a section that already shows in full doesn't move.
 - 2026-12-30 10:20 PM S323, a marked picture without words: on an opened task Notes and Change task swap places, and Tags and Reschedule. Extended to every opened card, so Notes and Tags are always the second row. Replaces S296's order.

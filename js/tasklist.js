@@ -476,7 +476,7 @@ function handleTaskListClick(event) {
     case 'tl-delete': batchDelete(); break;
     case 'tdl-add': openListDialog(null, []); break;
     case 'tdl-edit': { const l = appData.todoLists.find(x => x.id === listId); if (l) openListDialog(l); break; }
-    case 'tdl-toggle': { if (listSearch.trim()) { toggleSearchFold(listId); renderView(); break; } const open = readSet(OPEN_LISTS_KEY); open.has(listId) ? open.delete(listId) : open.add(listId); writeSet(OPEN_LISTS_KEY, open); renderView(); break; }
+    case 'tdl-toggle': { const show = () => redrawOpened('.tdl-card', c => c.dataset.listId === listId); if (listSearch.trim()) { toggleSearchFold(listId); show(); break; } const open = readSet(OPEN_LISTS_KEY); open.has(listId) ? open.delete(listId) : open.add(listId); writeSet(OPEN_LISTS_KEY, open); show(); break; }
     case 'tdl-tick-all': tickWholeList(listId); break;
     case 'tdl-reset': {
       const l = appData.todoLists.find(x => x.id === listId);
