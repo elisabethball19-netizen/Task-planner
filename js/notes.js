@@ -124,7 +124,7 @@ function openNoteEditor(note = null) {
   return dialog;
 }
 
-/* Notes into tasks (S355, her yes 2026-12-31 2:24 PM): hold a line of an opened note for Make a task, or tap Make a task in Edit note for the
+/* Notes into tasks (S356, her yes 2026-12-31 2:24 PM): hold a line of an opened note for Make a task, or tap Make a task in Edit note for the
    whole note. Quick add opens with the name filled in and no date, and saving it comes back to the note. The note keeps what became a task,
    unless the switch under it is turned on (off at the start). Both changes are one Undo step. */
 const TASK_NOTES_MAX = 1000;   // as the box in openNotesDialog

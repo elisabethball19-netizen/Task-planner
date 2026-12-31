@@ -467,7 +467,7 @@ function handleTaskListInput(event) {
    day's card; a later date is planned when that week comes (task.dueDate).
    preset.list: opened from a to-do list's window (S348): { put(draft, ids) saves the list with the new tasks on it, land(ids) shows it }.
    Other windows use the same way back (Link task, S354): put is optional, check(task) may throw to refuse it. A line or a
-   note made into a task (S355, js/notes.js) has extra() = what shows under Who does it; it is one task, so Add several isn't offered. */
+   note made into a task (S356, js/notes.js) has extra() = what shows under Who does it; it is one task, so Add several isn't offered. */
 function openQuickAdd(preset = {}) {
   const today = todayString();
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.

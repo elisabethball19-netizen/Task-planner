@@ -1398,7 +1398,7 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .note-row.locate-flash::before{inset:0;border-radius:12px}
 .form-dialog-body.note-sheet{overflow:hidden;gap:10px}
 .note-sheet>.note-text{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;font-size:calc(16px * var(--text-factor,1));line-height:1.55}
-.note-line[data-line-at]{touch-action:pan-y pinch-zoom}   /* a hold opens its options (S355); Copy line is one of them */
+.note-line[data-line-at]{touch-action:pan-y pinch-zoom}   /* a hold opens its options (S356); Copy line is one of them */
 .note-text a{color:#2f6b4d}
 .note-add{display:flex;align-items:center;gap:4px;margin:0}
 .note-add .field-input{flex:1;min-width:0}

@@ -1,4 +1,4 @@
-/* Checks for S355, notes into tasks (js/notes.js): holding a line of an opened note (Make a task, Copy line, Edit note), Make a task in Edit note,
+/* Checks for S356, notes into tasks (js/notes.js): holding a line of an opened note (Make a task, Copy line, Edit note), Make a task in Edit note,
    the switch that removes it from the note, Repeats, Back, Undo, long lines and notes. Both app files. Run: node tests/notetask_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
