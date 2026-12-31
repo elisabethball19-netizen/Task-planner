@@ -244,7 +244,7 @@ function openTimeList() {
   });
 }
 
-/* All links (S198): every link once. Goes with: under the task the others go along with, one row for each that follows it; Keep apart:
+/* All links (S198): every link once. Goes with: under the task the others go along with, one row for each that follows it; Doesn’t go with:
    under the task that keeps it. The rows are the Links box's own (js/links.js): a tap opens Edit task, Pause, Done today and Edit link. */
 function allLinks(data) {
   const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }), tasks = data.tasks.filter(isRepeating).sort(name);
@@ -257,7 +257,7 @@ function openAllLinks() {
     if (!body) return;
     const all = allLinks(appData), n = list => list.reduce((sum, x) => sum + x.rows.length, 0), at = body.scrollTop;
     const sec = (key, title, list) => list.length ? masterFold({ key, name: title, count: n(list) === 1 ? '1 link' : `${n(list)} links`, open: !closed.has(key), cls: '', data: `data-set-sec="${key}"`, tap: `data-set-fold="${key}"`, body: `<div class="all-links">${list.map(x => linksBox(x.task, null, x.rows)).join('')}</div>` }) : '';
-    body.innerHTML = sec('goes', 'Goes with', all.goes) + sec('apart', 'Keep apart', all.apart) || '<p class="empty-note">No links yet. Tap + to link two tasks.</p>'; body.scrollTop = at;
+    body.innerHTML = sec('goes', 'Goes with', all.goes) + sec('apart', 'Doesn’t go with', all.apart) || '<p class="empty-note">No links yet. Tap + to link two tasks.</p>'; body.scrollTop = at;
   };
   const add = () => {
     const tasks = appData.tasks.filter(t => isRepeating(t) && t.kind !== 'always' && !t.paused).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
