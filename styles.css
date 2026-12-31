@@ -610,6 +610,15 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .set-rows .tl-row{align-items:center}
 .set-rows label.tl-row{align-items:flex-start}
 .set-rows .set-step{padding-left:16px}
+/* Full weeks (S290): Must do / Can slip / Can wait on one line under each task */
+.set-rows:has(>.full-row){padding-left:0}
+.full-row>.tl-name{padding:0}
+.full-row{padding:10px 0 2px;border-bottom:1px solid #eee}
+.full-picks.radio-picks.one-line .radio-pick{min-height:40px;padding:9px 0;gap:6px}
+.fold-right .pack-fold-btn .pack-fold-chevron{order:1;width:28px;color:#444;transform:rotate(90deg)}   /* S295: the arrow on the right, down, up when open, like .day-done-arrow */
+.fold-right .pack-fold-btn[aria-expanded="true"] .pack-fold-chevron{transform:rotate(-90deg)}
+.fold-right .pack-fold-chevron svg{width:25px;height:25px;stroke-width:1.8}
+.full-means{display:block}.full-means+.full-means{margin-top:3px}
 .set-time{flex:none;gap:6px}
 .set-time .field-number{width:60px;flex:0 0 60px;height:calc(38px * var(--text-factor,1));min-height:0;padding:4px;text-align:center;appearance:textfield;-moz-appearance:textfield}
 .set-time .field-number::-webkit-inner-spin-button{display:none}
@@ -1061,7 +1070,7 @@ body.trip-selecting .quick-add-fab{display:none}
 /* Rows with only a line under them stay square, so the line runs straight. */
 .group-kind-toggle,.cal-event,.sheet-choice,.trip-set-row,.trip-set-item,.trip-prep,.trip-note,.group-pick-kind,.group-pick-row,button.plan-date{border-radius:0}
 /* S154: rows that keep the rounded press or hold shade draw their line as a border image, which rounded corners never bend. */
-.task-row,.tl-row,.restock-item,.supply-item,.org-item{border-image:linear-gradient(#eee,#eee) 1}
+.task-row,.tl-row,.full-row,.restock-item,.supply-item,.org-item{border-image:linear-gradient(#eee,#eee) 1}
 .trip-note{border-image:linear-gradient(#f0f0f0,#f0f0f0) 1}
 .pack-fold-head{border-image:linear-gradient(#e3e6e8,#e3e6e8) 1}
 .trip-list-row{border-image:linear-gradient(#e8ebee,#e8ebee) 1}
@@ -1069,7 +1078,9 @@ body.trip-selecting .quick-add-fab{display:none}
 /* S288 (her pick B2, 2026-12-30): a stronger line and room set Not this week and Completed apart from the open tasks; inside, smaller names, no lines,
    and the arrow on the left, sideways, down when open (week.js draws the up and down one, turned here). */
 .left-over .day-done+.day-done{border-top:1px solid #56626c24}
-.plan-task+.day-done,.day-fill+.day-done{margin-top:12px;padding-top:2px;border-top:2px solid #56626c55;border-image:linear-gradient(#56626c55,#56626c55) 2}
+.day-tasks>.day-done>.day-done-head{min-height:38px}   /* closer together (S294) */
+.day-tasks>.day-done:has(>.plan-task)+.day-done{margin-top:6px}
+.plan-task+.day-done,.day-fill+.day-done{margin-top:8px;padding-top:2px;border-top:2px solid #56626c55;border-image:linear-gradient(#56626c55,#56626c55) 2}
 .day-done>.plan-task{border:0;padding-left:1px}
 .day-done>.plan-task>.plan-task-line{align-items:flex-start;gap:3px;min-height:40px}
 .day-done>.plan-task>.plan-task-line>:is(.plan-task-toggle,.plan-task-toggle-space){order:-1;flex:0 0 22px;width:22px;min-width:22px;height:auto;min-height:32px;align-self:stretch;align-items:flex-start;margin:0;padding:6px 0 0}
@@ -1077,6 +1088,8 @@ body.trip-selecting .quick-add-fab{display:none}
 .day-done>.plan-task.open>.plan-task-line>.plan-task-toggle svg{transform:rotate(180deg)}
 .day-done>.plan-task>.plan-task-line .plan-task-title{font-size:calc(16px * var(--text-factor,1));line-height:22px;color:#4a5563}
 .day-done>.plan-task>.plan-task-line .plan-task-check{display:none}
+.day-done>.plan-task>:not(.plan-task-line,.steps-list),.steps-list>.plan-task>.task-note,.steps-list>.plan-task>.spare-note{margin-left:25px}
+.day-done>.plan-task>.steps-list{margin-left:25px}
 .plan-task+.plan-task{border-image:linear-gradient(#56626c24,#56626c24) 1}
 :where(button,a,label,summary,[role=button],[role=tab],[role=option]):where(:not(:disabled,label.field,.bottom-sheet *,.sel-action,.pocket-time)):active{box-shadow:inset 0 0 0 999px rgba(63,122,92,.16)}
 /* Quick bar when scrolling back up: Meal Rotation's #topQuickBar (styles.css v663) */
@@ -1227,7 +1240,8 @@ body.trip-selecting .quick-add-fab{display:none}
 /* S199: a day's steps under their task, on This Week and Today. */
 .steps-list{padding:0 0 2px}
 .steps-list>.plan-task{border:0}
-.steps-list .plan-task-actions{margin:0 -6px 0 0}
+.steps-list .plan-task-actions{margin:0 -8px 0 23px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* as wide as Reschedule needs; under the step's name, not its arrow (S293) */
+.steps-list .plan-task-actions .task-action{gap:6px}
 .steps-list .links-box{margin-left:23px}
 .steps-list .links-box{background:#ffffff80}
 .steps-list .plan-task.done .link-row-name{color:#4a5563}
@@ -1243,9 +1257,21 @@ body.trip-selecting .quick-add-fab{display:none}
 .days-steps-open .who-note{white-space:nowrap}
 .days-steps-list{padding-left:32px}
 .days-steps-list .task-note{padding-left:0}
+.days-steps-list>.step-note{padding-left:32px}
 /* S187: the Steps box, same look; a tap anywhere on a row ticks it, done rows look like Today's. */
 .step-row{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:5px 0;box-sizing:border-box;cursor:pointer}
-.step-name{flex:1;min-height:36px;margin:-5px 0;padding:5px 0;border:0;background:none;color:inherit;font:inherit;text-align:left}   /* S287 */
+.step-row>.step-head{flex:1;min-width:0;margin:-5px 0}   /* S298: a step's name opens its options, arrow first like a link */
+.step-head>.link-row-toggle:not(:last-child),.step-head>.name-with-note>.link-row-toggle{min-height:0;padding-bottom:0}
+.name-with-note>.link-row-toggle{flex:0 1 auto}
+.step-row.open{padding-bottom:0;min-height:0}
+.step-row-actions.task-actions{margin:0;padding:0 0 6px 55px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* under the name, as S293 */
+.step-row-actions .task-action{gap:6px}
+.steps-box .step-head .note-mark{margin:-2px 0 -12px}
+.step-min{position:relative;padding:0;border:0;background:none;color:inherit;font:inherit}
+.step-min::after{content:"";position:absolute;inset:-6px -8px -8px}
+.step-min:disabled{color:inherit}
+.step-row .step-note{display:block;margin-top:2px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line}
+.whole-note{white-space:pre-line}
 .step-row>.done-check:disabled{opacity:.4;cursor:default}
 .step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}
 
@@ -1288,7 +1314,6 @@ body.trip-selecting .quick-add-fab{display:none}
 .coming-fold-arrow{flex:none;width:44px;display:grid;place-items:center;color:#333}
 .coming-fold-arrow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .coming-fold-items{padding-left:14px}
-[data-full-means]{margin:2px 0 8px}   /* Full weeks: what the open tab means (S269) */
 
 /* S287: the small note icon right after a task's name (Smorgas Board's Needs Adjusting mark: 16px in a bigger tap area) */
 .name-with-note{display:flex;align-items:flex-start;min-width:0}
@@ -1298,11 +1323,11 @@ body.trip-selecting .quick-add-fab{display:none}
 .note-mark svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* S284, S289: where a tap on Today landed and what Change task brought in (`flashRow` in js/week.js) get the shadow a meal gets when a to-do leads to it
    (Meal Rotation's preparation-phone-feedback: same shadow and timing). The surface under the row has the card's own colour (--flash-surface), so the shadow falls round it, not on its words. */
-.plan-task.locate-flash{position:relative;isolation:isolate}
-.plan-task.locate-flash::before{content:'';position:absolute;z-index:-1;inset:0 -6px;border-radius:8px;pointer-events:none;background:var(--flash-surface);animation:locate-flash 2.2s ease-out forwards}
+.locate-flash{position:relative;isolation:isolate}
+.locate-flash::before{content:'';position:absolute;z-index:-1;inset:0 -6px;border-radius:8px;pointer-events:none;background:var(--flash-surface);animation:locate-flash 2.2s ease-out forwards}
 .plan-task.open.locate-flash::before{bottom:-3px}
 @keyframes locate-flash{0%,55%{filter:drop-shadow(0 3px 9px rgba(35,48,60,.48))}100%{filter:drop-shadow(0 0 0 transparent)}}
-@media (prefers-reduced-motion:reduce){.plan-task.locate-flash::before{animation:none;filter:drop-shadow(0 3px 8px rgba(35,48,60,.4))}}
+@media (prefers-reduced-motion:reduce){.locate-flash::before{animation:none;filter:drop-shadow(0 3px 8px rgba(35,48,60,.4))}}
 
 /* Weather (O25, her pick B 2026-12-30: icon and the day's high under the date), js/weather.js */
 .plan-date .wx{display:flex;flex-direction:column;align-items:center;margin-top:3px;font-size:calc(12px * var(--text-factor,1));line-height:1.2}

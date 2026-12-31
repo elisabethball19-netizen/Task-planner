@@ -226,6 +226,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.screenshot({ path: `${shots}/${T}-o3-new-task-360.png` });
     await save();
     ok(!(await p.isVisible('.form-dialog')), `${T}: valid task saves`);
+    await p.waitForTimeout(150); await p.evaluate(() => showView('tasks'));   // a new task takes her to its day (S291)
     const t1 = await p.evaluate(n => appData.tasks.find(t => t.name === n), LONG);
     ok(t1 && t1.every === 1 && t1.unit === 'week' && t1.minutes === 25 && t1.kind === 'pinned' && t1.pinnedDay === 5 && JSON.stringify(t1.days) === '[5]' && JSON.stringify(t1.months) === '[1,11,12]' && t1.lastDone === null && !t1.paused, `${T}: task fields saved exactly (Saturdays, every week)`);
     await p.click(`.task-row[data-task-id="${t1.id}"] .task-toggle`);
@@ -243,7 +244,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Steps, from the card's Steps bar (S287; before, a field in Edit task)
     const topD = () => p.locator('.form-dialog').last(), steps = () => p.evaluate(i => findTask(i).parts.map(x => x.name + (x.minutes === null ? '' : ` · ${x.minutes} min`)), id);
     const add = async text => { await openTaskCard(p, id); await p.locator('.task-row.open [data-action=add-steps]').first().click(); await p.waitForTimeout(100); await topD().locator('[data-field=lines]').fill(text); await topD().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(150); };
-    const editStep = async n => { await p.locator('.task-row.open .step-name').nth(n).click(); await p.waitForTimeout(100); }, saveStep = async () => { await topD().locator('[aria-label="Save step"]').click(); await p.waitForTimeout(100); };
+    const editStep = async n => { if (!await p.locator('.task-row.open .step-row').nth(n).evaluate(e => e.classList.contains('open'))) await p.locator('.task-row.open .step-name').nth(n).click(); await p.waitForTimeout(100); await p.locator('.task-row.open [data-action=edit-step]').click(); await p.waitForTimeout(100); }, saveStep = async () => { await topD().locator('[aria-label="Save step"]').click(); await p.waitForTimeout(100); };
     await add('Upstairs\nDownstairs, 10 min');
     const tU = await p.evaluate(i => appData.tasks.find(t => t.id === i), id), shares = await p.evaluate(t => t.parts.map(x => partMinutes(t, x)), tU);
     ok(tU.minutes === 25 && tU.parts[0].minutes === null && tU.parts[1].minutes === 10 && shares.join() === '15,10', `${T}: a step without minutes gets the rest of the task's time (${shares})`);
@@ -325,7 +326,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Delete task on the opened card itself (S174): last in the row, gone at once, the Undo arrow brings it back as it was
     if (!await p.locator(`.task-row[data-task-id="${vac}"].open`).count()) await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`);
     const vacWas = await p.evaluate(v => JSON.stringify(findTask(v)), vac);
-    ok(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).nth(3).textContent() === 'Delete task' && /^(Res|S)chedule$/.test(await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).nth(4).textContent()) && (await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).allTextContents()).slice(5, 7).join() === 'Notes,Tags', `${T}: Delete task is fourth, as on daily tasks, and then Schedule, Notes and Tags (S181, S287)`);
+    const vacActs = await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).allTextContents(); ok(/^Edit task,(Done today|Not done),(Res|S)chedule,Pause,Notes,Tags,Delete task$/.test(vacActs.map(x => x.trim()).join()), `${T}: the icons in Smorgas Board's order, Delete task last (S296) (${vacActs})`);
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=delete-task]`);
     ok((await count()).t === before.t - 1 && await p.locator('.form-dialog').count() === 0 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: Delete task on the card deletes it at once with an Undo toast`);
     await p.click('#undo'); ok(await p.evaluate(v => JSON.stringify(findTask(v)), vac) === vacWas, `${T}: Undo brings it back unchanged`);

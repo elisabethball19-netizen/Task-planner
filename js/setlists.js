@@ -48,7 +48,7 @@ function commitTaskSettings(label, edited) {
 
 /* The window itself: a search box that stays in sight, then flat sections, all open at first so she sees every task at once.
    top(): what sits above the search; sections(): [{ key, name, items }]; count(items), tools(section, whole) and row(task) draw them. */
-function openSettingList({ title, top = () => '', tip = () => null, sections, count, tools = () => '', row, wire, onSave, none }) {
+function openSettingList({ title, top = () => '', tip = () => null, sections, count, tools = () => '', row, wire, onSave, none, foldRight = false }) {
   const closed = new Set(); let q = '';
   const dialog = openFormDialog({
     title, refresh: () => dialog.redraw?.(), onSave: () => onSave(dialog),
@@ -58,9 +58,9 @@ function openSettingList({ title, top = () => '', tip = () => null, sections, co
       const box = body.querySelector('.set-list-rows'), input = body.querySelector('[data-action-input=set-list]'), panel = body.closest('.form-dialog-panel');
       const redraw = () => {
         const all = sections(), hit = t => t.name.toLowerCase().includes(q.toLowerCase()), shown = searchSections(all, q, hit), hint = tip();
-        box.innerHTML = (hint ? `<p class="field-hint" data-set-tip>${escapeHtml(hint[1])}</p>` : '') + (shown.map(s => {
+        box.innerHTML = (hint ? `<p class="field-hint" data-set-tip>${hint[2] || escapeHtml(hint[1])}</p>` : '') + (shown.map(s => {
           const whole = all.find(x => x.key === s.key), open = !closed.has(s.key);
-          return masterFold({ key: s.key, name: s.name, count: count(whole.items), open, cls: '', data: `data-set-sec="${s.key}"`, tap: `data-set-fold="${s.key}"`,
+          return masterFold({ key: s.key, name: s.name, count: count(whole.items), open, cls: foldRight ? 'fold-right' : '', data: `data-set-sec="${s.key}"`, tap: `data-set-fold="${s.key}"`,
             tools: s.items.length === whole.items.length ? tools(whole) : '', body: `<div class="tdl-pick-list set-rows">${s.items.map(row).join('')}</div>` });
         }).join('') || `<p class="empty-note">${q ? 'No tasks match.' : none}</p>`);
         const el = box.querySelector('[data-set-tip]'); if (el) dismissibleTip(panel, el, hint[0]);
@@ -115,21 +115,22 @@ function openKeepOffList() {
   });
 }
 
-/* Full weeks (S218; before, a Must get done list, S197): the same three-way setting as 'In a full week' in Edit task, as two lists of
-   switches. A task is on in one at most: turning it on in one takes it off the other. Only Roughly tasks have it. */
+/* Full weeks (S218; before, a Must get done list, S197): the same setting as 'In a full week' in Edit task, as radio circles on one line under
+   each task (S290, her ask 2026-12-30 4:28 PM; before, two tabs of switches). The section names line up with the tasks and
+   their arrow is on the right (S295, her ask 4:52 PM, only in this window). Only About every tasks have the setting. */
 function openMustDoList() {
-  const draft = new Map(), now = t => draft.has(t.id) ? draft.get(t.id) : fullWeek(t); let tab = 'must';
-  const tabs = FULL_WEEK.filter(x => x[0]), means = () => tabs.find(x => x[0] === tab)[2];
-  return switchList({
-    title: 'Full weeks', none: 'No “About every” tasks yet.', what: () => tabs.find(x => x[0] === tab)[1],
-    top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-full-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div><p class="field-hint" data-full-means>${means()}</p>`,
-    tip: () => tab === 'must' ? ['set-must-4', 'Turn on the tasks that can’t wait at all. One you miss moves to the next day until it’s done. Other tasks can slip into the next week when yours is full, and then they go first. Tasks with set days or dates always get their spot.']
-      : ['set-wait-1', 'Turn on the tasks you don’t mind putting off. In a full week they go last. This Week doesn’t ask you about them.'],
+  const draft = new Map(), now = t => draft.has(t.id) ? draft.get(t.id) : fullWeek(t), set = (t, to) => { if (fullWeek(t) === to) draft.delete(t.id); else draft.set(t.id, to); };
+  const picks = t => `<div class="radio-picks one-line full-picks" data-full-task="${t.id}" role="group" aria-label="${escapeHtml(`In a full week: ${t.name}`)}">${FULL_WEEK.map(([v, text]) => `<button type="button" class="radio-pick" data-full-pick="${v}" aria-pressed="${v === now(t)}">${text}</button>`).join('')}</div>`;
+  return openSettingList({
+    title: 'Full weeks', none: 'No “About every” tasks yet.', foldRight: true,
     sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
-    isOn: t => now(t) === tab, set: (t, on) => { const to = on ? tab : now(t) === tab ? '' : now(t); if (fullWeek(t) === to) draft.delete(t.id); else draft.set(t.id, to); },
-    wire: ({ body, redraw }) => body.addEventListener('click', e => {
-      const b = e.target.closest('[data-full-tab]'); if (!b) return;
-      tab = b.dataset.fullTab; body.querySelector('[data-full-means]').textContent = means(); body.querySelectorAll('[data-full-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
+    tip: () => ['set-full-1', '', FULL_WEEK.map(([, text, means]) => `<span class="full-means"><b>${text}:</b> ${means[0].toLowerCase()}${means.slice(1)}.</span>`).join('')],
+    count: items => items.length === 1 ? '1 task' : `${items.length} tasks`,
+    row: t => `<div class="full-row" data-task-id="${t.id}"><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml([scheduleText(t), helperName(appData, t)].filter(Boolean).join(' · '))}</span></span>${picks(t)}</div>`,
+    wire: ({ box }) => box.addEventListener('click', e => {
+      const b = e.target.closest('[data-full-pick]'); if (!b) return;
+      const line = b.closest('[data-full-task]'); set(findTask(line.dataset.fullTask), b.dataset.fullPick);
+      line.querySelectorAll('[data-full-pick]').forEach(x => x.setAttribute('aria-pressed', x === b));
     }),
     onSave: () => commitTaskSettings('Full weeks', appData.tasks.filter(t => draft.has(t.id)).map(t => setFullWeek(clone(t), draft.get(t.id))))
   });

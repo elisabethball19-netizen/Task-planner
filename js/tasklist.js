@@ -121,7 +121,7 @@ function taskListRow(task, today) {
   const weekly = isRepeating(task), last = taskLastDone(task);
   // Minutes in brackets after the name (her ask 2026-12-19, S18), not on the line under it.
   const bits = [helperName(appData, task), weekly ? scheduleText(task) : 'One-time',
-    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : last ? `Done ${friendlyDate(last, parseDate(today))}` : '', mustDo(task) ? 'Must get done' : canWait(task) ? 'Can wait longer' : '', task.pinTop && canPin(appData, task) ? 'Pinned' : '', longNote(appData, task, today), task.paused ? 'Paused' : ''].filter(Boolean);
+    weekly ? (last ? `Last done ${friendlyDate(last, parseDate(today))}` : 'Not done yet') : last ? `Done ${friendlyDate(last, parseDate(today))}` : '', mustDo(task) ? 'Must do' : canWait(task) ? 'Can wait' : '', task.pinTop && canPin(appData, task) ? 'Pinned' : '', longNote(appData, task, today), task.paused ? 'Paused' : ''].filter(Boolean);
   const on = taskSelection.has(task.id), safe = escapeHtml(task.name);
   return `<div class="tl-row${on ? ' selected' : ''}" data-task-id="${task.id}"><input type="checkbox" class="pick-check tl-check" data-select="${task.id}"${on ? ' checked' : ''} aria-label="Select ${safe}">
     <button type="button" class="tl-name" data-action="tl-open"><span class="tl-title"><span class="tl-title-text">${safe}${displaySetting('showMinutes') && taskMinutes(task) ? ` <span class="tl-minutes">(${taskMinutes(task)} min)</span>` : ''}</span>${task.paused ? '' : dayPills(task)}</span><span class="tl-meta">${bits.map(b => `<span class="tl-bit">${escapeHtml(b)}</span>`).join(' · ')}</span></button></div>`;
@@ -598,10 +598,10 @@ function openQuickAdd(preset = {}) {
       const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = typedMinutes(dialog.panel.querySelector('[data-field=minutes]').value);
       validateTask(makeTask({ repeats: false, name, minutes }), appData.groups);
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
-      const ok = commitChange('Quick add', d => {
-        addOneTimeTask(d, today, { name, minutes, dueDate, who: pickedWho(dialog.panel, draft) });   // js/plan.js, shared with the Today app
-      });
-      return ok;
+      let id = null;
+      return commitChange('Quick add', d => {
+        id = addOneTimeTask(d, today, { name, minutes, dueDate, who: pickedWho(dialog.panel, draft) }).id;   // js/plan.js, shared with the Today app
+      }) && goToNewTasks([id]);
     }
   });
   return dialog;
@@ -642,7 +642,8 @@ function openAddSeveral(text = '') {
       const { rows, skipped } = read(), today = todayString();
       if (!rows.length) throw Error(skipped.length ? 'You already have all of these tasks.' : 'Type at least one task.');
       for (const r of rows) { try { validateTask(makeTask({ repeats: false, ...r }), appData.groups); } catch (err) { throw Error(`${r.name}: ${err.message}`); } }
-      return commitChange('Add several tasks', d => { for (const r of rows) addOneTimeTask(d, today, { ...r, dueDate: null }); });
+      let ids = [];
+      return commitChange('Add several tasks', d => { ids = rows.map(r => addOneTimeTask(d, today, { ...r, dueDate: null }).id); }) && goToNewTasks(ids);
     }
   });
   return dialog;

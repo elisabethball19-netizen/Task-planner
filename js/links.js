@@ -88,8 +88,8 @@ function setLinkedDone(r, done) {
 }
 function linkButtons(r, other) {
   const b = (act, ic, text) => `<button type="button" class="task-action" data-link-act="${act}">${icon(ic)}<span>${text}</span></button>`;
-  return b('open', 'edit', 'Edit task') + (other.paused ? b('resume', 'resume', 'Resume') : b('pause', 'pause', 'Pause'))
-    + (linkedDone(r, other) ? b('not-done', 'undo', 'Not done') : other.paused ? '' : b('done', 'check', 'Done today')) + b('edit', 'link', 'Edit link');
+  return b('open', 'edit', 'Edit task') + (linkedDone(r, other) ? b('not-done', 'undo', 'Not done') : other.paused ? '' : b('done', 'check', 'Done today'))
+    + (other.paused ? b('resume', 'resume', 'Resume') : b('pause', 'pause', 'Pause')) + b('edit', 'link', 'Edit link');
 }
 // S191: whether a row's link is one this week couldn't keep, because the task that follows keeps to an earlier link.
 function rowMissed(data, r, task) {
