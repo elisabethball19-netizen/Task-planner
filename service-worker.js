@@ -5,7 +5,7 @@ const CACHE_PREFIX = `task-planner-shell:${self.registration.scope}:`;
 const CACHE_NAME = CACHE_PREFIX + SHELL_VERSION;
 const SHELL_FILES = [
   './', './index.html', './test.html', './pwa.js', './styles.css',
-  './js/storage.js', './js/icons.js', './js/dialogs.js', './js/testbanner.js', './js/copylink.js', './js/state.js', './js/backup.js', './js/tasks.js', './js/library.js', './js/links.js', './js/plan.js', './js/week.js', './js/changetask.js', './js/timer.js', './js/restock.js', './js/calendar.js', './js/people.js', './js/packing.js', './js/trips.js', './js/tasklist.js', './js/setlists.js', './js/hours.js', './js/printweek.js', './js/hold.js', './js/help.js', './js/app.js',
+  './js/storage.js', './js/icons.js', './js/dialogs.js', './js/testbanner.js', './js/copylink.js', './js/state.js', './js/backup.js', './js/tasks.js', './js/library.js', './js/links.js', './js/weather.js', './js/plan.js', './js/week.js', './js/changetask.js', './js/timer.js', './js/restock.js', './js/calendar.js', './js/people.js', './js/packing.js', './js/trips.js', './js/tasklist.js', './js/setlists.js', './js/hours.js', './js/printweek.js', './js/hold.js', './js/help.js', './js/app.js',
   './manifest.webmanifest', './manifest-test.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   './icons/test-icon-192.png', './icons/test-icon-512.png', './icons/test-apple-touch-icon.png',

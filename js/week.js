@@ -101,7 +101,7 @@ function stepsLine(group, day, date = null) {
   return `<div class="plan-task plan-steps${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="g:${escapeHtml(steps.map(e => entryKey(e, date)).join(' '))}"><div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" ${toggle}>
     <span class="plan-task-title">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>`, task)}
     ${metaRow(toggle, minutes, `${steps.length} steps`, who, lastDoneLink(taskLastDone(task), task.name))}</div>
-    <button type="button" class="iconbtn plan-task-toggle" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
+    <button type="button" class="iconbtn plan-task-toggle" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>${date || done ? '' : outdoorTip(steps.filter(e => !e.done))}
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons(actions)}</div>${linksBox(task, null, null, `${key}|links`)}
       <div class="links-box steps-box">${boxHead('Steps', steps.length, box, done ? '' : addStepsButton(task))}${openBoxes.has(box) ? `<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>${done ? '' : addStepsRow(task)}` : ''}</div>` : ''}</div>`;
 }
@@ -124,7 +124,7 @@ function entryLine(entry, step = false) {
     ${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
       <span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>`, task, stepOfTask(task, entry.partId))}
       ${entryMeta(entry, task)}</div>
-      <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}`;
+      <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}${step ? '' : outdoorTip([entry])}`;
   if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml(task, entry.partId) : '') + (longEntryNote(entry, task) ? longHtml(task) : '')) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ...stepEdit([['edit-entry', 'edit', 'Edit task']], step)]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...stepEdit(ENTRY_ACTIONS, step), ...(isSpare(entry) ? pinAction(task) : []), ...(longEntryNote(entry, task) ? splitAction(task) : [])])}</div>`;
   if (isOpen) html += linksBox(task, entry.partId, null, `${key}|links`) + (step || (entry.partId && entry.done) ? '' : stepsBox(task, `${key}|steps`, !entry.done));
   return html + '</div>';
@@ -206,11 +206,11 @@ function dayCard(day, today, preview = null) {
   const date = addDays(appData.week.weekStart, day), todayIdx = todayIndex(today);
   const entries = day > 6 ? withCrossed(day - 7, preview) : withCrossed(day), past = day < todayIdx;
   const cls = ['day-card', `day-${weekdayAt(day)}`, day === todayIdx ? 'today-card' : '', past ? 'past-day' : ''].filter(Boolean).join(' ');
-  const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span></div>`;
+  const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span>${past ? '' : dateWeather(date)}</div>`, sky = past ? '' : dateWeatherWords(date);   // O25, js/weather.js
   // O17: a tap on the date picks Busy day / Light day / Don't schedule anything; the kind shows as a quiet first line.
   // Past days take a tap too (her ask 2026-12-20), e.g. to mark a weekday busy from a day that has gone by.
   const kind = dayKindOn(appData, date), kindLine = kind === 'normal' ? '' : `<p class="day-kind-line">${escapeHtml(DAY_KINDS.find(k => k[0] === kind)[1])}</p>`;
-  const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new"`).replace(/<\/div>$/, '</button>');
+  const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new${sky ? `. ${escapeHtml(sky)}` : ''}"`).replace(/<\/div>$/, '</button>');
   if (past) {
     const { done, total, minutes, doneList, leftList } = dayResult(appData, day);
     /* Her ask 2026-12-26 10:45 PM: a past day still says it was a trip day (and a visit, the same way), on one short line. */
@@ -274,14 +274,14 @@ function renderWeek(main) {
   if (preview) {
     main.innerHTML = head + top(`Preview: ${lowerFirst(weekPlannedText({ ...appData, week: preview }))}`)
       + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so tasks can still change. A day you pick stays.</p>' + timeLeftTip(preview, today)
-      + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>` + dailyTasksCard(today);
+      + `<div class="day-cards">${[7, 8, 9, 10, 11, 12, 13].map(d => dayCard(d, today, preview)).join('')}</div>${weekWeatherCredit()}` + dailyTasksCard(today);
     dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main);
     return;
   }
   const bar = `<div class="week-bar"><span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + top(weekPlannedText(appData)) + bar + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>` + dailyTasksCard(today);
+  main.innerHTML = head + top(weekPlannedText(appData)) + bar + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>${weekWeatherCredit()}` + dailyTasksCard(today);
   dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main); wireHoursNote(main);   // js/hours.js
 }
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
@@ -686,7 +686,7 @@ function renderToday(main) {
     html += `<section class="days-card days-open" data-day="${day}" data-date="${date}">${dayHead(date, today, handoff, nextWeek(date))}${dayNudges(date)}${dayList(day, [], shown.items, shown.meals, shown.cal)}${fillLine(day, today)}</section>`;
   }
   html += '</div>';
-  main.innerHTML = head + (html.includes('data-action="on-week"') ? todayTip(html.includes('data-action="timer"')) : '') + `<div class="days-view">${html}</div>`;
+  main.innerHTML = head + (html.includes('data-action="on-week"') ? todayTip(html.includes('data-action="timer"')) : '') + `${windCard()}<div class="days-view">${html}</div>`;   // windCard: js/weather.js
   installTodayDragging(main.querySelector('.days-view'));
   dismissibleTip(main, main.querySelector('[data-today-tip]'), 'today-taps'); main.querySelector('.tip-restore')?.remove();
 }
@@ -1103,7 +1103,8 @@ function openDayKind(day) {
     title: parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }), saveLabel: 'Save day',
     build: body => {
       const current = dayKindOn(appData, date);
-      body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
+      const sky = date < today ? '' : dateWeatherWords(date);   // O25
+      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
         `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
         <div class="radio-picks day-repeat" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
           `<button type="button" class="radio-pick" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;
@@ -1295,6 +1296,9 @@ function handleWeekClick(event) {
     case 'rhythm-yes': case 'rhythm-no': answerRhythm(button.closest('[data-rhythm-task]').dataset.rhythmTask, action === 'rhythm-yes'); break;
     case 'fill-day': if (commitChange('Fill it', d => fillFreed(d, Number(button.dataset.day), todayString()))) renderView(); break;
     case 'day-nudge': setDayNudge(button.dataset.date, button.dataset.nudge); break;
+    case 'dry-move': case 'dry-keep': answerOutdoor(button); break;   // js/weather.js
+    case 'wind-prep': openWindPrep(); break;
+    case 'wind-close': closeWindCard(); break;
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;
     case 'coming-day': openComingDay(button.dataset.date); break;
     case 'plan-ahead': openPlanAhead(); break;

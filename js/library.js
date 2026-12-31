@@ -466,7 +466,8 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           <button type="button" class="field-input field-picker" data-field="due" data-value="${oneTimeDate(appData, draft) || ''}"><span class="field-picker-text"></span>${icon('week')}</button>
           <button type="button" class="iconbtn when-clear" data-due-clear title="No date" aria-label="No date">${icon('close')}</button></div></div>
         ${whoField(draft)}
-        <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>`;
+        <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>
+        ${weatherTown(appData) || draft.outdoor ? `<label class="switch-option" data-outdoor-row><input type="checkbox" class="preference-switch" role="switch" data-field="outdoor"${draft.outdoor ? ' checked' : ''}><span>Outdoor task: plan it on a dry day</span></label>` : ''}`;   // O25, js/weather.js
       // Which of the two switches the picked schedule has (S137): both are on every repeating task (S146, her ask
       // 2026-12-27; the company one on Every day tasks too since S176, where Keep doing in the Company list shows it as well). The trip one
       // follows the schedule's default, on for Roughly without Must get done, until she sets it by hand.
@@ -542,6 +543,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         }
         if (!tripsByHand) body.querySelector('[data-field=noTrips]').checked = tripsStart();
         body.querySelector('[data-keep-off]').hidden = !keepOffShown();
+        const outdoor = body.querySelector('[data-outdoor-row]'); if (outdoor) outdoor.hidden = weekly && mode() === 'days' && set >= 6;   // a daily task has no other day
         const who = pickedWho(body, draft), days = circles('turn-day');
         showLongNote(body, weekly ? mode() !== 'turn' ? null : { ...draft, who, repeats: true, kind: 'turn', days, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) }
           : due.dataset.value ? null : { ...draft, who, repeats: false, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) });
@@ -612,6 +614,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         setFullWeek(draft, weeklyGroup && m0 === 'turn' ? body.querySelector('[data-field=full-week]').dataset.value : '');
         if (weeklyGroup && tripsByHand) draft.noTrips = body.querySelector('[data-field=noTrips]').checked; else delete draft.noTrips;
         if (keepOffOn('noCompany')) draft.noCompany = true; else delete draft.noCompany;
+        const outdoor = body.querySelector('[data-field=outdoor]'); if (outdoor) { if (outdoor.checked && !outdoor.closest('[data-outdoor-row]').hidden) draft.outdoor = true; else delete draft.outdoor; }
         if (!weeklyGroup || m0 !== 'turn') setTaskLinks(draft, []);   // only Roughly tasks follow others; the links are saved by saveLinkRows
         if (weeklyGroup) {
           delete draft.days; delete draft.startDate; delete draft.until; delete draft.evenAway; delete draft.monthWeeks; draft.pinnedDay = null;
