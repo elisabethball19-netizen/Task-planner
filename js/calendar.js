@@ -352,7 +352,7 @@ function easeBusyDays(data, today, only = null) {
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     const went = new Map();   // Plan together: the day the first of a bunch moved to, tried first for the others
     for (const e of movable) {
-      const m = entryMinutes(data, e), leave = keptOff(data, entryTask(data, e), dateOf(d)), bunch = togetherKey(data, entryTask(data, e));
+      const m = entryMinutes(data, e), leave = keptOff(data, entryTask(data, e), dateOf(d)), bunch = togetherKey(data, entryTask(data, e), e.partId);
       let best = null;
       const free = mustDo(entryTask(data, e)) && !days.some(t => t !== d && dayFits(data, entryTask(data, e), dateOf(t)));   // only days off are left
       for (const t of days) if (t !== d && (free || dayWeight(data, dateOf(t))) && !keptOff(data, entryTask(data, e), dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && (best === null || full(t) < full(best))) best = t;
@@ -383,7 +383,7 @@ function waitForNextWeek(data, lines, today) {
     return { date, there, w: dayWeight(data, date), load: busyMinutesOn(data, date, false) + dailyLoad(data, date) + there.filter(e => !taskHelper(data, entryTask(data, e))).reduce((n, e) => n + entryMinutes(data, e), 0) };
   }).filter(x => x.w && !filledByAppointment(data, x.date));
   for (const e of lines) {
-    const task = entryTask(data, e), m = entryMinutes(data, e), bunch = togetherKey(data, task);
+    const task = entryTask(data, e), m = entryMinutes(data, e), bunch = togetherKey(data, task, e.partId);
     const open = days.filter(x => dayFits(data, task, x.date) && !x.there.some(o => (o.taskId === e.taskId && (o.partId || null) === (e.partId || null)) || apartClash(rules, o, e)));
     if (!open.length) continue;
     const mate = open.find(x => bunch && x === went.get(bunch) && x.load + m <= dayRoom(data, x.date)), to = mate || open.reduce((a, b) => (b.load + m) / b.w < (a.load + m) / a.w ? b : a);

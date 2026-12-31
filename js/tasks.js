@@ -7,7 +7,8 @@
        intervals (exactly every `every` `unit`s from startDate, on the date),
      pinnedDay (first picked day of a 'pinned' task, kept for older code and backups), startDate ('interval': first date),
      months ([] = all year, else 1-12),
-     parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
+     parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt,
+       notes (S290) and tags (S292) of the step itself; missing = none }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
      days (0 = Monday ... 6 = Sunday; 'turn' and 'always': days it may go on, missing or [] = any day; 'pinned': its days),
      who (a person's id from Settings > People when someone else does it: planned, but never on her weekly time; missing = her),
      rhythmSince ('YYYY-MM-DD': 'How often' suggestions only look at times done from this day on; set when she answers one or changes the rhythm),
@@ -87,6 +88,9 @@ function setFullWeek(task, value) { delete task.mustDo; delete task.canWait; if 
 function canWait(task) { return !!task?.canWait && !task.mustDo && task.kind === 'turn' && isRepeating(task); }
 // A Roughly task with 'Must get done' on (S135).
 function mustDo(task) { return !!task?.mustDo && task.kind === 'turn' && isRepeating(task); }
+// A task's tags, or a step's own (S292). anyTags: the task's and its steps', for search and filters.
+function anyTags(data, task) { return [...new Set([task, ...task.parts].flatMap(x => taskTags(data, x)))]; }
+function hasTag(task, tagId) { return [task, ...task.parts].some(x => (x.tags || []).includes(tagId)); }
 function taskTags(data, task) { return (task.tags || []).map(id => data.groups.find(g => g.id === id)).filter(Boolean); }
 // Who does a task when it isn't her (her go 2026-12-23): the person's record, or null for her own tasks. The person
 // marked 'This is me' counts as her, and so does someone deleted from People.
@@ -97,7 +101,9 @@ function taskHelper(data, task) { const p = showsWho(data) && task?.who && (data
 function helperName(data, task) { return taskHelper(data, task)?.name || ''; }
 // Which bunch a task is planned with (its first tag with Plan together on), kept apart per person: someone else doing a
 // task upstairs saves her no trip. null = planned by itself.
-function togetherKey(data, task) { const tag = taskTags(data, task).find(g => g.together); return tag ? `${tag.id}:${taskHelper(data, task)?.id || ''}` : null; }
+// partId: a step goes with its own tag that plans together, else with its task's (S292).
+function togetherTag(data, task, partId = null) { const on = x => x && taskTags(data, x).find(g => g.together); return on(partId && task.parts.find(p => p.id === partId)) || on(task) || null; }
+function togetherKey(data, task, partId = null) { const tag = togetherTag(data, task, partId); return tag ? `${tag.id}:${taskHelper(data, task)?.id || ''}` : null; }
 function tagKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
 // Tag names to ids, making a tag for each new name (inside a commitChange draft).
 function tagIdsFor(draft, names) {
@@ -349,7 +355,7 @@ function movedToText(tasks) {
   const found = RHYTHM_BUCKETS.map(([key, name]) => [name, tasks.filter(t => rhythmBucket(t) === key).length]).filter(([, n]) => n);
   return found.length === 1 ? `moved to ${found[0][0]}` : `moved: ${found.map(([name, n]) => `${n} to ${name}`).join(', ')}`;
 }
-function groupTasks(data, tagId) { return data.tasks.filter(t => (t.tags || []).includes(tagId)); }   // the tasks with a tag
+function groupTasks(data, tagId) { return data.tasks.filter(t => hasTag(t, tagId)); }   // the tasks with a tag, on them or on a step
 
 /* Starter tasks (draft defaults from docs/handoff/01-app-vision.txt; she edits freely). */
 const STARTER_GROUPS = [

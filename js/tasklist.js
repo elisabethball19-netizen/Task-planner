@@ -26,9 +26,9 @@ function taskListRows(data, today, view = TASK_LIST_DEFAULTS) {
   const v = { ...TASK_LIST_DEFAULTS, ...view };
   const q = String(v.q || '').trim().toLowerCase();
   const finished = t => isFinished(data, t) && (!v.as || isFinished(data, v.as(t)));   // S221: done one-time tasks only under Completed
-  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || taskTags(data, t).some(g => g.name.toLowerCase().includes(q)) || sectionNameHit(finished(t) ? 'Completed' : t.paused ? 'Paused' : RHYTHM_BUCKETS.find(b => b[0] === rhythmBucket(t))[1], q))
+  const rows = data.tasks.filter(t => (!q || t.name.toLowerCase().includes(q) || anyTags(data, t).some(g => g.name.toLowerCase().includes(q)) || sectionNameHit(finished(t) ? 'Completed' : t.paused ? 'Paused' : RHYTHM_BUCKETS.find(b => b[0] === rhythmBucket(t))[1], q))
     && (v.status === 'all' || (finished(t) ? 'done' : t.paused ? 'paused' : 'active') === v.status)
-    && (v.group === 'all' || !data.groups.some(g => g.id === v.group) || (t.tags || []).includes(v.group))
+    && (v.group === 'all' || !data.groups.some(g => g.id === v.group) || hasTag(t, v.group))
     && (v.time === 'any' || taskMinutes(t) <= Number(v.time))
     && (v.kind === 'all' || taskKindKey(data, t) === v.kind)
     && (v.who === 'all' || (v.who === 'me' ? !taskHelper(data, t) : !data.people.some(p => p.id === v.who && !p.me) || t.who === v.who)));

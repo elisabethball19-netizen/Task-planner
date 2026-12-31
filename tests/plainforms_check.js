@@ -40,7 +40,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const fields = () => dlg().locator('.field-label').allInnerTexts().then(a => a.join('|')), gone = async w => { const t = await fields(); ok(!/Steps|Linked|Notes|Tags/.test(t) && await dlg().locator('[data-field=notes],[data-parts],[data-links],[data-tags]').count() === 0, `${T}: ${w} has no steps, links, notes or tags (${t.replace(/\s+/g, ' ')})`); };
     // ---- the icons and the note mark on This Week
     await open('Vacuum'); let c = card('Vacuum');
-    ok(await acts(c) === 'Edit task|Start timer|Done|Not this week|Reschedule|Change task|Notes|Tags', `${T}: eight icons (${await acts(c)})`);
+    ok(await acts(c) === 'Edit task|Done|Change task|Reschedule|Not this week|Start timer|Notes|Tags', `${T}: eight icons (${await acts(c)})`);
     ok(await c.locator('.note-mark').count() === 1 && await c.locator('.task-note').count() === 0, `${T}: the note is an icon beside the name`);
     ok(await c.evaluate(e => { const m = e.querySelector('.note-mark svg').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e.querySelector('.plan-task-title')); const l = r.getClientRects()[0]; return Math.abs((m.top + m.bottom) / 2 - (l.top + l.bottom) / 2) < 4 && m.right <= e.querySelector('.plan-task-toggle').getBoundingClientRect().left; }), `${T}: level with the first line, clear of the arrow`);
     ok(await wide(), `${T}: fits`); await p.screenshot({ path: `${shots}/${T}-plain-week.png` });
@@ -57,7 +57,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => undoChange()); await wait(); ok(await p.evaluate(() => !(findTask('long').tags || []).length && !appData.groups.some(g => g.name === 'Weekend')), `${T}: Undo takes both off`);
     // ---- a step on its day: Edit step, delete
     await open('Clean bathrooms'); c = card('Clean bathrooms'); await c.locator('[data-box$="|steps"]').click(); await wait(); await c.locator('.steps-list .link-row-toggle').nth(1).click(); await wait();
-    const stepActs = await c.locator('.steps-list .task-action').allInnerTexts(); ok(stepActs.map(x => x.trim())[0] === 'Edit step' && stepActs.at(-1).trim() === 'Notes' && !stepActs.some(x => /Edit task|Tags/.test(x)), `${T}: a step's line has Edit step (${stepActs.map(x => x.trim()).join('|')})`);
+    const stepActs = await c.locator('.steps-list .task-action').allInnerTexts(); ok(stepActs.map(x => x.trim())[0] === 'Edit step' && stepActs.at(-1).trim() === 'Tags' && !stepActs.some(x => /Edit task/.test(x)), `${T}: a step's line has Edit step (${stepActs.map(x => x.trim()).join('|')})`);
     await c.locator('.steps-list [data-action=edit-step]').click(); await wait(); await p.screenshot({ path: `${shots}/${T}-plain-step.png` });
     await dlg().locator('[data-step=name]').fill('Tubs and showers'); await dlg().locator('[data-step=minutes]').fill('30'); await save();
     let t = await get('c'); ok(t.parts[1].name === 'Tubs and showers' && t.parts[1].lastDone === '2026-12-21' && t.minutes === 50, `${T}: name and minutes change, the date stays, the task follows (${t.minutes})`);
