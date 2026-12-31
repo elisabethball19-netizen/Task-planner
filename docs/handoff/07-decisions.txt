@@ -423,3 +423,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-31 12:42 PM (her ask) S343: the list of holidays is in Settings only; under the three dots, Company, trips and holidays gets a third tab for which tasks may be planned on them.
 - 2026-12-31 12:44 PM (her pick) S343: 'I want holidays to count as 2 hours taken', the same as company (replaces the Busy day of S341). Claude's choice: a holiday with company counts once.
 - 2026-12-31 1:27 PM (her ask) S344: 'I would like this to get some indication of how many minutes': Completed tasks on Today says how many minutes were done. Claude's choice: the sum of the tasks listed there, daily tasks too, so it adds up with the rows; past days on This Week still leave daily tasks out.
+- 2026-12-31 1:29 PM (her ask) S345: a task's name on a to-do list opens it on How often, like a name on Today opens it on This Week. Only the box ticks.
+- 2026-12-31 1:31 PM (her ask) S346: no green check on the steps once the whole task is done; while some are left, the done ones keep it.

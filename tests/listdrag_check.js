@@ -57,7 +57,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // Escape and a second finger cancel
     await drag(0, 150, { end: false }); await p.keyboard.press('Escape'); await wait(80); await touch('touchEnd'); ok(await order() === ids.join() && await shown() === ids.join() && await p.locator('.row-drag-ghost').count() === 0, `${T}: Escape puts it back`);
     // Tap, hold, swipe
-    await p.touchscreen.tap(...(await mid(2)).slice(0, 2)); await wait(120); ok(await rows().nth(2).evaluate(e => e.classList.contains('done')), `${T}: a tap still ticks`);
+    await p.touchscreen.tap(...(await mid(2)).slice(0, 2)); await wait(120); ok(await p.locator('.task-row.open').count() === 1, `${T}: a tap on a name opens it on How often (S345)`); await p.goBack(); await wait(120);
+    await rows().nth(2).locator('.done-check').tap(); await wait(120); ok(await rows().nth(2).evaluate(e => e.classList.contains('done')), `${T}: a tap still ticks`);
     await drag(2, -200); ok((await order()).startsWith(ids[2]) && await rows().first().evaluate(e => e.classList.contains('done')), `${T}: a ticked task moves with its tick`);
     { const [x, y] = await mid(1); await touch('touchStart', x, y); await wait(700); await touch('touchEnd'); await wait(200); }
     ok(await p.locator('.form-dialog').last().getAttribute('aria-label') === 'Edit task', `${T}: holding and letting go opens the edit window`); await p.goBack(); await wait(150);

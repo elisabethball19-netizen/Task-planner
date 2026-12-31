@@ -156,7 +156,11 @@ function metaRow(toggle, minutes, ...rest) { const text = metaText(minutes, rest
 function entryMeta(entry, task) {
   return metaRow(LINE_TOGGLE, entryMinutes(appData, entry), helperName(appData, task), isSpare(entry) ? SPARE_TEXT : '', entryLastDone(entry, task), longEntryNote(entry, task));
 }
-function entryLastDone(entry, task) { return lastDoneLink((stepOfTask(task, lineStepId(appData, entry)) || task).lastDone, entryName(appData, entry)); }
+// A line for a whole task with steps goes by its steps, as those may have been checked off one by one (S346); a done one by the last of them.
+function entryLastDone(entry, task) {
+  const step = stepOfTask(task, lineStepId(appData, entry)), latest = entry.done && task.parts.map(p => p.lastDone).filter(Boolean).sort().at(-1);
+  return lastDoneLink(step ? step.lastDone : latest || taskLastDone(task) || task.lastDone, entryName(appData, entry));
+}
 function lastDoneLink(last, name) {
   const text = lastDoneText(last); if (!text) return '';
   const lead = last ? 'Last done ' : '';
@@ -862,14 +866,14 @@ function showStepsAdded(taskId, day) {
 let openStepRow = null;   // the step of a Steps bar showing its options (S298): 'task|step'
 function stepsBox(task, card, add = false) {
   const steps = task && stepsOf(task), turns = takesTurns(task), next = turns && nextSteps(task)[0]; if (!task || !(add || steps.length)) return '';
-  const today = todayString();
+  const today = todayString(), allDone = steps.every(p => stepIsDone(task, p, today));   // the check says which steps are done; with all of them done it says nothing (S346)
   return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}">${boxHead('Steps', steps.length, add ? addStepsButton(task) : '')}${steps.map(p => {
     const done = stepIsDone(task, p, today), upNext = p === next, when = !p.lastDone ? 'Not done yet' : p.lastDone === today ? 'Done today' : `Last done ${friendlyDate(p.lastDone, parseDate(today))}`;
     const name = escapeHtml(p.name), id = escapeHtml(p.id);
     // On a card there is no box (S302): the name opens the step's options (S298), Done among them, and a done step has a green check in front, as a task there.
     const key = `${task.id}|${p.id}`, isOpen = openStepRow === key, toggle = `data-action="toggle-step" aria-expanded="${isOpen}"`;
     const actions = [['edit-step', 'edit', 'Edit step'], ...(task.paused ? [] : done ? [['not-done', 'undo', 'Not done']] : [['done', 'check', 'Done'], ...(turns && !upNext ? [['next-step', 'doNext', 'Do next']] : []), ...(card.startsWith('t:') ? [] : [TIMER_ACTION])])];   // no timer on Tasks, as on the task there (S324)
-    return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, ...(upNext ? [{ html: '<b class="step-next">Up next</b>' }] : []), when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
+    return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done && !allDone ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, ...(upNext ? [{ html: '<b class="step-next">Up next</b>' }] : []), when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
   }).join('') + (add && steps.length ? turnsSwitch(task) : '')}</div>`;
 }
 /* S340 (her yes 2026-12-31): with this switch on, each turn of a repeating task is one of its steps, in order. In the Steps bar, where the steps are. */

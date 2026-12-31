@@ -139,13 +139,13 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('.tdl-card').count() === 1 && await p.locator('.tdl-card .tdl-item').count() === 4 && await p.locator('#selectionBar').count() === 0, `${T}: To-do lists shows the saved list with tick boxes`);
     await p.screenshot({ path: `${shots}/${T}-todolists-360.png` });
     const item = n => p.locator('.tdl-item', { hasText: n });
-    await item('Change towels').locator('.restock-name').click(); await p.waitForTimeout(100);
+    await item('Change towels').locator('.done-check').click(); await p.waitForTimeout(100);
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Change towels').lastDone) === '2026-12-16' && await item('Change towels').evaluate(el => el.classList.contains('done')), `${T}: ticking on a list marks the task done today`);
     const planned = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Change towels'); return appData.week?.entries.filter(e => e.taskId === t.id).map(e => e.done).join() || ''; });
     ok(!planned.includes('false'), `${T}: and ticks it on this week's plan if it was planned (${planned || 'not planned'})`);
-    await item('Change towels').locator('.restock-name').click(); await p.waitForTimeout(100);
+    await item('Change towels').locator('.done-check').click(); await p.waitForTimeout(100);
     ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Change towels').lastDone) === null, `${T}: unticking takes the done back`);
-    await item('Change towels').locator('.restock-name').click(); await item('Mop floors').locator('.restock-name').click(); await p.waitForTimeout(100);
+    await item('Change towels').locator('.done-check').click(); await item('Mop floors').locator('.done-check').click(); await p.waitForTimeout(100);
     await p.reload(); await p.waitForTimeout(100); await p.click('#bottomNav [data-view=tasks]');
     ok(await p.locator('.tdl-item.done').count() === 2, `${T}: ticks survive a reload`);
     await p.click('[data-action=tdl-reset]'); await p.waitForTimeout(80);  // Deselect all icon
@@ -183,7 +183,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       ok(await n() === `${tasks0 + 1},${list0 + 1}`, `${T}: words left in the box are added by the check`);
       await p.click('[data-action=tdl-edit]'); await pick().fill('clean the OVEN'); await save(); await p.waitForTimeout(150);
       ok(await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: a name she already has uses that task, not a copy`);
-      await p.locator('.tdl-item', { hasText: 'Mop floors' }).locator('.restock-name').click(); await p.click('[data-action=tdl-edit]');
+      await p.locator('.tdl-item', { hasText: 'Mop floors' }).locator('.done-check').click(); await p.click('[data-action=tdl-edit]');
       await top().locator('.tl-row', { hasText: 'Mop floors' }).click(); await save(); await p.waitForTimeout(150);
       ok(await n() === `${tasks0 + 1},${list0 + 1}` && await p.locator('.undo-toast').count() === 0 && await p.evaluate(() => { const l = appData.todoLists[0], t = appData.tasks.find(x => x.name === 'Mop floors'); return !l.taskIds.includes(t.id) && !l.ticks[t.id] && !!taskLastDone(t); }), `${T}: switching one off takes it and its tick off the list, the task and its done date stay`);
       await p.click('#undo'); await p.click('#undo'); await p.waitForTimeout(80); ok(await n() === `${tasks0 + 1},${list0 + 2}`, `${T}: Undo puts it back`);
@@ -212,7 +212,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(150);
       const errands = p.locator('.tdl-card', { hasText: 'Errands' });
       ok(await errands.locator('.tdl-item').count() === 1 && await p.evaluate(() => appData.tasks.filter(t => t.name === 'Bank').length) === 1, `${T}: the new list is saved and shows open`);
-      await errands.locator('.tdl-item .restock-name').click(); await p.waitForTimeout(80);
+      await errands.locator('.tdl-item .done-check').click(); await p.waitForTimeout(80);
       ok(await errands.locator('.tdl-item.done').count() === 1, `${T}: its new task ticks off`);
       await p.screenshot({ path: `${shots}/${T}-twolists-360.png` });
       for (let i = 0; i < 3; i++) await p.click('#undo'); await p.waitForTimeout(80);

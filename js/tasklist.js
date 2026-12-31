@@ -172,7 +172,7 @@ function todoListCard(list, only = null) {
   const tasks = listTasks(appData, list), ticked = tasks.filter(t => listTick(appData, list, t)).length;
   const folds = (appData.todoLists || []).length > 1, q = listSearch.trim().toLowerCase(), isOpen = !folds || (q ? searchFoldOpen(list.id, q) : readSet(OPEN_LISTS_KEY).has(list.id)), name = escapeHtml(list.name);
   const rows = (only || tasks).map(t => { const tick = listTick(appData, list, t), safe = escapeHtml(t.name);
-    return `<div class="restock-item tdl-item${tick ? ' done' : ''}" data-task-id="${t.id}"><label class="restock-hit"><input type="checkbox" class="done-check" data-list-tick="${list.id}|${t.id}"${tick ? ' checked' : ''} aria-label="${tick ? 'Done' : 'Mark done'}: ${safe}"><span class="restock-name">${safe}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="days-task-min">${taskMinutes(t)} min</span>` : ''}</label></div>`; }).join('');
+    return `<div class="restock-item tdl-item${tick ? ' done' : ''}" data-task-id="${t.id}"><label class="days-task-hit days-task-box"><input type="checkbox" class="done-check" data-list-tick="${list.id}|${t.id}"${tick ? ' checked' : ''} aria-label="${tick ? 'Done' : 'Mark done'}: ${safe}"></label><button type="button" class="tdl-open" data-action="tdl-open-task"><span class="restock-name">${safe}</span>${displaySetting('showMinutes') && taskMinutes(t) ? `<span class="days-task-min">${taskMinutes(t)} min</span>` : ''}</button></div>`; }).join('');
   const minutes = tasks.reduce((n, t) => n + taskMinutes(t), 0);
   const sub = tasks.length ? `${ticked ? `${ticked} of ${tasks.length} done` : tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}${displaySetting('showMinutes') && minutes ? ` · ${plannedText(minutes).replace(' planned', '').replace('About', 'about')}` : ''}` : '';
   const title = folds ? `<button type="button" class="tdl-toggle" data-action="tdl-toggle" aria-expanded="${isOpen}"><strong class="tdl-name">${name}</strong>${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>`
@@ -384,6 +384,22 @@ function setListTick(listId, taskId, on) {
   });
 }
 
+/* S345 (her ask 2026-12-31): only the box ticks; the name opens the task on How often, like a name on Today does on This Week (openOnWeek).
+   Back returns to the same spot on the lists (openListSpot, from popstate in js/app.js). */
+function openOnHowOften(id) {
+  const task = findTask(id); if (!task) return;
+  history.replaceState({ ...history.state, listSpot: scrollY }, ''); history.pushState({ taskPlannerView: 'tasks', params: null }, '');
+  appStorage.write(LIBRARY_TAB_KEY, 'groups'); groupSearch = '';   // a search left there would hide it
+  setGroupOpen(isFinished(appData, task) ? COMPLETED_CARD : task.paused ? PAUSED_CARD : `bucket:${rhythmBucket(task)}`, true);
+  openTaskRow = id; openStepRow = null; renderView(); window.scrollTo(0, 0);
+  const row = document.querySelector(`#view .task-row[data-task-id="${id}"]`); if (!row) return;
+  showOpened(row, 'instant'); row.querySelector('.task-toggle')?.focus({ preventScroll: true }); flashRow(row);
+}
+function openListSpot(y) {
+  const { listSpot, ...state } = history.state || {}; history.replaceState(state, '');   // once: a window closed there later must not jump to it
+  openTaskRow = null; appStorage.write(LIBRARY_TAB_KEY, 'lists'); renderView(); window.scrollTo({ top: y, behavior: 'instant' });
+}
+
 /* ---------- taps ---------- */
 function handleTaskListClick(event) {
   const button = event.target.closest('[data-action]'); if (!button) return false;
@@ -405,6 +421,7 @@ function handleTaskListClick(event) {
     case 'tl-pause': batchPause(true); break;
     case 'tl-resume': batchPause(false); break;
     case 'tl-delete': batchDelete(); break;
+    case 'tdl-open-task': openOnHowOften(taskId); break;
     case 'tdl-add': openListDialog(null); break;
     case 'tdl-edit': { const l = appData.todoLists.find(x => x.id === listId); if (l) openListDialog(l); break; }
     case 'tdl-toggle': { const show = () => redrawOpened('.tdl-card', c => c.dataset.listId === listId); if (listSearch.trim()) { toggleSearchFold(listId); show(); break; } const open = readSet(OPEN_LISTS_KEY); open.has(listId) ? open.delete(listId) : open.add(listId); writeSet(OPEN_LISTS_KEY, open); show(); break; }

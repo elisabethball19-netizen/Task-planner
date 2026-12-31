@@ -593,6 +593,9 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .tdl-head .iconbtn{color:#444}
 .tdl-sub{margin:-6px 0 4px;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
 .restock-item.done .restock-name,.tdl-item.done .restock-name{text-decoration:line-through;color:#9aa3a0}
+/* S345: the name (and minutes) is the button that opens the task; only the box ticks. */
+.tdl-open{flex:1;min-width:0;display:flex;align-items:center;gap:8px;align-self:stretch;margin-left:2px;padding:3px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tdl-item>.days-task-box>.done-check{margin-top:4px}
 .tdl-item .days-task-min{margin-left:auto;padding-top:0;align-self:center}
 .tdl-card>.tdl-item:last-child{border-bottom:0}
 .tdl-card>.add-part{margin:2px 0 0}
