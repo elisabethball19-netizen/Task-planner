@@ -610,13 +610,14 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .set-rows .tl-row{align-items:center}
 .set-rows label.tl-row{align-items:flex-start}
 .set-rows .set-step{padding-left:16px}
-/* Full weeks (S290): Must do / Can slip / Can wait on one line under each task, and under a section's name for all of it */
+/* Full weeks (S290): Must do / Can slip / Can wait on one line under each task */
 .set-rows:has(>.full-row){padding-left:0}
 .full-row>.tl-name{padding:0}
 .full-row{padding:10px 0 2px;border-bottom:1px solid #eee}
 .full-picks.radio-picks.one-line .radio-pick{min-height:40px;padding:9px 0;gap:6px}
-.pack-fold-head:has(>.full-picks){flex-wrap:wrap;gap:0;padding-bottom:2px}
-.pack-fold-head:has(>.full-picks)>*{flex:1 0 100%}
+.fold-right .pack-fold-btn .pack-fold-chevron{order:1;width:28px;color:#444;transform:rotate(90deg)}   /* S295: the arrow on the right, down, up when open, like .day-done-arrow */
+.fold-right .pack-fold-btn[aria-expanded="true"] .pack-fold-chevron{transform:rotate(-90deg)}
+.fold-right .pack-fold-chevron svg{width:25px;height:25px;stroke-width:1.8}
 .full-means{display:block}.full-means+.full-means{margin-top:3px}
 .set-time{flex:none;gap:6px}
 .set-time .field-number{width:60px;flex:0 0 60px;height:calc(38px * var(--text-factor,1));min-height:0;padding:4px;text-align:center;appearance:textfield;-moz-appearance:textfield}
@@ -1301,7 +1302,6 @@ body.trip-selecting .quick-add-fab{display:none}
 .coming-fold-arrow{flex:none;width:44px;display:grid;place-items:center;color:#333}
 .coming-fold-arrow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .coming-fold-items{padding-left:14px}
-[data-full-means]{margin:2px 0 8px}   /* Full weeks: what the open tab means (S269) */
 
 /* S287: the small note icon right after a task's name (Smorgas Board's Needs Adjusting mark: 16px in a bigger tap area) */
 .name-with-note{display:flex;align-items:flex-start;min-width:0}
