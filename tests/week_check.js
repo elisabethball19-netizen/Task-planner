@@ -194,14 +194,11 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.skipped, second.id) === true && await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.done, first.id) === true && await p.locator('.undo-toast').count() === 0, `${T}: Re-plan keeps done and Not this week`);
     await p.click('#undo');
 
-    // Busy and Light
+    // S307: Busy week and Light week are gone; a week still set to one when the update arrives is planned again as usual
+    ok(await p.locator('.day-cards').count() === 1 && await p.locator('[data-nudge=busy],[data-nudge=light],.week-bar').count() === 0, `${T}: no Busy week or Light week on This Week`);
     const usual = (await week()).budget;
-    await p.click('[data-nudge=busy]');
-    ok((await week()).nudge === 'busy' && (await week()).budget === Math.round(usual * 0.6) && await p.getAttribute('[data-nudge=busy]', 'aria-pressed') === 'true', `${T}: Busy week lowers the budget and re-plans`);
-    ok(await p.evaluate(id => appData.week.entries.find(e => e.id === id)?.done, first.id) === true, `${T}: done tasks stay through Busy week`);
-    await p.click('[data-nudge=light]'); ok((await week()).nudge === 'light' && (await week()).budget === Math.round(usual * 1.4), `${T}: Light week raises it`);
-    await p.click('[data-nudge=light]'); ok((await week()).nudge === null && (await week()).budget === usual, `${T}: tapping it again goes back to a usual week`);
-    await p.click('[data-nudge=busy]'); await p.screenshot({ path: `${shots}/${T}-o4-week-busy-360.png` }); await p.click('#undo');
+    const undos = await p.evaluate(id => { const n = document.querySelector('#undo').disabled; saveQuietly(d => { d.week = replanWeek(d, d.week, todayString(), 'busy'); }); const busy = appData.week.budget; renderView(); return [busy, appData.week.nudge, appData.week.budget, appData.week.entries.find(e => e.id === id)?.done, document.querySelector('#undo').disabled === n]; }, first.id);
+    ok(JSON.stringify(undos) === JSON.stringify([Math.round(usual * 0.6), null, usual, true, true]), `${T}: a week set to Busy goes back to usual by itself, done tasks stay, no Undo step ${undos}`);
 
     // Today: Every day tasks and today's card
     await p.click('#bottomNav [data-view=today]');

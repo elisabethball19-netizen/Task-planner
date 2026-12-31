@@ -12,12 +12,13 @@ function todayString() { return localDateString(); }
 function refreshWeek() {
   if (needsWelcome() || !appData.tasks.length) return;
   const today = todayString(), week = appData.week;
-  const stale = !week || week.weekStart !== weekStartOf(today, firstWeekday(appData)) || !week.entries.length
+  const stale = !week || week.weekStart !== weekStartOf(today, firstWeekday(appData)) || !week.entries.length || week.nudge   // S307: Busy week / Light week are gone; a week still set to one is planned again as usual
     || week.entries.some(e => waitingEntry(appData, e, todayIndex(today))) || comeBack(appData, week, today).length > 0;
   if (!stale) return;
   saveQuietly(d => {
-    if (d.week && d.week.weekStart === weekStartOf(today, firstWeekday(d)) && !d.week.entries.length) d.week = makeWeekPlan(d, today, d.week.nudge);
+    if (d.week && d.week.weekStart === weekStartOf(today, firstWeekday(d)) && !d.week.entries.length) d.week = makeWeekPlan(d, today);
     else ensureWeek(d, today);
+    if (d.week?.nudge) d.week = replanWeek(d, d.week, today, null);
   });
 }
 
@@ -270,7 +271,7 @@ function renderWeek(main) {
     <button type="button" class="iconbtn" data-action="plan-ahead" title="Plan ahead" aria-label="Plan ahead">${icon('week')}</button></div>`;
   if (!appData.week) { main.innerHTML = head + (needsWelcome() ? welcomeCard() : '<p class="empty-note">Nothing planned yet. Add tasks in Tasks.</p>'); return; }
   // The time planned sits at the right end of the This week / Next week row, on its own line only when it can't fit (S281, her drawing 2026-12-30).
-  const nudge = appData.week.nudge, top = text => `<div class="week-top">${needsWelcome() ? '' : weekSelector()}<span class="week-planned">${text}</span></div>`;
+  const top = text => `<div class="week-top">${needsWelcome() ? '' : weekSelector()}<span class="week-planned">${text}</span></div>`;
   if (preview) {
     main.innerHTML = head + top(`Preview: ${lowerFirst(weekPlannedText({ ...appData, week: preview }))}`)
       + '<p class="field-hint" data-next-tip>The app plans next week when it starts, so tasks can still change. A day you pick stays.</p>' + timeLeftTip(preview, today)
@@ -278,10 +279,9 @@ function renderWeek(main) {
     dismissibleTip(main, main.querySelector('[data-next-tip]'), 'week-next-preview'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main);
     return;
   }
-  const bar = `<div class="week-bar"><span class="week-nudges">${['busy', 'light'].map(n => `<button type="button" class="week-nudge" data-action="nudge" data-nudge="${n}" aria-pressed="${nudge === n}">${n === 'busy' ? 'Busy week' : 'Light week'}</button>`).join('')}</span></div>`;
   // Nothing on the cards shows that a date can be tapped, so a closable tip says it (her go 2026-12-23).
   const tip = '<p class="field-hint" data-day-tip>Tap a date to mark that day Busy or Light, or to keep it free.</p>';
-  main.innerHTML = head + top(weekPlannedText(appData)) + bar + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>${weekWeatherCredit()}` + dailyTasksCard(today);
+  main.innerHTML = head + top(weekPlannedText(appData)) + hoursNoteHtml() + rhythmAskHtml() + leftOverCard() + timeLeftTip(appData.week, today) + tip + `<div class="day-cards">${[0, 1, 2, 3, 4, 5, 6].map(d => dayCard(d, today)).join('')}</div>${weekWeatherCredit()}` + dailyTasksCard(today);
   dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main); wireHoursNote(main);   // js/hours.js
 }
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
@@ -904,7 +904,7 @@ function withCrossed(day, next = null) {
   }
   for (const e of lines) {
     if (!entryTask(appData, e) || (!next && (e.day !== day || e.drop))) continue;
-    if (!e.skipped) { out.push(e); continue; }
+    if (!e.skipped) { out.push(e.crossed ? { ...e, crossed: false } : e); continue; }   // an old mark left on a line that is back (S307)
     if (!next && !isCrossed(appData, e)) continue;
     const row = byTask.get(e.taskId); if (row) { row.ids.push(e.id); row.minutes += entryMinutes(appData, e); if (row.partId !== (e.partId || null)) row.partId = null; continue; }
     const made = { crossed: true, ids: [e.id], taskId: e.taskId, partId: e.partId || null, minutes: entryMinutes(appData, e) }; byTask.set(e.taskId, made); out.push(made);
@@ -1066,10 +1066,6 @@ function answerRhythm(taskId, change) {
   const today = todayString(), s = rhythmSuggestion(appData, today); if (!s || s.task.id !== taskId) { renderView(); return; }
   commitChange(change ? 'Change how often' : 'Keep how often', d => { touch(Object.assign(d.tasks.find(t => t.id === taskId), change ? s.next : {}, { rhythmSince: today })); });
 }
-function setNudge(value) {
-  const nudge = appData.week.nudge === value ? null : value, today = todayString(); openEntry = null;
-  commitChange(nudge ? (nudge === 'busy' ? 'Busy week' : 'Light week') : 'Usual week', d => { d.week = replanWeek(d, d.week, today, nudge); });
-}
 // The saved kinds, ready to change inside commitChange.
 function editDayKinds(d) {
   const k = d.settings.dayKinds = { weekly: { ...(d.settings.dayKinds?.weekly || {}) }, dates: { ...(d.settings.dayKinds?.dates || {}) } };
@@ -1077,7 +1073,7 @@ function editDayKinds(d) {
   for (const old of Object.keys(k.dates)) if (old < addDays(d.week.weekStart, -7 * (HOURS_WEEKS + 1))) delete k.dates[old];
   return k;
 }
-/* S222 (her ask 2026-12-29): Busy day / Light day on the day open under Coming up, on one tap like Busy week / Light week; a second
+/* S222 (her ask 2026-12-29): Busy day / Light day on the day open under Coming up, on one tap; a second
    tap makes it a normal day. Only that date: every week is set on This Week (openDayKind). Muted on a trip day, which gets no tasks anyway. */
 function dayNudges(date) {
   const kind = dayKindOn(appData, date), away = isTripDay(appData, date) ? ' disabled' : '';
@@ -1094,7 +1090,7 @@ function setDayNudge(date, value) {
   document.querySelector(`[data-action=day-nudge][data-nudge="${value}"]`)?.focus({ preventScroll: true });
 }
 /* O17 (her ask 2026-12-19): tap a day's date to mark it. Every week (that weekday from now on) or This week only
-   (that date); the days left are then re-planned, as Busy week / Light week do. */
+   (that date); the days left are then re-planned. */
 function openDayKind(day) {
   const week = appData.week, date = addDays(week.weekStart, day), wd = weekdayOf(date), today = todayString();
   const kinds = appData.settings.dayKinds || {}, onlyDate = !!kinds.dates?.[date];
@@ -1289,7 +1285,6 @@ function handleWeekClick(event) {
     case 'edit-entry': { if (kind === 'g' || kind === 'x') { const t = findTask(lineTaskId(line)); if (t) openTaskDialog(t); break; } if (kind === 'l') { const t = findTask(appData.doneLog.find(l => l.id === id)?.taskId); if (t) openTaskDialog(t); break; } if (kind === 'd' || kind === 'p' || kind === 'u') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
     case 'not-done': kind === 'l' ? logNotDone(id) : kind === 'd' ? notDoneFromLibrary(id) : entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
-    case 'nudge': setNudge(button.dataset.nudge); break;
     case 'show-week': if (weekOffset !== Number(button.dataset.weekTab)) showWeek(Number(button.dataset.weekTab)); break;
     case 'replan': replan(); break;
     case 'print-week': openPrintWeek(); break;

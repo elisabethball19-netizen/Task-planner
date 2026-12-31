@@ -84,7 +84,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.screenshot({ path: `${shots}/${T}-hours-360.png` }); await p.locator('.hours-body').evaluate(b => { b.scrollTop = 9999; }); await p.screenshot({ path: `${shots}/${T}-hours-end-360.png` });
     await p.click('[data-use-hours]'); await p.waitForTimeout(100);
     ok(await p.evaluate(() => ownTimes(appData).join()) === '60,0,0,0,0,180,0' && await p.isVisible('[data-hours-same]') && !(await p.locator('[data-use-hours]').count()), `${T}: Use suggested times sets them, and the window says so`);
-    await p.goBack(); await p.waitForTimeout(100); ok(!(await p.locator('.form-dialog').count()) && await p.isVisible('.week-bar') && !(await note.count()), `${T}: Back closes it; the note is gone`);
+    await p.goBack(); await p.waitForTimeout(100); ok(!(await p.locator('.form-dialog').count()) && await p.isVisible('.week-top') && !(await note.count()), `${T}: Back closes it; the note is gone`);
     await p.click('#undo'); await p.waitForTimeout(80); ok(!(await p.evaluate(() => ownTimes(appData))) && await note.count() === 1, `${T}: one Undo takes the times back, note too`);
     await p.click('[data-hours-note] .tip-x'); await p.click('#bottomNav [data-view=today]'); await p.click('#bottomNav [data-view=week]'); ok(!(await note.isVisible()), `${T}: its x puts it away for good`);
     // From Settings, X there takes the times back; turning own times on starts at the same suggestion

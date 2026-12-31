@@ -892,6 +892,7 @@ function rescheduleEntry(data, id, date, today) {
     if (!e.moveTo) keepTurn(week, e);
     delete e.moveTo; delete e.movedOn;
     Object.assign(e, day > 6 ? { skipped: true, moveTo: to, movedOn: movedSince(data, e, today) } : { skipped: false, day }, { carried: false, picked: true });
+    if (!e.skipped) { delete e.crossed; delete e.emptied; }   // a line left out by hand and then given a day is a normal line again (S307)
     // Done after its own date, so the next date still comes (exactDateOpen).
     if (FIXED_KINDS.includes(t.kind) && to > e.forDate) e.late = true;
     touch(e);
