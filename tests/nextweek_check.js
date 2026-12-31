@@ -24,7 +24,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       const lines = (w, id) => (w?.entries || []).filter(e => e.taskId === id && !e.skipped).map(e => D(w, e)).sort();
       const kinds = {
         pinned: { kind: 'pinned', days: [2], pinnedDay: 2 }, monday: { kind: 'pinned', days: [0, 3], pinnedDay: 0 },
-        weekly: { kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-10' }, monthly: { kind: 'turn', every: 1, unit: 'month', lastDone: '2026-11-30' },
+        weekly: { kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-10' }, monthly: { kind: 'turn', every: 1, unit: 'month', lastDone: '2026-11-22' },
         must: { kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-10', mustDo: true },
         dated: { kind: 'interval', every: 2, unit: 'week', startDate: '2026-12-23' }, once: { repeats: false, dueDate: '2026-12-23' }
       };
@@ -69,7 +69,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(!bad.length, `Reschedule from Next week: 7 kinds of task to 4 dates, through re-plans and new weeks, links, steps, calendar${bad.map(x => '\n   ' + x).join('')}`);
     // S185: Not next week, and the timer from Next week, for every kind of task.
     const left = await p.evaluate(() => { const T0 = '2026-12-16', M = '2026-12-21', out = [], lines = w => w.entries.filter(e => !e.skipped && !e.done).map(e => `${e.taskId}@${e.day}`).sort();
-      const kinds = { pinned: { kind: 'pinned', days: [2], pinnedDay: 2 }, two: { kind: 'pinned', days: [0, 3], pinnedDay: 0 }, weekly: {}, every2: { every: 2, unit: 'day' }, every3: { every: 3, unit: 'day' }, every5: { every: 5, unit: 'day' }, must: { mustDo: true }, monthly: { unit: 'month', lastDone: '2026-12-01' }, dated: { kind: 'interval', every: 2, startDate: '2026-12-23' }, dated3: { kind: 'interval', every: 3, unit: 'day', startDate: '2026-12-22' }, once: { repeats: false, dueDate: '2026-12-23', lastDone: null } };
+      const kinds = { pinned: { kind: 'pinned', days: [2], pinnedDay: 2 }, two: { kind: 'pinned', days: [0, 3], pinnedDay: 0 }, weekly: {}, every2: { every: 2, unit: 'day' }, every3: { every: 3, unit: 'day' }, every5: { every: 5, unit: 'day' }, must: { mustDo: true }, monthly: { unit: 'month', lastDone: '2026-11-22' }, dated: { kind: 'interval', every: 2, startDate: '2026-12-23' }, dated3: { kind: 'interval', every: 3, unit: 'day', startDate: '2026-12-22' }, once: { repeats: false, dueDate: '2026-12-23', lastDone: null } };
       const fresh = (k, own) => { const d = { ...emptyData(), settings: { setupDone: true, ...(own ? { dayTimes: { on: true, minutes: [60, 60, 60, 60, 60, 60, 60], daily: false } } : {}) } }; d.tasks = [makeTask({ id: 'x', name: 'x', minutes: 10, kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-10', ...k }), makeTask({ id: 'y', name: 'after', minutes: 5, every: 1, unit: 'week', link: { taskId: 'x', roughly: false, days: 0, before: false } }), ...['p', 'q'].map((id, i) => makeTask({ id, name: id, minutes: 20 + i, every: 1, unit: 'week', lastDone: '2026-12-09' }))]; ensureWeek(d, T0); return d; };
       const finish = (d, on) => d.week.entries.forEach(e => { if (!e.done && !e.skipped) { const day = addDays(d.week.weekStart, e.day); e.doneLogId = markDone(d, e.taskId, e.partId, false, day, e.late, e.forDate); e.done = true; e.doneDate = day; } });
       for (const own of [false, true]) for (const [name, k] of Object.entries(kinds)) {

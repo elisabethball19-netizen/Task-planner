@@ -47,7 +47,7 @@ const LONG = 'Unscented extra-gentle laundry detergent for the sensitive-skin wa
     await p.goBack(); await p.waitForTimeout(80); ok(await p.locator('.form-dialog').count() === 2, `${T}: Back closes only the task list`);
     await pick('furnace filter');
     ok(await top().locator('[data-ask-mode=before]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-field=ask-number]').inputValue() === '7', `${T}: a rare task starts on Before it’s due, 7 days`);
-    ok((await top().locator('[data-ask-summary]').innerText()) === 'Asks 7 days before Change the furnace filter. Next: Dec 23.', `${T}: sentence (${await top().locator('[data-ask-summary]').innerText()})`);
+    ok((await top().locator('[data-ask-summary]').innerText()) === 'Asks 7 days before Change the furnace filter. Next: Dec 31.', `${T}: sentence (${await top().locator('[data-ask-summary]').innerText()})`);
     for (const bad of ['0', '61', '', '2.5']) { await top().locator('[data-field=ask-number]').fill(bad); await one(); ok(await p.locator('.form-dialog').count() === 2 && (await top().innerText()).includes('Days go from 1 to 60'), `${T}: "${bad}" days refused`); }
     await top().locator('[data-field=ask-number]').fill('10'); await p.screenshot({ path: `${shots}/${T}-ask-edit-before-360.png` });
     for (let i = 0; i < 2; i++) { await top().locator('[aria-label=Cancel]').click(); await p.waitForTimeout(80); } ok(!(await sup('sf')).ask, `${T}: X saves nothing`);

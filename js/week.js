@@ -1209,8 +1209,8 @@ function showPocket(minutes) {
         const todayIdx = todayIndex(today);
         for (const item of option) {
           const e = item.entryId && findEntry(d, item.entryId);
-          if (e) { moveEntry(d, e.id, todayIdx, today); delete e.spare; }   // picked for today, so it stays until done (S220)
-          else d.week.entries.push(newEntry({ taskId: item.taskId, partId: item.partId, day: todayIdx, ...(isRepeating(d.tasks.find(t => t.id === item.taskId)) ? {} : { oneTime: true }) }));
+          if (e) { moveEntry(d, e.id, todayIdx, today); delete e.spare; if (isRepeating(d.tasks.find(t => t.id === e.taskId))) e.picked = true; }   // picked for today, so it stays until done (S220), and later turns keep their distance (S385)
+          else d.week.entries.push(newEntry({ taskId: item.taskId, partId: item.partId, day: todayIdx, ...(isRepeating(d.tasks.find(t => t.id === item.taskId)) ? { picked: true } : { oneTime: true }) }));
         }
       });
     }

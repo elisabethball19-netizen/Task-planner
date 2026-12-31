@@ -114,7 +114,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(r.d14Text === 'Tue, Thu|Every 2 weeks from Dec 3|Mon–Sat|Mondays', `schedule text (${r.d14Text})`);
     ok(JSON.stringify(r.pinned) === '[5]' && r.pastPinned === 0, `a set-day task goes on its day; a set day already past is skipped`);
     ok(JSON.stringify(r.steps) === JSON.stringify(['Split: A 10', 'Split: B 20']), `steps plan on their own, an untimed step gets the rest of the time (${r.steps})`);
-    ok(JSON.stringify(r.twoDaily) === '[2,4]', `an every-2-days task comes up more than once (${r.twoDaily})`);
+    ok(JSON.stringify(r.twoDaily) === '[2,4,6]', `an every-2-days task comes up more than once (${r.twoDaily})`);
     ok(r.startDay[0] === 2 && r.startDay[1], 'a week first planned on Wednesday only fills Wednesday on');
     ok(r.moved[0] === false && r.moved[1] === '0,0', `a missed Roughly task stays on its day (D20) (${r.moved})`);
     ok(r.d20 === '0|2|2|2', `D20: Set days and one-time tasks move to today, Roughly stays put, a Set days twin on today merges (${r.d20})`);

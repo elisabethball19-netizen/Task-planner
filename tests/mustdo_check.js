@@ -64,7 +64,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       ensureWeek(m, '2026-12-20'); out.sun = on(m); ensureWeek(m, '2026-12-21'); out.newWeek = on(m);
       m.week = replanWeek(m, m.week, '2026-12-21'); out.newReplan = on(m); ensureWeek(m, '2026-12-22'); out.newTue = on(m);
       // A plain Roughly one stays where it was.
-      const q = doc([logs({ mustDo: false })]); q.week = makeWeekPlan(q, MON); ensureWeek(q, '2026-12-16'); out.plain = on(q);
+      const q = doc([logs({ mustDo: false, lastDone: '2026-12-01' })]); q.week = makeWeekPlan(q, MON); ensureWeek(q, '2026-12-16'); out.plain = on(q);
       // Every week gets one, whenever last week's was done.
       const y = doc([...full, logs()]); let missed = 0;
       for (let w = 0; w < 12; w++) { const start = addDays(MON, w * 7); ensureWeek(y, start); const e = y.week.entries.find(x => x.taskId === 'logs'); if (!e) { missed++; continue; } const at = addDays(start, w % 2 ? 6 : 0); e.day = w % 2 ? 6 : 0; e.done = true; y.tasks.find(t => t.id === 'logs').lastDone = at; }
@@ -97,7 +97,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(r.closed === '2||2', `app closed over a set day: it waits on today once, not when it was done (${r.closed})`);
     ok(/^1\/\/1 2\/\/2 1\/[456]\/[456]\|1\/\/1 2\/\/2 1\/[456]\/[456]$/.test(r.toggle), `the switches take a set day or exact date off trip or company days and put it back; a must-do one goes on another day (${r.toggle})`);
     ok(r.company === '|5', `with company: a Roughly task with the switch stays off those days (${r.company})`);
-    ok(r.steps === 2 && r.often.split(',').length === 2, `each step gets a spot; every 3 days comes twice (${r.steps}, ${r.often})`);
+    ok(r.steps === 2 && r.often === '0,3,6', `each step gets a spot; every 3 days comes every third day (${r.steps}, ${r.often})`);
     ok(r.allow === 'true,true,|1|', `S146: Roughly with the trip switch off is planned on a trip and stays when one is added; on again, it leaves (${r.allow})`);
     ok(r.sat === '5' && r.satReplan === '5' && r.sun === '6', `missed on Friday: Saturday, also after Re-plan, then Sunday (${r.sat}, ${r.satReplan}, ${r.sun})`);
     ok(r.newWeek === '0' && r.newReplan === '0' && r.newTue === '1', `into the new week once, moving on each day (${r.newWeek}, ${r.newReplan}, ${r.newTue})`);

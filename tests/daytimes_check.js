@@ -177,7 +177,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     eq('need', '60,30,14,7,0,120,60,0,0,0,0,0', 'what a week needs: every week, 2 weeks, month, in season, out of season, two set days, one allowed day; paused, daily, one-time and other people are left out');
     eq('daily', '10,0,40,30,30,30,30', 'daily tasks counted come off the days they are on'); eq('dailyOff', '30,20,60,30,30,30,30', 'and not when it is off');
     eq('only', '1', 'a task whose one day is mostly taken by a set-day task is not left out forever'); ok(r.behind < 2.5, `${T}: half a year of random weeks at the suggested times keeps up (worst ${r.behind.toFixed(1)} times its rhythm)`);
-    eq('none', '0,0,0,0,0,0,0', 'no time anywhere plans nothing'); ok(r.often.split(',')[3] === '0' && r.often.split(',').filter(x => x === '10').length === 3, `${T}: every 2 days skips a day with no time (${r.often})`);
+    eq('none', '0,0,0,0,0,0,0', 'no time anywhere plans nothing'); ok(r.often.split(',')[3] === '0' && r.often === '10,0,10,0,10,0,10', `${T}: every 2 days skips a day with no time (${r.often})`);
     ok(r.replan.split(',').slice(2).join() === '30,0,30,120,60', `${T}: Re-plan counts what is done today (${r.replan})`); eq('carried', '30,30,30,0,30,120,60', 'a task carried over from last week takes its time today');
     ok(r.ease.startsWith('0,'), `${T}: a new busy day moves its tasks to days with time (${r.ease})`); ok(/^true:0,60/.test(r.trip), `${T}: a trip still clears its day (${r.trip})`);
     ok(!r.bad.length, `${T}: 400 random weeks stay within each day's time (${r.odd} long tasks) ${r.bad.slice(0, 5).join(' ')}`);
