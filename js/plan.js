@@ -39,7 +39,7 @@ function dayIndex(today, first = 0) { return daysBetween(weekStartOf(today, firs
 function offsetOfWeekday(weekStart, weekday) { return (weekday - weekdayOf(weekStart) + 7) % 7; }
 function rhythmDays(task) { const days = task.every * RHYTHM_DAYS[task.unit], w = monthWeeksOf(task); return w ? Math.max(7, days / (w.weeks.length * weekdaysOf(w).length)) : days; }
 // The shortest time between two turns: the third and fourth Thursday are a week apart, though they come once a month (S209).
-// With several weekdays (S300) the time between them differs by month, so it is counted from the turn before `date`.
+// With several weekdays (S301) the time between them differs by month, so it is counted from the turn before `date`.
 function shortestGap(task, date) {
   const w = monthWeeksOf(task); if (!w) return rhythmDays(task);
   if (weekdaysOf(w).length > 1) { const before = intervalDates(task, addDays(date, -Math.ceil(task.every * RHYTHM_DAYS[task.unit]) - 40), addDays(date, -1)).pop(); return before ? daysBetween(before, date) : rhythmDays(task); }
@@ -433,7 +433,9 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   keep.forEach(e => { if (!e.skipped) load[timeDay({ weekStart }, e)] += minutesOf(e); });
   // O11: a busy day counts as already that full, so fewer tasks are spread onto it (All day: none while another day is free).
   for (let d = startDay; d < 7; d++) { const b = busyMinutesOn(data, addDays(weekStart, d), false); load[d] += b === Infinity ? 1e9 : b; }
-  const fits = (task, day) => dayFits(data, task, dateAt(day));
+  // O25: an outdoor task stays off days with rain or strong wind while another day of the plan is fine (js/weather.js).
+  const dry = new Map(), dryLeft = task => { if (!dry.has(task.id)) dry.set(task.id, [0, 1, 2, 3, 4, 5, 6].some(d => d >= startDay && dayFits(data, task, dateAt(d)) && !outdoorOff(data, task, dateAt(d)))); return dry.get(task.id); };
+  const fits = (task, day) => dayFits(data, task, dateAt(day)) && !(outdoorOff(data, task, dateAt(day)) && dryLeft(task));
   // S194: nothing that can wait goes on a day an appointment has filled (unless that is every day of the week).
   const filled = [0, 1, 2, 3, 4, 5, 6].map(d => filledByAppointment(data, dateAt(d), nudge)), allFilled = filled.every(Boolean);
   const mayUse = (c, d) => !filled[d] || allFilled || !c.minutes || mustDo(c.task) || rhythmDays(c.task) < 7;
@@ -917,7 +919,7 @@ function alwaysRule(data, task, was, date) {
       if (!w.weeks.includes(old) && w.weeks.length > 1) return null;
       const from = weekdayOf(was), days = weekdaysOf(w);
       if (days.length > 1) {
-        // S300: only this weekday changes; another week of the month would move the other weekdays too.
+        // S301: only this weekday changes; another week of the month would move the other weekdays too.
         if (!days.includes(from) || !w.weeks.includes(old)) return null;
         const rest = days.filter(d => d !== from); if (rest.includes(wd)) return { error: `It’s already on ${WEEKDAYS[wd]}s. Pick another day.` };
         if (now !== old) return { error: `That’s another week of the month, so its other day${rest.length > 1 ? 's' : ''} would move too. Pick Just this once, or change it under On in Edit task.` };
@@ -1184,7 +1186,7 @@ function pastTime(data) { return (data.week?.entries || []).filter(e => e.past &
 
 // The due and waiting tasks that could go on a date, in that order (shared with replaceChoices).
 function waitingFor(data, week, date) {
-  return stillOpen(data, week).filter(c => c.minutes && !activeLinks(data, c.task).length && !data.tasks.some(t => activeLinks(data, t).some(l => !l.roughly && l.taskId === c.task.id)) && dayFits(data, c.task, date))
+  return stillOpen(data, week).filter(c => c.minutes && !activeLinks(data, c.task).length && !data.tasks.some(t => activeLinks(data, t).some(l => !l.roughly && l.taskId === c.task.id)) && dayFits(data, c.task, date) && !outdoorOff(data, c.task, date))
     .map(c => ({ ...c, waited: hasWaited(data, c, week.weekStart) })).sort((a, b) => b.waited - a.waited || !!b.lastDone - !!a.lastDone || b.rank - a.rank || rhythmDays(a.task) - rhythmDays(b.task));
 }
 /* S238 (her yes 2026-12-30; first built as S226, when it filled by itself): a line ticked before its day, or left out of it, leaves room there. The day says so
@@ -1325,7 +1327,7 @@ function inARow(data, task, weekStart) { return !isRepeating(task) && (goesBySte
 // Whether a day can take one. Without her own day times a task longer than a plain day may have an empty day to itself.
 function spareFits(data, week, task, day, piece = { partId: null, minutes: taskMinutes(task) }) {
   const date = addDays(week.weekStart, day), load = spareLoad(data, week, day), m = piece.minutes, rules = apartRules(data);
-  if (!dayFits(data, task, date) || dayKindOn(data, date) === 'busy' || isTripDay(data, date) || rangeOn(data, date, 'company')) return false;
+  if (!dayFits(data, task, date) || outdoorOff(data, task, date) || dayKindOn(data, date) === 'busy' || isTripDay(data, date) || rangeOn(data, date, 'company')) return false;
   if (week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: task.id, partId: piece.partId }))) return false;
   return load + m <= dayRoom(data, date, week.nudge) || (!ownTimes(data) && !load);
 }
@@ -1542,7 +1544,8 @@ function spreadPlan(data, today, ids, chosen = {}) {
     const key = `${e.taskId}:${e.partId || ''}`;
     // A 'Must get done' task stays in this week, on its picked days.
     const task = entryTask(data, e), may = d => !d.has.has(key) && !d.there.some(x => apartClash(rules, x, e)) && !keptOff(data, task, d.date) && (!mustDo(task) || (d.day <= 6 && allowedOn(task, weekdayOf(d.date))));
-    const best = days.filter(may).reduce((a, b) => !a || (b.load + m) / b.w < (a.load + m) / a.w ? b : a, null);
+    const can = days.filter(may), fine = can.filter(d => !outdoorOff(data, task, d.date));
+    const best = (fine.length ? fine : can).reduce((a, b) => !a || (b.load + m) / b.w < (a.load + m) / a.w ? b : a, null);
     if (best) { best.load += m; best.there.push(e); }
     return { id: e.id, date: best ? best.date : null };
   });
@@ -1573,7 +1576,7 @@ function replaceChoices(data, after, ids, day, today) {
   if (day < from || filledByAppointment(after, date, week.nudge)) return [];
   const load = spareLoad(after, week, day), freed = spareLoad(data, data.week, day) - load, rules = apartRules(after), gone = new Set(data.week.entries.filter(e => ids.includes(e.id)).map(e => e.taskId));
   const open = { ...week, entries: week.entries.filter(e => e.done || e.skipped || e.day >= from || carriesOver(after, e)) };
-  const someday = isTripDay(after, date) || rangeOn(after, date, 'company') ? [] : somedayTasks(after, week.weekStart).filter(t => !taskLastDone(t) && dayFits(after, t, date) && !week.entries.some(e => e.taskId === t.id));
+  const someday = isTripDay(after, date) || rangeOn(after, date, 'company') ? [] : somedayTasks(after, week.weekStart).filter(t => !taskLastDone(t) && dayFits(after, t, date) && !outdoorOff(after, t, date) && !week.entries.some(e => e.taskId === t.id));
   return [...waitingFor(after, open, date), ...someday.sort(somedayOrder).map(t => ({ task: t, ...somedayPiece(after, t, today), lastDone: null }))]
     .filter(c => !gone.has(c.task.id) && (c.minutes <= freed || load + c.minutes <= dayRoom(after, date, week.nudge)) && !week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: c.task.id, partId: c.partId })))
     .sort(nearest).map(c => ({ taskId: c.task.id, partId: c.partId, minutes: c.minutes, lastDone: c.lastDone }));
@@ -1642,6 +1645,7 @@ function laterSpot(data, ids, today) {
     if (dayTakes(data, mine, day, rules)) days.push({ date: addDays(week.weekStart, day), there: week.entries.filter(e => e.day === day && !e.skipped), room: roomOn(day) });
   }
   if (!days.length) return null;
+  if (days.some(d => !outdoorOff(data, task, d.date))) days.splice(0, days.length, ...days.filter(d => !outdoorOff(data, task, d.date)));   // O25
   const free = days.find(d => d.room >= minutes); if (free) return { date: free.date, take: null };
   const could = days.flatMap(d => d.there.filter(e => d.room + entryMinutes(data, e) >= minutes).map(e => ({ date: d.date, take: e, rank: roomRank(data, week, e, task.id) })).filter(c => c.rank));
   const less = (a, b) => a.rank.reduce((n, x, k) => n || x - b.rank[k], 0);
@@ -1649,7 +1653,7 @@ function laterSpot(data, ids, today) {
   const least = days.reduce((a, d) => d.room > a.room ? d : a), best = { date: least.date, move: null, worst: minutes - least.room, sum: minutes - least.room };
   // Not onto the day these lines leave: it is getting lighter, or another task takes the place.
   for (const d of days) for (const line of d.there.filter(e => e.taskId !== task.id && canShift(data, e))) for (let day = Math.max(0, daysBetween(week.weekStart, today)); day < 7; day++) {
-    const m = entryMinutes(data, line), over = [minutes - d.room - m, m - roomOn(day)].map(n => Math.max(0, n)), worst = Math.max(...over), sum = over[0] + over[1]; if (day === line.day || day === mine[0].day || !dayTakes(data, [line], day, rules)) continue;
+    const m = entryMinutes(data, line), over = [minutes - d.room - m, m - roomOn(day)].map(n => Math.max(0, n)), worst = Math.max(...over), sum = over[0] + over[1]; if (day === line.day || day === mine[0].day || !dayTakes(data, [line], day, rules) || outdoorOff(data, entryTask(data, line), addDays(week.weekStart, day))) continue;
     if (worst < best.worst || (best.move && worst === best.worst && sum < best.sum)) Object.assign(best, { date: d.date, move: { line, date: addDays(week.weekStart, day) }, worst, sum });
   }
   return { date: best.date, take: null, move: best.move };

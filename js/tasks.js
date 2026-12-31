@@ -18,7 +18,7 @@
        Roughly task without Must get done, and false = she turned it off, S146: read it through offTrips in js/plan.js),
      mustDo ('turn' only, S135: true = always gets a spot when it's due, even in a full week, and a missed one moves to today until done), canWait ('turn' only, S218: true = may wait a whole other turn in full weeks; never with mustDo),
      monthWeeks ('interval' in months or years, S209, her yes 2026-12-28; missing = on startDate's date): { weekday (0 = Monday),
-       weeks: some of 1-4 and 5 = the last, weekdays (S300, only with more than one: all of them, weekday = the first; read
+       weeks: some of 1-4 and 5 = the last, weekdays (S301, only with more than one: all of them, weekday = the first; read
        through weekdaysOf, made by makeMonthWeeks) }, like the third and fourth Thursday or the last Monday and Wednesday. startDate needs not be such a day: the first
        one on or after it counts. (Before v296: onWeekday 'nth' / 'last', read from startDate; weekdayToWeeks changes it once.)
      bySteps (true = a one-time task made with Split it up, S235: its steps are planned one at a time, never as a whole),
@@ -205,7 +205,7 @@ function ordinal(n) { return n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', '
 function monthWeeksOf(task) { return task.monthWeeks && ['month', 'year'].includes(task.unit) && isDateString(task.startDate) ? task.monthWeeks : null; }
 // The week of its month a date is in, as a choice: the 1st-28th by number, later ones the last.
 function weekOfMonth(date) { const day = Number(date.slice(8, 10)); return day > 28 ? 5 : Math.ceil(day / 7); }
-// Its weekdays (S300, her ask 2026-12-30: more than one, each in every week she picked).
+// Its weekdays (S301, her ask 2026-12-30: more than one, each in every week she picked).
 function weekdaysOf(w) { return w.weekdays?.length ? w.weekdays : [w.weekday]; }
 function makeMonthWeeks(weekdays, weeks) { const d = [...new Set(weekdays)].sort((a, b) => a - b); return { weekday: d[0], weeks: [...weeks].sort((a, b) => a - b), ...(d.length > 1 ? { weekdays: d } : {}) }; }
 // 'third and fourth Thursday', 'last Monday and Wednesday', 'first Mon, Wed and Fri' (short names from three on).

@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v217';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v218';   // keep equal to SHELL_VERSION in today/service-worker.js
 const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
 
 // From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
@@ -70,12 +70,12 @@ function renderView() {
   refreshWeek();   // as Task Planner does when it opens: plans a new week or moves undone tasks to today
   const today = todayString();
   document.body.dataset.textSize = displaySetting('textSize');
-  main.innerHTML = `<div class="today-version"><span class="app-version">${TODAY_VERSION}</span></div>${mealCard(today)}${todoCard(today)}${links()}`;
+  main.innerHTML = `<div class="today-version"><span class="app-version">${TODAY_VERSION}</span></div>${needsWelcome() ? '' : windCard(`<a class="week-nudge" href="${TASK_APP_URL}">Pick wind prep in Smorgas Chored</a>`)}${mealCard(today)}${todoCard(today)}${links()}`;
   syncCopyLink();
 }
 
 // Always work from what is saved now: Task Planner or Meal Rotation may have changed it while this page was open.
-function reload() { undoStack = []; redoStack = []; loadData(); renderView(); }
+function reload() { undoStack = []; redoStack = []; loadData(); renderView(); refreshWeather(); }
 
 document.getElementById('view').addEventListener('change', event => {
   const box = event.target.closest('[data-check]'); if (!box) return;
@@ -90,6 +90,7 @@ document.getElementById('view').addEventListener('change', event => {
 document.getElementById('view').addEventListener('click', event => {
   const button = event.target.closest('button[data-action]'); if (!button) return; event.preventDefault();
   if (button.dataset.action === 'toggle-steps') { toggleSteps(button.dataset.stepsFold); return; }   // a task's steps (S199)
+  if (button.dataset.action === 'wind-close') { loadData(); closeWindCard(); return; }   // O25, js/weather.js
   // D11: 'running low?' is answered here too. Work from what is saved now, and only if the question still stands.
   if (!button.dataset.action.startsWith('restock-')) return;
   const id = button.closest('[data-supply-id]').dataset.supplyId; loadData();
@@ -107,3 +108,4 @@ window.addEventListener('storage', event => { if (event.key === null || event.ke
 }
 loadData();
 renderView();
+refreshWeather();   // js/weather.js
