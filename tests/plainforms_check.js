@@ -72,7 +72,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // ---- on Tasks: name edits, box ticks; paused too
     await p.evaluate(() => { showView('tasks'); setGroupOpen('bucket:once', true); openTaskRow = 'o'; renderView(); }); await wait();
     const row = id => p.locator(`.task-row[data-task-id="${id}"]`); if (await row('o').count()) {
-      await row('o').locator('[data-box$="|steps"]').click(); await wait(); await row('o').locator('.step-name').click(); await wait(); await row('o').locator('[data-action=edit-step]').click(); await wait(); ok(await dlg().locator('[data-step=name]').inputValue() === 'Shelves' && !(await get('o')).parts[0].lastDone, `${T}: a step's name opens its options, no tick (S291)`);
+      await row('o').locator('[data-box$="|steps"]').click(); await wait(); await row('o').locator('.step-name').click(); await wait(); await row('o').locator('[data-action=edit-step]').click(); await wait(); ok(await dlg().locator('[data-step=name]').inputValue() === 'Shelves' && !(await get('o')).parts[0].lastDone, `${T}: a step's name opens its options, no tick (S295)`);
       await dlg().locator('[data-step=minutes]').fill('700'); await save(); ok(/0 to 600/.test(await dlg().innerText()), `${T}: wrong minutes say so`); await p.goBack(); await wait();
       await row('o').locator('[data-step-tick]').click(); await wait(); ok((await get('o')).parts[0].lastDone === '2026-12-30', `${T}: its box ticks it`); await p.evaluate(() => undoChange()); await wait();
     } else ok(false, `${T}: the one-time task's row is there`);

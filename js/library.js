@@ -199,7 +199,7 @@ function taskRow(task, showGroup = false) {
   if (isOpen) {
     const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
     const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = linksBox(task, null, null, `t:${task.id}|links`) + stepsBox(task, `t:${task.id}|steps`, !finished), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
-    // The same order as on This Week (ACTION_ORDER in js/week.js, S292), Delete task last.
+    // The same order as on This Week (ACTION_ORDER in js/week.js, S296), Delete task last.
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       ${!task.paused || finished ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
@@ -383,7 +383,7 @@ function whoField(draft) {
 function pickedWho(body, draft) { const f = body.querySelector('[data-field=who]'); return f ? f.dataset.value : draft.who || ''; }
 /* S287 (her ask 2026-12-30): the windows that add or edit a task have its name and schedule only. Steps, links, notes and tags are on its
    card: two bars and two icons. */
-// partId: one step's own note (S291); the task's note is then shown above the box.
+// partId: one step's own note (S295); the task's note is then shown above the box.
 function openNotesDialog(task, partId = null) {
   const part = partId && task.parts.find(p => p.id === partId), now = (part || task).notes || ''; if (partId && !part) return;
   const save = text => commitChange(text ? 'Edit notes' : 'Delete notes', d => { const t = d.tasks.find(x => x.id === task.id), on = part ? t.parts.find(p => p.id === partId) : t; if (text) on.notes = text; else delete on.notes; if (part) touch(on); validateTask(touch(t), d.groups); });
@@ -404,7 +404,7 @@ function openTagsDialog(task) {
     : commitChange('Edit tags', d => { const t = touch(d.tasks.find(x => x.id === task.id)); t.tags = tagIdsFor(d, names); }));
 }
 // A task's row on This Week and How often: a small note icon right after its name when it has a note, like Needs Adjusting in Smorgas Board. A tap opens the note.
-// part: the step the row is for. Its own note comes first (S291); only = a step under its task, so the task's note isn't shown again.
+// part: the step the row is for. Its own note comes first (S295); only = a step under its task, so the task's note isn't shown again.
 function withNoteMark(nameHtml, task, part = null, only = false) {
   const own = part?.notes, on = own || (!only && task?.notes); if (!on) return nameHtml;
   return `<div class="name-with-note">${nameHtml}<button type="button" class="iconbtn note-mark" data-action="notes"${own ? ` data-step="${escapeHtml(part.id)}"` : ''} title="Notes" aria-label="Notes for ${escapeHtml(own ? `${task.name}: ${part.name}` : task.name)}">${icon('note')}</button></div>`;

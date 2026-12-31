@@ -1254,7 +1254,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .days-steps-list>.step-note{padding-left:32px}
 /* S187: the Steps box, same look; a tap anywhere on a row ticks it, done rows look like Today's. */
 .step-row{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:5px 0;box-sizing:border-box;cursor:pointer}
-.step-row>.step-head{flex:1;min-width:0;margin:-5px 0}   /* S291: a step's name opens its options, arrow first like a link */
+.step-row>.step-head{flex:1;min-width:0;margin:-5px 0}   /* S295: a step's name opens its options, arrow first like a link */
 .step-head>.link-row-toggle:not(:last-child),.step-head>.name-with-note>.link-row-toggle{min-height:0;padding-bottom:0}
 .name-with-note>.link-row-toggle{flex:0 1 auto}
 .step-row.open{padding-bottom:0;min-height:0}

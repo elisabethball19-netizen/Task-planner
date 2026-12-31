@@ -1,4 +1,4 @@
-/* Logic checks for S291 (her ask 2026-12-30 4:37 PM): a step has its own notes and can be timed by itself, also from a Steps bar and on Today.
+/* Logic checks for S295 (her ask 2026-12-30 4:37 PM): a step has its own notes and can be timed by itself, also from a Steps bar and on Today.
    `stepOf`, `openStepRow`, `stepsBox` in js/week.js, `openNotesDialog(task, partId)`, `withNoteMark` in js/library.js, `startStepTimer`,
    `finishStep` in js/timer.js. Fixed clock (Wed 2026-12-30). Run: node tests/stepnotes_check.js */
 const { chromium } = require('playwright');
