@@ -65,6 +65,8 @@ function saveLinkRows(d, t, was, rows, today) {
       if (left.length !== o.apart.length) { if (left.length) o.apart = left; else delete o.apart; touch(o); }
     }
   }
+  // One made through Quick add for a count (S360) waits already: turned around, or linked another way after all, that goes.
+  for (const r of fresh) { const o = r.kind !== 'apart' && r.kind !== 'counts' && find(r.other); if (o && afterOf(o)?.taskId === t.id) setCount(d, o, null, null, today); }
   // After a number of times: one taken off goes on as About every, at the rhythm guessed so far.
   const waits = r => r.kind === 'after' ? t : find(r.other), set = fresh.filter(isCount);
   for (const r of gone.filter(isCount)) { const f = waits(r); if (f && !set.some(x => waits(x) === f)) setCount(d, f, null, null, today); }
@@ -160,8 +162,8 @@ function handleLinksClick(event) {
 /* The link in its own small window (her ask 2026-12-19, like Add to-do). Goes with: the other task,
    Roughly, [N] days after/before (at 0 the sentence reads 'the same day as') and one sentence. Doesn’t go with (S355; Keep apart in older notes, S165)
    names tasks, or single steps, that never share a day with this one: as many as she ticks (S166). When this task has steps, a
-   last field picks which one the link is for. After a number of times (S360, her pick 2026-12-31; under Schedule before): one of the two comes up once the
-   other was done [10] times, for a start the one that comes less often; The other way around turns it. Nothing is saved here: onSave gets the task's new rows.
+   last field picks which one the link is for. After a number of times (S360, her pick 2026-12-31; under Schedule before): the picked task comes
+   up once this one was done [10] times; The other way around turns it. Nothing is saved here: onSave gets the task's new rows.
    me: the task, or its draft in Edit task; rows: all its links; row: the one being edited; part: the step whose card it was opened
    from; canFollow: only a Roughly task can follow others. */
 function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, onSave }) {
@@ -177,18 +179,22 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
   const free = t => !rest.some(r => r.kind !== 'apart' && r.other === t.id), taskOf = v => findTask(asPick(v).other);
   const meFollows = v => canFollow && !linksBackTo(appData, taskOf(v), me.id) && free(taskOf(v));
   const otherFollows = v => !asPick(v).otherPart && taskOf(v).kind === 'turn' && !linksBackTo(appData, meNow, taskOf(v).id) && free(taskOf(v));
-  // After a number of times: whether w can wait for m. A task waits for one other, not in a circle, and a daily one doesn't. The link being edited doesn't count.
-  const waiter = row && isCount(row) ? (row.kind === 'after' ? me.id : row.other) : null, hadWas = waiter ? afterCount(appData, findTask(waiter)) : 0; let flip = false;
-  const canWait = (w, m) => {
-    const data = { ...appData, tasks: appData.tasks.map(t => t.id === waiter || t.id === made ? { ...t, after: undefined } : t) }, find = id => data.tasks.find(t => t.id === id);
-    return find(w).kind !== 'always' && !afterOf(find(w)) && !afterLeadsTo(data, find(m), w);
+  /* After a number of times (S360) goes one way (S364, her note 2026-12-31 3:32 PM: 'works backwards to how I would expect'): the opened task is counted, the
+     picked one comes up. flip = The other way around: the picked one is counted, this one comes up. The link being edited keeps its own way. */
+  const waiter = row && isCount(row) ? (row.kind === 'after' ? me.id : row.other) : null, hadWas = waiter ? afterCount(appData, findTask(waiter)) : 0; let flip = waiter === me.id;
+  // Why this task can't be picked that way, or ''. A task waits for one other, not in a circle, and a daily one doesn't. The link being edited doesn't count.
+  const cantCount = (o, way = flip) => {
+    const data = { ...appData, tasks: appData.tasks.map(t => t.id === waiter || t.id === made ? { ...t, after: undefined } : t) }, find = id => data.tasks.find(t => t.id === id), w = find(way ? me.id : o), m = find(way ? o : me.id);
+    if (!free(find(o))) return `${find(o).name} is linked already. Close this and tap its link to change it.`;
+    const turn = !way && !cantCount(o, true) ? ` To count ${w.name} instead, tap The other way around first.` : '';
+    if (w.kind === 'always') return `${w.name} is a daily task, so it can’t wait for another one.${turn}`;
+    if (afterOf(w)) return `${w.name} already comes up after ${find(afterOf(w).taskId)?.name || 'another task'}.${turn}`;
+    return afterLeadsTo(data, m, w.id) ? `${m.name} already waits for ${w.name}, so ${w.name} can’t wait for it too.` : '';
   };
-  // { w, m, both }: which of the two waits, and whether it could be the other way around.
-  const countPair = () => {
-    const o = asPick(goes).other, mine = canWait(me.id, o), theirs = canWait(o, me.id), other = !mine || (theirs && (waiter && o === row.other ? waiter === o : o === made || rhythmDays(findTask(o)) >= rhythmDays(me)) !== flip);
-    return { w: other ? o : me.id, m: other ? me.id : o, both: mine && theirs };
-  };
-  const choices = kind => kind === 'count' ? appData.tasks.filter(t => t.id !== me.id && isRepeating(t) && (!t.paused || t.id === row?.other) && free(t) && (canWait(me.id, t.id) || canWait(t.id, me.id))).map(t => ({ value: t.id, label: t.name }))
+  const mayFlip = () => flip || (me.kind !== 'always' && (!afterOf(me) || waiter === me.id));
+  const countPair = () => { const o = asPick(goes).other; return flip ? { w: me.id, m: o } : { w: o, m: me.id }; };
+  // Every task is listed; one that can't be picked says why.
+  const choices = kind => kind === 'count' ? appData.tasks.filter(t => t.id !== me.id && isRepeating(t) && (!t.paused || t.id === row?.other)).map(t => ({ value: t.id, label: t.name }))
     : withSteps(others()).filter(c => kind === 'apart' || meFollows(c.value) || otherFollows(c.value));
   /* Which of the two the link is saved on, the one that follows (S186: 'Which one follows the other?' is gone, her note 2026-12-28).
      after / before is this task's side, and the earlier task sets the date: 'after' = this one follows, 'before' = the other does.
@@ -217,12 +223,12 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       body.classList.add('cal-dialog');
       const two = (cls, attr, list, on) => list.map(([k, t]) => `<button type="button" class="${cls}" ${attr}="${k}" aria-pressed="${k === on}">${t}</button>`).join('');
       body.innerHTML = `<div class="radio-picks two-up link-kinds" role="group" aria-label="Kind of link">${two('radio-pick', 'data-link-kind', [['goes', 'Goes with'], ['apart', 'Doesn’t go with'], ['count', 'After a number of times']], row?.kind === 'apart' ? 'apart' : row && isCount(row) ? 'count' : 'goes')}</div>
-        ${pickerButton('link', '', '', 'Linked task')}
+        <div class="field" data-link-task><span class="field-label" data-link-ask hidden></span>${pickerButton('link', '', '', 'Linked task')}</div>
         <div data-goes-only><label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${row?.roughly ? ' checked' : ''}><span>Roughly</span></label></div>
         <div class="field-row link-days-row" data-goes-only><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${row?.days || 0}">
           <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${two('week-nudge', 'data-link-before', [['0', 'after'], ['1', 'before']], isBefore ? '1' : '0')}</div></div>
         <div class="field" data-my-step><span class="field-label">Which step of ${escapeHtml(me.name || 'this task')}?</span>${pickerButton('link-part', '', '', 'Which step')}</div>
-        <div data-count-only>${[['link-times', 'After how many times', row?.times || 10], ['link-had', 'Done so far', hadWas]].map(([k, text, v]) => `<div class="field"><div class="field-row setting-line"><span class="field-label">${text}</span><input type="number" class="field-input field-number" data-field="${k}" inputmode="numeric" min="0" max="500" aria-label="${text}" value="${v}"></div></div>`).join('')}
+        <div data-count-only>${[['link-times', '', row?.times || 10], ['link-had', 'Done so far', hadWas]].map(([k, text, v]) => `<div class="field" data-line="${k}"><div class="field-row setting-line"><span class="field-label">${text}</span><input type="number" class="field-input field-number" data-field="${k}" inputmode="numeric" min="0" max="500" aria-label="${text || 'Times'}" value="${v}">${text ? '' : '<span class="field-word" data-times-word>times</span>'}</div></div>`).join('')}
         <label class="switch-option" data-link-each><input type="checkbox" class="preference-switch" role="switch" data-field="link-each"${!waiter || row.each ? ' checked' : ''}><span>Count each step as one time</span></label></div>
         <p class="sched-summary" data-link-summary role="status"></p>
         <button type="button" class="text-link" data-link-flip hidden>The other way around</button>`;
@@ -235,18 +241,23 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
         picker.querySelector('.field-picker-text').textContent = text; picker.classList.toggle('picker-empty', !list.length); // muted like a placeholder (her note 2026-12-19)
         picker.setAttribute('aria-label', `${l.apart ? 'Doesn’t go with' : 'Linked task'}${list.length ? `: ${text}` : ''}`);
         body.querySelectorAll('[data-goes-only]').forEach(el => { el.hidden = !!(l.apart || l.count); }); $('[data-count-only]').hidden = !l.count;
-        const pair = l.count && goes ? countPair() : null; $('[data-link-flip]').hidden = !pair?.both;
-        $('[data-link-each]').hidden = !(pair ? findTask(pair.m) : me).parts.length;
+        const pair = l.count && goes ? countPair() : null; $('[data-link-flip]').hidden = !l.count || !mayFlip();
+        // Reads from the top: 'After Clean bathrooms is done [10] times' / 'this comes up' [the task]; turned: 'After this is done' [the task] / 'this many' [10] times.
+        const ask = $('[data-link-ask]'), line = $('[data-line=link-times]'), task = $('[data-link-task]'); ask.hidden = !l.count; ask.textContent = flip ? 'After this is done' : 'This comes up';
+        line.querySelector('.field-label').textContent = flip ? 'This many' : `After ${me.name} is done`; line.querySelector('[data-times-word]').textContent = l.times === 1 ? 'time' : 'times';
+        if (l.count && !flip) task.before(line); else if ($('[data-count-only]').firstElementChild !== line) $('[data-count-only]').prepend(line);
+        line.hidden = !l.count;
+        $('[data-link-each]').hidden = !(pair ? findTask(pair.m) : flip ? null : me)?.parts.length;
         $('[data-my-step]').hidden = !!l.count || !me.parts.length || (!l.apart && !(goes && otherFollows(goes)));
         const p = $('[data-field=link-part]'); p.querySelector('.field-picker-text').textContent = step || 'All steps'; p.setAttribute('aria-label', `Which step: ${step || 'All steps'}`);
         // 'days after / before' always shows, also at 0 or empty; the sentence says 'the same day as' (her note 2026-12-19, 15:40).
         $('[data-link-word]').textContent = l.days === 1 ? 'day' : 'days';
         // Her wording (2026-12-19): one short sentence, 'Scheduled the day after Wash laundry'.
-        $('[data-link-summary]').textContent = !list.length ? '' : pair ? `${findTask(pair.w).name} comes up each time ${findTask(pair.m).name} has been done${l.times === 1 ? '' : ` ${l.times || 0} times`}.` : l.apart ? `${step ? `${step} is never` : 'Never'} on the same day as ${orList(picks.map(nameOf))}`
+        $('[data-link-summary]').textContent = !list.length ? l.count && flip ? `Then ${me.name} comes up.` : '' : pair ? `${findTask(pair.w).name} comes up each time ${findTask(pair.m).name} has been done${l.times === 1 ? '' : ` ${l.times || 0} times`}.` : l.apart ? `${step ? `${step} is never` : 'Never'} on the same day as ${orList(picks.map(nameOf))}`
           : `${step && follower(l) === 'other' ? `${step} is scheduled` : 'Scheduled'} ${linkText(l, nameOf(goes))}`;
       };
       // Goes with takes one task or step: several, or one that doesn't fit there, are taken off.
-      const keepGoes = () => { if (goes && !choices(kindNow()).some(c => c.value === goes)) { const whole = asPick(goes).other; goes = choices(kindNow()).some(c => c.value === whole) ? whole : ''; } };
+      const keepGoes = () => { if (goes && !choices(kindNow()).some(c => c.value === goes)) { const whole = asPick(goes).other; goes = choices(kindNow()).some(c => c.value === whole) ? whole : ''; } if (goes && isTimes() && cantCount(goes)) goes = ''; };
       body.addEventListener('click', event => {
         const kind = event.target.closest('[data-link-kind]'), side = event.target.closest('[data-link-before]');
         if (kind) {
@@ -255,14 +266,14 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
           if (!isApart()) keepGoes();
           dialog.showError(''); refresh(); return;
         }
-        if (event.target.closest('[data-link-flip]')) { flip = !flip; refresh(); return; }
+        if (event.target.closest('[data-link-flip]')) { const why = goes && cantCount(goes, !flip); flip = !flip; if (why) goes = ''; refresh(); dialog.showError(why || ''); return; }
         if (side) { press('data-link-before', side); refresh(); return; }
         if (event.target.closest('[data-field=link-part]')) { openChoiceDialog({ title: 'Which step', choices: [{ value: '', label: 'All steps' }, ...me.parts.map(p => ({ value: p.id, label: p.name }))], value: myPart, onPick: v => { myPart = v; picks = picks.filter(x => !taken().includes(x)); dialog.showError(''); refresh(); } }); return; }
         if (event.target.closest('[data-field=link]')) {
           const list = choices(kindNow());
           if (!list.length && isApart()) { dialog.showError('There are no other weekly tasks to link to yet.'); return; }
           if (isApart()) { openApartPicker(list, picks, taken(), values => { picks = values; dialog.showError(''); refresh(); }); return; }
-          openChoiceDialog({ title: 'Link to a task', choices: list, value: goes, search: true, addNew: { note: 'as a new task', open: name => openQuickAddLinked(name, id => { made = goes = id; flip = false; dialog.showError(''); refresh(); }, isTimes() ? { times: read().times, each: read().each, had: read().had } : null) }, onPick: value => { goes = value; flip = false; dialog.showError(''); refresh(); } });
+          openChoiceDialog({ title: 'Link to a task', choices: list, value: goes, search: true, addNew: { note: 'as a new task', open: name => openQuickAddLinked(name, id => { made = goes = id; dialog.showError(''); refresh(); }, isTimes() && !flip ? { times: read().times, each: read().each, had: read().had } : null) }, onPick: value => { const why = isTimes() ? cantCount(value) : ''; if (!why) goes = value; refresh(); dialog.showError(why); } });
         }
       });
       body.addEventListener('input', refresh); body.addEventListener('change', refresh); refresh();
@@ -278,7 +289,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
         const bad = rest.find(g => g.kind !== 'apart' && list.some(x => sameDay(g, x))); if (bad) throw clash(bad);
         return put(list);
       }
-      if (!goes || !taskOf(goes)) throw Error('Pick the task to link to.');
+      if (!goes || !taskOf(goes)) throw Error(!l.count ? 'Pick the task to link to.' : flip ? 'Pick the task to count.' : 'Pick the task that comes up.');
       if (l.count) {
         if (!(Number.isInteger(l.times) && l.times >= 1 && l.times <= 500)) throw Error('Times go from 1 to 500.');
         if (!(Number.isInteger(l.had) && l.had >= 0 && l.had <= 500)) throw Error('Done so far goes from 0 to 500.');
