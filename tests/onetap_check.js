@@ -51,18 +51,6 @@ const LONG = 'Wipe down the kitchen cabinets, the pantry shelves and the top of 
     const when = await p.evaluate(() => oneTimeDate(appData, findTask('o'))); await p.evaluate(() => scheduleTask('o')); await wait(); const now = await picked(); await row('Today').click(); await top().locator('[data-dialog-act=save]').click(); await wait();
     ok(asks && free === 0 && when === '2026-12-16' && now === 1 && await steps() === n1, `${T}: an undated task shows no day as picked; the check asks for one; the same day again changes nothing`);
 
-    // Add to which list?: every list can be tapped, New list goes straight on
-    const add = async () => { await p.evaluate(() => { taskSelection.clear(); taskSelection.add('a'); openAddToList(); }); await wait(); };
-    await add(); const lone = await picked(); await row('Saturday helper').click(); await p.waitForTimeout(250);
-    ok(lone === 0 && await p.evaluate(() => appData.todoLists[0].taskIds.join()) === 'a' && await p.locator('.undo-toast').count() === 0, `${T}: Add to which list: the first list isn't picked beforehand and takes one tap, no message`);
-    await add(); await row('New list').click(); await p.waitForTimeout(250); ok(await windows() === 1 && !(await top().locator('.choice-list').count()) && await top().locator('input[type=text], .field-input').count() > 0, `${T}: New list goes straight to naming it`); await p.goBack(); await wait();
-
-    // Batch edit: the pickers, Keep as is
-    await p.evaluate(() => { taskSelection.clear(); taskSelection.add('a'); openBatchEdit(); }); await wait(); const kept = await saved();
-    await top().locator('[data-field=unit]').click(); await wait(); const c1 = await noCheck(); await row('Weeks').click(); await wait(); const t1 = (await top().locator('[data-field=unit]').innerText()).trim();
-    await top().locator('[data-field=unit]').click(); await wait(); await row('Keep as is').click(); await wait();
-    ok(c1 && t1 === 'weeks' && (await top().locator('[data-field=unit]').innerText()).trim() === 'Keep' && await windows() === 1 && await saved() === kept, `${T}: batch edit's pickers fill in with one tap, the window stays and nothing is saved yet`); await p.goBack(); await wait();
-
     // The task window: Who does it, Add a person goes straight on and the new person is picked; Link to a task with search
     await p.evaluate(() => openTaskDialog(findTask('b'))); await wait();
     await top().locator('[data-field=who]').click(); await wait(); await row('Austin').click(); await wait(); const who = (await top().locator('[data-field=who]').innerText()).trim();

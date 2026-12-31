@@ -92,9 +92,8 @@ const HELP_PAGES = [
       ['filter', 'Filter tasks', 'Show only some tasks, like short ones or ones with a tag.'],
       ['plus', 'Add task', 'Add a new task.']]],
     ['Select several tasks', 'In All tasks, tap the circles beside the tasks. These buttons show at the bottom:', [
-      ['edit', 'Edit', 'Change them all at once.'],
-      ['tasks', 'To-do list', 'Put them on a list.'],
       ['check', 'Done', 'Mark them done today.'],
+      ['tag', 'Tags', 'Add a tag to all of them, or take one off.'],
       ['pause', 'Pause', 'Keep them, but stop planning them.'],
       ['trash', 'Delete', 'Delete them all.']]],
     ['To-do lists', 'Lists you can use again and again, like one for errands and one for a helper. Tap New list to make one. Tap a list’s pencil to rename it, type new tasks or turn on ones you have. Turn one off to take it off the list. Hold a task and drag it to change the order.'],

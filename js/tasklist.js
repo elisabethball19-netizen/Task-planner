@@ -1,6 +1,6 @@
 /* All tasks and To-do lists (her ask 2026-12-19 07:46): a compact list of every task, not in groups, that she can sort
    and filter, with tick boxes. Ticking brings up a small bar at the bottom (like Meal Rotation's Meal Groups selection
-   bar, #recipeBulkToolbar) for batch edits and for putting the ticked tasks on a saved to-do list, such as a weekly
+   bar, #recipeBulkToolbar) for doing one thing to all of them (Done, Tags, Pause, Delete). A saved to-do list is, say, a weekly
    list for someone who helps clean. Both are tabs on the Tasks page, next to Groups.
 
    To-do list shape (data.todoLists): { id, name, taskIds: [ids, in order], ticks: { taskId: { date, logIds } }, changedAt }
@@ -142,7 +142,7 @@ function renderSelectionBar() {
   const picked = [...taskSelection].map(findTask).filter(Boolean), allDone = picked.every(t => isFinished(appData, t)), allPaused = picked.every(t => t.paused);
   if (!bar) { bar = document.createElement('section'); bar.id = 'selectionBar'; bar.setAttribute('aria-label', 'Selected tasks'); document.body.append(bar); bar.addEventListener('click', handleTaskListClick); }
   const b = (action, ic, text, label = text) => `<button type="button" class="sel-action" data-action="${action}" aria-label="${label}">${icon(ic)}<span>${text}</span></button>`;
-  bar.innerHTML = `${b('tl-batch-edit', 'edit', 'Edit')}${allDone ? b('tl-not-done', 'undo', 'Not done') : `${b('tl-to-list', 'tasks', 'To-do list')}${b('tl-done', 'check', 'Done', 'Done today')}${b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}`}${b('tl-delete', 'trash', 'Delete')}`;
+  bar.innerHTML = `${allDone ? b('tl-not-done', 'undo', 'Not done') : b('tl-done', 'check', 'Done', 'Done today')}${b('tl-tags', 'tag', 'Tags')}${allDone ? '' : b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}${b('tl-delete', 'trash', 'Delete')}`;
 }
 
 function renderTodoLists(main, tab) {
@@ -254,94 +254,25 @@ function openTaskListFilter() {
   });
 }
 
-// Batch edit: each field starts at "Keep as is"; only what she changes is applied, to every ticked task, in one Undo step.
-function openBatchEdit() {
+// Tags for every ticked task (S327): shows the tags they all have; one added goes on all, an X takes it off all, their other tags stay.
+function openBatchTags() {
   const picked = [...taskSelection].map(findTask).filter(Boolean); if (!picked.length) return;
-  const draft = { groupId: null, minutes: '', every: '', unit: null, kind: null, pinnedDay: 0, who: null, noTrips: null, noCompany: null };
-  const dialog = openFormDialog({
-    title: picked.length === 1 ? 'Edit 1 task' : `Edit ${picked.length} tasks`, saveLabel: 'Apply',
-    build: body => {
-      const draw = () => {
-        const kinds = [[null, 'Keep as is'], ['turn', 'Let the app decide'], ['always', 'Every day'], ['pinned', 'On a set day']];
-        body.innerHTML = `<p class="field-hint">Change only what you want; the rest stays as it is.</p>
-          <div class="field"><span class="field-label">Add a tag</span>${pickerButton('group', draft.groupId ?? '', draft.groupId ? findGroup(draft.groupId)?.name : 'Keep as is', 'Add a tag')}</div>
-          <label class="field"><span class="field-label">How long does it take?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" placeholder="–" aria-label="Minutes" value="${draft.minutes}"><span class="field-word">min</span></span></label>
-          <div class="field"><span class="field-label">How often</span><div class="field-row"><span class="field-word">Every</span><input type="number" class="field-input field-number" data-field="every" inputmode="numeric" min="1" max="999" placeholder="–" aria-label="How many" value="${draft.every}">
-            ${pickerButton('unit', draft.unit ?? '', draft.unit ? draft.unit + 's' : 'Keep', 'Days, weeks, months or years')}</div></div>
-          ${showsWho(appData) ? `<div class="field"><span class="field-label">Who does it?</span>${pickerButton('who', draft.who === null ? 'keep' : draft.who, draft.who === null ? 'Keep as is' : doerText(draft.who), 'Who does it?')}</div>` : ''}
-          <div class="field"><span class="field-label">Schedule</span><div class="radio-picks">${kinds.map(([k, t]) => `<button type="button" class="radio-pick" data-kind="${k ?? ''}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
-            ${draft.kind === 'pinned' ? pickerButton('day', draft.pinnedDay, WEEKDAYS[draft.pinnedDay], 'Day') : ''}</div>
-          ${picked.some(isRepeating) ? [['noTrips', 'During trips'], ['noCompany', 'During company']].map(([k, title]) => `<div class="field" role="group" aria-label="${title}"><span class="field-label">${title}</span><div class="radio-picks">${[['', 'Keep as is'], ['no', 'Schedule'], ['yes', 'Don’t schedule']].map(([v, t]) => `<button type="button" class="radio-pick" data-keep-off-pick="${k}" data-value="${v}" aria-pressed="${(draft[k] === null ? '' : draft[k] ? 'yes' : 'no') === v}">${t}</button>`).join('')}</div></div>`).join('') : ''}`;
-      };
-      const keep = () => { draft.minutes = body.querySelector('[data-field=minutes]').value.trim(); draft.every = body.querySelector('[data-field=every]').value.trim(); };
-      body.addEventListener('click', e => {
-        const kind = e.target.closest('[data-kind]'), picker = e.target.closest('.field-picker'), off = e.target.closest('[data-keep-off-pick]');
-        if (off) { keep(); draft[off.dataset.keepOffPick] = off.dataset.value ? off.dataset.value === 'yes' : null; draw(); return; }
-        if (kind) { keep(); draft.kind = kind.dataset.kind || null; draw(); return; }
-        if (!picker) return;
-        keep();
-        const specs = {
-          group: { title: 'Add a tag', choices: [{ value: '', label: 'Keep as is' }, ...appData.groups.map(g => ({ value: g.id, label: g.name }))], set: v => { draft.groupId = v || null; } },
-          unit: { title: 'How often', choices: [{ value: '', label: 'Keep as is' }, ...UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' }))], set: v => { draft.unit = v || null; } },
-          who: { title: 'Who does it?', choices: [{ value: 'keep', label: 'Keep as is' }, ...doerChoices()], set: v => { draft.who = v === 'keep' ? null : v; } },
-          day: { title: 'Day', choices: WEEKDAYS.map((d, i) => ({ value: i, label: d, html: weekdayPill(i) })), set: v => { draft.pinnedDay = Number(v); } }
-        }, spec = specs[picker.dataset.field];
-        openChoiceDialog({ title: spec.title, choices: spec.choices, value: picker.dataset.value, onPick: v => { spec.set(v); draw(); } });
-      });
-      draw();
-    },
-    onSave: () => {
-      const minutes = dialog.panel.querySelector('[data-field=minutes]').value.trim(), every = dialog.panel.querySelector('[data-field=every]').value.trim();
-      const changes = {};
-      if (minutes) changes.minutes = Number(minutes);
-      if (every) changes.every = Number(every);
-      if (draft.unit) changes.unit = draft.unit;
-      if (draft.kind) { changes.kind = draft.kind; changes.pinnedDay = draft.kind === 'pinned' ? draft.pinnedDay : null; changes.days = draft.kind === 'pinned' ? [draft.pinnedDay] : undefined; changes.startDate = undefined; changes.until = undefined; changes.evenAway = undefined; changes.monthWeeks = undefined; if (draft.kind === 'pinned') { changes.every = 1; changes.unit = 'week'; } }
-      if (changes.every || changes.unit) changes.rhythmSince = todayString();
-      if (draft.who !== null) changes.who = draft.who || undefined;
-      if (!Object.keys(changes).length && !draft.groupId && draft.noTrips === null && draft.noCompany === null) return true;
-      // Check every task first, so one bad value changes nothing.
-      const edited = picked.map(t => {
-        const copy = { ...clone(t), ...changes };
-        if (draft.groupId && !(copy.tags || []).includes(draft.groupId)) copy.tags = [...(copy.tags || []), draft.groupId];   // batch edit adds a tag (since tags, 2026-12-22)
-        if (changes.minutes !== undefined && copy.parts.length && copy.parts.every(p => p.minutes !== null)) copy.minutes = taskMinutes(t);   // timed steps set the minutes
-        if (copy.kind !== 'turn') { setTaskLinks(copy, []); setFullWeek(copy, ''); }   // links are for Roughly tasks, as in Edit task
-        if (!['month', 'year'].includes(copy.unit)) delete copy.monthWeeks;
-        setKeepOff(copy, draft.noTrips, draft.noCompany);   // During trips / company (S193, js/setlists.js)
-        // 'Every 2 weeks' for a task on one set day gives it dates; one on several days keeps its days every week.
-        if (copy.kind === 'pinned' && (changes.every || changes.unit)) {
-          if (pinnedDays(copy).length > 1 || rhythmDays(copy) <= 7) Object.assign(copy, { every: 1, unit: 'week' }); else { copy.pinnedDay = pinnedDays(copy)[0]; Object.assign(copy, pinnedToDates(copy)); delete copy.days; }
-        }
-        validateTask(copy, appData.groups);
-        return copy;
-      });
-      const ok = commitChange(picked.length === 1 ? 'Edit task' : `Edit ${picked.length} tasks`, d => {
-        saveEditedTasks(d, edited);
-      });
-      return ok;
-    }
-  });
-}
-
-function openAddToList() {
-  const picked = [...taskSelection].filter(id => findTask(id) && !isFinished(appData, findTask(id))); if (!picked.length) return;
-  const lists = appData.todoLists || [];
-  if (!lists.length) { openListDialog(null, picked); return; }
-  openChoiceDialog({ title: 'Add to which list?', choices: [...lists.map(l => ({ value: l.id, label: l.name })), { value: '', label: 'New list…' }], value: null, onPick: id => {
-    if (!id) { afterDialogClosed(() => openListDialog(null, picked)); return; }
-    const list = lists.find(l => l.id === id), added = picked.filter(t => !list.taskIds.includes(t));
-    if (commitChange('Add to list', d => { const l = d.todoLists.find(x => x.id === id); l.taskIds.push(...added); touch(l); })) {
-      taskSelection.clear(); renderView();
-      if (added.length < picked.length) afterDialogClosed(() => showUndoToast(added.length ? `${added.length === 1 ? '1 task' : `${added.length} tasks`} added to ${list.name}` : `Already on ${list.name}`));
-    }
-  } });
+  if (picked.length === 1) return openTagsDialog(picked[0]);
+  const names = picked.map(t => taskTags(appData, t).map(g => g.name)), shared = names[0].filter(n => names.every(l => l.includes(n)));
+  return openTagPicker(`${picked.length} tasks`, shared, now => {
+    const off = shared.filter(n => !now.includes(n)), add = now.filter(n => !shared.includes(n)); if (!off.length && !add.length) return true;
+    return commitChange('Edit tags', d => {
+      const offIds = tagIdsFor(d, off), addIds = tagIdsFor(d, add);
+      for (const { id } of picked) { const t = d.tasks.find(x => x.id === id), has = (t.tags || []).filter(g => !offIds.includes(g)); touch(t).tags = [...has, ...addIds.filter(g => !has.includes(g))]; }
+    });
+  }, names.some(l => l.length > shared.length) ? 'Some of these tasks have other tags too. Those stay.' : '');
 }
 /* New list or Edit list, one window (S151, her ask 2026-12-27 5:35 PM: the pencil opens the switches): the name, then every task
    with a switch, on = on this list, as on a trip's Master list (S148); switching one off takes it off. The box over the tasks
-   finds them and adds new ones: Enter or the 'as a new task' line takes what was typed (S145). taskIds: the ticked tasks a new
-   list starts with. items keeps list order: task ids, or { name } for a new one that `listItemIds` makes on save. */
-function openListDialog(list, taskIds = []) {
-  const today = todayString(), start = list ? listTasks(appData, list).map(t => t.id) : [...taskIds], away = list ? list.taskIds.filter(id => !start.includes(id)) : [], items = [...start], on = new Set(start), same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+   finds them and adds new ones: Enter or the 'as a new task' line takes what was typed (S145).
+   items keeps list order: task ids, or { name } for a new one that `listItemIds` makes on save. */
+function openListDialog(list) {
+  const today = todayString(), start = list ? listTasks(appData, list).map(t => t.id) : [], away = list ? list.taskIds.filter(id => !start.includes(id)) : [], items = [...start], on = new Set(start), same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   let typed = '', used = false, draw = () => {};   // used: a switch was tapped in this search, so the words left in the box aren't a new task
   // Paused tasks show only in a search, finished one-time tasks not at all, unless they are on the list.
   const rows = () => taskListRows(appData, today, { sort: 'az', status: 'all', q: typed }).filter(t => start.includes(t.id) || ((typed || !t.paused) && (isRepeating(t) || !taskLastDone(t))));
@@ -467,14 +398,13 @@ function handleTaskListClick(event) {
     case 'tl-select-all': taskListRows(appData, todayString(), currentListView()).forEach(t => taskSelection.add(t.id)); renderView(); break;
     case 'tl-deselect-all': taskSelection.clear(); renderView(); break;
     case 'tl-clear': taskSelection.clear(); renderView(); break;
-    case 'tl-batch-edit': openBatchEdit(); break;
-    case 'tl-to-list': openAddToList(); break;
+    case 'tl-tags': openBatchTags(); break;
     case 'tl-done': batchDone(); break;
     case 'tl-not-done': batchNotDone(); break;
     case 'tl-pause': batchPause(true); break;
     case 'tl-resume': batchPause(false); break;
     case 'tl-delete': batchDelete(); break;
-    case 'tdl-add': openListDialog(null, []); break;
+    case 'tdl-add': openListDialog(null); break;
     case 'tdl-edit': { const l = appData.todoLists.find(x => x.id === listId); if (l) openListDialog(l); break; }
     case 'tdl-toggle': { const show = () => redrawOpened('.tdl-card', c => c.dataset.listId === listId); if (listSearch.trim()) { toggleSearchFold(listId); show(); break; } const open = readSet(OPEN_LISTS_KEY); open.has(listId) ? open.delete(listId) : open.add(listId); writeSet(OPEN_LISTS_KEY, open); show(); break; }
     case 'tdl-tick-all': tickWholeList(listId); break;

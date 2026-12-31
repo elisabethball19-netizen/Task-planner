@@ -106,7 +106,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.locator('#selectionBar').count() === 0, `${T}: no bar until something is ticked`);
     const row = n => p.locator('.tl-row', { hasText: n });
     await row('Clean the microwave').locator('.tl-check').check(); await row('Change towels').locator('.tl-check').check();
-    ok((await p.textContent('.tl-count')) === `2 of ${active} selected` && (await p.locator('#selectionBar .sel-action span').allTextContents()).join('|') === 'Edit|To-do list|Done|Pause|Delete', `${T}: ticking brings up the bar with Edit, To-do list, Done, Pause, Delete`);
+    ok((await p.textContent('.tl-count')) === `2 of ${active} selected` && (await p.locator('#selectionBar .sel-action span').allTextContents()).join('|') === 'Done|Tags|Pause|Delete', `${T}: ticking brings up the bar with Done, Tags, Pause, Delete (S326, S327)`);
     const bar = await p.locator('#selectionBar').boundingBox();
     ok(bar.x >= 11 && bar.x + bar.width <= 360 - 11 && await p.evaluate(() => getComputedStyle(document.getElementById('selectionBar')).borderRadius) === '999px' && !(await p.locator('#bottomNav').isVisible()), `${T}: the bar is a floating pill that fits at 360px (${Math.round(bar.x)}-${Math.round(bar.x + bar.width)}), nav steps aside`);
     await p.screenshot({ path: `${shots}/${T}-tasklist-selected-360.png` });
@@ -115,33 +115,25 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await row('Clean the microwave').locator('.tl-check').check(); await row('Change towels').locator('.tl-check').check();
     await p.click('[data-action=tl-deselect-all]'); ok(await p.locator('#selectionBar').count() === 0 && await p.locator('#bottomNav').isVisible(), `${T}: deselect all closes the bar and brings the nav back`);
     await row('Clean the microwave').locator('.tl-check').check(); await row('Change towels').locator('.tl-check').check();
-    // Batch edit minutes and kind
-    await p.click('[data-action=tl-batch-edit]');
-    ok(await top().getAttribute('aria-label') === 'Edit 2 tasks', `${T}: Edit opens one editor for both`);
-    await top().locator('[data-field=minutes]').fill('25'); await top().locator('[data-kind=pinned]').click();
-    await p.screenshot({ path: `${shots}/${T}-tasklist-batch-360.png` });
-    await top().locator('[aria-label=Apply]').click(); await p.waitForTimeout(120);
-    const edited = await p.evaluate(() => appData.tasks.filter(t => ['Clean the microwave', 'Change towels'].includes(t.name)).map(t => `${t.minutes}/${t.kind}/${t.pinnedDay}/${t.every}${t.unit}`).join());
-    ok(edited === '25/pinned/0/1week,25/pinned/0/1week', `${T}: batch edit changes only what was set (${edited})`);
-    await p.click('#undo'); await p.waitForTimeout(80);
-    ok(await p.evaluate(() => appData.tasks.find(t => t.name === 'Change towels').minutes) === 5, `${T}: one Undo takes back the whole batch`);
-    // Bad value changes nothing
-    await p.click('[data-action=tl-batch-edit]'); await top().locator('[data-field=minutes]').fill('900'); await top().locator('[aria-label=Apply]').click();
-    ok((await top().locator('.form-dialog-error').textContent()).includes('600') && await p.evaluate(() => appData.tasks.find(t => t.name === 'Change towels').minutes) === 5, `${T}: a bad value is refused for all`);
-    await p.goBack(); await p.waitForTimeout(80);
-    ok(await p.locator('.form-dialog').count() === 0 && await p.locator('#selectionBar').count() === 1, `${T}: Back closes the editor and keeps the selection`);
-    // To-do list: new list from the ticked tasks
-    await row(LONG).locator('.tl-check').check();
-    await p.click('[data-action=tl-to-list]');
-    ok(await top().getAttribute('aria-label') === 'New to-do list' && await top().locator('[role=switch]:checked').count() === 3, `${T}: with no lists yet, To-do list starts a new one`);
+    // S327: Tags for all of them at once
+    const tagsOf = () => p.evaluate(() => ['Clean the microwave', 'Change towels'].map(n => taskTags(appData, appData.tasks.find(t => t.name === n)).map(g => g.name).join('+')).join(' | '));
+    await p.evaluate(() => commitChange('t', d => { const has = (n, ...tags) => { d.tasks.find(t => t.name === n).tags = tagIdsFor(d, tags); }; has('Clean the microwave', 'Kitchen', 'Quick'); has('Change towels', 'Quick'); })); await p.waitForTimeout(80);
+    const chips = () => top().locator('[data-have] .recipe-tag-chip').allInnerTexts().then(a => a.map(x => x.replace(/\s*×/, '').trim()).join()), tags0 = await tagsOf(), saveTags = async () => { await top().locator('[aria-label="Save tags"]').click(); await p.waitForTimeout(120); };
+    await p.click('[data-action=tl-tags]'); ok(await top().getAttribute('aria-label') === 'Tags for 2 tasks' && await chips() === 'Quick' && /other tags too/.test(await top().innerText()), `${T}: S327 Tags shows the ones both have (${await chips()})`); await p.screenshot({ path: `${shots}/${T}-batchtags.png` });
+    await saveTags(); ok(await tagsOf() === tags0, `${T}: saved as it was, nothing changes`);
+    await p.click('[data-action=tl-tags]'); await top().locator('[data-field=tag]').fill('Spring'); await top().locator('[data-field=tag]').press('Enter'); await top().locator('[data-put=Kitchen]').click(); await p.goBack(); await p.waitForTimeout(80); ok(await tagsOf() === tags0 && await p.locator('#selectionBar').count() === 1, `${T}: Back changes nothing and keeps the selection`);
+    await p.click('[data-action=tl-tags]'); await top().locator('[data-field=tag]').fill('Spring'); await top().locator('[data-field=tag]').press('Enter'); await top().locator('[data-put=Kitchen]').click(); await saveTags();
+    ok(await tagsOf() === 'Kitchen+Quick+Spring | Quick+Spring+Kitchen' || (await tagsOf()).split(' | ').every(x => x.split('+').sort().join() === 'Kitchen,Quick,Spring'), `${T}: a tag goes on all, once each, the others stay (${await tagsOf()})`);
+    await p.click('#undo'); await p.waitForTimeout(80); ok(await tagsOf() === tags0 && await p.evaluate(() => !appData.groups.some(g => g.name === 'Spring')), `${T}: one Undo takes it all back`);
+    await p.click('[data-action=tl-tags]'); await top().locator('[aria-label="Remove tag Quick"]').click(); await saveTags(); ok(await tagsOf() === 'Kitchen | ', `${T}: the X takes it off all, not their other tags (${await tagsOf()})`); await p.click('#undo'); await p.evaluate(() => undoChange()); await p.waitForTimeout(80);
+    // A list from tasks she has: New list, then their switches (S326: no To-do list button on the bar)
+    await p.click('[data-action=tl-deselect-all]'); await p.click('[data-tab=lists]'); await p.click('[data-action=tdl-add]');
+    const turnOn = n => top().locator('.tl-row', { hasText: n }).locator('[role=switch]').check();
+    await turnOn('Clean the microwave'); await turnOn('Change towels'); await turnOn(LONG);
     await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a list needs a name`);
-    await top().locator('[data-field=name]').fill('Saturday helper'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(120);
-    ok(await p.evaluate(() => appData.todoLists.length === 1 && appData.todoLists[0].taskIds.length === 3) && await p.locator('#selectionBar').count() === 0, `${T}: the list saves with the 3 tasks and the ticks clear`);
-    // Adding more goes to a picked list, without doubles
-    await row('Change towels').locator('.tl-check').check(); await row('Mop floors').locator('.tl-check').check();
-    await p.click('[data-action=tl-to-list]'); await top().locator('.choice-option', { hasText: 'Saturday helper' }).click(); await p.waitForTimeout(120); await p.waitForTimeout(150);
-    ok(await p.evaluate(() => appData.todoLists[0].taskIds.length) === 4 && (await p.textContent('.undo-toast')).includes('1 task added'), `${T}: adding to an existing list skips tasks already on it`);
+    await top().locator('[data-field=name]').fill('Saturday helper'); await turnOn('Mop floors'); await top().locator('[aria-label=Save]').click(); await p.waitForTimeout(120);
+    ok(await p.evaluate(() => appData.todoLists.length === 1 && appData.todoLists[0].taskIds.length === 4), `${T}: the list saves with the 4 tasks`);
     // Lists tab
     await p.click('[data-tab=lists]');
     ok(await p.locator('.tdl-card').count() === 1 && await p.locator('.tdl-card .tdl-item').count() === 4 && await p.locator('#selectionBar').count() === 0, `${T}: To-do lists shows the saved list with tick boxes`);

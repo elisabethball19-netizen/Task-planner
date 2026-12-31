@@ -114,12 +114,6 @@ function oldData() {
     const rows = await p.locator('.tl-row .tl-title-text').allTextContents();
     ok(rows.length === 2 && rows.every(r => /Wipe counters|Dishes/.test(r)), `${T}: filtering by Kitchen shows its two tasks (${rows})`);
     await p.evaluate(() => setTaskListView({ group: 'all' })); await p.evaluate(() => renderView());
-    await p.evaluate(() => { taskSelection.clear(); taskSelection.add('t2'); taskSelection.add('t3'); openBatchEdit(); }); await p.waitForTimeout(100);
-    ok((await top().locator('.field-label').first().textContent()) === 'Add a tag', `${T}: batch edit offers Add a tag`);
-    await p.click('.form-dialog [data-field=group]'); await top().locator('.choice-option:has(span:text-is("Floors"))').click(); await p.waitForTimeout(120);
-    await p.click('.form-dialog [aria-label=Apply]'); await p.waitForTimeout(100);
-    ok(await p.evaluate(() => ['t2', 't3'].map(i => appData.tasks.find(t => t.id === i).tags.join('+')).join() === 'gf,gk+gf'), `${T}: batch edit adds the tag once, keeping the others`);
-    await p.click('#undo'); await p.evaluate(() => { taskSelection.clear(); renderView(); });
     // Edit tags: delete a tag, its tasks stay
     await p.click('[data-tab=groups]');
     ok(await p.locator('[data-action=edit-groups]').count() === 0, `${T}: no pencil on Tasks (v151)`);

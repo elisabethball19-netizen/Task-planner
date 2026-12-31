@@ -407,3 +407,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 10:20 PM S323, a marked picture without words: on an opened task Notes and Change task swap places, and Tags and Reschedule. Extended to every opened card, so Notes and Tags are always the second row. Replaces S296's order.
 - 2026-12-30 10:36 PM S324, a marked picture of Tasks without words: the word 'today' in 'Done today' and a step's Start timer crossed out.
 - 2026-12-30 10:39 PM S325: 'Yes' to taking Delete task off opened tasks on Tasks (asked 'What's your opinion on removing the delete icon?'); it stays in Edit task. Replaces S174.
+- 2026-12-30 10:51-10:52 PM S326, S327, the bar for picked tasks on All tasks: To-do list crossed out in a picture, then 'Also remove edit, and add tag'.

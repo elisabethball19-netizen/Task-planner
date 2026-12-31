@@ -21,7 +21,7 @@ function settingSections(data, fits) {
   const tasks = data.tasks.filter(t => fits(t) && (isRepeating(t) || !taskLastDone(t))).sort(name), live = tasks.filter(t => !t.paused);
   return [...RHYTHM_BUCKETS.map(([key, title]) => ({ key, name: title, items: live.filter(t => rhythmBucket(t) === key) })), { key: 'paused', name: 'Paused', items: tasks.filter(t => t.paused) }].filter(s => s.items.length);
 }
-// Changes to tasks with their effect on this week's plan, as Edit task makes them (inside a commitChange draft). Batch edit uses it too.
+// Changes to tasks with their effect on this week's plan, as Edit task makes them (inside a commitChange draft).
 function saveEditedTasks(d, edited, today = todayString()) {
   for (const copy of edited) {
     const i = d.tasks.findIndex(t => t.id === copy.id); if (i < 0) continue;
