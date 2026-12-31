@@ -1135,7 +1135,9 @@ function scheduleTask(taskId) {
   const task = findTask(taskId), save = change => commitChange('Schedule task', d => { ensureWeek(d, today); change(d); });
   if (!isRepeating(task)) {
     const now = isFinished(appData, task) ? null : oneTimeDate(appData, task);   // a finished one can go on the same day again
-    pickDay('Schedule for', now, date => date === now || save(d => setOneTimeDate(d, touch(d.tasks.find(t => t.id === taskId)), date, today)));
+    // Not on this week yet: the app can find the day (S306). One that is has Later this week when its line is opened.
+    const thisWeek = now && now <= addDays(appData.week.weekStart, 6) ? null : { label: THIS_WEEK };
+    pickDay('Schedule for', now, (date, rule, week) => (!week && date === now) || save(d => { const t = touch(d.tasks.find(x => x.id === taskId)); if (week) placeThisWeek(d, t, today); else setOneTimeDate(d, t, date, today); }), null, undefined, thisWeek);
     return;
   }
   const turns = comingTurns(appData, task, today);

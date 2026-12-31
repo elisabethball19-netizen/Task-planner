@@ -33,7 +33,7 @@ const HELP_PAGES = [
     ['High wind', 'When an official wind watch or warning is out for your town, a card shows at the top when you open the app. Tap Pick wind prep to choose what to get ready. Add your town in Settings {settings}, under Weather.'],
     ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or an appointment. On the day you open, tap Busy day to plan fewer tasks, or Light day to plan more, just for that date. Tap it again to go back to normal.'],
     ['Meal prep', 'To-dos from Smorgas Board show here if you use it on this phone. Tick one here and it’s ticked there too.'],
-    ['Add a task', 'Tap the + in the bottom corner. Turn on Repeats if you’ll do the task again and again.', null, 'plus'],
+    ['Add a task', 'Tap the + in the bottom corner. Turn on Repeats if you’ll do the task again and again. No set day in mind? Tap the date, then Sometime this week, and the app picks a day for you.', null, 'plus'],
     ['The top bar', '', [
       ['undo', 'Undo', 'Take back your last change.'],
       ['redo', 'Redo', 'Put back what you undid.'],

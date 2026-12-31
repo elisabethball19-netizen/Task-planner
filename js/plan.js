@@ -1637,16 +1637,17 @@ function changeTask(d, ids, choice, day, today, later = null) {
    take = that line, an 'If there's time' one first, then one that can wait longer, then the one least due. If no single line is long enough, the day
    that goes over the least; one small line there moves to another day when that makes the longest overrun shorter (S251, her note 11:53 AM: '2 days
    only a little bit over instead of one day a lot over'): move = { line, date }. Nothing else moves for it. null: no day left that can take them (dayTakes). data.week: this week, or next week's preview. */
-function laterSpot(data, ids, today) {
+// open: a task with no day yet (S306, placeThisWeek): the emptiest day from tomorrow on with room, then today, and only then does something make room.
+function laterSpot(data, ids, today, open = false) {
   const week = data.week, mine = week.entries.filter(e => ids.includes(e.id)), rules = apartRules(data); if (!mine.length) return null;
   const roomOn = day => dayRoom(data, addDays(week.weekStart, day), week.nudge) - spareLoad(data, week, day);
   const task = entryTask(data, mine[0]), minutes = taskHelper(data, task) ? 0 : mine.reduce((n, e) => n + entryMinutes(data, e), 0), days = [];
-  for (let day = Math.max(mine[0].day, daysBetween(week.weekStart, today)) + 1; day < 7; day++) {
+  for (let day = open ? daysBetween(week.weekStart, today) : Math.max(mine[0].day, daysBetween(week.weekStart, today)) + 1; day < 7; day++) {
     if (dayTakes(data, mine, day, rules)) days.push({ date: addDays(week.weekStart, day), there: week.entries.filter(e => e.day === day && !e.skipped), room: roomOn(day) });
   }
   if (!days.length) return null;
   if (days.some(d => !outdoorOff(data, task, d.date))) days.splice(0, days.length, ...days.filter(d => !outdoorOff(data, task, d.date)));   // O25
-  const free = days.find(d => d.room >= minutes); if (free) return { date: free.date, take: null };
+  const fits = days.filter(d => d.room >= minutes), free = open ? fits.sort((a, b) => (a.date === today) - (b.date === today) || b.room - a.room || (a.date < b.date ? -1 : 1))[0] : fits[0]; if (free) return { date: free.date, take: null };
   const could = days.flatMap(d => d.there.filter(e => d.room + entryMinutes(data, e) >= minutes).map(e => ({ date: d.date, take: e, rank: roomRank(data, week, e, task.id) })).filter(c => c.rank));
   const less = (a, b) => a.rank.reduce((n, x, k) => n || x - b.rank[k], 0);
   if (could.length) { const { date, take } = could.sort(less)[0]; return { date, take }; }
@@ -1657,6 +1658,15 @@ function laterSpot(data, ids, today) {
     if (worst < best.worst || (best.move && worst === best.worst && sum < best.sum)) Object.assign(best, { date: d.date, move: { line, date: addDays(week.weekStart, day) }, worst, sum });
   }
   return { date: best.date, take: null, move: best.move };
+}
+/* Sometime this week (S306, her ask 2026-12-30: 'I just want them done this week at some point, and I don't mind the app scheduling it for me'), inside a
+   commitChange draft: a one-time task goes on the day laterSpot finds, making room like Later this week does. From then on it is like any task with a date: a re-plan
+   leaves it there, and not done it waits on the list. With no day left that can take it (a trip to the end of the week) it goes on the week's last day. */
+function placeThisWeek(d, task, today) {
+  ensureWeek(d, today);
+  const week = d.week, line = { ...newEntry({ taskId: task.id, partId: somedayPiece(d, task, today).partId, day: -1, oneTime: true }), id: 'thisWeek' };
+  const spot = laterSpot({ ...d, week: { ...week, entries: [...week.entries.filter(e => e.taskId !== task.id || e.done), line] } }, [line.id], today, true);
+  setOneTimeDate(d, task, spot ? spot.date : addDays(week.weekStart, 6), today); makeRoom(d, spot, today);
 }
 // Whether a day of the week can take these lines of one task: not a day off, a trip, a day the task stays off or isn't picked for, one it is on already, or one with a task it is kept apart from.
 function dayTakes(data, lines, day, rules) {
@@ -2014,10 +2024,11 @@ function remindersToTasks(data, today) {
 
 /* A one-time task (Quick add in js/tasklist.js; the + in the Today app, today/today.js), inside a commitChange draft.
    It repeats: false and has no tags (since tags, 2026-12-22; it used to go in a one-time group). A date in this week puts it on that day's card; a later date is planned when its week comes (task.dueDate). */
-function addOneTimeTask(d, today, { name, minutes, dueDate, tags = [], notes = '', who = '', parts = [] }) {
+function addOneTimeTask(d, today, { name, minutes, dueDate, thisWeek = false, tags = [], notes = '', who = '', parts = [] }) {
   const task = makeTask({ tags: tags.filter(id => d.groups.some(g => g.id === id)), repeats: false, name, minutes, dueDate, parts, ...(notes ? { notes } : {}), ...(who ? { who } : {}) });
   d.tasks.push(task); d.settings.setupDone = true;
-  if (dueDate) {
+  if (thisWeek) placeThisWeek(d, task, today);
+  else if (dueDate) {
     ensureWeek(d, today);
     const day = daysBetween(d.week.weekStart, dueDate);
     if (day >= 0 && day <= 6) d.week.entries.push(newEntry({ taskId: task.id, day, oneTime: true }));

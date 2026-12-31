@@ -530,7 +530,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         body.querySelector('[data-links-lost]').hidden = !follows.length || (weekly && mode() === 'turn');
         // A one-time task has a date instead, or none, like Quick add's When.
         body.querySelector('[data-once-only]').hidden = weekly;
-        const due = body.querySelector('[data-field=due]'), dueText = !due.dataset.value ? 'No date' : due.dataset.value === todayString() ? 'Today' : due.dataset.value === addDays(todayString(), 1) ? 'Tomorrow' : eventDateText(due.dataset.value);
+        const due = body.querySelector('[data-field=due]'), dueText = !due.dataset.value ? 'No date' : due.dataset.value === 'week' ? THIS_WEEK : due.dataset.value === todayString() ? 'Today' : due.dataset.value === addDays(todayString(), 1) ? 'Tomorrow' : eventDateText(due.dataset.value);
         due.querySelector('.field-picker-text').textContent = dueText; due.setAttribute('aria-label', `When: ${dueText}`); body.querySelector('[data-due-clear]').hidden = !due.dataset.value;
         const start = body.querySelector('[data-field=start]').dataset.value, until = body.querySelector('[data-field=until]').dataset.value;
         setPicker('start', start, eventDateText(start), 'Starting'); setPicker('until', until, until ? eventDateText(until) : 'Never', 'Ends');
@@ -547,7 +547,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const outdoor = body.querySelector('[data-outdoor-row]'); if (outdoor) outdoor.hidden = weekly && mode() === 'days' && set >= 6;   // a daily task has no other day
         const who = pickedWho(body, draft), days = circles('turn-day');
         showLongNote(body, weekly ? mode() !== 'turn' ? null : { ...draft, who, repeats: true, kind: 'turn', days, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) }
-          : due.dataset.value ? null : { ...draft, who, repeats: false, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) });
+          : isDateString(due.dataset.value) ? null : { ...draft, who, repeats: false, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts) });
       };
       // Unit opens the app's own choice list instead of the phone's pop-up list.
       const pickers = {
@@ -574,7 +574,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         if (event.target.closest('[data-field=until]')) { openDatePicker(untilBox.dataset.value || null, picked => { untilBox.dataset.value = picked; refresh(); }, start, 'Never'); return; }
         if (event.target.closest('[data-field=months]')) { openMonthsDialog(months, picked => { months = picked; refresh(); }); return; }
         if (event.target.closest('[data-due-clear]')) { dueBox.dataset.value = ''; refresh(); return; }
-        if (event.target.closest('[data-field=due]')) { openDatePicker(dueBox.dataset.value >= todayString() ? dueBox.dataset.value : todayString(), picked => { dueBox.dataset.value = picked; refresh(); }, todayString()); return; }
+        if (event.target.closest('[data-field=due]')) { openDatePicker(isDateString(dueBox.dataset.value) && dueBox.dataset.value >= todayString() ? dueBox.dataset.value : todayString(), picked => { dueBox.dataset.value = picked; refresh(); }, todayString(), '', true); return; }
         const picker = event.target.closest('.field-picker');
         if (picker?.dataset.field === 'month-day') {
           const every = body.querySelector('[data-field=every]'), unit = body.querySelector('[data-field=unit]').dataset.value;
@@ -642,7 +642,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // A date shows in this week's plan at once: a one-time task's own date, or a Set days or Exact date task's next ones.
       const today = todayString(), due = dialog.panel.querySelector('[data-field=due]').dataset.value || null, dueMoved = !isRepeating(draft) && (due !== oneTimeDate(appData, task || draft) || (!!task && isRepeating(task)));
       const datesChanged = setDatesKey(draft) && setDatesKey(draft) !== (task ? setDatesKey(task) : '');
-      const place = (d, t) => { if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); if (mustDoKey(t) !== mustDoKey(task)) placeMustDo(d, t, today); if (task && (offTrips(t) !== offTrips(task) || !!t.noCompany !== !!task.noCompany || mustDo(t) !== mustDo(task))) clearKeptOff(d, t, today); saveLinkRows(d, t, linksWas, links, today); };
+      const place = (d, t) => { if (dueMoved && due === 'week') placeThisWeek(d, t, today); else if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); if (mustDoKey(t) !== mustDoKey(task)) placeMustDo(d, t, today); if (task && (offTrips(t) !== offTrips(task) || !!t.noCompany !== !!task.noCompany || mustDo(t) !== mustDo(task))) clearKeptOff(d, t, today); saveLinkRows(d, t, linksWas, links, today); };
       const before = task ? JSON.stringify(task) : null;
       if (task) {
         if (JSON.stringify(draft) === before && !dueMoved && !linksChanged) return true;

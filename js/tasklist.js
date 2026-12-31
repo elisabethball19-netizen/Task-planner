@@ -518,14 +518,14 @@ function openQuickAdd(preset = {}) {
   const packOpts = trips.length ? packNewOptions() : null; let redrawPack = null;   // S87: the options for a new packing item
   // One date box (her yes 2026-12-22, replacing the Today / Tomorrow / Pick a date / No date radios): starts on Today,
   // a tap opens the calendar, the x beside it means No date. Today and Tomorrow are said in words.
-  const whenText = () => ({ today: 'Today', tomorrow: 'Tomorrow', date: eventDateText(draft.date), none: 'No date' })[draft.when];
+  const whenText = () => ({ today: 'Today', tomorrow: 'Tomorrow', date: eventDateText(draft.date), week: THIS_WEEK, none: 'No date' })[draft.when];
   const dialog = openFormDialog({
     title: 'Quick add', saveLabel: 'Add task',
     build: body => {
       body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard, both tabs (S158)
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
       const readMore = () => { draft.who = pickedWho(body, draft); };
-      const showMore = () => { readMore(); showLongNote(body, draft.when === 'none' ? makeTask({ repeats: false, who: draft.who, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value) }) : null); };
+      const showMore = () => { readMore(); showLongNote(body, ['none', 'week'].includes(draft.when) ? makeTask({ repeats: false, who: draft.who, minutes: typedMinutes(body.querySelector('[data-field=minutes]').value) }) : null); };
       const draw = () => {
         readMore();
         const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? (Number.isInteger(preset.minutes) && preset.minutes >= 0 ? String(preset.minutes) : '');   // optional (her ask 2026-12-22): empty counts as 15 min
@@ -560,7 +560,7 @@ function openQuickAdd(preset = {}) {
           readMore();
           const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : null;
           const preset = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600 ? { minutes } : {}), ...(draft.who ? { who: draft.who } : {}) };
-          const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, none: onDay }[draft.when];
+          const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, week: onDay, none: onDay }[draft.when];
           if (day) Object.assign(preset, { kind: 'interval', every: 1, unit: 'month', startDate: day });
           swapDialog(dialog, () => openTaskDialog(null, null, preset, { trips: trips.length > 0, date: day }));
         };
@@ -581,8 +581,8 @@ function openQuickAdd(preset = {}) {
         if (sec) { openChoiceDialog({ title: 'Section', choices: [...packSections(appData).map(x => ({ value: x.id, label: x.name })), { value: '', label: 'Other' }], value: draft.sectionId || '', onPick: v => { draft.sectionId = v || null; draw(); } }); return; }
         if (w) {
           if (w.matches('[data-when-clear]')) { draft.when = 'none'; draw(); return; }
-          const current = { today, tomorrow: addDays(today, 1), date: draft.date, none: today }[draft.when];
-          openDatePicker(current, picked => { draft.when = picked === today ? 'today' : picked === addDays(today, 1) ? 'tomorrow' : 'date'; draft.date = picked; draw(); }, today);
+          const current = { today, tomorrow: addDays(today, 1), date: draft.date, week: today, none: today }[draft.when];
+          openDatePicker(current, picked => { if (picked === 'week') { draft.when = 'week'; draw(); return; } draft.when = picked === today ? 'today' : picked === addDays(today, 1) ? 'tomorrow' : 'date'; draft.date = picked; draw(); }, today, '', true);
         }
       });
       draw();
@@ -597,10 +597,10 @@ function openQuickAdd(preset = {}) {
       // How long is optional (her ask 2026-12-22 11:35 PM): left empty, the task counts as 15 min for planning.
       const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = typedMinutes(dialog.panel.querySelector('[data-field=minutes]').value);
       validateTask(makeTask({ repeats: false, name, minutes }), appData.groups);
-      const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
+      const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, week: null, none: null }[draft.when];
       let id = null;
       return commitChange('Quick add', d => {
-        id = addOneTimeTask(d, today, { name, minutes, dueDate, who: pickedWho(dialog.panel, draft) }).id;   // js/plan.js, shared with the Today app
+        id = addOneTimeTask(d, today, { name, minutes, dueDate, thisWeek: draft.when === 'week', who: pickedWho(dialog.panel, draft) }).id;   // js/plan.js, shared with the Today app
       }) && goToNewTasks([id]);
     }
   });
