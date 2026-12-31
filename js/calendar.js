@@ -1035,13 +1035,14 @@ function openDatesPicker(from, to, onPick, { earliest = null, marked = null } = 
 }
 
 // Ticking a prep task (key q:<eventId>|<prep id>|<start of that occurrence>).
-function setPrepDone(key, done) {
+// on: the day it was done, for a past day's box (S332).
+function setPrepDone(key, done, on = todayString()) {
   const [id, prepId, start] = key.split('|'), today = todayString();
   commitChange(done ? 'Prep done' : 'Prep not done', d => {
     const e = d.events.find(x => x.id === id); if (!e) return;
     const k = prepDoneKey(e, prepId, start || e.date);
     e.done = { ...(e.done || {}) };
-    if (done) e.done[k] = today; else delete e.done[k];
+    if (done) e.done[k] = on; else delete e.done[k];
     // Ticks of occurrences long past are dropped.
     for (const x of Object.keys(e.done)) { const at = x.split('@')[1]; if (at && at < addDays(today, -400)) delete e.done[x]; }
     touch(e);
