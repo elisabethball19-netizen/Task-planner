@@ -128,10 +128,10 @@ const randomWeek = ({ seed, steps }) => {
     if (act === 'replan') { const rules = apartRules(appData), list = w.entries.filter(e => !e.skipped && e.day >= ti && entryTask(appData, e));
       for (const e of list) { const t = entryTask(appData, e); if (e.done || e.late || e.picked || e.oneTime || t.kind !== 'turn' || !isRepeating(t) || mustDo(t)) continue; const x = list.find(x => x !== e && x.day === e.day && apartClash(rules, x, e)); if (x) fail(`kept apart but together ${key(e)} ${key(x)} @${e.day}`); } }
     for (const t of appData.tasks) if (!isRepeating(t) && !t.paused && t.dueDate && t.dueDate <= t0 && t.dueDate >= w.weekStart && !taskLastDone(t) && !w.entries.some(e => e.taskId === t.id)) fail('one-time lost ' + t.id + ' ' + strip(t));
-    // S135: a weekly 'Must get done' task is always on the week, done this week, or marked Not this week, while a picked day is left.
+    // S135: a weekly 'Must get done' task is always on the week, done this week, or marked Not this week, while a picked day is left. One done just before the week began may have its next picked day only in the week after (S328).
     for (const t of appData.tasks) { if (!mustDo(t) || t.paused || rhythmDays(t) > 7) continue;
       for (const p of t.parts.length ? t.parts : [{ id: null, lastDone: t.lastDone }]) {
-        if ((p.lastDone && p.lastDone >= w.weekStart) || appData.doneLog.some(l => l.taskId === t.id && (l.partId || null) === p.id && l.forDate >= w.weekStart) || w.entries.some(e => e.taskId === t.id && (!e.partId || e.partId === p.id))) continue;
+        if ((p.lastDone && p.lastDone >= w.weekStart) || (p.lastDone && soonestTurn(t, p.lastDone) > addDays(w.weekStart, 6)) || appData.doneLog.some(l => l.taskId === t.id && (l.partId || null) === p.id && l.forDate >= w.weekStart) || w.entries.some(e => e.taskId === t.id && (!e.partId || e.partId === p.id))) continue;
         for (let d = ti; d < 7; d++) { const date = addDays(w.weekStart, d); if (!keptOff(appData, t, date) && allowedOn(t, weekdayOf(date)) && inSeason(t, date)) { fail(`must-do missing ${t.id} ${strip(t)}`); break; } } } }
     const before = JSON.stringify(appData); previewNextWeek(appData, t0); pocketOptions(appData, t0, 30); supplyQuestions(appData, t0); spreadPlan(appData, t0, spreadChoices(appData, t0).map(e => e.id)); rhythmSuggestion(appData, t0); if (JSON.stringify(appData) !== before) fail('plain function changed data');
   };
