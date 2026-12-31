@@ -67,7 +67,7 @@ const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2
     ok(await p.locator('.wx-credit a').getAttribute('href') === 'https://open-meteo.com/', `${T}: the link to Open-Meteo`);
     ok(/Rain likely\. High 44°, low 34°\. Chance of rain 90%\. Gusts up to 22 mph\./.test(await p.locator('.day-card[data-day="4"] .plan-date').getAttribute('aria-label')), `${T}: read out with the date`);
     await p.click('.day-card[data-day="3"] .plan-date'); await wait(); ok(/^Windy\. High 49°/.test(await top().locator('.day-sky').textContent()), `${T}: a tap on the date says more`); await shot('day'); await back();
-    await p.click('.week-selector input[value="1"]'); await wait(); ok(await p.locator('.day-card .wx').count() === 0, `${T}: nothing past the next 7 days`); await p.click('.week-selector input[value="0"]'); await wait();
+    await p.click('.week-selector [data-week-tab="1"]'); await wait(); ok(await p.locator('.day-card .wx').count() === 0, `${T}: nothing past the next 7 days`); await p.click('.week-selector [data-week-tab="0"]'); await wait();
 
     /* ---- planning an outdoor task ---- */
     const plan = await p.evaluate(() => {

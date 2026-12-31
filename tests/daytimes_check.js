@@ -55,7 +55,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('#settingsDone'); await p.waitForTimeout(100);
     await p.evaluate(() => { commitChange('x', d => { d.settings = { ...d.settings, textSize: 'normal', weekStartDay: 0, dayTimes: { on: true, minutes: [120, 120, 0, 120, 120, 120, 120] } }; replanFromToday(d); }); });
     ok(await p.locator('[data-time-left]').count() === 1, `${T}: This Week says why days have time left`);
-    await p.click('.week-selector input[value="1"]'); await p.waitForTimeout(150);
+    await p.click('.week-selector [data-week-tab="1"]'); await p.waitForTimeout(150);
     ok(await p.locator('[data-time-left]').count() === 1 && await p.evaluate(() => { const n = previewNextWeek(appData, '2026-12-14'); return n.budget === 720 && !n.entries.some(e => e.day === 2 && entryTask(appData, e).kind === 'turn' && !e.linkedTo); }), `${T}: Next week goes by the set times and says so too`);
     await p.screenshot({ path: `${shots}/${T}-daytimes-next-360.png` });
     await p.evaluate(() => { commitChange('x', d => { d.settings.dayTimes.on = false; }); }); await p.waitForTimeout(80);

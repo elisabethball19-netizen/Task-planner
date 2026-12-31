@@ -379,3 +379,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 4:37 PM (her ask) S298: steps get notes and their own timer ('You wouldn't let me tag, time, or add note to steps?').
 - 2026-12-30 4:40 PM (her ask) S296: 'I'd kind of like the icons in task app to match the icon order in the meal app as much as possible'. Claude's choice: icons Board doesn't have fill the other spots, Done beside Edit and Start timer beside Not this week. This replaces S181's Schedule last.
 - 2026-12-30 4:45 PM (her answer) S297: tags on steps are for grouping, so 'Clean bathrooms: Upstairs' can go on the day of the other upstairs tasks. A step's own grouping tag wins over its task's; a tag that groups nothing leaves the step with its task (Claude's choice).
+- 2026-12-30 4:43 PM (her yes) S299: This week and Next week are tabs in both apps. No event tab here: trips and company stay in Plan ahead.

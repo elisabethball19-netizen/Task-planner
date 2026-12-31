@@ -142,11 +142,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       d.events.push({ id: 'trip1', kind: 'trip', name: 'Boise', date: '2026-12-26', endDate: '2026-12-27', prep: [], changedAt: 1 });
     }));
     await p.click('#bottomNav [data-view=week]');
-    const pick = name => p.locator('.week-selector label', { hasText: name }).click(), title = () => p.textContent('.view-page-title');
+    const pick = name => p.locator('.week-selector [role=tab]', { hasText: name }).click(), title = () => p.textContent('.view-page-title');
     const saved = () => p.evaluate(() => JSON.stringify(appData)), start = await saved(), undo = await p.evaluate(() => undoStack.length);
     await p.screenshot({ path: `${shots}/${T}-s129-this.png` });
     await pick('Next week');
-    ok(await title() === 'Next Week’s Tasks' && await p.isChecked('.week-selector input[value="1"]'), `${T}: Next week shows its own title and stays picked`);
+    ok(await title() === 'Next Week’s Tasks' && await p.getAttribute('.week-selector [data-week-tab="1"]', 'aria-selected') === 'true', `${T}: Next week shows its own title and stays picked`);
     const cards = await p.locator('.day-cards .plan-date').evaluateAll(l => l.map(x => x.textContent.trim().replace(/\s+/g, '')));
     ok(cards.join() === 'MON21,TUE22,WED23,THU24,FRI25,SAT26,SUN27', `${T}: seven days with next week's dates (${cards})`);
     const same = await p.evaluate(() => { const w = previewNextWeek(appData, todayString()), want = [0, 1, 2, 3, 4, 5, 6].map(d => groupSteps(w.entries.filter(e => e.day === d && !e.skipped)).map(x => x.steps ? findTask(x.taskId).name : entryName(appData, x)).join('|')).join('/');

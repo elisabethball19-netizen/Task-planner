@@ -236,14 +236,13 @@ input.preference-switch:checked::after{left:17px}
 .tip-has-restore>.form-dialog-title{padding-right:38px}
 /* This Week and Today day cards, copied from Meal Rotation's .plan-meal-card (day column 46px, 8px radius,
    one pastel per weekday, today outlined, past days slim) and its week selector buttons. */
-.week-selector{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}   /* Meal Rotation's This week / Next week (S129) */
-.week-selector>label{display:flex;align-items:center;gap:5px;min-height:44px;font-size:calc(12px * var(--text-factor,1));color:#555;cursor:pointer}
-.week-selector>label:has(input:checked){color:var(--text)}
-.week-selector input[type=radio]{width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:#3f7a5c}
-.week-selector>label:has(input:focus-visible){outline:2px solid #3f7a5c;outline-offset:2px;border-radius:4px}
 .week-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
-.week-top{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;margin:0 0 8px}.week-top>.week-selector{flex:1 0 auto;margin:0}   /* S281: the time planned at the right end, on its own line when it can't fit */
-.week-planned{flex:0 1 auto;min-width:0;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
+/* This week / Next week as tabs (S299), the time planned at the right end of their line (S281); with larger text or on a narrow phone it goes under them */
+.week-top{display:flex;align-items:flex-end;gap:8px;margin:0 0 10px;background:linear-gradient(#b9c0c8,#b9c0c8) left bottom/100% 1px no-repeat}
+.week-top>.week-selector{flex:none;margin:0;background:none}.week-top .library-tab{padding-inline:9px}
+.week-planned{flex:1 1 0;min-width:0;align-self:center;padding:2px 0 5px;text-align:right;text-wrap:balance;font-size:calc(12px * var(--text-factor,1));line-height:1.25;color:var(--text-secondary)}
+body:is([data-text-size=large],[data-text-size=extra]) .week-top{flex-wrap:wrap;background:none;row-gap:4px}body:is([data-text-size=large],[data-text-size=extra]) .week-top>.week-selector{flex:1 0 100%;background:linear-gradient(#b9c0c8,#b9c0c8) left bottom/100% 1px no-repeat}body:is([data-text-size=large],[data-text-size=extra]) .week-planned{flex:1 0 100%;text-align:left}
+@media (max-width:339px){.week-top{flex-wrap:wrap;background:none;row-gap:4px}.week-top>.week-selector{flex:1 0 100%;background:linear-gradient(#b9c0c8,#b9c0c8) left bottom/100% 1px no-repeat}.week-planned{flex:1 0 100%;text-align:left}}
 .week-nudges{display:flex;gap:6px}
 .week-nudge{min-height:34px;padding:4px 10px;font-size:calc(14px * var(--text-factor,1));background:#fafafa;border:1px solid #e2e2e2;border-radius:5px;color:#626262;font-size:calc(14px * var(--text-factor,1));font-weight:400}
 /* Every picked button looks the same: Scale-style green with a light shadow (her note 2026-12-19, UI rule 50) */

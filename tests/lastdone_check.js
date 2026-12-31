@@ -54,8 +54,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { const e = appData.week.entries.filter(x => x.taskId === 'steps'); stepsAct('done', e.map(x => 'e:' + x.id)); saveQuietly(d => { const t = d.tasks.find(x => x.id === 'steps'); moveDoneMarks(d, 'steps', 'a', '2026-12-14', '2026-12-13'); t.parts[0].lastDone = '2026-12-13'; }); });
     say(await done() === '|steps|dishes+steps', `one step's date moves only that step (${await done()})`);
     // Next week, 320px, minutes only
-    await p.locator('.week-selector input[value="1"]').click(); await wait(); await date('Water plants').click(); await wait(); say(await dialogs() === 1, 'Next week the same'); await p.goBack(); await wait(); await p.screenshot({ path: `${shots}/lastdone-next-${page}.png`, fullPage: true });
-    await p.locator('.week-selector input[value="0"]').click(); await p.setViewportSize({ width: 320, height: 780 }); await wait(); say(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sideways at 320px');
+    await p.locator('.week-selector [data-week-tab="1"]').click(); await wait(); await date('Water plants').click(); await wait(); say(await dialogs() === 1, 'Next week the same'); await p.goBack(); await wait(); await p.screenshot({ path: `${shots}/lastdone-next-${page}.png`, fullPage: true });
+    await p.locator('.week-selector [data-week-tab="0"]').click(); await p.setViewportSize({ width: 320, height: 780 }); await wait(); say(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sideways at 320px');
     await p.evaluate(() => { appData.settings.showLastDone = false; renderView(); }); say(await p.locator('.line-last-done').count() === 0 && (await row('Water plants').locator('.plan-task-minutes').textContent()) === '10 min', 'dates off: just the minutes');
     say(!errors.length, `no errors ${errors}`);
   }
