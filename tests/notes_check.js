@@ -93,7 +93,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const kept = await notes(); await p.reload(); await wait(); ok(JSON.stringify(await notes()) === JSON.stringify(kept) && kept.length === 4, `${T}: kept after a reload`);
     await p.locator('#notes').tap(); await wait(); await openRow('What guests'); await p.evaluate(() => { window._w = appStorage.write; appStorage.write = () => false; }); await line.fill('Not saved'); await line.press('Enter'); await wait(60);
     ok(await line.inputValue() === 'Not saved' && await p.locator('.app-message-overlay').count() === 1 && !(await top().locator('.note-text').textContent()).includes('Not saved'), `${T}: a save the phone refuses says so and keeps what was typed`);
-    await p.evaluate(() => { appStorage.write = window._w; document.querySelector('.app-message-overlay').remove(); }); await p.goBack(); await wait();
+    await p.evaluate(() => { appStorage.write = window._w; document.querySelector('.app-message-overlay').remove(); }); await p.goBack(); await wait(); ok(await dialogs() === 2, `${T}: what wasn’t saved isn’t dropped without asking`); await pick('Don’t save');
     // ---- long ones
     await p.evaluate(() => { commitChange('x', d => { for (let i = 0; i < 20; i++) d.notes.push(touch({ id: `n${i}`, title: i ? `Note number ${i}` : 'How to restart the water softener after the power goes out and the clock on it is wrong again, the long way around', text: i ? 'x' : `${'word '.repeat(30)}needle in a long line\n${'Another line\n'.repeat(80)}https://example.com/${'a'.repeat(120)}` })); }); }); await wait(60);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: long titles fit the width`);

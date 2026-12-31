@@ -1155,7 +1155,7 @@ function openDayKind(day) {
     build: body => {
       const current = dayKindOn(appData, date);
       const sky = date < today ? '' : dateWeatherWords(date);   // O25
-      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}${holiday && awayTime(appData, 'holidays') ? `<p class="field-hint">${escapeHtml(holiday)} counts as ${awayText(awayTime(appData, 'holidays')).toLowerCase()} taken, so fewer tasks are planned.</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
+      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}${holiday && awayWork(appData, 'holidays') !== 'usual' ? `<p class="field-hint">${escapeHtml(holiday)}: ${awayWork(appData, 'holidays') ? `up to ${timeText(awayWork(appData, 'holidays'))} of tasks` : 'only Must do tasks, daily tasks and ones with a set day or date'}.</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
         `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
         <div class="radio-picks day-repeat" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
           `<button type="button" class="radio-pick" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;

@@ -1,6 +1,6 @@
 /* S341 Holidays (her ask 2026-12-31: 'pull in holidays, and schedule lighter days for those'). US holidays are worked out here, so it
-   works offline; the big family ones start on. A day that is on counts as 2 hours taken, like a company day (S343, her answer the same day;
-   v392 planned it like a Busy day): busyMinutesOn in js/calendar.js asks holidaysOn. Smorgas Board isn't told. The window is openHolidays, only in
+   works offline; the big family ones start on. A day that is on gets only the time she wants for tasks on holidays, like a company day (S343,
+   S357: awayWork in js/calendar.js). Smorgas Board isn't told. The window is openHolidays, only in
    Settings > This Week (S343). A task can stay off these days altogether: task.noHolidays, keptOff in js/plan.js.
    settings.holidays = { picks: { <id>: true | false },               // only where she changed it; own ones are on unless false
      own: [{ id, name, day: 'MM-DD', changedAt }] }                   // hers, every year
@@ -54,6 +54,8 @@ function holidayList(set, today) {
   return [...HOLIDAYS.map(h => ({ ...h, date: next(h.on) })), ...(set?.own || []).map(h => ({ ...h, date: next(n => ownHolidayDate(h, n)) }))].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 
+const holidayWorkText = v => v === 'usual' ? 'Right now they get your usual time.' : v ? `They get up to ${timeText(v)} of tasks.` : 'They only get Must do tasks, daily tasks and ones with a set day or date.';
+
 /* The window: a switch for each, a draft until the check and one Undo step. The app's own holidays only switch; a tap on the name of one
    of hers opens it. When a day left of this week changed, its tasks move to lighter days, like after adding company. */
 function openHolidays() {
@@ -62,7 +64,7 @@ function openHolidays() {
   let draft = read(), body;
   const draw = () => {
     const at = body.scrollTop;
-    body.innerHTML = '<p class="field-hint" data-set-tip>Turn on the days you want fewer tasks. ' + (awayTime(appData, 'holidays') ? `Each one counts as ${awayText(awayTime(appData, 'holidays')).toLowerCase()} taken.` : 'Right now a holiday takes up no time.') + ' To change that, open Tasks, then the three dots, then Company, trips and holidays. Tasks you put on a holiday yourself stay.</p><div class="tdl-pick-list">' + holidayList(draft, todayString()).map(h => {
+    body.innerHTML = '<p class="field-hint" data-set-tip>Turn on the days you want fewer tasks. ' + holidayWorkText(awayWork(appData, 'holidays')) + ' To change that, open Tasks, then the three dots, then Company, trips and holidays. Tasks you put on a holiday yourself stay.</p><div class="tdl-pick-list">' + holidayList(draft, todayString()).map(h => {
       const name = escapeHtml(h.name), text = `<span class="tl-title">${name}</span><span class="tl-meta">${escapeHtml(eventDateText(h.date))}</span>`, sw = `<input type="checkbox" class="preference-switch" role="switch" data-holiday="${escapeHtml(h.id)}"${holidayPicked(draft, h) ? ' checked' : ''} aria-label="Fewer tasks: ${name}">`;
       return h.day ? `<div class="tl-row">${sw}<button type="button" class="tl-name" data-own-holiday="${escapeHtml(h.id)}" aria-label="Edit ${name}">${text}</button></div>` : `<label class="tl-row">${sw}<span class="tl-name">${text}</span></label>`;
     }).join('') + '</div>';

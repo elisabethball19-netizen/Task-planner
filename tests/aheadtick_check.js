@@ -1,7 +1,7 @@
 /* Logic checks for S152: a task of next week ticked under Coming up on Today leaves its day at once, for every kind of task,
    stays off the real week, can be unticked, and the double ticks made before the fix are tidied once.
    Both app files, fixed clock. Run from the repo root: node tests/aheadtick_check.js */
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'); require('./no_holidays');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
