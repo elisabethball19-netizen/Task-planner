@@ -1,11 +1,13 @@
 /* Weather (O25, her asks 2026-12-30: weather 'for planning outdoor tasks', and 'a forecast pop up with high wind warning'; her pick B, icon and high).
    Shared by Task Planner and the Today app. The forecast comes from Open-Meteo (no key; free for non-commercial use, and it asks for a visible link to it),
-   the official wind watches and warnings from the National Weather Service (US only). Only the town's rounded location is sent, never a task.
-   data.settings.weather = { town: { name, place, lat, lon, us }, forecast, wind } (both switches on unless false). What the services said is kept on this
+   the official watches and warnings from the National Weather Service (US only). Only the town's rounded location is sent, never a task.
+   data.settings.weather = { town: { name, place, lat, lon, us }, forecast, wind, kinds } (forecast and wind, the switch for all
+   warnings, are on unless false; kinds = ids of WARN_KINDS she wants, only high wind to begin with). What the services said is kept on this
    phone only (WEATHER_KEY, not in backups or Undo): { key, daysAt, days: { date: { code, hi, lo, rain, inches, gust } }, alertsAt, alerts }.
    task.outdoor: the app plans the task on a dry day when it can (outdoorOff, used in js/plan.js and js/calendar.js). A new forecast never moves a task
    by itself: the task's line on This Week offers a better day (outdoorTip). entry.dryKeep: the date she kept anyway.
-   Wind: a card on Today (windCard) opens data.prepLists' record of kind 'wind' as switches; settings.windSeen = { date, level, tasks } once answered. */
+   Warnings (S301, her ask 2026-12-30: like the store tabs, seven kinds): a card on Today for each kind (warnCards) opens data.prepLists' record of that
+   kind as switches; settings.windSeen, or settings.warnSeen[kind] for the others = { date, level, tasks } once answered. */
 const WEATHER_KEY = 'weather', WEATHER_DAYS = 7, HOUR_MS = 3600000;
 const DAYS_FRESH = 3 * HOUR_MS, ALERTS_FRESH = HOUR_MS / 2, WEATHER_OLD = 24 * HOUR_MS;   // asked again after that long; older than a day is not used
 const WET_CHANCE = 50, WET_INCHES = 0.04, WINDY_MPH = 40;
@@ -83,59 +85,83 @@ function answerOutdoor(button) {
   if (day <= 6) flashTasks(lines.map(e => ({ taskId: e.taskId, partId: e.partId || null, day }))); else showUndoToast(`Moved to ${eventDateText(date)}`);   // next week is out of sight
 }
 
-/* ---------- high wind ---------- */
-const WIND_EVENT = /^(High Wind|Extreme Wind|Hurricane|Hurricane Wind|Typhoon|Tropical Storm|Tropical Storm Wind) (Watch|Warning)$/;
-// What is kept of the service's answer. The strongest gust its text names ('gusts up to 60 mph', 'gusts of 60 to 70 mph').
+/* ---------- warnings ---------- */
+// One entry for each kind; add or drop one here. is: the official names it covers (watches and warnings; the milder advisories are left out).
+// say: words in place of the official name, for one few people know. things = [id, name, minutes, true = not turned on to begin with].
+const WARN_KINDS = [
+  { id: 'wind', name: 'High wind', icon: 'wind', prep: 'wind', title: 'High wind prep', outside: true, is: /^(High Wind|Extreme Wind|Hurricane|Hurricane Wind|Typhoon|Tropical Storm|Tropical Storm Wind) (Watch|Warning)$/, say: /^High Wind/, like: 'Close the shed',
+    things: [['wind-trampoline', 'Tie down the trampoline', 15], ['wind-cushions', 'Put away the patio cushions', 10], ['wind-cans', 'Bring in the trash cans', 5], ['wind-charge', 'Charge the phones and flashlights', 5, true], ['wind-car', 'Park away from the big tree', 5, true]] },
+  { id: 'flood', name: 'Flooding', icon: 'flood', prep: 'flood', title: 'Flood prep', is: /^(Flood|Flash Flood|Coastal Flood|Lakeshore Flood|Storm Surge) (Watch|Warning)$/, like: 'Check the sump pump',
+    things: [['flood-drains', 'Clear the gutters and drains', 20], ['flood-lift', 'Move things up off the ground', 15], ['flood-car', 'Park on higher ground', 5, true], ['flood-charge', 'Charge the phones and flashlights', 5, true]] },
+  { id: 'freeze', name: 'Freeze', icon: 'freeze', prep: 'freeze', title: 'Freeze prep', is: /^(Freeze|Hard Freeze|Extreme Cold) (Watch|Warning)$/, like: 'Bring in the hose',
+    things: [['freeze-faucets', 'Cover the outdoor faucets', 10], ['freeze-hoses', 'Disconnect the hoses', 10], ['freeze-plants', 'Cover or bring in the plants', 15], ['freeze-drip', 'Let a faucet drip overnight', 5, true]] },
+  { id: 'snow', name: 'Snow and ice', icon: 'snow', prep: 'snow', title: 'Snow and ice prep', is: /^(Winter Storm|Blizzard|Ice Storm|Lake Effect Snow) (Watch|Warning)$/, like: 'Fill the bird feeder',
+    things: [['snow-shovel', 'Get out the shovel and ice melt', 10], ['snow-food', 'Check the food and water', 10], ['snow-charge', 'Charge the phones and flashlights', 5], ['snow-wood', 'Bring in firewood', 15, true]] },
+  { id: 'heat', name: 'Extreme heat', icon: 'sun', prep: 'heat', title: 'Extreme heat prep', is: /^(Extreme|Excessive) Heat (Watch|Warning)$/, say: /./, like: 'Fill the kiddie pool',
+    things: [['heat-plants', 'Water the plants early', 15], ['heat-blinds', 'Close the blinds', 5], ['heat-fans', 'Set up the fans', 10], ['heat-ice', 'Make extra ice', 5, true]] },
+  { id: 'fire', name: 'Wildfire weather', icon: 'fire', prep: 'wildfire', title: 'Wildfire prep', outside: true, is: /^(Red Flag Warning|Fire Weather Watch)$/, say: /./, like: 'Mow the dry grass',
+    things: [['fire-leaves', 'Clear dry leaves from around the house', 30], ['fire-bag', 'Pack a go bag', 20], ['fire-hoses', 'Put the hoses where they reach', 5], ['fire-wood', 'Move firewood away from the house', 20, true]] },
+  { id: 'storm', name: 'Thunderstorms', icon: 'storm', prep: 'storm', title: 'Thunderstorm prep', is: /^(Severe Thunderstorm|Tornado) (Watch|Warning)$/, like: 'Close the windows',
+    things: [['storm-cushions', 'Put away the patio cushions', 10], ['storm-unplug', 'Unplug the computers and TV', 5], ['storm-charge', 'Charge the phones and flashlights', 5, true], ['storm-car', 'Park under cover', 5, true]] }];
+const warnKind = id => WARN_KINDS.find(k => k.id === id);
+const kindOfEvent = event => WARN_KINDS.find(k => k.is.test(event));
+const warnKinds = data => { const k = weatherSettings(data).kinds; return WARN_KINDS.filter(x => Array.isArray(k) ? k.includes(x.id) : x.id === 'wind'); };   // in the list's order
+// What is kept of the service's answer, every kind, so one picked later shows at once. The strongest gust its text names ('gusts up to 60 mph', 'gusts of 60 to 70 mph').
 function readAlerts(json) {
   if (!Array.isArray(json?.features)) throw Error('No alerts in the answer');
-  return json.features.map(f => f?.properties || {}).filter(p => WIND_EVENT.test(p.event) && p.status === 'Actual' && p.messageType !== 'Cancel' && !/\.(CAN|EXP)\./.test((p.parameters?.VTEC || []).join())).map(p => {
+  return json.features.map(f => f?.properties || {}).filter(p => kindOfEvent(p.event) && p.status === 'Actual' && p.messageType !== 'Cancel' && !/\.(CAN|EXP)\./.test((p.parameters?.VTEC || []).join())).map(p => {
     const text = String(p.description || '').replace(/\s+/g, ' '), gusts = [...text.matchAll(/gusts?\s+(?:(?:of|to|up to|as high as|between|near|around)\s+)*(\d+)(?:\s*(?:to|and|-)\s*(\d+))?\s*mph/gi)].map(m => Number(m[2] || m[1]));
     return { event: p.event, start: p.onset || p.effective, end: p.ends || null, expires: p.expires || null, gust: gusts.length ? Math.max(...gusts) : null };
   }).filter(a => Number.isFinite(Date.parse(a.start)));
 }
-// The one to show: a warning before a watch, then the first to start. One she has answered stays away, unless the watch became a warning.
-function windWarning(data) {
-  const saved = savedWeather(data), town = weatherTown(data), now = Date.now(), seen = data.settings.windSeen;
-  if (!saved || !town.us || weatherSettings(data).wind === false || !freshFor(saved.alertsAt, WEATHER_OLD)) return null;
-  const list = (saved.alerts || []).filter(a => Date.parse(a.end || a.expires) > now).map(a => ({ ...a, level: / Warning$/.test(a.event) ? 'warning' : 'watch', date: localDateString(new Date(a.start)) }));
-  const known = a => seen && Math.abs(daysBetween(seen.date, a.date)) <= 1 && (seen.level === 'warning' || a.level === 'watch');
-  return list.filter(a => !known(a)).sort((a, b) => (a.level === 'watch') - (b.level === 'watch') || Date.parse(a.start) - Date.parse(b.start))[0] || null;
+const warnSeen = (data, kind) => kind === 'wind' ? data.settings.windSeen : data.settings.warnSeen?.[kind];
+// The ones to show, one for each kind she picked: a warning before a watch, then the first to start. One she has answered stays away, unless the watch became a warning.
+function weatherWarnings(data) {
+  const saved = savedWeather(data), town = weatherTown(data), now = Date.now();
+  if (!saved || !town.us || weatherSettings(data).wind === false || !freshFor(saved.alertsAt, WEATHER_OLD)) return [];
+  const on = warnKinds(data).map(k => k.id), list = (saved.alerts || []).filter(a => Date.parse(a.end || a.expires) > now).map(a => ({ ...a, kind: kindOfEvent(a.event)?.id, level: / Warning$/.test(a.event) ? 'warning' : 'watch', date: localDateString(new Date(a.start)) }));
+  const known = a => { const seen = warnSeen(data, a.kind); return seen && Math.abs(daysBetween(seen.date, a.date)) <= 1 && (seen.level === 'warning' || a.level === 'watch'); };
+  return list.filter(a => on.includes(a.kind) && !known(a)).sort((a, b) => (a.level === 'watch') - (b.level === 'watch') || Date.parse(a.start) - Date.parse(b.start)).filter((a, i, all) => all.findIndex(x => x.kind === a.kind) === i);
 }
-function windWords(a) {
-  const today = todayString(), start = new Date(a.start), end = a.end && new Date(a.end), begun = start <= new Date(), date = begun ? today : a.date, day = weatherDay(date, today);
+const warningOf = kind => weatherWarnings(appData).find(a => a.kind === kind);
+function warnWords(a) {
+  const kind = warnKind(a.kind), today = todayString(), start = new Date(a.start), end = a.end && new Date(a.end), begun = start <= new Date(), date = begun ? today : a.date, day = weatherDay(date, today);
   const on = date > addDays(today, 6) ? eventDateText(date) : day, near = date <= addDays(today, 1);
   const time = d => d.toLocaleTimeString(undefined, { hour: 'numeric', ...(d.getMinutes() ? { minute: '2-digit' } : {}) }), dayTime = d => { const x = localDateString(d); return `${x > addDays(today, 6) ? eventDateText(x) : weatherDay(x, today)} ${time(d)}`; };
-  const title = /^High Wind/.test(a.event) ? `High wind ${a.level === 'watch' ? 'possible ' : near ? '' : 'on '}${on}` : `${a.event.charAt(0)}${a.event.slice(1).toLowerCase()} ${near ? '' : 'for '}${on}`;
+  const title = kind.say?.test(a.event) ? `${kind.name} ${a.level === 'watch' ? 'possible ' : near ? '' : 'on '}${on}` : `${a.event.charAt(0)}${a.event.slice(1).toLowerCase()} ${near ? '' : 'for '}${on}`;
   const until = !end ? '' : localDateString(end) === date ? time(end) : dayTime(end);
   const when = begun ? until ? `until ${until}` : 'now' : `from ${dayTime(start)}${until ? ` to ${until}` : ''}`;
-  return { title, text: capitalize(`${a.gust ? `gusts up to ${a.gust} mph, ` : ''}${when}.`), date };
+  return { title, text: capitalize(`${a.gust && a.kind === 'wind' ? `gusts up to ${a.gust} mph, ` : ''}${when}.`), date };
 }
-// button: what opens the prep list (the Today app links to Task Planner instead).
-function windCard(button = '<button type="button" class="week-nudge" data-action="wind-prep">Pick wind prep</button>') {
-  const a = windWarning(appData); if (!a) return '';
-  const { title, text } = windWords(a);
-  return `<section class="days-card wx-warn" aria-label="${escapeHtml(title)}"><button type="button" class="iconbtn wx-x" data-action="wind-close" title="Close" aria-label="Close">${icon('close')}</button><h3>${icon('wind')}<span>${escapeHtml(title)}</span></h3>
-    <p>${escapeHtml(text)} Is there anything outside to get ready?</p><div class="restock-ask-actions">${button}</div></section>`;
+// link: the Today app's address of Task Planner, where the prep list opens instead.
+function warnCards(link = '') {
+  return weatherWarnings(appData).map(a => {
+    const kind = warnKind(a.kind), { title, text } = warnWords(a), pick = `Pick ${kind.prep} prep`;
+    return `<section class="days-card wx-warn" data-warn="${kind.id}" aria-label="${escapeHtml(title)}"><button type="button" class="iconbtn wx-x" data-action="warn-close" data-kind="${kind.id}" title="Close" aria-label="Close">${icon('close')}</button><h3>${icon(kind.icon)}<span>${escapeHtml(title)}</span></h3>
+    <p>${escapeHtml(text)} Is there anything ${kind.outside ? 'outside ' : ''}to get ready?</p><div class="restock-ask-actions">${link ? `<a class="week-nudge" href="${link}">${pick} in Smorgas Chored</a>` : `<button type="button" class="week-nudge" data-action="warn-prep" data-kind="${kind.id}">${pick}</button>`}</div></section>`;
+  }).join('');
 }
-const seenWind = (d, a, tasks = {}) => { d.settings.windSeen = { date: a.date, level: a.level, tasks: { ...(d.settings.windSeen && Math.abs(daysBetween(d.settings.windSeen.date, a.date)) <= 1 ? d.settings.windSeen.tasks : {}), ...tasks } }; };
-function closeWindCard() { const a = windWarning(appData); if (a) commitChange('Close wind warning', d => seenWind(d, a)); }
+function setWarnSeen(d, a, tasks = {}) {
+  const was = warnSeen(d, a.kind), seen = { date: a.date, level: a.level, tasks: { ...(was && Math.abs(daysBetween(was.date, a.date)) <= 1 ? was.tasks : {}), ...tasks } };
+  if (a.kind === 'wind') d.settings.windSeen = seen; else d.settings.warnSeen = { ...d.settings.warnSeen, [a.kind]: seen };
+}
+function closeWarnCard(kind) { const a = warningOf(kind); if (a) commitChange('Close weather warning', d => setWarnSeen(d, a)); }
 
-/* The list, kept like the other prep lists: what to get ready before high wind. off: not turned on to begin with; it follows what she picked last time. */
-const STARTER_WIND = [['wind-trampoline', 'Tie down the trampoline', 15], ['wind-cushions', 'Put away the patio cushions', 10], ['wind-cans', 'Bring in the trash cans', 5], ['wind-charge', 'Charge the phones and flashlights', 5, true], ['wind-car', 'Park away from the big tree', 5, true]]
-  .map(([id, name, minutes, off]) => ({ id, name, minutes, ...(off ? { off } : {}) }));
-function windList(data) { return (data.prepLists || []).find(l => l.kind === 'wind')?.prep || STARTER_WIND; }
-function saveWindList(d, prep) {
+/* The lists, kept like the other prep lists: what to get ready. off: not turned on to begin with; it follows what she picked last time. */
+const starterWarn = kind => warnKind(kind).things.map(([id, name, minutes, off]) => ({ id, name, minutes, ...(off ? { off } : {}) }));
+function warnList(data, kind) { return (data.prepLists || []).find(l => l.kind === kind)?.prep || starterWarn(kind); }
+function saveWarnList(d, kind, prep) {
   if (!Array.isArray(d.prepLists)) d.prepLists = [];
-  let rec = d.prepLists.find(l => l.kind === 'wind'); if (!rec) { rec = { id: newId(), kind: 'wind' }; d.prepLists.push(rec); }
+  let rec = d.prepLists.find(l => l.kind === kind); if (!rec) { rec = { id: newId(), kind }; d.prepLists.push(rec); }
   touch(rec).prep = clone(prep);
 }
-const windSummary = () => { const n = windList(appData).length; return n === 1 ? '1 task' : `${n} tasks`; };
-function openWindItem(item, onSave, onDelete = null) {
-  const dialog = openFormDialog({
-    title: item ? 'Edit wind prep' : 'Add wind prep', deleteLabel: 'Delete',
+const warnSummary = kind => { const n = warnList(appData, kind).length; return n === 1 ? '1 task' : `${n} tasks`; };
+function openWarnItem(kind, item, onSave, onDelete = null) {
+  const { prep, like } = warnKind(kind), dialog = openFormDialog({
+    title: `${item ? 'Edit' : 'Add'} ${prep} prep`, deleteLabel: 'Delete',
     build: body => {
       body.classList.add('cal-dialog');
-      body.innerHTML = `<input type="text" class="field-input" data-wind="name" aria-label="What to do" placeholder="Like Close the shed" value="${escapeHtml(item?.name || '')}">
+      body.innerHTML = `<input type="text" class="field-input" data-wind="name" aria-label="What to do" placeholder="Like ${like}" value="${escapeHtml(item?.name || '')}">
         <div class="prep-numbers"><input type="number" class="field-input field-number" data-wind="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${item?.minutes ?? ''}"><span class="field-word">minutes (optional)</span></div>`;
     },
     onSave: () => {
@@ -149,31 +175,34 @@ function openWindItem(item, onSave, onDelete = null) {
   return dialog;
 }
 // Settings > Weather and Settings > Master lists.
-function openWindList() {
-  const list = clone(windList(appData)), before = JSON.stringify(list);
+function openWarnList(kind) {
+  const { title, prep } = warnKind(kind), list = clone(warnList(appData, kind)), before = JSON.stringify(list);
   return openFormDialog({
-    title: 'High wind prep',
+    title,
     build: body => {
       body.classList.add('cal-dialog');
       const draw = () => {
-        body.innerHTML = `<p class="field-hint">When high wind is coming, you pick from this list on Today.</p><div class="prep-lines wind-lines">${list.map((x, i) => `<button type="button" class="prep-line prep-line-two" data-wind-index="${i}"><span class="prep-line-name">${escapeHtml(x.name)}</span>${x.minutes ? `<span class="prep-line-sub">${minutesText(x.minutes)}</span>` : ''}</button>`).join('') || '<p class="cal-none">Nothing here yet.</p>'}</div>
-          ${boxAddRow('data-wind-add', 'Add wind prep', 'Add wind prep')}`;
+        body.innerHTML = `<p class="field-hint">When a warning is out, you pick from this list on Today.</p><div class="prep-lines wind-lines">${list.map((x, i) => `<button type="button" class="prep-line prep-line-two" data-wind-index="${i}"><span class="prep-line-name">${escapeHtml(x.name)}</span>${x.minutes ? `<span class="prep-line-sub">${minutesText(x.minutes)}</span>` : ''}</button>`).join('') || '<p class="cal-none">Nothing here yet.</p>'}</div>
+          ${boxAddRow('data-wind-add', `Add ${prep} prep`, `Add ${prep} prep`)}`;
       };
       body.addEventListener('click', e => {
         const line = e.target.closest('[data-wind-index]'), i = Number(line?.dataset.windIndex);
-        if (line) openWindItem(list[i], next => { Object.assign(list[i], next); draw(); }, () => { list.splice(i, 1); draw(); });
-        else if (e.target.closest('[data-wind-add]')) openWindItem(null, next => { list.push({ id: newId(), ...next }); draw(); });
+        if (line) openWarnItem(kind, list[i], next => { Object.assign(list[i], next); draw(); }, () => { list.splice(i, 1); draw(); });
+        else if (e.target.closest('[data-wind-add]')) openWarnItem(kind, null, next => { list.push({ id: newId(), ...next }); draw(); });
       });
       draw();
     },
-    onSave: () => JSON.stringify(list) === before || commitChange('High wind prep', d => saveWindList(d, list))
+    onSave: () => JSON.stringify(list) === before || commitChange(title, d => saveWarnList(d, kind, list))
   });
 }
 // From the card on Today: switches for this time, and the day to do them.
-function openWindPrep() {
-  const a = windWarning(appData); if (!a) return;
-  const today = todayString(), { title, date } = windWords(a), last = date > today ? date : today, list = clone(windList(appData)), seen = appData.settings.windSeen;
-  const added = seen && Math.abs(daysBetween(seen.date, a.date)) <= 1 ? new Set(Object.entries(seen.tasks || {}).filter(([, id]) => findTask(id)).map(([id]) => id)) : new Set();   // since the watch
+function openWarnPrep(kind) {
+  const a = warningOf(kind); if (!a) return;
+  const today = todayString(), { title, date } = warnWords(a), last = date > today ? date : today, list = clone(warnList(appData, kind));
+  // Added since the watch, or for another warning around the same day (charging the phones is on several lists).
+  const near = k => { const seen = warnSeen(appData, k); return seen && Math.abs(daysBetween(seen.date, a.date)) <= 1 ? Object.entries(seen.tasks || {}).filter(([, id]) => findTask(id)) : []; };
+  const own = new Set(near(kind).map(([id]) => id)), names = new Set(WARN_KINDS.filter(k => k.id !== kind).flatMap(k => near(k.id)).map(([, id]) => findTask(id).name.toLowerCase()));
+  const added = new Set(list.filter(x => own.has(x.id) || names.has(x.name.toLowerCase())).map(x => x.id));
   const picked = new Set(list.filter(x => !x.off && !added.has(x.id)).map(x => x.id)), dayText = d => d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : eventDateText(d);
   let on = last > today ? addDays(last, -1) : today;
   return openFormDialog({
@@ -186,18 +215,18 @@ function openWindPrep() {
       };
       body.addEventListener('change', e => { const id = e.target.dataset.windPick; if (id) e.target.checked ? picked.add(id) : picked.delete(id); });
       body.addEventListener('click', e => {
-        if (e.target.closest('[data-wind-add]')) openWindItem(null, next => { const x = { id: newId(), ...next }; list.push(x); picked.add(x.id); draw(); });
+        if (e.target.closest('[data-wind-add]')) openWarnItem(kind, null, next => { const x = { id: newId(), ...next }; list.push(x); picked.add(x.id); draw(); });
         else if (e.target.closest('[data-field=wind-day]')) openChoiceDialog({ title: 'Do it on', choices: days.map(d => ({ value: d, label: dayText(d) })), value: on, onPick: d => { on = d; draw(); } });
       });
       draw();
     },
     onSave: () => {
       const mine = list.filter(x => picked.has(x.id)); if (!mine.length) throw Error('Turn on at least one.');
-      const ok = commitChange('High wind prep', d => {
+      const ok = commitChange(warnKind(kind).title, d => {
         const tasks = {};
         for (const x of mine) tasks[x.id] = addOneTimeTask(d, today, { name: x.name, minutes: x.minutes ?? DEFAULT_MINUTES, dueDate: on }).id;
         for (const x of list) if (!added.has(x.id)) { if (picked.has(x.id)) delete x.off; else x.off = true; }
-        saveWindList(d, list); seenWind(d, a, tasks);
+        saveWarnList(d, kind, list); setWarnSeen(d, a, tasks);
       });
       if (ok && on !== today) afterDialogClosed(() => showUndoToast(`${mine.length === 1 ? '1 task' : `${mine.length} tasks`} added for ${dayText(on).replace('Tomorrow', 'tomorrow')}`));   // not in sight on Today
       return ok;
@@ -249,27 +278,39 @@ function renderWeatherSlot() {
   const state = !town ? '' : weatherBusy === townKey(town) ? 'Getting the forecast…' : weatherFailed || !saved?.daysAt ? 'The weather service can’t be reached right now. The app tries again the next time you open it.' : '';
   const html = `<div class="field"><span class="field-label">Your town</span>${pickerButton('town', townKey(town), town ? town.place : 'Not set', 'Your town')}</div>
     <p class="field-hint">Only the town’s location is sent to the weather services, never your tasks.</p>${state ? `<p class="field-hint" role="status">${state}</p>` : ''}
-    ${town ? `${sw('forecast', 'Show the forecast on This Week', 'A small icon and the day’s high under each date.')}${town.us ? sw('wind', 'Warn me about high wind', 'A card on Today when an official wind watch or warning is out. It shows when you open the app.') : '<p class="field-hint">Wind warnings are only for towns in the United States.</p>'}
-    <button type="button" class="prep-line" data-master-list="wind">High wind prep · ${windSummary()}</button>
+    ${town ? `${sw('forecast', 'Show the forecast on This Week', 'A small icon and the day’s high under each date.')}${!town.us ? '<p class="field-hint">Weather warnings are only for towns in the United States.</p>'
+      : `${sw('wind', 'Warn me about bad weather', 'A card on Today when an official watch or warning is out. It shows when you open the app. Tap a pencil to change what you do to get ready.')}${w.wind === false ? '' : warnRows()}`}
     <p class="field-hint">${forecastCredit()}${town.us ? ` and the ${weatherLink('https://www.weather.gov/', 'National Weather Service')}` : ''}</p>` : ''}`;
   if (slot._html !== html) { slot._html = html; slot.innerHTML = html; }
   slot.querySelectorAll('[data-weather]').forEach(el => { el.checked = w[el.dataset.weather] !== false; });
 }
+// Like the store list in Meal Rotation's Settings (Display store tabs, her ask 2026-12-30): a round box for each kind, a pencil on the picked ones.
+function warnRows() {
+  const on = new Set(warnKinds(appData).map(k => k.id));
+  return `<div class="warn-kinds" role="group" aria-label="Warnings you want">${WARN_KINDS.map(k => `<div class="warn-kind${on.has(k.id) ? ' is-on' : ''}"><label><input type="checkbox" class="pick-check" data-warn-kind="${k.id}"${on.has(k.id) ? ' checked' : ''}><span>${k.name}${on.has(k.id) ? `<small>${warnSummary(k.id)}</small>` : ''}</span></label>${on.has(k.id) ? `<button type="button" class="iconbtn" data-master-list="${k.id}" title="Edit ${k.title.toLowerCase()}" aria-label="Edit ${k.title.toLowerCase()}">${icon('edit')}</button>` : ''}</div>`).join('')}</div>`;
+}
+function setWarnKind(id, on) {
+  const kinds = WARN_KINDS.map(k => k.id).filter(k => k === id ? on : warnKinds(appData).some(x => x.id === k));
+  setWeather({ kinds }); document.querySelector(`#weatherSlot [data-warn-kind="${id}"]`)?.focus({ preventScroll: true });
+}
 function setWeather(change) { return commitChange('Weather', d => { d.settings.weather = { ...weatherSettings(d), ...change }; }); }
 function placeName(r) { return [r.name, r.admin1 && r.admin1 !== r.name ? r.admin1 : '', r.country_code === 'US' ? '' : r.country].filter(Boolean).join(', '); }
+const TOWN_HINT = 'Type your ZIP code, then tap your town.';
+// ZIP codes only, so the phone opens its number keyboard (her ask 2026-12-30). The same number can be a code in another country: only US towns are listed.
 function openTownDialog() {
   const town = weatherTown(appData); let found = [], turn = 0, timer = 0;
   const dialog = openFormDialog({
     title: 'Your town', noSave: true, deleteLabel: 'Remove town',
     build: body => {
-      body.innerHTML = `${searchLine('town-search', '', 'Town or ZIP code')}<p class="field-hint" data-town-note role="status">${town ? escapeHtml(`Now: ${town.place}`) : 'Type your town, then tap it in the list.'}</p><div class="choice-list" role="radiogroup" aria-label="Your town"></div>`;
+      body.innerHTML = `${searchLine('town-search', '', 'ZIP code')}<p class="field-hint" data-town-note role="status">${town ? escapeHtml(`Now: ${town.place}`) : TOWN_HINT}</p><div class="choice-list" role="radiogroup" aria-label="Your town"></div>`;
       const input = body.querySelector('[data-action-input=town-search]'), note = body.querySelector('[data-town-note]'), list = body.querySelector('.choice-list');
+      input.inputMode = 'numeric'; input.maxLength = 10; input.autocomplete = 'postal-code';
       const search = async () => {
-        const q = input.value.trim(), mine = ++turn; if (q.length < 3) { found = []; list.innerHTML = ''; note.hidden = false; note.textContent = 'Type your town, then tap it in the list.'; return; }
+        const q = input.value.replace(/\D/g, '').slice(0, 5), mine = ++turn; if (q.length < 5) { found = []; list.innerHTML = ''; note.hidden = false; note.textContent = TOWN_HINT; return; }
         try {
           const json = await weatherJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=en&format=json`); if (mine !== turn) return;
-          found = (json.results || []).filter(r => Number.isFinite(r.latitude) && Number.isFinite(r.longitude)).sort((a, b) => (b.country_code === 'US') - (a.country_code === 'US'));
-          note.hidden = found.length > 0; note.textContent = 'No town found. Try just the name, or the ZIP code.';
+          found = (json.results || []).filter(r => Number.isFinite(r.latitude) && Number.isFinite(r.longitude) && r.country_code === 'US');
+          note.hidden = found.length > 0; note.textContent = 'No town found for that ZIP code. Check it, or try one nearby.';
         } catch (_) { if (mine !== turn) return; found = []; note.hidden = false; note.textContent = 'The search can’t be reached right now. Check your connection and try again.'; }
         list.innerHTML = found.map((r, i) => `<label class="choice-option"><input type="radio" name="town" value="${i}"><span>${escapeHtml(placeName(r))}${r.admin2 ? `<small>${escapeHtml(r.admin2)}</small>` : ''}</span></label>`).join('');
       };

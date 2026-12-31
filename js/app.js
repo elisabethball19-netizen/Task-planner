@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v364';
+const APP_VERSION = 'v365';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -106,13 +106,13 @@ function renderMasterListsSlot() {
   const slot = document.getElementById('masterListsSlot'); if (!slot) return;
   const n = appData.packItems?.length || 0;
   const row = (list, text) => `<button type="button" class="prep-line" data-master-list="${list}">${escapeHtml(text)}</button>`;
-  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}${row('birthday', `${PREP_LIST_TITLE.birthday} · ${prepListSummary('birthday')}`)}${weatherTown(appData) ? row('wind', `High wind prep · ${windSummary()}`) : ''}${row('tags', `Tags · ${appData.groups.length === 1 ? '1 tag' : `${appData.groups.length} tags`}`)}</div>`;
+  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}${row('birthday', `${PREP_LIST_TITLE.birthday} · ${prepListSummary('birthday')}`)}${weatherTown(appData)?.us ? warnKinds(appData).map(k => row(k.id, `${k.title} · ${warnSummary(k.id)}`)).join('') : ''}${row('tags', `Tags · ${appData.groups.length === 1 ? '1 tag' : `${appData.groups.length} tags`}`)}</div>`;
   // Tags (her ask 2026-12-22 9:48 PM): Edit tags lives here, not as a pencil on Tasks.
 }
 function openMasterList(list) {
   if (list === 'packing') openMasterPackList();
   else if (list === 'tags') openGroupsList();
-  else if (list === 'wind') openWindList();   // js/weather.js
+  else if (warnKind(list)) openWarnList(list);   // js/weather.js
   else openPrepListDialog(list);
 }
 // Opening settings is a history step, so Android Back closes it (like a dialog).
@@ -334,6 +334,7 @@ function pickDayTime(wd) {
 document.getElementById('topActions').addEventListener('change', event => {
   const key = event.target.dataset?.setting;
   if (key) { const on = event.target.checked; commitChange('Display setting', d => { d.settings[key] = on; }); return; }
+  if (event.target.dataset?.warnKind) { setWarnKind(event.target.dataset.warnKind, event.target.checked); return; }
   if (event.target.dataset?.weather) { setWeather({ [event.target.dataset.weather]: event.target.checked }); return; }   // js/weather.js
   if (event.target.name === 'holdTime' && event.target.checked) { setHoldTime(event.target.value); return; }   // shared with Meal Rotation, not in the data (S95)
   if (event.target.name === 'packTabLead' && event.target.checked) { const v = event.target.value; appStorage.write(PACK_TAB_KEY, null); commitChange('Display setting', d => { d.settings.packTabLead = v; }); return; }   // a new pick starts over: a trip brought in early, or put away, goes back to it

@@ -267,7 +267,7 @@ body:is([data-text-size=large],[data-text-size=extra]) .week-top{flex-wrap:wrap;
 .day-0{background:var(--day-0)}.day-1{background:var(--day-1)}.day-2{background:var(--day-2)}.day-3{background:var(--day-3)}.day-4{background:var(--day-4)}.day-5{background:var(--day-5)}.day-6{background:var(--day-6)}
 .day-card.today-card{padding:6px 9px 6px 0;box-shadow:inset 0 0 0 2px rgba(61,74,90,.3)}
 .plan-date{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;padding:1px 5px;border-right:1px solid #56626c24;color:#3c4850}
-.today-card .plan-date{justify-content:flex-start;padding-top:8px}
+.today-card .plan-date,.day-cards .day-card:not(.past-day) .plan-date{justify-content:flex-start;padding-top:8px}   /* at the top, however tall the card is */
 .plan-date strong{font-size:calc(14px * var(--text-factor,1));line-height:1.2;font-weight:650;letter-spacing:.02em}
 .plan-date span{font-size:calc(13px * var(--text-factor,1));line-height:1.3}
 .day-tasks{min-width:0;display:flex;flex-direction:column;justify-content:center}
@@ -1353,3 +1353,9 @@ body.trip-selecting .quick-add-fab{display:none}
 .wind-added{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
 .wind-day{margin-top:12px}
 .wind-lines{margin-top:8px}
+.warn-kinds{margin:2px 0 10px 46px}   /* S301, like Meal Rotation's .grocery-store-settings */
+.warn-kind{display:flex;align-items:center;min-height:44px;padding-left:9px}
+.warn-kind.is-on{background:#e9f4ee}
+.warn-kind label{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:calc(16px * var(--text-factor,1));line-height:1.25}
+.warn-kind small{display:block;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}
+.warn-kind .iconbtn{flex:none;width:44px;height:44px;border:0;background:none}

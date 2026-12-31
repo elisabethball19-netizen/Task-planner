@@ -74,6 +74,7 @@ const HOLD_ITEMS = [
   ['.pack-fold-head', row => holdSection(row.querySelector('[data-fold],[data-trip-fold]')?.dataset.fold || row.querySelector('[data-trip-fold]')?.dataset.tripFold)],
   ['.pack-hub-trip', row => holdEvent(row.dataset.eventId, row.dataset.start)],
   ['.pack-sel-row,.pack-pick', row => { const b = row.querySelector('[data-item-id],[data-edit-pick]'); return b ? () => b.click() : null; }],
+  ['.warn-kind', row => { const b = row.querySelector('[data-master-list]'); return b ? () => b.click() : null; }],
   ['.pack-prep', row => { const b = row.querySelector('[data-prep-edit]'); return b ? () => b.click() : null; }]
 ];
 const HOLD_TAPS = '.cal-event,button.plan-date,.trip-set-row,.prep-line,.trip-note,.group-pick-row[data-group-row],.group-pick-row[data-section-row]';

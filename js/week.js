@@ -685,7 +685,7 @@ function renderToday(main) {
     html += `<section class="days-card days-open" data-day="${day}" data-date="${date}">${dayHead(date, today, handoff, nextWeek(date))}${dayNudges(date)}${dayList(day, [], shown.items, shown.meals, shown.cal)}${fillLine(day, today)}</section>`;
   }
   html += '</div>';
-  main.innerHTML = head + (html.includes('data-action="on-week"') ? todayTip(html.includes('data-action="timer"')) : '') + `${windCard()}<div class="days-view">${html}</div>`;   // windCard: js/weather.js
+  main.innerHTML = head + (html.includes('data-action="on-week"') ? todayTip(html.includes('data-action="timer"')) : '') + `${warnCards()}<div class="days-view">${html}</div>`;   // warnCards: js/weather.js
   installTodayDragging(main.querySelector('.days-view'));
   dismissibleTip(main, main.querySelector('[data-today-tip]'), 'today-taps'); main.querySelector('.tip-restore')?.remove();
 }
@@ -1293,8 +1293,8 @@ function handleWeekClick(event) {
     case 'fill-day': if (commitChange('Fill it', d => fillFreed(d, Number(button.dataset.day), todayString()))) renderView(); break;
     case 'day-nudge': setDayNudge(button.dataset.date, button.dataset.nudge); break;
     case 'dry-move': case 'dry-keep': answerOutdoor(button); break;   // js/weather.js
-    case 'wind-prep': openWindPrep(); break;
-    case 'wind-close': closeWindCard(); break;
+    case 'warn-prep': openWarnPrep(button.dataset.kind); break;
+    case 'warn-close': closeWarnCard(button.dataset.kind); break;
     case 'day-kind': openDayKind(Number(button.dataset.day)); break;
     case 'coming-day': openComingDay(button.dataset.date); break;
     case 'plan-ahead': openPlanAhead(); break;

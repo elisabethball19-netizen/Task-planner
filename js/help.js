@@ -135,7 +135,7 @@ const HELP_PAGES = [
       ['close', 'Cancel settings', 'Undo the changes you just made.']]],
     ['Today', 'Move done tasks to the bottom of the list.'],
     ['This Week', 'Tap the circle beside a day to start your week on it. Choose how much time you want to spend on tasks each day. The app says how much time your repeating tasks need, and can suggest times that keep up. Tap Hours you finish each day to see how much you get done on each day of the week. After your first month it also suggests how to divide your time.'],
-    ['Weather', 'Add your town to see the forecast on This Week, to plan outdoor tasks on dry days, and to get a card on Today before high wind. To mark a task as outdoor, open Edit task, or use Outdoor tasks under the three dots on Tasks. Tap High wind prep to change that list.'],
+    ['Weather', 'Add your town to see the forecast on This Week, to plan outdoor tasks on dry days, and to get a card on Today before bad weather. To mark a task as outdoor, open Edit task, or use Outdoor tasks under the three dots on Tasks. Pick the warnings you want, and tap a pencil to change what you do to get ready.'],
     ['People', 'Add your family, so you can choose who does a task and pack for each person.'],
     ['Master lists', 'Change your full packing list, the jobs to do before trips, company and birthdays, and your tags. A tag like Upstairs can also plan its tasks on the same day: tap the tag and turn on Plan these tasks together. It works for a step with that tag too, like the upstairs part of Clean bathrooms.'],
     ['Display', 'Change the text size, what shows on your tasks and when Pack shows in the bottom bar.'],
