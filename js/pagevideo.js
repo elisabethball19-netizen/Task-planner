@@ -53,15 +53,16 @@ function pageVideoStage(key){
   if(m.count){const left=Math.max(0,m.count.first-Math.floor(Math.max(0,t-m.count.steps[0].t)));e.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')}}
   see(shade,.5*dark);pages.forEach(p=>{p.style.transform='translateX('+-away*90+'px)'})};
  /* where the finger goes: the middle of the thing it taps, measured once the picture is on the page */
- let measured=false;const measure=()=>{const zero=view.getBoundingClientRect(),scale=zero.width/view.offsetWidth||1;for(const p of taps){act(p.t);const r=p.e.getBoundingClientRect();p.px=(r.left-zero.left+r.width*p.x)/scale;p.py=(r.top-zero.top+r.height*p.y)/scale}measured=true};
+ let measured=false;const measure=()=>{place.forEach(e=>{e.style.transform=''});/* rows still sliding in at the start would put the finger off the picture */const zero=view.getBoundingClientRect(),scale=zero.width/view.offsetWidth||1;for(const p of taps){act(p.t);const r=p.e.getBoundingClientRect();p.px=(r.left-zero.left+r.width*p.x)/scale;p.py=(r.top-zero.top+r.height*p.y)/scale}measured=true};
  const hops=[.7];for(const p of taps)if(p.t+.1-hops[hops.length-1]>1.1)hops.push(p.t+.1);hops.push(END+.7);
  const render=t=>{
   t=cl(t,0,LENGTH);
   backs.forEach((b,i)=>{const p=i?out(seg(t,S[i]-.1,.55)):1;b.style.clipPath='inset('+(1-p)*100+'% 0 0 0)';b.style.visibility=p>0?'visible':'hidden'});
   heads.forEach((h,i)=>{const from=S[i]+(i?.12:.05),to=S[i+1]||99,on=t>=from&&t<to;h.style.visibility=on?'visible':'hidden';if(on)h.querySelectorAll('i').forEach((l,j)=>{const p=out(seg(t,from+j*.08,.45)),q=seg(t,to-.2,.2)**3;l.style.transform='translateY('+((1-p)*112-q*112)+'%)'})});
-  const drop=seg(t,END-.15,.45)**3;phone.style.transform='translateY('+((1-out(seg(t,0,.5)))*520+drop*560)+'px)';
+  const drop=seg(t,END-.15,.45)**3;phone.style.transform='translateY('+((1-out(seg(t,0,.5)))*520+drop*800)+'px)';
+  if(!measured&&root.isConnected&&view.offsetWidth)measure();
   place.forEach((e,i)=>{e.style.transform='translateX('+(1-out(seg(t,.15+i*.05,.5)))*330+'px)'});
-  if(!measured&&root.isConnected&&view.offsetWidth)measure();act(t);
+  act(t);
   let seen=0;if(measured)for(const p of taps){const d=p.by?p.d:0;if(t>=p.t-p.lead&&t<p.t+d+.35){const i=out(seg(t,p.t-p.lead,.3)),o=seg(t,p.t+d+.08,.25),press=p.by?seg(t,p.t-.08,.1)*(1-o):Math.sin(Math.PI*seg(t,p.t-.08,.2)),far=p.by?io(seg(t,p.t,d)):0;seen=i*(1-o);tap.style.transform='translate('+(p.px+far*(p.by?.[0]||0))+'px,'+(p.py+far*(p.by?.[1]||0))+'px) scale('+(1.5-.5*i)*(1-.25*press)*(1+o*.7)+')'}}see(tap,seen);
   /* the goose stands on the phone, hops when something happens, and ends in the middle */
   const end=io(seg(t,END-.2,.7));let hop=0,squash=0;for(const a of hops){const p=seg(t,a,.42),l=seg(t,a+.42,.22);if(p>0&&p<1)hop=Math.sin(Math.PI*p);if(l>0&&l<1)squash=Math.sin(Math.PI*l)}
@@ -83,30 +84,46 @@ function placePageVideoCard(key, view) {
   if (!PAGE_VIDEOS[key]?.card || pageVideoSeen(key) || needsWelcome()) return;
   const card = document.createElement('aside'), length = Math.round(PAGE_VIDEOS[key].scenes.reduce((sum, scene) => sum + scene.secs, 0)); card.className = 'page-video-card';
   card.innerHTML = `<button type="button" class="page-video-open"><span class="page-video-play">${pageVideoIcon('play')}</span><span><b>See what this page does</b><small>${length} seconds, no sound</small></span></button><button type="button" class="iconbtn page-video-hide" aria-label="Hide this">${icon('close')}</button>`;
-  card.querySelector('.page-video-open').onclick = () => openPageVideo(key); card.querySelector('.page-video-hide').onclick = () => markPageVideoSeen(key);
+  card.querySelector('.page-video-open').onclick = () => openPageVideo(key, true); card.querySelector('.page-video-hide').onclick = () => { markPageVideoSeen(key); pointAtHelp(); };
   const under = view.querySelector('.week-top') || view.querySelector('.library-tabs') || view.querySelector('.page-title-row') || view.querySelector('.view-page-title');   // under the tabs, or under the title
   if (under) under.after(card); else view.prepend(card);
 }
+/* S366: once for each person, after a card that showed by itself was closed or its video watched: where to find it again (Smorgas Today has no ?) */
+function pointAtHelp() {
+  const help = document.getElementById('help'), hidden = readHiddenTips(); if (hidden['help-again'] || !help?.getClientRects().length) return;
+  hidden['help-again'] = true; appStorage.write(HIDDEN_TIPS_KEY, hidden); if (help.getBoundingClientRect().top < 0) window.scrollTo({ top: 0, behavior: 'instant' });
+  const box = help.getBoundingClientRect(), note = document.createElement('div'); note.className = 'help-again'; note.setAttribute('role', 'status'); note.textContent = 'Find it again here'; note.style.top = `${box.bottom + scrollY + 9}px`; note.style.setProperty('--at', `${box.left + box.width / 2}px`); document.body.append(note); help.classList.add('help-again-lit');
+  setTimeout(() => { note.remove(); help.classList.remove('help-again-lit'); }, 4500);
+}
 /* the row under the ?, second, on every page that has a video; This Week also has the one of Plan ahead */
 const pageVideoHelpHtml = page => (page === 'week' ? ['week', 'plan'] : [page]).filter(key => PAGE_VIDEOS[key]).map(key => `<button type="button" class="help-tips-row help-video-row" data-help-video="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg><span>${key === 'plan' ? 'See what Plan ahead does' : 'See what this page does'}</span></button>`).join('');
-function openPageVideo(key) {
+/* the one after it in PAGE_VIDEO_ORDER (js/pagevideos.js), or nothing after the last; Smorgas Today has only its own */
+function nextPageVideo(key) { const list = PAGE_VIDEO_ORDER.filter(([k]) => PAGE_VIDEOS[k]), at = list.findIndex(([k]) => k === key); return at < 0 ? null : list[at + 1] || null; }
+function openPageVideo(key, fromCard = false) {
   if (document.querySelector('.page-video-dialog')) return;
+  let box; const dialog = openFormDialog({ title: 'See what this page does', noSave: true, cancelLabel: 'Close video', build: body => { body.classList.add('page-video-body'); box = body; } });
+  dialog.panel.closest('.form-dialog').classList.add('page-video-dialog'); playPageVideo(dialog, box, key);
+  // however it is closed (X, Look around, Back), and after any video that followed it
+  if (fromCard) { const watch = new MutationObserver(() => { if (box.isConnected) return; watch.disconnect(); setTimeout(pointAtHelp, 350); }); watch.observe(document.body, { childList: true, subtree: true }); }
+}
+/* also called by the link at the end: the next one plays in the same window, so Back still closes it in one go */
+function playPageVideo(dialog, box, key) {
   const video = pageVideoStage(key), el = (tag, cls, html = '') => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; e.className = cls; e.innerHTML = html; return e; };
   markPageVideoSeen(key);
   const parts = video.scenes.slice(0, -1).map(() => el('span', '', '<i></i>')), line = el('div', 'page-video-line'), bar = el('div', 'page-video-bar'), foot = el('div', 'page-video-foot'); line.append(...parts);
-  const toggle = el('button', 'page-video-icon', pageVideoIcon('pause')), shut = el('button', 'page-video-icon page-video-close', '×'), done = el('button', 'welcome-primary', 'Look around'), again = el('button', 'page-video-again', 'Watch again');
-  shut.setAttribute('aria-label', 'Close'); bar.append(line, toggle, shut); foot.append(done, again);
+  const toggle = el('button', 'page-video-icon', pageVideoIcon('pause')), shut = el('button', 'page-video-icon page-video-close', '×'), done = el('button', 'welcome-primary', 'Look around'), again = el('button', 'page-video-again', 'Watch again'), next = nextPageVideo(key);
+  shut.setAttribute('aria-label', 'Close'); bar.append(line, toggle, shut); foot.append(done);
+  if (next) { const link = el('button', 'page-video-again page-video-next'); link.textContent = `Next: ${next[1]}`; link.onclick = () => playPageVideo(dialog, box, next[0]); foot.append(link); } foot.append(again);
   const words = el('p', 'page-video-words'); words.textContent = PAGE_VIDEOS[key].scenes.map(scene => scene.say.join(' ')).join(' '); video.root.setAttribute('aria-hidden', 'true');
-  const dialog = openFormDialog({ title: 'See what this page does', noSave: true, cancelLabel: 'Close video', build: body => { body.classList.add('page-video-body'); body.append(words, video.root, bar, foot); } });
-  const overlay = dialog.panel.closest('.form-dialog'); overlay.classList.add('page-video-dialog'); shut.onclick = done.onclick = () => dialog.close();
+  box.replaceChildren(words, video.root, bar, foot); shut.onclick = done.onclick = () => dialog.close();
   let time = 0, playing = true, last = 0;
   const fit = () => { const box = video.root.getBoundingClientRect(), scale = Math.min(box.width / 360, (box.height - 52) / 640); video.stage.style.transform = `translateX(${(box.width - 360 * scale) / 2}px) scale(${scale})`; };
   const draw = () => {
     video.render(time); parts.forEach((s, i) => { const from = video.scenes[i], to = video.scenes[i + 1]; s.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, (time - from) / (to - from)))})`; });
     const end = time >= video.length - 1; foot.classList.toggle('page-video-done', end); foot.inert = !end; toggle.disabled = time >= video.length;
   };
-  const frame = now => { if (!playing || !overlay.isConnected) return; time = Math.min(video.length, time + Math.min(100, now - (last || now)) / 1000); last = now; draw(); if (time < video.length) requestAnimationFrame(frame); else playing = false; };   // a pause of the phone never skips ahead
+  const frame = now => { if (!playing || !video.root.isConnected) return; time = Math.min(video.length, time + Math.min(100, now - (last || now)) / 1000); last = now; draw(); if (time < video.length) requestAnimationFrame(frame); else playing = false; };   // a pause of the phone never skips ahead
   const play = on => { playing = on; toggle.setAttribute('aria-label', on ? 'Pause' : 'Play'); toggle.innerHTML = pageVideoIcon(on ? 'pause' : 'play'); if (on) { last = 0; requestAnimationFrame(frame); } };
   toggle.onclick = () => play(!playing); again.onclick = () => { time = 0; play(true); }; video.root.onclick = () => { if (time < video.length) play(!playing); };
-  new ResizeObserver(fit).observe(video.root); fit(); draw(); play(true);
+  new ResizeObserver(fit).observe(video.root); fit(); draw(); play(true); toggle.focus({ preventScroll: true });
 }

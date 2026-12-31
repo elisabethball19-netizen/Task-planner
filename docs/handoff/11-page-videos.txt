@@ -18,6 +18,7 @@ TURN A PAGE'S CARD ON (the card that shows by itself at the top, once for each p
 CHANGE THE BIG WORDS: say: ['Check off', 'your day.'] , one part for each line. About 12 letters a line, so it stays clear of the goose. Keep the quote marks; write an apostrophe as the curly one (’).
 CHANGE HOW LONG A SCENE LASTS: secs. Two to four seconds; nothing should stand still for more than two.
 SHOW THE TAP: whatever opens needs a tap before it. The first tap of a scene comes at .8 seconds or later, and what it opens .25 later, or the window covers the spot before anyone sees it. Tap something high on the picture when there is a choice. A page that isn't on the bottom bar starts on the page before it, with the tap that gets you there (pvFront, the first scene).
+THE LINK AT THE END ("Next: This Week"): PAGE_VIDEO_ORDER, near the top of the same file, is the order and the names. Delete a pair from [ to ] and its comma to leave a video out of the row.
 LEAVE A SCENE OUT: delete from its { to its }, and the comma after it. A later scene may need what it did (a card it opened), so watch the video afterwards.
 IF THE APP STOPS OPENING after a change, a quote mark or a comma is missing. On GitHub, open the file's History, open the version before, and copy it back.
 
