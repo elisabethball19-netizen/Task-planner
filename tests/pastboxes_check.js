@@ -75,6 +75,26 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     await box('Take out trash').click(); await wait(); await box('Birthday gift').click(); await wait();
     ok(await p.evaluate(() => appData.doneLog.filter(l => l.taskId === 'trash').map(l => l.date).join()) === D && await last('trash') === D && await last('gift') === D && await p.evaluate(() => appData.week.entries.filter(e => e.taskId === 'gift' && !e.moveTo && e.done).length) === 1, `${T}: the same turn is done once, on the day she checks`);
     for (let i = 0; i < 4; i++) await undo(); ok(await raw() === w0, `${T}: all undone`);
+    // S335: an About every task unchecked comes back this week; own data, a phone kept as it was after
+    const place = opts => p.evaluate(({ D, NOW, opts }) => {
+      const d = clone(appData), t = (id, more) => makeTask({ id, name: id, minutes: 30, kind: 'turn', every: 1, unit: 'week', lastDone: '2026-12-06', ...more });
+      d.events = []; d.doneLog = []; d.settings.dayTimes = { on: true, minutes: Array(7).fill(30) }; d.settings.dayKinds = {};
+      d.tasks = [t('me', { lastDone: D, ...opts.me }), t('fresh', { every: 1, unit: 'month', lastDone: '2026-11-17' }), t('old', { lastDone: '2026-11-20' }), t('set', { kind: 'pinned', days: [4], pinnedDay: 4 }), t('must', { mustDo: true, every: 1, unit: 'month', lastDone: '2026-11-17' }), t('mine', { every: 1, unit: 'month', lastDone: '2026-11-25' })];
+      const e = (id, day, more) => newEntry({ taskId: id, day, ...more }), l = { id: 'L', taskId: 'me', partId: null, date: D, minutes: 30, everyDay: false, prevLastDone: opts.last || '2026-12-06' }; d.doneLog.push(l); if (opts.later) { d.doneLog.push({ ...l, id: 'L2', date: NOW, prevLastDone: D }); d.tasks[0].lastDone = NOW; }
+      d.week = { ...d.week, unfit: [], madeRoom: [], shifted: [], entries: [...(opts.loose ? [] : [e('me', 2, { done: true, doneDate: D, doneLogId: 'L' })]), e('must', 3), e('set', 4), e('mine', 5, { picked: true }), ...(opts.room ? [] : [e(opts.instead || 'fresh', 6)])] };
+      const at = id => d.week.entries.filter(x => x.taskId === id && !x.done && !x.skipped).map(x => x.day).join(), was = JSON.stringify(d.week.entries.map(x => [x.taskId, x.day, x.done]).sort());
+      pastUndone(d, 'me', null, D, NOW); settleTurns(d, NOW); validateData(d); const out = { me: at('me'), fresh: at('fresh'), old: at('old'), rest: [at('must'), at('set'), at('mine')].join('|'), listed: leftOver(d).map(c => c.task.id).join() };
+      if (!opts.loose) { pastDone(d, 'me', null, D, NOW); settleTurns(d, NOW); out.back = JSON.stringify(d.week.entries.map(x => [x.taskId, x.day, x.done]).sort()) === was && !d.week.madeRoom.length; } return out;
+    }, { D, NOW, opts });
+    const same = (r, want, msg) => ok(Object.entries(want).every(([k, v]) => r[k] === v) && r.rest === '3|4|5' && r.back !== false, `${T}: ${msg} ${JSON.stringify(r)}`);
+    same(await place({ room: true }), { me: '2,6' }, 'on the day with room; checked again, it leaves there');
+    same(await place({}), { me: '2,6', fresh: '', listed: 'fresh' }, 'no room: in place of the one more up to date, which is listed; checked again, that one is back');
+    same(await place({ instead: 'old' }), { me: '2', old: '6' }, 'nothing more up to date: it waits');
+    same(await place({ last: '2026-10-20', instead: 'fresh', me: { every: 2, unit: 'month' } }), { me: '2', fresh: '6' }, 'up to date goes by how often a task comes, not by the date');
+    same(await place({ later: true, room: true }), { me: '2' }, 'done again on a later day: nothing planned');
+    same(await place({ loose: true, room: true }), { me: '6' }, 'also one that was never planned for that day');
+    same(await place({ loose: true, room: true, last: '2026-12-14' }), { me: '' }, 'but not before its time');
+    same(await place({ room: true, me: { every: 3, unit: 'day' } }), { me: '2,6' }, 'every 3 days too');
     // Everything at once, and later days
     for (const x of was['Not completed']) { await box(x).click(); await wait(); } ok((await count()).startsWith('13 of 13') && !(await lists())['Not completed'], `${T}: all checked`);
     await p.evaluate(() => validateData(appData)); const full = await count(); await p.clock.setFixedTime(new Date('2026-12-19T09:00:00')); await p.reload(); await p.click('#bottomNav [data-view=week]'); await wait(); await card.locator('.past-day-toggle').click(); await wait(); ok(await count() === full, `${T}: the same after a restart two days on`);

@@ -1268,7 +1268,7 @@ function markOneTimeNotDone(d, taskId, today) {
    Checked: done on that day, not today. A task that moved on is the same turn, so its line goes back to that day with it (also when it was
    checked off or left out since). When a later day has the task's own next turn, that one stays and the day gets a done mark of its own.
    Unchecked: as if it was never checked. Every done mark of that day goes, the last done date is the one before, and the line opens again under
-   the rules for any missed task (carriesOver in js/plan.js). A task done that day without being planned for it goes back to where it was. */
+   the rules for any missed task (carriesOver in js/plan.js); an About every one comes back this week if it can (placeAgain there). A task done that day without being planned for it goes back to where it was. */
 const sameTask = (x, taskId, partId) => x.taskId === taskId && (x.partId || null) === partId;
 function pastDone(d, taskId, partId, date, today) {
   const task = d.tasks.find(t => t.id === taskId), start = d.week.weekStart, day = daysBetween(start, date);
@@ -1285,6 +1285,7 @@ function pastDone(d, taskId, partId, date, today) {
     touch(Object.assign(e, { day, skipped: false, done: true, doneDate: date, doneLogId: id }));
   } else if (!e.done) delete touch(e).late;
   // An About every task planned again later this week was planned for the turn now done (settleTurns has the ones that come every few days).
+  forgetAgain(d, task, partId, date, today);
   if (task.kind !== 'turn' || !isRepeating(task) || rhythmDays(task) < 7) return;
   const extra = d.week.entries.filter(x => x !== e && sameTask(x, taskId, partId) && !x.done && !x.skipped && !x.picked && x.day > day); if (!extra.length || !own) return;
   e.tookOff = extra; d.week.entries = d.week.entries.filter(x => !extra.includes(x));
@@ -1303,7 +1304,8 @@ function pastUndone(d, taskId, partId, date, today) {
     const back = e.tookOff || []; delete e.tookOff; reopenEntry(d, e);
     back.forEach(x => { if (addDays(d.week.weekStart, x.day) >= today && !d.week.entries.some(y => sameTask(y, taskId, x.partId || null) && y.day === x.day && !y.skipped)) d.week.entries.push(touch({ ...x })); });
   }
-  if (isRepeating(task) || task.paused) return;
+  if (isRepeating(task)) { for (const id of new Set([...logs, ...lines].flatMap(x => x.partId ? [x.partId] : task.parts.length ? task.parts.map(p => p.id) : [null]))) placeAgain(d, task, id, date, today); return; }
+  if (task.paused) return;
   // A one-time task goes on today, however full it is (her answer 2026-12-31 8:21 AM), and shows as not completed on the day it was unchecked.
   const now = dayIndex(today, firstWeekday(d)), open = d.week.entries.filter(e => e.taskId === taskId && !e.done && !e.skipped), mine = open.filter(e => lines.includes(e));
   const here = mine.length ? mine : open.filter(e => !e.partId || (e.partId || null) === partId); if (!here.length) { const e = newEntry({ taskId, partId, day: now, oneTime: true }); d.week.entries.push(e); here.push(e); }
