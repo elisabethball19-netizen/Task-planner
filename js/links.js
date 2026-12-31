@@ -128,7 +128,7 @@ function handleLinksClick(event) {
 
 /* ---------- Link task ---------- */
 /* The link in its own small window (her ask 2026-12-19, like Add to-do). Goes with: the other task,
-   Roughly, [N] days after/before (at 0 the sentence reads 'the same day as') and one sentence. Keep apart (S165)
+   Roughly, [N] days after/before (at 0 the sentence reads 'the same day as') and one sentence. Doesn’t go with (S355; Keep apart in older notes, S165)
    names tasks, or single steps, that never share a day with this one: as many as she ticks (S166). When this task has steps, a
    last field picks which one the link is for. Nothing is saved here: onSave gets the task's new rows.
    me: the task, or its draft in Edit task; rows: all its links; row: the one being edited; part: the step whose card it was opened
@@ -173,7 +173,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
     build: body => {
       body.classList.add('cal-dialog');
       const two = (cls, attr, list, on) => list.map(([k, t]) => `<button type="button" class="${cls}" ${attr}="${k}" aria-pressed="${k === on}">${t}</button>`).join('');
-      body.innerHTML = `<div class="radio-picks two-up" role="group" aria-label="Kind of link">${two('radio-pick', 'data-link-kind', [['goes', 'Goes with'], ['apart', 'Keep apart']], row?.kind === 'apart' ? 'apart' : 'goes')}</div>
+      body.innerHTML = `<div class="radio-picks two-up link-kinds" role="group" aria-label="Kind of link">${two('radio-pick', 'data-link-kind', [['goes', 'Goes with'], ['apart', 'Doesn’t go with']], row?.kind === 'apart' ? 'apart' : 'goes')}</div>
         ${pickerButton('link', '', '', 'Linked task')}
         <div data-goes-only><label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${row?.roughly ? ' checked' : ''}><span>Roughly</span></label></div>
         <div class="field-row link-days-row" data-goes-only><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${row?.days || 0}">
@@ -187,7 +187,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
         const l = read(), step = myPart ? partName(me, myPart) : '', list = l.apart ? picks : goes ? [goes] : [];
         const text = list.length ? list.map(nameOf).join(', ') : l.apart ? 'Pick tasks' : 'Pick a task';
         picker.querySelector('.field-picker-text').textContent = text; picker.classList.toggle('picker-empty', !list.length); // muted like a placeholder (her note 2026-12-19)
-        picker.setAttribute('aria-label', `${l.apart ? 'Keep apart from' : 'Linked task'}${list.length ? `: ${text}` : ''}`);
+        picker.setAttribute('aria-label', `${l.apart ? 'Doesn’t go with' : 'Linked task'}${list.length ? `: ${text}` : ''}`);
         body.querySelectorAll('[data-goes-only]').forEach(el => { el.hidden = !!l.apart; });
         $('[data-my-step]').hidden = !me.parts.length || (!l.apart && !(goes && otherFollows(goes)));
         const p = $('[data-field=link-part]'); p.querySelector('.field-picker-text').textContent = step || 'All steps'; p.setAttribute('aria-label', `Which step: ${step || 'All steps'}`);
@@ -220,9 +220,9 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
     onSave: () => {
       const l = read(), at = row ? rows.indexOf(row) : rows.length, put = list => { const next = [...rest]; next.splice(at, 0, ...list); return onSave(next); };
       const overlap = (a, b) => !a || !b || a === b, sameDay = (g, x) => !g.roughly && !g.days && g.other === x.other && overlap(g.otherPart, x.otherPart) && overlap(g.kind === 'lead' ? null : g.part, x.part);
-      const clash = g => Error(`It can’t be both on the same day as ${linkRowName(appData, g)} and kept apart from it.`);
+      const clash = g => Error(`It can’t be both on the same day as ${linkRowName(appData, g)} and never on the same day.`);
       if (l.apart) {
-        if (!picks.length) throw Error('Pick the tasks to keep apart.');
+        if (!picks.length) throw Error('Pick the tasks it doesn’t go with.');
         // One left as it was stays on the task that keeps it.
         const list = picks.map(v => ({ kind: 'apart', ...asPick(v), part: myPart || null, from: null })).map(r => row && linkRowKey(r) === linkRowKey(row) ? row : r);
         const bad = rest.find(g => g.kind !== 'apart' && list.some(x => sameDay(g, x))); if (bad) throw clash(bad);
@@ -247,9 +247,9 @@ function orList(names) { return names.length < 2 ? names.join('') : `${names.sli
 function openApartPicker(choices, current, taken, onDone) {
   const picked = new Set(current);
   return openFormDialog({
-    title: 'Keep apart from', saveLabel: 'Use these',
+    title: 'Doesn’t go with', saveLabel: 'Use these',
     build: body => {
-      body.innerHTML = `${searchLine('choice-search', '')}<div class="choice-list" role="group" aria-label="Keep apart from">${choices.map(c =>
+      body.innerHTML = `${searchLine('choice-search', '')}<div class="choice-list" role="group" aria-label="Doesn’t go with">${choices.map(c =>
         `<label class="choice-option"><input type="checkbox" class="pick-check" value="${escapeHtml(c.value)}"><span>${escapeHtml(c.label)}</span></label>`).join('')}</div><p class="field-hint choice-none" hidden>No tasks match.</p>`;
       const paint = () => body.querySelectorAll('.pick-check').forEach(i => {
         const task = i.value.split('|')[0], covered = i.value !== task && (picked.has(task) || taken.includes(task));
