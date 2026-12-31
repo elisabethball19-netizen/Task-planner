@@ -114,3 +114,4 @@ RULES
 104. The right column of a card's icons stands close to the left one, at the same spot on every card, never halfway across a wide card. [her pictures 2026-12-30, S308, S313]
 105. On Today a task's steps are plain rows like tasks, one level in, right under it: no box around them and no heading. [her pictures 2026-12-30, S316]
 106. Inside a card, a step's or link's icon stands in the same column as the same icon of its task, and the left column's longest label keeps clear air before the right one. [her picture 2026-12-30, S319]
+107. On every opened task and step the icons start Edit, Done, then Notes, Tags in the second row; new icons go after these and before Start timer. [her marked picture 2026-12-30, S323]

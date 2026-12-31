@@ -200,15 +200,18 @@ function taskRow(task, showGroup = false) {
   if (isOpen) {
     const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
     const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), links = linksBox(task, null, null, `t:${task.id}|links`), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
-    // The same order as on This Week (ACTION_ORDER in js/week.js, S296), Delete task last.
-    const actions = `<div class="task-actions">
+    // The same order as on This Week (ACTION_ORDER in js/week.js, S323), Resume in Done's place, Delete task last.
+    const pauseButton = `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`;
+    html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
       ${!task.paused || finished ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
+      ${task.paused && !finished ? pauseButton : ''}
+      <button type="button" class="task-action" data-action="notes">${icon('note')}<span>Notes</span></button><button type="button" class="task-action" data-action="tags">${icon('tag')}<span>Tags</span></button>
+      ${task.paused || finished ? '' : pauseButton}
       ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}
-      ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
-      <button type="button" class="task-action" data-action="tags">${icon('tag')}<span>Tags</span></button><button type="button" class="task-action" data-action="notes">${icon('note')}<span>Notes</span></button>${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}
+      ${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}
       <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button></div>`;
-    html += actions + links + stepsBox(task, `t:${task.id}|steps`, !finished, tagsOnLeft(actions));
+    html += links + stepsBox(task, `t:${task.id}|steps`, !finished);
   }
   return html + '</div>';
 }

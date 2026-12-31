@@ -127,7 +127,7 @@ function entryLine(entry, step = false) {
       ${entryMeta(entry, task)}</div>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}${step ? '' : outdoorTip([entry])}`;
   if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml(task, entry.partId) : '') + (longEntryNote(entry, task) ? longHtml(task) : '')) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ...stepEdit([['edit-entry', 'edit', 'Edit task']], step)]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...stepEdit(ENTRY_ACTIONS, step), ...(isSpare(entry) ? pinAction(task) : []), ...(longEntryNote(entry, task) ? splitAction(task) : [])])}</div>`;
-  if (isOpen) html += linksBox(task, entry.partId, null, `${key}|links`) + (step || (entry.partId && entry.done) ? '' : stepsBox(task, `${key}|steps`, !entry.done, tagsOnLeft(html)));
+  if (isOpen) html += linksBox(task, entry.partId, null, `${key}|links`) + (step || (entry.partId && entry.done) ? '' : stepsBox(task, `${key}|steps`, !entry.done));
   return html + '</div>';
 }
 // S129: a task on Next week. Its menu is the one on This Week (her ask 2026-12-28, S185): Done and the timer do it early, for that day's turn.
@@ -174,20 +174,17 @@ function lastDoneText(last) { return !displaySetting('showLastDone') ? '' : last
 // Not this week uses Meal Rotation's Skip meal icon (her note 2026-12-19, S28).
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task'], ['change', 'shuffle', 'Change task']];
 /* Every opened card has its icons in the same spots (S182, her asks 2026-12-28), two to a row like on the Tasks page (taskRow):
-   Edit task, Done / Change task, Reschedule / Not this week, Tags / Notes, Start timer. Start timer is always last (S301), so
-   turning it off in Settings > Display (showTimer) moves no other icon. Since S296 that is the order of an opened meal
-   in Meal Rotation: Edit recipe, Groceries / Change meal, Scale / Empty day, Ask AI / the rest. Give the list in any order. */
+   Edit task, Done / Notes, Tags / Not this week (or Pause), Reschedule / Change task, then Pin and Split it up, Start timer (S323, her marked picture
+   2026-12-30). A step has the same first two rows. Start timer is always last (S301), so turning it off in Settings > Display (showTimer)
+   moves no other icon. Notes always starts a row (styles.css). Give the list in any order. */
 // A step's line under its task edits the step; Edit task is on the task above it (S287).
 const stepEdit = (list, step) => step ? list.map(a => a[0] === 'edit-entry' ? ['edit-step', 'edit', 'Edit step'] : a) : list;
-const ACTION_ORDER = ['edit-step', 'edit-entry', 'done', 'not-done', 'change', 'move', 'skip', 'restore-task', 'pause', 'tags', 'notes', 'pin', 'split', 'timer'];
-// A step's Tags and Notes stand in the same columns as its task's (S309, S319), so its box is told on which side the task's Tags are.
-const tagsOnLeft = html => (html.slice(0, html.indexOf('data-action="tags"')).split('class="task-action"').length - 1) % 2 === 1;
-function actionButtons(list, tagsLeft = false) {
+const ACTION_ORDER = ['edit-step', 'edit-entry', 'done', 'not-done', 'restore-task', 'notes', 'tags', 'skip', 'pause', 'move', 'change', 'pin', 'split', 'timer'];
+function actionButtons(list) {
   const at = a => ACTION_ORDER.includes(a[0]) ? ACTION_ORDER.indexOf(a[0]) : ACTION_ORDER.length;
   if (list.some(a => a[0] === 'edit-entry')) list = [...list, ['notes', 'note', 'Notes'], ['tags', 'tag', 'Tags']];   // S287: wherever a task can be edited
   else if (list.some(a => a[0] === 'edit-step')) list = [...list, ['notes', 'note', 'Notes'], ['tags', 'tag', 'Tags']];   // S298, S297: a step has its own note and tags
   list = list.filter(a => a[0] !== 'timer' || displaySetting('showTimer')).sort((a, b) => at(a) - at(b));
-  const tags = list.findIndex(a => a[0] === 'tags'); if (list.some(a => a[0] === 'edit-step') && !list.some(a => a[0] === 'skip') && (tags % 2 === 0) !== tagsLeft) list.splice(tags, 2, list[tags + 1], list[tags]);
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${action === 'timer' && appData.timer ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
 const NEXT_ACTIONS = ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a);
@@ -855,7 +852,7 @@ function showStepsAdded(taskId, day) {
 }
 // fold: on This Week and Tasks it is a bar that opens (S257, S265); its id in openBoxes. Without it (Today) the steps just show.
 let openStepRow = null;   // the step of a Steps bar showing its options (S298): 'task|step'
-function stepsBox(task, fold, add = false, tagsLeft = false) {
+function stepsBox(task, fold, add = false) {
   if (!task || !(add || task.parts.length)) return '';
   const today = todayString();
   return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}">${boxHead('Steps', task.parts.length, fold, add ? addStepsButton(task) : '')}${!openBoxes.has(fold) ? '' : task.parts.map(p => {
@@ -864,7 +861,7 @@ function stepsBox(task, fold, add = false, tagsLeft = false) {
     // On a card there is no box (S302): the name opens the step's options (S298), Done among them, and a done step has a green check in front, as a task there.
     const key = `${task.id}|${p.id}`, isOpen = openStepRow === key, toggle = `data-action="toggle-step" aria-expanded="${isOpen}"`;
     const actions = [['edit-step', 'edit', 'Edit step'], ...(task.paused ? [] : done ? [['not-done', 'undo', 'Not done']] : [['done', 'check', 'Done'], TIMER_ACTION])];
-    return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions, tagsLeft)}</div>` : ''}`;
+    return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
   }).join('') + (add && task.parts.length ? addStepsRow(task) : '')}</div>`;
 }
 // Ticks or unticks one step. Used inside commitChange.

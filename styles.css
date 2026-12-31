@@ -142,6 +142,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
    just wide enough that the shorter names of a step's or link's icons, which start 33px further in, still line up with it. */
 .task-actions{--act-left:calc(74px + 60px*var(--text-factor,1));margin-right:-44px;display:grid;grid-template-columns:minmax(max-content,var(--act-left)) minmax(max-content,1fr);gap:0 8px;padding:6px 0 4px 0}
 .task-action{display:flex;align-items:center;gap:8px;min-height:36px;padding:3px 0;border:0;background:transparent;color:#3a424b;font-size:calc(14px * var(--text-factor,1));text-align:left}
+body:not(.icons-only) .task-action[data-action=notes]{grid-column:1}   /* Notes and Tags share a row, also where nothing stands beside Edit (S323) */
 .task-action svg{width:20px;height:20px;flex:0 0 20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 
 /* Form dialog (Meal Rotation Edit group dialog) */
@@ -1248,7 +1249,7 @@ body.trip-selecting .quick-add-fab{display:none}
 /* An opened step's or link's right column stands under the task's own right column (S308): the box's 10px and the 23px indent less.
    A longer label on the left pushes it over; one alone on the last row doesn't. */
 body:not(.icons-only) :is(.link-row-actions,.step-row-actions,.steps-list .done>.plan-task-actions){grid-template-columns:minmax(max-content,calc(var(--act-left) - 33px)) minmax(0,1fr);gap:0 8px}
-body:not(.icons-only) :is(.link-row-actions,.step-row-actions)>.task-action:last-child:nth-child(odd){grid-column:1/-1}
+body:not(.icons-only) :is(.link-row-actions,.step-row-actions)>.task-action:last-child:nth-child(odd):not([data-action=tags]){grid-column:1/-1}
 /* S199: a day's steps under their task, on This Week and Today. */
 .steps-list{padding:0 0 2px}
 .steps-list>.plan-task{border:0}
