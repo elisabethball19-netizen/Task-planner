@@ -28,9 +28,9 @@ function linkWhen(row, task, cardPart = null) {
 }
 const linkRowKey = r => JSON.stringify([r.kind, r.other, r.otherPart || null, r.part || null, !!r.roughly, r.days || 0, !!r.before]);
 /* How often a task made in the Link task window comes up (S249): as often as the task it goes with, in the same months, so it comes
-   every time (S250). Several set days a week, or several weeks of a month, become that many days apart. */
+   every time (S250). Several set days a week, or several weekdays or weeks of a month, become that many days apart. */
 function sameRhythm(t) {
-  const often = t.kind === 'pinned' ? (pinnedDays(t).length > 1 ? { every: Math.floor(7 / pinnedDays(t).length), unit: 'day' } : { every: 1, unit: 'week' }) : monthWeeksOf(t)?.weeks.length > 1 ? { every: Math.floor(rhythmDays(t)), unit: 'day' } : { every: t.every, unit: t.unit };
+  const often = t.kind === 'pinned' ? (pinnedDays(t).length > 1 ? { every: Math.floor(7 / pinnedDays(t).length), unit: 'day' } : { every: 1, unit: 'week' }) : monthWeeksOf(t)?.weekdays ? { every: Math.floor(7 / weekdaysOf(monthWeeksOf(t)).length), unit: 'day' } : monthWeeksOf(t)?.weeks.length > 1 ? { every: Math.floor(rhythmDays(t)), unit: 'day' } : { every: t.every, unit: t.unit };
   return { ...often, months: [...t.months] };
 }
 function linkRowsKey(rows) { return rows.map(linkRowKey).join(); }

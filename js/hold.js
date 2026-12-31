@@ -56,7 +56,7 @@ function holdPackRow(row) {
 // [the item, what a hold on it opens]. The first match around the finger wins. TAP rows already open their window with a tap.
 const HOLD_ITEMS = [
   ['.tag-row>.tl-row', row => { const g = findGroup(row.parentElement.dataset.tagId); return g ? () => openGroupDialog(g) : null; }],
-  ['.step-row', row => { const id = row.querySelector('[data-step-tick]')?.dataset.stepTick, box = row.closest('[data-steps-task]'); return id && box ? () => openEditStep(box.dataset.stepsTask, id) : null; }],
+  ['.step-row', row => { const id = row.dataset.step || row.querySelector('[data-step-tick]')?.dataset.stepTick, box = row.closest('[data-steps-task]'); return id && box ? () => openEditStep(box.dataset.stepsTask, id) : null; }],
   ['.link-row[data-link-row]', row => () => editBoxLink(row)],
   ['.task-row[data-task-id],.tl-row[data-task-id],.daily-card-row[data-task-id]', row => holdTask(row.dataset.taskId)],
   ['.plan-task[data-line]', holdLine],

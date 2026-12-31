@@ -6,7 +6,7 @@
    phone only (WEATHER_KEY, not in backups or Undo): { key, daysAt, days: { date: { code, hi, lo, rain, inches, gust } }, alertsAt, alerts }.
    task.outdoor: the app plans the task on a dry day when it can (outdoorOff, used in js/plan.js and js/calendar.js). A new forecast never moves a task
    by itself: the task's line on This Week offers a better day (outdoorTip). entry.dryKeep: the date she kept anyway.
-   Warnings (S301, her ask 2026-12-30: like the store tabs, seven kinds): a card on Today for each kind (warnCards) opens data.prepLists' record of that
+   Warnings (S304, her ask 2026-12-30: like the store tabs, seven kinds): a card on Today for each kind (warnCards) opens data.prepLists' record of that
    kind as switches; settings.windSeen, or settings.warnSeen[kind] for the others = { date, level, tasks } once answered. */
 const WEATHER_KEY = 'weather', WEATHER_DAYS = 7, HOUR_MS = 3600000;
 const DAYS_FRESH = 3 * HOUR_MS, ALERTS_FRESH = HOUR_MS / 2, WEATHER_OLD = 24 * HOUR_MS;   // asked again after that long; older than a day is not used

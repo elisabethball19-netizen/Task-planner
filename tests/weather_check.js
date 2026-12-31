@@ -147,7 +147,7 @@ const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2
     s = await say('High Wind Warning', '2027-01-05T16:00:00', '2027-01-06T10:00:00'); ok(s === 'High wind tomorrow / From tomorrow 4 PM to Wednesday 10 AM.', `${T}: tomorrow: ${s}`);
     s = await say('Hurricane Warning', '2027-01-07T04:00:00', null); ok(s === 'Hurricane warning for Thursday / From Thursday 4 AM.', `${T}: a hurricane is called one: ${s}`);
 
-    /* ---- the other kinds (S301) ---- */
+    /* ---- the other kinds (S304) ---- */
     await p.evaluate(() => commitChange('t', d => { delete d.settings.windSeen; }));
     const T4 = '2027-01-07T04:00:00', T22 = '2027-01-07T22:00:00';
     const EVENTS = { wind: ['High Wind Watch', 'Extreme Wind Warning', 'Hurricane Watch', 'Tropical Storm Warning'], flood: ['Flood Watch', 'Flood Warning', 'Flash Flood Watch', 'Flash Flood Warning', 'Coastal Flood Watch', 'Coastal Flood Warning', 'Storm Surge Watch'], freeze: ['Freeze Watch', 'Freeze Warning', 'Extreme Cold Watch', 'Extreme Cold Warning'], snow: ['Winter Storm Watch', 'Winter Storm Warning', 'Blizzard Warning', 'Ice Storm Warning', 'Lake Effect Snow Warning'], heat: ['Extreme Heat Watch', 'Extreme Heat Warning'], fire: ['Red Flag Warning', 'Fire Weather Watch'], storm: ['Severe Thunderstorm Watch', 'Severe Thunderstorm Warning', 'Tornado Watch', 'Tornado Warning'], none: ['Frost Advisory', 'Wind Advisory', 'Flood Advisory', 'Heat Advisory', 'Winter Weather Advisory', 'Flood Statement', 'Fire Warning', 'Tsunami Warning', 'Storm Warning', 'Gale Warning'] };
@@ -167,7 +167,7 @@ const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2
     await p.goto(`${base}/today/${page}`); await wait(500); ok(await p.locator('.wx-warn a').count() === 7, `${T}: Smorgas Today shows the same cards`); await p.locator('[data-warn=heat] [data-action=warn-close]').click(); await wait(); ok(await p.locator('.wx-warn').count() === 6, `${T}: closes one there`); await p.goto(`${base}/${page}`); await wait(400); ok(!/heat/.test(await cards()), `${T}: closed here too`);
     await p.evaluate(() => commitChange('t', d => { delete d.settings.warnSeen; delete d.settings.windSeen; delete d.settings.weather.kinds; })); await see([alert('High Wind Warning', T4, T22)]); ok(await cards() === 'High wind on Thursday', `${T}: settings saved before this start with high wind`);
 
-    /* ---- the day, date and weather sit at the top of every day card (S302) ---- */
+    /* ---- the day, date and weather sit at the top of every day card (S305) ---- */
     await go('week'); await wait(); for (const tab of [0, 1]) { if (tab) { await p.click('.week-selector [data-week-tab="1"]'); await wait(); } const tops = await p.locator('.day-card').evaluateAll(l => l.map(c => Math.round(c.querySelector('.plan-date strong').getBoundingClientRect().top - c.querySelector('.plan-date').getBoundingClientRect().top))); ok(tops.length > 5 && Math.max(...tops) - Math.min(...tops) <= 1, `${T}: ${tab ? 'Next week' : 'This week'}: the day is at the top of every card (${tops})`); if (width === 360 && page === 'index.html') await p.screenshot({ path: `${shots}/weather-tops${tab}.png`, fullPage: true }); }
     await p.click('.week-selector [data-week-tab="0"]'); await go('today'); await wait();
 
