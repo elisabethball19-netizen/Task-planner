@@ -107,7 +107,7 @@ function openNoteEditor(note = null, draft = null) {
   const dialog = openFormDialog({
     title: note ? 'Edit note' : 'New note', saveLabel: 'Save note', deleteLabel: 'Delete note',
     build: body => {
-      body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
+      body.classList.add('task-editor');
       body.innerHTML = `<label class="field"><span class="field-label">Title</span><input type="text" class="field-input" data-field="title" maxlength="${NOTE_TITLE_MAX}" autocomplete="off" value="${escapeHtml(draft?.title ?? note?.title ?? '')}"></label><label class="field"><span class="field-label">Note</span><textarea class="field-input field-notes note-box" data-field="text" maxlength="${NOTE_TEXT_MAX}">${escapeHtml(draft?.text ?? note?.text ?? '')}</textarea></label>${note ? `<button type="button" class="add-part" data-note-task>${icon('tasks')}<span>Make a task</span></button>` : ''}`;
       photo = notePhoto(body, note?.id || null, typed, text => dialog.showError(text), draft);
       body.querySelector('[data-note-task]')?.addEventListener('click', () => { const now = typed(); if (now.title || now.text.trim()) noteToTask(note.id, now, dialog); else dialog.showError('Type a title or a note.'); });
@@ -116,7 +116,12 @@ function openNoteEditor(note = null, draft = null) {
       if (photo.waiting()) { photo.take(); return false; }   // an answer still in its box: filled in first, for a look
       const { title, text } = typed();
       if (!title && !text.trim()) throw Error('Type a title or a note.');
-      if (note) return title === (note.title || '') && text === (note.text || '') ? true : commitChange('Edit note', d => { const n = d.notes.find(x => x.id === note.id); n.title = title; n.text = text; touch(n); });
+      if (note) {
+        if ((title !== (note.title || '') || text !== (note.text || '')) && !commitChange('Edit note', d => { const n = d.notes.find(x => x.id === note.id); n.title = title; n.text = text; touch(n); })) return false;
+        // The check goes back to the list, past the opened note (her ask 2026-12-31, S363), unless a line typed there still waits to be added.
+        if (openDialogs.length > 1 && !openDialogs.some(d => d.changed?.())) leaveDialogsThen(() => {});
+        return true;
+      }
       const id = newId();
       if (!commitChange('New note', d => { d.notes.push(touch({ id, title, text })); })) return false;
       if (noteSearch) { noteSearch = ''; renderView(); }
