@@ -110,7 +110,7 @@ const randomWeek = ({ seed, steps }) => {
     const seen = new Set(); for (const e of w.entries) { const t = appData.tasks.find(x => x.id === e.taskId); if (!t) continue; if (!Number.isInteger(e.day) || (e.day < 0 && !e.moveTo) || e.day > 6) fail('day ' + e.day);
       if (e.done || e.skipped || !entryTask(appData, e)) continue; const k = key(e) + e.day; if (seen.has(k) && !hand.has(e.taskId)) fail('double ' + k); seen.add(k);
       if (e.day < ti && carriesOver(appData, e)) fail('left behind ' + k); if (isEveryDayTask(t) && isRepeating(t)) fail('daily on plan ' + k); }
-    // S326: an About every task of every few days (not linked; a must-do kept apart from others may have no other day) never has a turn the app planned closer than its full time to one done or picked, or to another; also into next week.
+    // S328: an About every task of every few days (not linked; a must-do kept apart from others may have no other day) never has a turn the app planned closer than its full time to one done or picked, or to another; also into next week.
     const nw = previewNextWeek(appData, t0), ahead = nw.entries.filter(e => !e.skipped && !e.done).map(e => ({ e, date: addDays(nw.weekStart, e.day), own: e.picked || e.linkedTo }));
     for (const t of appData.tasks.filter(t => t.kind === 'turn' && isRepeating(t) && !t.paused && rhythmDays(t) < 7 && !activeLinks(appData, t).length && !(mustDo(t) && apartRules(appData).length))) for (const p of t.parts.length ? t.parts : [null]) {
       const mine = e => e.taskId === t.id && (e.partId || null) === (p?.id || null), days = taskDays(t).length, gap = days < 7 ? rhythmDays(t) / 2 : rhythmDays(t);
@@ -175,7 +175,7 @@ const randomWeek = ({ seed, steps }) => {
       prevdone: () => { const nx = previewNextWeek(appData, T()), e = nx && P(nx.entries.filter(e => !e.skipped && entryTask(appData, e))); if (!e) return;
         // S152: the ticked line leaves its day at once and every other line stays where it is; unticking brings it back.
         const on = addDays(nx.weekStart, e.day), list = () => previewNextWeek(appData, T()).entries.filter(x => !x.skipped && entryTask(appData, x)).map(x => key(x) + '@' + x.day).sort(), was = list(), task = strip(findTask(e.taskId));
-        previewDone(e.taskId, e.partId || '', on); const t = findTask(e.taskId), often = t.kind === 'turn' && isRepeating(t) && rhythmDays(t) < 7, others = l => often ? l.filter(x => x.split('@')[0] !== key(e)) : l;   // its own later turns keep their full time from today (S326)
+        previewDone(e.taskId, e.partId || '', on); const t = findTask(e.taskId), often = t.kind === 'turn' && isRepeating(t) && rhythmDays(t) < 7, others = l => often ? l.filter(x => x.split('@')[0] !== key(e)) : l;   // its own later turns keep their full time from today (S328)
         let now = list(), want = [...was]; want.splice(want.indexOf(key(e) + '@' + e.day), 1); now = others(now); want = others(want);
         // A late turn of this week that was moved there counts in this week's minutes, which can change how much next week gets.
         const late = appData.doneLog[appData.doneLog.length - 1].forDate < nx.weekStart;
@@ -220,7 +220,7 @@ const randomWeek = ({ seed, steps }) => {
       link: () => { const t = P(appData.tasks.filter(t => t.kind === 'turn' && isRepeating(t) && !t.paused)), l = P(appData.tasks); if (!t || !l) return; const lk = C(.15) ? null : { taskId: l.id, roughly: C(.5), days: I(3), before: C(.5) }; if (lk && seed % 3 === 0 && l.parts.length) lk.partId = l.parts[seed % l.parts.length].id;
         refreshWeek(); const along = new Set([t.id, ...appData.week.entries.filter(e => e.taskId === t.id).flatMap(e => linkedEntries(appData.week, e.id)).map(e => e.taskId)]), list = () => appData.week.entries.filter(e => !along.has(e.taskId)).map(e => e.id + '@' + e.day + !!e.skipped).sort().join(), was = list(), had = new Map(appData.week.entries.filter(e => e.taskId === t.id).map(e => [e.id, e.day]));
         commitChange('Edit task', d => { const x = d.tasks.find(z => z.id === t.id); if (lk) x.link = lk; else delete x.link; placeLinked(d, x, T()); }); if (seed % 2) return; if (list() !== was) fail('link moved others');
-        if (rhythmDays(findTask(t.id)) < 7) return;   // its lines may also make room for each other (S326)
+        if (rhythmDays(findTask(t.id)) < 7) return;   // its lines may also make room for each other (S328)
         const mine = appData.week.entries.filter(e => e.taskId === t.id); for (const [id] of had) if (!mine.some(e => e.id === id)) fail('link lost a line');
         const ld = lk && linkLeader(appData, findTask(t.id)); for (const e of mine) if (had.get(e.id) !== e.day) { if (e.day < todayIndex(T())) fail('link into the past'); if (!ld) fail('moved without a main task');
           if (ld && lk.roughly && !targetsAll([...appData.week.entries.filter(x => linkFollows(appData, lk, x) && !x.skipped).map(x => x.day), ...[null, ...ld.parts.map(p => p.id)].flatMap(p => turnsAway(appData, appData.week.weekStart, ld.id, p))], (lk.before ? -1 : 1) * lk.days, ld, appData.week.weekStart).some(g => Math.abs(g.day - e.day) <= 2)) fail('linked far from its main task'); } },

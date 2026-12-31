@@ -77,7 +77,7 @@ function isEveryDayTask(task) { return task.kind === 'always'; }
 const FIXED_KINDS = ['pinned', 'interval'];
 function manyTurns(task) { return FIXED_KINDS.includes(task.kind) || rhythmDays(task) < 7; }
 
-/* A flexible (About every) task is done less often rather than more often (S326, her note 2026-12-30 9:43 PM): its next turn never comes before its full time
+/* A flexible (About every) task is done less often rather than more often (S328, her note 2026-12-30 9:43 PM): its next turn never comes before its full time
    is up. Only one with picked weekdays may come a bit sooner, when the picked day before is nearer than the one after. */
 function soonestTurn(task, lastDone) {
   if (!lastDone) return null;
@@ -484,7 +484,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const fitsWeek = (c, minutes) => mustDo(c.task) || !minutes || minutes <= left || (c.waited && (minutes <= left + extra || (minutes > total + extra && !long && (long = true))));
   const roomy = (c, days) => { const free = days.filter(d => hasRoom(c, d)); return free.length || !mustDo(c.task) ? free : days; };
   const take = (c, day) => { load[day] += c.minutes; if (c.minutes) picked[day]++; };
-  // S326: the first day a flexible task may come again (its full time after the last one), and the days close to it, so a weekly one that is due later in the week doesn't slip further than it has to (with her own day times only days with room come here, so the first of them).
+  // S328: the first day a flexible task may come again (its full time after the last one), and the days close to it, so a weekly one that is due later in the week doesn't slip further than it has to (with her own day times only days with room come here, so the first of them).
   const soonDay = c => { const d = c.task.kind === 'turn' ? soonestTurn(c.task, c.lastDone) : null; return d ? Math.max(startDay, daysBetween(weekStart, d)) : startDay; };
   const daysSoon = c => { const soon = daysFor(c.task, soonDay(c)); return soon.length || !mustDo(c.task) || soonDay(c) > 6 ? soon : daysFor(c.task, startDay); };
   const closeTo = (c, days) => { if (!c.lastDone || rhythmDays(c.task) >= 14 || soonestTurn(c.task, c.lastDone) < dateAt(startDay)) return days; const near = days.filter(d => d <= soonDay(c) + (own ? 0 : 2)); return near.length ? near : days; };
@@ -808,7 +808,7 @@ function apartClash(rules, a, b) {
 }
 // The lines that changed since `stamp` was taken: only their pairs are looked at, so a day she chose by hand herself stays.
 function apartStamp(week) { const was = new Map((week?.entries || []).map(e => [e.id, e.skipped ? '' : e.day])); return e => was.get(e.id) !== (e.skipped ? '' : e.day); }
-/* Whether a line may be on `date` as far as its own other turns go (S326): a flexible task of every few days keeps its full time from the last one done
+/* Whether a line may be on `date` as far as its own other turns go (S328): a flexible task of every few days keeps its full time from the last one done
    and the other lines of this week (with picked weekdays about half of it, the nearest one being near enough). */
 function keepsGap(data, week, e, date) {
   const task = entryTask(data, e); if (!task || task.kind !== 'turn' || !isRepeating(task) || rhythmDays(task) >= 7 || activeLinks(data, task).some(l => !l.roughly)) return true;
@@ -906,7 +906,7 @@ function moveEntry(data, id, day, today) {
   }
   keepTurn(week, entry); touch(Object.assign(entry, { day, carried: false }));
 }
-/* S326 (her note 2026-12-30 9:43 PM: 'if a task is flexible, I want to do it less often, not more often'): a flexible task that comes every few days keeps its
+/* S328 (her note 2026-12-30 9:43 PM: 'if a task is flexible, I want to do it less often, not more often'): a flexible task that comes every few days keeps its
    full time between turns. Where one was done, or is on a day she picked, the turns the app planned closer to it make room: a later one goes to the first day
    its time is up again, or waits for next week when no day is left, and one just before gives way. Nothing comes sooner, and nothing she placed moves.
    Run by commitChange (so it is part of the same Undo) and when a week is opened. week.shifted = [{ key, date, lines: the lines as they were }]: they come
@@ -1251,7 +1251,7 @@ function stillOpen(data, week) {
 // Also what made room for Later this week (S245, week.madeRoom), whether or not it can wait.
 function leftOver(data) {
   const week = data.week; if (!week) return [];
-  // One whose time is only up in the last days of the week is simply next week's (S326): 'a few days off or next week is fine'.
+  // One whose time is only up in the last days of the week is simply next week's (S328): 'a few days off or next week is fine'.
   const late = c => !c.lastDone || soonestTurn(c.task, c.lastDone) < addDays(week.weekStart, 4);
   const out = notPlanned(data, week).filter(c => late(c) && (!week.unfit || week.unfit.includes(c.key)));
   if (!week.madeRoom?.length) return out;
@@ -1534,7 +1534,7 @@ function replanWeek(data, week, today, nudge = week.nudge) {
   const todayIdx = daysBetween(week.weekStart, today); week.entries.forEach(e => { delete e.emptied; if (doneBefore(week, e)) e.refilled = true; });
   const base = Math.round(usualBudget(data, week.weekStart) * (NUDGE[nudge] || 1));
   // 'Not this week' sticks through a re-plan, and so does a carried-over task still waiting (D20: it stays until done).
-  // A day she picked with Reschedule stays too (also one of a task that comes every few days: its other turns keep their distance, S326).
+  // A day she picked with Reschedule stays too (also one of a task that comes every few days: its other turns keep their distance, S328).
   const chosen = e => { const t = e.picked && entryTask(data, e); return !!t && (e.added || FIXED_KINDS.includes(t.kind) || t.kind === 'turn'); };
   const keep = week.entries.filter(e => e.done || (e.oneTime && !e.spare) || e.skipped || chosen(e) || e.day < todayIdx || (e.late && carriesOver(data, e)));
   // A missed Roughly task (D20) stays on its past day but can be picked again.
