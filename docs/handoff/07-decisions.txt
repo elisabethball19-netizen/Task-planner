@@ -399,3 +399,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 9:27 PM S314, two marked pictures without words of a step's Tags window: the name line crossed out, 'Tags for the whole task' moved under the note.
 - 2026-12-30 9:28 PM S315: 'the "tags help you filter" note should be closable'.
 - 2026-12-30 9:32 PM S316: 'I'd like the steps to be simpler. No colored box, and no "steps". Just the indented tasks, with check boxes, sitting directly under their parent tasks'; 9:33 PM yes to counting the steps left and to minutes on the right without 'Not done yet'.
+- 2026-12-30 10:08 PM S318, two pictures: 'when, for example, monthly is open, and then I open yearly, the view scrolls up so that most of yearlys tasks are out of view'. Claude's choice: the same rule as for opened tasks (S243), so a section that already shows in full doesn't move.

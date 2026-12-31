@@ -63,13 +63,12 @@ function toggleBox(id) {
   if (!openBoxes.delete(id)) openBoxes.add(id);
   if (id.endsWith('|steps')) openStepRow = null;
   if (id.endsWith('|steps')) openEntry = id.startsWith(`${openEntry}|`) ? openEntry : null;   // a step opened in a closed bar is closed too
-  renderView();
-  const button = [...document.querySelectorAll('[data-box]')].find(b => b.dataset.box === id); button?.focus({ preventScroll: true });
+  const button = redrawInPlace(() => [...document.querySelectorAll('[data-box]')].find(b => b.dataset.box === id)); button?.focus({ preventScroll: true });
   if (openBoxes.has(id)) showOpened(button?.closest('.links-box'));
 }
 function toggleSteps(key) {
-  closeBoxes(key); if (!openSteps.delete(key)) openSteps.add(key); openEntry = null; renderView();
-  const button = [...document.querySelectorAll('[data-steps-fold]')].find(b => b.dataset.stepsFold === key); button?.focus({ preventScroll: true });
+  closeBoxes(key); if (!openSteps.delete(key)) openSteps.add(key); openEntry = null;
+  const button = redrawInPlace(() => [...document.querySelectorAll('[data-steps-fold]')].find(b => b.dataset.stepsFold === key)); button?.focus({ preventScroll: true });
   if (openSteps.has(key)) showOpened(button?.closest('.plan-task, .days-task'));
 }
 // S243: an opened task that doesn't show in full scrolls to the middle of the screen, or its top to the top when it is taller
@@ -85,10 +84,17 @@ function showOpened(row, behavior = matchMedia('(prefers-reduced-motion: reduce)
   let by = move(banner); if (by < 0) by = Math.min(0, move(banner + (bar?.offsetHeight || 56)));   // scrolling up brings that bar down
   window.scrollBy({ top: by, behavior });
 }
-// Redraws after a tap on a row's arrow, then shows the row if that opened it.
+// S318: redraws with the tapped row staying where it was. Opening one often closes a longer one above it, and the page then
+// moved up under her finger, out of sight (her note 2026-12-30). It isn't her scrolling, so it doesn't bring the top bar down.
+function redrawInPlace(find) {
+  const was = find()?.getBoundingClientRect().top; renderView();
+  const row = find(), by = row && was !== undefined ? row.getBoundingClientRect().top - was : 0;
+  if (Math.abs(by) >= 1) { window.scrollBy({ top: by, behavior: 'instant' }); if (typeof lastScrollY !== 'undefined') lastScrollY = window.scrollY; }
+  return row;
+}
+// Redraws after a tap on a row's or a section's arrow, then shows it if that opened it.
 function redrawOpened(selector, same) {
-  renderView();
-  const row = [...document.querySelectorAll('#view ' + selector)].find(same);
+  const row = redrawInPlace(() => [...document.querySelectorAll('#view ' + selector)].find(same));
   if (row?.querySelector('[aria-expanded]')?.getAttribute('aria-expanded') === 'true') showOpened(row);
 }
 function stepName(entry) { return findTask(entry.taskId)?.parts.find(p => p.id === entry.partId)?.name || ''; }
