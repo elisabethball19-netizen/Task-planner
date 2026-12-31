@@ -60,6 +60,7 @@ function boxHead(name, count, id, add = '') {
 const boxAddRow = (attrs, text, label) => `<button type="button" class="box-add" ${attrs} aria-label="${escapeHtml(label)}"><span class="box-add-icon">${icon('plus')}</span><span>${text}</span></button>`;
 function toggleBox(id) {
   if (!openBoxes.delete(id)) openBoxes.add(id);
+  if (id.endsWith('|steps')) openStepRow = null;
   if (id.endsWith('|steps')) openEntry = id.startsWith(`${openEntry}|`) ? openEntry : null;   // a step opened in a closed bar is closed too
   renderView();
   const button = [...document.querySelectorAll('[data-box]')].find(b => b.dataset.box === id); button?.focus({ preventScroll: true });
@@ -110,7 +111,7 @@ const SPARE_TEXT = 'If there’s time';
 const spareNoteHtml = (task, partId) => `<p class="field-hint spare-note">This task has no due date. If you don’t get to it, it will be planned again another ${partId && inARow(appData, task, appData.week.weekStart) ? 'day' : 'week'}.</p>`;
 // A step's own line: the arrow is on its left, like a side dish in Smorgas Board and a row in the Links box (S204, her ask 2026-12-28).
 function stepHead(entry, task, isOpen) {
-  return `<div class="link-row-head step-head"><button type="button" class="link-row-toggle" data-action="toggle-line" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${escapeHtml(stepName(entry))}</span></span></button>${metaRow(LINE_TOGGLE, entryMinutes(appData, entry), entryLastDone(entry, task))}</div>`;
+  return `<div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle" data-action="toggle-line" aria-expanded="${isOpen}"><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${escapeHtml(stepName(entry))}</span></span></button>`, task, stepOfTask(task, entry.partId), true)}${metaRow(LINE_TOGGLE, entryMinutes(appData, entry), entryLastDone(entry, task))}</div>`;
 }
 // A day's lines, steps grouped.
 function dayLines(entries, day, date = null) { return groupSteps(entries).map(x => x.prep ? eventLine(x) : x.steps ? stepsLine(x, day, date) : date ? previewLine(x, date) : entryLine(x)); }
@@ -121,7 +122,7 @@ function entryLine(entry, step = false) {
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     ${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-      <span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>`, task)}
+      <span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>`, task, stepOfTask(task, entry.partId))}
       ${entryMeta(entry, task)}</div>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}`;
   if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml(task, entry.partId) : '') + (longEntryNote(entry, task) ? longHtml(task) : '')) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ...stepEdit([['edit-entry', 'edit', 'Edit task']], step)]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...stepEdit(ENTRY_ACTIONS, step), ...(isSpare(entry) ? pinAction(task) : []), ...(longEntryNote(entry, task) ? splitAction(task) : [])])}</div>`;
@@ -133,7 +134,7 @@ function previewLine(entry, date, step = false) {
   const task = entryTask(appData, entry);
   const key = entryKey(entry, date), isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}">${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title">${safe}</span></button>`, task)}
+    <span class="plan-task-title">${safe}</span></button>`, task, stepOfTask(task, entry.partId))}
     ${entryMeta(entry, task)}</div>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}
     ${isOpen ? (step ? '' : (isSpare(entry) ? spareNoteHtml(task, entry.partId) : '') + (longEntryNote(entry, task) ? longHtml(task) : '')) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...stepEdit(NEXT_ACTIONS, step), ...(isSpare(entry) ? pinAction(task) : []), ...(longEntryNote(entry, task) ? splitAction(task) : [])])}</div>${linksBox(task, entry.partId, null, `${key}|links`)}${step ? '' : stepsBox(task, `${key}|steps`, true)}` : ''}</div>`;
@@ -172,13 +173,15 @@ function lastDoneText(last) { return !displaySetting('showLastDone') ? '' : last
 // Not this week uses Meal Rotation's Skip meal icon (her note 2026-12-19, S28).
 const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not this week'], ['edit-entry', 'edit', 'Edit task'], ['change', 'shuffle', 'Change task']];
 /* Every opened card has its icons in the same spots (S182, her asks 2026-12-28), two to a row like on the Tasks page (taskRow):
-   Edit task, Start timer / Done, Not this week / Reschedule, Change task (S236). Give the list in any order. */
+   Edit task, Done / Change task, Reschedule / Not this week, Start timer / Notes, Tags. Since S291 that is the order of an opened meal
+   in Meal Rotation: Edit recipe, Groceries / Change meal, Scale / Empty day, Ask AI / the rest. Give the list in any order. */
 // A step's line under its task edits the step; Edit task is on the task above it (S287).
 const stepEdit = (list, step) => step ? list.map(a => a[0] === 'edit-entry' ? ['edit-step', 'edit', 'Edit step'] : a) : list;
-const ACTION_ORDER = ['edit-step', 'edit-entry', 'timer', 'done', 'not-done', 'pause', 'restore-task', 'skip', 'move', 'change', 'notes', 'tags', 'pin', 'split'];
+const ACTION_ORDER = ['edit-step', 'edit-entry', 'done', 'not-done', 'change', 'move', 'skip', 'restore-task', 'pause', 'timer', 'notes', 'tags', 'pin', 'split'];
 function actionButtons(list) {
   const at = a => ACTION_ORDER.includes(a[0]) ? ACTION_ORDER.indexOf(a[0]) : ACTION_ORDER.length;
   if (list.some(a => a[0] === 'edit-entry')) list = [...list, ['notes', 'note', 'Notes'], ['tags', 'tag', 'Tags']];   // S287: wherever a task can be edited
+  else if (list.some(a => a[0] === 'edit-step')) list = [...list, ['notes', 'note', 'Notes']];   // S290: a step has its own note
   list = [...list].sort((a, b) => at(a) - at(b));
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${action === 'timer' && appData.timer ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
@@ -303,7 +306,7 @@ function leftOverCard() {
 function leftOverLine(c) {
   const key = `u:${c.key}`, isOpen = openEntry === key, e = { taskId: c.task.id, partId: c.partId }, safe = escapeHtml(entryName(appData, e));
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title">${safe}</span></button>`, c.task)}${metaRow(LINE_TOGGLE, c.minutes, entryLastDone(e, c.task), longEntryNote(e, c.task))}</div>
+    <span class="plan-task-title">${safe}</span></button>`, c.task, stepOfTask(c.task, c.partId))}${metaRow(LINE_TOGGLE, c.minutes, entryLastDone(e, c.task), longEntryNote(e, c.task))}</div>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? (longEntryNote(e, c.task) ? longHtml(c.task) : '') + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], ['move', 'move', 'Fit it in'], ['skip', 'skip', 'Let it wait'], ['edit-entry', 'edit', 'Edit task'], ...(longEntryNote(e, c.task) ? splitAction(c.task) : [])])}</div>` : ''}</div>`;
 }
@@ -494,7 +497,7 @@ function todaySteps(group, day) {
   let html = `<div class="days-task planned days-steps${done ? ' done' : ''}" data-line="${escapeHtml(line)}"><label class="days-steps-box">${doneBox(line, done, `all steps of ${task.name}`)}</label>
     <button type="button" class="days-steps-open" ${open}><span class="days-task-name">${safe} <span class="who-note">${[count, who && escapeHtml(who)].filter(Boolean).join(' · ')}</span></span>${canTime ? '' : mins}</button>${canTime ? mins : ''}
     <button type="button" class="iconbtn days-task-more" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += `<div class="days-steps-list">${steps.some(x => x.actions) ? taskNoteHtml(task) : ''}${steps.map(x => todayRow({ ...x, name: stepName(x), notes: '', who: '', actions: false }, day)).join('')}</div>`;
+  if (isOpen) html += `<div class="days-steps-list">${steps.some(x => x.actions) ? taskNoteHtml(task) : ''}${steps.map(x => todayRow({ ...x, name: stepName(x), notes: '', who: '', actions: false }, day) + (x.crossed ? '' : taskNoteHtml(stepOfTask(task, x.partId)).replace('task-note', 'task-note step-note'))).join('')}</div>`;
   return html;
 }
 const HIDE_DONE_KEY = 'ui:hideDone';   // the Hide checked switch on Today (screen state, not undoable)
@@ -581,9 +584,10 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
   return parts.join('');
 }
 // A row on Today opens only for its note and, when it stands for the whole task, its steps to tick.
-const hasMore = (task, partId = null) => !!task.notes || (!partId && task.parts.length > 0);
+const stepOfTask = (task, partId) => partId && task.parts.find(p => p.id === partId) || null;
+const hasMore = (task, partId = null) => !!task.notes || !!stepOfTask(task, partId)?.notes || (!partId && task.parts.length > 0);
 function plannedItems(day) {
-  return withCrossed(day).map(e => e.crossed ? crossedItem(e) : ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: hasMore(entryTask(appData, e), e.partId), planned: true, taskId: e.taskId, partId: e.partId || null, notes: entryTask(appData, e).notes, spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
+  return withCrossed(day).map(e => e.crossed ? crossedItem(e) : ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: hasMore(entryTask(appData, e), e.partId), planned: true, taskId: e.taskId, partId: e.partId || null, notes: [stepOfTask(entryTask(appData, e), e.partId)?.notes, entryTask(appData, e).notes].filter(Boolean).join('\n'), spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
 }
 // Every day tasks as rows, for Today here and in the Today app.
 function everyDayItems(today) {
@@ -718,6 +722,11 @@ function lineStep(key) {
   const kind = key.slice(0, 1), id = key.slice(2), x = kind === 'l' ? appData.doneLog.find(l => l.id === id) : kind === 'e' ? findEntry(appData, id) : { taskId: id.split(':')[0], partId: id.split(':')[1] };
   return [x?.taskId, x?.partId || null];
 }
+// The step a button is for: a row of a Steps bar, a note icon that says so, or a step's line under its task. null = the task.
+function stepOf(el, line) {
+  const own = el.closest('[data-step]'), box = own?.closest('[data-steps-task]');
+  return own ? [box ? box.dataset.stepsTask : lineTaskId(line), own.dataset.step] : el.closest('.steps-list') ? lineStep(line) : null;
+}
 function lineTaskId(key) {
   const kind = key.slice(0, 1), id = key.slice(2);
   if (kind === 'g') return lineTaskId(id.split(' ')[0]);
@@ -800,16 +809,20 @@ function showStepsAdded(taskId, day) {
   openBoxes.add(`${key}|steps`); renderView();
 }
 // fold: on This Week and Tasks it is a bar that opens (S257, S265); its id in openBoxes. Without it (Today) the steps just show.
+let openStepRow = null;   // the step of a Steps bar showing its options (S290): 'task|step'
 function stepsBox(task, fold = null, add = false) {
   if (!task || (task.paused && !fold) || !(add || task.parts.length)) return '';
   const today = todayString();
   return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}">${fold ? boxHead('Steps', task.parts.length, fold, add ? addStepsButton(task) : '') : `<div class="links-head"><strong>Steps</strong>${add ? addStepsButton(task) : ''}</div>`}${fold && !openBoxes.has(fold) ? '' : task.parts.map(p => {
     const done = stepIsDone(task, p, today), when = !p.lastDone ? 'Not done yet' : p.lastDone === today ? 'Done today' : `Last done ${friendlyDate(p.lastDone, parseDate(today))}`;
-    const text = `<span class="link-row-name">${escapeHtml(p.name)}</span><small>${[displaySetting('showMinutes') ? minutesText(partMinutes(task, p)) : '', when].filter(Boolean).join(' · ')}</small>`;
-    const tick = `<input type="checkbox" class="done-check" data-step-tick="${escapeHtml(p.id)}"${done ? ' checked' : ''}${task.paused ? ' disabled' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(p.name)}">`;
-    // On a card the box ticks and the name edits the step (S287, rule 66); on Today a tap anywhere ticks.
-    return fold ? `<div class="step-row${done ? ' done' : ''}">${tick}<button type="button" class="link-row-text step-name" data-action="edit-step" data-step="${escapeHtml(p.id)}" aria-label="Edit step ${escapeHtml(p.name)}">${text}</button></div>`
-      : `<label class="step-row${done ? ' done' : ''}">${tick}<span class="link-row-text">${text}</span></label>`;
+    const mins = displaySetting('showMinutes') ? minutesText(partMinutes(task, p)) : '', name = escapeHtml(p.name), id = escapeHtml(p.id);
+    const tick = `<input type="checkbox" class="done-check" data-step-tick="${id}"${done ? ' checked' : ''}${task.paused ? ' disabled' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${name}">`;
+    // On Today a tap anywhere ticks, but on the minutes it starts the step's timer, as on the other rows there (S258); its note is under it.
+    if (!fold) return `<label class="step-row${done ? ' done' : ''}">${tick}<span class="link-row-text"><span class="link-row-name">${name}</span><small>${[mins && canTimeRow({ done, taskId: task.id }) ? `<button type="button" class="step-min" data-action="timer" data-step="${id}" aria-label="${escapeHtml(`${mins}. Start timer for ${p.name}`)}"${appData.timer ? ' disabled' : ''}><u>${mins}</u></button>` : mins, when].filter(Boolean).join(' · ')}</small>${p.notes ? `<span class="step-note">${escapeHtml(p.notes)}</span>` : ''}</span></label>`;
+    // On a card the box ticks and the name opens the step's own options (S290).
+    const key = `${task.id}|${p.id}`, isOpen = openStepRow === key, toggle = `data-action="toggle-step" aria-expanded="${isOpen}"`;
+    const actions = [['edit-step', 'edit', 'Edit step'], ...(done || task.paused ? [] : [TIMER_ACTION])];
+    return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}">${tick}<div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
   }).join('') + (fold && add && task.parts.length ? addStepsRow(task) : '')}</div>`;
 }
 // Ticks or unticks one step. Used inside commitChange.
@@ -881,7 +894,7 @@ function crossedLine(row) {
   // The same line as in Completed (S286); steps left out together count as one, like stepsLine.
   const meta = metaRow(LINE_TOGGLE, row.minutes, steps ? `${row.ids.length} steps` : '', helperName(appData, task), steps ? lastDoneLink(taskLastDone(task), task.name) : entryLastDone(row, task));
   return `<div class="plan-task crossed${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title">${safe}</span></button>`, task)}
+    <span class="plan-task-title">${safe}</span></button>`, task, stepOfTask(task, row.partId))}
     ${meta}</div>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons([['restore-task', 'restoreTask', 'Restore task'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
@@ -1226,8 +1239,9 @@ function handleWeekClick(event) {
   if (kind === 'u' && ['done', 'skip', 'move'].includes(action)) { leftOverAct(action, id); return true; }
   switch (action) {
     case 'toggle-steps': toggleSteps(button.dataset.stepsFold); break;
-    case 'edit-step': { const box = button.closest('[data-steps-task]'); if (button.dataset.step) openEditStep(box.dataset.stepsTask, button.dataset.step); else openEditStep(...lineStep(line)); break; }   // js/tasklist.js
-    case 'notes': case 'tags': { const t = findTask(lineTaskId(line)); if (t) (action === 'notes' ? openNotesDialog : openTagsDialog)(t); break; }   // js/library.js
+    case 'edit-step': openEditStep(...stepOf(button, line)); break;   // js/tasklist.js
+    case 'toggle-step': { const key = stepOf(button, line).join('|'); openStepRow = openStepRow === key ? null : key; redrawOpened('.step-row', r => r.dataset.step && stepOf(r, line).join('|') === key); break; }
+    case 'notes': case 'tags': { const own = stepOf(button, line), t = findTask(own?.[0] || lineTaskId(line)); if (t) action === 'notes' ? openNotesDialog(t, own?.[1]) : openTagsDialog(t); break; }   // js/library.js
     case 'add-steps': openAddSteps(button.dataset.stepsFor, button); break;   // js/tasklist.js
     case 'on-week': openOnWeek(line, Number(button.closest('[data-day]').dataset.day)); break;
     case 'toggle-box': toggleBox(button.dataset.box); break;
@@ -1242,7 +1256,7 @@ function handleWeekClick(event) {
     case 'change': if (kind === 'p') { const [t, part, date] = id.split(':'); openChangeNext(t, [part || null], date); } else openChangeTask([id]); break;   // js/changetask.js
     case 'restore-task': restoreCrossed(id.split(' ')); break;
     case 'done': kind === 'p' ? previewFinish(id) : kind === 'd' ? doneFromLibrary(id) : entryDone(id); break;
-    case 'timer': kind === 'p' ? startAheadTimer(id) : kind === 'd' ? startDailyTimer(id) : startTimer(id); break;
+    case 'timer': if (button.closest('[data-step]')) { startStepTimer(...stepOf(button, line)); break; } kind === 'p' ? startAheadTimer(id) : kind === 'd' ? startDailyTimer(id) : startTimer(id); break;
     case 'edit-entry': { if (kind === 'g' || kind === 'x') { const t = findTask(lineTaskId(line)); if (t) openTaskDialog(t); break; } if (kind === 'l') { const t = findTask(appData.doneLog.find(l => l.id === id)?.taskId); if (t) openTaskDialog(t); break; } if (kind === 'd' || kind === 'p' || kind === 'u') { const t = findTask(id.split(':')[0]); if (t) openTaskDialog(t); break; } const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); if (t?.id && findTask(t.id)) openTaskDialog(findTask(t.id)); break; }
     case 'not-done': kind === 'l' ? logNotDone(id) : kind === 'd' ? notDoneFromLibrary(id) : entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }

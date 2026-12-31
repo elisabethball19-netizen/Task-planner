@@ -199,13 +199,14 @@ function taskRow(task, showGroup = false) {
   if (isOpen) {
     const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
     const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = linksBox(task, null, null, `t:${task.id}|links`) + stepsBox(task, `t:${task.id}|steps`, !finished), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
+    // The same order as on This Week (ACTION_ORDER in js/week.js, S291), Delete task last.
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
-      ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
       ${!task.paused || finished ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
-      <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button>
       ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}
-      <button type="button" class="task-action" data-action="notes">${icon('note')}<span>Notes</span></button><button type="button" class="task-action" data-action="tags">${icon('tag')}<span>Tags</span></button>${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}</div>${boxes}`;
+      ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
+      <button type="button" class="task-action" data-action="notes">${icon('note')}<span>Notes</span></button><button type="button" class="task-action" data-action="tags">${icon('tag')}<span>Tags</span></button>${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}
+      <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button></div>${boxes}`;
   }
   return html + '</div>';
 }
@@ -382,16 +383,18 @@ function whoField(draft) {
 function pickedWho(body, draft) { const f = body.querySelector('[data-field=who]'); return f ? f.dataset.value : draft.who || ''; }
 /* S287 (her ask 2026-12-30): the windows that add or edit a task have its name and schedule only. Steps, links, notes and tags are on its
    card: two bars and two icons. */
-function openNotesDialog(task) {
-  const save = text => commitChange(text ? 'Edit notes' : 'Delete notes', d => { const t = d.tasks.find(x => x.id === task.id); if (text) t.notes = text; else delete t.notes; validateTask(touch(t), d.groups); });
+// partId: one step's own note (S290); the task's note is then shown above the box.
+function openNotesDialog(task, partId = null) {
+  const part = partId && task.parts.find(p => p.id === partId), now = (part || task).notes || ''; if (partId && !part) return;
+  const save = text => commitChange(text ? 'Edit notes' : 'Delete notes', d => { const t = d.tasks.find(x => x.id === task.id), on = part ? t.parts.find(p => p.id === partId) : t; if (text) on.notes = text; else delete on.notes; if (part) touch(on); validateTask(touch(t), d.groups); });
   const dialog = openFormDialog({
     title: 'Notes', saveLabel: 'Save notes', deleteLabel: 'Delete notes',
     build: body => {
       body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
-      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(task.name)}</p><textarea class="field-input field-notes" data-field="notes" rows="4" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(task.notes || '')}</textarea>`;
+      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(part ? `${task.name}: ${part.name}` : task.name)}</p>${part && task.notes ? `<p class="field-hint whole-note">Note for the whole task: ${escapeHtml(task.notes)}</p>` : ''}<textarea class="field-input field-notes" data-field="notes" rows="4" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(now)}</textarea>`;
     },
-    onSave: () => { const text = dialog.panel.querySelector('[data-field=notes]').value.trim(); return text === (task.notes || '') ? true : save(text); },
-    onDelete: task.notes ? () => save('') : null
+    onSave: () => { const text = dialog.panel.querySelector('[data-field=notes]').value.trim(); return text === now ? true : save(text); },
+    onDelete: now ? () => save('') : null
   });
   return dialog;
 }
@@ -401,8 +404,10 @@ function openTagsDialog(task) {
     : commitChange('Edit tags', d => { const t = touch(d.tasks.find(x => x.id === task.id)); t.tags = tagIdsFor(d, names); }));
 }
 // A task's row on This Week and How often: a small note icon right after its name when it has a note, like Needs Adjusting in Smorgas Board. A tap opens the note.
-function withNoteMark(nameHtml, task) {
-  return !task?.notes ? nameHtml : `<div class="name-with-note">${nameHtml}<button type="button" class="iconbtn note-mark" data-action="notes" title="Notes" aria-label="Notes for ${escapeHtml(task.name)}">${icon('note')}</button></div>`;
+// part: the step the row is for. Its own note comes first (S290); only = a step under its task, so the task's note isn't shown again.
+function withNoteMark(nameHtml, task, part = null, only = false) {
+  const own = part?.notes, on = own || (!only && task?.notes); if (!on) return nameHtml;
+  return `<div class="name-with-note">${nameHtml}<button type="button" class="iconbtn note-mark" data-action="notes"${own ? ` data-step="${escapeHtml(part.id)}"` : ''} title="Notes" aria-label="Notes for ${escapeHtml(own ? `${task.name}: ${part.name}` : task.name)}">${icon('note')}</button></div>`;
 }
 // With steps, the minutes box is the whole task; when every step has minutes it shows their total and can't be typed in.
 function showStepMinutes(body, parts, note = '') {
@@ -749,7 +754,7 @@ function handleLibraryClick(event) {
     case 'add-task': openTaskDialog(null); break;
     case 'toggle-task': closeBoxes(`t:${openTaskRow}`); closeBoxes(`t:${taskId}`); openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
-    case 'notes': if (!task) return false; openNotesDialog(task); break;   // no row of Tasks: This Week's (js/week.js)
+    case 'notes': if (!task || button.closest('[data-step],.steps-list')) return false; openNotesDialog(task); break;   // no row of Tasks: This Week's (js/week.js)
     case 'tags': if (!task) return false; openTagsDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
     case 'delete-task': deleteTask(taskId); break;

@@ -6,7 +6,8 @@
    data.timer: { entryId, taskId, partId, startedAt (ms), pausedMs (time spent paused), pausedAt (ms or null),
    forDate (started on Next week, S185: the turn it is for; entryId is null then),
    steps ([{ entryId, partId }]: all of a task's steps on one day timed together; Stop shares the minutes out by how long each is set to),
-   everyDay (true for a daily task, which has no line on the week) } */
+   everyDay (true for a daily task, which has no line on the week),
+   tick (true for one step started from a Steps bar, S290: Stop ticks it as its box does) } */
 const TIMER_RUNS = 3;
 function timerElapsed(timer, now = Date.now()) {
   if (!timer) return 0;
@@ -56,6 +57,12 @@ function startDailyTimer(taskId) {
   openEntry = null;
   commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId: null, everyDay: true, startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
 }
+// One step from a Steps bar or Today (S290), planned or not: Stop ticks it like its box does.
+function startStepTimer(taskId, partId) {
+  if (appData.timer || !findTask(taskId)?.parts.some(p => p.id === partId)) return;
+  openStepRow = null;
+  commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId, tick: true, startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
+}
 // Whole minutes shared out by weight; they add up to the total (at least 1 each).
 function shareMinutes(total, weights) {
   const all = weights.reduce((a, b) => a + b, 0); let sum = 0, given = 0;
@@ -79,6 +86,7 @@ function stopTimer() {
   commitChange('Done', d => {
     d.timer = null;
     const task = d.tasks.find(x => x.id === t.taskId);
+    if (t.tick) { finishStep(d, task, t.partId, minutes, today); return; }
     if (t.everyDay) { finishDaily(d, task, minutes, today); return; }
     const steps = (t.steps || []).filter(s => task.parts.some(p => p.id === s.partId)); if (t.steps && !steps.length) return;
     if (!t.steps) { finishTimed(d, t, minutes, today); return; }
@@ -91,6 +99,11 @@ function finishDaily(d, task, minutes, today) {
   recordTimedRun(task, null, minutes); touch(task);
   const had = d.doneLog.filter(l => l.taskId === task.id && l.everyDay && l.date === today), id = !had.length || taskLastDone(task) !== today ? markDone(d, task.id, null, true, today) : had.length === 1 && !had[0].partId ? had[0].id : null;
   const log = d.doneLog.find(l => l.id === id); if (log) touch(log).minutes = minutes;
+}
+function finishStep(d, task, partId, minutes, today) {
+  const part = task.parts.find(p => p.id === partId); if (!part) return;
+  recordTimedRun(task, part, minutes); touch(part); touch(task); setStepDone(d, task.id, partId, true, today);
+  const log = [...d.doneLog].reverse().find(l => l.taskId === task.id && l.partId === partId && l.date === today); if (log) touch(log).minutes = minutes;
 }
 // One timed task or step. t: { entryId, taskId, partId, forDate }. Used inside commitChange.
 function finishTimed(d, t, minutes, today) {
