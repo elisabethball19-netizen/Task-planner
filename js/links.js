@@ -5,14 +5,20 @@
      kind 'lead' = this task goes along with other; 'follow' = other goes along with this one; 'apart' = never on the same day.
      otherPart / part = only that step of the other task / of this one (null = the whole task). days and before are the follower's.
      from (apart) = the task that keeps it, when that is the other one.
+     After a number of times (S360, S338): kind 'after' = this task comes up once other was done `times` times, 'counts' = other comes up after this one;
+     with each, had and since as in task.after, which stays on the task that waits (one each).
    The links themselves stay where they were: task.link and task.moreLinks on the follower (a task may follow several, S191), task.apart on one of the two (js/tasks.js). */
 function linkRows(data, task) {
   const step = (t, id) => id && t.parts.some(p => p.id === id) ? id : null, timing = l => ({ roughly: !!l.roughly, days: Math.max(0, l.days || 0), before: !!l.before });
   const leads = task.kind === 'turn' ? taskLinks(task).map(l => [l, data.tasks.find(t => t.id === l.taskId && t.id !== task.id)]).filter(x => x[1]) : [];
   return [...leads.map(([l, lead]) => ({ kind: 'lead', other: lead.id, otherPart: step(lead, l.partId), part: null, ...timing(l) })),
     ...data.tasks.filter(t => t.id !== task.id && t.kind === 'turn' && isRepeating(t)).flatMap(t => taskLinks(t).filter(l => l.taskId === task.id).map(l => ({ kind: 'follow', other: t.id, otherPart: null, part: step(task, l.partId), ...timing(l) }))),
+    ...[afterOf(task)].filter(a => a && data.tasks.some(t => t.id === a.taskId)).map(a => ({ kind: 'after', other: a.taskId, ...countOf(a) })),
+    ...data.tasks.filter(t => t.id !== task.id && afterOf(t)?.taskId === task.id).map(t => ({ kind: 'counts', other: t.id, ...countOf(afterOf(t)) })),
     ...apartLines(data, task).map(x => ({ kind: 'apart', other: x.taskId, otherPart: x.partId, part: x.part, from: x.from }))];
 }
+const isCount = r => r.kind === 'after' || r.kind === 'counts';
+const countOf = a => ({ otherPart: null, part: null, times: a.times, each: !!a.each, had: a.had || 0, since: a.since || 0 });
 function linkOf(row, taskId) { const partId = row.kind === 'lead' ? row.otherPart : row.part; return { taskId, ...(partId ? { partId } : {}), roughly: row.roughly, days: row.days, before: row.before }; }
 function linkRowName(data, row) { return apartName(data, { taskId: row.other, partId: row.otherPart }); }
 function partName(task, id) { return task.parts.find(p => p.id === id)?.name || ''; }
@@ -21,11 +27,15 @@ function partName(task, id) { return task.parts.find(p => p.id === id)?.name || 
 function linkWhen(row, task, cardPart = null) {
   const what = row.part ? (row.part === cardPart ? 'this step' : partName(task, row.part)) : '';
   if (row.kind === 'apart') return what ? `Never the same day as ${what}` : 'Never the same day';
+  if (isCount(row)) {   // 'After every 10 times · 3 so far' on the counted task, 'After it’s done 10 times' on the one that waits
+    const so = `${afterCount(appData, row.kind === 'after' ? task : findTask(row.other))} so far`, times = `${row.times} times`;
+    return row.kind === 'after' ? `After it’s done ${row.times === 1 ? 'once' : times} · ${so}` : `After every ${row.times === 1 ? 'time' : times} · ${so}`;
+  }
   const n = row.days, side = (row.kind === 'lead') !== row.before ? 'before' : 'after', tail = what ? ` ${what}` : '', same = `The same day${what ? ` as ${what}` : ''}`;
   if (row.roughly) return n ? `About ${n === 1 ? '1 day' : `${n} days`} ${side}${tail}` : `${same} or up to 2 days ${side}`;
   return !n ? same : n === 1 ? `The day ${side}${tail}` : `${n} days ${side}${tail}`;
 }
-const linkRowKey = r => JSON.stringify([r.kind, r.other, r.otherPart || null, r.part || null, !!r.roughly, r.days || 0, !!r.before]);
+const linkRowKey = r => JSON.stringify([r.kind, r.other, r.otherPart || null, r.part || null, !!r.roughly, r.days || 0, !!r.before, ...(isCount(r) ? [r.times, r.each, r.had, r.since] : [])]);
 /* How often a task made from the Link task window starts out in Quick add (S249, S354): as often as the task it goes with, in the same months, so it comes
    every time (S250). Several set days a week, or several weekdays or weeks of a month, become that many days apart. */
 function sameRhythm(t) {
@@ -55,10 +65,30 @@ function saveLinkRows(d, t, was, rows, today) {
       if (left.length !== o.apart.length) { if (left.length) o.apart = left; else delete o.apart; touch(o); }
     }
   }
+  // After a number of times: one taken off goes on as About every, at the rhythm guessed so far.
+  const waits = r => r.kind === 'after' ? t : find(r.other), set = fresh.filter(isCount);
+  for (const r of gone.filter(isCount)) { const f = waits(r); if (f && !set.some(x => waits(x) === f)) setCount(d, f, null, null, today); }
+  for (const r of set) { const f = waits(r), main = r.kind === 'after' ? find(r.other) : t; if (f && main) setCount(d, f, main, r, today); }
   touch(t); moved.forEach(touch);
   for (const f of moved) placeLinked(d, f, today);
   if (moved.size && d.week) { ensureWeek(d, today); easeBusyDays(d, today, new Set([...moved].map(f => f.id))); }   // a task let go by its link doesn't stay on a day an appointment filled (S194)
   if (apart) { ensureWeek(d, today); settleApart(d, today, e => e.taskId === t.id); }
+}
+
+/* Makes a task wait until `main` was done r.times times (task.after, S338), or with main null takes that off it. Its own schedule goes: when it comes up
+   is up to the link now. New, it starts as Must do, so it is planned the week the count is up. commitChange then does the planning (settleCounts). */
+function setCount(d, f, main, r, today) {
+  const old = clone(f);
+  if (main) {
+    if (f.kind !== 'turn') { for (const k of ['days', 'startDate', 'until', 'evenAway', 'monthWeeks']) delete f[k]; f.pinnedDay = null; f.kind = 'turn'; }
+    f.after = { taskId: main.id, times: r.times, each: r.each, had: r.had, since: r.since }; Object.assign(f, afterRhythm(main, r.times, r.each));
+    if (!afterOf(old) && !fullWeek(old)) setFullWeek(f, 'must');
+  } else delete f.after;
+  if (f.every !== old.every || f.unit !== old.unit) f.rhythmSince = today;
+  if (d.week?.counted) for (const k of Object.keys(d.week.counted)) if (k.startsWith(`${f.id}:`)) delete d.week.counted[k];
+  touch(f); followTaskEdit(d, old, f);
+  if (keepOffKey(f) !== keepOffKey(old) || mustDo(f) !== mustDo(old)) clearKeptOff(d, f, today);
+  if (!main) placeMustDo(d, f, today);
 }
 
 /* ---------- the Links box on an opened card ---------- */
@@ -90,7 +120,7 @@ function linkButtons(r, other) {
 }
 // S191: whether a row's link is one this week couldn't keep, because the task that follows keeps to an earlier link.
 function rowMissed(data, r, task) {
-  if (r.kind === 'apart') return false;
+  if (r.kind === 'apart' || isCount(r)) return false;
   const f = r.kind === 'lead' ? task : data.tasks.find(t => t.id === r.other), l = taskLinks(f).find(l => l.taskId === (r.kind === 'lead' ? r.other : task.id));
   return !!l && linkMissed(data, f, l);
 }
@@ -130,7 +160,8 @@ function handleLinksClick(event) {
 /* The link in its own small window (her ask 2026-12-19, like Add to-do). Goes with: the other task,
    Roughly, [N] days after/before (at 0 the sentence reads 'the same day as') and one sentence. Doesn’t go with (S355; Keep apart in older notes, S165)
    names tasks, or single steps, that never share a day with this one: as many as she ticks (S166). When this task has steps, a
-   last field picks which one the link is for. Nothing is saved here: onSave gets the task's new rows.
+   last field picks which one the link is for. After a number of times (S360, her pick 2026-12-31; under Schedule before): one of the two comes up once the
+   other was done [10] times, for a start the one that comes less often; The other way around turns it. Nothing is saved here: onSave gets the task's new rows.
    me: the task, or its draft in Edit task; rows: all its links; row: the one being edited; part: the step whose card it was opened
    from; canFollow: only a Roughly task can follow others. */
 function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, onSave }) {
@@ -146,7 +177,19 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
   const free = t => !rest.some(r => r.kind !== 'apart' && r.other === t.id), taskOf = v => findTask(asPick(v).other);
   const meFollows = v => canFollow && !linksBackTo(appData, taskOf(v), me.id) && free(taskOf(v));
   const otherFollows = v => !asPick(v).otherPart && taskOf(v).kind === 'turn' && !linksBackTo(appData, meNow, taskOf(v).id) && free(taskOf(v));
-  const choices = apart => withSteps(others()).filter(c => apart || meFollows(c.value) || otherFollows(c.value));
+  // After a number of times: whether w can wait for m. A task waits for one other, not in a circle, and a daily one doesn't. The link being edited doesn't count.
+  const waiter = row && isCount(row) ? (row.kind === 'after' ? me.id : row.other) : null, hadWas = waiter ? afterCount(appData, findTask(waiter)) : 0; let flip = false;
+  const canWait = (w, m) => {
+    const data = { ...appData, tasks: appData.tasks.map(t => t.id === waiter || t.id === made ? { ...t, after: undefined } : t) }, find = id => data.tasks.find(t => t.id === id);
+    return find(w).kind !== 'always' && !afterOf(find(w)) && !afterLeadsTo(data, find(m), w);
+  };
+  // { w, m, both }: which of the two waits, and whether it could be the other way around.
+  const countPair = () => {
+    const o = asPick(goes).other, mine = canWait(me.id, o), theirs = canWait(o, me.id), other = !mine || (theirs && (waiter && o === row.other ? waiter === o : o === made || rhythmDays(findTask(o)) >= rhythmDays(me)) !== flip);
+    return { w: other ? o : me.id, m: other ? me.id : o, both: mine && theirs };
+  };
+  const choices = kind => kind === 'count' ? appData.tasks.filter(t => t.id !== me.id && isRepeating(t) && (!t.paused || t.id === row?.other) && free(t) && (canWait(me.id, t.id) || canWait(t.id, me.id))).map(t => ({ value: t.id, label: t.name }))
+    : withSteps(others()).filter(c => kind === 'apart' || meFollows(c.value) || otherFollows(c.value));
   /* Which of the two the link is saved on, the one that follows (S186: 'Which one follows the other?' is gone, her note 2026-12-28).
      after / before is this task's side, and the earlier task sets the date: 'after' = this one follows, 'before' = the other does.
      A saved link stays on the task that has it. The step of this task is only for the other one following it; a task with set
@@ -161,11 +204,11 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
     return l.before && (l.days || l.roughly) ? 'other' : 'this';
   };
   // At 'the same day' a link has no side: it opens on after.
-  const isBefore = row && row.kind !== 'apart' && (row.days > 0 || row.roughly) && (row.kind === 'lead') === !!row.before;
+  const isBefore = row && row.kind !== 'apart' && !isCount(row) && (row.days > 0 || row.roughly) && (row.kind === 'lead') === !!row.before;
   /* S354 (her ask 2026-12-31): a name she doesn't have opens Quick add in place of the list, with the name filled in. Only repeating tasks
      can be linked, so it opens on the repeat form without the Repeats switch, as often as this task. Saved or closed, she is back here. */
-  const openQuickAddLinked = (name, land) => openTaskDialog(null, null, { name, ...sameRhythm(me) }, { trips: false, always: true, list: {
-    check: t => { if (t.kind === 'always') throw Error('A daily task can’t be linked. Pick fewer days.'); if (t.kind !== 'turn' && !canFollow) throw Error(`To go with ${me.name || 'this task'}, it needs About every as its schedule.`); },
+  const openQuickAddLinked = (name, land, count) => openTaskDialog(null, null, { name, ...sameRhythm(me), ...(count ? { mustDo: true, ...afterRhythm(me, count.times || 1, count.each), after: { ...count, taskId: me.id, since: Date.now() } } : {}) }, { trips: false, always: true, list: {
+    check: t => { if (t.kind === 'always') throw Error('A daily task can’t be linked. Pick fewer days.'); if (t.kind !== 'turn' && !canFollow && !count) throw Error(`To go with ${me.name || 'this task'}, it needs About every as its schedule.`); },
     land: ([id]) => { land(id); return true; } } });
   let read = null;
   const dialog = openFormDialog({
@@ -173,53 +216,60 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
     build: body => {
       body.classList.add('cal-dialog');
       const two = (cls, attr, list, on) => list.map(([k, t]) => `<button type="button" class="${cls}" ${attr}="${k}" aria-pressed="${k === on}">${t}</button>`).join('');
-      body.innerHTML = `<div class="radio-picks two-up link-kinds" role="group" aria-label="Kind of link">${two('radio-pick', 'data-link-kind', [['goes', 'Goes with'], ['apart', 'Doesn’t go with']], row?.kind === 'apart' ? 'apart' : 'goes')}</div>
+      body.innerHTML = `<div class="radio-picks two-up link-kinds" role="group" aria-label="Kind of link">${two('radio-pick', 'data-link-kind', [['goes', 'Goes with'], ['apart', 'Doesn’t go with'], ['count', 'After a number of times']], row?.kind === 'apart' ? 'apart' : row && isCount(row) ? 'count' : 'goes')}</div>
         ${pickerButton('link', '', '', 'Linked task')}
         <div data-goes-only><label class="switch-option"><input type="checkbox" class="preference-switch" data-field="link-roughly"${row?.roughly ? ' checked' : ''}><span>Roughly</span></label></div>
         <div class="field-row link-days-row" data-goes-only><input type="number" class="field-input field-number" data-field="link-days" inputmode="numeric" min="0" max="60" aria-label="Days" value="${row?.days || 0}">
           <span class="field-word" data-link-word>days</span><div class="quick-choices link-choices" data-link-side>${two('week-nudge', 'data-link-before', [['0', 'after'], ['1', 'before']], isBefore ? '1' : '0')}</div></div>
         <div class="field" data-my-step><span class="field-label">Which step of ${escapeHtml(me.name || 'this task')}?</span>${pickerButton('link-part', '', '', 'Which step')}</div>
-        <p class="sched-summary" data-link-summary role="status"></p>`;
-      const $ = sel => body.querySelector(sel), picker = $('[data-field=link]'), on = sel => $(sel).getAttribute('aria-pressed') === 'true', isApart = () => on('[data-link-kind=apart]');
+        <div data-count-only>${[['link-times', 'After how many times', row?.times || 10], ['link-had', 'Done so far', hadWas]].map(([k, text, v]) => `<div class="field"><div class="field-row setting-line"><span class="field-label">${text}</span><input type="number" class="field-input field-number" data-field="${k}" inputmode="numeric" min="0" max="500" aria-label="${text}" value="${v}"></div></div>`).join('')}
+        <label class="switch-option" data-link-each><input type="checkbox" class="preference-switch" role="switch" data-field="link-each"${!waiter || row.each ? ' checked' : ''}><span>Count each step as one time</span></label></div>
+        <p class="sched-summary" data-link-summary role="status"></p>
+        <button type="button" class="text-link" data-link-flip hidden>The other way around</button>`;
+      const $ = sel => body.querySelector(sel), picker = $('[data-field=link]'), on = sel => $(sel).getAttribute('aria-pressed') === 'true', isApart = () => on('[data-link-kind=apart]'), isTimes = () => on('[data-link-kind=count]'), kindNow = () => isApart() ? 'apart' : isTimes() ? 'count' : 'goes';
       const press = (attr, b) => body.querySelectorAll(`[${attr}]`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      read = () => isApart() ? { apart: true } : { ...asPick(goes), roughly: $('[data-field=link-roughly]').checked, days: Math.max(0, Math.floor(Number($('[data-field=link-days]').value) || 0)), before: on('[data-link-before="1"]') };
+      read = () => isApart() ? { apart: true } : isTimes() ? { count: true, ...asPick(goes), times: Number($('[data-field=link-times]').value), had: Number($('[data-field=link-had]').value), each: $('[data-field=link-each]').checked } : { ...asPick(goes), roughly: $('[data-field=link-roughly]').checked, days: Math.max(0, Math.floor(Number($('[data-field=link-days]').value) || 0)), before: on('[data-link-before="1"]') };
       const refresh = () => {
         const l = read(), step = myPart ? partName(me, myPart) : '', list = l.apart ? picks : goes ? [goes] : [];
         const text = list.length ? list.map(nameOf).join(', ') : l.apart ? 'Pick tasks' : 'Pick a task';
         picker.querySelector('.field-picker-text').textContent = text; picker.classList.toggle('picker-empty', !list.length); // muted like a placeholder (her note 2026-12-19)
         picker.setAttribute('aria-label', `${l.apart ? 'Doesn’t go with' : 'Linked task'}${list.length ? `: ${text}` : ''}`);
-        body.querySelectorAll('[data-goes-only]').forEach(el => { el.hidden = !!l.apart; });
-        $('[data-my-step]').hidden = !me.parts.length || (!l.apart && !(goes && otherFollows(goes)));
+        body.querySelectorAll('[data-goes-only]').forEach(el => { el.hidden = !!(l.apart || l.count); }); $('[data-count-only]').hidden = !l.count;
+        const pair = l.count && goes ? countPair() : null; $('[data-link-flip]').hidden = !pair?.both;
+        $('[data-link-each]').hidden = !(pair ? findTask(pair.m) : me).parts.length;
+        $('[data-my-step]').hidden = !!l.count || !me.parts.length || (!l.apart && !(goes && otherFollows(goes)));
         const p = $('[data-field=link-part]'); p.querySelector('.field-picker-text').textContent = step || 'All steps'; p.setAttribute('aria-label', `Which step: ${step || 'All steps'}`);
         // 'days after / before' always shows, also at 0 or empty; the sentence says 'the same day as' (her note 2026-12-19, 15:40).
         $('[data-link-word]').textContent = l.days === 1 ? 'day' : 'days';
         // Her wording (2026-12-19): one short sentence, 'Scheduled the day after Wash laundry'.
-        $('[data-link-summary]').textContent = !list.length ? '' : l.apart ? `${step ? `${step} is never` : 'Never'} on the same day as ${orList(picks.map(nameOf))}`
+        $('[data-link-summary]').textContent = !list.length ? '' : pair ? `${findTask(pair.w).name} comes up each time ${findTask(pair.m).name} has been done${l.times === 1 ? '' : ` ${l.times || 0} times`}.` : l.apart ? `${step ? `${step} is never` : 'Never'} on the same day as ${orList(picks.map(nameOf))}`
           : `${step && follower(l) === 'other' ? `${step} is scheduled` : 'Scheduled'} ${linkText(l, nameOf(goes))}`;
       };
       // Goes with takes one task or step: several, or one that doesn't fit there, are taken off.
-      const keepGoes = () => { if (goes && !choices(false).some(c => c.value === goes)) { const whole = asPick(goes).other; goes = choices(false).some(c => c.value === whole) ? whole : ''; } };
+      const keepGoes = () => { if (goes && !choices(kindNow()).some(c => c.value === goes)) { const whole = asPick(goes).other; goes = choices(kindNow()).some(c => c.value === whole) ? whole : ''; } };
       body.addEventListener('click', event => {
         const kind = event.target.closest('[data-link-kind]'), side = event.target.closest('[data-link-before]');
         if (kind) {
           const was = isApart(); press('data-link-kind', kind);
-          if (isApart() && !was) { if (goes && !picks.length && !taken().includes(goes)) picks = [goes]; } else if (!isApart() && was) { goes = picks.length === 1 ? picks[0] : ''; keepGoes(); }
+          if (isApart() && !was) { if (goes && !picks.length && !taken().includes(goes)) picks = [goes]; } else if (!isApart() && was) { goes = picks.length === 1 ? picks[0] : ''; }
+          if (!isApart()) keepGoes();
           dialog.showError(''); refresh(); return;
         }
+        if (event.target.closest('[data-link-flip]')) { flip = !flip; refresh(); return; }
         if (side) { press('data-link-before', side); refresh(); return; }
         if (event.target.closest('[data-field=link-part]')) { openChoiceDialog({ title: 'Which step', choices: [{ value: '', label: 'All steps' }, ...me.parts.map(p => ({ value: p.id, label: p.name }))], value: myPart, onPick: v => { myPart = v; picks = picks.filter(x => !taken().includes(x)); dialog.showError(''); refresh(); } }); return; }
         if (event.target.closest('[data-field=link]')) {
-          const list = choices(isApart());
+          const list = choices(kindNow());
           if (!list.length && isApart()) { dialog.showError('There are no other weekly tasks to link to yet.'); return; }
           if (isApart()) { openApartPicker(list, picks, taken(), values => { picks = values; dialog.showError(''); refresh(); }); return; }
-          openChoiceDialog({ title: 'Link to a task', choices: list, value: goes, search: true, addNew: { note: 'as a new task', open: name => openQuickAddLinked(name, id => { made = goes = id; dialog.showError(''); refresh(); }) }, onPick: value => { goes = value; dialog.showError(''); refresh(); } });
+          openChoiceDialog({ title: 'Link to a task', choices: list, value: goes, search: true, addNew: { note: 'as a new task', open: name => openQuickAddLinked(name, id => { made = goes = id; flip = false; dialog.showError(''); refresh(); }, isTimes() ? { times: read().times, each: read().each, had: read().had } : null) }, onPick: value => { goes = value; flip = false; dialog.showError(''); refresh(); } });
         }
       });
       body.addEventListener('input', refresh); body.addEventListener('change', refresh); refresh();
     },
     onSave: () => {
       const l = read(), at = row ? rows.indexOf(row) : rows.length, put = list => { const next = [...rest]; next.splice(at, 0, ...list); return onSave(next); };
-      const overlap = (a, b) => !a || !b || a === b, sameDay = (g, x) => !g.roughly && !g.days && g.other === x.other && overlap(g.otherPart, x.otherPart) && overlap(g.kind === 'lead' ? null : g.part, x.part);
+      const overlap = (a, b) => !a || !b || a === b, sameDay = (g, x) => !isCount(g) && !g.roughly && !g.days && g.other === x.other && overlap(g.otherPart, x.otherPart) && overlap(g.kind === 'lead' ? null : g.part, x.part);
       const clash = g => Error(`It can’t be both on the same day as ${linkRowName(appData, g)} and never on the same day.`);
       if (l.apart) {
         if (!picks.length) throw Error('Pick the tasks it doesn’t go with.');
@@ -229,6 +279,13 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
         return put(list);
       }
       if (!goes || !taskOf(goes)) throw Error('Pick the task to link to.');
+      if (l.count) {
+        if (!(Number.isInteger(l.times) && l.times >= 1 && l.times <= 500)) throw Error('Times go from 1 to 500.');
+        if (!(Number.isInteger(l.had) && l.had >= 0 && l.had <= 500)) throw Error('Done so far goes from 0 to 500.');
+        // The same count goes on; another task, or a number she typed, starts from there.
+        const { w } = countPair(), same = waiter === w && row.other === l.other && row.each === l.each && l.had === hadWas;
+        return put([{ kind: w === me.id ? 'after' : 'counts', other: l.other, otherPart: null, part: null, times: l.times, each: l.each, had: same ? row.had : l.had, since: same ? row.since : Date.now() }]);
+      }
       const n = Number(dialog.panel.querySelector('[data-field=link-days]').value);
       if (!Number.isInteger(n) || n < 0 || n > 60) throw Error('Days must be a whole number from 0 to 60.');
       const who = follower(l), before = who === 'this' ? l.before : !l.before;   // the link keeps the follower's side

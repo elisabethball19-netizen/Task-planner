@@ -249,7 +249,7 @@ function openTimeList() {
 function allLinks(data) {
   const name = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }), tasks = data.tasks.filter(isRepeating).sort(name);
   const by = (kind, keep) => tasks.map(task => ({ task, rows: linkRows(data, task).filter(keep) })).filter(x => x.rows.length).map(x => ({ ...x, kind }));
-  return { goes: by('follow', r => r.kind === 'follow'), apart: by('apart', r => r.kind === 'apart' && !r.from) };
+  return { goes: by('follow', r => r.kind === 'follow'), counts: by('counts', r => r.kind === 'counts'), apart: by('apart', r => r.kind === 'apart' && !r.from) };
 }
 function openAllLinks() {
   openLinkRow = null; const closed = new Set(); let body;
@@ -257,7 +257,7 @@ function openAllLinks() {
     if (!body) return;
     const all = allLinks(appData), n = list => list.reduce((sum, x) => sum + x.rows.length, 0), at = body.scrollTop;
     const sec = (key, title, list) => list.length ? masterFold({ key, name: title, count: n(list) === 1 ? '1 link' : `${n(list)} links`, open: !closed.has(key), cls: '', data: `data-set-sec="${key}"`, tap: `data-set-fold="${key}"`, body: `<div class="all-links">${list.map(x => linksBox(x.task, null, x.rows)).join('')}</div>` }) : '';
-    body.innerHTML = sec('goes', 'Goes with', all.goes) + sec('apart', 'Doesn’t go with', all.apart) || '<p class="empty-note">No links yet. Tap + to link two tasks.</p>'; body.scrollTop = at;
+    body.innerHTML = sec('goes', 'Goes with', all.goes) + sec('counts', 'After a number of times', all.counts) + sec('apart', 'Doesn’t go with', all.apart) || '<p class="empty-note">No links yet. Tap + to link two tasks.</p>'; body.scrollTop = at;
   };
   const add = () => {
     const tasks = appData.tasks.filter(t => isRepeating(t) && t.kind !== 'always' && !t.paused).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
