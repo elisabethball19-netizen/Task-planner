@@ -1,8 +1,8 @@
 /* The three dots on Tasks > How often (S195-S198, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
-   its own window: Company and trips, How long tasks take, Full weeks, All links, Planned together (S205). They show the settings each task already
-   has, so a change here shows in Edit task and the other way round. The first three are a draft until the check, saved as one
+   its own window: Company and trips, How long tasks take, Full weeks, Outdoor tasks (O25), All links, Planned together (S205). They show the settings each task already
+   has, so a change here shows in Edit task and the other way round. The first four are a draft until the check, saved as one
    Undo step; All links works like the Links box on a card (js/links.js) and saves each change by itself. */
-const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['must', 'week', 'Full weeks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
+const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['must', 'week', 'Full weeks'], ['outdoor', 'sun', 'Outdoor tasks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
 function openTaskSettingsMenu() {
   const dialog = openFormDialog({
     title: 'Change many tasks', sheet: true, noSave: true,
@@ -13,7 +13,7 @@ function openTaskSettingsMenu() {
   });
   return dialog;
 }
-function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, must: openMustDoList, links: openAllLinks, together: openTogetherList }[key](); }
+function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, must: openMustDoList, outdoor: openOutdoorList, links: openAllLinks, together: openTogetherList }[key](); }
 
 // The tasks a window lists, in the sections of the How often tab, the paused ones last. Finished one-time tasks stay out.
 function settingSections(data, fits) {
@@ -132,6 +132,18 @@ function openMustDoList() {
       tab = b.dataset.fullTab; body.querySelector('[data-full-means]').textContent = means(); body.querySelectorAll('[data-full-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
     }),
     onSave: () => commitTaskSettings('Full weeks', appData.tasks.filter(t => draft.has(t.id)).map(t => setFullWeek(clone(t), draft.get(t.id))))
+  });
+}
+
+/* Outdoor tasks (O25): planned on a dry day when there is one (js/weather.js). Daily tasks have no other day. */
+function openOutdoorList() {
+  const draft = new Map();
+  return switchList({
+    title: 'Outdoor tasks', none: 'No tasks yet.', what: () => 'Outdoor task',
+    tip: () => weatherTown(appData) ? ['set-outdoor', 'Turn on the tasks you do outside. The app plans them away from rain and strong wind when the week has a better day.'] : ['set-outdoor-town', 'Turn on the tasks you do outside. To plan them on dry days, the app also needs your town: open Settings, then Weather.'],
+    sections: () => settingSections(appData, t => !(isRepeating(t) && isEveryDayTask(t))),
+    isOn: t => draft.has(t.id) ? draft.get(t.id) : !!t.outdoor, set: (t, on) => { if (!!t.outdoor === on) draft.delete(t.id); else draft.set(t.id, on); },
+    onSave: () => commitTaskSettings('Outdoor tasks', appData.tasks.filter(t => draft.has(t.id)).map(t => { const copy = clone(t); if (draft.get(t.id)) copy.outdoor = true; else delete copy.outdoor; return copy; }))
   });
 }
 

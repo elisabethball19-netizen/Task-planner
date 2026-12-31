@@ -32,7 +32,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const trip = () => p.evaluate(() => prepListFor(appData, 'trip'));
     await p.click('#settings');
     const groups = await p.locator('#settingsPanel > details > summary').allTextContents();
-    ok(groups.map(g => g.trim()).join('|') === 'Today|This Week|People|Master lists|Display|Backups', `${T}: Master lists sits after People (${groups.map(g => g.trim()).join(', ')})`);
+    ok(groups.map(g => g.trim()).join('|') === 'Today|This Week|Weather|People|Master lists|Display|Backups', `${T}: Master lists sits after People (${groups.map(g => g.trim()).join(', ')})`);
     await p.locator('[data-settings-group=lists] > summary').click();
     ok((await rows()).join('|') === 'Master packing list · 0 items|Trip prep · 7 prep tasks|Before company comes · 3 prep tasks|Birthday prep · 4 prep tasks|Tags · 9 tags', `${T}: five rows with counts (Tags since v151) (${(await rows()).join(' / ')})`);
     await p.screenshot({ path: `${shots}/${T}-settings-master-lists-360.png` });

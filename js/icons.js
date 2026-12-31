@@ -81,6 +81,13 @@ const ICONS = {
   pinOn: '<g transform="translate(12 12) scale(.8) translate(-12 -12) rotate(-45 12 12)"><path fill="currentColor" d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="M12 17v5"/></g>',
   split: '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3"/><path d="m15 9 6-6"/>',
   note: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.500 12.500h7M8.500 16.500h5"/>',
-  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>'
+  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+  // Weather (O25), drawn for this app in the same strokes.
+  sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/>',
+  partsun: '<path d="M8.5 20h8.7a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 0A3.4 3.4 0 0 0 8.5 20z"/><path d="M5.2 13.2a4 4 0 1 1 6.3-4.9M8 1.8v1.6M1.8 9h1.6M3.6 4.6l1.2 1.2M12.4 4.6l-1.2 1.2"/>',
+  cloud: '<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 10.6 4 4 0 0 0 7 18.5z"/>',
+  rain: '<path d="M7 14.5h10a3.8 3.8 0 0 0 .6-7.55A5.8 5.8 0 0 0 6.2 7 3.8 3.8 0 0 0 7 14.5z"/><path d="M8.5 17.5l-1 3M12.5 17.5l-1 3M16.5 17.5l-1 3"/>',
+  snow: '<path d="M7 14.5h10a3.8 3.8 0 0 0 .6-7.55A5.8 5.8 0 0 0 6.2 7 3.8 3.8 0 0 0 7 14.5z"/><path d="M8 17.7v.01M12 17.7v.01M16 17.7v.01M10 20.7v.01M14 20.7v.01" stroke-width="2.6"/>',
+  wind: '<path d="M3 9h11a3 3 0 1 0-2.8-4M3 13h16a3 3 0 1 1-2.8 4M3 17h8a2.3 2.3 0 1 1-2.1 3.2"/>'
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`; }

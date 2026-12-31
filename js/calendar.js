@@ -355,10 +355,10 @@ function easeBusyDays(data, today, only = null) {
       const m = entryMinutes(data, e), leave = keptOff(data, entryTask(data, e), dateOf(d)), bunch = togetherKey(data, entryTask(data, e));
       let best = null;
       const free = mustDo(entryTask(data, e)) && !days.some(t => t !== d && dayFits(data, entryTask(data, e), dateOf(t)));   // only days off are left
-      for (const t of days) if (t !== d && (free || dayWeight(data, dateOf(t))) && !keptOff(data, entryTask(data, e), dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && (best === null || full(t) < full(best))) best = t;
+      for (const t of days) if (t !== d && (free || dayWeight(data, dateOf(t))) && !keptOff(data, entryTask(data, e), dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && !outdoorOff(data, entryTask(data, e), dateOf(t)) && (best === null || full(t) < full(best))) best = t;
       if (best === null && leave && !e.late) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); continue; }
       const mate = went.get(bunch);
-      if (mate !== undefined && dayFits(data, entryTask(data, e), dateOf(mate)) && (leave || (full(mate) + m < full(d) && !(times && full(mate) + m > 0))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === mate)) best = mate;
+      if (mate !== undefined && dayFits(data, entryTask(data, e), dateOf(mate)) && !outdoorOff(data, entryTask(data, e), dateOf(mate)) && (leave || (full(mate) + m < full(d) && !(times && full(mate) + m > 0))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === mate)) best = mate;
       if (best === null || (!leave && (full(best) + m >= full(d) || (times && full(best) + m > 0)))) continue;
       if (bunch && mate === undefined) went.set(bunch, best);
       load[d] -= m; load[best] += m; moveEntry(data, e.id, best, today); moved++;
@@ -384,7 +384,7 @@ function waitForNextWeek(data, lines, today) {
   }).filter(x => x.w && !filledByAppointment(data, x.date));
   for (const e of lines) {
     const task = entryTask(data, e), m = entryMinutes(data, e), bunch = togetherKey(data, task);
-    const open = days.filter(x => dayFits(data, task, x.date) && !x.there.some(o => (o.taskId === e.taskId && (o.partId || null) === (e.partId || null)) || apartClash(rules, o, e)));
+    const open = days.filter(x => dayFits(data, task, x.date) && !outdoorOff(data, task, x.date) && !x.there.some(o => (o.taskId === e.taskId && (o.partId || null) === (e.partId || null)) || apartClash(rules, o, e)));
     if (!open.length) continue;
     const mate = open.find(x => bunch && x === went.get(bunch) && x.load + m <= dayRoom(data, x.date)), to = mate || open.reduce((a, b) => (b.load + m) / b.w < (a.load + m) / a.w ? b : a);
     const group = [e, ...linkedEntries(data.week, e.id)];

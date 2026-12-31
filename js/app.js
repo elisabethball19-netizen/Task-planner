@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v357';
+const APP_VERSION = 'v358';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -54,6 +54,8 @@ function renderTopActions() {
       <div class="settings-group-content"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="doneToBottom"><span>Move done tasks to the bottom of the list</span></label></div></details>
     <details class="settings-group" data-settings-group="week"><summary>This Week${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><button type="button" class="prep-line" id="hoursLink">Hours you finish each day</button><div id="dayTimesSlot"></div></div></details>
+    <details class="settings-group" data-settings-group="weather"><summary>Weather${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
+      <div class="settings-group-content"><div id="weatherSlot"></div></div></details>
     <details class="settings-group" data-settings-group="people"><summary>People${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><div id="peopleSlot"></div></div></details>
     <details class="settings-group" data-settings-group="lists"><summary>Master lists${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
@@ -83,6 +85,7 @@ function updateTopActions() {
   if (typeof renderPeopleSlot === 'function') renderPeopleSlot();
   renderMasterListsSlot();
   renderDayTimes();
+  renderWeatherSlot();   // js/weather.js
   document.getElementById('undo').disabled = !canUndo();
   document.getElementById('redo').disabled = !canRedo();
   syncQuickBar();
@@ -103,12 +106,13 @@ function renderMasterListsSlot() {
   const slot = document.getElementById('masterListsSlot'); if (!slot) return;
   const n = appData.packItems?.length || 0;
   const row = (list, text) => `<button type="button" class="prep-line" data-master-list="${list}">${escapeHtml(text)}</button>`;
-  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}${row('birthday', `${PREP_LIST_TITLE.birthday} · ${prepListSummary('birthday')}`)}${row('tags', `Tags · ${appData.groups.length === 1 ? '1 tag' : `${appData.groups.length} tags`}`)}</div>`;
+  slot.innerHTML = `<div class="prep-lines master-list-lines">${row('packing', `Master packing list · ${n === 1 ? '1 item' : `${n} items`}`)}${row('trip', `${PREP_LIST_TITLE.trip} · ${prepListSummary('trip')}`)}${row('company', `${PREP_LIST_TITLE.company} · ${prepListSummary('company')}`)}${row('birthday', `${PREP_LIST_TITLE.birthday} · ${prepListSummary('birthday')}`)}${weatherTown(appData) ? row('wind', `High wind prep · ${windSummary()}`) : ''}${row('tags', `Tags · ${appData.groups.length === 1 ? '1 tag' : `${appData.groups.length} tags`}`)}</div>`;
   // Tags (her ask 2026-12-22 9:48 PM): Edit tags lives here, not as a pencil on Tasks.
 }
 function openMasterList(list) {
   if (list === 'packing') openMasterPackList();
   else if (list === 'tags') openGroupsList();
+  else if (list === 'wind') openWindList();   // js/weather.js
   else openPrepListDialog(list);
 }
 // Opening settings is a history step, so Android Back closes it (like a dialog).
@@ -121,9 +125,9 @@ function openSettings() {
 /* The X in Settings undoes what was changed there since it opened, like Meal Rotation (her pick 2026-12-23). Only the
    panel's own settings: a window opened from Settings (a person, a master list) has its own check and X, and a restored
    backup stays. The check, Back and the gear keep the changes. */
-const SETTINGS_STEPS = ['Display setting', 'Text size', 'Today setting', 'Week start day', 'Time for each day'];
+const SETTINGS_STEPS = ['Display setting', 'Text size', 'Today setting', 'Week start day', 'Time for each day', 'Weather'];
 let settingsStart = null;
-function panelSettings() { return { ...Object.fromEntries([...Object.keys(DISPLAY_DEFAULTS), 'doneToBottom', 'weekStartDay', 'dayTimes'].map(k => [k, appData.settings[k]])) }; }
+function panelSettings() { return { ...Object.fromEntries([...Object.keys(DISPLAY_DEFAULTS), 'doneToBottom', 'weekStartDay', 'dayTimes', 'weather'].map(k => [k, appData.settings[k]])) }; }
 function markSettingsStart() { settingsStart = { depth: undoStack.length, top: undoStack[undoStack.length - 1], settings: panelSettings(), holdTime: holdTime(), packTab: appStorage.read(PACK_TAB_KEY, null) }; }
 function cancelSettings() {
   const start = settingsStart, now = panelSettings();
@@ -225,6 +229,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'hoursLink') openHours();   // js/hours.js
   else if (button.dataset.thisIsMe) setThisIsMe(button.dataset.thisIsMe);
   else if (button.dataset.field === 'dayTime') pickDayTime(Number(button.dataset.weekday));
+  else if (button.dataset.field === 'town') openTownDialog();   // js/weather.js
   else if (button.dataset.masterList) openMasterList(button.dataset.masterList);
 });
 /* Quick bar, copied from Meal Rotation's #topQuickBar (ui.js, v663; her pick 2026-12-23): scrolling back up shows the top
@@ -329,6 +334,7 @@ function pickDayTime(wd) {
 document.getElementById('topActions').addEventListener('change', event => {
   const key = event.target.dataset?.setting;
   if (key) { const on = event.target.checked; commitChange('Display setting', d => { d.settings[key] = on; }); return; }
+  if (event.target.dataset?.weather) { setWeather({ [event.target.dataset.weather]: event.target.checked }); return; }   // js/weather.js
   if (event.target.name === 'holdTime' && event.target.checked) { setHoldTime(event.target.value); return; }   // shared with Meal Rotation, not in the data (S95)
   if (event.target.name === 'packTabLead' && event.target.checked) { const v = event.target.value; appStorage.write(PACK_TAB_KEY, null); commitChange('Display setting', d => { d.settings.packTabLead = v; }); return; }   // a new pick starts over: a trip brought in early, or put away, goes back to it
   if (event.target.name === 'textSize' && event.target.checked) { const v = event.target.value; commitChange('Text size', d => { d.settings.textSize = v; }); return; }
@@ -358,6 +364,7 @@ function reloadIfChangedElsewhere() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   shareCalendar();   // O20: a new day moves the window Meal Rotation reads
+  setTimeout(refreshWeather, 0);   // js/weather.js, once the saved data below is current
   if (reloadIfChangedElsewhere()) { shownDay = localDateString(); takeMealTripFood(); takeMealRestockTicks(); return; }
   takeMealTripFood(); takeMealRestockTicks();
   if (localDateString() !== shownDay) { shownDay = localDateString(); renderView(); }
@@ -373,6 +380,7 @@ shareCalendar();
 history.replaceState({ taskPlannerView: 'today' }, '');
 renderTopActions();
 showView('today', { push: false });
+refreshWeather();
 // O19: the app icon's Packing shortcut (manifest shortcuts) opens on Today with Pack on top, so Back lands on Today.
 if (['trips', 'packing'].includes(new URLSearchParams(location.search).get('view'))) { history.replaceState({ taskPlannerView: 'today' }, '', location.pathname); openPacking(); }
 if (dataLoadNote) showAppMessage(dataLoadNote);
