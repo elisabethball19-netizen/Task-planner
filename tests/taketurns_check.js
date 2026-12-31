@@ -34,7 +34,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
 
     // ---- the switch itself, tapped on This Week
     await start({}, [[3, 0], [3, 1], [3, 2]], false); same((await lines()).length, 3, 'off: all three steps come up together');
-    await p.locator('.plan-steps .plan-task-toggle').first().click(); await wait(); await p.locator('.plan-steps [data-box$="|steps"]').click(); await wait();
+    await p.locator('.plan-steps .plan-task-toggle').first().click(); await wait();
     ok(await p.locator('.turns-switch').count() === 1 && !await p.locator('[data-steps-turns]').isChecked(), `${T}: the switch is in the Steps bar, off at first`); await p.locator('.plan-steps').first().screenshot({ path: `${shots}/${T}-turns-off.png` });
     const before = await data(); await p.locator('.turns-switch').click(); await wait(); same((await lines()).map(x => x.slice(6)), ['C: Equifax'], 'on: one line, the first step');
     const card = p.locator('.plan-task.open'); ok(await card.locator('.step-row').count() === 3 && await card.locator('[data-steps-turns]').isChecked() && /Up next/.test(await card.locator('.step-row').first().innerText()), `${T}: the card stays open and says who is next`);

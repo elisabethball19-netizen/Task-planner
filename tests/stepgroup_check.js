@@ -18,7 +18,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const browser = await chromium.launch();
   for (const page of ['index.html', 'test.html']) {
     const N = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
-    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { openBoxes.has = () => true; })); await p.goto(`${base}/${page}`);
+    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/${page}`);
     await p.evaluate(() => { commitChange('x', d => { d.settings.setupDone = true; d.settings.doneToBottom = true; const T = f => d.tasks.push(makeTask({ minutes: 10, lastDone: '2026-11-01', ...f }));
         T({ id: 'w', name: 'Wipe baseboards', kind: 'turn', every: 1, unit: 'month', notes: 'Use the blue cloth', parts: [['a', 'Dining', 5], ['b', 'Upstairs hallway, landing and the kids’ bathroom', 15], ['c', 'Bedrooms', 10], ['d', 'Living room', 5], ['e', 'Kitchen', 5]].map(([id, name, minutes]) => ({ id, name, minutes, lastDone: '2026-11-01' })) });
         T({ id: 'g', name: 'Groceries' }); T({ id: 'k', name: 'Kegels', kind: 'always', every: 1, unit: 'day' });

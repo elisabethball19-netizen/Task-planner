@@ -19,7 +19,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const browser = await chromium.launch();
   for (const page of ['index.html', 'test.html']) {
     const N = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
-    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); /* the Links and Steps bars open (S257; closed at first: tests/todayplain_check.js) */ await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { openBoxes.has = () => true; })); await p.goto(`${base}/${page}`);
+    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/${page}`);
     await p.evaluate(() => { commitChange('x', d => { d.settings.setupDone = true; const T = f => d.tasks.push(makeTask({ minutes: 10, lastDone: '2026-12-01', ...f }));
         T({ id: 'w', name: 'Wash laundry', kind: 'pinned', days: [2], pinnedDay: 2, parts: [{ id: 'h', name: 'Household laundry', lastDone: '2026-12-01' }, { id: 'k', name: 'Kids laundry', lastDone: '2026-12-01' }] });
         T({ id: 'f', name: 'Fold laundry' }); T({ id: 't', name: 'Change all of the towels in the upstairs and downstairs bathrooms' }); T({ id: 'b', name: 'Wash bedding' }); T({ id: 'd', name: 'Dishes', kind: 'always', notes: 'x' }); T({ id: 'o', name: 'Garage', repeats: false }); }); refreshWeek(); undoStack = []; showView('week'); });

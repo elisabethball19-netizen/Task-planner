@@ -19,7 +19,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const browser = await chromium.launch();
   for (const page of ['index.html', 'test.html']) {
     const N = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 }), p = await ctx.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
-    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); /* the Links and Steps bars open (S257; closed at first: tests/todayplain_check.js) */ await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { openBoxes.has = () => true; })); await p.goto(`${base}/${page}`);
+    p.setDefaultTimeout(5000); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/${page}`);
     const plan = await p.evaluate(() => {
       const MON = '2026-12-14', out = {}, T = (id, f = {}) => makeTask({ id, name: id, minutes: 5, lastDone: '2026-12-01', ...f }), P = (id, ...days) => T(id, { kind: 'pinned', days, pinnedDay: days[0] });
       const L = (taskId, days = 0, before = false, roughly = false) => ({ taskId, roughly, days, before }), F = (...links) => setTaskLinks(T('x'), links);

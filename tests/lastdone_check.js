@@ -16,7 +16,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   const browser = await chromium.launch();
   for (const page of ['index.html', 'test.html']) {
     const p = await (await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 })).newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
-    await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { openBoxes.has = () => true; })); await p.goto(`${base}/${page}`);
+    await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await p.goto(`${base}/${page}`);
     await p.evaluate(() => {
       const MON = '2026-12-14', T = (id, name, day, f) => makeTask({ id, name, minutes: 10, kind: 'pinned', days: [day], pinnedDay: day, lastDone: '2026-12-08', ...f });
       const tasks = [T('plants', 'Water plants', 3), T('trash', 'Empty trash', 3, { minutes: 0 }), T('log', 'Learning log', 3, { lastDone: null }), T('robin', 'Wash the big windows upstairs and downstairs, inside and out', 3, { who: 'px', minutes: 120 }),
