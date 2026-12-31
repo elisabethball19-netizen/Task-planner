@@ -179,7 +179,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
   const free = t => !rest.some(r => r.kind !== 'apart' && r.other === t.id), taskOf = v => findTask(asPick(v).other);
   const meFollows = v => canFollow && !linksBackTo(appData, taskOf(v), me.id) && free(taskOf(v));
   const otherFollows = v => !asPick(v).otherPart && taskOf(v).kind === 'turn' && !linksBackTo(appData, meNow, taskOf(v).id) && free(taskOf(v));
-  /* After a number of times (S360) goes one way (S364, her note 2026-12-31 3:32 PM: 'works backwards to how I would expect'): the opened task is counted, the
+  /* After a number of times (S360) goes one way (S365, her note 2026-12-31 3:32 PM: 'works backwards to how I would expect'): the opened task is counted, the
      picked one comes up. flip = The other way around: the picked one is counted, this one comes up. The link being edited keeps its own way. */
   const waiter = row && isCount(row) ? (row.kind === 'after' ? me.id : row.other) : null, hadWas = waiter ? afterCount(appData, findTask(waiter)) : 0; let flip = waiter === me.id;
   // Why this task can't be picked that way, or ''. A task waits for one other, not in a circle, and a daily one doesn't. The link being edited doesn't count.
