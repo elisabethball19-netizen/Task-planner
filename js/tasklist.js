@@ -465,7 +465,8 @@ function handleTaskListInput(event) {
    corner button). Name, minutes, and when: Today, Tomorrow, a picked date, or no date. It is a one-time task
    (repeats: false). It has who does it too; steps, links, notes and tags are on the task's card (S287). A date in this week puts it on that
    day's card; a later date is planned when that week comes (task.dueDate).
-   preset.list: opened from a to-do list's window (S348): { put(draft, ids) saves the list with the new tasks on it, land(ids) shows it }. */
+   preset.list: opened from a to-do list's window (S348): { put(draft, ids) saves the list with the new tasks on it, land(ids) shows it }. A line or a note made into a task
+   uses it too (S355, js/notes.js), with extra() = what shows under Who does it; it is one task, so Add several isn't offered. */
 function openQuickAdd(preset = {}) {
   const today = todayString();
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
@@ -510,7 +511,7 @@ function openQuickAdd(preset = {}) {
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
             ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
-          ${whoField(draft)}${onDay ? '' : `<button type="button" class="add-part" data-add-several>${icon('plus')}<span>Add several tasks at once</span></button>`}`;
+          ${whoField(draft)}${preset.list?.extra?.() || ''}${onDay || preset.list?.extra ? '' : `<button type="button" class="add-part" data-add-several>${icon('plus')}<span>Add several tasks at once</span></button>`}`;
         wireTaskTips(body); showMore();
       };
       body.addEventListener('input', e => {

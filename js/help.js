@@ -135,7 +135,9 @@ const HELP_PAGES = [
     ['Tap a note', 'Tap a note to read it. To add to it, type under it in Add a line and tap the check mark {check}. At the top are:', [
       ['pin', 'Pin note', 'Keep it at the top of the page. Tap it again to unpin it. The other notes are in order, with the ones you changed last first.'],
       ['edit', 'Edit note', 'Change what it says, or delete it with the trash can there.']]],
-    ['Hold to edit', 'Hold a note, then let go, to edit it.'],
+    ['Make a task from a note', 'Open a note, hold a line, then let go. Tap Make a task {tasks} and Quick add opens with that line as the name. For the whole note, tap the pencil {edit}, then Make a task: the title becomes the task’s name and the rest goes in its notes. Your note stays as it is, unless you turn on the switch to remove it.'],
+    ['Copy a line', 'Hold a line in a note, then tap Copy line.', null, 'copy'],
+    ['Hold to edit', 'On the Notes page, hold a note, then let go, to edit it.'],
     ['Other notes', 'A note about one task belongs on that task: tap the task, then Notes {note}. For things to check off, make a to-do list on Tasks.']
   ] },
   { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [
