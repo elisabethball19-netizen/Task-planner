@@ -138,7 +138,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .task-toggle svg{width:21px;height:21px}   /* Meal Groups' row chevron */
 .task-summary{margin-top:1px;font-size:calc(12px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary)}
 .task-last-done{display:block;margin:1px 0 0;padding:2px 0;border:0;background:transparent;font-size:calc(12px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary);text-align:left}
-.task-actions{margin-right:-44px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;padding:6px 0 4px 0}
+/* The right column stands close to the left one, at the same spot on every card however wide it is (S313): --act-left is the left column,
+   just wide enough that the shorter names of a step's or link's icons, which start 33px further in, still line up with it. */
+.task-actions{--act-left:calc(58px + 60px*var(--text-factor,1));margin-right:-44px;display:grid;grid-template-columns:minmax(max-content,var(--act-left)) minmax(0,1fr);gap:0 8px;padding:6px 0 4px 0}
 .task-action{display:flex;align-items:center;gap:8px;min-height:36px;padding:3px 0;border:0;background:transparent;color:#3a424b;font-size:calc(14px * var(--text-factor,1));text-align:left}
 .task-action svg{width:20px;height:20px;flex:0 0 20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 
@@ -1054,6 +1056,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .recipe-tag-suggestion{border:0;cursor:pointer;min-height:32px;font:inherit;font-size:calc(14px * var(--text-factor,1))}
 .recipe-tag-suggestion.recipe-tag-new{background:#e9f4ee;color:#2f5f46}
 .recipe-tag-dialog-chips{margin:10px 0 8px}
+.whole-tags+.recipe-tag-dialog-chips{margin-top:0}   /* right under that line (S314) */
 .recipe-tag-dialog-field{margin:8px 0 10px}
 .recipe-tag-suggestions{max-height:40vh;overflow-y:auto;margin:0 0 6px}
 .cal-none{align-self:center;color:var(--text);min-height:40px;padding:4px 20px;font-size:calc(15px * var(--text-factor,1))}
@@ -1237,11 +1240,10 @@ body.trip-selecting .quick-add-fab{display:none}
 .link-paused .link-row-text small{color:#8a9297}
 .link-row-remove svg{width:20px;height:20px}
 .link-row-actions.task-actions{margin:0;padding:0 0 4px 23px}
-/* An opened step's or link's right column stands under the task's own right column (S308): half the box, less the 23px indent, the box's
-   10px and the gap. A longer label on the left pushes it over; one alone on the last row doesn't. --off: the task's icons are 8px wider than the box on Tasks. */
-body:not(.icons-only) :is(.link-row-actions,.step-row-actions,.steps-list .done>.plan-task-actions){grid-template-columns:minmax(max-content,calc(50% - 17.5px + var(--off,0px))) minmax(0,1fr);gap:0 10px}
+/* An opened step's or link's right column stands under the task's own right column (S308): the box's 10px and the 23px indent less.
+   A longer label on the left pushes it over; one alone on the last row doesn't. */
+body:not(.icons-only) :is(.link-row-actions,.step-row-actions,.steps-list .done>.plan-task-actions){grid-template-columns:minmax(max-content,calc(var(--act-left) - 33px)) minmax(0,1fr);gap:0 8px}
 body:not(.icons-only) :is(.link-row-actions,.step-row-actions)>.task-action:last-child:nth-child(odd){grid-column:1/-1}
-.task-row{--off:4px}
 /* S199: a day's steps under their task, on This Week and Today. */
 .steps-list{padding:0 0 2px}
 .steps-list>.plan-task{border:0}
@@ -1270,7 +1272,7 @@ body:not(.icons-only) :is(.link-row-actions,.step-row-actions)>.task-action:last
 .name-with-note>.link-row-toggle{flex:0 1 auto}
 .step-row.open{padding-bottom:0;min-height:0}
 .step-row-actions.task-actions{margin:0;padding:0 0 6px 23px}   /* under the name, as S293 */
-.step-row-actions .task-action{gap:6px}
+:is(.step-row-actions,.link-row-actions) .task-action{gap:6px}
 .steps-box .step-head .note-mark{margin:-2px 0 -12px}
 .step-min{position:relative;padding:0;border:0;background:none;color:inherit;font:inherit}
 .step-min::after{content:"";position:absolute;inset:-6px -8px -8px}

@@ -73,6 +73,26 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       ok(await p.evaluate(() => { const b = [...document.querySelectorAll('.steps-list .plan-task.open .task-action')].map(e => ({ l: e.getBoundingClientRect().left, t: e.getBoundingClientRect().top, r: Math.max(...[...e.querySelectorAll('span')].map(s => { const g = document.createRange(); g.selectNodeContents(s); return g.getBoundingClientRect().right; })) })); return b.every(x => b.every(y => y.t !== x.t || y.l <= x.l || x.r < y.l)) && document.documentElement.scrollWidth <= innerWidth; }), `${T}: ${size}: none of them touch`);
       await p.locator('.plan-steps').first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-new-steps-${size}.png` }); await p.locator('.plan-steps .plan-task-name').first().tap(); await wait(40);
     }
+    // ---- S313: the right column of icons at one spot, close to the left one, on This Week, Daily tasks and Tasks, however wide the card is
+    for (const w of [360, 412]) {
+      await p.setViewportSize({ width: w, height: 760 }); const out = [];
+      const at = async q => { await wait(60); out.push(await p.evaluate(q => { const g = document.querySelector(q), a = [...g.querySelectorAll('.task-action')], x = e => e.getBoundingClientRect(), t = e => { const r = document.createRange(); r.selectNodeContents(e.querySelector('span')); return r.getBoundingClientRect(); };
+        return { off: Math.round(x(a[1]).left - x(a[0]).left), gap: Math.round(x(a[1]).left - Math.max(...a.filter((_, i) => i % 2 === 0).map(e => t(e).right))), lines: a.every(e => t(e).height < 30), fits: a.every(e => t(e).right <= x(g).right + 1) }; }, q)); await p.locator(q).screenshot({ path: `${shots}/${T}-gap-${w}-${out.length}.png` }); };
+      await p.evaluate(() => { document.body.dataset.textSize = 'normal'; openBoxes.clear(); openSteps.clear(); showView('week'); openEntry = appData.week.entries.find(e => findTask(e.taskId)?.name === 'Call the vet') ? `e:${appData.week.entries.find(e => findTask(e.taskId)?.name === 'Call the vet').id}` : null; renderView(); }); await at('.day-card .plan-task.open .task-actions');
+      await p.evaluate(() => { openEntry = 'd:dish'; renderView(); }); await at('.daily-card .plan-task.open .task-actions');
+      await p.evaluate(() => { appStorage.write(LIBRARY_TAB_KEY, 'groups'); showView('tasks'); setGroupOpen('bucket:weekly', true); openTaskRow = 'a'; renderView(); }); await at('.task-row.open .task-actions');
+      ok(out.every(o => o.off === out[0].off && o.off <= 128 && o.gap >= 8 && o.lines && o.fits), `${T}: S313 ${w}px: ${JSON.stringify(out)}`);
+    }
+    // ---- S314, S315: the Tags window: no name at the top, the closable note, then the whole task's tags right above the step's own
+    await p.setViewportSize({ width: 360, height: 760 });
+    await p.evaluate(() => { showView('tasks'); commitChange('t', d => { const c = d.tasks.find(t => t.id === 'c'); c.tags = tagIdsFor(d, ['Bathrooms', 'Big weekly cleaning before company comes']); c.parts[0].tags = tagIdsFor(d, ['Upstairs']); }); });
+    const tagLines = () => top().locator('.form-dialog-body>*').evaluateAll(l => l.filter(e => e.offsetHeight).map(e => e.innerText.trim().split('\n')[0]).slice(0, 3).join(' | ')), tags = async part => { await p.evaluate(x => { openTagsDialog(findTask('c'), x); }, part); await wait(80); }, shut = async () => { await top().locator('[data-dialog-act=cancel]').tap(); await wait(); };
+    const NOTE = 'Tags help you find, filter, and combine tasks.', WHOLE = 'Tags for the whole task: Bathrooms, Big weekly cleaning before company comes';
+    await tags('c1'); ok(await tagLines() === `${NOTE} | ${WHOLE} | Upstairs`, `${T}: S314 a step's Tags window (${await tagLines()})`); ok(await top().getAttribute('aria-label') === 'Tags for Bathrooms: Upstairs', `${T}: its name is still read aloud`);
+    ok(await p.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect(), n = b('[data-tags-tip]'), w = b('.whole-tags'), h = b('[data-have]'); return n.bottom <= w.top && w.bottom <= h.top && h.top - w.bottom <= 20; }), `${T}: nothing overlaps`); await p.screenshot({ path: `${shots}/${T}-tags-step.png` });
+    await top().locator('.tip-x').tap(); await wait(60); ok(await tagLines() === `${WHOLE} | Upstairs | ` || (await tagLines()).startsWith(`${WHOLE} | Upstairs`), `${T}: S315 its X closes the note (${await tagLines()})`); await p.screenshot({ path: `${shots}/${T}-tags-closed.png` }); await shut();
+    await tags(null); ok(!(await tagLines()).includes(NOTE) && (await tagLines()).startsWith('Bathrooms'), `${T}: it stays closed for a whole task too, no name at the top (${await tagLines()})`); await top().locator('.tip-restore').tap(); await wait(60); ok((await tagLines()).startsWith(`${NOTE} | Bathrooms`), `${T}: the (i) in the window brings it back`); await p.screenshot({ path: `${shots}/${T}-tags-task.png` }); await shut();
+    await tags('c2'); ok((await tagLines()).startsWith(`${NOTE} | ${WHOLE}`), `${T}: and for steps again`); await shut();
     ok(!errors.length, `${T}: no errors ${errors.join(' | ')}`); await ctx.close();
   }));
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);

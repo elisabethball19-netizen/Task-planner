@@ -668,11 +668,12 @@ function openTagPicker(taskName, current, onDone, more = '') {
     if (!draft.some(n => tagKey(n) === tagKey(known))) draft.push(known);
   };
   const dialog = openFormDialog({
-    title: 'Tags', saveLabel: 'Save tags',
+    title: 'Tags', label: `Tags for ${taskName}`, saveLabel: 'Save tags',   // whose they are is only read aloud (S314)
     build: body => {
-      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(taskName)}</p>${more ? `<p class="field-hint">${escapeHtml(more)}</p>` : ''}<p class="field-hint">Tags help you find, filter, and combine tasks.</p><div class="recipe-tag-chips recipe-tag-dialog-chips" data-have></div>
+      body.innerHTML = `<p class="field-hint" data-tags-tip>Tags help you find, filter, and combine tasks.</p>${more ? `<p class="field-hint whole-tags">${escapeHtml(more)}</p>` : ''}<div class="recipe-tag-chips recipe-tag-dialog-chips" data-have></div>
         <input type="text" class="field-input recipe-tag-dialog-field" data-field="tag" placeholder="Type a tag" aria-label="Type a tag" autocomplete="off">
         <div class="recipe-tag-chips recipe-tag-suggestions" data-suggest aria-label="Your tags"></div>`;
+      dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-tags-tip]'), 'task-tags');
       const input = body.querySelector('[data-field=tag]');
       const paint = () => {
         const have = body.querySelector('[data-have]'), list = body.querySelector('[data-suggest]');
