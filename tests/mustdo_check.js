@@ -117,7 +117,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await box.isVisible() && !(await box.isChecked()) && /^About /.test(await text()), `${file}: Quick add > Repeats shows the switch, off at first`);
     const lines = async () => { await p.locator('[data-field=full-week]').last().click(); await p.waitForTimeout(300); const t = (await p.locator('.form-dialog').last().locator('.choice-option small').allInnerTexts()).join('|'); await p.screenshot({ path: '/tmp/task-planner-shots/fullweek-choices.png' }); await p.goBack(); await p.waitForTimeout(300); return t; };
     const every = p.locator('[data-field=every]').last(), was = await every.inputValue(), l1 = await lines(); await every.fill('3'); const l3 = await lines(); await every.fill(was);
-    ok(l1 === 'If it doesn’t fit this week, it’s scheduled next week|It’s always scheduled the week it’s due|May skip a whole week before it’s rescheduled' && l3.endsWith('|May skip 3 whole weeks before it’s rescheduled'), `${file}: S269, S273 a line under each choice, the last with the time she picked (${l1} / ${l3})`);
+    ok(l1 === 'It’s always scheduled the week it’s due|If it doesn’t fit this week, it’s scheduled next week|May skip a whole week before it’s rescheduled' && l3.endsWith('|May skip 3 whole weeks before it’s rescheduled'), `${file}: S269, S273 a line under each choice, the last with the time she picked (${l1} / ${l3})`);
     await box.click(); ok(await box.isChecked(), `${file}: Must get done is picked`);
     await box.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/mustdo-add-${width}.png` });
     await pickSched(p, 'days'); ok(!(await box.isVisible()), `${file}: hidden for Set days`);
@@ -130,7 +130,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(n => { setTaskListView({}); showView('tasks'); openTaskDialog(appData.tasks.find(x => x.name === n)); }, name); await p.waitForTimeout(300);
     ok(await box.isChecked(), `${file}: Edit task shows it on`); await p.screenshot({ path: `${shots}/mustdo-edit-${width}.png` });
     await box.click(); await p.goBack(); await p.waitForTimeout(300); ok(await st() === 'true,1', `${file}: Back cancels`);
-    ok(await p.evaluate(n => taskSummary(appData.tasks.find(x => x.name === n)).includes('Must get done'), name), `${file}: named on the task's line`);
+    ok(await p.evaluate(n => taskSummary(appData.tasks.find(x => x.name === n)).includes('Must do'), name), `${file}: named on the task's line`);
     const row = k => p.locator(`[data-field=${k}]`).last(), task = () => p.evaluate(n => { const t = appData.tasks.find(x => x.name === n); return [t.kind, !!t.mustDo, !!t.noTrips, !!t.noCompany].join(); }, name), save = async () => { await p.locator('.form-dialog-panel button[aria-label^=Save]:visible').last().click(); await p.waitForTimeout(400); };
     const edit = async () => { await p.evaluate(n => openTaskDialog(appData.tasks.find(x => x.name === n)), name); await p.waitForTimeout(300); };
     await edit(); ok(await row('noTrips').isVisible() && await row('noCompany').isVisible() && !(await row('noTrips').isChecked()) && !(await row('noCompany').isChecked()), `${file}: both switches at the bottom, off`);
