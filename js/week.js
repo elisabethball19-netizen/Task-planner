@@ -110,7 +110,7 @@ function stepsLine(group, day, date = null) {
     ${metaRow(toggle, minutes, `${steps.length} steps`, who, lastDoneLink(taskLastDone(task), task.name))}</div>
     <button type="button" class="iconbtn plan-task-toggle" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>${date || done ? '' : outdoorTip(steps.filter(e => !e.done))}
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons(actions)}</div>${linksBox(task, null, null, `${key}|links`)}
-      <div class="links-box steps-box">${boxHead('Steps', steps.length, box, done ? '' : addStepsButton(task))}${openBoxes.has(box) ? `<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>${done ? '' : addStepsRow(task)}` : ''}</div>` : ''}</div>`;
+      <div class="links-box steps-box">${boxHead('Steps', steps.length, box, done ? '' : addStepsButton(task))}${openBoxes.has(box) ? `<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>${done ? '' : addStepsRow(task) + turnsSwitch(task)}` : ''}</div>` : ''}</div>`;
 }
 // S220: what a someday task in spare time says under its name, and why it is there when opened.
 const SPARE_TEXT = 'If there’s time';
@@ -129,7 +129,7 @@ function entryLine(entry, step = false) {
   // This Week is the task manager: no tick boxes; Done lives in the task's menu (Today keeps the tick boxes).
   let html = `<div class="plan-task${entry.done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${key}">
     ${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-      <span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>`, task, stepOfTask(task, entry.partId))}
+      <span class="plan-task-title">${entry.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>`, task, stepOfTask(task, lineStepId(appData, entry)))}
       ${entryMeta(entry, task)}</div>
       <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}${step ? '' : outdoorTip([entry])}`;
   if (isOpen) html += (step ? '' : (isSpare(entry) ? spareNoteHtml(task, entry.partId) : '') + (longEntryNote(entry, task) ? longHtml(task) : '')) + `<div class="task-actions plan-task-actions">${entry.done ? actionButtons([['not-done', 'undo', 'Not done'], ...stepEdit([['edit-entry', 'edit', 'Edit task']], step)]) : actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...stepEdit(ENTRY_ACTIONS, step), ...(isSpare(entry) ? pinAction(task) : []), ...(longEntryNote(entry, task) ? splitAction(task) : [])])}</div>`;
@@ -141,7 +141,7 @@ function previewLine(entry, date, step = false) {
   const task = entryTask(appData, entry);
   const key = entryKey(entry, date), isOpen = openEntry === key, safe = escapeHtml(entryName(appData, entry));
   return `<div class="plan-task${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}">${step ? stepHead(entry, task, isOpen) : `<div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title">${safe}</span></button>`, task, stepOfTask(task, entry.partId))}
+    <span class="plan-task-title">${safe}</span></button>`, task, stepOfTask(task, lineStepId(appData, entry)))}
     ${entryMeta(entry, task)}</div>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`}
     ${isOpen ? (step ? '' : (isSpare(entry) ? spareNoteHtml(task, entry.partId) : '') + (longEntryNote(entry, task) ? longHtml(task) : '')) + `<div class="task-actions plan-task-actions">${actionButtons([['done', 'check', 'Done'], TIMER_ACTION, ...stepEdit(NEXT_ACTIONS, step), ...(isSpare(entry) ? pinAction(task) : []), ...(longEntryNote(entry, task) ? splitAction(task) : [])])}</div>${linksBox(task, entry.partId, null, `${key}|links`)}${step ? '' : stepsBox(task, `${key}|steps`, true)}` : ''}</div>`;
@@ -169,7 +169,7 @@ function metaRow(toggle, minutes, ...rest) { const text = metaText(minutes, rest
 function entryMeta(entry, task) {
   return metaRow(LINE_TOGGLE, entryMinutes(appData, entry), helperName(appData, task), isSpare(entry) ? SPARE_TEXT : '', entryLastDone(entry, task), longEntryNote(entry, task));
 }
-function entryLastDone(entry, task) { return lastDoneLink(((entry.partId && task.parts.find(p => p.id === entry.partId)) || task).lastDone, entryName(appData, entry)); }
+function entryLastDone(entry, task) { return lastDoneLink((stepOfTask(task, lineStepId(appData, entry)) || task).lastDone, entryName(appData, entry)); }
 function lastDoneLink(last, name) {
   const text = lastDoneText(last); if (!text) return '';
   const lead = last ? 'Last done ' : '';
@@ -185,7 +185,7 @@ const ENTRY_ACTIONS = [['move', 'move', 'Reschedule'], ['skip', 'skip', 'Not thi
    moves no other icon. Notes always starts a row (styles.css). Give the list in any order. */
 // A step's line under its task edits the step; Edit task is on the task above it (S287).
 const stepEdit = (list, step) => step ? list.map(a => a[0] === 'edit-entry' ? ['edit-step', 'edit', 'Edit step'] : a) : list;
-const ACTION_ORDER = ['edit-step', 'edit-entry', 'done', 'not-done', 'restore-task', 'notes', 'tags', 'skip', 'pause', 'move', 'change', 'pin', 'split', 'timer'];
+const ACTION_ORDER = ['edit-step', 'edit-entry', 'done', 'not-done', 'restore-task', 'notes', 'tags', 'next-step', 'skip', 'pause', 'move', 'change', 'pin', 'split', 'timer'];
 function actionButtons(list) {
   const at = a => ACTION_ORDER.includes(a[0]) ? ACTION_ORDER.indexOf(a[0]) : ACTION_ORDER.length;
   if (list.some(a => a[0] === 'edit-entry')) list = [...list, ['notes', 'note', 'Notes'], ['tags', 'tag', 'Tags']];   // S287: wherever a task can be edited
@@ -245,7 +245,7 @@ function dayCard(day, today, preview = null) {
 function pastList(title, items, date = '', done = false) {
   if (!items.length) return '';
   const name = x => x.prep ? `${x.prep.name} (${x.event.name})` : entryName(appData, x);
-  const row = x => `<li class="past-item" ${x.prep ? `data-event-id="${escapeHtml(x.event.id)}"${x.start ? ` data-start="${x.start}"` : ''}` : `data-task-id="${escapeHtml(x.taskId)}"`}>${date ? `<label class="past-item-mark"><input type="checkbox" class="done-check" data-past-check="${escapeHtml(x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : `t:${x.taskId}|${x.partId || ''}`)}" data-date="${date}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(name(x))}"></label>` : `<span class="past-item-mark">${icon('close')}</span>`}<span>${escapeHtml(name(x))}</span></li>`;
+  const row = x => `<li class="past-item" ${x.prep ? `data-event-id="${escapeHtml(x.event.id)}"${x.start ? ` data-start="${x.start}"` : ''}` : `data-task-id="${escapeHtml(x.taskId)}"`}>${date ? `<label class="past-item-mark"><input type="checkbox" class="done-check" data-past-check="${escapeHtml(x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : `t:${x.taskId}|${x.partId || ''}${done && entryStep(appData, x) ? `|${entryStep(appData, x).id}` : ''}`)}" data-date="${date}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(name(x))}"></label>` : `<span class="past-item-mark">${icon('close')}</span>`}<span>${escapeHtml(name(x))}</span></li>`;
   return `<div class="past-list"><p class="plan-task-group">${title}</p><ul>${items.map(row).join('')}</ul></div>`;
 }
 // count: every step counts, as on a past day.
@@ -343,10 +343,10 @@ function leftOverAct(action, line) {
 /* S261 (her ask 2026-12-30): a daily task opens like the others, with the icons that make sense every day: no Reschedule, Not this week or
    Change task. A done one keeps its place, with a check. */
 function dailyLine(task) {
-  const key = `d:${task.id}`, isOpen = openEntry === key, done = taskLastDone(task) === todayString(), safe = escapeHtml(task.name);
+  const key = `d:${task.id}`, isOpen = openEntry === key, done = taskLastDone(task) === todayString(), step = stepToday(task, todayString()), safe = escapeHtml(step ? `${task.name}: ${step.name}` : task.name);
   return `<div class="plan-task daily-card-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}" data-task-id="${escapeHtml(task.id)}"><div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title daily-card-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>`, task)}
-    ${metaRow(LINE_TOGGLE, taskMinutes(task), helperName(appData, task), lastDoneLink(taskLastDone(task), task.name))}</div>
+    <span class="plan-task-title daily-card-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${safe}</span></button>`, task, step)}
+    ${metaRow(LINE_TOGGLE, step ? partMinutes(task, step) : taskMinutes(task), helperName(appData, task), lastDoneLink(taskLastDone(task), task.name))}</div>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons([['edit-entry', 'edit', 'Edit task'], ...(done ? [['not-done', 'undo', 'Not done']] : [TIMER_ACTION, ['done', 'check', 'Done']]), ['pause', 'pause', 'Pause']])}</div>${stepsBox(task, `${key}|steps`, !done)}` : ''}</div>`;
 }
@@ -634,14 +634,14 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
   return parts.join('');
 }
 // A row on Today opens only for its note and, when it stands for the whole task, its steps to tick.
-const stepOfTask = (task, partId) => partId && task.parts.find(p => p.id === partId) || null;
+const stepOfTask = (task, partId) => partId && stepsOf(task).find(p => p.id === partId) || null;
 const hasMore = (task, partId = null) => !!task.notes || !!stepOfTask(task, partId)?.notes || (!partId && task.parts.length > 0);
 function plannedItems(day) {
-  return withCrossed(day).map(e => e.crossed ? crossedItem(e) : ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: hasMore(entryTask(appData, e), e.partId), planned: true, taskId: e.taskId, partId: e.partId || null, notes: [stepOfTask(entryTask(appData, e), e.partId)?.notes, entryTask(appData, e).notes].filter(Boolean).join('\n'), spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
+  return withCrossed(day).map(e => e.crossed ? crossedItem(e) : ({ key: `e:${e.id}`, name: entryName(appData, e), done: e.done, minutes: entryMinutes(appData, e), actions: hasMore(entryTask(appData, e), lineStepId(appData, e)), planned: true, taskId: e.taskId, partId: e.partId || null, notes: [stepOfTask(entryTask(appData, e), lineStepId(appData, e))?.notes, entryTask(appData, e).notes].filter(Boolean).join('\n'), spare: isSpare(e), who: helperName(appData, entryTask(appData, e)) }));
 }
 // Every day tasks as rows, for Today here and in the Today app.
 function everyDayItems(today) {
-  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ key: `d:${t.id}`, name: t.name, done: taskLastDone(t) === today, minutes: taskMinutes(t), actions: hasMore(t), taskId: t.id, notes: t.notes, who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
+  return everyDayTasks(appData, today).filter(everyDayFilter(appData, today)).map(t => ({ t, step: stepToday(t, today) })).map(({ t, step }) => ({ key: `d:${t.id}`, name: step ? `${t.name}: ${step.name}` : t.name, done: taskLastDone(t) === today, minutes: step ? partMinutes(t, step) : taskMinutes(t), actions: hasMore(t, step?.id), taskId: t.id, notes: [step?.notes, t.notes].filter(Boolean).join('\n'), who: helperName(appData, t), planned: false, mealPrep: isMealPrepTask(t) }));
 }
 let comingDay = null;       // the day open below the Coming up squares (none each time the app opens, her yes 2026-12-23)
 let comingHeight = 0;       // room kept below the squares so they stay put when a shorter day opens or the day closes
@@ -720,15 +720,18 @@ function renderToday(main) {
 /* ---------- changes ---------- */
 // Marks a task or step done today; returns the done-log id. Used inside commitChange.
 // turn: the date of the turn it was done for; kept only for one of next week's, so next week doesn't plan it again (S142).
-function markDone(d, taskId, partId, everyDay, today, late = false, turn = null) {
-  const task = d.tasks.find(t => t.id === taskId), part = partId && task.parts.find(p => p.id === partId), target = part || task;
+// step: for a task whose steps take turns (S340), the step it was; else the next one.
+function markDone(d, taskId, partId, everyDay, today, late = false, turn = null, step = null) {
+  const task = d.tasks.find(t => t.id === taskId), own = takesTurns(task) ? task.turnSteps.find(p => p.id === (step || partId)) || nextSteps(task)[0] : null; if (own) partId = null;
+  const part = partId && task.parts.find(p => p.id === partId), target = part || task;
   // A task with steps done as a whole (a one-time task's line, an Every day task) marks every step.
   const steps = part ? [] : task.parts, prevParts = steps.length ? Object.fromEntries(steps.map(p => [p.id, p.lastDone])) : null;
   const stepsLeft = steps.filter(p => !stepIsDone(task, p, today));   // steps ticked before (S187) have their minutes in their own logs
-  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part ? partMinutes(task, part) : stepsLeft.length && stepsLeft.length < steps.length ? stepsLeft.reduce((n, p) => n + partMinutes(task, p), 0) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}), ...(turn && d.week && turn > addDays(d.week.weekStart, 6) ? { forDate: turn } : {}), ...(prevParts ? { prevParts } : {}) });
+  const log = touch({ id: newId(), taskId, partId: partId || null, date: today, minutes: part || own ? partMinutes(task, part || own) : stepsLeft.length && stepsLeft.length < steps.length ? stepsLeft.reduce((n, p) => n + partMinutes(task, p), 0) : taskMinutes(task), everyDay, prevLastDone: target.lastDone, ...(taskHelper(d, task) ? { who: task.who } : {}), ...(late ? { late: true } : {}), ...(turn && d.week && turn > addDays(d.week.weekStart, 6) ? { forDate: turn } : {}), ...(prevParts ? { prevParts } : {}), ...(own ? { turnStep: own.id, stepPrev: own.lastDone } : {}), ...(own && task.nextStep === own.id ? { nextWas: own.id } : {}) });
   // A backdated done never makes the last-done date older.
   if (!target.lastDone || today >= target.lastDone) { target.lastDone = today; touch(target); if (part) touch(task); }
   steps.forEach(p => { if (!p.lastDone || today >= p.lastDone) { p.lastDone = today; touch(p); } });
+  if (own) { if (!own.lastDone || today >= own.lastDone) touch(own).lastDone = today; if (task.nextStep === own.id) delete task.nextStep; }
   d.doneLog.push(log); trimDoneLog(d);   // js/restock.js
   return log.id;
 }
@@ -736,6 +739,13 @@ function markDone(d, taskId, partId, everyDay, today, late = false, turn = null)
 function markUndone(d, logId) {
   const log = d.doneLog.find(l => l.id === logId); if (!log) return;
   const task = d.tasks.find(t => t.id === log.taskId), part = task && log.partId && task.parts.find(p => p.id === log.partId), target = part || task;
+  if (log.turnStep && takesTurns(task)) {   // S340: that step has its earlier date again, and its turn
+    const p = task.turnSteps.find(x => x.id === log.turnStep), others = d.doneLog.filter(l => l !== log && l.taskId === log.taskId && l.turnStep === log.turnStep);
+    others.forEach(l => { if (l.stepPrev === log.date) touch(l).stepPrev = log.stepPrev ?? null; });
+    if (p?.lastDone === log.date && !others.some(l => l.date === log.date)) touch(p).lastDone = log.stepPrev ?? null;
+    if (p && log.nextWas && !task.nextStep) task.nextStep = log.nextWas;
+    touch(task);
+  }
   // Done twice that day: the other done still counts, and takes over the date from before (S153).
   const twin = d.doneLog.filter(l => l !== log && l.taskId === log.taskId && (l.partId || null) === (log.partId || null) && l.date === log.date);
   if (twin.length) {
@@ -744,7 +754,7 @@ function markUndone(d, logId) {
     d.doneLog = d.doneLog.filter(l => l !== log); return;
   }
   if (target && target.lastDone === log.date) { target.lastDone = log.prevLastDone; touch(target); touch(task); }
-  if (task && log.prevParts) task.parts.forEach(p => { if (p.id in log.prevParts && p.lastDone === log.date) { p.lastDone = log.prevParts[p.id]; touch(p); } });
+  if (task && log.prevParts) stepsOf(task).forEach(p => { if (p.id in log.prevParts && p.lastDone === log.date) { p.lastDone = log.prevParts[p.id]; touch(p); } });
   d.doneLog = d.doneLog.filter(l => l.id !== logId);
 }
 
@@ -789,7 +799,7 @@ function findEntry(d, id) { return d.week?.entries.find(e => e.id === id); }
 function entryDone(id) {
   const name = entryName(appData, findEntry(appData, id)), today = todayString();
   openEntry = null;
-  commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today, e.late, e.forDate); e.done = true; e.doneDate = today; touch(e); });
+  commitChange('Done', d => { const e = findEntry(d, id); e.doneLogId = markDone(d, e.taskId, e.partId, false, today, e.late, e.forDate, entryStep(d, e)?.id); e.done = true; e.doneDate = today; touch(e); });
 }
 // O10: ticking a task from next week's preview does it today: it joins today's list as done.
 // date: the day it was planned for, so that turn isn't planned again (every kind of task since S152).
@@ -802,7 +812,7 @@ function markAhead(d, taskId, partId, date, today) {
   // A line moved to that day stands for its own turn (forDate) and is settled by this tick.
   const mine = e => e.taskId === taskId && (e.partId || null) === partId, next = date && previewNextWeek(d, today);
   const line = next && next.entries.find(e => mine(e) && !e.skipped && addDays(next.weekStart, e.day) === date), moved = d.week.entries.filter(e => mine(e) && e.moveTo && e.moveTo === date);
-  const logId = markDone(d, taskId, partId, false, today, !!line?.late), ahead = date ? { forDate: line?.forDate || date, ...(line?.spare ? { spare: true } : {}) } : {};
+  const logId = markDone(d, taskId, partId, false, today, !!line?.late, null, line?.step), ahead = date ? { forDate: line?.forDate || date, ...(line?.spare ? { spare: true } : {}) } : {};
   Object.assign(d.doneLog.find(l => l.id === logId), ahead);
   moved.forEach(e => { touch(e).doneBy = logId; });
   d.week.entries.push(newEntry({ ...ahead, ahead: true, taskId, partId, day: dayIndex(today, firstWeekday(d)), done: true, doneDate: today, doneLogId: logId }));
@@ -813,7 +823,8 @@ function markAhead(d, taskId, partId, date, today) {
    and the day's count agree with it. A later date leaves the mark: it was done that day too. partId null: the task as a whole. */
 function moveDoneMarks(d, taskId, partId, from, to) {
   if (!from || !d.week || from < d.week.weekStart || (to && to >= from)) return;
-  for (const log of d.doneLog.filter(l => l.taskId === taskId && (l.partId || null) === partId && l.date === from)) {
+  const turns = takesTurns(d.tasks.find(t => t.id === taskId));   // S340: partId is then the step whose turn it was
+  for (const log of d.doneLog.filter(l => l.taskId === taskId && (turns ? l.turnStep || null : l.partId || null) === partId && l.date === from)) {
     const line = d.week.entries.find(e => e.doneLogId === log.id);
     if (to) { touch(log).date = to; if (line) touch(line).doneDate = to; }
     else { markUndone(d, log.id); if (line) reopenEntry(d, line); }
@@ -823,10 +834,11 @@ function moveDoneMarks(d, taskId, partId, from, to) {
    also finishes the task's line that waits on today. A line planned for a later day stays. Used inside commitChange. */
 function settleEarlier(d, task, partId, from, to, today) {
   if (!d.week || !to || (from && to <= from) || to < addDays(today, -6)) return;
+  const step = takesTurns(task) ? partId : null; if (step) partId = null;   // S340
   const waits = e => e.taskId === task.id && !e.done && !e.skipped && e.day <= dayIndex(today, firstWeekday(d));
   const own = d.week.entries.find(e => waits(e) && (e.partId || null) === partId), whole = !own && partId && d.week.entries.find(e => waits(e) && !e.partId);
   if (!own && !whole) return;
-  const logId = markDone(d, task.id, partId, false, to, (own || whole).late, own?.forDate), line = own || (task.parts.every(p => stepIsDone(task, p, to)) ? whole : null);
+  const logId = markDone(d, task.id, partId, false, to, (own || whole).late, own?.forDate, step), line = own || (task.parts.every(p => stepIsDone(task, p, to)) ? whole : null);
   if (line) touch(Object.assign(line, { done: true, doneDate: to, doneLogId: logId }));
 }
 function logNotDone(id) { openEntry = null; commitChange('Not done', d => markUndone(d, id)); }
@@ -861,21 +873,46 @@ function showStepsAdded(taskId, day) {
 // fold: on This Week and Tasks it is a bar that opens (S257, S265); its id in openBoxes. Without it (Today) the steps just show.
 let openStepRow = null;   // the step of a Steps bar showing its options (S298): 'task|step'
 function stepsBox(task, fold, add = false) {
-  if (!task || !(add || task.parts.length)) return '';
+  const steps = task && stepsOf(task), turns = takesTurns(task), next = turns && nextSteps(task)[0]; if (!task || !(add || steps.length)) return '';
   const today = todayString();
-  return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}">${boxHead('Steps', task.parts.length, fold, add ? addStepsButton(task) : '')}${!openBoxes.has(fold) ? '' : task.parts.map(p => {
-    const done = stepIsDone(task, p, today), when = !p.lastDone ? 'Not done yet' : p.lastDone === today ? 'Done today' : `Last done ${friendlyDate(p.lastDone, parseDate(today))}`;
+  return `<div class="links-box steps-box" data-steps-task="${escapeHtml(task.id)}">${boxHead('Steps', steps.length, fold, add ? addStepsButton(task) : '')}${!openBoxes.has(fold) ? '' : steps.map(p => {
+    const done = stepIsDone(task, p, today), upNext = p === next, when = !p.lastDone ? 'Not done yet' : p.lastDone === today ? 'Done today' : `Last done ${friendlyDate(p.lastDone, parseDate(today))}`;
     const name = escapeHtml(p.name), id = escapeHtml(p.id);
     // On a card there is no box (S302): the name opens the step's options (S298), Done among them, and a done step has a green check in front, as a task there.
     const key = `${task.id}|${p.id}`, isOpen = openStepRow === key, toggle = `data-action="toggle-step" aria-expanded="${isOpen}"`;
-    const actions = [['edit-step', 'edit', 'Edit step'], ...(task.paused ? [] : done ? [['not-done', 'undo', 'Not done']] : [['done', 'check', 'Done'], ...(fold.startsWith('t:') ? [] : [TIMER_ACTION])])];   // no timer on Tasks, as on the task there (S324)
-    return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
-  }).join('') + (add && task.parts.length ? addStepsRow(task) : '')}</div>`;
+    const actions = [['edit-step', 'edit', 'Edit step'], ...(task.paused ? [] : done ? [['not-done', 'undo', 'Not done']] : [['done', 'check', 'Done'], ...(turns && !upNext ? [['next-step', 'doNext', 'Do next']] : []), ...(fold.startsWith('t:') ? [] : [TIMER_ACTION])])];   // no timer on Tasks, as on the task there (S324)
+    return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, ...(upNext ? [{ html: '<b class="step-next">Up next</b>' }] : []), when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
+  }).join('') + (add && steps.length ? addStepsRow(task) + turnsSwitch(task) : '')}</div>`;
 }
+/* S340 (her yes 2026-12-31): with this switch on, each turn of a repeating task is one of its steps, in order. In the Steps bar, where the steps are. */
+function turnsSwitch(task) {
+  return !isRepeating(task) || !(takesTurns(task) || task.parts.length > 1) ? '' : `<label class="turns-switch"><input type="checkbox" class="preference-switch" role="switch" data-steps-turns="${escapeHtml(task.id)}"${takesTurns(task) ? ' checked' : ''}><span>Steps take turns</span></label>`;
+}
+function setTurns(box) {
+  const id = box.dataset.stepsTurns, on = box.checked, day = Number(box.closest('.day-card, [data-day]')?.dataset.day ?? NaN); openStepRow = null;
+  if (!commitChange(on ? 'Steps take turns' : 'Steps take turns off', d => { const t = d.tasks.find(x => x.id === id); on ? startTurns(d, t) : stopTurns(d, t); validateTask(t, d.groups); })) { renderView(); return; }
+  showStepsAdded(id, day);   // its line on that day may be another one now; the card stays open
+  [...document.querySelectorAll('[data-steps-turns]')].find(b => b.dataset.stepsTurns === id)?.focus({ preventScroll: true });
+}
+// The step that goes next, picked by hand; after it the others follow as usual.
+function doNext(taskId, stepId) { commitChange('Do next', d => { Object.assign(touch(d.tasks.find(t => t.id === taskId)), { nextStep: stepId, turnFrom: stepId }); }); }
 // Ticks or unticks one step. Used inside commitChange.
 function setStepDone(d, taskId, partId, on, today) {
-  const t = d.tasks.find(x => x.id === taskId), p = t?.parts.find(x => x.id === partId); if (!p || stepIsDone(t, p, today) === on) return;
+  const t = d.tasks.find(x => x.id === taskId), p = t && stepsOf(t).find(x => x.id === partId); if (!p || stepIsDone(t, p, today) === on) return;
   const lines = () => (d.week?.entries || []).filter(e => e.taskId === taskId), daily = isEveryDayTask(t);
+  // S340: a step done, also out of turn, is that turn of the task; the others keep their order.
+  if (takesTurns(t)) {
+    if (on) {
+      const e = lines().filter(e => !e.done && !e.skipped).sort((a, b) => a.day - b.day)[0], logId = markDone(d, taskId, null, daily, today, e?.late, e?.forDate, partId);
+      if (e) touch(Object.assign(e, { done: true, doneDate: today, doneLogId: logId })); return;
+    }
+    while (stepIsDone(t, p, today)) {
+      const log = d.doneLog.findLast(l => l.taskId === taskId && l.turnStep === partId && l.date === today);
+      if (!log) { touch(p).lastDone = null; touch(t).lastDone = turnsLastDone(t); break; }   // a date typed under Last done
+      const line = lines().find(e => e.doneLogId === log.id); markUndone(d, log.id); if (line) reopenEntry(d, line);
+    }
+    return;
+  }
   if (on) {
     const open = lines().filter(e => !e.done && !e.skipped).sort((a, b) => a.day - b.day), own = open.find(e => e.partId === partId), whole = open.find(e => !e.partId);
     const logId = markDone(d, taskId, partId, daily, today, (own || whole)?.late, own?.forDate);
@@ -895,6 +932,7 @@ function setStepDone(d, taskId, partId, on, today) {
   lines().filter(e => !e.partId && e.done).forEach(e => reopenEntry(d, e));
 }
 function handleStepsChange(event) {
+  const turns = event.target.closest('[data-steps-turns]'); if (turns) { setTurns(turns); return true; }
   const box = event.target.closest('[data-step-tick]'); if (!box) return false;
   tickStep(box.closest('[data-steps-task]').dataset.stepsTask, box.dataset.stepTick, box.checked); return true;
 }
@@ -1244,7 +1282,7 @@ function notDoneFromLibrary(taskId) {
     for (const p of t.parts) if (p.lastDone === today) setStepDone(d, taskId, p.id, false, today);
     while (!t.parts.length && t.lastDone === today) {
       const log = [...d.doneLog].reverse().find(l => l.taskId === taskId && !l.partId && l.date === today);
-      if (!log) { touch(t).lastDone = null; break; }   // a date typed under Last done
+      if (!log) { stepsOf(t).forEach(p => { if (p.lastDone === today) touch(p).lastDone = null; }); touch(t).lastDone = takesTurns(t) ? turnsLastDone(t) : null; break; }   // a date typed under Last done
       const line = d.week?.entries.find(e => e.doneLogId === log.id);
       markUndone(d, log.id); if (line) reopenEntry(d, line);
     }
@@ -1274,9 +1312,9 @@ function pastDone(d, taskId, partId, date, today) {
   const task = d.tasks.find(t => t.id === taskId), start = d.week.weekStart, day = daysBetween(start, date);
   const e = dayResult(d, day).leftList.find(x => !x.prep && sameTask(x, taskId, partId)); if (!task || !e) return;
   const turn = e.forDate || addDays(start, e.day), own = !isRepeating(task) || e.day === day || turn <= date;
-  let minutes = null;
+  let minutes = null; const step = entryStep(d, e)?.id;   // S340
   if (own && e.done) { minutes = d.doneLog.find(l => l.id === e.doneLogId)?.minutes ?? null; markUndone(d, e.doneLogId); }
-  const id = markDone(d, taskId, partId, false, date, own && turn < date), log = d.doneLog.find(l => l.id === id); if (minutes !== null) log.minutes = minutes;
+  const id = markDone(d, taskId, partId, false, date, own && turn < date, null, step), log = d.doneLog.find(l => l.id === id); if (minutes !== null) log.minutes = minutes;
   // Done again on a later day: taking that one back must lead to this day.
   const next = d.doneLog.filter(l => sameTask(l, taskId, partId) && l.date > date && (!l.prevLastDone || l.prevLastDone < date)).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (next) { log.prevLastDone = next.prevLastDone; touch(next).prevLastDone = date; if (next.prevParts) next.prevParts = Object.fromEntries(Object.keys(next.prevParts).map(k => [k, date])); }
@@ -1291,10 +1329,11 @@ function pastDone(d, taskId, partId, date, today) {
   e.tookOff = extra; d.week.entries = d.week.entries.filter(x => !extra.includes(x));
   d.week.entries.forEach(x => { if (extra.some(y => y.id === x.linkedTo)) x.linkedTo = null; });
 }
-function pastUndone(d, taskId, partId, date, today) {
+// step: of a task whose steps take turns (S340), the one that was unchecked; another step done that day stays.
+function pastUndone(d, taskId, partId, date, today, step = null) {
   const task = d.tasks.find(t => t.id === taskId); if (!task) return;
-  const logs = d.doneLog.filter(l => l.taskId === taskId && l.date === date && !l.everyDay && (!partId || (l.partId || null) === partId)).reverse(), ids = new Set(logs.map(l => l.id));
-  const lines = d.week.entries.filter(e => e.taskId === taskId && e.done && (ids.has(e.doneLogId) || (e.doneDate === date && (!partId || (e.partId || null) === partId))));
+  const logs = d.doneLog.filter(l => l.taskId === taskId && l.date === date && !l.everyDay && (!partId || (l.partId || null) === partId) && (!step || l.turnStep === step)).reverse(), ids = new Set(logs.map(l => l.id));
+  const lines = d.week.entries.filter(e => e.taskId === taskId && e.done && (ids.has(e.doneLogId) || (!step && e.doneDate === date && (!partId || (e.partId || null) === partId))));
   for (const l of logs) {
     markUndone(d, l.id);
     if (d.doneLog.some(x => x !== l && sameTask(x, taskId, l.partId || null) && x.date === date)) continue;
@@ -1315,8 +1354,8 @@ function pastUndone(d, taskId, partId, date, today) {
 function checkPast(box) {
   const { pastCheck: key, date } = box.dataset, on = box.checked;
   if (key.startsWith('q:')) { setPrepDone(key.slice(2), on, date); return; }
-  const [taskId, partId] = key.slice(2).split('|');
-  if (!commitChange(on ? 'Done' : 'Not done', d => (on ? pastDone : pastUndone)(d, taskId, partId || null, date, todayString()))) renderView();
+  const [taskId, partId, step] = key.slice(2).split('|');
+  if (!commitChange(on ? 'Done' : 'Not done', d => (on ? pastDone : pastUndone)(d, taskId, partId || null, date, todayString(), step || null))) renderView();
 }
 
 /* ---------- taps ---------- */
@@ -1344,6 +1383,7 @@ function handleWeekClick(event) {
   switch (action) {
     case 'toggle-steps': toggleSteps(button.dataset.stepsFold); break;
     case 'edit-step': openEditStep(...stepOf(button, line)); break;   // js/tasklist.js
+    case 'next-step': doNext(...stepOf(button, line)); break;   // S340
     case 'toggle-step': { const key = stepOf(button, line).join('|'); openStepRow = openStepRow === key ? null : key; redrawOpened('.step-row', r => r.dataset.step && stepOf(r, line).join('|') === key); break; }
     case 'notes': case 'tags': { const own = stepOf(button, line), t = findTask(own?.[0] || lineTaskId(line)); if (t) action === 'notes' ? openNotesDialog(t, own?.[1]) : openTagsDialog(t, own?.[1]); break; }   // js/library.js
     case 'add-steps': openAddSteps(button.dataset.stepsFor, button); break;   // js/tasklist.js

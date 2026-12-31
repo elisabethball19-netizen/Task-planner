@@ -86,6 +86,7 @@ const HELP_PAGES = [
       ['tag', 'Planned together', 'Turn on a tag, like Upstairs, to plan its tasks on the same day. Tap its arrow to see and choose its tasks.']]],
     ['Too long for your days', 'This shows on a task that takes longer than any of your days has time for. Open it and tap Split it up {split} to make parts that fit. When a week has time left, a one-time task gets its parts one after another, one a day, until it’s finished. A repeating task gets all its parts every time it’s due. To change the parts, tap Steps on its card.'],
     ['Steps', 'If a task has steps, tap Steps on its card to see them. Tap {plus} there to add some. Tap a step’s name to mark it done, time it, add notes or tags, or change or delete it. You can mark a step done even if it wasn’t planned. The rest still get planned. When several steps land on the same day, they share one line there. Tap it to see them.'],
+    ['Steps take turns', 'For a repeating task with two or more steps, tap Steps on its card and turn on Steps take turns. Then only one step comes up each time, in order, like checking a different credit report every few months. How often counts for the whole task. To pick the step that goes next, tap it, then Do next {doNext}.'],
     ['Hold to edit', 'Hold a task, then let go, to edit it.'],
     ['Last done', 'The last day you did the task. Tap it to change the date.'],
     ['All tasks', 'One list of all your tasks, with these buttons at the top:', [

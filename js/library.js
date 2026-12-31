@@ -94,7 +94,7 @@ let groupSearch = '';   // the search box on Groups (screen state)
 function groupResults() {
   const q = groupSearch.trim().toLowerCase(), open = readSet(OPEN_GROUPS_KEY);
   // Search also finds a task by its tags (tags are for filtering and search, never shown; her ask 2026-12-22).
-  const hit = t => !q || t.name.toLowerCase().includes(q) || anyTags(appData, t).some(g => g.name.toLowerCase().includes(q)) || t.parts.some(p => p.name.toLowerCase().includes(q));
+  const hit = t => !q || t.name.toLowerCase().includes(q) || anyTags(appData, t).some(g => g.name.toLowerCase().includes(q)) || stepsOf(t).some(p => p.name.toLowerCase().includes(q));
   const finished = appData.tasks.filter(showsFinished), rest = appData.tasks.filter(t => !finished.includes(t));
   const live = rest.filter(t => !t.paused), paused = rest.filter(t => t.paused);
   const secs = [...RHYTHM_BUCKETS.map(([key, name]) => ({ id: `bucket:${key}`, key, name, items: live.filter(t => rhythmBucket(t) === key) })), { id: PAUSED_CARD, name: 'Paused', items: paused }, { id: COMPLETED_CARD, name: 'Completed', items: finished }].filter(s => s.items.length);
@@ -239,7 +239,7 @@ function deleteTask(id) {
 // Deleting a tag takes it off its tasks; the tasks stay (since tags, 2026-12-22; deleting a group used to delete its tasks).
 function deleteGroup(id) {
   const group = findGroup(id); if (!group) return false;
-  if (!commitChange('Delete tag', d => { d.groups = d.groups.filter(g => g.id !== id); for (const t of d.tasks) if (hasTag(t, id)) { for (const x of [t, ...t.parts]) if ((x.tags || []).includes(id)) touch(x).tags = x.tags.filter(y => y !== id); touch(t); } })) return false;
+  if (!commitChange('Delete tag', d => { d.groups = d.groups.filter(g => g.id !== id); for (const t of d.tasks) if (hasTag(t, id)) { for (const x of [t, ...stepsOf(t)]) if ((x.tags || []).includes(id)) touch(x).tags = x.tags.filter(y => y !== id); touch(t); } })) return false;
   showUndoToast(`${group.name} deleted`);
 }
 
@@ -390,9 +390,9 @@ function pickedWho(body, draft) { const f = body.querySelector('[data-field=who]
    card: two bars and two icons. */
 // partId: one step's own note (S298); the task's note is then shown above the box.
 function openNotesDialog(task, partId = null) {
-  const part = partId && task.parts.find(p => p.id === partId), now = (part || task).notes || ''; if (partId && !part) return;
+  const part = partId && stepsOf(task).find(p => p.id === partId), now = (part || task).notes || ''; if (partId && !part) return;
   // Deleted, by the trash or by clearing the box, it says so with Undo (S300).
-  const save = text => { const saved = commitChange(text ? 'Edit notes' : 'Delete notes', d => { const t = d.tasks.find(x => x.id === task.id), on = part ? t.parts.find(p => p.id === partId) : t; if (text) on.notes = text; else delete on.notes; if (part) touch(on); validateTask(touch(t), d.groups); }); if (saved && !text) afterDialogClosed(() => showUndoToast('Note deleted')); return saved; };
+  const save = text => { const saved = commitChange(text ? 'Edit notes' : 'Delete notes', d => { const t = d.tasks.find(x => x.id === task.id), on = part ? stepsOf(t).find(p => p.id === partId) : t; if (text) on.notes = text; else delete on.notes; if (part) touch(on); validateTask(touch(t), d.groups); }); if (saved && !text) afterDialogClosed(() => showUndoToast('Note deleted')); return saved; };
   const dialog = openFormDialog({
     title: 'Notes', label: `Notes for ${part ? `${task.name}: ${part.name}` : task.name}`, saveLabel: 'Save notes', deleteLabel: 'Delete notes',
     build: body => {
@@ -406,10 +406,10 @@ function openNotesDialog(task, partId = null) {
 }
 // partId: one step's own tags (S297). A step without any is planned with its task's.
 function openTagsDialog(task, partId = null) {
-  const part = partId && task.parts.find(p => p.id === partId); if (partId && !part) return;
+  const part = partId && stepsOf(task).find(p => p.id === partId); if (partId && !part) return;
   const was = taskTags(appData, part || task).map(g => g.name), whole = part ? taskTags(appData, task).map(g => g.name) : [];
   return openTagPicker(part ? `${task.name}: ${part.name}` : task.name, was, names => names.length === was.length && names.every((n, i) => n === was[i]) ? true
-    : commitChange('Edit tags', d => { const t = touch(d.tasks.find(x => x.id === task.id)), on = part ? touch(t.parts.find(p => p.id === partId)) : t; on.tags = tagIdsFor(d, names); if (part && !on.tags.length) delete on.tags; }),
+    : commitChange('Edit tags', d => { const t = touch(d.tasks.find(x => x.id === task.id)), on = part ? touch(stepsOf(t).find(p => p.id === partId)) : t; on.tags = tagIdsFor(d, names); if (part && !on.tags.length) delete on.tags; }),
     whole.length ? `Tags for the whole task: ${whole.join(', ')}` : '');
 }
 // A task's row on This Week and How often: a small note icon right after its name when it has a note, like Needs Adjusting in Smorgas Board. A tap opens the note.
@@ -419,7 +419,8 @@ function withNoteMark(nameHtml, task, part = null, only = false) {
   return `<div class="name-with-note">${nameHtml}<button type="button" class="iconbtn note-mark" data-action="notes"${own ? ` data-step="${escapeHtml(part.id)}"` : ''} title="Notes" aria-label="Notes for ${escapeHtml(own ? `${task.name}: ${part.name}` : task.name)}">${icon('note')}</button></div>`;
 }
 // With steps, the minutes box is the whole task; when every step has minutes it shows their total and can't be typed in.
-function showStepMinutes(body, parts, note = '') {
+function showStepMinutes(body, parts, note = '', turns = null) {
+  if (turns) { parts = turns.turnSteps.every(p => p.minutes !== null) ? [nextSteps(turns)[0]] : []; note = note || '(one step)'; }   // S340: the time of one turn
   const box = body.querySelector('[data-field=minutes]'), allTimed = parts.length > 0 && parts.every(p => p.minutes !== null);
   if (allTimed) box.value = parts.reduce((sum, p) => sum + p.minutes, 0);
   box.readOnly = allTimed; body.querySelector('[data-minutes-optional]').hidden = allTimed;
@@ -536,7 +537,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         body.querySelector('[data-days-note]').textContent = set >= 6 ? '(a daily task)' : '';
         // O7: minutes kept up by the timer say so until she types her own number.
         const timed = draft.timedRuns?.length && Number(body.querySelector('[data-field=minutes]').value) === task?.minutes;
-        showStepMinutes(body, draft.parts, timed ? '(from your timer)' : '');
+        showStepMinutes(body, draft.parts, timed ? '(from your timer)' : '', takesTurns(draft) ? draft : null);
         // A one-time task (Repeats off) has no rhythm, day or months.
         const weekly = body.querySelector('[data-field=repeat]').checked;
         body.querySelectorAll('[data-weekly-only]').forEach(el => { el.hidden = !weekly; });
@@ -633,6 +634,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         draft.every = Number(body.querySelector('[data-field=every]').value);
         draft.unit = body.querySelector('[data-field=unit]').dataset.value;
         draft.minutes = typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts);
+        if (takesTurns(draft) && draft.turnSteps.every(p => p.minutes !== null)) draft.minutes = task.minutes;   // S340: every step has its own
         if (draft.timedRuns && draft.minutes !== task?.minutes) delete draft.timedRuns; // her own number starts the average over
         draft.repeats = body.querySelector('[data-field=repeat]').checked;
         const weeklyGroup = draft.repeats, m0 = mode();
@@ -741,7 +743,7 @@ function openTagPicker(taskName, current, onDone, more = '') {
 
 function openLastDoneDialog(task) {
   const today = localDateString();
-  const rows = task.parts.length ? task.parts.map(p => [p.id, p.name, p.lastDone]) : [[null, null, task.lastDone]];
+  const rows = stepsOf(task).length ? stepsOf(task).map(p => [p.id, p.name, p.lastDone]) : [[null, null, task.lastDone]];
   const dialog = openFormDialog({
     title: 'Edit last done date', deleteLabel: 'Clear the date',
     build: body => {
@@ -753,21 +755,22 @@ function openLastDoneDialog(task) {
       if (values.some(v => v && (!isDateString(v) || v > today))) throw Error('Pick a date that is today or earlier.');
       return commitChange('Edit last done', d => {
         const t = d.tasks.find(x => x.id === task.id);
-        const was = t.parts.length ? t.parts.map(p => p.lastDone) : [t.lastDone], same = list => list.every(v => v === list[0]);
-        t.parts.forEach((p, i) => moveDoneMarks(d, t.id, p.id, was[i], values[i]));
-        if (same(was) && same(values)) moveDoneMarks(d, t.id, null, was[0], values[0]);
-        if (t.parts.length) t.parts.forEach((p, i) => settleEarlier(d, t, p.id, was[i], values[i], today)); else settleEarlier(d, t, null, was[0], values[0], today);
-        if (t.parts.length) t.parts.forEach((p, i) => { if (p.lastDone !== values[i]) touch(Object.assign(p, { lastDone: values[i] })); });
+        const parts = stepsOf(t), turns = takesTurns(t), was = parts.length ? parts.map(p => p.lastDone) : [t.lastDone], same = list => list.every(v => v === list[0]);
+        parts.forEach((p, i) => moveDoneMarks(d, t.id, p.id, was[i], values[i]));
+        if (!turns && same(was) && same(values)) moveDoneMarks(d, t.id, null, was[0], values[0]);
+        if (parts.length) parts.forEach((p, i) => settleEarlier(d, t, p.id, was[i], values[i], today)); else settleEarlier(d, t, null, was[0], values[0], today);
+        if (parts.length) parts.forEach((p, i) => { if (p.lastDone !== values[i]) touch(Object.assign(p, { lastDone: values[i] })); });
         else t.lastDone = values[0];
+        if (turns) t.lastDone = turnsLastDone(t);
         touch(t);
       });
     },
     onDelete: () => {
       if (!commitChange('Clear last done', d => {
         const t = d.tasks.find(x => x.id === task.id);
-        const was = t.parts.map(p => p.lastDone);
-        t.parts.forEach((p, i) => moveDoneMarks(d, t.id, p.id, was[i], null)); for (const from of new Set([t.lastDone, ...was])) moveDoneMarks(d, t.id, null, from, null);
-        t.lastDone = null; t.parts.forEach(p => touch(Object.assign(p, { lastDone: null }))); touch(t);
+        const parts = stepsOf(t), was = parts.map(p => p.lastDone);
+        parts.forEach((p, i) => moveDoneMarks(d, t.id, p.id, was[i], null)); for (const from of new Set([t.lastDone, ...was])) moveDoneMarks(d, t.id, null, from, null);
+        t.lastDone = null; parts.forEach(p => touch(Object.assign(p, { lastDone: null }))); touch(t);
       })) return false;
       afterDialogClosed(() => showUndoToast('Last done date cleared')); return true;
     }

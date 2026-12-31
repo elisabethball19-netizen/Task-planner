@@ -176,7 +176,7 @@ function openOutdoorList() {
 /* How long tasks take (S196): minutes typed right in the list, tasks at 0 on top. Where every step has its own minutes the steps have the
    boxes and the task shows their total, as in Edit task. A box left empty keeps the time it had. */
 function openTimeList() {
-  const typed = new Map(), allTimed = t => t.parts.length > 0 && t.parts.every(p => p.minutes !== null), fieldOf = (t, p) => p ? `${t.id}|${p.id}` : t.id;
+  const typed = new Map(), allTimed = t => stepsOf(t).length > 0 && stepsOf(t).every(p => p.minutes !== null), fieldOf = (t, p) => p ? `${t.id}|${p.id}` : t.id;
   const value = (t, p) => typed.has(fieldOf(t, p)) ? typed.get(fieldOf(t, p)) : String(p ? p.minutes : t.minutes), number = (t, p) => value(t, p) === '' ? (p ? p.minutes : t.minutes) : Number(value(t, p));
   const total = t => t.parts.reduce((sum, p) => sum + number(t, p), 0);
   const box = (t, p) => `<span class="field-row set-time"><input type="number" class="field-input field-number" inputmode="numeric" min="0" max="600" data-set-time="${escapeHtml(fieldOf(t, p))}" value="${escapeHtml(value(t, p))}" aria-label="${escapeHtml(`Minutes: ${t.name}${p ? `, ${p.name}` : ''}`)}"><span class="field-word">min</span></span>`;
@@ -189,8 +189,8 @@ function openTimeList() {
       return zero.length ? [{ key: 'zero', name: '0 minutes', items: zero.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })) }, ...rest] : rest;
     },
     count: items => items.length === 1 ? '1 task' : `${items.length} tasks`,
-    row: t => `<div class="tl-row" data-task-id="${t.id}"><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml(meta(t))}</span></span>${allTimed(t) ? `<span class="set-time-total" data-set-total="${t.id}">${total(t)} min</span>` : box(t)}</div>
-      ${allTimed(t) ? t.parts.map(p => `<div class="tl-row set-step" data-task-id="${t.id}"><span class="tl-name"><span class="tl-title">${escapeHtml(p.name)}</span></span>${box(t, p)}</div>`).join('') : ''}`,
+    row: t => `<div class="tl-row" data-task-id="${t.id}"><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml(meta(t))}</span></span>${allTimed(t) ? `<span class="set-time-total"${takesTurns(t) ? '>' : ` data-set-total="${t.id}">${total(t)} min`}</span>` : box(t)}</div>
+      ${allTimed(t) ? stepsOf(t).map(p => `<div class="tl-row set-step" data-task-id="${t.id}"><span class="tl-name"><span class="tl-title">${escapeHtml(p.name)}</span></span>${box(t, p)}</div>`).join('') : ''}`,
     wire: ({ box: list, body }) => {
       list.addEventListener('input', e => {
         const key = e.target.dataset.setTime; if (!key) return; typed.set(key, e.target.value.trim());
@@ -203,8 +203,8 @@ function openTimeList() {
       const edited = [];
       for (const t of appData.tasks) {
         const copy = clone(t);
-        if (allTimed(t)) { copy.parts.forEach(p => { const n = number(t, p); if (n !== p.minutes) touch(Object.assign(p, { minutes: n })); }); copy.minutes = taskMinutes(copy); } else copy.minutes = number(t);
-        if (JSON.stringify(copy) === JSON.stringify(t) || (copy.minutes === t.minutes && copy.parts.every((p, i) => p.minutes === t.parts[i].minutes))) continue;
+        if (allTimed(t)) { stepsOf(copy).forEach(p => { const n = number(t, p); if (n !== p.minutes) touch(Object.assign(p, { minutes: n })); }); if (!takesTurns(copy)) copy.minutes = taskMinutes(copy); } else copy.minutes = number(t);
+        if (JSON.stringify(copy) === JSON.stringify(t) || (copy.minutes === t.minutes && stepsOf(copy).every((p, i) => p.minutes === stepsOf(t)[i].minutes))) continue;
         delete copy.timedRuns;   // her own number starts the timer's average over, as in Edit task
         try { validateTask(copy, appData.groups); }
         catch (e) { const el = [...dialog.panel.querySelectorAll('[data-set-time]')].find(x => x.dataset.setTime.split('|')[0] === t.id); el?.scrollIntoView({ block: 'center' }); throw Error(`${t.name}: ${e.message}`); }
@@ -265,7 +265,7 @@ function openTogetherList() {
     // A task sits with its first tag that is on, so under another one it says where it goes instead.
     const elsewhere = (g, t) => { const main = g.together && (t.tags || []).includes(g.id) && taskTags(appData, t).find(x => x.together); return main && main.id !== g.id ? `Planned with ${main.name}` : ''; };
     // S297: a tag can be on some of a task's steps only.
-    const onSteps = (g, t) => (t.tags || []).includes(g.id) ? '' : `Only ${t.parts.filter(p => (p.tags || []).includes(g.id)).map(p => p.name).join(', ')}`;
+    const onSteps = (g, t) => (t.tags || []).includes(g.id) ? '' : `Only ${stepsOf(t).filter(p => (p.tags || []).includes(g.id)).map(p => p.name).join(', ')}`;
     body.innerHTML = `<p class="field-hint" data-set-tip>Tasks with a tag that’s on go on the same day when they can. Set days, exact dates and linked tasks still come first. It starts with your next plan, or tap Re-plan on This Week.</p><div>` + (tags.map(g => {
       const tasks = groupTasks(appData, g.id).filter(settingTask).sort(byName), on = open.has(g.id), name = escapeHtml(g.name);
       return `<div class="tag-row" data-tag-id="${escapeHtml(g.id)}"><div class="tl-row"><input type="checkbox" class="preference-switch" role="switch" data-tag-together${g.together ? ' checked' : ''} aria-label="Plan together: ${name}">

@@ -97,8 +97,8 @@ function afterUses(data, task, last, until = '9999-12-31') {
   const own = data.doneLog.filter(l => l.taskId === task.id && l.date === last).map(at), ownAt = own.length ? Math.max(...own) : null;
   const over = !!last && (last > sinceDay || (last === sinceDay && ownAt !== null && ownAt > a.since));   // done since it was set
   const logs = data.doneLog.filter(l => l.taskId === a.taskId && l.date < until && (over ? l.date > last || (l.date === last && ownAt !== null && at(l) > ownAt) : at(l) > (a.since || 0)));
-  const steps = l => l.partId ? [l.partId] : l.prevParts ? Object.keys(l.prevParts) : [''], had = over ? 0 : a.had || 0;
-  if (a.each || !main?.parts.length) return had + new Set(logs.flatMap(l => steps(l).map(s => `${l.date}|${a.each ? s : ''}`))).size;
+  const steps = l => l.partId || l.turnStep ? [l.partId || l.turnStep] : l.prevParts ? Object.keys(l.prevParts) : [''], had = over ? 0 : a.had || 0;
+  if (a.each || !main?.parts.length) return had + new Set(logs.flatMap(l => steps(l).map(s => `${l.date}|${a.each || l.turnStep ? s : ''}`))).size;
   return had + Math.min(...main.parts.map(p => new Set(logs.filter(l => steps(l).some(s => !s || s === p.id)).map(l => l.date)).size));
 }
 const taskPieces = task => task.parts.length ? task.parts : [task];
@@ -158,7 +158,7 @@ function planCandidates(data, weekStart, startDay) {
   for (const task of data.tasks) {
     if (task.paused || !isRepeating(task) || isEveryDayTask(task) || !taskActiveIn(task, months)) continue;
     const pieces = task.parts.length ? task.parts.map(p => ({ partId: p.id, lastDone: p.lastDone, minutes: partMinutes(task, p) }))
-      : [{ partId: null, lastDone: task.lastDone, minutes: task.minutes }];
+      : [{ partId: null, lastDone: task.lastDone, minutes: taskMinutes(task) }];
     for (const piece of pieces) {
       if (afterOf(task)) {   // S338: only once its count is reached. Its last time is put one rhythm before that day, so all the rules below take it as due since then.
         const due = afterDue(data, task, piece.lastDone); if (!due) continue;
@@ -229,7 +229,7 @@ function filledByAppointment(data, date, nudge = null) { const m = appointmentMi
 function weeklyNeed(data, today, withDaily = countsDaily(data)) {
   const month = parseDate(today).getMonth() + 1, pinned = Array(7).fill(0), others = []; let total = 0, daily = 0;
   for (const task of data.tasks) {
-    const minutes = taskMinutes(task);
+    const minutes = takesTurns(task) ? Math.round(task.turnSteps.reduce((n, p) => n + partMinutes(task, p), 0) / task.turnSteps.length) : taskMinutes(task);
     if (!minutes || task.paused || !isRepeating(task) || !taskActiveIn(task, [month]) || (task.kind === 'interval' && task.until && task.until < today)) continue;
     if (taskHelper(data, task)) { others.push(task); continue; }
     if (isEveryDayTask(task) && !withDaily) continue;
@@ -1277,6 +1277,7 @@ function laterDate(data, task) {
 /* After a task was edited (old = the task before): its last-done date and its lines on this week's plan follow it when it
    gets its first steps, loses all of them, or becomes an Every day task (those aren't on the week's plan). */
 function followTaskEdit(data, old, task) {
+  if (takesTurns(task) && !isRepeating(task)) { stopTurns(data, task); old = { ...old, parts: task.parts }; }   // S340: only a repeating task takes turns
   const had = old.parts.length > 0, has = task.parts.length > 0, week = data.week;
   if (!had && has) task.parts.forEach(p => { if (!p.lastDone) p.lastDone = old.lastDone; });
   if (had && !has) task.lastDone = taskLastDone(old);
@@ -1306,11 +1307,72 @@ function fitStepMinutes(task) {
   if (!task.parts.length) return;
   if (!untimed) task.minutes = sum; else if (sum || task.minutes) task.minutes = Math.max(task.minutes, sum ? sum + 5 * untimed : untimed);
 }
+/* S340 Steps take turns, on or off (inside a commitChange draft). On: a week, or a day of a task that comes several times a week, keeps one line for the
+   task instead of one for each step; the ones done stay. Off: each step has its own turn again. Done marks change along, so taking one back still works. */
+function startTurns(data, task) {
+  if (takesTurns(task) || !task.parts.length) return;
+  const steps = task.parts, ids = new Set(steps.map(p => p.id)), week = data.week;
+  const logs = data.doneLog.filter(l => l.taskId === task.id && ids.has(l.partId)), days = [...new Set(logs.flatMap(l => [l.date, l.prevLastDone]).filter(Boolean))].sort(), seen = new Set();
+  for (const l of [...logs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) {
+    const before = seen.has(l.date) ? l.date : days.filter(d => d < l.date).pop() || null; seen.add(l.date);
+    Object.assign(touch(l), { turnStep: l.partId, stepPrev: l.prevLastDone ?? null, prevLastDone: before, partId: null });
+  }
+  Object.assign(touch(task), { turnSteps: steps, parts: [] }); delete task.bySteps; task.lastDone = turnsLastDone(task);
+  if (task.kind === 'turn') task.rhythmAt = Date.now();   // days too soon after the last turn give way (settleTurns)
+  if (!week) return;
+  const spots = new Map(), rank = e => e.done ? 3 : !e.skipped ? 2 : e.moveTo ? 1 : 0;
+  for (const e of week.entries.filter(e => e.taskId === task.id && ids.has(e.partId))) { const k = manyTurns(task) ? e.day : ''; spots.set(k, [...(spots.get(k) || []), touch(Object.assign(e, { partId: null }))]); }
+  for (const list of spots.values()) {
+    list.sort((a, b) => rank(b) - rank(a) || a.day - b.day); const stay = list.filter(e => e === list[0] || e.done), gone = list.filter(e => !stay.includes(e));
+    week.entries.forEach(e => { if (gone.some(g => g.id === e.linkedTo)) e.linkedTo = list[0].id; }); takeOut(week, gone);
+  }
+  turnKeys(week, task, () => ['']);
+}
+function stopTurns(data, task) {
+  if (!takesTurns(task)) return;
+  const steps = task.turnSteps, week = data.week; task.parts = steps; delete task.turnSteps; delete task.nextStep; delete task.turnFrom; touch(task); fitStepMinutes(task);
+  for (const l of data.doneLog) if (l.taskId === task.id && l.turnStep) {
+    if (steps.some(p => p.id === l.turnStep)) Object.assign(l, { partId: l.turnStep, prevLastDone: l.stepPrev ?? null });
+    delete l.turnStep; delete l.stepPrev; delete l.nextWas; touch(l);
+  }
+  if (!week || !isRepeating(task)) return;
+  week.entries = week.entries.flatMap(e => {
+    if (e.taskId !== task.id || e.partId) return [e];
+    if (e.done) { const log = data.doneLog.find(l => l.id === e.doneLogId); if (log?.partId) touch(e).partId = log.partId; return [e]; }
+    const open = steps.filter(p => manyTurns(task) || !(p.lastDone >= week.weekStart));
+    return open.map((p, i) => touch({ ...e, id: i ? newId() : e.id, partId: p.id }));
+  });
+  week.entries.forEach(e => { if (e.linkedTo && !week.entries.some(x => x.id === e.linkedTo)) delete e.linkedTo; });
+  turnKeys(week, task, () => steps.map(p => p.id));
+}
+// What the week keeps by 'taskId:partId' goes over to the task's new lines.
+function turnKeys(week, task, to) {
+  const mine = k => k.startsWith(`${task.id}:`);
+  if (Array.isArray(week.unfit) && week.unfit.some(mine)) week.unfit = [...week.unfit.filter(k => !mine(k)), ...to().map(id => `${task.id}:${id}`)];
+  const old = Object.entries(week.waited || {}).filter(([k]) => mine(k)); if (!old.length) return;
+  old.forEach(([k]) => { delete week.waited[k]; }); to().forEach(id => { week.waited[`${task.id}:${id}`] = Math.max(...old.map(x => x[1])); });
+}
+/* S340 The step a line of such a task stands for, or null: the one it was done with; else the lines still open share out the turns by date. A line left
+   out, or missed on a past day, has none: that step is simply next again. Lines of next week's preview carry theirs (e.step, previewData). */
+function entryStep(data, e) {
+  const task = data.tasks.find(t => t.id === e.taskId); if (!takesTurns(task) || e.partId) return null;
+  if (e.done) { const id = data.doneLog.find(l => l.id === e.doneLogId)?.turnStep; return task.turnSteps.find(p => p.id === id) || null; }
+  if (e.crossed) return null;
+  const week = data.week, id = e.id || e.ids?.[0], today = localDateString(), on = x => x.moveTo || addDays(week.weekStart, x.day), mine = id && week ? week.entries.filter(x => x.taskId === e.taskId) : [];
+  if (!mine.some(x => x.id === id)) return task.turnSteps.find(p => p.id === e.step) || nextSteps(task)[0];
+  const at = mine.filter(x => !x.done && !x.drop && (x.moveTo ? !moveSettled(data, x) : !x.skipped && on(x) >= today)).sort((a, b) => on(a) < on(b) ? -1 : on(a) > on(b) ? 1 : 0).findIndex(x => x.id === id);
+  return at < 0 ? null : nextSteps(task, at + 1)[at];
+}
+// The step a line is about: its own, or the one whose turn it is.
+function lineStepId(data, e) { return e.partId || entryStep(data, e)?.id || null; }
+
 /* S262: more steps from the + on an opened card. rows: [{ name, minutes (null = none) }]; nearDay: the day of the card on This Week.
    The first ones share out the task's lines (followTaskEdit); later ones go beside the steps still open that day, or on every day still
    open for a task that comes several times a week. A repeating task's new step takes the task's last done date, so it comes with the rest. */
 function addSteps(data, taskId, rows, nearDay = null) {
-  const task = data.tasks.find(t => t.id === taskId), old = structuredClone(task), last = isRepeating(task) && old.parts.length ? taskLastDone(old) : null;
+  const task = data.tasks.find(t => t.id === taskId);
+  if (takesTurns(task)) { task.turnSteps.push(...rows.map(r => touch({ id: newId(), name: r.name, minutes: r.minutes, lastDone: null }))); touch(task); return; }   // S340
+  const old = structuredClone(task), last = isRepeating(task) && old.parts.length ? taskLastDone(old) : null;
   const parts = rows.map(r => touch({ id: newId(), name: r.name, minutes: r.minutes, lastDone: last }));
   task.parts.push(...parts); touch(task);
   fitStepMinutes(task);
@@ -1438,14 +1500,14 @@ function appPicksDay(data, task) {
 // Its pieces that are longer than that: [{ partId, minutes }], the task itself (partId null) or those of its steps.
 function longPieces(data, task, today) {
   if (!appPicksDay(data, task)) return [];
-  const pieces = task.parts.length ? task.parts.filter(p => isRepeating(task) || !p.lastDone).map(p => ({ partId: p.id, minutes: partMinutes(task, p) })) : [{ partId: null, minutes: task.minutes }];
+  const pieces = task.parts.length ? task.parts.filter(p => isRepeating(task) || !p.lastDone).map(p => ({ partId: p.id, minutes: partMinutes(task, p) })) : [{ partId: null, minutes: taskMinutes(task) }];
   if (!pieces.some(x => x.minutes > MIN_PART)) return [];
   const most = longestDay(data, task, today); return most > 0 ? pieces.filter(x => x.minutes > most) : [];
 }
 const longWords = data => `Too long for your ${ownTimes(data) ? 'days' : 'week'}`;
 function longNote(data, task, today) { return longPieces(data, task, today).length ? longWords(data) : ''; }
 const PART_MINUTES = 60, MIN_PART = 15;   // Split it up makes parts of an hour at most; days shorter than a quarter of an hour can't be split for
-function canSplit(data, task, today) { return longPieces(data, task, today).length > 0 && longestDay(data, task, today) >= MIN_PART; }
+function canSplit(data, task, today) { return !takesTurns(task) && longPieces(data, task, today).length > 0 && longestDay(data, task, today) >= MIN_PART; }
 // 120 = 60 + 60, 130 = 45 + 45 + 40: even parts in steps of 5 minutes, the last one takes what is left.
 function splitMinutes(total, most) {
   const cap = Math.min(PART_MINUTES, most), n = Math.ceil(total / cap), each = Math.ceil(total / n / 5) * 5, last = total - each * (n - 1);
@@ -2321,14 +2383,16 @@ function changeWeekStart(data, today) {
 function previewNextWeek(data, today) { return data.week ? previewData(data, today).week : null; }
 // The data as it would be then: next week as its week, with what is planned this week done on its day.
 function previewData(data, today) {
-  const copy = JSON.parse(JSON.stringify(data)), week = copy.week;
+  const copy = JSON.parse(JSON.stringify(data)), week = copy.week, turns = new Map();
   for (const e of week.entries) {
     if (e.done || e.skipped || addDays(week.weekStart, e.day) < today) continue;
     const task = copy.tasks.find(t => t.id === e.taskId); if (!task || (e.partId && !task.parts.some(p => p.id === e.partId))) continue;   // not the line of a step she deleted since
     const target = (e.partId && task.parts.find(p => p.id === e.partId)) || task, date = addDays(week.weekStart, e.day);
     copy.doneLog.push({ id: newId(), taskId: e.taskId, partId: e.partId || null, date, ...(e.forDate > addDays(week.weekStart, 6) ? { forDate: e.forDate } : {}), prevLastDone: target.lastDone, minutes: 0 });   // forDate: next week's turn, done early
     for (const t of target === task ? [task, ...task.parts] : [target]) if (!t.lastDone || date > t.lastDone) t.lastDone = date;
+    if (takesTurns(task)) turns.set(task, [...(turns.get(task) || []), date]);
   }
+  for (const [task, dates] of turns) for (const date of dates.sort()) { const p = nextSteps(task)[0]; delete task.nextStep; if (!p.lastDone || date > p.lastDone) p.lastDone = date; }   // S340
   sparePassed(copy, week);
   const next = makeWeekPlan(copy, addDays(week.weekStart, 7), null, true), start = next.weekStart, planned = new Set(next.entries);
   turnsGone(copy, start, 0, next.entries).forEach(e => { e.gone = true; });
@@ -2340,7 +2404,12 @@ function previewData(data, today) {
   settleTurns({ ...copy, week: next }, start); delete next.shifted;
   placeSpare(copy, next, 0);
   next.entries.forEach(e => { if (planned.has(e)) delete e.forDate; });
-  return { ...copy, week: takeOut(next, next.entries.filter(e => e.gone)) };
+  takeOut(next, next.entries.filter(e => e.gone));
+  for (const task of copy.tasks.filter(takesTurns)) {   // S340: whose turn each of its lines there is
+    const mine = next.entries.filter(e => e.taskId === task.id && !e.done && !e.skipped).sort((a, b) => a.day - b.day), steps = nextSteps(task, mine.length);
+    mine.forEach((e, i) => { e.step = steps[i].id; });
+  }
+  return { ...copy, week: next };
 }
 
 /* Ticks under Coming up from before S152 (2026-12-27) didn't say which turn they were for, so a task that comes every week
@@ -2415,12 +2484,12 @@ function entryTask(data, entry) {
 }
 function entryMinutes(data, entry) {
   const task = data.tasks.find(t => t.id === entry.taskId); if (!task) return 0;
-  const part = entry.partId && task.parts.find(p => p.id === entry.partId);
+  const part = entry.partId ? task.parts.find(p => p.id === entry.partId) : entryStep(data, entry);
   return part ? partMinutes(task, part) : taskMinutes(task);
 }
 function entryName(data, entry) {
   const task = entryTask(data, entry); if (!task) return '';
-  const part = entry.partId && task.parts.find(p => p.id === entry.partId);
+  const part = entry.partId ? task.parts.find(p => p.id === entry.partId) : entryStep(data, entry);
   return part ? `${task.name}: ${part.name}` : task.name;
 }
 // The day's visible entries, in the order they were planned.
@@ -2429,11 +2498,11 @@ function dayEntries(data, day) { return (data.week?.entries || []).filter(e => e
    were planned for, then done marks with no line on the week (Done today on Tasks). Daily tasks have their own card. A mark
    with no line comes as a line that isn't saved, with logId. A task done as a whole covers its steps. */
 function doneOnDate(data, date) {
-  const key = e => `${e.taskId}|${e.partId || ''}`, seen = new Set(), logs = data.doneLog.filter(l => l.date === date && !l.everyDay);
+  const key = e => `${e.taskId}|${e.partId || ''}|${entryStep(data, e)?.id || ''}`, seen = new Set(), logs = data.doneLog.filter(l => l.date === date && !l.everyDay);
   const lines = (data.week?.entries || []).filter(e => e.done && !e.skipped && e.doneDate === date && entryTask(data, e)), used = new Set((data.week?.entries || []).map(e => e.doneLogId).filter(Boolean));
   const loose = logs.filter(l => !used.has(l.id)).map(l => ({ id: l.id, logId: l.id, taskId: l.taskId, partId: l.partId || null, done: true, doneDate: date, doneLogId: l.id })).filter(e => entryTask(data, e));
   const all = [...lines, ...loose].filter(e => !seen.has(key(e)) && seen.add(key(e)));
-  return all.filter(e => !e.partId || !seen.has(`${e.taskId}|`));
+  return all.filter(e => !e.partId || !seen.has(`${e.taskId}||`));
 }
 // A trip's or visit's jobs ticked on a date, whatever day they were for.
 function jobsDoneOn(data, date) {
@@ -2543,6 +2612,6 @@ function weekPlannedText(data) {
   return !minutes && (data.week?.entries || []).some(e => !e.skipped && entryTask(data, e) && !taskHelper(data, entryTask(data, e))) ? 'No time needed' : plannedText(minutes) + (daily ? ' with daily tasks' : '');
 }
 function pocketItemName(data, item) {
-  const task = data.tasks.find(t => t.id === item.taskId), part = item.partId && task.parts.find(p => p.id === item.partId);
+  const task = data.tasks.find(t => t.id === item.taskId), part = item.partId ? task.parts.find(p => p.id === item.partId) : entryStep(data, { taskId: item.taskId, id: item.entryId });
   return part ? `${task.name}: ${part.name}` : task.name;
 }

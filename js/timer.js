@@ -41,8 +41,9 @@ function startTimer(entryId) {
 // Started from Next week (S185): line = 'taskId:partId:shown date'.
 function startAheadTimer(line) {
   const [taskId, partId, forDate] = line.split(':'); if (!findTask(taskId) || appData.timer) return;
+  const next = takesTurns(findTask(taskId)) && previewNextWeek(appData, todayString()), step = next && next.entries.find(e => e.taskId === taskId && addDays(next.weekStart, e.day) === forDate)?.step;   // S340
   openEntry = null;
-  commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId: partId || null, forDate, startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
+  commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId: partId || null, forDate, ...(step ? { step } : {}), startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
 }
 // All the open steps of a grouped line at once (S257, S258). keys: its lines, 'e:id' or 'p:taskId:partId:shown date'.
 function startStepsTimer(keys) {
@@ -59,7 +60,7 @@ function startDailyTimer(taskId) {
 }
 // One step from a Steps bar or Today (S298), planned or not: Stop ticks it like its box does.
 function startStepTimer(taskId, partId) {
-  if (appData.timer || !findTask(taskId)?.parts.some(p => p.id === partId)) return;
+  if (appData.timer || !findTask(taskId) || !stepsOf(findTask(taskId)).some(p => p.id === partId)) return;
   openStepRow = null;
   commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId, tick: true, startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
 }
@@ -96,14 +97,15 @@ function stopTimer() {
 }
 // A daily task: done for today, or the time goes on the mark it already has.
 function finishDaily(d, task, minutes, today) {
-  recordTimedRun(task, null, minutes); touch(task);
+  const step = stepToday(task, today);   // S340: a turn's time is its step's
+  recordTimedRun(task, step, minutes); touch(task);
   const had = d.doneLog.filter(l => l.taskId === task.id && l.everyDay && l.date === today), id = !had.length || taskLastDone(task) !== today ? markDone(d, task.id, null, true, today) : had.length === 1 && !had[0].partId ? had[0].id : null;
   const log = d.doneLog.find(l => l.id === id); if (log) touch(log).minutes = minutes;
 }
 function finishStep(d, task, partId, minutes, today) {
-  const part = task.parts.find(p => p.id === partId); if (!part) return;
+  const part = stepsOf(task).find(p => p.id === partId); if (!part) return;
   recordTimedRun(task, part, minutes); touch(part); touch(task); setStepDone(d, task.id, partId, true, today);
-  const log = [...d.doneLog].reverse().find(l => l.taskId === task.id && l.partId === partId && l.date === today); if (log) touch(log).minutes = minutes;
+  const log = [...d.doneLog].reverse().find(l => l.taskId === task.id && (l.turnStep || l.partId) === partId && l.date === today); if (log) touch(log).minutes = minutes;
 }
 // One timed task or step. t: { entryId, taskId, partId, forDate }. Used inside commitChange.
 function finishTimed(d, t, minutes, today) {
@@ -114,10 +116,11 @@ function finishTimed(d, t, minutes, today) {
   // Started from Next week: that turn's line when its week has begun, or the done line when it was ticked meanwhile.
   const mine = x => x.taskId === t.taskId && (x.partId || null) === (t.partId || null), ahead = t.forDate > addDays(d.week.weekStart, 6);
   let e = d.week.entries.find(x => x.id === t.entryId) || (t.forDate && d.week.entries.find(x => mine(x) && !x.skipped && (ahead ? x.ahead && x.done && x.forDate === t.forDate : addDays(d.week.weekStart, x.day) === t.forDate))) || (!ahead && d.week.entries.find(x => x.taskId === t.taskId && (x.partId || null) === (t.partId || null) && !x.done && !x.skipped));
-  recordTimedRun(task, part, minutes); touch(task); if (part) touch(part);
+  const step = takesTurns(task) ? (e ? entryStep(d, e) : task.turnSteps.find(p => p.id === t.step)) || nextSteps(task)[0] : null;   // S340
+  recordTimedRun(task, part || step, minutes); touch(task); if (part || step) touch(part || step);
   if (e && e.done) { const log = d.doneLog.find(l => l.id === e.doneLogId); if (log) { log.minutes = minutes; touch(log); } return; }
   if (ahead) { const id = markAhead(d, t.taskId, t.partId || null, t.forDate, today); d.doneLog.find(l => l.id === id).minutes = minutes; return; }
-  const logId = markDone(d, t.taskId, t.partId, false, today, e?.late, e?.forDate);
+  const logId = markDone(d, t.taskId, t.partId, false, today, e?.late, e?.forDate, step?.id);
   const log = d.doneLog.find(l => l.id === logId); log.minutes = minutes;
   if (!e) { e = newEntry({ taskId: t.taskId, partId: t.partId, day: dayIndex(today, firstWeekday(d)) }); d.week.entries.push(e); }
   Object.assign(e, { done: true, doneDate: today, doneLogId: logId, day: Math.max(e.day, 0) }); touch(e);
@@ -130,7 +133,7 @@ function renderTimerBar() {
   const t = typeof appData !== 'undefined' && appData ? appData.timer : null;
   document.body.classList.toggle('has-timer', !!t);
   if (!t) { bar?.remove(); clearInterval(timerTick); timerTick = null; return; }
-  const task = findTask(t.taskId), part = task && t.partId && task.parts.find(p => p.id === t.partId);
+  const task = findTask(t.taskId), part = task && !t.steps && (t.partId ? stepsOf(task).find(p => p.id === t.partId) : t.everyDay ? stepToday(task, todayString()) : entryStep(appData, { taskId: t.taskId, id: t.entryId, step: t.step }));
   const name = task ? (part ? `${task.name}: ${part.name}` : task.name) : 'Task';
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'timerBar'; bar.className = 'timer-bar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Timer');

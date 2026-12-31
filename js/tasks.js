@@ -26,6 +26,10 @@
        { taskId, times, each (true = each step of that task done counts as one time, else the whole task as often as its least done step),
          had (times done before she set it, her Done so far), since (time it was set) }. It is due once that task was done `times` times since
          this one was last done (afterUses in js/plan.js); every / unit then only hold a guess of how often that is (afterRhythm),
+     turnSteps (S340, her yes 2026-12-31: check the credit report at Equifax, Experian and TransUnion in turn; missing = none): the steps of a repeating
+       task whose steps take turns, same shape as parts, which is [] then, so planning takes it as a task without steps: each turn of it is one step.
+       Read the steps through stepsOf, whose turn it is through nextSteps / entryStep (js/plan.js). Done marks have partId null and turnStep, stepPrev
+       (that step's date before) and nextWas (nextStep before). nextStep = the step she picked to go next (Do next), turnFrom = the last one picked so,
      pinTop (true = a one-time task she pinned, goes first into spare time, S233), dueDate (one-time tasks: 'YYYY-MM-DD' to plan it on, or null = no date), paused (true = in Paused),
      link (O9, her design 2026-12-19; missing = none): { taskId, partId (S167, missing = the whole task), roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
@@ -96,9 +100,25 @@ function canWait(task) { return !!task?.canWait && !task.mustDo && task.kind ===
 function afterOf(task) { return task?.after?.taskId && task.kind === 'turn' && isRepeating(task) ? task.after : null; }
 // A Roughly task with 'Must get done' on (S135).
 function mustDo(task) { return !!task?.mustDo && task.kind === 'turn' && isRepeating(task); }
+/* S340 Steps take turns: a task's steps, and which come up next, the one done longest ago first. Never done, or done on the same day: in their own
+   order, starting at the one she last picked with Do next (turnFrom), so one that was up stays next when another is done out of turn. n: that many turns in a row. */
+function takesTurns(task) { return !!task?.turnSteps?.length; }
+function stepsOf(task) { return takesTurns(task) ? task.turnSteps : task.parts; }
+function nextSteps(task, n = 1) {
+  const list = task.turnSteps.map((step, i) => ({ step, i, at: step.lastDone || '' })), out = [], from = Math.max(0, task.turnSteps.findIndex(p => p.id === task.turnFrom)), place = x => (x.i - from + list.length) % list.length;
+  for (let k = 0; k < n; k++) {
+    const next = (!k && list.find(x => x.step.id === task.nextStep)) || [...list].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : place(a) - place(b))[0];
+    next.at = `~${String(k).padStart(6, '0')}`; out.push(next.step);
+  }
+  return out;
+}
+// A task's last done date is that of its last turn.
+function turnsLastDone(task) { return task.turnSteps.reduce((d, p) => p.lastDone && (!d || p.lastDone > d) ? p.lastDone : d, null); }
+// The step a daily task shows today: the one done today, else the next.
+function stepToday(task, today) { return !takesTurns(task) ? null : (taskLastDone(task) === today && task.turnSteps.findLast(p => p.lastDone === today)) || nextSteps(task)[0]; }
 // A task's tags, or a step's own (S297). anyTags: the task's and its steps', for search and filters.
-function anyTags(data, task) { return [...new Set([task, ...task.parts].flatMap(x => taskTags(data, x)))]; }
-function hasTag(task, tagId) { return [task, ...task.parts].some(x => (x.tags || []).includes(tagId)); }
+function anyTags(data, task) { return [...new Set([task, ...stepsOf(task)].flatMap(x => taskTags(data, x)))]; }
+function hasTag(task, tagId) { return [task, ...stepsOf(task)].some(x => (x.tags || []).includes(tagId)); }
 function taskTags(data, task) { return (task.tags || []).map(id => data.groups.find(g => g.id === id)).filter(Boolean); }
 // Who does a task when it isn't her (her go 2026-12-23): the person's record, or null for her own tasks. The person
 // marked 'This is me' counts as her, and so does someone deleted from People.
@@ -110,7 +130,7 @@ function helperName(data, task) { return taskHelper(data, task)?.name || ''; }
 // Which bunch a task is planned with (its first tag with Plan together on), kept apart per person: someone else doing a
 // task upstairs saves her no trip. null = planned by itself.
 // partId: a step goes with its own tag that plans together, else with its task's (S297).
-function togetherTag(data, task, partId = null) { const on = x => x && taskTags(data, x).find(g => g.together); return on(partId && task.parts.find(p => p.id === partId)) || on(task) || null; }
+function togetherTag(data, task, partId = null) { const on = x => x && taskTags(data, x).find(g => g.together); return on(takesTurns(task) ? nextSteps(task)[0] : partId && task.parts.find(p => p.id === partId)) || on(task) || null; }
 function togetherKey(data, task, partId = null) { const tag = togetherTag(data, task, partId); return tag ? `${tag.id}:${taskHelper(data, task)?.id || ''}` : null; }
 function tagKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
 // Tag names to ids, making a tag for each new name (inside a commitChange draft).
@@ -182,12 +202,13 @@ function validateTask(task, groups) {
   if (!Array.isArray(task.months) || task.months.some(m => !Number.isInteger(m) || m < 1 || m > 12)) throw Error('The active months are not valid.');
   if (!Array.isArray(task.parts)) throw Error('The steps are not valid.');
   const check = (minutes, what) => { if (!Number.isInteger(minutes) || minutes < 0 || minutes > 600) throw Error(`${what} must be from 0 to 600 minutes.`); };
-  if (task.parts.length) {
-    task.parts.forEach((part, i) => {
+  if (stepsOf(task).length) {
+    stepsOf(task).forEach((part, i) => {
       if (!String(part.name || '').trim()) throw Error(`Give step ${i + 1} a name.`);
       if (part.minutes !== null) check(part.minutes, `Step ${i + 1}`);
       if (part.lastDone !== null && !isDateString(part.lastDone)) throw Error('A last-done date is not valid.');
     });
+    if (takesTurns(task)) check(task.minutes, 'How long');
     const untimed = task.parts.filter(p => p.minutes === null).length;
     if (untimed) {
       check(task.minutes, 'How long');
@@ -291,12 +312,14 @@ function afterText(task, data = appData) {
   return `After ${main ? main.name : 'another task'} is done ${a.times} ${a.times === 1 ? 'time' : 'times'}`;
 }
 function taskMinutes(task) {
+  if (takesTurns(task)) return partMinutes(task, nextSteps(task)[0]);   // S340: one step each time
   if (!task.parts.length) return task.minutes;
   return task.parts.some(p => p.minutes === null) ? task.minutes : task.parts.reduce((sum, p) => sum + p.minutes, 0);
 }
 // A step's minutes: its own, or an even share of what the timed steps leave of the task's minutes.
 function partMinutes(task, part) {
   if (part.minutes !== null) return part.minutes;
+  if (takesTurns(task)) return task.minutes;
   if (!task.minutes) return 0;
   const untimed = task.parts.filter(p => p.minutes === null).length;
   const left = task.minutes - task.parts.reduce((sum, p) => sum + (p.minutes ?? 0), 0);
@@ -348,6 +371,7 @@ function taskSummary(task, weekly = true) {
   if (task.kind === 'turn' && daysText(task)) bits.push(daysText(task));
   const months = monthsText(task.months);
   if (months) bits.push(months);
+  if (takesTurns(task)) bits.push(`Next: ${nextSteps(task)[0].name}`);
   if (mustDo(task)) bits.push('Must do'); else if (canWait(task)) bits.push('Can wait');
   return bits.join(' · ');
 }

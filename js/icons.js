@@ -27,7 +27,8 @@
    print                       - new: a printer in the same stroke style (This Week: Print), the same drawing in Meal Rotation
    suitcase                    - new: a suitcase in the same stroke style (Pack prep task opens the trip's packing list)
    suitcaseOff                 - the same, struck like filterOff while the Pack tab shows (S110)
-   split                       - grocery.js GROCERY_SPLIT_ICON (Unmerge): Split it up (S235) */
+   split                       - grocery.js GROCERY_SPLIT_ICON (Unmerge): Split it up (S235)
+   doNext                      - new: an arrow up to a line, in the same stroke (a step's Do next, S340) */
 const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-2"/>',
@@ -49,6 +50,7 @@ const ICONS = {
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5M12 2.5V5"/>',   // O7 stopwatch, drawn in the same 24px stroke style
   resume: '<path d="M7 4.5v15l12-7.5z"/>',
   chevronUp: '<path d="m6 15 6-6 6 6"/>',
+  doNext: '<path d="M5 5h14M12 20V9m-5 5 5-5 5 5"/>',
   move: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
   hide: '<path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-2.6 3.3M6.6 6.7A14 14 0 0 0 2.5 12c1 2 4.5 6 9.5 6 1.5 0 2.9-.4 4.1-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   shuffle: '<path d="M3 6h3c4 0 6.5 12 11 12h4M3 18h3c4 0 6.5-12 11-12h4M18.5 3.5 21 6l-2.5 2.5M18.5 15.5 21 18l-2.5 2.5"/>',

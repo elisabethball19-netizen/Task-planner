@@ -1293,6 +1293,10 @@ body:not(.icons-only) :is(.link-row-actions,.step-row-actions)>.task-action:last
 div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check instead of a box, as a done task there (S302) */
 .step-row .plan-task-check svg{display:inline-block;margin:0 5px 0 0;vertical-align:-3px}
 
+.step-next{font-weight:600;color:#327453}   /* S340: whose turn is next, in the Steps bar */
+.turns-switch{display:flex;align-items:center;gap:9px;min-height:44px;font-size:calc(15px * var(--text-factor,1));color:#3a424b;cursor:pointer}
+.turns-switch>input.preference-switch{margin:0}
+
 /* S200: the Hide checked switch on Today, Pack and Trip prep, small and grey so it stays behind the title (same as Smorgas Board's Shopping List) */
 .hide-checked{display:flex;align-items:center;gap:7px;flex:none;min-height:44px;font-size:calc(13px * var(--text-factor,1));color:#666;white-space:nowrap;cursor:pointer}
 .hide-checked>input.preference-switch{width:32px;height:19px;margin:0}

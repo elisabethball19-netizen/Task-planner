@@ -586,20 +586,23 @@ function openAddSeveral(text = '') {
    the step then follows the whole task, and its Keep apart lines go. The task's minutes follow the steps like in addSteps. */
 function changeStep(data, taskId, partId, fields, today = todayString()) {
   const task = data.tasks.find(t => t.id === taskId), old = clone(task), was = linkRows(data, task);
-  if (fields) touch(Object.assign(task.parts.find(p => p.id === partId), fields)); else task.parts = task.parts.filter(p => p.id !== partId);
+  if (takesTurns(task) && !fields) {   // S340
+    task.turnSteps = task.turnSteps.filter(p => p.id !== partId); if (task.nextStep === partId) delete task.nextStep;
+    if (!task.turnSteps.length) delete task.turnSteps;
+  } else if (fields) touch(Object.assign(stepsOf(task).find(p => p.id === partId), fields)); else task.parts = task.parts.filter(p => p.id !== partId);
   touch(task); fitStepMinutes(task); if (task.minutes !== old.minutes) delete task.timedRuns;   // her own number starts the average over
   if (fields) return;
   followTaskEdit(data, old, task);
   saveLinkRows(data, task, was, was.filter(r => !(r.kind === 'apart' && r.part === partId)).map(r => r.part === partId ? { ...r, part: null } : r), today);
 }
 function openEditStep(taskId, partId) {
-  const part = findTask(taskId)?.parts.find(p => p.id === partId); if (!part) return;
+  const part = findTask(taskId) && stepsOf(findTask(taskId)).find(p => p.id === partId); if (!part) return;
   const save = (label, fields) => tellMissedLinks(() => commitChange(label, d => { changeStep(d, taskId, partId, fields); validateTask(d.tasks.find(t => t.id === taskId), d.groups); }));
   return openStepDialog(part, fields => fields.name === part.name && fields.minutes === part.minutes ? true : save('Edit step', fields),
     () => { if (save('Delete step', null)) afterDialogClosed(() => showUndoToast(`${part.name} deleted`)); });
 }
 function openAddSteps(taskId, from) {
-  const day = Number(from.closest('.day-card, [data-day]')?.dataset.day ?? NaN), has = () => findTask(taskId)?.parts || [];
+  const day = Number(from.closest('.day-card, [data-day]')?.dataset.day ?? NaN), has = () => findTask(taskId) ? stepsOf(findTask(taskId)) : [];
   const dialog = openFormDialog({
     title: 'Add steps', saveLabel: 'Add steps',
     build: body => {
