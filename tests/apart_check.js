@@ -85,7 +85,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     ok(await top().locator('[data-link-kind=goes]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-field=link-days]').isVisible(), `${N}: Link task opens on Goes with`);
     await p.screenshot({ path: `${shots}/${N}-apart-goes-360.png` });
     await top().locator('[data-link-kind=apart]').click(); ok(!(await top().locator('[data-field=link-days]').isVisible()) && !(await top().locator('[data-field=link-roughly]').isVisible()), `${N}: Keep apart hides Roughly and the days`);
-    await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await top().textContent()).includes('Pick the tasks to keep apart.'), `${N}: a task has to be picked`);
+    await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await top().textContent()).includes('Pick the tasks it doesn’t go with.'), `${N}: a task has to be picked`);
     await top().locator('[data-field=link]').click(); await wait(); const opts = await top().locator('.choice-option').allTextContents();
     ok(opts.join('|') === 'Wash laundry|Wash laundry: Household laundry|Wash laundry: Kids laundry', `${N}: whole tasks and their steps, no daily ones (${opts.join('|')})`);
     await p.screenshot({ path: `${shots}/${N}-apart-pick-360.png` });
