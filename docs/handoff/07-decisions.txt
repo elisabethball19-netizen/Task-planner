@@ -392,3 +392,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 7:48 PM S308, on the icons of an opened step: 'Remove some of this space'.
 - 2026-12-30 7:49 PM S309, on an opened step: 'tags and notes should swap places'.
 - 2026-12-30 7:58 PM (her yes) S311: the forecast comes from the National Weather Service. WHY: Open-Meteo asks for a credit next to the weather and is for non-commercial use only; the National Weather Service is public domain and asks for neither. US only.
+- 2026-12-30 8:43 PM Pacific (her pick from pictures) S99: the app icon goose gets a border in the seven day colors along the icon's edge. WHY: she missed the old ring of colored arrows; arrows crowd the goose when small, a border keeps it nearly full size. Phones with round icons cut the border off at the corners: switch to a thin ring before a wide release. Test apps keep the plain gold frame.

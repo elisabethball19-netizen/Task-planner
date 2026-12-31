@@ -10,8 +10,8 @@
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
-    { "src": "./icons/icon-192.png?v=hardhat", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./icons/icon-512.png?v=hardhat", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "./icons/icon-192.png?v=border", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png?v=border", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ],
   "shortcuts": [
     { "name": "Packing", "short_name": "Packing", "description": "Pack for your next trip", "url": "./index.html?view=packing", "icons": [{ "src": "./icons/shortcut-packing-192.png", "sizes": "192x192", "type": "image/png" }] }
