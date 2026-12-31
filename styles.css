@@ -460,7 +460,7 @@ button.days-task-name{cursor:pointer}
 .day-time-need{margin:0 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4}
 .day-time-others{margin:0 0 8px;font-size:calc(14px * var(--text-factor,1));line-height:1.4}
 .day-time-others p{margin:0 0 6px;overflow-wrap:anywhere}
-.settings-panel #hoursLink{border:0;border-radius:0;background:none;padding:8px 0;font-size:calc(15px * var(--text-factor,1));color:#333;text-align:left}   /* like the Master lists rows */
+.settings-panel :is(#hoursLink,#holidaysLink){border:0;border-radius:0;background:none;padding:8px 0;font-size:calc(15px * var(--text-factor,1));color:#333;text-align:left}   /* like the Master lists rows */
 /* S219 Hours you finish (js/hours.js) */
 .hours-table{width:100%;border-collapse:collapse;font-size:calc(14px * var(--text-factor,1))}
 .hours-table tr{border-bottom:1px solid #e1e1e1}

@@ -48,7 +48,7 @@ const H = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: '2026-1
     await open('2026-12-31'); ok((await text(bar)).startsWith('THU 31 THURSDAY’S DINNER Slow-roasted'), `${T}: a later day says its weekday`);
     for (const width of [320, 360, 412]) { await p.setViewportSize({ width, height: 760 }); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.days-head')].every(h => h.scrollWidth <= h.clientWidth)), `${T} @${width}: long names wrap`); }
     await p.setViewportSize({ width: 360, height: 760 }); await p.screenshot({ path: `${shots}/${T}-dinner-long-360.png`, fullPage: true });
-    await open('2027-01-01'); ok(await text(bar) === 'FRI 1 No meal planned', `${T}: a day without a meal (${await text(bar)})`);
+    await open('2027-01-01'); ok(await text(bar) === 'FRI 1 No meal planned New Year’s Day', `${T}: a day without a meal (${await text(bar)})`);
     await open('2027-01-04'); ok(await text(bar) === 'MON 4 No meal planned Next week’s tasks are not planned yet', `${T}: a day of next week (${await text(bar)})`);
     await p.screenshot({ path: `${shots}/${T}-dinner-none-360.png`, fullPage: true });
     await set(H({ today: '2026-12-27' })); ok(await text(bar) === 'Monday, Jan 4 Next week (not planned yet)' && (await text(top)).includes('Thai Garlic Pork'), `${T}: a day the meal plan doesn't reach yet keeps the plain bar (${await text(bar)})`);

@@ -28,6 +28,7 @@
    suitcase                    - new: a suitcase in the same stroke style (Pack prep task opens the trip's packing list)
    suitcaseOff                 - the same, struck like filterOff while the Pack tab shows (S110)
    split                       - grocery.js GROCERY_SPLIT_ICON (Unmerge): Split it up (S235)
+   gift                        - new: a present in the same stroke (Holidays, S341)
    doNext                      - new: an arrow up to a line, in the same stroke (a step's Do next, S340) */
 const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>',
@@ -84,6 +85,7 @@ const ICONS = {
   pinOn: '<g transform="translate(12 12) scale(.8) translate(-12 -12) rotate(-45 12 12)"><path fill="currentColor" d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="M12 17v5"/></g>',
   split: '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3"/><path d="m15 9 6-6"/>',
   note: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.500 12.500h7M8.500 16.500h5"/>',
+  gift: '<rect x="3" y="8" width="18" height="4.5" rx="1"/><path d="M5 12.5V21h14v-8.5M12 8v13M12 8S10.5 3 7.8 3a2.5 2.5 0 0 0 0 5zM12 8s1.5-5 4.2-5a2.5 2.5 0 0 1 0 5z"/>',   // Holidays (S341), drawn in the same strokes
   tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
   // Weather (O25), drawn for this app in the same strokes.
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/>',

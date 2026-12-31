@@ -27,7 +27,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v391';
+const APP_VERSION = 'v392';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -53,7 +53,7 @@ function renderTopActions() {
     <details class="settings-group" data-settings-group="today"><summary>Today${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="doneToBottom"><span>Move done tasks to the bottom of the list</span></label></div></details>
     <details class="settings-group" data-settings-group="week"><summary>This Week${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
-      <div class="settings-group-content"><button type="button" class="prep-line" id="hoursLink">Hours you finish each day</button><div id="dayTimesSlot"></div></div></details>
+      <div class="settings-group-content"><button type="button" class="prep-line" id="hoursLink">Hours you finish each day</button><button type="button" class="prep-line" id="holidaysLink">Holidays with fewer tasks</button><div id="dayTimesSlot"></div></div></details>
     <details class="settings-group" data-settings-group="weather"><summary>Weather${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
       <div class="settings-group-content"><div id="weatherSlot"></div></div></details>
     <details class="settings-group" data-settings-group="people"><summary>People${icon('chevronDown').replace('<svg', '<svg class="settings-chevron"')}</summary>
@@ -227,6 +227,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'restoreBackup') chooseBackupFile();
   else if (button.id === 'suggestDayTimes') setDayTimes(true, dayTimesIdea(appData, todayString()).times);
   else if (button.id === 'hoursLink') openHours();   // js/hours.js
+  else if (button.id === 'holidaysLink') openHolidays();   // js/holidays.js
   else if (button.dataset.thisIsMe) setThisIsMe(button.dataset.thisIsMe);
   else if (button.dataset.field === 'dayTime') pickDayTime(Number(button.dataset.weekday));
   else if (button.dataset.field === 'town') openTownDialog();   // js/weather.js

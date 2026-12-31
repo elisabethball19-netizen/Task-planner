@@ -1,6 +1,7 @@
 /* S217 About every tasks stay roughly on time: one that waited a week goes before the others and a bit past the time (`hasWaited`,
    `fillWeek`), and This Week lists what is due but found no room (`leftOver`, `leftOverCard`). Fixed clock.
    Run from the repo root: node tests/ontime_check.js */
+require('./no_holidays');   // S341
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');

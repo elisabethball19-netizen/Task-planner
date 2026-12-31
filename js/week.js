@@ -216,7 +216,7 @@ function dayCard(day, today, preview = null) {
   const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span>${past ? '' : dateWeather(date)}</div>`, sky = past ? '' : dateWeatherWords(date);   // O25, js/weather.js
   // O17: a tap on the date picks Busy day / Light day / Don't schedule anything; the kind shows as a quiet first line.
   // Past days take a tap too (her ask 2026-12-20), e.g. to mark a weekday busy from a day that has gone by.
-  const kind = dayKindOn(appData, date), kindLine = kind === 'normal' ? '' : `<p class="day-kind-line">${escapeHtml(DAY_KINDS.find(k => k[0] === kind)[1])}</p>`;
+  const kindText = dayKindText(appData, date), kindLine = kindText ? `<p class="day-kind-line">${escapeHtml(kindText)}</p>` : '';
   const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new${sky ? `. ${escapeHtml(sky)}` : ''}"`).replace(/<\/div>$/, '</button>');
   if (past) {
     const { done, total, minutes, doneList, leftList } = dayResult(appData, day);
@@ -406,7 +406,7 @@ function mealLines(meals, dayName) {
    Today app's card. Without a hand-off (no Smorgas Board on this phone), or for a day it doesn't reach yet, the plain bar with the day's name stays. */
 function dayHead(date, today, handoff, ahead = false) {
   const isToday = date === today, name = isToday ? 'Today' : date === addDays(today, 1) ? 'Tomorrow' : '', color = isToday ? `day-${weekdayOf(date)}` : `day-chip-${weekdayOf(date)}`;
-  const meals = todaysMeals(handoff, date), note = text => ahead ? `<span class="days-name-note">${text}</span>` : '';   // ahead: a day of next week
+  const meals = todaysMeals(handoff, date), names = holidaysOn(appData, date).join(' · '), note = text => (names ? `<span class="days-name-note">${escapeHtml(names)}</span>` : '') + (ahead ? `<span class="days-name-note">${text}</span>` : '');   // ahead: a day of next week; names: its holiday (S341)
   if (meals || (isToday && handoff && handoff.app === 'meal-rotation')) return `<div class="days-head days-meal-head ${color}">${mealDate(date)}<div class="today-meals">${mealLines(meals, name || WEEKDAYS[weekdayOf(date)])}${note('Next week’s tasks are not planned yet')}</div></div>`;
   return `<div class="days-head${isToday ? '' : ` ${color}`}">${isToday ? dayChip(date) : ''}<div class="days-name">${escapeHtml(name || parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}${note('Next week (not planned yet)')}</div></div>`;
 }
@@ -1145,7 +1145,7 @@ function setDayNudge(date, value) {
   const kind = dayKindOn(appData, date) === value ? 'normal' : value, today = todayString(); openEntry = null; keepComingRoom();
   commitChange(DAY_KINDS.find(k => k[0] === kind)[1], d => {
     const k = editDayKinds(d);
-    if (kind === (k.weekly[weekdayOf(date)] || 'normal')) delete k.dates[date]; else k.dates[date] = kind;
+    if (kind === usualKindOn(d, date)) delete k.dates[date]; else k.dates[date] = kind;
     if (daysBetween(d.week.weekStart, date) <= 6) d.week = replanWeek(d, d.week, today);   // next week's preview follows by itself
   });
   document.querySelector(`[data-action=day-nudge][data-nudge="${value}"]`)?.focus({ preventScroll: true });
@@ -1155,13 +1155,14 @@ function setDayNudge(date, value) {
 function openDayKind(day) {
   const week = appData.week, date = addDays(week.weekStart, day), wd = weekdayOf(date), today = todayString();
   const kinds = appData.settings.dayKinds || {}, onlyDate = !!kinds.dates?.[date];
-  let repeat = onlyDate ? 'date' : 'weekly';
+  const holiday = holidaysOn(appData, date).join(' and ');   // S341: a holiday is about that date
+  let repeat = onlyDate || holiday ? 'date' : 'weekly';
   const dialog = openFormDialog({
     title: parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }), saveLabel: 'Save day',
     build: body => {
       const current = dayKindOn(appData, date);
       const sky = date < today ? '' : dateWeatherWords(date);   // O25
-      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
+      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}${holiday ? `<p class="field-hint">${escapeHtml(holiday)} gets fewer tasks, like a Busy day. What you pick here for this week wins.</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
         `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
         <div class="radio-picks day-repeat" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
           `<button type="button" class="radio-pick" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;

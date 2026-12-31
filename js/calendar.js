@@ -202,7 +202,7 @@ function calendarHandoff(data, today) {
       const appts = on.filter(e => e.kind === 'busy'), busy = appts.filter(busyForDinner).map(e => e.name);
       if (busy.length) day.busy = busy;
       if (busy.length < appts.length) day.plans = appts.map(e => e.name);
-      const kind = dayKindOn(data, date);
+      const kinds = data.settings?.dayKinds, kind = kinds?.dates?.[date] || kinds?.weekly?.[weekdayOf(date)] || 'normal';   // only what she set: a holiday (S341) is fewer chores, not a quick dinner
       if (kind !== 'normal') day.dayKind = kind;
     }
     if (Object.keys(day).length) days[date] = day;
@@ -469,7 +469,7 @@ function openPlanAhead(start = todayString()) {
   const draw = () => {
     ahead = null; const today = todayString(), on = eventsOn(appData, state.selected), coming = upcomingEvents(appData, today, Infinity);
     drawMonth(body.querySelector('[data-month]'), state);
-    body.querySelector('[data-day-plans]').innerHTML = `<p class="days-group-label">${escapeHtml(state.selected === today ? 'Today' : eventDateText(state.selected))}</p>
+    body.querySelector('[data-day-plans]').innerHTML = `<p class="days-group-label">${escapeHtml([state.selected === today ? 'Today' : eventDateText(state.selected), ...holidaysOn(appData, state.selected)].join(' · '))}</p>
       ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasksOn(state.selected).map(taskRow).join('') || '<p class="cal-none">Nothing on the calendar.</p>'}
       <button type="button" class="add-part" data-action="add-dated-task">${icon('plus')}<span>Add a task</span></button>
       <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add to the calendar</span></button>`;

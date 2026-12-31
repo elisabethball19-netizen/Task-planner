@@ -1,6 +1,7 @@
 /* S222: Busy day / Light day on the day open under Coming up (dayNudges, setDayNudge in js/week.js): one tap, a second tap is normal,
    that date only; over a weekday set every week; next week's days; Undo; trip days muted; the page stays put; 320 to 412px.
    Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/daynudge_check.js */
+require('./no_holidays');   // S341
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');

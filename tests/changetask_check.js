@@ -1,6 +1,7 @@
 /* S236, S240 Change task (js/changetask.js; `pickChoices`, `changeTask`, `swapDays`, `swapLines`, `replaceChoices` in js/plan.js) and S237 Not this week
    crosses a task out, to restore (`leaveOut`, `isCrossed`, `restoreLines` in js/plan.js, `withCrossed`, `crossedLine` in js/week.js).
    Fixed clock: Wednesday Dec 30, her week starts on Tuesday. Run from the repo root: node tests/changetask_check.js */
+require('./no_holidays');   // S341
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');

@@ -1,8 +1,8 @@
 /* The three dots on Tasks > How often (S195-S198, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
-   its own window: Company and trips, How long tasks take, Who does it (S329), Full weeks, Outdoor tasks (O25), All links, Planned together (S205). They show the settings each task already
+   its own window: Company and trips, How long tasks take, Who does it (S329), Full weeks, Outdoor tasks (O25), All links, Planned together (S205), and Holidays (S341, js/holidays.js, her ask). They show the settings each task already
    has, so a change here shows in Edit task and the other way round. The first five are a draft until the check, saved as one
    Undo step; All links works like the Links box on a card (js/links.js) and saves each change by itself. */
-const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['who', 'person', 'Who does it'], ['must', 'week', 'Full weeks'], ['outdoor', 'sun', 'Outdoor tasks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
+const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['holidays', 'gift', 'Holidays'], ['time', 'timer', 'How long tasks take'], ['who', 'person', 'Who does it'], ['must', 'week', 'Full weeks'], ['outdoor', 'sun', 'Outdoor tasks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
 function openTaskSettingsMenu() {
   const dialog = openFormDialog({
     title: 'Change many tasks', sheet: true, noSave: true,
@@ -13,7 +13,7 @@ function openTaskSettingsMenu() {
   });
   return dialog;
 }
-function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, who: openWhoList, must: openMustDoList, outdoor: openOutdoorList, links: openAllLinks, together: openTogetherList }[key](); }
+function openTaskSettings(key) { return { off: openKeepOffList, holidays: openHolidays, time: openTimeList, who: openWhoList, must: openMustDoList, outdoor: openOutdoorList, links: openAllLinks, together: openTogetherList }[key](); }
 
 // The tasks a window lists, in the sections of the How often tab, the paused ones last. Finished one-time tasks stay out.
 function settingSections(data, fits) {

@@ -199,8 +199,17 @@ function newEntry(fields) { return { id: newId(), partId: null, done: false, don
 const DAY_KINDS = [['normal', 'Normal day'], ['busy', 'Busy day'], ['light', 'Light day'], ['off', "Don't schedule anything"]];
 const DAY_WEIGHT = { normal: 1, busy: 0.5, light: 1.5, off: 0 };
 function dayKindOn(data, date) {
-  const k = data.settings?.dayKinds;
-  return k?.dates?.[date] || k?.weekly?.[weekdayOf(date)] || 'normal';
+  return data.settings?.dayKinds?.dates?.[date] || usualKindOn(data, date);
+}
+// Without what she set for that one date: a holiday that is on is a Busy day (S341, js/holidays.js), except on a weekday without tasks.
+function usualKindOn(data, date) {
+  const weekly = data.settings?.dayKinds?.weekly?.[weekdayOf(date)] || 'normal';
+  return weekly !== 'off' && holidaysOn(data, date).length ? 'busy' : weekly;
+}
+// The holiday's name and the kind of day, for the small line on a day; a holiday's own kind goes without saying.
+function dayKindText(data, date) {
+  const kind = dayKindOn(data, date), names = holidaysOn(data, date);
+  return [...names, ...(kind === (names.length ? 'busy' : 'normal') ? [] : [DAY_KINDS.find(k => k[0] === kind)[1]])].join(' · ');
 }
 // How big a day's share is next to the others: by its kind, and by her own time for that weekday when she set one (O24).
 function dayWeight(data, date) { return (DAY_WEIGHT[dayKindOn(data, date)] ?? 1) * (ownTimes(data)?.[weekdayOf(date)] ?? 60) / 60; }
@@ -264,7 +273,7 @@ function suggestedTimes(data, need, minutes = null, like = null, goal = suggeste
    she marked Busy, Light or without tasks), unless that weekday has no usual day at all. The suggestion comes after 4 weeks. */
 const HOURS_WEEKS = 8, FIRST_MONTH = 28, HOURS_MIN_DAYS = 14;
 const wantsDaily = data => !!data.settings?.dayTimes?.daily;
-function unusualDay(data, date) { return isTripDay(data, date) || !!rangeOn(data, date, 'company') || filledByAppointment(data, date) || !!data.settings?.dayKinds?.dates?.[date]; }
+function unusualDay(data, date) { return isTripDay(data, date) || !!rangeOn(data, date, 'company') || filledByAppointment(data, date) || !!data.settings?.dayKinds?.dates?.[date] || holidaysOn(data, date).length > 0; }
 // The first day the log can speak for: when ticking began (a tick put on an earlier day doesn't count as using the app then), or where a full log was cut (trimDoneLog).
 function hoursSince(data) {
   const log = data.doneLog; if (!log.length) return null;
@@ -1488,7 +1497,7 @@ function spareLoad(data, week, day, tasksOnly = false) {
 // The most time a day of hers has, by her usual week: not for one busy or free date, a trip or a visit. Without her own day times, a whole week's.
 function longestDay(data, task, today) {
   if (!ownTimes(data)) return usualBudget(data, weekStartOf(today, firstWeekday(data)));
-  const usual = { ...data, events: [], settings: { ...data.settings, dayKinds: { ...data.settings.dayKinds, dates: {} } } }, once = !isRepeating(task);
+  const usual = { ...data, events: [], settings: { ...data.settings, dayKinds: { ...data.settings.dayKinds, dates: {} }, holidays: { none: true } } }, once = !isRepeating(task);
   return Math.floor(Math.max(0, ...[0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)).filter(d => once ? dayKindOn(usual, d) !== 'busy' : taskDays(task).includes(weekdayOf(d))).map(d => dayRoom(usual, d) - dailyLoad(usual, d))));
 }
 // Whether the app picks the day itself: not for set days and dates, daily tasks, one that goes along with another, or one that only sits on a to-do list.

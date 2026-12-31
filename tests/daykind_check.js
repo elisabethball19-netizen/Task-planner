@@ -1,6 +1,7 @@
 /* Logic checks for O17 day kinds: tap a day's date on This Week -> Busy day / Light day / Don't schedule anything,
    Every <weekday> or This week only; planning follows it (set-day tasks stay on an off day); Undo; next week carries
    the weekday kind. Fixed clock (Mon 2026-12-14). Run from the repo root: node tests/daykind_check.js */
+require('./no_holidays');   // S341
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
