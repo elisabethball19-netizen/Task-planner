@@ -1066,10 +1066,10 @@ body.trip-selecting .quick-add-fab{display:none}
 .pack-fold-head{border-image:linear-gradient(#e3e6e8,#e3e6e8) 1}
 .trip-list-row{border-image:linear-gradient(#e8ebee,#e8ebee) 1}
 .daily-card-row{border-image:linear-gradient(#b7bdc4,#b7bdc4) 1}
-/* S287 (her pick B2, 2026-12-30): a stronger line and room set Not this week and Completed apart from the open tasks; inside, smaller names, no lines,
+/* S288 (her pick B2, 2026-12-30): a stronger line and room set Not this week and Completed apart from the open tasks; inside, smaller names, no lines,
    and the arrow on the left, sideways, down when open (week.js draws the up and down one, turned here). */
 .left-over .day-done+.day-done{border-top:1px solid #56626c24}
-.plan-task+.day-done,.day-fill+.day-done{margin-top:12px;padding-top:2px;border-top:2px solid #56626c55;border-image:none}
+.plan-task+.day-done,.day-fill+.day-done{margin-top:12px;padding-top:2px;border-top:2px solid #56626c55;border-image:linear-gradient(#56626c55,#56626c55) 2}
 .day-done>.plan-task{border:0;padding-left:1px}
 .day-done>.plan-task>.plan-task-line{align-items:flex-start;gap:3px;min-height:40px}
 .day-done>.plan-task>.plan-task-line>:is(.plan-task-toggle,.plan-task-toggle-space){order:-1;flex:0 0 22px;width:22px;min-width:22px;height:auto;min-height:32px;align-self:stretch;align-items:flex-start;margin:0;padding:6px 0 0}
@@ -1288,7 +1288,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .coming-fold-items{padding-left:14px}
 [data-full-means]{margin:2px 0 8px}   /* Full weeks: what the open tab means (S269) */
 
-/* S284, S288: where a tap on Today landed and what Change task brought in (`flashRow` in js/week.js) get the shadow a meal gets when a to-do leads to it
+/* S284, S289: where a tap on Today landed and what Change task brought in (`flashRow` in js/week.js) get the shadow a meal gets when a to-do leads to it
    (Meal Rotation's preparation-phone-feedback: same shadow and timing). The surface under the row has the card's own colour (--flash-surface), so the shadow falls round it, not on its words. */
 .plan-task.locate-flash{position:relative;isolation:isolate}
 .plan-task.locate-flash::before{content:'';position:absolute;z-index:-1;inset:0 -6px;border-radius:8px;pointer-events:none;background:var(--flash-surface);animation:locate-flash 2.2s ease-out forwards}

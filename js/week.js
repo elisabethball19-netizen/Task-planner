@@ -239,7 +239,7 @@ function fillLine(day, today) {
   return `<button type="button" class="day-fill" data-action="fill-day" data-day="${day}">${displaySetting('showMinutes') ? minutesText(open.minutes) : 'Time'} open · <span>Fill it</span></button>`;
 }
 // key: what openDone keeps while it is open, the date or 'out|date'.
-// The sections under a day's open tasks: a bold name with a down arrow; their tasks smaller, with a side arrow on the left and no X or check, which the name says already (S287).
+// The sections under a day's open tasks: a bold name with a down arrow; their tasks smaller, with a side arrow on the left and no X or check, which the name says already (S288).
 function dayFold(key, name, rows, count) {
   if (!rows.length) return '';
   const open = openDone.has(key);
@@ -434,7 +434,7 @@ function openOnWeek(key, day) {
   showOpened(row, 'instant'); row?.querySelector('[aria-expanded]')?.focus({ preventScroll: true });
   flashRow(keys.length === 1 && single() || row);
 }
-// S284: the task she was just taken to gets a shadow that fades, like a meal a to-do leads to in Meal Rotation (S288; first it was a soft blue).
+// S284: the task she was just taken to gets a shadow that fades, like a meal a to-do leads to in Meal Rotation (S289; first it was a soft blue).
 function flashRow(row) {
   if (!row?.matches('.plan-task')) return;
   // What is behind the row, a see-through box over its card too.
