@@ -14,4 +14,16 @@ async function tapMonths(p, months, save = true) {
   for (const m of months) await top().locator(`.month-chip[data-month="${m}"]`).click();
   if (save) { await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(140); }
 }
-module.exports = { pickField, pickSched, schedOf, tapMonths };
+// S287: links and steps are on the task's card. Opens it on Tasks with both bars open; the link rows as 'Name / when'.
+const CARD = '.task-row.open';
+async function openTaskCard(p, id) {
+  await p.evaluate(id => { showView('tasks'); document.querySelector('[data-tab=groups]')?.click(); const t = findTask(id); setGroupOpen(t.paused ? 'bucket:paused' : `bucket:${rhythmBucket(t)}`, true); openTaskRow = id; openLinkRow = null; openBoxes.add(`t:${id}|links`); openBoxes.add(`t:${id}|steps`); renderView(); }, id);
+  await p.waitForTimeout(120);
+}
+async function addCardLink(p) { await p.locator(`${CARD} [data-link-act=add]`).first().click(); await p.waitForTimeout(140); }
+async function editCardLink(p, n = 0) {
+  if (!await p.locator(`${CARD} .link-row`).nth(n).locator('[data-link-act=edit]').count()) { await p.locator(`${CARD} .link-row [data-link-act=toggle]`).nth(n).click(); await p.waitForTimeout(100); }
+  await p.locator(`${CARD} .link-row`).nth(n).locator('[data-link-act=edit]').click(); await p.waitForTimeout(140);
+}
+const cardLinks = p => p.locator(`${CARD} .link-row-text`).evaluateAll(l => l.filter(e => e.closest('.link-row')).map(e => e.innerText.replace(/\s*\n+\s*/g, ' / ').trim()));
+module.exports = { openTaskCard, addCardLink, editCardLink, cardLinks, pickField, pickSched, schedOf, tapMonths };

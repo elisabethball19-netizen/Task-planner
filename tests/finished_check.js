@@ -44,7 +44,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(c.endsWith('Completed (3): Chair felts, Avast, Old errand'), `Completed opens, latest first (${c})`);
     await p.evaluate(() => document.querySelector('.task-row .task-toggle').click()); await wait();
     const acts = await p.$$eval('.task-row.open .task-action', b => b.map(x => x.textContent.trim()).join());
-    ok(acts === 'Edit task,Not done,Delete task,Schedule', `its options (${acts})`);
+    ok(acts === 'Edit task,Not done,Delete task,Schedule,Notes,Tags', `its options (${acts})`);
     await p.screenshot({ path: `${shots}/finished-completed.png` });
     // Bring back: today's, an older one with a date gone by, by schedule
     await act('Chair felts', 'not-done-today');

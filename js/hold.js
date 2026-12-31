@@ -30,6 +30,7 @@ const holdSection = id => { const s = packSections(appData).find(x => x.id === i
 // A line of This Week, or of Today (called by installTodayDragging in js/week.js, whose rows also drag), by its key (see todayRow and entryLine in js/week.js).
 function holdLine(row) {
   const key = row.dataset.line, kind = key.slice(0, 1), id = key.slice(2);
+  if (row.parentElement.matches('.steps-list')) { const [taskId, partId] = lineStep(key); return partId ? () => openEditStep(taskId, partId) : null; }   // a step under its task (S287)
   if (kind === 'e') { const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); return t?.id ? holdTask(t.id) : null; }
   if (kind === 'l') return holdTask(appData.doneLog.find(l => l.id === id)?.taskId);
   if (kind === 'g' || kind === 'x') return holdTask(lineTaskId(key));   // a task's steps on one day (S199)
@@ -55,6 +56,7 @@ function holdPackRow(row) {
 // [the item, what a hold on it opens]. The first match around the finger wins. TAP rows already open their window with a tap.
 const HOLD_ITEMS = [
   ['.tag-row>.tl-row', row => { const g = findGroup(row.parentElement.dataset.tagId); return g ? () => openGroupDialog(g) : null; }],
+  ['.step-row', row => { const id = row.querySelector('[data-step-tick]')?.dataset.stepTick, box = row.closest('[data-steps-task]'); return id && box ? () => openEditStep(box.dataset.stepsTask, id) : null; }],
   ['.link-row[data-link-row]', row => () => editBoxLink(row)],
   ['.task-row[data-task-id],.tl-row[data-task-id],.daily-card-row[data-task-id]', row => holdTask(row.dataset.taskId)],
   ['.plan-task[data-line]', holdLine],

@@ -155,7 +155,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     // Done, Undo, Not done
     const first = await p.evaluate(() => { const e = dayEntries(appData, 2)[0]; return { id: e.id, name: entryName(appData, e), taskId: e.taskId }; });
     await lineOf(first.name).locator('.plan-task-toggle').click();
-    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Edit task|Start timer|Done|Not this week|Reschedule|Change task', `${T}: a task opens to Edit task, Start timer, Done, Not this week, Reschedule (S182)`);
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join('|') === 'Edit task|Start timer|Done|Not this week|Reschedule|Change task|Notes|Tags', `${T}: a task opens to Edit task, Start timer, Done, Not this week, Reschedule (S182)`);
     await lineOf(first.name).locator('[data-action=edit-entry]').click(); await p.waitForTimeout(80);
     ok(await p.locator('.form-dialog').count() === 1 && await p.locator('.form-dialog [data-field=name]').inputValue() === await p.evaluate(id => appData.tasks.find(t => t.id === id).name, first.taskId), `${T}: Edit task opens that task's editor`);
     await p.locator('.form-dialog [aria-label=Cancel]').click(); await p.waitForTimeout(80);
@@ -170,7 +170,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && await p.evaluate(() => appData.doneLog.length) === 0, `${T}: Undo takes the done back`);
     await p.click('#redo');
     await lineOf(first.name).locator('.plan-task-toggle').click();
-    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join() === 'Edit task,Not done', `${T}: a done task offers Not done and Edit task`);
+    ok((await lineOf(first.name).locator('.task-action span').allTextContents()).join() === 'Edit task,Not done,Notes,Tags', `${T}: a done task offers Not done and Edit task`);
     await lineOf(first.name).locator('[data-action=not-done]').click();
     ok(await p.evaluate(id => appData.tasks.find(t => t.id === id).lastDone, first.taskId) === null && !(await p.evaluate(id => appData.week.entries.find(e => e.id === id).done, first.id)), `${T}: Not done restores the earlier last-done date`);
     await lineOf(first.name).locator('.plan-task-toggle').click(); await lineOf(first.name).locator('[data-action=done]').click();

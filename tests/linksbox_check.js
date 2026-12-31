@@ -2,6 +2,7 @@
    the Link task window from both sides: add, edit, remove, Undo, steps, Set days tasks, refusals. js/links.js. Fixed clock
    (Mon 2026-12-14). Run from the repo root: node tests/linksbox_check.js */
 const { chromium } = require('playwright');
+const { openTaskCard } = require('./task_form.js');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -63,19 +64,9 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // No circles: folding follows washing, so nothing makes washing follow folding; fold's list for 'other' leaves out washing.
     await open('f'); await box().locator('[data-link-act=add]').click(); await wait(); 
     await top().locator('[data-field=link]').click(); await wait(); ok(!(await top().locator('.choice-option').allTextContents()).includes('Wash laundry'), `${N}: no circles`); await p.goBack(); await wait(); await p.goBack(); await wait();
-    // Edit task shows the same links and edits the other task's side too
-    await p.evaluate(() => openTaskDialog(findTask('w'))); await wait(); const lines = () => top().locator('[data-links] .prep-line').allTextContents();
-    ok((await lines()).join(' | ') === 'Fold laundry is 2 days after Household laundry | Change all of the towels in the upstairs and downstairs bathrooms is the same day as this or up to 2 days before | Household laundry is never on the same day as Wash bedding', `${N}: Edit task shows them from this side (${(await lines()).join(' | ')})`);
-    await top().locator('[data-links]').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-lb-editor-360.png` });
-    await top().locator('[data-action=edit-link]').first().click(); await wait(); await top().locator('[data-field=link-days]').fill('1'); await save(); ok(await st() === full, `${N}: nothing changes until the task is saved`);
-    await top().locator('[aria-label=Save]').click(); await wait(); ok((await st()).includes('"partId":"h","roughly":false,"days":1') && await days('f') === '3', `${N}: saved from washing's editor, folding moves (${await days('f')})`);
-    await p.evaluate(() => undoChange()); ok(await st() === full && await days('f') === '4', `${N}: one Undo takes back both`);
-    // A deleted step: its Keep apart goes, its follower follows the whole task
-    await p.evaluate(() => { openTaskDialog(findTask('w')); }); await wait(); await top().locator('[data-action=edit-part]').first().click(); await wait(); await top().locator('[aria-label^="Delete"],[aria-label^="Remove"]').first().click(); await wait(); await top().locator('[aria-label=Save]').click(); await wait();
+    // A deleted step: its Keep apart goes, its follower follows the whole task (S287: from the card)
+    await p.evaluate(() => openEditStep('w', 'h')); await wait(); await top().locator('[aria-label="Delete step"]').click(); await wait();
     ok(JSON.parse(await st()).map(x => x[0] + (x[1].partId || '') + (x[2] ? 'a' : '')).join() === 'f,t', `${N}: a deleted step (${await st()})`); await p.evaluate(() => undoChange()); ok(await st() === full, `${N}: Undo brings the step's links back`);
-    // New task: linked before it's saved
-    await p.evaluate(() => openTaskDialog(null)); await wait(); await top().locator('[data-field=name]').fill('Iron shirts'); await top().locator('[data-action=add-link]').click(); await wait(); await pick('Wash bedding'); await top().locator('[data-field=link-days]').fill('1'); await top().locator('[data-link-before="1"]').click(); await save();
-    ok((await lines()).join() === 'Wash bedding is the day after this', `${N}: a new task can have links`); await top().locator('[aria-label=Save]').click(); await wait(); ok(await p.evaluate(() => findTask('b').link?.taskId === appData.tasks.find(t => t.name === 'Iron shirts').id), `${N}: and they save with it`);
     // Other places: Tasks, Next week, Today; no box on daily and one-time tasks
     await p.evaluate(() => { undoStack = []; showView('tasks'); document.querySelector('[data-tab=groups]')?.click(); setGroupOpen(`bucket:${rhythmBucket(findTask('f'))}`, true); openTaskRow = 'f'; renderView(); }); await wait(); ok(await rows() === 'Wash laundry: Household laundry / 2 days before', `${N}: on the Tasks page (${await rows()})`); await p.locator('.links-box[data-links-task]:not(.plan-steps>.links-box)').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-lb-tasks-360.png` });
     await p.evaluate(() => { showView('week'); showWeek(1); document.querySelectorAll('[data-steps-fold]').forEach(b => openSteps.add(b.dataset.stepsFold)); renderView(); const l = [...document.querySelectorAll('.plan-task[data-line^="p:w:h"]')][0]; openEntry = l.dataset.line; renderView(); }); ok((await rows()).startsWith('Fold laundry / 2 days after this step'), `${N}: on Next week`);
@@ -88,7 +79,6 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await act('pause'); ok(await paused() === 'f' && await struck() === '100' && (await names()).includes('Resume') && (await rows()).startsWith('Fold laundry / 2 days after this step · Paused'), `${N}: Pause pauses the task; the link is crossed out, still open, with Resume (${await paused()} ${await struck()} ${await rows()})`);
     await p.evaluate(() => document.querySelector('.links-box').scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${shots}/${N}-lb-paused-360.png` });
     ok(await p.evaluate(() => { showView('tasks'); setGroupOpen('__paused', true); renderView(); return document.querySelector('.paused-card').innerText.includes('Fold laundry'); }), `${N}: it is in Paused on Tasks`);
-    await p.evaluate(() => { openTaskDialog(findTask('w')); }); await wait(); ok((await top().locator('[data-links] .prep-line.link-paused').allTextContents()).join().startsWith('Fold laundry'), `${N}: crossed out in Edit task too`); await p.goBack(); await wait();
     await p.evaluate(() => { openTaskRow = null; setTaskPaused('f', false); }); await open('w', 'h'); ok(await struck() === '000' && await st() === before && await days('f') === '4', `${N}: resumed on its own card, the link is as it was`);
     await act('pause'); await act('resume'); ok(await paused() === '' && await struck() === '000', `${N}: Resume on the link brings the task back`);
     await toggle(2); await act('pause'); ok(await paused() === 'b' && await struck() === '001', `${N}: a Keep apart link pauses its task the same way`); await p.evaluate(() => undoChange()); ok(await paused() === '', `${N}: Undo`);
