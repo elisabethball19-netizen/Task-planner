@@ -7,7 +7,7 @@ const changeName = c => entryName(appData, { taskId: c.taskId, partId: c.partId 
 function openChangeTask(ids) {
   const today = todayString(), lines = ids.map(id => findEntry(appData, id)).filter(e => e && !e.done && !e.skipped); if (!lines.length) return;
   const day = lines[0].day; ids = lines.map(e => e.id);
-  changeWindow({ lines, day, data: appData, week: 'this week', off: 'Some other week', next: 'Next week', choices: pickChoices(appData, day, today),
+  changeWindow({ lines, day, first: 0, data: appData, week: 'this week', off: 'Some other week', next: 'Next week', choices: pickChoices(appData, day, today),
     change: (d, choice, later) => changeTask(d, ids, choice, day, today, later), swap: (d, others, to) => swapLines(d, ids, others.map(e => e.id), to, today),
     ideas: () => { const after = structuredClone(appData); ids.forEach(id => leaveOut(after, id, today)); return replaceChoices(appData, after, ids, day, today); } });
 }
@@ -15,7 +15,7 @@ function openChangeNext(taskId, parts, shown) {
   const today = todayString(), sim = previewData(appData, today), day = daysBetween(sim.week.weekStart, shown);
   const lines = sim.week.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped); if (!lines.length) return;
   const mine = lines.map(e => e.partId || null);
-  changeWindow({ lines, day, data: sim, week: 'next week', off: 'Some other week', next: 'The week after', choices: nextChoices(appData, sim, day, today),
+  changeWindow({ lines, day, first: 7, data: sim, week: 'next week', off: 'Some other week', next: 'The week after', choices: nextChoices(appData, sim, day, today),
     change: (d, choice, later) => changeNext(d, taskId, mine, shown, choice, today, later),
     swap: (d, others, to) => swapNext(d, taskId, mine, shown, [...new Set(others.map(e => e.taskId))].map(t => ({ taskId: t, parts: others.filter(e => e.taskId === t).map(e => e.partId || null) })), addDays(sim.week.weekStart, to), today),
     ideas: () => nextIdeas(appData, sim, lines.map(e => e.id), day, today) });
@@ -28,7 +28,8 @@ function changeWindow(at) {
   // S245: what happens to this one when another takes its place (also with Suggest task).
   const later = laterRow(at.data, ids, today), once = !isRepeating(task) && !isSpare(lines[0]), off = once ? at.next : at.off;
   const save = choice => commitChange('Change task', d => at.change(d, choice, goes === 'later' ? later : null));
-  const done = () => { openEntry = null; renderView(); };
+  // came: what is on another day now, [{ taskId, partId, day }]: it lights up (S285, her ask 2026-12-30).
+  const done = came => { openEntry = null; renderView(); flashTasks(came.map(x => ({ ...x, day: x.day + at.first }))); }, here = list => [].concat(list).map(c => ({ taskId: c.taskId, partId: c.partId, day }));
   // Asked only once a replacement is picked, right above the check (S267, her note 2026-12-30 2:40 PM: at the top it is 'irrelevant and confusing' for Swap day).
   const goesHtml = () => later ? `<span class="field-label">Move ${escapeHtml(name)} to:</span><div class="radio-picks" role="group" aria-label="When to do it instead">${[['off', off], ['later', later.label]].map(([k, t]) => `<button type="button" class="radio-pick" data-goes="${k}" aria-pressed="${goes === k}">${escapeHtml(t)}</button>`).join('')}</div>`
     : `<p class="field-hint">${escapeHtml(sized)} ${once ? `goes to ${at.next.toLowerCase()}` : `comes off ${at.week}`}. No later day ${at.week} can take it.</p>`;
@@ -69,13 +70,14 @@ function changeWindow(at) {
         const sec = e.target.closest('[data-sec]')?.dataset.sec, way = e.target.closest('[data-change]')?.dataset.change;
         if (sec && !q) { if (!openSecs.delete(sec)) openSecs.add(sec); draw(); list.querySelector(`[data-sec="${sec}"]`).focus({ preventScroll: true }); }
         if (way === 'swap') openSwapDay(at, sized, days, done);
-        if (way === 'suggest') openSuggestTask(sized, at.ideas(), today, save, done, goesHtml, goesTap);
+        if (way === 'suggest') openSuggestTask(sized, at.ideas(), today, save, c => done(here(c)), goesHtml, goesTap);
       });
       draw();
     },
     onSave: () => {
       if (!picked.size) throw Error('Pick a task first.');
-      if (!save(all.filter(c => picked.has(key(c))))) return false; done();
+      const list = all.filter(c => picked.has(key(c))); if (!save(list)) return false;
+      leaveDialogsThen(() => done(here(list))); return false;
     }
   });
 }
@@ -110,8 +112,9 @@ function openSwapDay(at, name, days, done) {
     onSave: () => {
       if (!picked.size) throw Error('Pick a day first.');
       const x = days[on], others = picked.has('-') ? [] : x.lines.filter((l, k) => picked.has(String(k))).flatMap(l => l.ids);
-      if (!commitChange('Swap days', d => at.swap(d, others.map(id => at.data.week.entries.find(e => e.id === id)), x.day))) return false;
-      leaveDialogsThen(done); return false;
+      const lines = others.map(id => at.data.week.entries.find(e => e.id === id)), came = [...at.lines.map(e => ({ taskId: e.taskId, partId: e.partId, day: x.day })), ...lines.map(e => ({ taskId: e.taskId, partId: e.partId, day: at.day }))];
+      if (!commitChange('Swap days', d => at.swap(d, lines, x.day))) return false;
+      leaveDialogsThen(() => done(came)); return false;
     }
   });
 }
@@ -129,6 +132,6 @@ function openSuggestTask(name, ideas, today, save, done, goesHtml, goesTap) {
       body.addEventListener('click', e => { if (!e.target.closest('[data-another]')) return; at = (at + 1) % ideas.length; draw(); body.querySelector('[data-another]').focus({ preventScroll: true }); });
       draw(); if (ideas.length) { const foot = pickFoot(body); foot.hidden = false; foot.innerHTML = goesHtml(); foot.addEventListener('click', goesTap); }
     },
-    onSave: () => { if (!save(ideas[at])) return false; leaveDialogsThen(done); return false; }
+    onSave: () => { const c = ideas[at]; if (!save(c)) return false; leaveDialogsThen(() => done(c)); return false; }
   });
 }

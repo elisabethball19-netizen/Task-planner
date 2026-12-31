@@ -431,6 +431,20 @@ function openOnWeek(key, day) {
   }
   const row = keys.length === 1 && single() || (group && rows().find(r => r.dataset.line === group.dataset.line)) || single() || document.querySelector(`.day-card[data-day="${done ? daysBetween(appData.week.weekStart, done) : day}"]`);
   showOpened(row, 'instant'); row?.querySelector('[aria-expanded]')?.focus({ preventScroll: true });
+  flashRow(keys.length === 1 && single() || row);
+}
+// S284: the task she was just taken to lights up and fades, Meal Rotation's search-locate-flash (rotation.js and styles.css, 1.5 s, soft blue).
+function flashRow(row) {
+  if (!row?.matches('.plan-task')) return;
+  row.classList.add('locate-flash'); setTimeout(() => row.classList.remove('locate-flash'), 1600);
+}
+// S285: tasks that just came to a day of the week shown light up the same way, all of them; list: [{ taskId, partId, day }], day as on its card.
+function flashTasks(list) {
+  const lines = row => { const k = row.dataset.line; return (k.startsWith('g:') ? k.slice(2).split(' ') : [k]).map(x => { if (x.startsWith('e:')) return findEntry(appData, x.slice(2)); const [taskId, partId] = x.slice(2).split(':'); return { taskId, partId }; }); };
+  const rows = [...document.querySelectorAll('#view .day-card .plan-task[data-line]')].filter(row => list.some(x => x.day === Number(row.closest('.day-card').dataset.day) && lines(row).some(e => e?.taskId === x.taskId && (!x.partId || x.partId === e.partId))));
+  rows.forEach(flashRow);
+  const nav = document.getElementById('bottomNav').getBoundingClientRect().top, seen = row => { const b = row.getBoundingClientRect(); return b.bottom > testBannerHeight() + 20 && b.top < nav - 20; };
+  if (rows.length && !rows.some(seen)) showOpened(rows[0]);   // it went to a day out of sight
 }
 function openTodaySpot(spot) {
   comingDay = spot.day; comingHeight = spot.room; openEntry = spot.entry; spot.steps.forEach(x => openSteps.add(x)); renderView();
@@ -837,8 +851,8 @@ function withCrossed(day, next = null) {
     if (!entryTask(appData, e) || (!next && (e.day !== day || e.drop))) continue;
     if (!e.skipped) { out.push(e); continue; }
     if (!next && !isCrossed(appData, e)) continue;
-    const row = byTask.get(e.taskId); if (row) { row.ids.push(e.id); if (row.partId !== (e.partId || null)) row.partId = null; continue; }
-    const made = { crossed: true, ids: [e.id], taskId: e.taskId, partId: e.partId || null }; byTask.set(e.taskId, made); out.push(made);
+    const row = byTask.get(e.taskId); if (row) { row.ids.push(e.id); row.minutes += entryMinutes(appData, e); if (row.partId !== (e.partId || null)) row.partId = null; continue; }
+    const made = { crossed: true, ids: [e.id], taskId: e.taskId, partId: e.partId || null, minutes: entryMinutes(appData, e) }; byTask.set(e.taskId, made); out.push(made);
   }
   return out;
 }
@@ -847,9 +861,12 @@ const crossedKey = row => `x:${row.ids.join(' ')}`;
 const notText = next => next ? 'Not next week' : 'Not this week';
 // Under its day's Not this week line, whose name says why it is gray (S260).
 function crossedLine(row) {
-  const key = crossedKey(row), isOpen = openEntry === key, safe = escapeHtml(entryName(appData, row));
-  return `<div class="plan-task crossed${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
+  const key = crossedKey(row), isOpen = openEntry === key, safe = escapeHtml(entryName(appData, row)), task = entryTask(appData, row), steps = row.ids.length > 1;
+  // The same line as in Completed (S286); steps left out together count as one, like stepsLine.
+  const meta = metaRow(LINE_TOGGLE, row.minutes, steps ? `${row.ids.length} steps` : '', helperName(appData, task), steps ? lastDoneLink(taskLastDone(task), task.name) : entryLastDone(row, task));
+  return `<div class="plan-task crossed${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><div class="plan-task-text"><button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
     <span class="plan-task-title"><span class="plan-task-check day-out-mark" aria-hidden="true">${icon('close')}</span>${safe}</span></button>
+    ${meta}</div>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons([['restore-task', 'restoreTask', 'Restore task'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;
 }
