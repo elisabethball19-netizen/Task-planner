@@ -223,12 +223,12 @@ function dayCard(day, today, preview = null) {
   // S184: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
   const isDone = e => day < 7 && e.done, plans = calendarItemsFor(appData, date, today).filter(x => x.date === date);
   // S260: what she left out is under its own closed line too, above Completed.
-  const next = day > 6, out = entries.filter(e => e.crossed), outFold = dayFold(`out|${date}`, notText(next), 'close', out.map(e => crossedLine(e)), out.length);
+  const next = day > 6, out = entries.filter(e => e.crossed), outFold = dayFold(`out|${date}`, notText(next), out.map(e => crossedLine(e)), out.length);
   // Trip and visit jobs lead, unless she dragged the day into another order on Today (S277).
   const rows = inDayOrder(appData, date, [...plans.filter(x => x.prep && !x.done), ...entries.filter(e => !e.crossed && !isDone(e))], x => x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : taskOrderKey(x));
   const lines = dayLines(rows, day, next ? date : null).join(''), events = plans.filter(x => !x.prep && !x.done).map(eventLine).join('');
   const jobs = jobsDoneOn(appData, date).map(eventLine), doneEntries = doneOnDate(appData, date), done = [...jobs, ...dayLines(doneEntries, day)];
-  return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${fillLine(day, today)}${outFold}${dayFold(date, 'Completed', 'check', done, jobs.length + doneEntries.length)}${events || lines || out.length || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
+  return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${fillLine(day, today)}${outFold}${dayFold(date, 'Completed', done, jobs.length + doneEntries.length)}${events || lines || out.length || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
 }
 function pastList(title, items, done, mark = done ? 'check' : '') {
   if (!items.length) return '';
@@ -242,10 +242,11 @@ function fillLine(day, today) {
   return `<button type="button" class="day-fill" data-action="fill-day" data-day="${day}">${displaySetting('showMinutes') ? minutesText(open.minutes) : 'Time'} open · <span>Fill it</span></button>`;
 }
 // key: what openDone keeps while it is open, the date or 'out|date'.
-function dayFold(key, name, mark, rows, count) {
+// The sections under a day's open tasks: a bold name with a down arrow; their tasks smaller, with a side arrow on the left and no X or check, which the name says already (S288).
+function dayFold(key, name, rows, count) {
   if (!rows.length) return '';
   const open = openDone.has(key);
-  return `<div class="day-done"><button type="button" class="day-done-head" data-action="toggle-done" data-date="${key}" aria-expanded="${open}"><span class="plan-task-check${mark === 'check' ? '' : ' day-out-mark'}">${icon(mark)}</span><span class="day-done-name">${name} <span class="day-done-count">(${count})</span></span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? rows.join('') : ''}</div>`;
+  return `<div class="day-done"><button type="button" class="day-done-head" data-action="toggle-done" data-date="${key}" aria-expanded="${open}"><span class="day-done-name">${name} <span class="day-done-count">(${count})</span></span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? rows.join('') : ''}</div>`;
 }
 function toggleDone(date) {
   if (!openDone.delete(date)) openDone.add(date);
@@ -436,12 +437,15 @@ function openOnWeek(key, day) {
   showOpened(row, 'instant'); row?.querySelector('[aria-expanded]')?.focus({ preventScroll: true });
   flashRow(keys.length === 1 && single() || row);
 }
-// S284: the task she was just taken to lights up and fades, Meal Rotation's search-locate-flash (rotation.js and styles.css, 1.5 s, soft blue).
+// S284: the task she was just taken to gets a shadow that fades, like a meal a to-do leads to in Meal Rotation (S289; first it was a soft blue).
 function flashRow(row) {
   if (!row?.matches('.plan-task')) return;
-  row.classList.add('locate-flash'); setTimeout(() => row.classList.remove('locate-flash'), 1600);
+  // What is behind the row, a see-through box over its card too.
+  const layers = []; for (let el = row.parentElement; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor, clear = c.match(/^rgba\(.*, ([\d.]+)\)$/); if (clear?.[1] === '0') continue; layers.push(`linear-gradient(${c},${c})`); if (!clear) break; }
+  row.style.setProperty('--flash-surface', layers.join()); row.classList.add('locate-flash');
+  setTimeout(() => { row.classList.remove('locate-flash'); row.style.removeProperty('--flash-surface'); }, 2300);
 }
-// S285: tasks that just came to a day of the week shown light up the same way, all of them; list: [{ taskId, partId, day }], day as on its card.
+// S285: tasks that just came to a day of the week shown get the same shadow, all of them; list: [{ taskId, partId, day }], day as on its card.
 function flashTasks(list) {
   const lines = row => { const k = row.dataset.line; return (k.startsWith('g:') ? k.slice(2).split(' ') : [k]).map(x => { if (x.startsWith('e:')) return findEntry(appData, x.slice(2)); const [taskId, partId] = x.slice(2).split(':'); return { taskId, partId }; }); };
   const rows = [...document.querySelectorAll('#view .day-card .plan-task[data-line]')].filter(row => list.some(x => x.day === Number(row.closest('.day-card').dataset.day) && lines(row).some(e => e?.taskId === x.taskId && (!x.partId || x.partId === e.partId))));
@@ -877,7 +881,7 @@ function crossedLine(row) {
   // The same line as in Completed (S286); steps left out together count as one, like stepsLine.
   const meta = metaRow(LINE_TOGGLE, row.minutes, steps ? `${row.ids.length} steps` : '', helperName(appData, task), steps ? lastDoneLink(taskLastDone(task), task.name) : entryLastDone(row, task));
   return `<div class="plan-task crossed${isOpen ? ' open' : ''}" data-line="${escapeHtml(key)}"><div class="plan-task-line"><div class="plan-task-text">${withNoteMark(`<button type="button" class="plan-task-name" data-action="toggle-line" aria-expanded="${isOpen}">
-    <span class="plan-task-title"><span class="plan-task-check day-out-mark" aria-hidden="true">${icon('close')}</span>${safe}</span></button>`, task)}
+    <span class="plan-task-title">${safe}</span></button>`, task)}
     ${meta}</div>
     <button type="button" class="iconbtn plan-task-toggle" data-action="toggle-line" aria-expanded="${isOpen}" title="Task actions" aria-label="Task actions for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons([['restore-task', 'restoreTask', 'Restore task'], ['edit-entry', 'edit', 'Edit task']])}</div>` : ''}</div>`;

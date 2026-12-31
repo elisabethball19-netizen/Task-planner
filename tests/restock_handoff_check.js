@@ -20,7 +20,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
   for (const page of ['index.html', 'test.html']) {
     const T = page.replace('.html', ''), box = 'mealRotationTestSandboxV1:', isTest = page === 'test.html';
     const own = (isTest ? box : '') + 'sharedHandoffV1:restock', other = (isTest ? '' : box) + 'sharedHandoffV1:restock', mealKey = (isTest ? box : '') + 'sharedHandoffV1:mealTodos';
-    const ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 }); const p = await ctx.newPage();
+    const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 }); const p = await ctx.newPage();
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.goto(`${base}/${page}`);
     const read = k => p.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), k), names = async () => ((await read(own))?.items || []).map(i => i.name).join(',');
