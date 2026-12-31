@@ -84,7 +84,7 @@ document.getElementById('view').addEventListener('change', event => {
   const box = event.target.closest('[data-check]'); if (!box) return;
   const key = box.dataset.check;
   loadData();
-  const hasLine = k => k[0] === 'l' ? appData.doneLog.some(l => l.id === k.slice(2)) : !!findEntry(appData, k.slice(2));   // l: a done mark with no line (S348)
+  const hasLine = k => k[0] === 'l' ? appData.doneLog.some(l => l.id === k.slice(2)) : !!findEntry(appData, k.slice(2));   // l: a done mark with no line (S349)
   const line = { d: () => appData.tasks.some(t => t.id === key.slice(2)), e: () => !!findEntry(appData, key.slice(2)), l: () => hasLine(key), g: () => key.slice(2).split(' ').every(hasLine) }[key[0]];
   // A task removed or re-planned in Task Planner meanwhile: show the list as it is now instead.
   if (line && !line()) { renderView(); return; }

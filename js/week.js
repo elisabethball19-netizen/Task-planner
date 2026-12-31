@@ -619,7 +619,7 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
   const labels = { calendar: 'Calendar', daily: 'Daily tasks', meal: 'Meal prep', planned: 'Planned tasks', out: notText(out[0]?.next), done: 'Completed tasks' };
   // S321: Not this week and Completed tasks close with the arrow on their heading, and stay that way (both apps, every day).
   const closed = appStorage.read(TODAY_CLOSED_KEY, []);
-  // S344: beside Completed tasks, the minutes of the tasks listed there. Daily tasks are in it when they count toward her time (S349, Settings), as on
+  // S344: beside Completed tasks, the minutes of the tasks listed there. Daily tasks are in it when they count toward her time (S350, Settings), as on
   // a past day; else '+ daily' says that the ones in the list aren't.
   const foldMinutes = (kind, list) => {
     if (kind !== 'done' || !displaySetting('showMinutes')) return '';
@@ -635,7 +635,7 @@ function dayList(day, daily, planned, meal = [], calendar = [], ask = '', spread
 // A row on Today opens only for its note and, when it stands for the whole task, its steps to tick.
 const stepOfTask = (task, partId) => partId && stepsOf(task).find(p => p.id === partId) || null;
 const hasMore = (task, partId = null) => !!task.notes || !!stepOfTask(task, partId)?.notes || (!partId && task.parts.length > 0);
-// S348 (her ask 2026-12-31): a done task shows on the day it was done, not the day it was planned for, as on This Week: one done early leaves
+// S349 (her ask 2026-12-31): a done task shows on the day it was done, not the day it was planned for, as on This Week: one done early leaves
 // its day, and Today also lists what was done today from another day or with no line. A step done today of a task still open here stays in that task.
 function plannedItems(day) {
   const today = todayString(), date = addDays(appData.week.weekStart, day), elsewhere = e => e.done && !e.crossed && e.doneDate && e.doneDate !== date;
@@ -1352,7 +1352,7 @@ function pastUndone(d, taskId, partId, date, today, step = null) {
 function checkPast(box) {
   const { pastCheck: key, date } = box.dataset, on = box.checked;
   if (key.startsWith('q:')) { setPrepDone(key.slice(2), on, date); return; }
-  if (key.startsWith('d:')) { const id = key.slice(2); if (!commitChange('Not done', d => takeBackMarks(d, id, d.doneLog.filter(l => l.everyDay && l.taskId === id && l.date === date).reverse(), date))) renderView(); return; }   // a daily task (S349)
+  if (key.startsWith('d:')) { const id = key.slice(2); if (!commitChange('Not done', d => takeBackMarks(d, id, d.doneLog.filter(l => l.everyDay && l.taskId === id && l.date === date).reverse(), date))) renderView(); return; }   // a daily task (S350)
   const [taskId, partId, step] = key.slice(2).split('|');
   if (!commitChange(on ? 'Done' : 'Not done', d => (on ? pastDone : pastUndone)(d, taskId, partId || null, date, todayString(), step || null))) renderView();
 }
@@ -1362,7 +1362,7 @@ function handleWeekChange(event) {
   const past = event.target.closest('[data-past-check]'); if (past) { checkPast(past); return true; }
   const box = event.target.closest('[data-check]'); if (!box) return false;
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
-  // A tick under Coming up puts the task in today's list above (S348): the day she is looking at stays where it is on the screen.
+  // A tick under Coming up puts the task in today's list above (S349): the day she is looking at stays where it is on the screen.
   if (box.closest('.coming-day')) { redrawInPlace(() => document.querySelector('.coming-title'), () => tickLine(kind, id, box.checked)); return true; }
   tickLine(kind, id, box.checked); return true;
 }
