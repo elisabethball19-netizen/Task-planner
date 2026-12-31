@@ -1,5 +1,5 @@
 /* Logic checks for S340 (her yes 2026-12-31): Steps take turns. task.turnSteps, `nextSteps`, `stepsOf` in js/tasks.js, `startTurns`, `stopTurns`,
-   `entryStep` in js/plan.js, `turnsSwitch`, `doNext`, `markDone` / `markUndone` (turnStep, stepPrev, nextWas) in js/week.js. Fixed clock
+   `entryStep` in js/plan.js, `doNext`, `markDone` / `markUndone` (turnStep, stepPrev, nextWas) in js/week.js; the switch in `openAddSteps`, js/tasklist.js. Fixed clock
    (Thu 2026-12-31). Run: node tests/taketurns_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -35,9 +35,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // ---- the switch itself, tapped on This Week
     await start({}, [[3, 0], [3, 1], [3, 2]], false); same((await lines()).length, 3, 'off: all three steps come up together');
     await p.locator('.plan-steps .plan-task-toggle').first().click(); await wait();
-    ok(await p.locator('.turns-switch').count() === 1 && !await p.locator('[data-steps-turns]').isChecked(), `${T}: the switch is in the Steps bar, off at first`); await p.locator('.plan-steps').first().screenshot({ path: `${shots}/${T}-turns-off.png` });
-    const before = await data(); await p.locator('.turns-switch').click(); await wait(); same((await lines()).map(x => x.slice(6)), ['C: Equifax'], 'on: one line, the first step');
-    const card = p.locator('.plan-task.open'); ok(await card.locator('.step-row').count() === 3 && await card.locator('[data-steps-turns]').isChecked() && /Up next/.test(await card.locator('.step-row').first().innerText()), `${T}: the card stays open and says who is next`);
+    const win = p.locator('.form-dialog').last(), sw = win.locator('[data-field=turns]'), save = async () => { await win.locator('[data-dialog-act=save]').click(); await wait(); }, plus = async () => { await p.locator('.plan-task.open .steps-box [data-action=add-steps]').first().click(); await wait(); };
+    ok(await p.locator('.steps-box input').count() === 0, `${T}: no switch on the card`); await plus();
+    ok(await win.locator('.form-dialog-title').innerText() === 'Steps' && await sw.count() === 1 && !await sw.isChecked(), `${T}: the switch is in the Steps window, off at first`); await p.screenshot({ path: `${shots}/${T}-turns-off.png` });
+    same(await win.locator('[data-field=lines]').inputValue(), 'Equifax\nExperian\nTransUnion\n', 'the box has the steps'); const before = await data(); await save(); ok(!(await win.count()) && await data() === before && await p.evaluate(() => undoStack.length) === 0, `${T}: the check with nothing changed changes nothing`);
+    await plus(); await sw.click(); await win.locator('[data-dialog-act=cancel]').click(); await wait(); ok(await data() === before, `${T}: X leaves it off`);
+    await plus(); await sw.click(); await save(); same((await lines()).map(x => x.slice(6)), ['C: Equifax'], 'on with only the switch: one line, the first step');
+    const card = p.locator('.plan-task.open'); ok(await card.locator('.step-row').count() === 3 && /Up next/.test(await card.locator('.step-row').first().innerText()), `${T}: the card stays open and says who is next`);
+    await plus(); ok(await sw.isChecked(), `${T}: it opens switched on`); await sw.click(); await save(); same((await lines()).length, 3, 'off again there: every step on its own'); await undo(); if (!await card.count()) { await p.locator('.plan-task-toggle').first().click(); await wait(); }
     await card.locator('.step-name').nth(1).click(); await wait(); await card.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${T}-turns-on.png` });
     same(await card.locator('.step-row-actions .task-action').allInnerTexts().then(a => a.map(x => x.trim())), ['Edit step', 'Done', 'Notes', 'Tags', 'Do next', 'Start timer'], 'a step that isn’t next has Do next');
     await card.locator('[data-action=next-step]').click(); await wait(); same([(await lines()).map(x => x.slice(6)), await next()], [['C: Experian'], 'Ex,Tr,Eq,Ex'], 'Do next: that one first, the others follow in order');
@@ -97,7 +102,13 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await start(); await p.evaluate(() => { commitChange('a', d => { d.tasks.push(makeTask({ id: 'a', name: 'Shred papers', minutes: 5, after: { taskId: 'c', times: 2, each: true, had: 0, since: 0 }, parts: [] })); }); tickStep('c', 's0', true); tickStep('c', 's1', true); }); same(await p.evaluate(() => [afterUses(appData, findTask('a'), null), !!afterDue(appData, findTask('a'), null)]), [2, true], 'After another task: each turn counts as one');
     const kept = await data(); await p.evaluate(() => { const raw = JSON.parse(JSON.stringify(appData)); validateData(normalizeData(raw)); writeData(appData); loadData(); }); ok(await data() === kept, `${T}: a reload keeps it`);
     // ---- only where it makes sense
-    await p.evaluate(() => { appData.tasks = [makeTask({ id: 'o', name: 'One', repeats: false, parts: [{ name: 'a' }, { name: 'b' }] }), makeTask({ id: 'q', name: 'Q', parts: [{ name: 'a' }] })]; }); same(await p.evaluate(() => ['o', 'q'].map(x => turnsSwitch(findTask(x)))), ['', ''], 'no switch on a one-time task or with one step');
+    await p.evaluate(() => { appData.tasks = [makeTask({ id: 'o', name: 'One', repeats: false, parts: [{ name: 'a' }, { name: 'b' }] }), makeTask({ id: 'q', name: 'Q', parts: [{ name: 'a' }] })]; }); const add = async (id, text, on) => { await p.evaluate(id => { openAddSteps(id, document.body); }, id); await wait(); if (text) await win.locator('[data-field=lines]').fill(text); if (on) await sw.click(); };
+    await add('o'); same([await sw.count(), await win.locator('[data-field=lines]').inputValue()], [0, 'a\nb\n'], 'no switch on a one-time task; its steps are in the box'); await win.locator('[data-dialog-act=cancel]').click(); await wait();
+    await add('q', '', true); await save(); ok(/at least two steps/.test(await win.locator('.form-dialog-error').innerText()), `${T}: with one step it says two are needed`); await win.locator('[data-field=lines]').fill('a\nb, 5 min'); await save(); same(await p.evaluate(() => { const t = findTask('q'); return [t.parts.length, stepsOf(t).map(x => x.name)]; }), [0, ['a', 'b']], 'a second one typed: both take turns');
+    await add('q', 'a\nb, 5 min\nc', true); await save(); same(await p.evaluate(() => { const t = findTask('q'); return [takesTurns(t), t.parts.map(x => x.name)]; }), [false, ['a', 'b', 'c']], 'off with one more typed');
+    // ---- the first steps and the switch in one go, on a planned task done before
+    await start({ parts: [], lastDone: '2026-08-30' }, [[3, null]], false); await add('c', 'Equifax\nExperian, 5 min\nTransUnion', true); await p.screenshot({ path: `${shots}/${T}-turns-new.png` }); const plain = await data(); await save();
+    same([(await lines()).map(x => x.slice(6)), await next(), await p.evaluate(() => [findTask('c').lastDone, taskMinutes(findTask('c'))])], [['C: Equifax'], 'Eq,Ex,Tr,Eq', ['2026-08-30', 15]], 'typed and switched on in one go: one line, the first of the list, its last done date kept'); await undo(); ok(await data() === plain, `${T}: one Undo takes back both`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${T}: fits`); ok(!errors.length, `${T}: no page errors ${errors.join(' / ')}`); await ctx.close();
   }));
   await browser.close(); server.close(); console.log(failures ? `${failures} check(s) failed` : 'all passed'); process.exit(failures ? 1 : 0);
