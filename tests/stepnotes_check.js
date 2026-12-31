@@ -1,4 +1,4 @@
-/* Logic checks for S290 (her ask 2026-12-30 4:37 PM): a step has its own notes and can be timed by itself, also from a Steps bar and on Today.
+/* Logic checks for S295 (her ask 2026-12-30 4:37 PM): a step has its own notes and can be timed by itself, also from a Steps bar and on Today.
    `stepOf`, `openStepRow`, `stepsBox` in js/week.js, `openNotesDialog(task, partId)`, `withNoteMark` in js/library.js, `startStepTimer`,
    `finishStep` in js/timer.js. Fixed clock (Wed 2026-12-30). Run: node tests/stepnotes_check.js */
 const { chromium } = require('playwright');
@@ -61,7 +61,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await openTaskCard(p, 'c'); c = p.locator('.task-row.open'); await c.locator('.step-name').nth(1).click(); await wait(); await c.locator('.step-row-actions [data-action=notes]').click(); await wait(); ok(/Clean bathrooms: Tubs/.test(await dlg().innerText()), `${T}: on Tasks it is the step's note`); await note('Scrub'); await p.screenshot({ path: `${shots}/${T}-stepnote-tasks.png` });
     await c.locator('.step-row-actions [data-action=timer]').click(); await wait(); await tick(9); await stop(); ok(await p.evaluate(() => { const e = appData.week.entries.filter(e => e.partId === 'c2'); return e.length === 1 && e[0].done; }) && await log('c2') === '2026-12-30:9', `${T}: timed from Tasks, its planned line is the one done`);
     await openTaskCard(p, 'z'); if (!await p.locator('.task-row.open').count()) { await p.getByText(/^Paused/).first().click(); await wait(); } c = p.locator('.task-row.open'); await c.locator('.step-name').click(); await wait(); ok(await acts(c.locator('.step-row-actions .task-action')) === 'Edit step|Notes|Tags', `${T}: a paused task's step has no timer`);
-    // ---- S292: tags on a step
+    // ---- S297: tags on a step
     await p.evaluate(() => commitChange('t', d => { d.groups.push(touch({ id: 'up', name: 'Upstairs', together: true }), touch({ id: 'kt', name: 'Kitchen' })); d.tasks.find(t => t.id === 'c').tags = ['kt']; }));
     await openTaskCard(p, 'c'); c = p.locator('.task-row.open'); await c.locator('.step-name').nth(1).click(); await wait(); await c.locator('.step-row-actions [data-action=tags]').click(); await wait(); ok(/Clean bathrooms: Tubs/.test(await dlg().innerText()) && /whole task: Kitchen/.test(await dlg().innerText()) && !await dlg().locator('[data-drop]').count(), `${T}: a step's own tags, the task's named above`); await p.screenshot({ path: `${shots}/${T}-steptags-window.png` });
     await dlg().locator('[data-put=Upstairs]').click(); await save(); ok((await part('c2')).tags.join() === 'up' && await p.evaluate(() => findTask('c').tags.join() === 'kt'), `${T}: saved on the step only`);

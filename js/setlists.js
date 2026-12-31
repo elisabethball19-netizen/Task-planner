@@ -226,7 +226,7 @@ function openTogetherList() {
     const tags = [...appData.groups].sort(byName), at = body.scrollTop;
     // A task sits with its first tag that is on, so under another one it says where it goes instead.
     const elsewhere = (g, t) => { const main = g.together && (t.tags || []).includes(g.id) && taskTags(appData, t).find(x => x.together); return main && main.id !== g.id ? `Planned with ${main.name}` : ''; };
-    // S292: a tag can be on some of a task's steps only.
+    // S297: a tag can be on some of a task's steps only.
     const onSteps = (g, t) => (t.tags || []).includes(g.id) ? '' : `Only ${t.parts.filter(p => (p.tags || []).includes(g.id)).map(p => p.name).join(', ')}`;
     body.innerHTML = `<p class="field-hint" data-set-tip>Tasks with a tag that’s on go on the same day when they can. Set days, exact dates and linked tasks still come first. It starts with your next plan, or tap Re-plan on This Week.</p><div>` + (tags.map(g => {
       const tasks = groupTasks(appData, g.id).filter(settingTask).sort(byName), on = open.has(g.id), name = escapeHtml(g.name);

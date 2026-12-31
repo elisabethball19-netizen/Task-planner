@@ -486,7 +486,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const fixedMates = [...keep.filter(e => !e.skipped && !e.done && e.day >= startDay).map(e => ({ task: entryTask(data, e), partId: e.partId, day: e.day })),
     ...data.tasks.filter(t => !t.paused && t.dueDate && !isRepeating(t) && !taskLastDone(t) && !keep.some(e => e.taskId === t.id)).map(t => ({ task: t, day: daysBetween(weekStart, t.dueDate) })),
     ...data.doneLog.filter(l => l.forDate >= dateAt(startDay) && l.forDate <= dateAt(6)).map(l => ({ task: data.tasks.find(t => t.id === l.taskId && !isRepeating(t)), partId: l.partId, day: daysBetween(weekStart, l.forDate) }))].filter(m => m.task);
-  const bunchKeys = new Map(), bunchOf = (task, partId = null) => { const id = `${task.id}|${partId || ''}`; if (!bunchKeys.has(id)) bunchKeys.set(id, togetherKey(data, task, partId)); return bunchKeys.get(id); };   // a step can go with its own tag (S292)
+  const bunchKeys = new Map(), bunchOf = (task, partId = null) => { const id = `${task.id}|${partId || ''}`; if (!bunchKeys.has(id)) bunchKeys.set(id, togetherKey(data, task, partId)); return bunchKeys.get(id); };   // a step can go with its own tag (S297)
   const matesOn = (key, day) => !key ? 0 : fixedMates.filter(m => m.day === day && bunchOf(m.task, m.partId) === key).length + chosen.filter(x => x.day === day && bunchOf(x.c.task, x.c.partId) === key).length;
   const calm = d => dayKindOn(data, dateAt(d)) !== 'busy' && !busyMinutesOn(data, dateAt(d));
   /* Plan together with her own day times: before anything else is placed, each bunch picks the day where most of it has room
