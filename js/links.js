@@ -78,7 +78,7 @@ function linksBox(task, partId = null, only = null, fold = null) {
       ${isOpen ? `<div class="task-actions link-row-actions">${linkButtons(r, other)}</div>` : ''}</div>`;
   }).join('') + (fold && rows.length ? boxAddRow('data-link-act="add"', 'Add link', `Link a task to ${task.name}`) : '')}</div>`;
 }
-// The same places as on a task card: Edit task and Pause on top, Done today under them (her asks 2026-12-28 1:31 PM).
+// The same places as on a task card: Edit task and Pause on top, Done under them (her asks 2026-12-28 1:31 PM).
 // Pause is the linked task's own, like on its card (her note 1:52 PM); a paused task's links are gray and crossed out.
 // Whether the linked task, or the one step the link names, is done today.
 function linkedDone(r, other) { const today = todayString(), part = r.otherPart && other.parts.find(p => p.id === r.otherPart); return part ? stepIsDone(other, part, today) : taskLastDone(other) === today; }
@@ -88,7 +88,7 @@ function setLinkedDone(r, done) {
 }
 function linkButtons(r, other) {
   const b = (act, ic, text) => `<button type="button" class="task-action" data-link-act="${act}">${icon(ic)}<span>${text}</span></button>`;
-  return b('open', 'edit', 'Edit task') + (linkedDone(r, other) ? b('not-done', 'undo', 'Not done') : other.paused ? '' : b('done', 'check', 'Done today'))
+  return b('open', 'edit', 'Edit task') + (linkedDone(r, other) ? b('not-done', 'undo', 'Not done') : other.paused ? '' : b('done', 'check', 'Done'))
     + (other.paused ? b('resume', 'resume', 'Resume') : b('pause', 'pause', 'Pause')) + b('edit', 'link', 'Edit link');
 }
 // S191: whether a row's link is one this week couldn't keep, because the task that follows keeps to an earlier link.

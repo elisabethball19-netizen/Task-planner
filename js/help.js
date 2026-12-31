@@ -70,13 +70,12 @@ const HELP_PAGES = [
     ['How often', 'Your tasks, sorted by how often you do them. Tap a heading to see its tasks. Then tap {plus} to add one.'],
     ['Completed', 'One-time tasks you’ve finished move here, at the bottom of How often. To bring one back, tap it, then Not done, or Schedule to do it again on another day.'],
     ['Tap a task', 'Under How often, tap a task to see these options:', [
-      ['edit', 'Edit task', 'Permanently change the task.'],
-      ['check', 'Done today', 'Mark it done today. The button then says Not done, which takes it back.'],
-      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.'],
+      ['edit', 'Edit task', 'Permanently change the task. To delete it, tap the trash can there. Tap Undo to get it back.'],
+      ['check', 'Done', 'Mark it done today. The button then says Not done, which takes it back.'],
+      HELP_TASK_ROWS.notes, HELP_TASK_ROWS.tags,
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
-      HELP_TASK_ROWS.tags, HELP_TASK_ROWS.notes,
-      ['pin', 'Pin', 'For a one-time task with no date: it goes first when the app has time to fit one in, until it’s done. Tap Unpin to take it back.'],
-      ['trash', 'Delete task', 'Delete it. Tap Undo to get it back.']]],
+      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.'],
+      ['pin', 'Pin', 'For a one-time task with no date: it goes first when the app has time to fit one in, until it’s done. Tap Unpin to take it back.']]],
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
       ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip. The rest go on a day after, or wait for their next turn.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],

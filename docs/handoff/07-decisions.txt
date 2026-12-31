@@ -405,3 +405,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 10:01 PM S321: 'I think I'd like the collapse chevrons on not this week and completed, like we discussed' (Today, both apps).
 - 2026-12-30 10:08 PM S322, two pictures: 'when, for example, monthly is open, and then I open yearly, the view scrolls up so that most of yearlys tasks are out of view'. Claude's choice: the same rule as for opened tasks (S243), so a section that already shows in full doesn't move.
 - 2026-12-30 10:20 PM S323, a marked picture without words: on an opened task Notes and Change task swap places, and Tags and Reschedule. Extended to every opened card, so Notes and Tags are always the second row. Replaces S296's order.
+- 2026-12-30 10:36 PM S324, a marked picture of Tasks without words: the word 'today' in 'Done today' and a step's Start timer crossed out.
+- 2026-12-30 10:39 PM S325: 'Yes' to taking Delete task off opened tasks on Tasks (asked 'What's your opinion on removing the delete icon?'); it stays in Edit task. Replaces S174.
