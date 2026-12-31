@@ -137,13 +137,13 @@ window.addEventListener('popstate', event => {
   const top = openDialogs.at(-1);
   if (top?.step && openDialogs.length === depth && event.state.dialogStep !== depth) { const fn = top.step; top.step = null; event.stopImmediatePropagation(); fn(); return; }
   if (openDialogs.length <= depth) return;
-  // A window with changes in it stays: its step goes back into history, and Back on that window itself asks (S350).
+  // A window with changes in it stays: its step goes back into history, and Back on that window itself asks (S352).
   const had = openDialogs.length; while (openDialogs.length > depth && !openDialogs.at(-1).changed?.()) openDialogs.at(-1).close();
   if (openDialogs.length > depth) { for (let n = depth + 1; n <= openDialogs.length; n++) history.pushState({ ...event.state, taskPlannerDialog: n }, ''); if (openDialogs.length === had) openDialogs.at(-1).ask(); }
   event.stopImmediatePropagation();
 });
 
-/* S350 (her ask 2026-12-31 1:50 PM): leaving a window full of settings by its X, Back or a tap outside asks first, only when something was
+/* S352 (her ask 2026-12-31 1:50 PM): leaving a window full of settings by its X, Back or a tap outside asks first, only when something was
    changed (openFormDialog's changed()). Save is the window's own check; Keep editing, the X and Back here go back to it. */
 function askToSave(save, drop) {
   const dialog = openFormDialog({

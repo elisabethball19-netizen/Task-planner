@@ -1,4 +1,4 @@
-/* S350 (X, Back and a tap outside ask before dropping changes: `changed`, `askToSave` in js/dialogs.js) and S351 (how much time company and
+/* S352 (X, Back and a tap outside ask before dropping changes: `changed`, `askToSave` in js/dialogs.js) and S353 (how much time company and
    holidays take up: settings.awayTime, `awayTime`, `awayMinutes` in js/calendar.js, `awayNote`, `saveAwayTimes` in js/setlists.js).
    Fixed clock (Mon 2026-12-21). Run from the repo root: node tests/awaytime_check.js */
 const { chromium } = require('playwright');
@@ -22,7 +22,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const depth = () => p.evaluate(() => [openDialogs.length, history.state?.taskPlannerDialog || 0].join()), sw = id => top().locator(`[data-set-switch=${id}]`), open = async k => { await p.evaluate(k => k === 'holidays' ? void openHolidays() : void openTaskSettings(k), k); await wait(); };
     await p.evaluate(() => { commitChange('x', d => { d.settings.setupDone = true; for (let i = 0; i < 14; i++) d.tasks.push(makeTask({ id: 't' + i, name: 'Task ' + i, minutes: 30, lastDone: '2026-12-0' + (1 + i % 9) })); d.tasks.push(makeTask({ id: 'must', name: 'Must', minutes: 30, mustDo: true, lastDone: '2026-12-01' }), makeTask({ id: 'fri', name: 'Friday mopping', minutes: 20, kind: 'pinned', days: [4], pinnedDay: 4, lastDone: '2026-12-01' })); }); undoStack.length = 0; showView('tasks'); });
 
-    // S350
+    // S352
     const first = await raw(); const S = 'Save your changes?', W = 'Company, trips and holidays';
     for (const [name, leave] of [['X', x], ['Back', back], ['outside', outside]]) {
       await open('off'); await leave(); ok(await title() === '' && await depth() === '0,0', `${N}: ${name} with no change just closes`);
@@ -44,7 +44,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await open('time'); await top().locator('[data-set-time=t1]').fill('9999'); await x(); await ask('save'); ok(await title() === 'How long tasks take' && /\S/.test(await top().locator('.form-dialog-error').innerText()), `${N}: Save with a wrong number stays open and says why`); await x(); await ask('drop');
     await p.evaluate(() => openTaskDialog(findTask('t1'))); await wait(); await top().locator('[data-field=name]').fill('Other'); await x(); ok(await title() === '', `${N}: other windows don't ask`);
 
-    // S351
+    // S353
     await p.evaluate(f => { appData = JSON.parse(f); undoStack.length = 0; }, first);
     const set = (awayTime, minutes, company = false) => p.evaluate(([f, a, m, c]) => { const d = JSON.parse(f); if (a) d.settings.awayTime = a; if (m) d.settings.dayTimes = { on: true, minutes: Array.isArray(m) ? m : Array(7).fill(m) }; if (c) d.events.push(touch({ id: 'co', kind: 'company', name: 'Grandma', date: '2026-12-22', endDate: '2026-12-22', repeat: 'none', done: {} })); appData = d; replanFromToday(appData); renderView(); undoStack.length = 0; }, [first, awayTime, minutes, company]);
     const on = d => p.evaluate(d => appData.week.entries.filter(e => e.day === d && !e.skipped).map(e => e.taskId).sort().join(), d), busy = date => p.evaluate(date => { const n = busyMinutesOn(appData, date); return n === Infinity ? 'all' : n; }, date);

@@ -27,7 +27,7 @@ const REMINDER_WAIT_DAYS = 7;   // how far back something missed is still brough
 const PREP_LOOKAHEAD = 91;   // prep tasks are at most 90 days before
 const AFTER_MAX = 30;   // after returning: at most this many days after the trip (S156)
 const COMPANY_LOAD = 120;   // a company day or a holiday counts as this many minutes already taken (lighter, not empty), until she picks her own:
-/* S351 (her ask 2026-12-31 1:48 PM: 'What about allowing somebody to adjust that time in this view?'): settings.awayTime = { company, holidays },
+/* S353 (her ask 2026-12-31 1:48 PM: 'What about allowing somebody to adjust that time in this view?'): settings.awayTime = { company, holidays },
    minutes or 'day' (the whole day, Infinity here), set in Company, trips and holidays (js/setlists.js). Missing = COMPANY_LOAD. */
 const AWAY_TIMES = [0, 30, 60, 90, 120, 180, 240, 'day'];
 function awayTime(data, kind) { const v = data.settings?.awayTime?.[kind]; return v === 'day' ? Infinity : AWAY_TIMES.includes(v) ? v : COMPANY_LOAD; }
@@ -351,7 +351,7 @@ function easeBusyDays(data, today, only = null) {
   let moved = 0;
   const companyKeep = keepSet(data, 'company');
   for (const d of days) {
-    const taken = busyMinutesOn(data, dateOf(d)); if (!taken && !rangeOn(data, dateOf(d), 'company') && !holidaysOn(data, dateOf(d)).length) continue;   // no time taken (S351): only what stays off such days leaves
+    const taken = busyMinutesOn(data, dateOf(d)); if (!taken && !rangeOn(data, dateOf(d), 'company') && !holidaysOn(data, dateOf(d)).length) continue;   // no time taken (S353): only what stays off such days leaves
     // Days a task stays off (keptOff: trips, company): ones that can't move are left for next time (Not this week, undoable).
     live.filter(e => asked(e) && e.day === d && !appPlaced(e) && keptOff(data, entryTask(data, e), dateOf(d)) && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || (rhythmDays(entryTask(data, e)) < 7 && !onlyTurn(e)))).forEach(e => { if (e.oneTime) return; if (!e.skipped) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); } });
     const company = !!rangeOn(data, dateOf(d), 'company');

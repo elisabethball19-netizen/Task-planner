@@ -49,7 +49,7 @@ function commitTaskSettings(label, edited, also = null) {
 
 /* The window itself: a search box that stays in sight, then flat sections, all open at first so she sees every task at once.
    top(): what sits above the search; sections(): [{ key, name, items }]; count(items), tools(section, whole) and row(task) draw them. */
-// Paused tasks are never planned, but 'all on' read as if they were (S349, her yes 2026-12-31 1:45 PM).
+// Paused tasks are never planned, but 'all on' read as if they were (S351, her yes 2026-12-31 1:45 PM).
 const PAUSED_NOTE = '<p class="field-hint paused-note">Only matters if you resume them.</p>';
 function openSettingList({ title, changed, top = () => '', head = () => '', tip = () => null, sections, count, tools = () => '', row, wire, onSave, none, foldRight = false }) {
   const closed = new Set(); let q = '';
@@ -101,7 +101,7 @@ function switchList({ what, isOn, set, ...rest }) {
    scheduled'), so the other way round from Edit task's 'Don't schedule…'. The tabs keep one draft. Holidays are the ones that are on in
    Settings (js/holidays.js). */
 const awayText = v => v === 0 ? 'None' : v === 'day' || v === Infinity ? 'The whole day' : timeText(v);
-// S351: which weekdays still have time for “About every” tasks when this much is taken, by her usual week; their switches do nothing on the others.
+// S353: which weekdays still have time for “About every” tasks when this much is taken, by her usual week; their switches do nothing on the others.
 function awayNote(data, taken) {
   const usual = { ...data, events: [], settings: { ...data.settings, dayKinds: { ...data.settings.dayKinds, dates: {} }, holidays: { none: true } } };
   const open = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(weekStartOf(todayString(), firstWeekday(data)), k)).filter(d => taken !== Infinity && dayLimit(usual, d) - dailyLoad(usual, d) > taken);
