@@ -185,6 +185,8 @@ function actionButtons(list) {
   if (list.some(a => a[0] === 'edit-entry')) list = [...list, ['notes', 'note', 'Notes'], ['tags', 'tag', 'Tags']];   // S287: wherever a task can be edited
   else if (list.some(a => a[0] === 'edit-step')) list = [...list, ['notes', 'note', 'Notes'], ['tags', 'tag', 'Tags']];   // S298, S297: a step has its own note and tags
   list = list.filter(a => a[0] !== 'timer' || displaySetting('showTimer')).sort((a, b) => at(a) - at(b));
+  // A step's few icons have Notes on the left and Tags on the right, as on the task above (S309); with Not this week among them they already do.
+  const tags = list.findIndex(a => a[0] === 'tags'); if (list.some(a => a[0] === 'edit-step') && !list.some(a => a[0] === 'skip')) list.splice(tags, 2, list[tags + 1], list[tags]);
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${action === 'timer' && appData.timer ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
 const NEXT_ACTIONS = ENTRY_ACTIONS.map(a => a[0] === 'skip' ? ['skip', 'skip', 'Not next week'] : a);

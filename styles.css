@@ -1237,10 +1237,15 @@ body.trip-selecting .quick-add-fab{display:none}
 .link-paused .link-row-text small{color:#8a9297}
 .link-row-remove svg{width:20px;height:20px}
 .link-row-actions.task-actions{margin:0;padding:0 0 4px 23px}
+/* An opened step's or link's right column stands under the task's own right column (S308): half the box, less the 23px indent, the box's
+   10px and the gap. A longer label on the left pushes it over; one alone on the last row doesn't. --off: the task's icons are 8px wider than the box on Tasks. */
+body:not(.icons-only) :is(.link-row-actions,.step-row-actions,.steps-list .done>.plan-task-actions){grid-template-columns:minmax(max-content,calc(50% - 17.5px + var(--off,0px))) minmax(0,1fr);gap:0 10px}
+body:not(.icons-only) :is(.link-row-actions,.step-row-actions)>.task-action:last-child:nth-child(odd){grid-column:1/-1}
+.task-row{--off:4px}
 /* S199: a day's steps under their task, on This Week and Today. */
 .steps-list{padding:0 0 2px}
 .steps-list>.plan-task{border:0}
-.steps-list .plan-task-actions{margin:0 -8px 0 23px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* as wide as Reschedule needs; under the step's name, not its arrow (S293) */
+.steps-list .plan-task-actions{margin:0 -8px 0 23px;grid-template-columns:auto max-content;justify-content:start;gap:0 10px}   /* as wide as Reschedule needs, no wider gap than that (S308); under the step's name, not its arrow (S293) */
 .steps-list .plan-task-actions .task-action{gap:6px}
 .steps-list .links-box{margin-left:23px}
 .steps-list .links-box{background:#ffffff80}
@@ -1264,7 +1269,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .step-head>.link-row-toggle:not(:last-child),.step-head>.name-with-note>.link-row-toggle{min-height:0;padding-bottom:0}
 .name-with-note>.link-row-toggle{flex:0 1 auto}
 .step-row.open{padding-bottom:0;min-height:0}
-.step-row-actions.task-actions{margin:0;padding:0 0 6px 23px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* under the name, as S293 */
+.step-row-actions.task-actions{margin:0;padding:0 0 6px 23px}   /* under the name, as S293 */
 .step-row-actions .task-action{gap:6px}
 .steps-box .step-head .note-mark{margin:-2px 0 -12px}
 .step-min{position:relative;padding:0;border:0;background:none;color:inherit;font:inherit}
