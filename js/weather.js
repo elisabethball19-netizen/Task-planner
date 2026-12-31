@@ -1,9 +1,10 @@
 /* Weather (O25, her asks 2026-12-30: weather 'for planning outdoor tasks', and 'a forecast pop up with high wind warning'; her pick B, icon and high).
-   Shared by Task Planner and the Today app. The forecast comes from Open-Meteo (no key; free for non-commercial use, and it asks for a visible link to it),
-   the official watches and warnings from the National Weather Service (US only). Only the town's rounded location is sent, never a task.
+   Shared by Task Planner and the Today app. The forecast and the official watches and warnings come
+   from the National Weather Service (S311; US only, no key, public domain, no credit asked; it is named under the ?). Only the ZIP code search is Open-Meteo's (free
+   for non-commercial use; its credit is in the Your town window). Only the town's rounded location is sent, never a task.
    data.settings.weather = { town: { name, place, lat, lon, us }, forecast, wind, kinds } (forecast and wind, the switch for all
    warnings, are on unless false; kinds = ids of WARN_KINDS she wants, only high wind to begin with). What the services said is kept on this
-   phone only (WEATHER_KEY, not in backups or Undo): { key, daysAt, days: { date: { code, hi, lo, rain, inches, gust } }, alertsAt, alerts }.
+   phone only (WEATHER_KEY, not in backups or Undo): { key, src, daysAt, days: { date: { code, hi, lo, rain, inches, gust } }, alertsAt, alerts }.
    task.outdoor: the app plans the task on a dry day when it can (outdoorOff, used in js/plan.js and js/calendar.js). A new forecast never moves a task
    by itself: the task's line on This Week offers a better day (outdoorTip). entry.dryKeep: the date she kept anyway.
    Warnings (S304, her ask 2026-12-30: like the store tabs, seven kinds): a card on Today for each kind (warnCards) opens data.prepLists' record of that
@@ -21,15 +22,17 @@ function savedWeather(data) {
   if (raw !== weatherMemo.raw) { let value = null; try { value = JSON.parse(raw); } catch (_) {} weatherMemo = { raw, value }; }
   return weatherMemo.value?.key === key ? weatherMemo.value : null;
 }
+const FORECAST_SRC = 'nws';   // a forecast kept from the service used before (v364 to v371) is not shown
+const hasForecast = saved => saved?.src === FORECAST_SRC;
 const freshFor = (at, ms) => Number.isFinite(at) && at <= Date.now() + HOUR_MS && Date.now() - at < ms;
 
 /* ---------- the forecast for a day ---------- */
 function dayWeather(data, date) {
   const saved = savedWeather(data), ahead = daysBetween(todayString(), date);
-  return saved && ahead >= 0 && ahead < WEATHER_DAYS && freshFor(saved.daysAt, WEATHER_OLD) ? saved.days?.[date] || null : null;
+  return hasForecast(saved) && ahead >= 0 && ahead < WEATHER_DAYS && freshFor(saved.daysAt, WEATHER_OLD) ? saved.days?.[date] || null : null;
 }
 const isSnow = w => (w.code >= 71 && w.code <= 77) || w.code === 85 || w.code === 86;
-const isWet = w => w.rain >= WET_CHANCE && w.inches >= WET_INCHES;
+const isWet = w => w.rain >= WET_CHANCE && (w.inches ?? WET_INCHES) >= WET_INCHES;
 const isWindy = w => w.gust >= WINDY_MPH;
 function badOutside(data, date) { const w = dayWeather(data, date); return !!w && (isWet(w) || isWindy(w)); }
 // Whether the app keeps this task off that day because of the weather.
@@ -41,7 +44,7 @@ function weatherLook(w) {   // [icon, words]
   return w.code <= 1 ? ['sun', 'Sunny'] : w.code === 2 ? ['partsun', 'Partly sunny'] : w.code === 45 || w.code === 48 ? ['cloud', 'Foggy'] : ['cloud', 'Cloudy'];
 }
 function weatherWords(w) {
-  return `${weatherLook(w)[1]}. High ${w.hi}°, low ${w.lo}°. ${Number.isFinite(w.rain) ? `Chance of ${isSnow(w) ? 'snow' : 'rain'} ${w.rain}%. ` : ''}${Number.isFinite(w.gust) ? `Gusts up to ${Math.round(w.gust)} mph.` : ''}`.trim();
+  return `${weatherLook(w)[1]}. High ${w.hi}°${Number.isFinite(w.lo) ? `, low ${w.lo}°` : ''}. ${Number.isFinite(w.rain) ? `Chance of ${isSnow(w) ? 'snow' : 'rain'} ${w.rain}%. ` : ''}${Number.isFinite(w.gust) ? `Gusts up to ${Math.round(w.gust)} mph.` : ''}`.trim();
 }
 const showsForecast = data => !!weatherTown(data) && weatherSettings(data).forecast !== false;
 // Under the date on This Week and Next week: the icon and the day's high.
@@ -51,8 +54,6 @@ function dateWeather(date) {
 }
 function dateWeatherWords(date) { const w = showsForecast(appData) ? dayWeather(appData, date) : null; return w ? weatherWords(w) : ''; }
 const weatherLink = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
-const forecastCredit = () => `Weather data by ${weatherLink('https://open-meteo.com/', 'Open-Meteo.com')}`;
-function weekWeatherCredit() { return showsForecast(appData) && [0, 1, 2, 3, 4, 5, 6].some(d => dayWeather(appData, addDays(todayString(), d))) ? `<p class="wx-credit">${forecastCredit()}</p>` : ''; }
 
 /* ---------- a drier day for an outdoor task ---------- */
 // The nearest day without rain or strong wind that can take these lines of one task, one with room first; null: there is none, or nothing is wrong.
@@ -235,34 +236,82 @@ function openWarnPrep(kind) {
 }
 
 /* ---------- asking the services ---------- */
-async function weatherJson(url) {
+// The weather service now and then answers with an error that is gone a moment later, so it is asked twice (tries).
+async function weatherJson(url, tries = 1) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
-  try { const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw Error(`Weather service said ${r.status}`); return await r.json(); } finally { clearTimeout(timer); }
+  try { const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw Error(`Weather service said ${r.status}`); return await r.json(); }
+  catch (error) { if (tries < 2 || stop.signal.aborted) throw error; } finally { clearTimeout(timer); }
+  await new Promise(done => setTimeout(done, 1500));
+  return weatherJson(url, tries - 1);
 }
-function readForecast(json) {
-  const d = json?.daily, num = (list, i, round) => { const n = list?.[i]; return Number.isFinite(n) ? round ? Math.round(n) : n : null; }, out = {}; if (!Array.isArray(d?.time)) throw Error('No forecast in the answer');
-  d.time.forEach((date, i) => { const w = { code: num(d.weather_code, i), hi: num(d.temperature_2m_max, i, true), lo: num(d.temperature_2m_min, i, true), rain: num(d.precipitation_probability_max, i, true), inches: num(d.precipitation_sum, i), gust: num(d.wind_gusts_10m_max, i) }; if (isDateString(date) && w.code !== null && w.hi !== null && w.lo !== null) out[date] = w; });
+const NWS = 'https://api.weather.gov/';
+// Two questions: which square of the service's map the town is in (the browser keeps that answer for some hours), then that square's numbers.
+async function askForecast(town) {
+  const point = (await weatherJson(`${NWS}points/${town.lat},${town.lon}`, 2))?.properties, url = String(point?.forecastGridData || '');
+  if (!url.startsWith(NWS)) throw Error('No forecast for this town');
+  return readForecast(await weatherJson(url, 2), point.timeZone);
+}
+/* The service's numbers come as lists of { validTime: '2027-01-04T15:00:00+00:00/PT13H', value } in °C, mm and km/h. Made into one record for each day in the
+   town's own time. Rain and wind count from 6 AM to 10 PM, so a shower in the night doesn't make a day wet; the sky counts from 8 AM to 6 PM. */
+const DAY_HOURS = [6, 22], SKY_HOURS = [8, 18];
+function readForecast(json, timeZone) {
+  const layers = json?.properties; if (!Array.isArray(layers?.maxTemperature?.values)) throw Error('No forecast in the answer');
+  const clock = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }), known = new Map();
+  const local = ms => { if (!known.has(ms)) { const p = Object.fromEntries(clock.formatToParts(ms).map(x => [x.type, x.value])); known.set(ms, { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) }); } return known.get(ms); };
+  const spans = name => (layers[name]?.values || []).flatMap(({ validTime, value }) => {
+    const [from, length] = String(validTime).split('/'), start = Date.parse(from), m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(length || '');
+    const hours = m ? Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60 : 0;
+    return Number.isFinite(start) && hours > 0 && value !== null && value !== undefined ? [{ start, hours, value }] : [];
+  });
+  const days = {}, day = date => days[date] ||= {};
+  // Every hour of a list that falls in that part of a day.
+  const eachHour = (name, [first, end], add) => { for (const { start, hours, value } of spans(name)) for (let h = 0; h < hours; h++) { const at = local(start + h * HOUR_MS); if (at.hour >= first && at.hour < end) add(day(at.date), value, hours); } };
+  const most = key => (d, value) => { d[key] = Math.max(d[key] ?? -Infinity, value); }, sum = key => (d, value, hours) => { d[key] = (d[key] || 0) + value / hours; };
+  // A high belongs to the day its hours are the middle of; a low, to the morning it ends in.
+  for (const { start, hours, value } of spans('maxTemperature')) most('hi')(day(local(start + Math.floor(hours / 2) * HOUR_MS).date), value);
+  for (const { start, hours, value } of spans('minTemperature')) { const d = day(local(start + Math.floor(hours - 1) * HOUR_MS).date); d.lo = Math.min(d.lo ?? Infinity, value); }
+  eachHour('temperature', [0, 24], most('warmest')); eachHour('probabilityOfPrecipitation', DAY_HOURS, most('rain')); eachHour('windGust', DAY_HOURS, most('gust')); eachHour('windSpeed', DAY_HOURS, most('wind'));
+  eachHour('quantitativePrecipitation', DAY_HOURS, sum('mm')); eachHour('snowfallAmount', DAY_HOURS, sum('snow'));
+  eachHour('skyCover', SKY_HOURS, (d, value) => { d.sky = (d.sky || 0) + value; d.skyHours = (d.skyHours || 0) + 1; });
+  eachHour('weather', SKY_HOURS, (d, value) => { if (Array.isArray(value) && value.some(x => /fog/.test(x?.weather || ''))) d.fog = (d.fog || 0) + 1; });
+  const out = {}, F = c => Math.round(c * 9 / 5 + 32), num = n => Number.isFinite(n) ? n : null;
+  for (const [date, d] of Object.entries(days)) {
+    const c = d.hi ?? d.warmest; if (!isDateString(date) || !Number.isFinite(c)) continue;
+    const sky = d.skyHours ? d.sky / d.skyHours : 100, snows = d.snow > 0 && d.snow >= (d.mm || 0) * 3;   // mostly snow, not rain with a few flakes
+    const code = snows ? 71 : d.fog > 5 ? 45 : sky <= 30 ? 1 : sky <= 69 ? 2 : 3;   // the service calls up to 69% cloud partly sunny
+    const wind = d.gust ?? d.wind;
+    out[date] = { code, hi: F(c), ...(Number.isFinite(d.hi) ? {} : { late: true }), lo: Number.isFinite(d.lo) ? F(d.lo) : null, rain: num(d.rain), inches: Number.isFinite(d.mm) ? Math.round(d.mm / 25.4 * 100) / 100 : null, gust: Number.isFinite(wind) ? Math.round(wind / 1.609344) : null };
+  }
   return out;
+}
+// In the evening the service drops what is over: today keeps the high and low it had, and all of it once nothing is left of the day.
+function keepToday(days, was) {
+  const today = todayString(), now = days[today], old = was?.[today]; if (!old) return days;
+  if (!now) return { ...days, [today]: old };
+  const next = { ...now, hi: now.late ? Math.max(old.hi, now.hi) : now.hi, lo: now.lo ?? old.lo }; if (now.late && !old.late) delete next.late;
+  return { ...days, [today]: now.rain === null && now.gust === null ? old : next };
 }
 let weatherBusy = '', weatherTried = { key: '', at: 0 }, weatherFailed = false;
 // Asks for what is missing or old; without a connection it stays quiet and tries again the next time the app is opened.
 async function refreshWeather() {
-  const town = weatherTown(appData), key = townKey(town); if (!key || weatherBusy === key) return;
-  const saved = savedWeather(appData) || { key }, wind = town.us && weatherSettings(appData).wind !== false;
-  const want = { days: !freshFor(saved.daysAt, DAYS_FRESH), alerts: wind && !freshFor(saved.alertsAt, ALERTS_FRESH) };
+  const town = weatherTown(appData), key = townKey(town); if (!key || !town.us || weatherBusy === key) return;
+  const saved = savedWeather(appData) || { key }, wind = weatherSettings(appData).wind !== false;
+  const want = { days: !hasForecast(saved) || !freshFor(saved.daysAt, DAYS_FRESH), alerts: wind && !freshFor(saved.alertsAt, ALERTS_FRESH) };
   if (!want.days && !want.alerts) return;
   if (weatherTried.key === key + wind && Date.now() - weatherTried.at < 60000 && weatherFailed) return;
   weatherBusy = key; weatherTried = { key: key + wind, at: Date.now() }; drawWeatherSlot();
-  const at = `latitude=${town.lat}&longitude=${town.lon}`, now = Date.now();
-  const [days, alerts] = await Promise.allSettled([
-    want.days ? weatherJson(`https://api.open-meteo.com/v1/forecast?${at}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=10`).then(readForecast) : null,
-    want.alerts ? weatherJson(`https://api.weather.gov/alerts/active?point=${town.lat},${town.lon}`).then(readAlerts) : null]);
+  // Each answer is kept and shown as it comes, so a slow one doesn't hold up the other.
+  const keep = change => {
+    if (townKey(weatherTown(appData)) !== key) return;   // another town meanwhile
+    appStorage.write(WEATHER_KEY, { ...(savedWeather(appData) || { key }), ...change(savedWeather(appData)) });
+    if (typeof currentView === 'undefined' || ['today', 'week'].includes(currentView)) renderView();
+  };
+  const answers = await Promise.allSettled([
+    want.days && askForecast(town).then(days => keep(was => ({ src: FORECAST_SRC, days: keepToday(days, hasForecast(was) ? was.days : null), daysAt: Date.now() }))).finally(() => { if (weatherBusy === key) weatherBusy = ''; drawWeatherSlot(); }),
+    want.alerts && weatherJson(`${NWS}alerts/active?point=${town.lat},${town.lon}`, 2).then(json => { const alerts = readAlerts(json); keep(() => ({ alerts, alertsAt: Date.now() })); })]);
   if (weatherBusy === key) weatherBusy = '';
-  if (townKey(weatherTown(appData)) !== key) return;   // another town meanwhile
-  weatherFailed = days.status === 'rejected' || alerts.status === 'rejected';
-  const next = { ...(savedWeather(appData) || { key }) };
-  if (days.value) Object.assign(next, { days: days.value, daysAt: now }); if (alerts.value) Object.assign(next, { alerts: alerts.value, alertsAt: now });
-  if (days.value || alerts.value) { appStorage.write(WEATHER_KEY, next); if (typeof currentView === 'undefined' || ['today', 'week'].includes(currentView)) renderView(); }
+  if (townKey(weatherTown(appData)) !== key) return;
+  weatherFailed = answers.some(a => a.status === 'rejected');
   drawWeatherSlot();
 }
 function drawWeatherSlot() { if (typeof renderWeatherSlot === 'function') renderWeatherSlot(); }
@@ -275,12 +324,11 @@ function renderWeatherSlot() {
   const slot = document.getElementById('weatherSlot'); if (!slot) return;
   const w = weatherSettings(appData), town = weatherTown(appData), saved = savedWeather(appData);
   const sw = (key, text, hint) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-weather="${key}"><span>${text}</span></label><p class="field-hint setting-hint">${hint}</p>`;
-  const state = !town ? '' : weatherBusy === townKey(town) ? 'Getting the forecast…' : weatherFailed || !saved?.daysAt ? 'The weather service can’t be reached right now. The app tries again the next time you open it.' : '';
+  const state = !town?.us ? '' : weatherBusy === townKey(town) ? 'Getting the forecast…' : weatherFailed || !saved?.daysAt || !hasForecast(saved) ? 'The weather service can’t be reached right now. The app tries again the next time you open it.' : '';
   const html = `<div class="field"><span class="field-label">Your town</span>${pickerButton('town', townKey(town), town ? town.place : 'Not set', 'Your town')}</div>
     <p class="field-hint">Only the town’s location is sent to the weather services, never your tasks.</p>${state ? `<p class="field-hint" role="status">${state}</p>` : ''}
-    ${town ? `${sw('forecast', 'Show the forecast on This Week', 'A small icon and the day’s high under each date.')}${!town.us ? '<p class="field-hint">Weather warnings are only for towns in the United States.</p>'
-      : `${sw('wind', 'Warn me about bad weather', 'A card on Today when an official watch or warning is out. It shows when you open the app. Tap a pencil to change what you do to get ready.')}${w.wind === false ? '' : warnRows()}`}
-    <p class="field-hint">${forecastCredit()}${town.us ? ` and the ${weatherLink('https://www.weather.gov/', 'National Weather Service')}` : ''}</p>` : ''}`;
+    ${!town ? '' : !town.us ? '<p class="field-hint">The forecast and weather warnings are only for towns in the United States.</p>'
+      : `${sw('forecast', 'Show the forecast on This Week', 'A small icon and the day’s high under each date.')}${sw('wind', 'Warn me about bad weather', 'A card on Today when an official watch or warning is out. It shows when you open the app. Tap a pencil to change what you do to get ready.')}${w.wind === false ? '' : warnRows()}`}`;
   if (slot._html !== html) { slot._html = html; slot.innerHTML = html; }
   slot.querySelectorAll('[data-weather]').forEach(el => { el.checked = w[el.dataset.weather] !== false; });
 }
@@ -302,7 +350,7 @@ function openTownDialog() {
   const dialog = openFormDialog({
     title: 'Your town', noSave: true, deleteLabel: 'Remove town',
     build: body => {
-      body.innerHTML = `${searchLine('town-search', '', 'ZIP code')}<p class="field-hint" data-town-note role="status">${town ? escapeHtml(`Now: ${town.place}`) : TOWN_HINT}</p><div class="choice-list" role="radiogroup" aria-label="Your town"></div>`;
+      body.innerHTML = `${searchLine('town-search', '', 'ZIP code')}<p class="field-hint" data-town-note role="status">${town ? escapeHtml(`Now: ${town.place}`) : TOWN_HINT}</p><div class="choice-list" role="radiogroup" aria-label="Your town"></div><p class="wx-credit">Town search by ${weatherLink('https://open-meteo.com/', 'Open-Meteo.com')}, with places from ${weatherLink('https://www.geonames.org/', 'GeoNames')}</p>`;
       const input = body.querySelector('[data-action-input=town-search]'), note = body.querySelector('[data-town-note]'), list = body.querySelector('.choice-list');
       input.inputMode = 'numeric'; input.maxLength = 10; input.autocomplete = 'postal-code';
       const search = async () => {

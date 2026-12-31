@@ -1,5 +1,5 @@
 /* O25 weather (js/weather.js): the town in Settings, the icon and high under each date, outdoor tasks planned on dry days, the drier
-   day offered under a task, the high wind card on Today with its prep list, Today app. The three services are played by this check, so it needs no network.
+   day offered under a task, the high wind card on Today with its prep list, Today app. The two services are played by this check, so it needs no network.
    Fixed clock (Mon 2027-01-04). Run from the repo root: node tests/weather_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -15,7 +15,14 @@ const shots = '/tmp/task-planner-shots'; fs.mkdirSync(shots, { recursive: true }
 let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
 // Mon partly sunny, Tue cloudy, Wed sunny, Thu strong wind, Fri rain, Sat and Sun sunny, then three more days.
 const WEEK = [[2, 47, 5, 0, 12], [3, 45, 20, 0, 15], [0, 46, 5, 0, 10], [3, 49, 30, 0.01, 58], [63, 44, 90, 0.6, 22], [0, 45, 5, 0, 9], [1, 46, 5, 0, 9], [71, 30, 80, 0.3, 9], [45, 40, 5, 0, 9], [3, 40, 5, 0, 9]];
-const forecast = rows => ({ daily: { time: rows.map((_, i) => `2027-01-${String(4 + i).padStart(2, '0')}`), weather_code: rows.map(r => r[0]), temperature_2m_max: rows.map(r => r[1] + 0.3), temperature_2m_min: rows.map(r => r[1] - 10), precipitation_probability_max: rows.map(r => r[2]), precipitation_sum: rows.map(r => r[3]), wind_gusts_10m_max: rows.map(r => r[4]) } });
+// The same rows as the National Weather Service sends them: lists of spans in UTC, in °C, mm and km/h.
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone, POINTS = { properties: { timeZone: ZONE, forecastGridData: 'https://api.weather.gov/gridpoints/ILX/48,56' } };
+const forecast = rows => {
+  const C = f => (f - 32) * 5 / 9, span = (i, hour, hours, value) => ({ validTime: `${new Date(2027, 0, 4 + i, hour).toISOString().replace('.000Z', '+00:00')}/PT${hours}H`, value });
+  const list = (hour, hours, value) => ({ values: rows.map((r, i) => value(r, i) === undefined ? null : span(i, hour, hours, value(r, i))).filter(Boolean) });
+  return { properties: { maxTemperature: list(7, 13, r => C(r[1] + 0.3)), minTemperature: list(-5, 14, r => C(r[1] - 10)), probabilityOfPrecipitation: list(0, 24, r => r[2]), quantitativePrecipitation: list(6, 16, r => r[3] * 25.4), windGust: list(0, 24, r => r[4] * 1.609344),
+    snowfallAmount: list(6, 12, r => r[0] === 71 ? 60 : 0), skyCover: list(0, 24, r => r[0] <= 1 ? 10 : r[0] === 2 ? 50 : 90), weather: list(0, 24, r => [{ weather: r[0] === 45 ? 'fog' : null }]) } };
+};
 const alert = (event, onset, ends, o = {}) => ({ properties: { event, status: 'Actual', messageType: 'Alert', onset, ends, expires: '2027-01-04T20:00:00', description: '* WHAT...South winds 30 to 40 mph with gusts\nup to 60 mph expected.', parameters: {}, ...o } });
 const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2, country_code: 'GB', country: 'United Kingdom', admin1: 'England' }, { name: 'Springfield', latitude: 39.80172, longitude: -89.64371, country_code: 'US', country: 'United States', admin1: 'Illinois', admin2: 'Sangamon' }] };
 
@@ -27,9 +34,10 @@ const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2
     const ctx = await browser.newContext({ viewport: { width, height: 760 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block' }); const p = await ctx.newPage();
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     const net = { down: false, days: WEEK, alerts: [], asked: [] };
-    for (const host of ['api.open-meteo.com', 'geocoding-api.open-meteo.com', 'api.weather.gov']) await ctx.route(`https://${host}/**`, r => {
-      net.asked.push(r.request().url()); if (net.down) return r.abort();
-      r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(host[0] === 'g' ? (/name=99999/.test(r.request().url()) ? {} : towns) : /weather\.gov/.test(host) ? { features: net.alerts } : forecast(net.days)) });
+    for (const host of ['geocoding-api.open-meteo.com', 'api.weather.gov']) await ctx.route(`https://${host}/**`, async r => {
+      if (net.slow && /alerts/.test(r.request().url())) await new Promise(done => setTimeout(done, net.slow));
+      net.asked.push(r.request().url()); if (net.down) return r.abort(); if (net.flaky && /gridpoints/.test(r.request().url())) { net.flaky--; return r.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: '{}' }); }
+      r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(host[0] === 'g' ? (/name=99999/.test(r.request().url()) ? {} : towns) : /\/points\//.test(r.request().url()) ? POINTS : /\/gridpoints\//.test(r.request().url()) ? net.grid || forecast(net.days) : { features: net.alerts }) });
     });
     let now = '2027-01-04T09:00:00'; const clock = async t => { now = t; await p.clock.setFixedTime(new Date(t)); };
     const wait = (ms = 200) => p.waitForTimeout(ms), top = () => p.locator('.form-dialog').last(), undo = async () => { await p.click('#undo'); await wait(); };
@@ -50,11 +58,11 @@ const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2
     const pickTown = async () => { await p.click('#weatherSlot [data-field=town]'); await wait(); await top().locator('input[type=search]').fill('62701'); await wait(700); };
     await p.click('#weatherSlot [data-field=town]'); await wait(); await top().locator('input[type=search]').fill('6270'); await wait(700); ok(net.asked.length === 0 && await top().locator('input[type=search]').getAttribute('inputmode') === 'numeric', `${T}: a number keyboard, and nothing is asked before five numbers`); await top().locator('input[type=search]').fill('99999'); await wait(700); ok(/No town found/.test(await top().textContent()), `${T}: no town found says so`);
     await back(); ok(await p.evaluate(() => !weatherTown(appData)) && await p.locator('#settingsPanel').isVisible(), `${T}: Back from the town window keeps Settings open, nothing set`);
-    await pickTown(); const list = await top().locator('.choice-option').allTextContents(); ok(list.join('|') === 'Springfield, IllinoisSangamon', `${T}: only US towns in the list: ${list.join(' | ')}`); await shot('town');
+    await pickTown(); const list = await top().locator('.choice-option').allTextContents(); ok(list.join('|') === 'Springfield, IllinoisSangamon', `${T}: only US towns in the list: ${list.join(' | ')}`); await shot('town'); ok(await top().locator('.wx-credit a').evaluateAll(l => l.map(a => a.href).join(' ')) === 'https://open-meteo.com/ https://www.geonames.org/', `${T}: the search is credited in its own window`);
     await top().locator('.choice-option').first().click(); await wait(500);
     ok(await p.evaluate(() => JSON.stringify(appData.settings.weather)) === '{"town":{"name":"Springfield","place":"Springfield, Illinois","lat":39.8,"lon":-89.64,"us":true}}', `${T}: the town is saved with a rounded location`);
-    const sent = net.asked.filter(u => !/geocoding/.test(u)); ok(sent.length === 2 && sent.every(u => /39\.8/.test(u) && /-89\.64/.test(u) && !/Springfield/i.test(u)), `${T}: the services get only that location (${sent.length} asks)`);
-    ok(await p.locator('#weatherSlot [data-weather]').count() === 2 && await p.locator('#weatherSlot a').count() === 2, `${T}: two switches and the two credits`); await p.evaluate(() => scrollTo(0, 0)); await shot('settings');
+    const sent = net.asked.filter(u => !/geocoding/.test(u)); ok(sent.length === 3 && sent.every(u => (/gridpoints/.test(u) || /39\.8,-89\.64/.test(u)) && !/Springfield/i.test(u)) && !net.asked.some(u => /open-meteo/.test(u) && !/geocoding/.test(u)), `${T}: the services get only that location (${sent.length} asks)`);
+    ok(await p.locator('#weatherSlot [data-weather]').count() === 2 && await p.locator('#weatherSlot a').count() === 0, `${T}: two switches, no credit line`); await p.evaluate(() => scrollTo(0, 0)); await shot('settings');
     await p.click('#settingsCancel'); await wait(400); ok(await p.evaluate(() => !weatherTown(appData)), `${T}: X in Settings takes the town back`);
     await p.click('#settings'); if (!await p.locator('#weatherSlot').isVisible()) await p.click('[data-settings-group=weather] summary'); await p.evaluate(() => setWeather({ town: { name: 'Springfield', place: 'Springfield, England, United Kingdom', lat: 51.5, lon: -1.2, us: false } })); await wait(400);
     ok(/only for towns in the United States/.test(await p.locator('#weatherSlot').textContent()) && !net.asked.some(u => /weather\.gov.*51/.test(u)), `${T}: a town elsewhere gets no wind warnings and says so`);
@@ -64,8 +72,7 @@ const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2
     await go('week'); await wait();
     const look = () => p.locator('.day-card .wx').evaluateAll(x => x.map(e => `${e.dataset.wx} ${e.textContent}`).join());
     ok(await look() === 'partsun 47°,cloud 45°,sun 46°,wind 49°,rain 44°,sun 45°,sun 46°', `${T}: icon and high under each date: ${await look()}`);
-    ok(await p.locator('.wx-credit a').getAttribute('href') === 'https://open-meteo.com/', `${T}: the link to Open-Meteo`);
-    ok(await p.evaluate(() => { const c = document.querySelector('.wx-credit'); return !c.nextElementSibling && !!c.previousElementSibling?.matches('.daily-card'); }), `${T}: that line is the last on the page, under Daily tasks (S310)`);
+    ok(!/Open-Meteo|Weather data/.test(await p.locator('#view').textContent()), `${T}: no credit line on This Week (S311)`);
     ok(/Rain likely\. High 44°, low 34°\. Chance of rain 90%\. Gusts up to 22 mph\./.test(await p.locator('.day-card[data-day="4"] .plan-date').getAttribute('aria-label')), `${T}: read out with the date`);
     await p.click('.day-card[data-day="3"] .plan-date'); await wait(); ok(/^Windy\. High 49°/.test(await top().locator('.day-sky').textContent()), `${T}: a tap on the date says more`); await shot('day'); await back();
     await p.click('.week-selector [data-week-tab="1"]'); await wait(); ok(await p.locator('.day-card .wx').count() === 0, `${T}: nothing past the next 7 days`); await p.click('.week-selector [data-week-tab="0"]'); await wait();
@@ -189,10 +196,29 @@ const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2
     // The backup has the town and the list, not the forecast.
     ok(await p.evaluate(() => { const b = JSON.stringify(appData); validateData(JSON.parse(b)); return b.includes('swing set') && b.includes('Springfield') && !b.includes('daysAt'); }), `${T}: a backup has the town and the list, not the forecast`);
 
+    /* ---- what the service sends (S311) ---- */
+    const at = (d, h, n, value) => ({ validTime: `${new Date(2027, 0, d, h).toISOString().replace('.000Z', '+00:00')}/PT${n}H`, value });
+    const read = (layers, zone = ZONE) => p.evaluate(([l, z]) => readForecast({ properties: Object.fromEntries(Object.entries(l).map(([k, values]) => [k, { values }])) }, z), [layers, zone]);
+    let out = await read({ maxTemperature: [at(4, 7, 13, 10)], probabilityOfPrecipitation: [at(4, 0, 5, 90), at(4, 5, 17, 20), at(4, 22, 6, 80)], quantitativePrecipitation: [at(4, 0, 6, 20), at(4, 6, 6, 2.54), at(4, 18, 8, 5.08)], windGust: [at(4, 1, 2, 120), at(4, 12, 2, 40)] });
+    ok(out['2027-01-04'].rain === 20 && out['2027-01-04'].inches === 0.2 && out['2027-01-04'].gust === 25 && out['2027-01-04'].hi === 50, `${T}: rain and wind in the night don't count: ${JSON.stringify(out['2027-01-04'])}`);
+    out = await read({ maxTemperature: [at(4, 7, 13, 10), at(5, 7, 13, null), { validTime: 'nonsense', value: 5 }], windSpeed: [at(4, 8, 8, 80)], probabilityOfPrecipitation: [at(4, 6, 12, 80)] });
+    ok(Object.keys(out).join() === '2027-01-04' && out['2027-01-04'].gust === 50 && out['2027-01-04'].inches === null && out['2027-01-04'].lo === null && await p.evaluate(w => isWet(w) && isWindy(w) && !/low/.test(weatherWords(w)), out['2027-01-04']), `${T}: missing gusts use the wind, a missing rain amount trusts the chance, empty values are left out`);
+    out = await read({ maxTemperature: [{ validTime: '2027-01-04T17:00:00+00:00/PT10H', value: 27 }, { validTime: '2027-01-05T17:00:00+00:00/PT10H', value: 28 }] }, 'Pacific/Honolulu'); ok(out['2027-01-04'].hi === 81 && out['2027-01-05'].hi === 82, `${T}: days go by the town's own time`);
+    ok(await p.evaluate(() => { try { readForecast({ properties: {} }, 'UTC'); return false; } catch (_) { return true; } }), `${T}: an answer without a forecast is not taken for one`);
+    // In the evening today's numbers are gone from the answer; the high stays. Then nothing of today is left.
+    const eve = forecast(WEEK); eve.properties.maxTemperature.values.shift(); eve.properties.minTemperature.values.shift(); eve.properties.temperature = { values: [at(4, 19, 4, 1)] };
+    await go('week'); await wait(); net.grid = eve; await clock('2027-01-04T20:00:00'); await reopen(false); await go('week'); await wait(); ok(/47°/.test(await p.locator('.day-card[data-day="0"] .wx').textContent()), `${T}: today keeps its high in the evening`);
+    const gone = forecast(WEEK); for (const l of Object.values(gone.properties)) l.values.shift(); net.grid = gone; await clock('2027-01-04T23:30:00'); await reopen(false); await go('week'); await wait(); ok(/47°/.test(await p.locator('.day-card[data-day="0"] .wx').textContent()) && await p.locator('.day-card .wx').count() === 7, `${T}: and when nothing is left of today`);
+    net.grid = null; await clock('2027-01-04T09:00:00'); net.flaky = 1; await reopen(); await wait(1700); await go('week'); await wait(); ok(net.flaky === 0 && await p.locator('.day-card .wx').count() === 7, `${T}: one error from the service is asked again by itself`);
+    net.slow = 1500; await reopen(); await go('week'); await wait(300); ok(await p.locator('.day-card .wx').count() === 7 && await p.evaluate(() => !savedWeather(appData).alertsAt), `${T}: slow warnings don't hold up the forecast`); net.slow = 0; await wait(1500); ok(await p.evaluate(() => !!savedWeather(appData).alertsAt && !!savedWeather(appData).daysAt), `${T}: and come after it`);
+    // The forecast kept from the service used before is asked for anew, and not shown until then.
+    await p.evaluate(() => { const { src, ...old } = savedWeather(appData); appStorage.write('weather', old); }); net.down = true; await reopen(false); await go('week'); await wait(); ok(await p.locator('.wx').count() === 0, `${T}: the old service's forecast doesn't show`);
+    net.down = false; await reopen(false); await go('week'); await wait(300); ok(await p.locator('.day-card .wx').count() === 7, `${T}: and is replaced though it is fresh`);
+
     /* ---- no connection, and old answers ---- */
     net.down = true; await reopen(false); await go('week'); await wait(); ok(await p.locator('.day-card .wx').count() === 7, `${T}: offline shows the last forecast`);
     await clock('2027-01-05T12:00:00'); await reopen(false); await go('week'); await wait(); ok(await p.locator('.wx,.wx-tip').count() === 0 && await p.locator('.toast,.app-toast').count() === 0, `${T}: one older than a day is not used, and nothing complains`);
-    ok(await p.evaluate(() => { openSettings(); return /can’t be reached right now/.test(document.getElementById('weatherSlot').textContent); }), `${T}: Settings says it can't be reached`); await back();
+    await wait(1800); ok(await p.evaluate(() => { openSettings(); return /can’t be reached right now/.test(document.getElementById('weatherSlot').textContent); }), `${T}: Settings says it can't be reached`); await back();
     net.down = false; await reopen(false); await go('week'); await wait(); ok(await p.locator('.day-card .wx').count() === 6, `${T}: back online: asked again; the day gone by has none`);
     const n = net.asked.length; await reopen(false); ok(net.asked.length === n, `${T}: a fresh answer isn't asked for again`);
 

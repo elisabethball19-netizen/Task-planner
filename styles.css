@@ -1345,7 +1345,7 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .wx-tip .restock-ask-actions{gap:5px}
 .wx-tip .restock-ask-actions .week-nudge{padding:4px 5px;letter-spacing:-.01em;font-size:calc(14px * var(--text-factor,1))}
 [data-keep-off]:not([hidden])+[data-outdoor-row]{margin-top:-10px}
-.wx-credit{margin:12px 60px 0 0;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
+.wx-credit{margin:14px 0 0;font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
 .wx-credit a,#weatherSlot a{color:inherit}
 .wx-warn{position:relative;padding:11px 12px 12px;background:#fff9e3;border-color:#e6cf86}
 .wx-warn h3{display:flex;align-items:center;gap:7px;margin:0 34px 3px 0;font-size:calc(17px * var(--text-factor,1));font-weight:650;color:#242424}
