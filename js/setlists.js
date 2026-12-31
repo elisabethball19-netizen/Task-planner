@@ -1,19 +1,19 @@
 /* The three dots on Tasks > How often (S195-S198, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
-   its own window: Company and trips, How long tasks take, Full weeks, Outdoor tasks (O25), All links, Planned together (S205). They show the settings each task already
-   has, so a change here shows in Edit task and the other way round. The first four are a draft until the check, saved as one
+   its own window: Company and trips, How long tasks take, Who does it (S329), Full weeks, Outdoor tasks (O25), All links, Planned together (S205). They show the settings each task already
+   has, so a change here shows in Edit task and the other way round. The first five are a draft until the check, saved as one
    Undo step; All links works like the Links box on a card (js/links.js) and saves each change by itself. */
-const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['must', 'week', 'Full weeks'], ['outdoor', 'sun', 'Outdoor tasks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
+const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['time', 'timer', 'How long tasks take'], ['who', 'person', 'Who does it'], ['must', 'week', 'Full weeks'], ['outdoor', 'sun', 'Outdoor tasks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
 function openTaskSettingsMenu() {
   const dialog = openFormDialog({
     title: 'Change many tasks', sheet: true, noSave: true,
     build: body => {
-      body.innerHTML = `<div class="sheet-choices">${TASK_SETTINGS.map(([key, ic, text]) => `<button type="button" class="sheet-choice sheet-action" data-task-settings="${key}">${icon(ic)}<span>${text}</span></button>`).join('')}</div>`;
+      body.innerHTML = `<div class="sheet-choices">${TASK_SETTINGS.filter(([key]) => key !== 'who' || showsWho(appData)).map(([key, ic, text]) => `<button type="button" class="sheet-choice sheet-action" data-task-settings="${key}">${icon(ic)}<span>${text}</span></button>`).join('')}</div>`;
       body.addEventListener('click', e => { const b = e.target.closest('[data-task-settings]'); if (b) swapDialog(dialog, () => openTaskSettings(b.dataset.taskSettings)); });
     }
   });
   return dialog;
 }
-function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, must: openMustDoList, outdoor: openOutdoorList, links: openAllLinks, together: openTogetherList }[key](); }
+function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, who: openWhoList, must: openMustDoList, outdoor: openOutdoorList, links: openAllLinks, together: openTogetherList }[key](); }
 
 // The tasks a window lists, in the sections of the How often tab, the paused ones last. Finished one-time tasks stay out.
 function settingSections(data, fits) {
@@ -133,6 +133,31 @@ function openMustDoList() {
       line.querySelectorAll('[data-full-pick]').forEach(x => x.setAttribute('aria-pressed', x === b));
     }),
     onSave: () => commitTaskSettings('Full weeks', appData.tasks.filter(t => draft.has(t.id)).map(t => setFullWeek(clone(t), draft.get(t.id))))
+  });
+}
+
+/* Who does it (S329, her ask 2026-12-31 7:23 AM): everyone as radio circles under each task, as in Full weeks. Only while Settings >
+   Display > Show “Who does it?” is on. A person added here is saved right away, like in Edit task; the picks wait for the check. */
+function openWhoList() {
+  const draft = new Map(), now = t => doerValue(draft.has(t.id) ? draft.get(t.id) : t.who);
+  const picks = t => `<div class="radio-picks who-picks" data-who-task="${t.id}" role="group" aria-label="${escapeHtml(`Who does it: ${t.name}`)}">${doerChoices().map(c => `<button type="button" class="radio-pick" data-who-pick="${escapeHtml(c.value)}" aria-pressed="${c.value === now(t)}">${escapeHtml(c.label)}</button>`).join('')}</div>`;
+  return openSettingList({
+    title: 'Who does it', none: 'No tasks yet.', foldRight: true,
+    sections: () => settingSections(appData, () => true),
+    tip: () => ['set-who', 'Pick who does each task. Someone else’s tasks don’t use up your weekly time.'],
+    count: items => items.length === 1 ? '1 task' : `${items.length} tasks`,
+    row: t => `<div class="full-row" data-task-id="${t.id}"><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml(isRepeating(t) ? scheduleText(t) : 'One-time')}</span></span>${picks(t)}</div>`,
+    wire: ({ body, box, redraw }) => {
+      box.insertAdjacentHTML('beforebegin', `<button type="button" class="add-part who-add" data-who-add>${icon('plus')}<span>Add a person</span></button>`);
+      body.querySelector('[data-who-add]').addEventListener('click', () => openPersonDialog(null, redraw));
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-who-pick]'); if (!b) return;
+        const line = b.closest('[data-who-task]'), t = findTask(line.dataset.whoTask), to = b.dataset.whoPick;
+        if (doerValue(t.who) === to) draft.delete(t.id); else draft.set(t.id, to);
+        line.querySelectorAll('[data-who-pick]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      });
+    },
+    onSave: () => commitTaskSettings('Who does it', appData.tasks.filter(t => draft.has(t.id) && now(t) !== doerValue(t.who)).map(t => { const copy = clone(t), who = now(t); if (who) copy.who = who; else delete copy.who; return copy; }))
   });
 }
 
