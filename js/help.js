@@ -39,6 +39,7 @@ const HELP_PAGES = [
       ['redo', 'Redo', 'Put back what you undid.'],
       ['suitcase', 'Show the Pack tab', 'Open your packing list and keep Pack in the bottom bar. With no trip planned, you can add one here.'],
       ['suitcaseOff', 'Hide the Pack tab', 'Take Pack out of the bottom bar. Your list stays as it is.'],
+      ['notes', 'Notes', 'Open your notes: things to look up later, like paint colors or what guests can’t eat. Tap it again to go back.'],
       ['settings', 'Settings and backups', 'Change how the app looks and works, and save or restore a backup.']]],
     ['The bottom bar', '', [
       ['today', 'Today', 'What to do today, and the next six days.'],
@@ -127,6 +128,15 @@ const HELP_PAGES = [
     ['Trip types', 'A trip type, like Camping, is the list a new trip starts with. When you add items to a trip, a bar offers to add them to its type, or to save the trip as a new one. Tap it and turn off anything you only need this time. Close it and it waits as a small button. Taking an item off a trip never changes the type. To do that, use the links at the bottom of Master list.'],
     ['On Trip prep', 'Check off a job any time, even weeks early. Until you do, it shows on Today when it’s time. Jobs under After returning, like Unpack, show from the day you’re back. Tap Master list there to choose which jobs this trip needs.'],
     ['Add something', 'Tap the + in the bottom corner to add an item. Turn off Add to master list to keep it on this trip only. Below that are the trip types, who it’s for, how many, and the weather or months to take it. On Trip prep, the + adds a job.', null, 'plus']
+  ] },
+  { id: 'notes', label: 'Notes', intro: 'This page keeps things you want to look up later.', items: [
+    ['Add a note', 'Tap the + in the bottom corner. The title is optional.', null, 'plus'],
+    ['Find a note', 'Type a word at the top. Search looks at the titles and inside the notes, and shows the line that matches.'],
+    ['Tap a note', 'Tap a note to read it. To add to it, type under it in Add a line and tap the check mark {check}. At the top are:', [
+      ['pin', 'Pin note', 'Keep it at the top of the page. Tap it again to unpin it. The other notes are in order, with the ones you changed last first.'],
+      ['edit', 'Edit note', 'Change what it says, or delete it with the trash can there.']]],
+    ['Hold to edit', 'Hold a note, then let go, to edit it.'],
+    ['Other notes', 'A note about one task belongs on that task: tap the task, then Notes {note}. For things to check off, make a to-do list on Tasks.']
   ] },
   { id: 'settings', label: 'Settings and backups', intro: 'Settings changes how the app looks and works.', items: [
     ['At the bottom', '', [

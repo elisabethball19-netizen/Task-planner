@@ -64,6 +64,7 @@ const HOLD_ITEMS = [
   ['.plan-event', row => { const b = row.querySelector('[data-event-id]'); return b ? holdEvent(b.dataset.eventId, b.dataset.start) : null; }],
   ['.supply-item,.restock-item[data-supply-id],.restock-ask', row => { const s = findSupply(row.dataset.supplyId); return s ? () => openSupplyDialog(s) : null; }],
   ['.tdl-head,.tdl-sub', row => { const l = appData.todoLists.find(x => x.id === row.closest('[data-list-id]')?.dataset.listId); return l ? () => openListDialog(l) : null; }],
+  ['.note-row', row => { const n = findNote(row.dataset.noteId); return n ? () => openNoteEditor(n) : null; }],
   ['.pocket-item[data-task-id]', row => holdTask(row.dataset.taskId)],
   ['.timer-bar', () => appData.timer ? holdTask(appData.timer.taskId) : null],
   ['.form-dialog .switch-option', holdSwitch],

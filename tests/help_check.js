@@ -28,16 +28,16 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       await p.goto(`${base}/${page}`); await p.click('[data-action=starter]'); await p.waitForTimeout(100);
       const tag = `${T} @${width}`, title = () => p.locator('.form-dialog-title').textContent(), open = () => p.locator('.form-dialog').count();
       const line = await p.evaluate(() => [...document.querySelectorAll('#topActions > .iconbtn, #topActions > .app-version')].map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
-      ok(line.length === 6 && new Set(line).size === 1, `${tag}: five buttons and the version sit on one line`);
+      ok(line.length === 7 && new Set(line).size === 1, `${tag}: six buttons and the version sit on one line`);
       if (width === 360) await p.screenshot({ path: `${shots}/${T}-help-topbar-360.png` });
       const saved = () => p.evaluate(() => JSON.stringify([appData.changedAt, undoStack.length]));
       for (const [id, want, go] of [['today', 'Today help', () => p.click('#bottomNav [data-view=today]')], ['week', 'This Week help', () => p.click('[data-view=week]')], ['tasks', 'Tasks help', () => p.click('[data-view=tasks]')],
-        ['restock', 'Restock help', () => p.click('[data-view=restock]')], ['packing', 'Packing help', () => p.evaluate(() => openPacking())], ['settings', 'Settings and backups help', () => p.click('#settings')]]) {
+        ['restock', 'Restock help', () => p.click('[data-view=restock]')], ['packing', 'Packing help', () => p.evaluate(() => openPacking())], ['notes', 'Notes help', () => p.click('#notes')], ['settings', 'Settings and backups help', () => p.click('#settings')]]) {
         await go(); await p.waitForTimeout(80); const was = await saved();
         await p.click('#help'); await p.waitForTimeout(60);
         ok(await title() === want, `${tag}: ? on ${id} opens ${want}`);
         ok(await p.evaluate(() => { const b = document.querySelector('.help-body'), x = document.querySelector('.form-dialog-actions').getBoundingClientRect(); return b.scrollWidth <= b.clientWidth && x.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }), `${tag}: ${id} fits the width, the X stays on screen`);
-        ok(await p.locator('.help-more [data-help]').count() === 5 && await p.locator(`.help-more [data-help=${id}]`).count() === 0, `${tag}: ${id} lists the other five pages`);
+        ok(await p.locator('.help-more [data-help]').count() === 6 && await p.locator(`.help-more [data-help=${id}]`).count() === 0, `${tag}: ${id} lists the other six pages`);
         if (width === 360) { await p.screenshot({ path: `${shots}/${T}-help-${id}-360.png` }); await p.evaluate(() => { const b = document.querySelector('.help-body'); b.scrollTop = b.scrollHeight; }); await p.screenshot({ path: `${shots}/${T}-help-${id}-end-360.png` }); }
         await p.goBack(); await p.waitForTimeout(60);
         ok(await open() === 0 && await saved() === was, `${tag}: Back closes it, nothing saved`);
@@ -78,7 +78,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
       await p.evaluate(() => { const t = viewTrip(); commitChange('t', d => { const e = d.events.find(x => x.id === t.event.id); e.packing = { [t.start]: touch({ people: ['pa', 'pb'], daily: 1, items: d.packItems.slice(0, 3).map(i => ({ id: 'e' + i.id, itemId: i.id, name: i.name })) }) }; }); });
       await closeAll(); await look('packing'); await p.evaluate(() => openTripTab('organize')); await p.waitForTimeout(80); await closeAll(); await look('packing');
       await p.evaluate(() => { const t = viewTrip(), i = appData.packItems[0]; setOnTrip(t, [i.id], true); tripScreen.setOpen = new Set([i.sectionId || 'other']); renderView(); }); await look('packing');
-      await p.evaluate(() => openTripTab('pack')); await p.waitForTimeout(120); await p.click('#settings'); await look('settings');
+      await p.evaluate(() => { commitChange('t', d => { d.notes.push(touch({ id: 'nt', title: 'Paint', text: 'Pale Oak' })); }); showView('notes'); openNote('nt'); }); await look('notes'); await p.goBack(); await p.waitForTimeout(120);
+      await p.evaluate(() => showView('today')); await p.waitForTimeout(120); await p.click('#settings'); await look('settings');
       const rows = await p.evaluate(() => { const art = k => { const t = document.createElement('div'); t.innerHTML = icon(k); return t.firstChild.innerHTML; };
         return HELP_PAGES.flatMap(pg => pg.items.flatMap(([, , list]) => (list || []).map(([ic, name]) => ({ page: pg.id, name, known: !!ICONS[ic], art: art(ic) })))); });
       ok(rows.length > 35, `${T}: ${rows.length} button rows in the help`);
