@@ -372,7 +372,7 @@ input.preference-switch:checked::after{left:17px}
    its own closed line (S260); no X and no line through it, which reads as done (S246, her asks 2026-12-30). On Today it is under its own
    heading in regular letters, with an X in the box to tap to bring it back (S259, her ask the same day). */
 .plan-task.crossed .plan-task-title{color:#4a5563}   /* S280: as in Completed, with an X in front */
-.plan-task.done .plan-task-minutes{padding-left:23px}.plan-task.done .step-head>.plan-task-minutes{padding-left:0}   /* under the name, not the check (S280) */
+.plan-task:is(.done,.crossed) .plan-task-minutes{padding-left:23px}.plan-task.done .step-head>.plan-task-minutes{padding-left:0}   /* under the name, not the check (S280) */
 .crossed-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 7l10 10M17 7L7 17' fill='none' stroke='%23444' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")}
 .days-none{padding:8px 0;color:#999}
 /* Today groups (no labels): Every day plain, Planned on a light tint of the day colour, Completed last */
@@ -1289,3 +1289,9 @@ body.trip-selecting .quick-add-fab{display:none}
 .task-name-line>.name-with-note{flex:1}
 .note-mark{flex:0 0 36px;width:36px;height:36px;margin:-1px 0 -10px;color:#637080}
 .note-mark svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* S284: where a tap on Today landed (`flashRow` in js/week.js): Meal Rotation's searchLocateFlash, its soft blue and timing. Behind the words, a little wider than the row. */
+.plan-task.locate-flash{position:relative;isolation:isolate}
+.plan-task.locate-flash::before{content:'';position:absolute;z-index:-1;inset:0 -6px;border-radius:8px;pointer-events:none;box-shadow:0 0 0 2px transparent inset;animation:locate-flash 1.5s ease-out}
+.plan-task.open.locate-flash::before{bottom:-3px}
+@keyframes locate-flash{0%,35%{box-shadow:0 0 0 2px #8caaca inset;background-color:#e7f0fa}100%{box-shadow:0 0 0 2px transparent inset}}
+@media (prefers-reduced-motion:reduce){.plan-task.locate-flash::before{animation:none;box-shadow:0 0 0 2px #8caaca inset}}
