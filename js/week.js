@@ -216,10 +216,10 @@ function dayCard(day, today, preview = null) {
       .map(x => `<p class="past-day-line past-event-line"><span class="past-event-kind">${escapeHtml(KIND_LABEL[x.event.kind])}</span> ${escapeHtml(x.event.name)}</p>`).join('');
     // S171 (her ask 2026-12-28): the count and time, not the names. A day with nothing done keeps its dash.
     const doneLine = done ? `<p class="past-day-line past-day-count">${done} of ${total} ${total === 1 ? 'task' : 'tasks'} completed${minutes && displaySetting('showMinutes') ? ` in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : ''}</p>` : away ? '' : '<p class="past-day-line"><span class="day-empty">—</span></p>';
-    if (!total) return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
+    const out = entries.filter(e => e.crossed); if (!total && !out.length) return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${away}${doneLine}</div></section>`;
     // S203 (her ask 2026-12-28 6:01 PM): a tap opens the day to a short list of what was completed and what wasn't.
     const open = openDone.has(date);
-    return `<section class="${cls}${open ? ' past-open' : ''}" data-day="${day}">${tapHead}<div class="day-tasks"><button type="button" class="past-day-toggle" data-action="toggle-done" data-date="${date}" aria-expanded="${open}"><span class="past-day-lines">${(kindLine + away + doneLine).replace(/<(\/?)p\b/g, '<$1span')}</span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? pastList('Completed', doneList, date, true) + pastList('Not completed', leftList, date) + pastList('Not this week', entries.filter(e => e.crossed)) : ''}</div></section>`;
+    return `<section class="${cls}${open ? ' past-open' : ''}" data-day="${day}">${tapHead}<div class="day-tasks"><button type="button" class="past-day-toggle" data-action="toggle-done" data-date="${date}" aria-expanded="${open}"><span class="past-day-lines">${(kindLine + away + doneLine).replace(/<(\/?)p\b/g, '<$1span')}</span><span class="day-done-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? pastList('Completed', doneList, date, true) + pastList('Not completed', leftList, date) + pastList('Not this week', out, date) : ''}</div></section>`;
   }
   // S170: what is done moves under a closed Completed line at the bottom of its day (next week's preview has nothing done).
   // S184: with everything done that day, also what was planned for another day or not at all; a task done early leaves its own day.
@@ -232,11 +232,11 @@ function dayCard(day, today, preview = null) {
   const jobs = jobsDoneOn(appData, date).map(eventLine), doneEntries = doneOnDate(appData, date), done = [...jobs, ...dayLines(doneEntries, day)];
   return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${fillLine(day, today)}${outFold}${dayFold(date, 'Completed', done, jobs.length + doneEntries.length)}${events || lines || out.length || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
 }
-// date: its rows have a box to check or uncheck for that day (S332); only the box takes a tap. Without it: the ones left out, with an X.
-function pastList(title, items, date = '', done = false) {
+// Its rows have a box to check or uncheck for that day (S332), also what she left out of the week (S357); only the box takes a tap.
+function pastList(title, items, date, done = false) {
   if (!items.length) return '';
   const name = x => x.prep ? `${x.prep.name} (${x.event.name})` : entryName(appData, x);
-  const row = x => `<li class="past-item" ${x.prep ? `data-event-id="${escapeHtml(x.event.id)}"${x.start ? ` data-start="${x.start}"` : ''}` : `data-task-id="${escapeHtml(x.taskId)}"`}>${date ? `<label class="past-item-mark"><input type="checkbox" class="done-check" data-past-check="${escapeHtml(x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : x.daily ? x.id : `t:${x.taskId}|${x.partId || ''}${done && entryStep(appData, x) ? `|${entryStep(appData, x).id}` : ''}`)}" data-date="${date}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(name(x))}"></label>` : `<span class="past-item-mark">${icon('close')}</span>`}<span>${escapeHtml(name(x))}</span></li>`;
+  const row = x => `<li class="past-item" ${x.prep ? `data-event-id="${escapeHtml(x.event.id)}"${x.start ? ` data-start="${x.start}"` : ''}` : `data-task-id="${escapeHtml(x.taskId)}"`}><label class="past-item-mark"><input type="checkbox" class="done-check" data-past-check="${escapeHtml(x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : x.ids ? crossedKey(x) : x.daily ? x.id : `t:${x.taskId}|${x.partId || ''}${done && entryStep(appData, x) ? `|${entryStep(appData, x).id}` : ''}`)}" data-date="${date}"${done ? ' checked' : ''} aria-label="${done ? 'Done' : 'Mark done'}: ${escapeHtml(name(x))}"></label><span>${escapeHtml(name(x))}</span></li>`;
   return `<div class="past-list"><p class="plan-task-group">${title}</p><ul>${items.map(row).join('')}</ul></div>`;
 }
 // count: every step counts, as on a past day.
@@ -853,6 +853,8 @@ function entryNotDone(id) {
 }
 // A done line is open again. Used inside commitChange, after its done mark was taken back.
 function reopenEntry(d, e) {
+  // It was under Not this week when she checked it on a past day: it is left out again, as it was.
+  if (e.wasOut) { const was = e.wasOut; for (const k in e) delete e[k]; touch(Object.assign(e, was)); return; }
   const task = d.tasks.find(t => t.id === e.taskId);
   // Ticked from Coming up: it goes back to its own day there. An Every day task has no line on the week's plan,
   // and a re-plan may already have put the same task on that day.
@@ -1302,9 +1304,11 @@ function markOneTimeNotDone(d, taskId, today) {
    Unchecked: as if it was never checked. Every done mark of that day goes, the last done date is the one before, and the line opens again under
    the rules for any missed task (carriesOver in js/plan.js); an About every one comes back this week if it can (placeAgain there). A task done that day without being planned for it goes back to where it was. */
 const sameTask = (x, taskId, partId) => x.taskId === taskId && (x.partId || null) === partId;
-function pastDone(d, taskId, partId, date, today) {
+// out: its line under Not this week, when it was left out (S357). It keeps how it was, so unchecking puts it back there (reopenEntry).
+function pastDone(d, taskId, partId, date, today, out = null) {
   const task = d.tasks.find(t => t.id === taskId), start = d.week.weekStart, day = daysBetween(start, date);
-  const e = dayResult(d, day).leftList.find(x => !x.prep && sameTask(x, taskId, partId)); if (!task || !e) return;
+  const e = out || dayResult(d, day).leftList.find(x => !x.prep && sameTask(x, taskId, partId)); if (!task || !e) return;
+  const wasOut = out && { ...out };
   const turn = e.forDate || addDays(start, e.day), own = !isRepeating(task) || e.day === day || turn <= date;
   let minutes = null; const step = entryStep(d, e)?.id;   // S340
   if (own && e.done) { minutes = d.doneLog.find(l => l.id === e.doneLogId)?.minutes ?? null; markUndone(d, e.doneLogId); }
@@ -1314,7 +1318,7 @@ function pastDone(d, taskId, partId, date, today) {
   if (next) { log.prevLastDone = next.prevLastDone; touch(next).prevLastDone = date; if (next.prevParts) next.prevParts = Object.fromEntries(Object.keys(next.prevParts).map(k => [k, date])); }
   if (own) {
     keepTurn(d.week, e); ['crossed', 'emptied', 'moveTo', 'movedOn', 'away', 'carried', 'late'].forEach(f => { delete e[f]; });
-    touch(Object.assign(e, { day, skipped: false, done: true, doneDate: date, doneLogId: id }));
+    touch(Object.assign(e, { day, skipped: false, done: true, doneDate: date, doneLogId: id }, wasOut ? { wasOut } : {}));
   } else if (!e.done) delete touch(e).late;
   // An About every task planned again later this week was planned for the turn now done (settleTurns has the ones that come every few days).
   forgetAgain(d, task, partId, date, today);
@@ -1337,12 +1341,13 @@ function pastUndone(d, taskId, partId, date, today, step = null) {
   const logs = d.doneLog.filter(l => l.taskId === taskId && l.date === date && !l.everyDay && (!partId || (l.partId || null) === partId) && (!step || l.turnStep === step)).reverse(), ids = new Set(logs.map(l => l.id));
   const lines = d.week.entries.filter(e => e.taskId === taskId && e.done && (ids.has(e.doneLogId) || (!step && e.doneDate === date && (!partId || (e.partId || null) === partId))));
   takeBackMarks(d, taskId, logs, date);
+  const wasOut = new Set();
   for (const e of lines) {
-    const back = e.tookOff || []; delete e.tookOff; reopenEntry(d, e);
+    const back = e.tookOff || []; delete e.tookOff; if (e.wasOut) wasOut.add(e); reopenEntry(d, e);
     back.forEach(x => { if (addDays(d.week.weekStart, x.day) >= today && !d.week.entries.some(y => sameTask(y, taskId, x.partId || null) && y.day === x.day && !y.skipped)) d.week.entries.push(touch({ ...x })); });
   }
   if (isRepeating(task)) { for (const id of new Set([...logs, ...lines].flatMap(x => x.partId ? [x.partId] : task.parts.length ? task.parts.map(p => p.id) : [null]))) placeAgain(d, task, id, date, today); return; }
-  if (task.paused) return;
+  if (task.paused || (lines.length && lines.every(e => wasOut.has(e)))) return;   // back under Not this week (S357)
   // A one-time task goes on today, however full it is (her answer 2026-12-31 8:21 AM), and shows as not completed on the day it was unchecked.
   const now = dayIndex(today, firstWeekday(d)), open = d.week.entries.filter(e => e.taskId === taskId && !e.done && !e.skipped), mine = open.filter(e => lines.includes(e));
   const here = mine.length ? mine : open.filter(e => !e.partId || (e.partId || null) === partId); if (!here.length) { const e = newEntry({ taskId, partId, day: now, oneTime: true }); d.week.entries.push(e); here.push(e); }
@@ -1352,6 +1357,7 @@ function pastUndone(d, taskId, partId, date, today, step = null) {
 function checkPast(box) {
   const { pastCheck: key, date } = box.dataset, on = box.checked;
   if (key.startsWith('q:')) { setPrepDone(key.slice(2), on, date); return; }
+  if (key.startsWith('x:')) { const ids = key.slice(2).split(' '); if (!commitChange('Done', d => { for (const id of ids) { const e = findEntry(d, id); if (e?.skipped) pastDone(d, e.taskId, e.partId || null, date, todayString(), e); } })) renderView(); return; }   // left out of the week, done after all (S357)
   if (key.startsWith('d:')) { const id = key.slice(2); if (!commitChange('Not done', d => takeBackMarks(d, id, d.doneLog.filter(l => l.everyDay && l.taskId === id && l.date === date).reverse(), date))) renderView(); return; }   // a daily task (S350)
   const [taskId, partId, step] = key.slice(2).split('|');
   if (!commitChange(on ? 'Done' : 'Not done', d => (on ? pastDone : pastUndone)(d, taskId, partId || null, date, todayString(), step || null))) renderView();
