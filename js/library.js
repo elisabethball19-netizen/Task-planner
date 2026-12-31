@@ -199,7 +199,7 @@ function taskRow(task, showGroup = false) {
       : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') && taskMinutes(task) ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}${long ? `<span class="task-closed-min"> · ${long}</span>` : ''}</div>` : long ? `<div class="task-closed-line">${[displaySetting('showMinutes') ? minutesText(taskMinutes(task)) : '', long].filter(Boolean).join(' · ')}</div>` : ''}`;
   if (isOpen) {
     const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
-    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), links = linksBox(task, null, null, `t:${task.id}|links`), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
+    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), links = linksBox(task), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
     // The same order as on This Week (ACTION_ORDER in js/week.js, S323), Resume in Done's place. Deleting is the trash can in Edit task (S325).
     const pauseButton = `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`;
     html += `<div class="task-actions">
@@ -210,7 +210,7 @@ function taskRow(task, showGroup = false) {
       ${task.paused || finished ? '' : pauseButton}
       ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}
       ${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}</div>`;
-    html += links + stepsBox(task, `t:${task.id}|steps`, !finished);
+    html += links + stepsBox(task, `t:${task.id}`, !finished);
   }
   return html + '</div>';
 }
@@ -803,7 +803,7 @@ function handleLibraryClick(event) {
     case 'toggle-group': if (groupSearch.trim()) toggleSearchFold(groupId); else { heldDates.key = ''; setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); } redrawOpened('.group-card', c => c.dataset.groupId === groupId); break;
     case 'edit-group': openGroupDialog(findGroup(groupId)); break;
     case 'add-task': openTaskDialog(null); break;
-    case 'toggle-task': closeBoxes(`t:${openTaskRow}`); closeBoxes(`t:${taskId}`); openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
+    case 'toggle-task': openStepRow = null; openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
     case 'notes': if (!task || button.closest('[data-step],.steps-list')) return false; openNotesDialog(task); break;   // no row of Tasks: This Week's (js/week.js)
     case 'tags': if (!task || button.closest('[data-step],.steps-list')) return false; openTagsDialog(task); break;

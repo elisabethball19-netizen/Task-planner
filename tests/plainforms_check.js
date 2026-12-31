@@ -56,7 +56,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await c.locator('[data-action=tags]').click(); await wait(); await save(); ok(await undos() === n + 1, `${T}: tags unchanged saves nothing`);
     await p.evaluate(() => undoChange()); await wait(); ok(await p.evaluate(() => !(findTask('long').tags || []).length && !appData.groups.some(g => g.name === 'Weekend')), `${T}: Undo takes both off`);
     // ---- a step on its day: Edit step, delete
-    await open('Clean bathrooms'); c = card('Clean bathrooms'); await c.locator('[data-box$="|steps"]').click(); await wait(); await c.locator('.steps-list .link-row-toggle').nth(1).click(); await wait();
+    await open('Clean bathrooms'); c = card('Clean bathrooms'); await c.locator('.steps-list .link-row-toggle').nth(1).click(); await wait();
     const stepActs = await c.locator('.steps-list .task-action').allInnerTexts(); ok(stepActs.map(x => x.trim())[0] === 'Edit step' && stepActs.at(-1).trim() === 'Start timer' && !stepActs.some(x => /Edit task/.test(x)), `${T}: a step's line has Edit step (${stepActs.map(x => x.trim()).join('|')})`);
     await c.locator('.steps-list [data-action=edit-step]').click(); await wait(); await p.screenshot({ path: `${shots}/${T}-plain-step.png` });
     await dlg().locator('[data-step=name]').fill('Tubs and showers'); await dlg().locator('[data-step=minutes]').fill('30'); await save();
@@ -72,11 +72,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // ---- on Tasks: name edits, box ticks; paused too
     await p.evaluate(() => { showView('tasks'); setGroupOpen('bucket:once', true); openTaskRow = 'o'; renderView(); }); await wait();
     const row = id => p.locator(`.task-row[data-task-id="${id}"]`); if (await row('o').count()) {
-      await row('o').locator('[data-box$="|steps"]').click(); await wait(); await row('o').locator('.step-name').click(); await wait(); await row('o').locator('[data-action=edit-step]').click(); await wait(); ok(await dlg().locator('[data-step=name]').inputValue() === 'Shelves' && !(await get('o')).parts[0].lastDone, `${T}: a step's name opens its options, no tick (S298)`);
+      await row('o').locator('.step-name').click(); await wait(); await row('o').locator('[data-action=edit-step]').click(); await wait(); ok(await dlg().locator('[data-step=name]').inputValue() === 'Shelves' && !(await get('o')).parts[0].lastDone, `${T}: a step's name opens its options, no tick (S298)`);
       await dlg().locator('[data-step=minutes]').fill('700'); await save(); ok(/0 to 600/.test(await dlg().innerText()), `${T}: wrong minutes say so`); await p.goBack(); await wait();
       await tickStepRow(p, row('o').locator('.steps-box')); await wait(); ok((await get('o')).parts[0].lastDone === '2026-12-30', `${T}: Done marks it (S302)`); await p.evaluate(() => undoChange()); await wait();
     } else ok(false, `${T}: the one-time task's row is there`);
-    await p.evaluate(() => { setGroupOpen(document.querySelector('[data-group-id*=paused],[data-bucket*=paused]')?.dataset.groupId || 'bucket:paused', true); openTaskRow = 'pz'; openBoxes.add('t:pz|steps'); renderView(); }); await wait();
+    await p.evaluate(() => { setGroupOpen(document.querySelector('[data-group-id*=paused],[data-bucket*=paused]')?.dataset.groupId || 'bucket:paused', true); openTaskRow = 'pz'; renderView(); }); await wait();
     if (!await row('pz').count()) { await p.getByText(/^Paused/).first().click(); await wait(); }
     ok(await row('pz').locator('.step-name').count() === 1 && await row('pz').locator('.step-row input, .step-row-actions [data-action=done]').count() === 0, `${T}: a paused task shows its steps to edit, not to tick`); await row('pz').screenshot({ path: `${shots}/${T}-plain-paused.png` });
     const la = await row('pz').locator('.task-actions').first().innerText(); ok(/Notes/.test(la) && /Tags/.test(la), `${T}: Notes and Tags on Tasks`);

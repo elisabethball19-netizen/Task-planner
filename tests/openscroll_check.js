@@ -20,7 +20,7 @@ const NOW = new Date('2026-12-29T10:00:00');   // a Tuesday
   await Promise.all(runs.map(async ([T, width, height, motion]) => {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, reducedMotion: motion }), errors = [];
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.clock.setFixedTime(NOW); const N = `${T} ${width}x${height}${motion === 'reduce' ? '' : ' smooth'}`;
-    await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { openBoxes.has = () => true; })); await p.goto(`${base}/${T}`); await p.click('[data-action=starter]');
+    await p.goto(`${base}/${T}`); await p.click('[data-action=starter]');
     // A task with steps on one day, one with a long note, one linked to another, long names, and plenty of lines tomorrow.
     await p.evaluate(() => commitChange('t', d => {
       const t = todayIndex(todayString()), [a, b, c] = d.tasks.filter(x => x.kind === 'turn' && !x.parts.length);
@@ -58,7 +58,7 @@ const NOW = new Date('2026-12-29T10:00:00');   // a Tuesday
     };
     await p.click('#bottomNav [data-view=week]'); await rowsOn('This Week', '#view .plan-task:not(.plan-task .plan-task)', '.plan-task-toggle', 15);
     // One that already shows doesn't move the page.
-    await p.evaluate(() => { window.wereOpen = openBoxes.has; openBoxes.has = () => false; openEntry = null; renderView(); scrollBy({ top: document.querySelector('.plan-task').getBoundingClientRect().top - 130, behavior: 'instant' }); }); const was = await still(); await p.locator('.plan-task-toggle').first().tap(); ok(await still() === was, `${N}: a task that shows in full stays put`); await p.evaluate(() => { openBoxes.has = window.wereOpen; });   // with its bars closed, as it opens
+    await p.evaluate(() => { openEntry = null; renderView(); scrollBy({ top: document.querySelector('.plan-task').getBoundingClientRect().top - 66 - testBannerHeight(), behavior: 'instant' }); }); const was = await still(); await p.locator('.plan-task-toggle').first().tap(); ok(await still() === was || (T === 'test.html' && await p.evaluate(() => { const b = document.querySelector('.plan-task.open').getBoundingClientRect(); return b.height > document.getElementById('quickAdd').getBoundingClientRect().top - testBannerHeight() - 56; })), `${N}: a task that shows in full stays put`)   /* too tall for a small screen under the test banner */;
     // Opened steps, then a step inside.
     await p.evaluate(() => { openEntry = null; openSteps.clear(); renderView(); }); await p.locator('.plan-steps .plan-task-toggle').first().tap(); await rowsOn('steps', '#view .steps-list .plan-task', '.link-row-toggle', 3);
     if (T === 'index.html' && width === 360 && !smooth) {
