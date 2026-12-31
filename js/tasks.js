@@ -22,6 +22,10 @@
        through weekdaysOf, made by makeMonthWeeks) }, like the third and fourth Thursday or the last Monday and Wednesday. startDate needs not be such a day: the first
        one on or after it counts. (Before v296: onWeekday 'nth' / 'last', read from startDate; weekdayToWeeks changes it once.)
      bySteps (true = a one-time task made with Split it up, S235: its steps are planned one at a time, never as a whole),
+     after ('turn' only, S338, her ask 2026-12-31: make bathroom cleaner once the bathrooms were cleaned 10 times; missing = none):
+       { taskId, times, each (true = each step of that task done counts as one time, else the whole task as often as its least done step),
+         had (times done before she set it, her Done so far), since (time it was set) }. It is due once that task was done `times` times since
+         this one was last done (afterUses in js/plan.js); every / unit then only hold a guess of how often that is (afterRhythm),
      pinTop (true = a one-time task she pinned, goes first into spare time, S233), dueDate (one-time tasks: 'YYYY-MM-DD' to plan it on, or null = no date), paused (true = in Paused),
      link (O9, her design 2026-12-19; missing = none): { taskId, partId (S167, missing = the whole task), roughly, days, before }: goes `days` days after (or
        before) that task, 0 = the same day. roughly false = only planned when that task is (mop 0 days after sweep, fold
@@ -88,6 +92,8 @@ const mayWait = (every, unit) => `May skip ${every > 1 ? `${every} whole ${unit}
 function fullWeek(task) { return mustDo(task) ? 'must' : canWait(task) ? 'wait' : ''; }
 function setFullWeek(task, value) { delete task.mustDo; delete task.canWait; if (value === 'must') task.mustDo = true; else if (value === 'wait') task.canWait = true; return task; }
 function canWait(task) { return !!task?.canWait && !task.mustDo && task.kind === 'turn' && isRepeating(task); }
+// How a task waits for another one to be done a number of times (S338), or null.
+function afterOf(task) { return task?.after?.taskId && task.kind === 'turn' && isRepeating(task) ? task.after : null; }
 // A Roughly task with 'Must get done' on (S135).
 function mustDo(task) { return !!task?.mustDo && task.kind === 'turn' && isRepeating(task); }
 // A task's tags, or a step's own (S297). anyTags: the task's and its steps', for search and filters.
@@ -167,6 +173,7 @@ function validateTask(task, groups) {
   if (task.kind === 'pinned' && !(pinnedDays(task).length && pinnedDays(task).every(d => Number.isInteger(d) && d >= 0 && d <= 6))) throw Error('Pick the days for this task.');
   if (task.kind === 'interval' && !isDateString(task.startDate)) throw Error('Pick the first date.');
   if (task.kind === 'interval' && task.until && (!isDateString(task.until) || task.until < task.startDate)) throw Error('Pick an end date on or after the first date.');
+  if (afterOf(task) && !(Number.isInteger(task.after.times) && task.after.times >= 1 && task.after.times <= 500)) throw Error('Times go from 1 to 500.');
   if (task.monthWeeks !== undefined) {
     const w = task.monthWeeks;
     if (!w || !Number.isInteger(w.weekday) || w.weekday < 0 || w.weekday > 6 || (w.weekdays !== undefined && (!Array.isArray(w.weekdays) || !w.weekdays.length || w.weekdays.some(n => !WEEKDAYS[n]))) || !Array.isArray(w.weeks) || !w.weeks.length || w.weeks.some(n => !WEEK_WORDS[n])) throw Error('Pick at least one week of the month.');
@@ -271,11 +278,17 @@ function daysText(task) {
 }
 // How a task is scheduled, in a few words: 'Every 2 weeks', 'Every day', 'Mon–Sat', 'Mondays', 'Every 6 months from Jan 5'.
 function scheduleText(task) {
+  if (afterOf(task)) return afterText(task);
   if (task.kind === 'always') return daysText(task) || 'Every day';
   if (task.kind === 'pinned') { const d = pinnedDays(task); return d.length === 1 ? `${WEEKDAYS[d[0]]}s` : daysText({ days: d }); }
   if (task.kind === 'interval') return `${rhythmText(task)}${monthWeeksOf(task) ? ' ' + monthDayText(task.startDate, task.unit, monthWeeksOf(task)) : ''} from ${friendlyDate(firstTurn(task))}${task.until ? ` until ${friendlyDate(task.until)}` : ''}`;
   // Flexible tasks read 'About every 2 weeks' (her pick 2026-12-28, S207; Roughly since D15): the app picks a light day near when it's due.
   return `About ${rhythmText(task).replace(/^E/, 'e')}`;
+}
+// 'After Clean bathrooms is done 10 times' (S338), in the words Restock uses.
+function afterText(task, data = appData) {
+  const a = afterOf(task), main = data.tasks.find(t => t.id === a.taskId);
+  return `After ${main ? main.name : 'another task'} is done ${a.times} ${a.times === 1 ? 'time' : 'times'}`;
 }
 function taskMinutes(task) {
   if (!task.parts.length) return task.minutes;
@@ -331,7 +344,7 @@ function friendlyDate(value, today = new Date()) {
 // One short line under a task's name: rhythm, minutes and any day or months.
 function taskSummary(task, weekly = true) {
   if (!weekly) return minutesText(taskMinutes(task));
-  const bits = [scheduleText(task), minutesText(taskMinutes(task))].filter(Boolean);
+  const bits = [scheduleText(task), afterOf(task) ? `${afterCount(appData, task)} so far` : '', minutesText(taskMinutes(task))].filter(Boolean);
   if (task.kind === 'turn' && daysText(task)) bits.push(daysText(task));
   const months = monthsText(task.months);
   if (months) bits.push(months);

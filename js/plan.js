@@ -88,6 +88,69 @@ function soonestTurn(task, lastDone) {
   return daysBetween(lastDone, before) >= rhythmDays(task) / 2 && daysBetween(before, due) < daysBetween(due, after) ? before : after;
 }
 
+/* S338 (her ask 2026-12-31: 'make bathroom cleaner to go on my to-do list once cleaning a bathroom is cycled through 10 times', for any two
+   tasks): task.after. Nothing is counted up anywhere: it is read from the done log, so taking a done mark back takes it off the count again, and
+   doing the task itself starts it over (a turn of the other task on that same day counts only when it was ticked later).
+   last: when the task (or its step) was last done; until: only what was done before that date. */
+function afterUses(data, task, last, until = '9999-12-31') {
+  const a = afterOf(task), main = data.tasks.find(t => t.id === a.taskId), at = l => l.changedAt || Infinity, sinceDay = localDateString(new Date(a.since || 0));
+  const own = data.doneLog.filter(l => l.taskId === task.id && l.date === last).map(at), ownAt = own.length ? Math.max(...own) : null;
+  const over = !!last && (last > sinceDay || (last === sinceDay && ownAt !== null && ownAt > a.since));   // done since it was set
+  const logs = data.doneLog.filter(l => l.taskId === a.taskId && l.date < until && (over ? l.date > last || (l.date === last && ownAt !== null && at(l) > ownAt) : at(l) > (a.since || 0)));
+  const steps = l => l.partId ? [l.partId] : l.prevParts ? Object.keys(l.prevParts) : [''], had = over ? 0 : a.had || 0;
+  if (a.each || !main?.parts.length) return had + new Set(logs.flatMap(l => steps(l).map(s => `${l.date}|${a.each ? s : ''}`))).size;
+  return had + Math.min(...main.parts.map(p => new Set(logs.filter(l => steps(l).some(s => !s || s === p.id)).map(l => l.date)).size));
+}
+const taskPieces = task => task.parts.length ? task.parts : [task];
+// The count to show: that of the step waiting longest.
+function afterCount(data, task) { return Math.max(...taskPieces(task).map(p => afterUses(data, task, p.lastDone))); }
+// The date the count was reached for a task or step, or null while it isn't.
+function afterDue(data, task, last) {
+  const a = afterOf(task); if (afterUses(data, task, last) < a.times) return null;
+  const days = [...new Set(data.doneLog.filter(l => l.taskId === a.taskId).map(l => l.date))].sort();
+  return days.find(d => afterUses(data, task, last, addDays(d, 1)) >= a.times) || localDateString(new Date(a.since || 0));
+}
+// About how often that is, from how often the other task comes. A week at least, so it is never taken for one that comes several times a week.
+function afterRhythm(main, times, each) {
+  const perDay = main.kind === 'always' ? taskDays(main).length / 7 : main.kind === 'pinned' ? pinnedDays(main).length / 7 : 1 / rhythmDays(main);
+  return neatRhythm(Math.max(7, times / (perDay * (each ? Math.max(1, main.parts.length) : 1))));
+}
+// Whether a task's count would end up waiting for itself: the tasks counted for this one, and for those.
+function afterLeadsTo(data, task, id, seen = new Set()) {
+  const a = afterOf(task); if (!a || seen.has(task.id)) return false; seen.add(task.id);
+  return a.taskId === id || afterLeadsTo(data, data.tasks.find(t => t.id === a.taskId), id, seen);
+}
+/* Brings this week up to date with the counts: a task whose count is just reached gets its spot by the usual rules (addTurns), one whose count
+   isn't reached any more (a done mark taken back) gives up the spot the app gave it. It is tried once each time the count is reached
+   (week.counted = { 'taskId:partId': that date }); without room it is in Didn't fit this week and comes first next week. Run by commitChange, in the
+   same Undo, and when a week is opened. When the other task is deleted or made one-time it goes on as About every, at the rhythm guessed so far. */
+function settleCounts(data, today) {
+  let changed = false; const week = data.week?.weekStart === weekStartOf(today, firstWeekday(data)) ? data.week : null;
+  for (const task of data.tasks) {
+    const a = afterOf(task); if (!a) continue;
+    const main = data.tasks.find(t => t.id === a.taskId);
+    if (!isRepeating(main) || main === task) { delete task.after; touch(task); changed = true; continue; }
+    const r = afterRhythm(main, a.times, a.each); if (r.every !== task.every || r.unit !== task.unit) { Object.assign(task, r); changed = true; }
+    if (!week) continue;
+    let add = false; const mine = (e, id) => e.taskId === task.id && (e.partId || null) === id;
+    for (const p of taskPieces(task)) {
+      const id = p === task ? null : p.id, key = `${task.id}:${id || ''}`, due = task.paused ? null : afterDue(data, task, p.lastDone), counted = week.counted?.[key];
+      if (!due) {
+        if (counted) { delete week.counted[key]; changed = true; }
+        const gone = task.paused ? [] : week.entries.filter(e => mine(e, id) && !e.done && !e.skipped && !e.picked && !e.added);
+        if (gone.length) { takeOut(week, gone.flatMap(e => [e, ...linkedEntries(week, e.id)])); changed = true; }
+      } else if (counted !== due) { week.counted = { ...week.counted, [key]: due }; add = changed = true; }
+    }
+    if (!add) continue;
+    putTurns(data, task, today);
+    if (Array.isArray(week.unfit)) for (const p of taskPieces(task)) {
+      const id = p === task ? null : p.id, key = `${task.id}:${id || ''}`;
+      if (week.counted[key] && !week.unfit.includes(key) && !week.entries.some(e => mine(e, id) && !e.done)) week.unfit.push(key);
+    }
+  }
+  return changed;
+}
+
 // Everything that could go on this week's cards: whole tasks, or each step of a split task.
 function planCandidates(data, weekStart, startDay) {
   const lastDay = addDays(weekStart, 6), months = [...new Set([addDays(weekStart, startDay), lastDay].map(d => parseDate(d).getMonth() + 1))];
@@ -96,7 +159,13 @@ function planCandidates(data, weekStart, startDay) {
     if (task.paused || !isRepeating(task) || isEveryDayTask(task) || !taskActiveIn(task, months)) continue;
     const pieces = task.parts.length ? task.parts.map(p => ({ partId: p.id, lastDone: p.lastDone, minutes: partMinutes(task, p) }))
       : [{ partId: null, lastDone: task.lastDone, minutes: task.minutes }];
-    for (const piece of pieces) out.push({ task, ...piece, rank: rankOn(task, piece.lastDone, lastDay) });
+    for (const piece of pieces) {
+      if (afterOf(task)) {   // S338: only once its count is reached. Its last time is put one rhythm before that day, so all the rules below take it as due since then.
+        const due = afterDue(data, task, piece.lastDone); if (!due) continue;
+        piece.lastDone = addDays(due, -Math.round(rhythmDays(task)));
+      }
+      out.push({ task, ...piece, rank: rankOn(task, piece.lastDone, lastDay) });
+    }
   }
   return out;
 }
@@ -337,9 +406,12 @@ function placeMustDo(d, task, today) { if (mustDo(task)) addTurns(d, task, today
 // Adds the turns a task is missing on the days left of this week; lines already there stay as they are.
 function addTurns(d, task, today) {
   if (task.paused) return;
-  ensureWeek(d, today);
+  ensureWeek(d, today); putTurns(d, task, today);
+}
+function putTurns(d, task, today) {
   const week = d.week, on = new Set(week.entries.map(e => e.taskId)), was = apartStamp(week);
   const near = { ...d, tasks: d.tasks.filter(t => t.id === task.id || on.has(t.id) || (taskLinks(task).some(l => l.taskId === t.id) && FIXED_KINDS.includes(t.kind))) };
+  const counts = d.tasks.find(t => t.id === afterOf(task)?.taskId); if (counts && !near.tasks.includes(counts)) near.tasks.push({ ...counts, paused: true });   // S338: there to be counted, not planned
   for (const e of fillWeek(near, week.weekStart, daysBetween(week.weekStart, today), week.budget, week.entries, week.nudge)) {
     if (e.taskId !== task.id) continue;
     if (e.linkedTo && !week.entries.some(x => x.id === e.linkedTo)) delete e.linkedTo;
@@ -415,6 +487,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
     // Moved here from an earlier week and still waiting for a later one: a task with set turns keeps its other turns meanwhile.
     if (e.moveTo && e.forDate > addDays(weekStart, 6)) continue;   // a turn of the week after, moved from Next week: this week's own stays (S142)
     if (e.moveTo && (!e.forDate || e.forDate < weekStart) && manyTurns(data.tasks.find(t => t.id === e.taskId) || {})) continue;
+    if (e.done && afterOf(data.tasks.find(t => t.id === e.taskId))) continue;   // S338: its count was reached again since
     const k = `${e.taskId}:${e.partId}`; kept.set(k, [...(kept.get(k) || []), e]); }
   const keptOf = c => kept.get(`${c.task.id}:${c.partId}`) || [];
   // The days a flexible task that comes every few days is already on: done, picked by hand, left out, or moved to another week (both the day it left and the new one).
@@ -916,7 +989,7 @@ function settleTurns(data, today) {
   const week = data.week; if (!week) return false;
   const start = week.weekStart, from = Math.max(0, daysBetween(start, today)), same = (e, x) => e.taskId === x.taskId && (e.partId || null) === (x.partId || null), dateOf = e => addDays(start, e.day);
   const loose = e => !e.gone && !e.done && !e.skipped && !e.picked && !e.carried && !e.late && !e.linkedTo && e.day >= from;
-  const pieces = data.tasks.filter(t => t.kind === 'turn' && isRepeating(t) && !t.paused && !activeLinks(data, t).some(l => !l.roughly))
+  const pieces = data.tasks.filter(t => t.kind === 'turn' && isRepeating(t) && !t.paused && !afterOf(t) && !activeLinks(data, t).some(l => !l.roughly))
     .flatMap(t => (t.parts.length ? t.parts : [null]).map(p => ({ task: t, taskId: t.id, partId: p?.id || null, key: `${t.id}:${p?.id || ''}`, last: (p || t).lastDone })));
   // S330: a day she picked gives way too when she did it, or put it on a day just before, after that: what she did last counts.
   const pickedAt = e => e.done ? e.changedAt : e.pickedAt || e.changedAt, aheadTick = e => e.ahead && e.forDate > addDays(start, 6);
@@ -1015,7 +1088,7 @@ function alwaysRule(data, task, was, date) {
     const on = task.unit === 'week' ? ` on ${WEEKDAYS[wd]}` : task.unit === 'day' ? '' : ` ${monthDayText(date, task.unit, set.monthWeeks)}`;
     return { set, text: `${lower(task)}${on}, starting ${friendlyDate(date, parseDate(date))}` };
   }
-  return rhythmDays(task) < 7 ? null : { set: { days: [wd] }, text: `about ${lower(task)}, on a ${WEEKDAYS[wd]}` };
+  return rhythmDays(task) < 7 ? null : { set: { days: [wd] }, text: `${afterOf(task) ? afterText(task, data).replace(/^A/, 'a') : `about ${lower(task)}`}, on a ${WEEKDAYS[wd]}` };
 }
 // The day of the turn a line stands for: its own day before it was moved, unless the task has other days by now.
 function turnDate(task, entry, shown) { return entry?.forDate && (task.kind !== 'pinned' || pinnedDays(task).includes(weekdayOf(entry.forDate))) ? entry.forDate : shown; }
@@ -1995,7 +2068,7 @@ function neatRhythm(days) {
 function rhythmSuggestion(data, today) {
   let best = null;
   for (const task of data.tasks) {
-    if (task.paused || !isRepeating(task) || task.kind !== 'turn' || task.parts.length || task.months.length || taskLinks(task).some(l => !l.roughly)) continue;
+    if (task.paused || !isRepeating(task) || task.kind !== 'turn' || afterOf(task) || task.parts.length || task.months.length || taskLinks(task).some(l => !l.roughly)) continue;
     const dates = [...new Set(data.doneLog.filter(l => l.taskId === task.id && l.date <= today && l.date >= (task.rhythmSince || '')).map(l => l.date))].sort().slice(-RHYTHM_LOOK);
     if (dates.length < RHYTHM_TIMES) continue;
     const gaps = dates.slice(1).map((d, i) => daysBetween(dates[i], d)), mid = [...gaps].sort((a, b) => a - b), n = mid.length;
@@ -2018,8 +2091,8 @@ function ensureWeek(data, today) {
   if (data.week && data.week.weekStart === weekStart) {
     const back = comeBack(data, data.week, today).length > 0; if (back) bringBackFromTrips(data, today);
     const was = apartStamp(data.week), moved = rollForward(data, data.week, today); if (moved) settleApart(data, today, was);
-    const missed = missedSteps(data, today), apart = settleTurns(data, today); if (moved) settleSpare(data, today);
-    return moved || back || missed || apart;
+    const missed = missedSteps(data, today), counts = settleCounts(data, today), apart = settleTurns(data, today); if (moved) settleSpare(data, today);
+    return moved || back || missed || counts || apart;
   }
   const old = data.week;
   if (old) {
@@ -2032,6 +2105,7 @@ function ensureWeek(data, today) {
   if (old) carryIntoWeek(data, old, data.week, today);
   addMissed(data, old ? addDays(old.weekStart, 7) : addDays(today, -REMINDER_WAIT_DAYS), today, !!old);
   settleApart(data, today);
+  settleCounts(data, today);
   settleTurns(data, today);
   if (old) placeSpare(data, data.week, daysBetween(weekStart, today));   // not on the very first plan
   return true;

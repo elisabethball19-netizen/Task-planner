@@ -183,11 +183,11 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     ok(await p.textContent('[data-field=unit] .field-picker-text') === 'months', `${T}: unit shows the pick`); await p.fill('[data-field=minutes]', '-1'); await save();
     ok(await err() === 'How long must be from 0 to 600 minutes.', `${T}: less than 0 minutes refused`);
     await p.click('[data-field=sched]'); await p.waitForTimeout(80);
-    ok((await p.locator('.form-dialog').last().locator('.choice-option').allTextContents()).join('|') === 'About every|Exactly every|On set days' && await p.locator('input[name=choice]:checked').getAttribute('value') === 'turn', `${T}: Schedule is a drop-down: About every, Exactly every, On set days (S207)`);
+    ok((await p.locator('.form-dialog').last().locator('.choice-option').allTextContents()).join('|') === 'About every|Exactly every|On set days|After another task' && await p.locator('input[name=choice]:checked').getAttribute('value') === 'turn', `${T}: Schedule is a drop-down: About every, Exactly every, On set days, After another task (S207, S338)`);
     await p.goBack(); await p.waitForTimeout(140); ok(await schedOf(p) === 'turn' && await p.locator('.form-dialog').count() === 1, `${T}: Back out of the drop-down keeps the pick and the window`);
     ok((await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')).startsWith('About every 3 months, any day') && !(await p.locator('[data-action=turn-days]').count()), `${T}: Roughly says what happens in a sentence (${await p.textContent('[data-sched-note]:not([hidden])>[data-sched-summary]')})`);
     ok(await p.isVisible('[data-turn-day="0"]') && await p.locator('[data-turn-day][aria-pressed=true]').count() === 7 && await p.textContent('[data-turn-note]') === '(any day)'
-      && (await p.locator('[data-sched="turn"]:not(:has(.setting-line)) .field-label').textContent()).startsWith('When') && (await p.textContent('[data-turn-hint]')).includes('Select which days the app can schedule this task on.'), `${T}: Roughly's When section is always open: seven day circles, all on, with its closable note`);
+      && (await p.locator('[data-sched~="turn"]:not(:has(.setting-line)) .field-label').textContent()).startsWith('When') && (await p.textContent('[data-turn-hint]')).includes('Select which days the app can schedule this task on.'), `${T}: Roughly's When section is always open: seven day circles, all on, with its closable note`);
     const circle = await p.locator('[data-turn-day="0"]').boundingBox();
     ok(Math.abs(circle.width - circle.height) < 1, `${T}: day circles are round (${Math.round(circle.width)}x${Math.round(circle.height)})`);
     await p.click('[data-turn-day="5"]'); await p.click('[data-turn-day="6"]');

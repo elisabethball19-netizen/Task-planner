@@ -8,15 +8,16 @@
    ticks for next time and keeps the dates. The plain functions come first; the screens and dialogs follow. */
 const TASK_LIST_SORTS = [['next', 'Up next'], ['last', 'Least recently done'], ['az', 'A to Z'], ['short', 'Shortest first'], ['long', 'Longest first']];   // 'Group' sort dropped with tags (2026-12-22); a saved 'group' falls back to Up next
 const TASK_LIST_TIMES = [['any', 'Any time'], [10, '10 min or less'], [15, '15 min or less'], [30, '30 min or less'], [60, '1 hour or less']];
-const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Every day'], ['turn', 'About every'], ['interval', 'Exactly every'], ['pinned', 'On set days'], ['oneTime', 'One-time']];
+const TASK_LIST_KINDS = [['all', 'All kinds'], ['always', 'Every day'], ['turn', 'About every'], ['interval', 'Exactly every'], ['pinned', 'On set days'], ['after', 'After another task'], ['oneTime', 'One-time']];
 const TASK_LIST_STATUS = [['active', 'Active'], ['paused', 'Paused'], ['done', 'Completed'], ['all', 'All tasks']];
 const TASK_LIST_DEFAULTS = { sort: 'next', group: 'all', time: 'any', kind: 'all', status: 'active', who: 'all' };   // who: 'all', 'me' or a person's id
 
-function taskKindKey(data, task) { return !isRepeating(task) ? 'oneTime' : task.kind; }
+function taskKindKey(data, task) { return !isRepeating(task) ? 'oneTime' : afterOf(task) ? 'after' : task.kind; }
 // How due a task is for "Up next": Every day tasks not done today count as due; one-time tasks go last.
 function upNextRank(data, task, today) {
   const kind = taskKindKey(data, task);
   if (kind === 'oneTime') return -1;
+  if (kind === 'after') return afterCount(data, task) / task.after.times;   // S338
   if (kind === 'always') return taskLastDone(task) === today ? 0 : 1;
   const pieces = task.parts.length ? task.parts.map(p => p.lastDone) : [task.lastDone];
   return Math.max(...pieces.map(d => rankOn(task, d, today)));

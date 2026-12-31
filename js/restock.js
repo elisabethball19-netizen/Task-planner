@@ -58,6 +58,8 @@ function nextTurn(data, task, today, preview = data.week ? previewNextWeek(data,
   if (planned) return planned < today ? today : planned;
   const ahead = (preview?.entries || []).filter(e => e.taskId === task.id).map(e => addDays(preview.weekStart, e.day)).sort()[0];
   if (ahead) return ahead;
+  // S338: one that counts another task: the day it is up at the pace so far, or now when it is up already.
+  if (afterOf(task)) return addDays(today, Math.max(0, Math.round(rhythmDays(task) * (1 - afterCount(data, task) / task.after.times))));
   let date = null;
   if (task.kind === 'pinned') { for (let i = 0; i < 7 && !date; i++) { const d = addDays(today, i); if (pinnedDays(task).includes(weekdayOf(d)) && !(last && last >= d) && !keptOff(data, task, d)) date = d; } }
   else if (task.kind === 'interval') date = intervalDates(task, today, addDays(today, Math.ceil(task.every * RHYTHM_DAYS[task.unit]) * 2 + 31)).find(d => !(last && daysBetween(last, d) < shortestGap(task, d) / 2) && !keptOff(data, task, d)) || null;
@@ -160,6 +162,12 @@ function takeMealRestockTicks() {
 function trimDoneLog(data) {
   const from = new Map();
   for (const ask of data.supplies.flatMap(supplyAsks)) from.set(ask.taskId, Math.min(from.get(ask.taskId) ?? Infinity, ask.since || 0));
+  // What a task that counts another one still needs (S338): from when it was last done or set, and its own done mark of that day.
+  for (const t of data.tasks) if (afterOf(t)) {
+    const last = taskPieces(t).map(p => p.lastDone).sort((a, b) => (a || '') < (b || '') ? -1 : 1)[0], since = t.after.since || 0;
+    const start = (last && last >= localDateString(new Date(since)) ? parseDate(last).getTime() : since) - 1;
+    for (const id of [t.after.taskId, t.id]) from.set(id, Math.min(from.get(id) ?? Infinity, start));
+  }
   const cut = data.doneLog.length - 1000;
   data.doneLog = cut > 0 ? data.doneLog.filter((l, i) => i >= cut || (from.has(l.taskId) && l.changedAt > from.get(l.taskId))) : data.doneLog;
 }
