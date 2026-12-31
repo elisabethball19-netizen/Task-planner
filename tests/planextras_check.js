@@ -152,14 +152,13 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await box('[data-filter=who]', { hasText: 'x' }).last().click(); await box('[aria-label="Apply filter"]').click(); await p.waitForTimeout(80);
     ok(await p.locator('.tl-row').count() === 1 && (await p.locator('.tl-count').textContent()).includes('Bartholomew') && (await p.locator('.tl-meta').textContent()).startsWith('Bartholomew'), `${T}: All tasks filters by person`);
     await p.screenshot({ path: `${shots}/${T}-who-filter-360.png` }); await p.click('[data-action=tl-filter]');
-    await p.locator('.tl-row', { hasText: 'Clean the oven' }).locator('.tl-check').check(); await p.click('[data-action=tl-batch-edit]'); await box('[data-field=who]').click(); await box('text=Bartholomew').click(); await p.waitForTimeout(120); await save();
-    ok((await task('Clean the oven')).who === pid, `${T}: batch edit sets who`);
+    await p.evaluate(() => openTaskDialog(appData.tasks.find(t => t.name === 'Clean the oven'))); await box('[data-field=who]').click(); await box('text=Bartholomew').click(); await p.waitForTimeout(120); await save();
+    ok((await task('Clean the oven')).who === pid, `${T}: Edit task sets who`);
     await p.evaluate(id => { openPersonDialog(findPerson(appData, id)); }, pid); await box('[data-field=me]').check(); await save();
     ok(await p.evaluate(() => appData.tasks.every(t => !taskHelper(appData, t))), `${T}: 'This is me' makes that person's tasks hers`);
     await p.click('#undo'); await p.evaluate(id => { openPersonDialog(findPerson(appData, id)); }, pid); await top().locator('.form-dialog-actions .iconbtn').nth(1).click(); await p.waitForTimeout(150);
     ok(await p.evaluate(() => appData.tasks.every(t => !('who' in t))), `${T}: deleting a person hands their tasks back`); await p.click('#undo');
     // ---- Spread these out
-    await p.click('[data-action=tl-deselect-all]');
     await p.evaluate(() => commitChange('x', d => { const k = ['Clean the fridge', 'Dust living areas', 'Tidy the entry', 'Change bed sheets', 'Wash pillows'].map(n => d.tasks.find(t => t.name === n)); k.forEach(t => Object.assign(t, { kind: 'pinned', days: [1], pinnedDay: 1, every: 1, unit: 'week' })); d.week.entries = k.map(t => newEntry({ taskId: t.id, day: 1 })); }));
     await p.click('#bottomNav [data-view=today]'); await p.waitForTimeout(80);
     ok(await p.locator('.spread-btn').count() === 1 && await p.locator('.days-open >> nth=0 >> .days-planned .days-task').count() === 5, `${T}: five missed tasks on Today bring up Spread these out`);
