@@ -601,22 +601,77 @@ function openEditStep(taskId, partId) {
   return openStepDialog(part, fields => fields.name === part.name && fields.minutes === part.minutes ? true : save('Edit step', fields),
     () => { if (save('Delete step', null)) afterDialogClosed(() => showUndoToast(`${part.name} deleted`)); });
 }
+/* S340 (her asks 2026-12-31 1:34 and 1:35 PM): the window behind the + beside Steps holds the steps the task has, one per line, and for a repeating
+   task the switch Steps take turns. What each line is: the same text or name = that step, wherever it stands; a name much like a missing one, or a new
+   name in a missing one's place = that step renamed, so its last done date, notes, tags and links stay; else a new step. A step whose line is gone and
+   whose place nothing took is deleted, and a message says so with Undo. */
+const stepLine = p => p.minutes === null ? p.name : `${p.name}, ${p.minutes} min`;
+function nameLikeness(a, b) {
+  a = a.toLowerCase(); b = b.toLowerCase(); let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; }
+  return 1 - row[b.length] / Math.max(a.length, b.length, 1);
+}
+// { rows: [{ name, minutes, id (null = new) }] in the order typed, gone: the steps without a line, skipped: names there twice }
+function matchStepLines(text, steps) {
+  const key = n => n.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim(), left = new Set(steps), skipped = [];
+  const take = (row, p) => { left.delete(p); row.step = p; };
+  let rows = String(text).split('\n').map(x => x.trim()).filter(Boolean).map(raw => ({ raw, ...readTaskLines(raw, [], null).rows[0], step: null })).filter(r => r.name);
+  for (const r of rows) { const p = steps.find(p => left.has(p) && stepLine(p) === r.raw); if (p) { take(r, p); r.name = p.name; r.minutes = p.minutes; } }
+  for (const r of rows) if (!r.step) { const p = steps.find(p => left.has(p) && key(p.name) === key(r.name)); if (p) take(r, p); }
+  const seen = new Set(rows.filter(r => r.step).map(r => key(r.name)));
+  rows = rows.filter(r => { if (r.step) return true; if (seen.has(key(r.name))) { skipped.push(r.name); return false; } seen.add(key(r.name)); return true; });
+  const alike = rows.filter(r => !r.step).flatMap(r => [...left].map(p => ({ r, p, n: nameLikeness(r.name, p.name) }))).filter(x => x.n >= .6).sort((x, y) => y.n - x.n);
+  for (const { r, p } of alike) if (!r.step && left.has(p)) take(r, p);
+  const spot = (r, p) => { if (!r.step && p && left.has(p)) take(r, p); };
+  rows.forEach((r, i) => spot(r, i ? rows[i - 1].step && steps[steps.indexOf(rows[i - 1].step) + 1] : steps[0]));
+  [...rows].reverse().forEach((r, i, back) => spot(r, i ? back[i - 1].step && steps[steps.indexOf(back[i - 1].step) - 1] : steps[steps.length - 1]));
+  return { rows: rows.map(r => ({ name: r.name, minutes: r.minutes, id: r.step?.id || null })), gone: [...left], skipped };
+}
+// Used inside commitChange.
+function saveStepLines(d, taskId, { rows, gone }, day) {
+  const task = d.tasks.find(t => t.id === taskId), same = (p, r) => p.name === r.name && p.minutes === r.minutes, fresh = rows.filter(r => !r.id);
+  for (const r of rows) if (r.id && !same(stepsOf(task).find(p => p.id === r.id), r)) changeStep(d, taskId, r.id, { name: r.name, minutes: r.minutes });
+  if (fresh.length) { addSteps(d, taskId, fresh, day); stepsOf(task).slice(-fresh.length).forEach((p, i) => { fresh[i].id = p.id; }); }
+  for (const p of gone) changeStep(d, taskId, p.id, null);
+  const order = new Map(rows.map((r, i) => [r.id, i])), list = stepsOf(task), was = list.map(p => p.id).join(); list.sort((a, b) => order.get(a.id) - order.get(b.id));
+  if (list.map(p => p.id).join() === was) return;
+  touch(task); if (!d.week) return;
+  // Its lines this week follow the new order; each keeps its day.
+  const at = d.week.entries.flatMap((e, i) => e.taskId === taskId && e.partId ? [i] : []), lines = at.map(i => d.week.entries[i]).sort((a, b) => order.get(a.partId) - order.get(b.partId)); at.forEach((i, k) => { d.week.entries[i] = lines[k]; });
+}
 function openAddSteps(taskId, from) {
   const day = Number(from.closest('.day-card, [data-day]')?.dataset.day ?? NaN), has = () => findTask(taskId) ? stepsOf(findTask(taskId)) : [];
   const dialog = openFormDialog({
-    title: 'Add steps', saveLabel: 'Add steps',
+    title: 'Steps', saveLabel: 'Save steps',
     build: body => {
+      const task = findTask(taskId), steps = has();
       body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
-      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(findTask(taskId).name)}</p><label class="field"><span class="field-label">Steps, one per line</span><textarea class="field-input pack-names" data-field="lines" rows="4" aria-label="Steps, one per line" placeholder="Sweep, 10 min&#10;Mop"></textarea></label>
-        <p class="field-hint">You can put a time after a comma: Sweep, 10 min.</p><p class="field-hint" data-several-count aria-live="polite" hidden></p>`;
+      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(task.name)}</p><label class="field"><span class="field-label">Steps, one per line</span><textarea class="field-input pack-names" data-field="lines" rows="${Math.min(10, Math.max(4, steps.length + 1))}" aria-label="Steps, one per line" placeholder="Sweep, 10 min&#10;Mop"></textarea></label>
+        <p class="field-hint">You can put a time after a comma: Sweep, 10 min.</p><p class="field-hint" data-several-count aria-live="polite" hidden></p>${isRepeating(task) ? `
+        <label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-field="turns"${takesTurns(task) ? ' checked' : ''}><span>Steps take turns</span></label><p class="field-hint">Only one step comes up each time, in order.</p>` : ''}`;
       const box = body.querySelector('[data-field=lines]'), note = body.querySelector('[data-several-count]');
-      box.addEventListener('input', () => { const { skipped } = readTaskLines(box.value, has(), null); note.hidden = !skipped.length; note.textContent = `Left out, already there: ${skipped.join(', ')}.`; });
+      box.value = steps.map(p => `${stepLine(p)}\n`).join('');   // ends on an empty line, ready for one more
+      box.addEventListener('input', () => { const { skipped } = matchStepLines(box.value, has()); note.hidden = !skipped.length; note.textContent = `Left out, already there: ${skipped.join(', ')}.`; });
     },
     onSave: () => {
-      const { rows, skipped } = readTaskLines(dialog.panel.querySelector('[data-field=lines]').value, has(), null);
-      if (!rows.length) throw Error(skipped.length ? 'The task already has these steps.' : 'Type at least one step.');
-      const ok = commitChange('Add steps', d => { addSteps(d, taskId, rows, Number.isNaN(day) ? null : day); validateTask(d.tasks.find(t => t.id === taskId), d.groups); });
-      if (ok) showStepsAdded(taskId, day);
+      const steps = has(), plan = matchStepLines(dialog.panel.querySelector('[data-field=lines]').value, steps), { rows, gone } = plan;
+      const was = takesTurns(findTask(taskId)), turns = dialog.panel.querySelector('[data-field=turns]')?.checked ?? was;
+      const changed = gone.length > 0 || rows.length !== steps.length || rows.some((r, i) => r.id !== steps[i].id || r.name !== steps[i].name || r.minutes !== steps[i].minutes);
+      if (!steps.length && !rows.length) throw Error('Type at least one step.');
+      if (!changed && turns === was) return true;
+      const long = rows.find(r => r.minutes > 600); if (long) throw Error(`${long.name} must be from 0 to 600 minutes.`);
+      if (turns && rows.length < 2) throw Error('Steps take turns needs at least two steps.');
+      const label = !changed ? (turns ? 'Steps take turns' : 'Steps take turns off') : steps.length ? 'Edit steps' : 'Add steps';
+      const ok = tellMissedLinks(() => commitChange(label, d => {
+        const t = d.tasks.find(t => t.id === taskId), set = () => turns ? startTurns(d, t) : stopTurns(d, t), first = turns !== was && steps.length > 0;
+        if (first) set();   // the steps it has change over first, with their done marks; new ones join them
+        if (changed) saveStepLines(d, taskId, structuredClone(plan), Number.isNaN(day) ? null : day);
+        if (turns !== was && !first) set();
+        validateTask(t, d.groups);
+      }));
+      if (!ok) return ok;
+      openStepRow = null; showStepsAdded(taskId, day);
+      if (gone.length) afterDialogClosed(() => showUndoToast(gone.length === 1 ? `${gone[0].name} deleted` : `${gone.length} steps deleted`));
       return ok;
     }
   });

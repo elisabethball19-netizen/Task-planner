@@ -97,7 +97,7 @@ function stepsLine(group, day, date = null) {
     ${metaRow(toggle, minutes, `${steps.length} steps`, who, lastDoneLink(taskLastDone(task), task.name))}</div>
     <button type="button" class="iconbtn plan-task-toggle" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>${date || done ? '' : outdoorTip(steps.filter(e => !e.done))}
     ${isOpen ? `<div class="task-actions plan-task-actions">${actionButtons(actions)}</div>${linksBox(task)}
-      <div class="links-box steps-box">${boxHead('Steps', steps.length, done ? '' : addStepsButton(task))}<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div>${done ? '' : turnsSwitch(task)}</div>` : ''}</div>`;
+      <div class="links-box steps-box">${boxHead('Steps', steps.length, done ? '' : addStepsButton(task))}<div class="steps-list">${steps.map(e => date ? previewLine(e, date, true) : entryLine(e, true)).join('')}</div></div>` : ''}</div>`;
 }
 // S220: what a someday task in spare time says under its name, and why it is there when opened.
 const SPARE_TEXT = 'If there’s time';
@@ -846,7 +846,7 @@ function reopenEntry(d, e) {
    Each step of a split task is ticked by itself, planned or not. On Tasks, and on lines that stand for the whole task
    (one-time and Every day tasks); a repeating task's steps have their own lines on Today and This Week. */
 // add: with the + for more steps, and then also shown for a task without any (S262, her ask 2026-12-30); not on Today, nor on a finished line.
-const addStepsButton = task => `<button type="button" class="iconbtn links-add" data-action="add-steps" data-steps-for="${escapeHtml(task.id)}" title="Add steps" aria-label="Add steps to ${escapeHtml(task.name)}">${icon('plus')}</button>`;
+const addStepsButton = task => `<button type="button" class="iconbtn links-add" data-action="add-steps" data-steps-for="${escapeHtml(task.id)}" title="Add or change steps" aria-label="Add or change steps of ${escapeHtml(task.name)}">${icon('plus')}</button>`;
 // After steps were added the card is open with its steps showing: the task's line on that day may have become several.
 function showStepsAdded(taskId, day) {
   if (document.getElementById('view').dataset.view !== 'week') { renderView(); return; }   // on Tasks (S265)
@@ -868,17 +868,7 @@ function stepsBox(task, card, add = false) {
     const key = `${task.id}|${p.id}`, isOpen = openStepRow === key, toggle = `data-action="toggle-step" aria-expanded="${isOpen}"`;
     const actions = [['edit-step', 'edit', 'Edit step'], ...(task.paused ? [] : done ? [['not-done', 'undo', 'Not done']] : [['done', 'check', 'Done'], ...(turns && !upNext ? [['next-step', 'doNext', 'Do next']] : []), ...(card.startsWith('t:') ? [] : [TIMER_ACTION])])];   // no timer on Tasks, as on the task there (S324)
     return `<div class="step-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-step="${id}"><div class="link-row-head step-head">${withNoteMark(`<button type="button" class="link-row-toggle step-name" ${toggle}><span class="link-row-arrow">${icon(isOpen ? 'chevronDown' : 'chevronRight')}</span><span class="link-row-text"><span class="link-row-name">${done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${name}</span></span></button>`, task, p, true)}${metaRow(toggle, displaySetting('showMinutes') ? partMinutes(task, p) : 0, ...(upNext ? [{ html: '<b class="step-next">Up next</b>' }] : []), when)}</div></div>${isOpen ? `<div class="task-actions step-row-actions" data-step="${id}">${actionButtons(actions)}</div>` : ''}`;
-  }).join('') + (add && steps.length ? turnsSwitch(task) : '')}</div>`;
-}
-/* S340 (her yes 2026-12-31): with this switch on, each turn of a repeating task is one of its steps, in order. In the Steps bar, where the steps are. */
-function turnsSwitch(task) {
-  return !isRepeating(task) || !(takesTurns(task) || task.parts.length > 1) ? '' : `<label class="turns-switch"><input type="checkbox" class="preference-switch" role="switch" data-steps-turns="${escapeHtml(task.id)}"${takesTurns(task) ? ' checked' : ''}><span>Steps take turns</span></label>`;
-}
-function setTurns(box) {
-  const id = box.dataset.stepsTurns, on = box.checked, day = Number(box.closest('.day-card, [data-day]')?.dataset.day ?? NaN); openStepRow = null;
-  if (!commitChange(on ? 'Steps take turns' : 'Steps take turns off', d => { const t = d.tasks.find(x => x.id === id); on ? startTurns(d, t) : stopTurns(d, t); validateTask(t, d.groups); })) { renderView(); return; }
-  showStepsAdded(id, day);   // its line on that day may be another one now; the card stays open
-  [...document.querySelectorAll('[data-steps-turns]')].find(b => b.dataset.stepsTurns === id)?.focus({ preventScroll: true });
+  }).join('')}</div>`;
 }
 // The step that goes next, picked by hand; after it the others follow as usual.
 function doNext(taskId, stepId) { commitChange('Do next', d => { Object.assign(touch(d.tasks.find(t => t.id === taskId)), { nextStep: stepId, turnFrom: stepId }); }); }
@@ -918,7 +908,6 @@ function setStepDone(d, taskId, partId, on, today) {
   lines().filter(e => !e.partId && e.done).forEach(e => reopenEntry(d, e));
 }
 function handleStepsChange(event) {
-  const turns = event.target.closest('[data-steps-turns]'); if (turns) { setTurns(turns); return true; }
   const box = event.target.closest('[data-step-tick]'); if (!box) return false;
   tickStep(box.closest('[data-steps-task]').dataset.stepsTask, box.dataset.stepTick, box.checked); return true;
 }
