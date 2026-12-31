@@ -1160,7 +1160,7 @@ function scheduleTask(taskId) {
     return;
   }
   const turns = comingTurns(appData, task, today);
-  if (!turns.length) { pickDay('Schedule for', null, date => save(d => scheduleTurn(d, taskId, date, today))); return; }
+  if (!turns.length) { pickDay('Schedule for', null, (date, rule, soon) => save(d => soon ? placeSoon(d, taskId, today) : scheduleTurn(d, taskId, date, today)), null, undefined, { label: SOON }); return; }
   const turnLater = turn => {
     const ids = turn.ids.filter(id => !findEntry(appData, id)?.moveTo); if (ids.length === turn.parts.length) return laterRow(appData, ids, today);
     const sim = previewData(appData, today), lines = sim.week.entries.filter(e => e.taskId === taskId && turn.parts.includes(e.partId || null) && !e.skipped && addDays(sim.week.weekStart, e.day) === turn.date);

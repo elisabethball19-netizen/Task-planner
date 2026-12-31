@@ -74,7 +74,7 @@ const HELP_PAGES = [
       ['check', 'Done', 'Mark it done today. The button then says Not done, which takes it back.'],
       HELP_TASK_ROWS.notes, HELP_TASK_ROWS.tags,
       ['pause', 'Pause', 'Keep the task, but stop planning it. Tap Resume to bring it back.'],
-      ['week', 'Schedule', 'Put the task on any day you like. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.'],
+      ['week', 'Schedule', 'Put the task on any day you like. For a repeating task that isn’t urgent, pick Soon and the app finds a day with room. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.'],
       ['pin', 'Pin', 'For a one-time task with no date: it goes first when the app has time to fit one in, until it’s done. Tap Unpin to take it back.']]],
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
       ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip. The rest go on a day after, or wait for their next turn.'],

@@ -346,9 +346,9 @@ function easeBusyDays(data, today, only = null) {
   for (const d of days) {
     if (!busyMinutesOn(data, dateOf(d))) continue;
     // Days a task stays off (keptOff: trips, company): ones that can't move are left for next time (Not this week, undoable).
-    live.filter(e => asked(e) && e.day === d && keptOff(data, entryTask(data, e), dateOf(d)) && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || (rhythmDays(entryTask(data, e)) < 7 && !onlyTurn(e)))).forEach(e => { if (e.oneTime) return; if (!e.skipped) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); } });
+    live.filter(e => asked(e) && e.day === d && !appPlaced(e) && keptOff(data, entryTask(data, e), dateOf(d)) && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || (rhythmDays(entryTask(data, e)) < 7 && !onlyTurn(e)))).forEach(e => { if (e.oneTime) return; if (!e.skipped) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); } });
     const company = !!rangeOn(data, dateOf(d), 'company');
-    const movable = live.filter(e => asked(e) && own(e) && e.day === d && (entryMinutes(data, e) || keptOff(data, entryTask(data, e), dateOf(d))) && (!isTripDay(data, dateOf(d)) || keptOff(data, entryTask(data, e), dateOf(d))) && !e.skipped && !e.oneTime && !e.picked && !live.some(x => x.id === e.linkedTo && !x.skipped) && !FIXED_KINDS.includes(entryTask(data, e).kind) && (rhythmDays(entryTask(data, e)) >= 7 || onlyTurn(e)) && !(company && companyKeep.has(e.taskId)))
+    const movable = live.filter(e => asked(e) && own(e) && e.day === d && (entryMinutes(data, e) || keptOff(data, entryTask(data, e), dateOf(d))) && (!isTripDay(data, dateOf(d)) || keptOff(data, entryTask(data, e), dateOf(d))) && !e.skipped && !e.oneTime && (!e.picked || appPlaced(e)) && !live.some(x => x.id === e.linkedTo && !x.skipped) && (appPlaced(e) || (!FIXED_KINDS.includes(entryTask(data, e).kind) && (rhythmDays(entryTask(data, e)) >= 7 || onlyTurn(e)))) && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     const went = new Map();   // Plan together: the day the first of a bunch moved to, tried first for the others
     for (const e of movable) {
@@ -356,6 +356,7 @@ function easeBusyDays(data, today, only = null) {
       let best = null;
       const free = mustDo(entryTask(data, e)) && !days.some(t => t !== d && dayFits(data, entryTask(data, e), dateOf(t)));   // only days off are left
       for (const t of days) if (t !== d && (free || dayWeight(data, dateOf(t))) && !keptOff(data, entryTask(data, e), dateOf(t)) && allowedOn(entryTask(data, e), weekdayOf(dateOf(t))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === t) && inSeason(entryTask(data, e), dateOf(t)) && !outdoorOff(data, entryTask(data, e), dateOf(t)) && (best === null || full(t) < full(best))) best = t;
+      if (best === null && leave && appPlaced(e)) { later.push(e); continue; }   // Soon (S339) waits for the first week that has a day for it
       if (best === null && leave && !e.late) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); continue; }
       const mate = went.get(bunch);
       if (mate !== undefined && dayFits(data, entryTask(data, e), dateOf(mate)) && !outdoorOff(data, entryTask(data, e), dateOf(mate)) && (leave || (full(mate) + m < full(d) && !(times && full(mate) + m > 0))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === mate)) best = mate;
@@ -388,7 +389,7 @@ function waitForNextWeek(data, lines, today) {
     if (!open.length) continue;
     const mate = open.find(x => bunch && x === went.get(bunch) && x.load + m <= dayRoom(data, x.date)), to = mate || open.reduce((a, b) => (b.load + m) / b.w < (a.load + m) / a.w ? b : a);
     const group = [e, ...linkedEntries(data.week, e.id)];
-    rescheduleEntry(data, e.id, to.date, today); group.forEach(x => { delete x.picked; });   // the app chose the day, not her
+    rescheduleEntry(data, e.id, to.date, today); group.forEach(x => { if (x.soon) delete x.pickedAt; else delete x.picked; });   // the app chose the day, not her
     to.load += m; to.there.push(e); if (bunch) went.set(bunch, to); moved++;
   }
   return moved;
@@ -995,7 +996,7 @@ function openKeepDialog(kind, keep, onSave) {
 // value null = nothing picked yet; it opens on the first month with a day to pick. none: a word for no date ('Never', S208), a button under the
 // calendar that picks '' in one tap; shown only when there is a date to take away.
 // thisWeek: a one-time task's date; Sometime this week under the calendar picks 'week' in one tap, and the app finds the day (S306, placeThisWeek in js/plan.js).
-const THIS_WEEK = 'Sometime this week';
+const THIS_WEEK = 'Sometime this week', SOON = 'Soon, when there’s room';
 function openDatePicker(value, onPick, min = null, none = '', thisWeek = false) {
   const state = { month: monthOf(value || (min > todayString() ? min : todayString())), selected: value };
   const dialog = openFormDialog({
