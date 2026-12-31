@@ -48,7 +48,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => openHolidays()); await wait();
     const rows = () => top().locator('.tl-title').allInnerTexts(); ok((await rows()).length === 21 && (await rows()).slice(0, 4).join() === 'Christmas Eve,Christmas Day,New Year’s Eve,New Year’s Day', `${N}: all of them, the next one first (${(await rows()).slice(0, 4)})`);
     const sw = id => top().locator(`[data-holiday=${id}]`); ok(!(await sw('xmas').isChecked()) && await sw('newyear').isChecked() && !(await sw('halloween').isChecked()), `${N}: the switches`); await shot('list');
-    await sw('halloween').click(); await p.goBack(); await wait(); ok(await p.evaluate(() => !undoStack.length && !appData.settings.holidays.picks.halloween), `${N}: Back changes nothing`);
+    await sw('halloween').click(); await p.goBack(); await wait(); await top().locator('[data-ask=drop]').click(); await wait(450); ok(await p.evaluate(() => !undoStack.length && !appData.settings.holidays.picks.halloween), `${N}: Back, then Don’t save, changes nothing`);
     const open = async () => { await p.evaluate(() => openHolidays()); await wait(); }, save = async () => { await top().locator('[aria-label=Save]').click(); await wait(320); };
     await open(); await save(); ok(await p.evaluate(() => !undoStack.length), `${N}: saved without a change makes no step`);
     await open(); await sw('xmas').click(); await save(); const less = await on(4);

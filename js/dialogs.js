@@ -68,7 +68,7 @@ const openDialogs = [];
 /* refresh: a list dialog's redraw, called after every change while it is open, so Undo (the toast or the top bar)
    shows at once on the list still open, like an item deleted and brought back (her report 2026-12-20). */
 let dialogRefreshWired = false;
-function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', cancelLabel = 'Cancel', noSave = false, sheet = false, headerAction = null, refresh = null }) {
+function openFormDialog({ title, label = title, build, onSave, onDelete = null, deleteLabel = 'Delete', saveLabel = 'Save', cancelLabel = 'Cancel', noSave = false, sheet = false, headerAction = null, refresh = null, changed = null }) {
   if (!dialogRefreshWired && typeof onDataChange === 'function') { dialogRefreshWired = true; onDataChange(() => openDialogs.slice().forEach(d => { if (!d.closed) d.refresh?.(); })); }
   const overlay = document.createElement('div'); overlay.className = 'form-dialog';
   overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', label);
@@ -92,7 +92,8 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
     const up = () => { if (startY == null) return; startY = null; panel.style.transition = ''; if (dy > 70) close(); else panel.style.transform = ''; };
     for (const el of [handle, head]) { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
   } else { panel.append(heading, body, error, actions); overlay.append(panel); }
-  const entry = { overlay, closed: false, refresh };
+  const entry = { overlay, closed: false, refresh, changed, ask: () => askToSave(() => save.click(), close) };
+  const leave = () => { if (changed?.()) entry.ask(); else close(); };
   const close = () => {
     if (entry.closed) return; entry.closed = true;
     overlay.remove(); openDialogs.splice(openDialogs.indexOf(entry), 1);
@@ -105,8 +106,8 @@ function openFormDialog({ title, label = title, build, onSave, onDelete = null, 
     try { if (onSave() !== false) close(); } catch (e) { error.textContent = e.message; }
   };
   if (remove) remove.onclick = () => { if (onDelete() !== false) close(); };
-  cancel.onclick = close;
-  overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
+  cancel.onclick = leave;
+  overlay.addEventListener('click', event => { if (event.target === overlay) leave(); });
   document.querySelector('.undo-toast')?.remove(); // a toast would sit on top of the dialog
   // Each open dialog is one history step (depth), so a choice list can open over an editor.
   // A swapped-in dialog (swapDialog) takes over the step of the one it replaces.
@@ -136,9 +137,23 @@ window.addEventListener('popstate', event => {
   const top = openDialogs.at(-1);
   if (top?.step && openDialogs.length === depth && event.state.dialogStep !== depth) { const fn = top.step; top.step = null; event.stopImmediatePropagation(); fn(); return; }
   if (openDialogs.length <= depth) return;
-  while (openDialogs.length > depth) openDialogs[openDialogs.length - 1].close();
+  // A window with changes in it stays: its step goes back into history, and Back on that window itself asks (S350).
+  const had = openDialogs.length; while (openDialogs.length > depth && !openDialogs.at(-1).changed?.()) openDialogs.at(-1).close();
+  if (openDialogs.length > depth) { for (let n = depth + 1; n <= openDialogs.length; n++) history.pushState({ ...event.state, taskPlannerDialog: n }, ''); if (openDialogs.length === had) openDialogs.at(-1).ask(); }
   event.stopImmediatePropagation();
 });
+
+/* S350 (her ask 2026-12-31 1:50 PM): leaving a window full of settings by its X, Back or a tap outside asks first, only when something was
+   changed (openFormDialog's changed()). Save is the window's own check; Keep editing, the X and Back here go back to it. */
+function askToSave(save, drop) {
+  const dialog = openFormDialog({
+    title: 'Save your changes?', noSave: true, cancelLabel: 'Keep editing',
+    build: body => {
+      body.innerHTML = `<div class="sheet-choices">${[['save', 'check', 'Save'], ['drop', 'trash', 'Don’t save'], ['stay', 'edit', 'Keep editing']].map(([act, ic, text]) => `<button type="button" class="sheet-choice sheet-action" data-ask="${act}">${icon(ic)}<span>${text}</span></button>`).join('')}</div>`;
+      body.addEventListener('click', e => { const b = e.target.closest('[data-ask]'); if (!b) return; dialog.close(); if (b.dataset.ask !== 'stay') afterDialogClosed(b.dataset.ask === 'save' ? save : drop); });
+    }
+  });
+}
 
 // Closes every open window (one history move back) and then runs fn, e.g. to go to another page (O19).
 function leaveDialogsThen(fn) {

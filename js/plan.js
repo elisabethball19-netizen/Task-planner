@@ -225,7 +225,8 @@ function dayLimit(data, date, nudge = null) { return ownTimes(data) ? 60 * dayWe
    own time for that day, else about an hour (half on a Busy day). The appointment comes off it, so 3 hours leaves nothing. */
 const PLAIN_DAY = 60;
 function dayRoom(data, date, nudge = null) { return PLAIN_DAY * dayWeight(data, date) * (NUDGE[nudge] || 1); }
-function filledByAppointment(data, date, nudge = null) { const m = appointmentMinutes(data, date); return m > 0 && m >= dayRoom(data, date, nudge); }
+// A holiday or company day set to take the whole day (S351) is filled too.
+function filledByAppointment(data, date, nudge = null) { if (awayMinutes(data, date) === Infinity) return true; const m = appointmentMinutes(data, date); return m > 0 && m >= dayRoom(data, date, nudge); }
 /* How much time the week needs to keep up (S147, her ask 2026-12-27): every repeating task's minutes spread over how often it
    comes up, for the tasks that count toward her time (not paused, ended or someone else's; daily ones only when she counts them). A task with active months
    counts only in those months, where all its turns have to fit. pinned: the part on set weekdays, daily tasks included,
@@ -535,7 +536,8 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const fits = (task, day) => dayFits(data, task, dateAt(day)) && !(outdoorOff(data, task, dateAt(day)) && dryLeft(task));
   // S194: nothing that can wait goes on a day an appointment has filled (unless that is every day of the week).
   const filled = [0, 1, 2, 3, 4, 5, 6].map(d => filledByAppointment(data, dateAt(d), nudge)), allFilled = filled.every(Boolean);
-  const mayUse = (c, d) => !filled[d] || allFilled || !c.minutes || mustDo(c.task) || rhythmDays(c.task) < 7;
+  const taken = [0, 1, 2, 3, 4, 5, 6].map(d => awayMinutes(data, dateAt(d)) === Infinity);   // S351: these take nothing that can wait, also when the whole week is like that
+  const mayUse = (c, d) => taken[d] && c.minutes && !mustDo(c.task) ? false : !filled[d] || allFilled || !c.minutes || mustDo(c.task) || rhythmDays(c.task) < 7;
   // The days from `from` on for a task; a 'Must get done' one takes a day off when nothing else is left.
   const daysFor = (task, from) => {
     const ahead = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from), open = ahead.filter(d => fits(task, d));

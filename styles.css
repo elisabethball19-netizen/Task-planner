@@ -624,6 +624,8 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .set-rows:has(>.full-row){padding-left:0}
 .full-row>.tl-name{padding:0}
 .full-row{padding:10px 0 2px;border-bottom:1px solid #eee}
+.paused-note{padding:8px 0 4px}
+.away-time{margin-bottom:14px}
 .full-picks.radio-picks.one-line .radio-pick{min-height:40px;padding:9px 0;gap:6px}
 .who-picks .radio-pick{min-height:40px}
 .who-add{margin:-10px 0 -8px -4px}

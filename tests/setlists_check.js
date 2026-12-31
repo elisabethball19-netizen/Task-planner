@@ -45,6 +45,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => openTaskDialog(findTask('s'))); await wait(); ok(await top().locator('[data-field=noTrips]').isChecked() && await top().locator('[data-field=noCompany]').isChecked(), `${N}: Edit task shows the same`); await back();
     await p.evaluate(() => undoChange()); ok(await raw() === first && await days('s') === '1', `${N}: Undo takes it all back`);
     await open('off'); await save(); ok(await undos() === 0 && await closed() === 0, `${N}: saved with no change makes no step`);
+    // S349: a note on the Paused section, wherever it is listed
+    const noteIn = () => top().locator('.paused-note').evaluateAll(l => l.map(x => x.closest('[data-set-sec]').dataset.setSec + ':' + x.textContent).join()), noted = 'paused:Only matters if you resume them.';
+    await open('off'); for (const k of ['noCompany', 'noTrips', 'noHolidays']) { await top().locator(`[data-off-tab=${k}]`).click(); ok(await noteIn() === noted && await row('p').isChecked() === (k !== 'noTrips'), `${N}: the note under Paused, its switches as they were (${k})`); }
+    await top().locator('.paused-note').scrollIntoViewIfNeeded(); await shot('sl-paused-off'); await top().locator('[data-set-fold=paused]').click(); ok(await noteIn() === '', `${N}: folded, no note`); await back();
+    for (const k of ['time', 'must', 'outdoor']) { await open(k); ok(await noteIn() === noted, `${N}: the note in ${k}`); await top().locator('.paused-note').scrollIntoViewIfNeeded(); await shot('sl-paused-' + k); await back(); }
     // How long tasks take
     const box = k => top().locator(`[data-set-time="${k}"]`); await open('time'); ok(await top().locator('[data-set-sec]').first().getAttribute('data-set-sec') === 'zero' && await box('z').inputValue() === '0' && await box('od').count() === 0 && await box('o').count() === 1, `${N}: 0 minutes on top, one-time tasks too, not finished ones`);
     ok(await box('st').count() === 0 && await box('st|b1').count() === 1 && await box('mx').count() === 1, `${N}: timed steps have the boxes, a partly timed task its own`);

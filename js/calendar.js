@@ -26,7 +26,13 @@ const REPEAT_CHOICES = [['none', 'Doesn’t repeat'], ['week', 'Every week'], ['
 const REMINDER_WAIT_DAYS = 7;   // how far back something missed is still brought to today when there is no earlier week plan
 const PREP_LOOKAHEAD = 91;   // prep tasks are at most 90 days before
 const AFTER_MAX = 30;   // after returning: at most this many days after the trip (S156)
-const COMPANY_LOAD = 120;   // a company day counts as this many minutes already taken (lighter, not empty)
+const COMPANY_LOAD = 120;   // a company day or a holiday counts as this many minutes already taken (lighter, not empty), until she picks her own:
+/* S351 (her ask 2026-12-31 1:48 PM: 'What about allowing somebody to adjust that time in this view?'): settings.awayTime = { company, holidays },
+   minutes or 'day' (the whole day, Infinity here), set in Company, trips and holidays (js/setlists.js). Missing = COMPANY_LOAD. */
+const AWAY_TIMES = [0, 30, 60, 90, 120, 180, 240, 'day'];
+function awayTime(data, kind) { const v = data.settings?.awayTime?.[kind]; return v === 'day' ? Infinity : AWAY_TIMES.includes(v) ? v : COMPANY_LOAD; }
+// What company and a holiday take of a date: the longer of the two, never both.
+function awayMinutes(data, date) { return Math.max(rangeOn(data, date, 'company') ? awayTime(data, 'company') : 0, holidaysOn(data, date).length ? awayTime(data, 'holidays') : 0); }
 const RANGE_KINDS = ['trip', 'company'];
 // The After returning jobs everyone starts with (S156, her three examples).
 function afterJobs() {
@@ -159,14 +165,14 @@ function busyMinutes(event) { return event.busy === 'day' ? Infinity : Number(ev
 // count toward those 2 hours instead of on top (more prep than that counts as the prep). Other prep adds on top.
 // trips: false = a trip day isn't counted as full (who may go on one: keptOff in js/plan.js).
 function busyMinutesOn(data, date, trips = true) {
-  let n = 0, company = false, companyPrep = 0;
-  for (const e of eventsOn(data, date)) { if (e.kind === 'company') company = true; n += e.kind === 'busy' ? busyMinutes(e) : e.kind === 'trip' && trips ? Infinity : 0; }
+  let n = 0, companyPrep = 0;
+  for (const e of eventsOn(data, date)) n += e.kind === 'busy' ? busyMinutes(e) : e.kind === 'trip' && trips ? Infinity : 0;
   for (const e of data.events || []) if (hasPrep(e)) for (const x of prepAround(data, e, date)) if (x.date === date && !x.done) {
     const m = Number(x.prep.minutes) || 0;
     if (e.kind === 'company') companyPrep += m; else n += m;
   }
   // A holiday that is on counts the same way (S343, her answer 2026-12-31); with company that day, once.
-  n += company || holidaysOn(data, date).length ? Math.max(COMPANY_LOAD, companyPrep) : companyPrep;
+  n += Math.max(awayMinutes(data, date), companyPrep);
   return n;
 }
 /* O20: what Meal Rotation reads (her answers 2026-12-20 4:32-4:39 PM). Days from a week back to nine weeks ahead that
@@ -345,11 +351,11 @@ function easeBusyDays(data, today, only = null) {
   let moved = 0;
   const companyKeep = keepSet(data, 'company');
   for (const d of days) {
-    if (!busyMinutesOn(data, dateOf(d))) continue;
+    const taken = busyMinutesOn(data, dateOf(d)); if (!taken && !rangeOn(data, dateOf(d), 'company') && !holidaysOn(data, dateOf(d)).length) continue;   // no time taken (S351): only what stays off such days leaves
     // Days a task stays off (keptOff: trips, company): ones that can't move are left for next time (Not this week, undoable).
     live.filter(e => asked(e) && e.day === d && !appPlaced(e) && keptOff(data, entryTask(data, e), dateOf(d)) && (e.oneTime || FIXED_KINDS.includes(entryTask(data, e).kind) || (rhythmDays(entryTask(data, e)) < 7 && !onlyTurn(e)))).forEach(e => { if (e.oneTime) return; if (!e.skipped) { Object.assign(touch(e), { skipped: true, away: true }); moved += 1 + skipLinked(data, e.id, { away: true }); } });
     const company = !!rangeOn(data, dateOf(d), 'company');
-    const movable = live.filter(e => asked(e) && own(e) && e.day === d && (entryMinutes(data, e) || keptOff(data, entryTask(data, e), dateOf(d))) && (!isTripDay(data, dateOf(d)) || keptOff(data, entryTask(data, e), dateOf(d))) && !e.skipped && !e.oneTime && (!e.picked || appPlaced(e)) && !live.some(x => x.id === e.linkedTo && !x.skipped) && (appPlaced(e) || (!FIXED_KINDS.includes(entryTask(data, e).kind) && (rhythmDays(entryTask(data, e)) >= 7 || onlyTurn(e)))) && !(company && companyKeep.has(e.taskId)))
+    const movable = live.filter(e => (taken || keptOff(data, entryTask(data, e), dateOf(d))) && asked(e) && own(e) && e.day === d && (entryMinutes(data, e) || keptOff(data, entryTask(data, e), dateOf(d))) && (!isTripDay(data, dateOf(d)) || keptOff(data, entryTask(data, e), dateOf(d))) && !e.skipped && !e.oneTime && (!e.picked || appPlaced(e)) && !live.some(x => x.id === e.linkedTo && !x.skipped) && (appPlaced(e) || (!FIXED_KINDS.includes(entryTask(data, e).kind) && (rhythmDays(entryTask(data, e)) >= 7 || onlyTurn(e)))) && !(company && companyKeep.has(e.taskId)))
       .sort((a, b) => entryMinutes(data, b) - entryMinutes(data, a));
     const went = new Map();   // Plan together: the day the first of a bunch moved to, tried first for the others
     for (const e of movable) {
@@ -365,7 +371,7 @@ function easeBusyDays(data, today, only = null) {
       if (bunch && mate === undefined) went.set(bunch, best);
       load[d] -= m; load[best] += m; moveEntry(data, e.id, best, today); moved++;
     }
-    if (!appointmentMinutes(data, dateOf(d)) || isTripDay(data, dateOf(d))) continue;
+    if ((!appointmentMinutes(data, dateOf(d)) && awayMinutes(data, dateOf(d)) !== Infinity) || isTripDay(data, dateOf(d))) continue;
     for (const e of movable) if (e.day === d && !e.skipped && !mustDo(entryTask(data, e)) && load[d] > dayRoom(data, dateOf(d), week.nudge)) { load[d] -= entryMinutes(data, e); later.push(e); }
   }
   moved += waitForNextWeek(data, later, today);

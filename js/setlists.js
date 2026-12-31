@@ -39,30 +39,32 @@ function setKeepOff(task, noTrips, noCompany, noHolidays = null) {
   if (noHolidays) task.noHolidays = true; else if (noHolidays === false) delete task.noHolidays;
   return task;
 }
-function commitTaskSettings(label, edited) {
-  if (!edited.length) return true;
+function commitTaskSettings(label, edited, also = null) {
+  if (!edited.length && !also) return true;
   return tellMissedLinks(() => {
-    const ok = commitChange(label, d => saveEditedTasks(d, edited));
+    const ok = commitChange(label, d => { also?.(d); saveEditedTasks(d, edited); });
     return ok;
   });
 }
 
 /* The window itself: a search box that stays in sight, then flat sections, all open at first so she sees every task at once.
    top(): what sits above the search; sections(): [{ key, name, items }]; count(items), tools(section, whole) and row(task) draw them. */
-function openSettingList({ title, top = () => '', tip = () => null, sections, count, tools = () => '', row, wire, onSave, none, foldRight = false }) {
+// Paused tasks are never planned, but 'all on' read as if they were (S349, her yes 2026-12-31 1:45 PM).
+const PAUSED_NOTE = '<p class="field-hint paused-note">Only matters if you resume them.</p>';
+function openSettingList({ title, changed, top = () => '', head = () => '', tip = () => null, sections, count, tools = () => '', row, wire, onSave, none, foldRight = false }) {
   const closed = new Set(); let q = '';
   const dialog = openFormDialog({
-    title, refresh: () => dialog.redraw?.(), onSave: () => onSave(dialog),
+    title, changed, refresh: () => dialog.redraw?.(), onSave: () => onSave(dialog),
     build: body => {
       body.classList.add('set-list');
       body.innerHTML = `<div class="tdl-pick-top">${top()}${searchLine('set-list', '', 'Search tasks')}</div><div class="set-list-rows"></div>`;
       const box = body.querySelector('.set-list-rows'), input = body.querySelector('[data-action-input=set-list]'), panel = body.closest('.form-dialog-panel');
       const redraw = () => {
         const all = sections(), hit = t => t.name.toLowerCase().includes(q.toLowerCase()), shown = searchSections(all, q, hit), hint = tip();
-        box.innerHTML = (hint ? `<p class="field-hint" data-set-tip>${hint[2] || escapeHtml(hint[1])}</p>` : '') + (shown.map(s => {
+        box.innerHTML = (q ? '' : head()) + (hint ? `<p class="field-hint" data-set-tip>${hint[2] || escapeHtml(hint[1])}</p>` : '') + (shown.map(s => {
           const whole = all.find(x => x.key === s.key), open = !closed.has(s.key);
           return masterFold({ key: s.key, name: s.name, count: count(whole.items), open, cls: foldRight ? 'fold-right' : '', data: `data-set-sec="${s.key}"`, tap: `data-set-fold="${s.key}"`,
-            tools: s.items.length === whole.items.length ? tools(whole) : '', body: `<div class="tdl-pick-list set-rows">${s.items.map(row).join('')}</div>` });
+            tools: s.items.length === whole.items.length ? tools(whole) : '', body: `<div class="tdl-pick-list set-rows">${s.key === 'paused' ? PAUSED_NOTE : ''}${s.items.map(row).join('')}</div>` });
         }).join('') || `<p class="empty-note">${q ? 'No tasks match.' : none}</p>`);
         const el = box.querySelector('[data-set-tip]'); if (el) dismissibleTip(panel, el, hint[0]);
       };
@@ -98,24 +100,48 @@ function switchList({ what, isOn, set, ...rest }) {
 /* Company, trips and holidays (S195, S343 her ask 2026-12-31 for the third tab): on = the app may plan the task then, her wording ('can be
    scheduled'), so the other way round from Edit task's 'Don't schedule…'. The tabs keep one draft. Holidays are the ones that are on in
    Settings (js/holidays.js). */
+const awayText = v => v === 0 ? 'None' : v === 'day' || v === Infinity ? 'The whole day' : timeText(v);
+// S351: which weekdays still have time for “About every” tasks when this much is taken, by her usual week; their switches do nothing on the others.
+function awayNote(data, taken) {
+  const usual = { ...data, events: [], settings: { ...data.settings, dayKinds: { ...data.settings.dayKinds, dates: {} }, holidays: { none: true } } };
+  const open = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(weekStartOf(todayString(), firstWeekday(data)), k)).filter(d => taken !== Infinity && dayLimit(usual, d) - dailyLoad(usual, d) > taken);
+  if (open.length === 7) return '';
+  if (!open.length) return 'That leaves no time for “About every” tasks on these days, even ones that are on. Only Must do ones are planned.';
+  return `“About every” tasks only fit on ${new Intl.ListFormat('en').format(open.map(d => parseDate(d).toLocaleDateString(undefined, { weekday: 'long' })))}. Your other days have no time left for them.`;
+}
+// Saves the picked times. When a day left this week takes up a different time now, its tasks move to lighter days, like after adding company.
+function saveAwayTimes(d, times, today) {
+  const days = d.week ? [0, 1, 2, 3, 4, 5, 6].map(k => addDays(d.week.weekStart, k)).filter(x => x >= today) : [], taken = () => days.map(x => awayMinutes(d, x)).join(), was = taken();
+  d.settings.awayTime = { ...d.settings.awayTime, ...times };
+  if (taken() !== was) easeBusyDays(d, today);
+}
 const KEEP_OFF_TABS = [['noCompany', 'Company', 'Plan with company', 'set-company-3', 'while you have company.'], ['noTrips', 'Trips', 'Plan on trips', 'set-trips-3', 'while you’re on a trip.'],
   ['noHolidays', 'Holidays', 'Plan on holidays', 'set-holiday-tasks', 'on holidays. To choose which holidays count, open Settings, then This Week.']];
 function openKeepOffList() {
   const draft = { noCompany: new Map(), noTrips: new Map(), noHolidays: new Map() }; let tab = 'noCompany';
   const saved = { noCompany: t => !!t.noCompany, noTrips: offTrips, noHolidays: t => !!t.noHolidays }, off = (key, t) => draft[key].has(t.id) ? draft[key].get(t.id) : saved[key](t);
   const now = () => KEEP_OFF_TABS.find(([k]) => k === tab);
+  const times = {}, timeOf = kind => kind in times ? times[kind] : awayTime(appData, kind) === Infinity ? 'day' : awayTime(appData, kind), kindOf = () => ({ noCompany: 'company', noHolidays: 'holidays' })[tab];
+  const timesChanged = () => Object.keys(times).some(k => (times[k] === 'day' ? Infinity : times[k]) !== awayTime(appData, k));
   return switchList({
-    title: 'Company, trips and holidays', none: 'No repeating tasks yet.',
+    title: 'Company, trips and holidays', changed: () => timesChanged() || Object.values(draft).some(m => m.size), none: 'No repeating tasks yet.',
     top: () => `<div class="library-tabs" role="tablist">${KEEP_OFF_TABS.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-off-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
+    head: () => {
+      const kind = kindOf(); if (!kind) return '';
+      const label = kind === 'company' ? 'Time company takes up each day' : 'Time a holiday takes up', v = timeOf(kind), note = awayNote(appData, v === 'day' ? Infinity : v);
+      return `<div class="field away-time"><span class="field-label">${label}</span>${pickerButton('away-time', v, awayText(v), label)}${note ? `<p class="field-hint" data-away-note>${escapeHtml(note)}</p>` : ''}</div>`;
+    },
     tip: () => [now()[3], `Turn on the tasks that can be planned ${now()[4]} “About every” tasks that are off go on another day when there’s time. Tasks with set days or dates go on the first free day after, unless their next turn is within a week.`],
     what: () => now()[2],
     sections: () => settingSections(appData, isRepeating),
     isOn: t => !off(tab, t), set: (t, on) => { if (saved[tab](t) === !on) draft[tab].delete(t.id); else draft[tab].set(t.id, !on); },
     wire: ({ body, redraw }) => body.addEventListener('click', e => {
+      const pick = e.target.closest('[data-field=away-time]'), kind = kindOf();
+      if (pick) { openChoiceDialog({ title: pick.previousElementSibling.textContent, value: timeOf(kind), choices: AWAY_TIMES.map(v => ({ value: v, label: awayText(v) })), onPick: v => { times[kind] = v === 'day' ? v : Number(v); redraw(); } }); return; }
       const b = e.target.closest('[data-off-tab]'); if (!b) return;
       tab = b.dataset.offTab; body.querySelectorAll('[data-off-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
     }),
-    onSave: () => commitTaskSettings('Company, trips and holidays', appData.tasks.filter(t => Object.values(draft).some(m => m.has(t.id))).map(t => setKeepOff(clone(t), draft.noTrips.get(t.id) ?? null, draft.noCompany.get(t.id) ?? null, draft.noHolidays.get(t.id) ?? null)))
+    onSave: () => commitTaskSettings('Company, trips and holidays', appData.tasks.filter(t => Object.values(draft).some(m => m.has(t.id))).map(t => setKeepOff(clone(t), draft.noTrips.get(t.id) ?? null, draft.noCompany.get(t.id) ?? null, draft.noHolidays.get(t.id) ?? null)), timesChanged() ? d => saveAwayTimes(d, times, todayString()) : null)
   });
 }
 
@@ -126,7 +152,7 @@ function openMustDoList() {
   const draft = new Map(), now = t => draft.has(t.id) ? draft.get(t.id) : fullWeek(t), set = (t, to) => { if (fullWeek(t) === to) draft.delete(t.id); else draft.set(t.id, to); };
   const picks = t => `<div class="radio-picks one-line full-picks" data-full-task="${t.id}" role="group" aria-label="${escapeHtml(`In a full week: ${t.name}`)}">${FULL_WEEK.map(([v, text]) => `<button type="button" class="radio-pick" data-full-pick="${v}" aria-pressed="${v === now(t)}">${text}</button>`).join('')}</div>`;
   return openSettingList({
-    title: 'Full weeks', none: 'No “About every” tasks yet.', foldRight: true,
+    title: 'Full weeks', changed: () => draft.size > 0, none: 'No “About every” tasks yet.', foldRight: true,
     sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
     tip: () => ['set-full-1', '', FULL_WEEK.map(([, text, means]) => `<span class="full-means"><b>${text}:</b> ${means[0].toLowerCase()}${means.slice(1)}.</span>`).join('')],
     count: items => items.length === 1 ? '1 task' : `${items.length} tasks`,
@@ -146,7 +172,7 @@ function openWhoList() {
   const draft = new Map(), now = t => doerValue(draft.has(t.id) ? draft.get(t.id) : t.who);
   const picks = t => `<div class="radio-picks who-picks" data-who-task="${t.id}" role="group" aria-label="${escapeHtml(`Who does it: ${t.name}`)}">${doerChoices().map(c => `<button type="button" class="radio-pick" data-who-pick="${escapeHtml(c.value)}" aria-pressed="${c.value === now(t)}">${escapeHtml(c.label)}</button>`).join('')}</div>`;
   return openSettingList({
-    title: 'Who does it', none: 'No tasks yet.', foldRight: true,
+    title: 'Who does it', changed: () => appData.tasks.some(t => draft.has(t.id) && now(t) !== doerValue(t.who)), none: 'No tasks yet.', foldRight: true,
     sections: () => settingSections(appData, () => true),
     tip: () => ['set-who', 'Pick who does each task. Someone else’s tasks don’t use up your weekly time.'],
     count: items => items.length === 1 ? '1 task' : `${items.length} tasks`,
@@ -169,7 +195,7 @@ function openWhoList() {
 function openOutdoorList() {
   const draft = new Map();
   return switchList({
-    title: 'Outdoor tasks', none: 'No tasks yet.', what: () => 'Outdoor task',
+    title: 'Outdoor tasks', changed: () => draft.size > 0, none: 'No tasks yet.', what: () => 'Outdoor task',
     tip: () => weatherTown(appData) ? ['set-outdoor', 'Turn on the tasks you do outside. The app plans them away from rain and strong wind when the week has a better day.'] : ['set-outdoor-town', 'Turn on the tasks you do outside. To plan them on dry days, the app also needs your town: open Settings, then Weather.'],
     sections: () => settingSections(appData, t => !(isRepeating(t) && isEveryDayTask(t))),
     isOn: t => draft.has(t.id) ? draft.get(t.id) : !!t.outdoor, set: (t, on) => { if (!!t.outdoor === on) draft.delete(t.id); else draft.set(t.id, on); },
@@ -186,7 +212,7 @@ function openTimeList() {
   const box = (t, p) => `<span class="field-row set-time"><input type="number" class="field-input field-number" inputmode="numeric" min="0" max="600" data-set-time="${escapeHtml(fieldOf(t, p))}" value="${escapeHtml(value(t, p))}" aria-label="${escapeHtml(`Minutes: ${t.name}${p ? `, ${p.name}` : ''}`)}"><span class="field-word">min</span></span>`;
   const meta = t => [isRepeating(t) ? scheduleText(t) : 'One-time', t.paused ? 'Paused' : '', helperName(appData, t)].filter(Boolean).join(' · ');
   return openSettingList({
-    title: 'How long tasks take', none: 'No tasks yet.',
+    title: 'How long tasks take', changed: () => appData.tasks.some(t => [null, ...stepsOf(t)].some(p => typed.has(fieldOf(t, p)) && number(t, p) !== (p ? p.minutes : t.minutes))), none: 'No tasks yet.',
     tip: () => ['set-time', 'The app plans your days from these minutes. A task with 0 takes no time from your day.'],
     sections: () => {
       const secs = settingSections(appData, () => true), zero = secs.filter(s => s.key !== 'paused').flatMap(s => s.items).filter(t => !taskMinutes(t)), rest = secs.map(s => ({ ...s, items: s.items.filter(t => !zero.includes(t)) })).filter(s => s.items.length);

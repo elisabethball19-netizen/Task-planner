@@ -57,18 +57,19 @@ function holidayList(set, today) {
 /* The window: a switch for each, a draft until the check and one Undo step. The app's own holidays only switch; a tap on the name of one
    of hers opens it. When a day left of this week changed, its tasks move to lighter days, like after adding company. */
 function openHolidays() {
+  const same = (a, b) => JSON.stringify(Object.entries(a.picks).sort()) === JSON.stringify(Object.entries(b.picks).sort()) && JSON.stringify(a.own) === JSON.stringify(b.own);
   const read = () => ({ picks: { ...(appData.settings.holidays?.picks || {}) }, own: (appData.settings.holidays?.own || []).map(h => ({ ...h })) });
   let draft = read(), body;
   const draw = () => {
     const at = body.scrollTop;
-    body.innerHTML = '<p class="field-hint" data-set-tip>Turn on the days you want fewer tasks. Each one counts as 2 hours taken, like a day with company. Tasks you put there yourself stay.</p><div class="tdl-pick-list">' + holidayList(draft, todayString()).map(h => {
+    body.innerHTML = '<p class="field-hint" data-set-tip>Turn on the days you want fewer tasks. ' + (awayTime(appData, 'holidays') ? `Each one counts as ${awayText(awayTime(appData, 'holidays')).toLowerCase()} taken.` : 'Right now a holiday takes up no time.') + ' To change that, open Tasks, then the three dots, then Company, trips and holidays. Tasks you put on a holiday yourself stay.</p><div class="tdl-pick-list">' + holidayList(draft, todayString()).map(h => {
       const name = escapeHtml(h.name), text = `<span class="tl-title">${name}</span><span class="tl-meta">${escapeHtml(eventDateText(h.date))}</span>`, sw = `<input type="checkbox" class="preference-switch" role="switch" data-holiday="${escapeHtml(h.id)}"${holidayPicked(draft, h) ? ' checked' : ''} aria-label="Fewer tasks: ${name}">`;
       return h.day ? `<div class="tl-row">${sw}<button type="button" class="tl-name" data-own-holiday="${escapeHtml(h.id)}" aria-label="Edit ${name}">${text}</button></div>` : `<label class="tl-row">${sw}<span class="tl-name">${text}</span></label>`;
     }).join('') + '</div>';
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-set-tip]'), 'set-holidays'); body.scrollTop = at;
   };
   return openFormDialog({
-    title: 'Holidays', refresh: () => { draft = read(); draw(); },
+    title: 'Holidays', changed: () => !same(read(), draft), refresh: () => { draft = read(); draw(); },
     build: b => {
       body = b; b.classList.add('set-list');
       const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'iconbtn group-pick-add'; plus.title = 'Add a holiday'; plus.setAttribute('aria-label', 'Add a holiday'); plus.innerHTML = icon('plus');
@@ -81,7 +82,7 @@ function openHolidays() {
       draw();
     },
     onSave: () => {
-      const was = read(), same = (a, b) => JSON.stringify(Object.entries(a.picks).sort()) === JSON.stringify(Object.entries(b.picks).sort()) && JSON.stringify(a.own) === JSON.stringify(b.own);
+      const was = read();
       if (same(was, draft)) return true;
       const today = todayString();
       return commitChange('Holidays', d => {
