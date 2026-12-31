@@ -37,7 +37,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     await head(0).click(); await wait();
     const at = await card(0).evaluate(c => [...c.querySelectorAll('.plan-task,.day-done-head')].map(x => x.matches('.day-done-head') ? '|' : x.querySelector('.plan-task-title').textContent.trim()));
     ok(at[0] === 'Tidy the entry' && at[1] === '|' && at.length === 4 && await head(0).getAttribute('aria-expanded') === 'true', `${T}: a tap opens it, below what is still to do`);
-    const x = await card(0).evaluate(c => [...c.querySelectorAll('.plan-task-toggle svg,.day-done-arrow svg')].map(s => { const r = s.getBoundingClientRect(); return `${Math.round(r.left + r.width / 2)}/${Math.round(r.width)}`; }));
+    const x = await card(0).evaluate(c => [...c.querySelectorAll('.day-tasks>.plan-task .plan-task-toggle svg,.day-done-arrow svg')].map(s => { const r = s.getBoundingClientRect(); return `${Math.round(r.left + r.width / 2)}/${Math.round(r.width)}`; }));
     ok(new Set(x).size === 1, `${T}: its arrow is on the task arrows' line and the same size (${x.join()})`);
     ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), `${T}: no sideways scroll`); await p.screenshot({ path: `${shots}/${T}-donefold-open-360.png` });
     await act(0, 'Tidy the entry', 'done'); ok(await card(0).locator('.day-empty').count() === 0 && (await names(0)).length === 3, `${T}: it stays open while more is done; a day all done doesn't say Nothing planned`);
