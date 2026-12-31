@@ -619,6 +619,8 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .full-row>.tl-name{padding:0}
 .full-row{padding:10px 0 2px;border-bottom:1px solid #eee}
 .full-picks.radio-picks.one-line .radio-pick{min-height:40px;padding:9px 0;gap:6px}
+.who-picks .radio-pick{min-height:40px}
+.who-add{margin:-10px 0 -8px -4px}
 .fold-right .pack-fold-btn .pack-fold-chevron{order:1;width:28px;color:#444;transform:rotate(90deg)}   /* S295: the arrow on the right, down, up when open, like .day-done-arrow */
 .fold-right .pack-fold-btn[aria-expanded="true"] .pack-fold-chevron{transform:rotate(-90deg)}
 .fold-right .pack-fold-chevron svg{width:25px;height:25px;stroke-width:1.8}

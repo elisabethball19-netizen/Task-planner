@@ -79,6 +79,7 @@ const HELP_PAGES = [
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
       ['people', 'Company and trips', 'Turn on the tasks that can be planned while you have company or are on a trip. The rest go on a day after, or wait for their next turn.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],
+      ['person', 'Who does it', 'Pick who does each task. It shows here when Show “Who does it?” is on in Settings, under Display.'],
       ['week', 'Full weeks', 'Pick Must do, Can slip or Can wait for each task, for weeks that get too full.'],
       ['sun', 'Outdoor tasks', 'Turn on the tasks you do outside, so the app can plan them on a dry day.'],
       ['link', 'All links', 'See and change every link between tasks.'],
