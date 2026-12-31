@@ -5,7 +5,7 @@
      kind 'lead' = this task goes along with other; 'follow' = other goes along with this one; 'apart' = never on the same day.
      otherPart / part = only that step of the other task / of this one (null = the whole task). days and before are the follower's.
      from (apart) = the task that keeps it, when that is the other one.
-     After a number of times (S357, S338): kind 'after' = this task comes up once other was done `times` times, 'counts' = other comes up after this one;
+     After a number of times (S360, S338): kind 'after' = this task comes up once other was done `times` times, 'counts' = other comes up after this one;
      with each, had and since as in task.after, which stays on the task that waits (one each).
    The links themselves stay where they were: task.link and task.moreLinks on the follower (a task may follow several, S191), task.apart on one of the two (js/tasks.js). */
 function linkRows(data, task) {
@@ -160,7 +160,7 @@ function handleLinksClick(event) {
 /* The link in its own small window (her ask 2026-12-19, like Add to-do). Goes with: the other task,
    Roughly, [N] days after/before (at 0 the sentence reads 'the same day as') and one sentence. Doesn’t go with (S355; Keep apart in older notes, S165)
    names tasks, or single steps, that never share a day with this one: as many as she ticks (S166). When this task has steps, a
-   last field picks which one the link is for. After a number of times (S357, her pick 2026-12-31; under Schedule before): one of the two comes up once the
+   last field picks which one the link is for. After a number of times (S360, her pick 2026-12-31; under Schedule before): one of the two comes up once the
    other was done [10] times, for a start the one that comes less often; The other way around turns it. Nothing is saved here: onSave gets the task's new rows.
    me: the task, or its draft in Edit task; rows: all its links; row: the one being edited; part: the step whose card it was opened
    from; canFollow: only a Roughly task can follow others. */

@@ -1,5 +1,5 @@
 /* A task that comes up once another one was done a number of times (S338, her ask 2026-12-31: bathroom cleaner after 10 cleanings):
-   task.after, `afterUses`, `afterDue`, `settleCounts` in js/plan.js, After a number of times in the Link task window (S357, js/links.js; under Schedule before). Counting steps, unticking,
+   task.after, `afterUses`, `afterDue`, `settleCounts` in js/plan.js, After a number of times in the Link task window (S360, js/links.js; under Schedule before). Counting steps, unticking,
    also on a past day, starting over, the week it is reached in and the next, Undo, deleting the counted task, backups, the window's looks.
    Run from the repo root: node tests/aftercount_check.js */
 const { chromium } = require('playwright');

@@ -302,7 +302,7 @@ function openGroupDialog(group = null, after = null, startOn = false) { // after
 
 // The Schedule choice: a drop-down that starts the sentence, 'About every 2 weeks' (S207, her pick 2026-12-28; three buttons
 // since D15), with a plain line below saying what will happen. Only what the picked one needs shows.
-const SCHEDULE_CHOICES = [['turn', 'About every'], ['interval', 'Exactly every'], ['days', 'On set days'], ['after', 'After another task']];   // after: S338, task.after; only offered to a task that has it, since it is set under Links (S357)
+const SCHEDULE_CHOICES = [['turn', 'About every'], ['interval', 'Exactly every'], ['days', 'On set days'], ['after', 'After another task']];   // after: S338, task.after; only offered to a task that has it, since it is set under Links (S360)
 const scheduleWord = mode => SCHEDULE_CHOICES.find(([k]) => k === mode)[1];
 // One setting on one line, its value on the right; a tap opens it (S207: nothing hidden, her S160 rule, but calmer).
 const settingLine = (label, button, attrs) => `<div class="field" data-weekly-only ${attrs}><div class="field-row setting-line"><span class="field-label">${label}</span>${button}</div></div>`;
@@ -444,7 +444,7 @@ function wireTaskTips(body) {
 function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) {
   const draft = clone(task || makeTask({ groupId, ...preset }));
   const linksWas = task ? linkRows(appData, draft) : [], follows = linksWas.filter(r => r.kind === 'lead');   // its links are changed on its card (js/links.js); here only a new schedule can take some off
-  const afterWas = afterOf(draft);   // S338: changed under Links (S357); here only another schedule takes it off
+  const afterWas = afterOf(draft);   // S338: changed under Links (S360); here only another schedule takes it off
   let readForm = null;
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
