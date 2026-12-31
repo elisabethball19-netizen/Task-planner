@@ -57,7 +57,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => undoChange()); await wait(); ok(await p.evaluate(() => !(findTask('long').tags || []).length && !appData.groups.some(g => g.name === 'Weekend')), `${T}: Undo takes both off`);
     // ---- a step on its day: Edit step, delete
     await open('Clean bathrooms'); c = card('Clean bathrooms'); await c.locator('[data-box$="|steps"]').click(); await wait(); await c.locator('.steps-list .link-row-toggle').nth(1).click(); await wait();
-    const stepActs = await c.locator('.steps-list .task-action').allInnerTexts(); ok(stepActs.map(x => x.trim())[0] === 'Edit step' && stepActs.at(-1).trim() === 'Tags' && !stepActs.some(x => /Edit task/.test(x)), `${T}: a step's line has Edit step (${stepActs.map(x => x.trim()).join('|')})`);
+    const stepActs = await c.locator('.steps-list .task-action').allInnerTexts(); ok(stepActs.map(x => x.trim())[0] === 'Edit step' && stepActs.at(-1).trim() === 'Start timer' && !stepActs.some(x => /Edit task/.test(x)), `${T}: a step's line has Edit step (${stepActs.map(x => x.trim()).join('|')})`);
     await c.locator('.steps-list [data-action=edit-step]').click(); await wait(); await p.screenshot({ path: `${shots}/${T}-plain-step.png` });
     await dlg().locator('[data-step=name]').fill('Tubs and showers'); await dlg().locator('[data-step=minutes]').fill('30'); await save();
     let t = await get('c'); ok(t.parts[1].name === 'Tubs and showers' && t.parts[1].lastDone === '2026-12-21' && t.minutes === 50, `${T}: name and minutes change, the date stays, the task follows (${t.minutes})`);
