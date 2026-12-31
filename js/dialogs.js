@@ -172,7 +172,7 @@ function afterDialogClosed(fn) {
    One tap picks and closes, no check (S149, her yes 2026-12-27 5:10 PM); a tap on the row already picked keeps it; the X,
    Back and a tap outside change nothing. value: only what is really set now, never a guess, since its row shows as picked. */
 // allowNone: tapping the picked choice again clears it, calling onPick('') (Trip kind, her ask 2026-12-21 4:28 PM: no 'No kind' row).
-// addNew: a search that can also make a new one: { note, onAdd(name) }, the row 'Add “name”' on top while something is typed that isn't
+// addNew: a search that can also make a new one: { note, open(name) opens the window that makes it, in this list's place }, the row 'Add “name”' on top while something is typed that isn't
 // in the list, like a typed side in Meal Rotation's Add a side (S249, her ask 2026-12-30).
 function openChoiceDialog({ title, choices, value, onPick, search = false, allowNone = false, addNew = null }) {
   const dialog = openFormDialog({
@@ -191,7 +191,7 @@ function openChoiceDialog({ title, choices, value, onPick, search = false, allow
       const typed = () => body.querySelector('[data-action-input=choice-search]').value.trim().replace(/\s+/g, ' ');
       if (addNew) {
         const add = body.querySelector('.choice-new');
-        add.addEventListener('click', () => { if (dialog.picked) return; dialog.picked = true; addNew.onAdd(typed()); dialog.close(); });
+        add.addEventListener('click', () => { if (dialog.picked) return; dialog.picked = true; const name = typed(); swapDialog(dialog, () => addNew.open(name)); });
         // Enter adds it when nothing in the list matches.
         body.querySelector('[data-action-input=choice-search]').addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (!add.hidden && !body.querySelector('.choice-list .choice-option:not([hidden])')) add.click(); });
       }
