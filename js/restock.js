@@ -1,13 +1,15 @@
 /* Restock (S1): household supplies and the list of what is running low.
    Supply shape (data.supplies): { id, name, low (true = on the Restock list), lowSince (time it was marked), changedAt,
      boughtOn (date it was last ticked bought, missing = never),
-     bought (S62, after a tick here or in Meal Rotation: what it was before, { since, at, boughtOn, askSince, askAt, askTask }, so
+     bought (S62, after a tick here or in Meal Rotation: what it was before, { since, at, boughtOn, askSince, askAt, askTask, asks (S312: the same for the tasks in moreAsks: { taskId, since, askAt }) }, so
        unticking puts it back; until the new week it stays under To buy, ticked; gone when marked low again or by Reset all),
      tickAt (time of the last tick or untick; the latest tap in either app wins),
      ask (D11, her picks 2026-12-23: link it to the task that uses it, and Today asks if it is running low; missing = never):
        { taskId, mode: 'before' (days before the task's next turn) | 'after' (once the task was done `times` times), days, times,
          since (time the count started: when linked or last bought), askAt (count to ask again at, after 'Still have some'),
-         answered (the turn already answered: the task's last-done date then, or 'never') } }
+         answered (the turn already answered: the task's last-done date then, or 'never') }
+     moreAsks (S312, her ask 2026-12-30: batteries are for the air tags and the fire alarms): the links to further tasks, the same
+       shape, each with its own days or times. ask is the one made first. Read them all through supplyAsks }
    Version 1 is one tap: the switch on a supply puts it on the list; ticking it there means bought; All bought clears
    the list in one tap (her S1 phone test, 2026-12-18). The only counting is
    for ask.mode 'after', from the done log (nothing extra to log).
@@ -33,13 +35,16 @@ function restockHandoff(data, today = localDateString()) {
 
 /* ---------- D11 reminders: plain functions ---------- */
 const ASK_DEFAULTS = { days: 7, times: 30 };
-// The task a supply is linked to, if it still exists and repeats (otherwise the link is ignored, not removed: Undo may bring it back).
-function supplyTask(data, supply) { const t = supply.ask && data.tasks.find(x => x.id === supply.ask.taskId); return t && isRepeating(t) ? t : null; }
+// All of a supply's links, and writing them back (like taskLinks in js/tasks.js).
+function supplyAsks(supply) { return [supply.ask, ...(Array.isArray(supply.moreAsks) ? supply.moreAsks : [])].filter(a => a?.taskId); }
+function setSupplyAsks(supply, asks) { delete supply.ask; delete supply.moreAsks; if (asks.length) supply.ask = asks[0]; if (asks.length > 1) supply.moreAsks = asks.slice(1); return supply; }
+// The links whose task still exists and repeats, with that task (others are ignored, not removed: Undo may bring the task back).
+function supplyLinks(data, supply) { return supplyAsks(supply).map(ask => ({ ask, task: data.tasks.find(t => t.id === ask.taskId) })).filter(x => x.task && isRepeating(x.task)); }
 // 'before' needs a turn to look ahead to; an every-day task has one each day, so it can only count.
 function askMode(ask, task) { return isEveryDayTask(task) ? 'after' : ask.mode; }
 // How often the task was done since the count started: days it was done (a task with steps: as often as its least done step).
-function supplyUses(data, supply, task) {
-  const log = data.doneLog.filter(l => l.taskId === task.id && l.changedAt > (supply.ask.since || 0));
+function supplyUses(data, ask, task) {
+  const log = data.doneLog.filter(l => l.taskId === task.id && l.changedAt > (ask.since || 0));
   const days = list => new Set(list.map(l => l.date)).size;
   return task.parts.length ? Math.min(...task.parts.map(p => days(log.filter(l => !l.partId || l.partId === p.id)))) : days(log);
 }
@@ -62,22 +67,35 @@ function nextTurn(data, task, today, preview = data.week ? previewNextWeek(data,
     for (let i = 0; i < 60 && (keptOff(data, task, date) || !allowedOn(task, weekdayOf(date))); i++) date = addDays(date, 1); }
   return date && taskActiveIn(task, [parseDate(date).getMonth() + 1]) ? date : null;
 }
-// The supplies Today asks about, with why. Not one already on To buy, already answered, or bought since the task was last done.
+/* Each link of a supply as it stands today: now = time to ask. One question covers all its tasks (S312), so a task whose own
+   question would come within SOON_DAYS is in it too (soon) and one answer settles both. A pack bought since the task was last
+   done is enough for it, unless another linked task has used it since and it is over FRESH_DAYS old. preview: () => next week's. */
+const SOON_DAYS = 7, FRESH_DAYS = 30;
+function supplyDue(data, supply, today, preview) {
+  const links = supplyLinks(data, supply);
+  return links.map(({ ask, task }) => {
+    if (askMode(ask, task) === 'after') { const uses = supplyUses(data, ask, task); return { ask, task, uses, now: uses >= (ask.askAt || ask.times) }; }
+    const last = taskLastDone(task), bought = supply.boughtOn;
+    const used = bought && daysBetween(bought, today) > FRESH_DAYS && links.some(x => x.task !== task && taskLastDone(x.task) > bought);
+    if (ask.answered === (last || 'never') || (bought && (!last || bought >= last) && !used)) return { ask, task, now: false };
+    const turn = nextTurn(data, task, today, preview()), n = turn ? daysBetween(today, turn) : Infinity;
+    return { ask, task, turn, now: n <= ask.days, soon: n <= ask.days + SOON_DAYS };
+  });
+}
+// Next week's preview, worked out once and only if a supply needs it.
+function lazyPreview(data, today) { let p; return () => p === undefined ? (p = data.week ? previewNextWeek(data, today) : null) : p; }
+// The supplies Today asks about, with why (a line per task). Not one already on To buy, already answered, or just bought.
 function supplyQuestions(data, today) {
-  const out = []; let preview;   // next week's preview, worked out once and only if a supply needs it
+  const out = [], preview = lazyPreview(data, today);
   for (const supply of data.supplies) {
-    const task = !supply.low && supplyTask(data, supply); if (!task) continue;
-    const ask = supply.ask;
-    if (askMode(ask, task) === 'after') {
-      const uses = supplyUses(data, supply, task);
-      if (uses >= (ask.askAt || ask.times)) out.push({ supply, why: `${task.name}: done ${uses} ${uses === 1 ? 'time' : 'times'}${supply.boughtOn ? ' since you last bought it' : ''}` });
-      continue;
-    }
-    if (preview === undefined) preview = data.week ? previewNextWeek(data, today) : null;
-    const last = taskLastDone(task), turn = nextTurn(data, task, today, preview);
-    if (!turn || daysBetween(today, turn) > ask.days || ask.answered === (last || 'never') || (supply.boughtOn && (!last || supply.boughtOn >= last))) continue;
-    const n = daysBetween(today, turn);
-    out.push({ supply, why: `${task.name} is due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : friendlyDate(turn, parseDate(today))}` });
+    if (supply.low) continue;
+    const due = supplyDue(data, supply, today, preview); if (!due.some(x => x.now)) continue;
+    const why = due.filter(x => x.now || x.soon).sort((a, b) => (a.turn || today).localeCompare(b.turn || today)).map(({ task, uses, turn }) => {
+      if (!turn) return `${task.name}: done ${uses} ${uses === 1 ? 'time' : 'times'}${supply.boughtOn ? ' since you last bought it' : ''}`;
+      const n = daysBetween(today, turn);
+      return `${task.name} is due ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : friendlyDate(turn, parseDate(today))}`;
+    });
+    out.push({ supply, why: why.join('\n') });
   }
   return out;
 }
@@ -85,17 +103,28 @@ function supplyQuestions(data, today) {
 function askText(ask, task) {
   return askMode(ask, task) === 'after' ? `Asks after ${task.name} is done ${ask.times} ${ask.times === 1 ? 'time' : 'times'}` : `Asks ${ask.days} ${ask.days === 1 ? 'day' : 'days'} before ${task.name}`;
 }
-// Inside commitChange: the question was answered (either way), so it waits for the next turn, or a quarter as many more times.
-function answerAsk(data, supply) {
-  const task = supplyTask(data, supply); if (!task) return 0;
-  if (askMode(supply.ask, task) === 'before') { supply.ask.answered = taskLastDone(task) || 'never'; return 0; }
-  const more = Math.max(1, Math.round(supply.ask.times / 4)); supply.ask.askAt = Math.max(supply.ask.times, supplyUses(data, supply, task) + more); return more;
+// The small line on Restock: one task with its timing, several by name.
+function supplyAskText(data, supply) {
+  const links = supplyLinks(data, supply); if (links.length < 2) return links.length ? askText(links[0].ask, links[0].task) : '';
+  const names = links.map(x => x.task.name), more = names.length - 3;
+  return `Linked to ${more > 0 ? `${names.slice(0, 3).join(', ')} and ${more} more` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`}`;
+}
+/* Inside commitChange: the question was answered (either way). What it named waits for its next turn; every count goes on for at
+   least a quarter as many more times, so two counts close together don't ask one after the other. Returns what to say. */
+function answerAsk(data, supply, today = localDateString()) {
+  const due = supplyDue(data, supply, today, lazyPreview(data, today)); let more = 0;
+  for (const { ask, task, uses, now, soon } of due) {
+    if (uses === undefined) { if (now || soon) ask.answered = taskLastDone(task) || 'never'; continue; }
+    const n = Math.max(1, Math.round(ask.times / 4)); if (now) more = n;
+    ask.askAt = Math.max(ask.times, ask.askAt || 0, uses + n);
+  }
+  return due.length > 1 ? 'Asks again later' : more ? `Asks again after ${more} more ${more === 1 ? 'time' : 'times'}` : 'Asks again before the next time';
 }
 // Inside commitChange: ticked bought (now, or when it was ticked in Meal Rotation). A new pack starts a new count.
 function markBought(supply, at = Date.now()) {
-  supply.bought = { since: supply.lowSince || 0, at, boughtOn: supply.boughtOn || null, askSince: supply.ask?.since ?? null, askAt: supply.ask?.askAt ?? null, askTask: supply.ask?.taskId ?? null };
+  supply.bought = { since: supply.lowSince || 0, at, boughtOn: supply.boughtOn || null, askSince: supply.ask?.since ?? null, askAt: supply.ask?.askAt ?? null, askTask: supply.ask?.taskId ?? null, ...(supply.moreAsks?.length ? { asks: supply.moreAsks.map(({ taskId, since, askAt }) => ({ taskId, since, askAt })) } : {}) };
   Object.assign(supply, { low: false, lowSince: null, boughtOn: localDateString(new Date(at)), tickAt: at });
-  if (supply.ask) Object.assign(supply.ask, { since: at, askAt: null });
+  for (const ask of supplyAsks(supply)) Object.assign(ask, { since: at, askAt: null });
   return touch(supply);
 }
 // Inside commitChange: unticked again, here or in Meal Rotation. Everything is as before the tick, its count too.
@@ -103,7 +132,8 @@ function markNotBought(supply, at = Date.now()) {
   const was = supply.bought; if (!was) return supply;
   delete supply.bought; Object.assign(supply, { low: true, lowSince: was.since, tickAt: at });
   if (was.boughtOn) supply.boughtOn = was.boughtOn; else delete supply.boughtOn;
-  if (supply.ask && supply.ask.taskId === was.askTask && was.askSince != null) Object.assign(supply.ask, { since: was.askSince, askAt: was.askAt });
+  const counts = [{ taskId: was.askTask, since: was.askSince, askAt: was.askAt }, ...(was.asks || [])];
+  for (const ask of supplyAsks(supply)) { const c = counts.find(x => x.taskId === ask.taskId); if (c?.since != null) Object.assign(ask, { since: c.since, askAt: c.askAt }); }
   return touch(supply);
 }
 // Inside commitChange: running low from now on; earlier ticks no longer count.
@@ -129,7 +159,7 @@ function takeMealRestockTicks() {
 // The done log keeps its last 1000 lines, plus what a supply still counts (a long count must not lose its start).
 function trimDoneLog(data) {
   const from = new Map();
-  for (const s of data.supplies) if (s.ask) from.set(s.ask.taskId, Math.min(from.get(s.ask.taskId) ?? Infinity, s.ask.since || 0));
+  for (const ask of data.supplies.flatMap(supplyAsks)) from.set(ask.taskId, Math.min(from.get(ask.taskId) ?? Infinity, ask.since || 0));
   const cut = data.doneLog.length - 1000;
   data.doneLog = cut > 0 ? data.doneLog.filter((l, i) => i >= cut || (from.has(l.taskId) && l.changedAt > from.get(l.taskId))) : data.doneLog;
 }
@@ -138,15 +168,15 @@ function trimDoneLog(data) {
 function restockAskHtml(today) {
   const list = supplyQuestions(appData, today); if (!list.length) return '';
   return `<div class="days-group days-restock"><p class="days-group-label">Restock</p>${list.map(({ supply, why }) => `<div class="restock-ask" data-supply-id="${supply.id}">
-    <p class="restock-ask-name">${escapeHtml(supply.name)}: running low?</p><p class="restock-ask-why">${escapeHtml(why)}</p>
+    <p class="restock-ask-name">${escapeHtml(supply.name)}: running low?</p><p class="restock-ask-why">${escapeHtml(why).replaceAll('\n', '<br>')}</p>
     <div class="restock-ask-actions"><button type="button" class="week-nudge" data-action="restock-yes" aria-label="Add ${escapeHtml(supply.name)} to the To buy list">Add to list</button><button type="button" class="week-nudge" data-action="restock-no" aria-label="Still have some ${escapeHtml(supply.name)}">Still have some</button></div></div>`).join('')}</div>`;
 }
 function handleRestockAsk(button) {
   const yes = button.dataset.action === 'restock-yes'; if (!yes && button.dataset.action !== 'restock-no') return false;
   const supply = findSupply(button.closest('[data-supply-id]')?.dataset.supplyId); if (!supply) return true;
-  let more = 0;
-  if (commitChange(yes ? 'Running low' : 'Still have some', d => { const s = d.supplies.find(x => x.id === supply.id); more = answerAsk(d, s); if (yes) markLow(s); else touch(s); }))
-    if (!yes || !document.getElementById('undo')) showUndoToast(yes ? `${supply.name} is on To buy` : more ? `Asks again after ${more} more ${more === 1 ? 'time' : 'times'}` : 'Asks again before the next time');   // the Today app has no Undo arrow, so its message stays (S211)
+  let again = '';
+  if (commitChange(yes ? 'Running low' : 'Still have some', d => { const s = d.supplies.find(x => x.id === supply.id); again = answerAsk(d, s); if (yes) markLow(s); else touch(s); }))
+    if (!yes || !document.getElementById('undo')) showUndoToast(yes ? `${supply.name} is on To buy` : again);   // the Today app has no Undo arrow, so its message stays (S211)
   return true;
 }
 
@@ -167,12 +197,12 @@ function renderRestock(main) {
     : '<p class="restock-empty">Nothing to buy right now.</p>';
   const all = suppliesByName(appData).map(s => `<div class="supply-item" data-supply-id="${s.id}">
       <input type="checkbox" class="preference-switch" role="switch" data-low="${s.id}" aria-label="On To buy: ${escapeHtml(s.name)}"${low.includes(s) ? ' checked' : ''}>
-      <button type="button" class="supply-name" data-action="edit-supply" aria-label="Edit ${escapeHtml(s.name)}">${escapeHtml(s.name)}${supplyTask(appData, s) ? `<span class="supply-ask">${escapeHtml(askText(s.ask, supplyTask(appData, s)))}</span>` : ''}</button></div>`).join('');
+      <button type="button" class="supply-name" data-action="edit-supply" aria-label="Edit ${escapeHtml(s.name)}">${escapeHtml(s.name)}${supplyLinks(appData, s).length ? `<span class="supply-ask">${escapeHtml(supplyAskText(appData, s))}</span>` : ''}</button></div>`).join('');
   // Tick all: one tap marks the whole list bought (her S1 phone test, 2026-12-18; icon from Meal Rotation's select all).
   // "Reset all" is a button beside the To buy heading, like Busy week / Light week (her v21 look, 2026-12-18).
   const allBought = low.length ? '<button type="button" class="week-nudge restock-all" data-action="all-bought">Reset all</button>' : '';
   // The second sentence only when Meal Rotation is in use on this phone (it writes its own hand-off).
-  const tip = `<p class="field-hint" data-restock-tip>Tap a supply to link the task that uses it, and Today asks before it runs out.${readMealHandoff() ? ' What’s on To buy also shows on Smorgas Board’s Shopping List; ticking it in either app ticks it in both.' : ''}</p>`;
+  const tip = `<p class="field-hint" data-restock-tip>Tap a supply to link the tasks that use it, and Today asks before it runs out.${readMealHandoff() ? ' What’s on To buy also shows on Smorgas Board’s Shopping List; ticking it in either app ticks it in both.' : ''}</p>`;
   main._tips = null;
   main.innerHTML = head + tip + `<div class="restock-head"><p class="days-group-label restock-label">To buy</p>${allBought}</div><div class="restock-list">${toBuy}</div>
     <p class="days-group-label restock-label">All supplies</p><div class="supply-list">${all}</div>`;
@@ -191,15 +221,57 @@ function setLow(id, low, label = low ? 'Running low' : 'Off the list') {
   });
 }
 
-// Name, the task that uses it, and when Today asks (D11, her pick 2026-12-23: only here, not in Edit task).
+// Name and the tasks that use it (D11, her pick 2026-12-23: only here, not in Edit task), as many as she likes (S312): one line
+// each, a tap opens it, + adds one, like the prep tasks of a trip (UI rule 45).
 function openSupplyDialog(supply = null) {
-  const linked = supply && supplyTask(appData, supply);
-  const draft = { taskId: linked?.id || '', mode: linked ? askMode(supply.ask, linked) : 'before', days: supply?.ask?.days ?? ASK_DEFAULTS.days, times: supply?.ask?.times ?? ASK_DEFAULTS.times };
+  const links = supply ? supplyLinks(appData, supply) : [];
+  let asks = links.map(x => x.ask);
+  const line = (ask, i) => { const task = findTask(ask.taskId), after = askMode(ask, task) === 'after', n = after ? ask.times : ask.days;
+    return `<button type="button" class="prep-line prep-line-two" data-ask-index="${i}"><span class="prep-line-name">${escapeHtml(task.name)}</span><span class="prep-line-sep"> · </span><span class="prep-line-sub">Asks ${after ? `after it’s done ${n} ${n === 1 ? 'time' : 'times'}` : `${n} ${n === 1 ? 'day' : 'days'} before`}</span></button>`; };
   const dialog = openFormDialog({
     title: supply ? 'Edit supply' : 'New supply', deleteLabel: 'Delete supply',
     build: body => {
       body.innerHTML = `<input type="text" class="field-input" data-field="name" aria-label="Supply name" placeholder="Supply name" value="${escapeHtml(supply?.name || '')}">
-        <div class="field"><span class="field-label">Task that uses it</span>${pickerButton('ask-task', draft.taskId, linked?.name || 'No task', 'Task that uses it')}</div>
+        <div class="field">${sectionHead('Tasks that use it', { action: 'add-ask', label: 'Add a task that uses it' })}<div class="prep-lines" data-ask-lines></div></div>`;
+      const draw = () => { body.querySelector('[data-ask-lines]').innerHTML = asks.map(line).join('') || '<p class="cal-none">None yet. Link one, and Today asks before this runs out.</p>'; };
+      body.addEventListener('click', event => {
+        const row = event.target.closest('[data-ask-index]'), i = row ? Number(row.dataset.askIndex) : asks.length;
+        if (!row && !event.target.closest('[data-action=add-ask]')) return;
+        dialog.showError('');
+        if (!row && !askTasks(asks).length) { dialog.showError(asks.length ? 'All your repeating tasks are linked already.' : 'Add a repeating task in Tasks first.'); return; }
+        openAskDialog({ supply, ask: asks[i] || null, others: asks.filter((a, k) => k !== i), onDone: ask => { asks = asks.toSpliced(i, 1, ...(ask ? [ask] : [])); draw(); } });
+      });
+      draw();
+    },
+    onSave: () => {
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim();
+      if (!name) throw Error('Give the supply a name.');
+      const clash = appData.supplies.find(s => s.id !== supply?.id && s.name.toLowerCase() === name.toLowerCase());
+      if (clash) throw Error(`${clash.name} is already on your supplies.`);
+      const was = links.map(x => x.ask);
+      if (supply && name === supply.name && asks.length === was.length && asks.every((a, i) => a === was[i])) return true;
+      // A link not shown because its task is a one-time task for now stays; one to a deleted task goes.
+      const hidden = supply ? supplyAsks(supply).filter(a => !was.includes(a) && findTask(a.taskId) && !asks.some(x => x.taskId === a.taskId)) : [];
+      const apply = s => { s.name = name; return touch(setSupplyAsks(s, clone([...asks, ...hidden]))); };
+      return commitChange(supply ? 'Edit supply' : 'Add supply', d => { if (supply) apply(d.supplies.find(s => s.id === supply.id)); else d.supplies.push(apply(makeSupply(name))); });
+    },
+    onDelete: supply ? () => {
+      if (commitChange('Delete supply', d => { d.supplies = d.supplies.filter(s => s.id !== supply.id); })) showUndoToast(`${supply.name} deleted`);
+    } : null
+  });
+}
+// The tasks a supply can still be linked to: repeating, not paused (but for keep, the one it has), not linked to it already.
+function askTasks(others, keep = null) {
+  return appData.tasks.filter(t => isRepeating(t) && (!t.paused || t.id === keep) && !others.some(a => a.taskId === t.id)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+// One of those tasks and when Today asks for it. Nothing is saved here: onDone gets the link, or null when it is removed.
+function openAskDialog({ supply, ask: old, others, onDone }) {
+  const linked = old && findTask(old.taskId);
+  const draft = { taskId: linked?.id || '', mode: linked ? askMode(old, linked) : 'before', days: old?.days ?? ASK_DEFAULTS.days, times: old?.times ?? ASK_DEFAULTS.times };
+  const dialog = openFormDialog({
+    title: 'Task that uses it', saveLabel: 'Use this', deleteLabel: 'Remove task',
+    build: body => {
+      body.innerHTML = `${pickerButton('ask-task', draft.taskId, linked?.name || 'Pick a task', 'Task that uses it')}
         <div class="field" data-ask-when><span class="field-label">Ask if it’s running low</span>
           <div class="radio-picks two-up" role="group" aria-label="When to ask">${[['before', 'Before it’s due'], ['after', 'After it’s done']].map(([k, text]) => `<button type="button" class="radio-pick" data-ask-mode="${k}">${text}</button>`).join('')}</div>
           <div class="field-row"><input type="number" class="field-input field-number" data-field="ask-number" inputmode="numeric" min="1" aria-label="Number"><span class="field-word" data-ask-word></span></div>
@@ -210,7 +282,7 @@ function openSupplyDialog(supply = null) {
         const n = draft[draft.mode === 'after' ? 'times' : 'days'];
         q('[data-ask-word]').textContent = draft.mode === 'after' ? (n === 1 ? 'time' : 'times') : n === 1 ? 'day before' : 'days before';
         // Counting so far, only while the saved link is the one shown.
-        const same = linked?.id === task.id && askMode(supply.ask, linked) === 'after' && draft.mode === 'after', uses = same ? supplyUses(appData, supply, task) : 0;
+        const same = supply && supplyAsks(supply).includes(old) && linked.id === task.id && askMode(old, linked) === 'after' && draft.mode === 'after', uses = same ? supplyUses(appData, old, task) : 0;
         const turn = draft.mode === 'before' && nextTurn(appData, task, todayString());
         q('[data-ask-summary]').textContent = !(n >= 1) ? '' : `${askText(draft, task)}.${same ? ` Done ${uses} so far.` : turn ? ` Next: ${friendlyDate(turn)}.` : ''}`;
       };
@@ -226,37 +298,27 @@ function openSupplyDialog(supply = null) {
         const mode = event.target.closest('[data-ask-mode]');
         if (mode) { draft.mode = mode.dataset.askMode; refresh(); return; }
         if (!event.target.closest('[data-field=ask-task]')) return;
-        const tasks = appData.tasks.filter(t => isRepeating(t) && (!t.paused || t.id === draft.taskId)).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-        if (!tasks.length) { dialog.showError('Add a repeating task in Tasks first.'); return; }
-        openChoiceDialog({ title: 'Task that uses it', choices: [{ value: '', label: 'No task' }, ...tasks.map(t => ({ value: t.id, label: t.name }))], value: draft.taskId, search: true, onPick: value => {
-          const text = value ? findTask(value).name : 'No task';
+        openChoiceDialog({ title: 'Task that uses it', choices: askTasks(others, draft.taskId).map(t => ({ value: t.id, label: t.name })), value: draft.taskId, search: true, onPick: value => {
+          const text = findTask(value).name;
           // A task done every week or more suits counting; a rarer one, a reminder before it's due.
-          if (value && value !== draft.taskId && !linked) draft.mode = rhythmDays(findTask(value)) <= 7 ? 'after' : 'before';
-          draft.taskId = value; picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text; picker.setAttribute('aria-label', `Task that uses it: ${text}`); refresh();
+          if (value !== draft.taskId && !linked) draft.mode = rhythmDays(findTask(value)) <= 7 ? 'after' : 'before';
+          draft.taskId = value; picker.dataset.value = value; picker.querySelector('.field-picker-text').textContent = text; picker.setAttribute('aria-label', `Task that uses it: ${text}`); dialog.showError(''); refresh();
         } });
       });
       refresh();
     },
     onSave: () => {
-      const name = dialog.panel.querySelector('[data-field=name]').value.trim();
-      if (!name) throw Error('Give the supply a name.');
-      const clash = appData.supplies.find(s => s.id !== supply?.id && s.name.toLowerCase() === name.toLowerCase());
-      if (clash) throw Error(`${clash.name} is already on your supplies.`);
-      const old = linked && supply.ask, after = draft.mode === 'after', n = after ? draft.times : draft.days;
-      if (draft.taskId && !(Number.isInteger(n) && n >= 1 && n <= (after ? 500 : 60))) throw Error(after ? 'Times go from 1 to 500.' : 'Days go from 1 to 60.');
+      if (!draft.taskId) throw Error('Pick the task that uses it.');
+      const after = draft.mode === 'after', n = after ? draft.times : draft.days;
+      if (!(Number.isInteger(n) && n >= 1 && n <= (after ? 500 : 60))) throw Error(after ? 'Times go from 1 to 500.' : 'Days go from 1 to 60.');
       // The other mode's number is kept only if it is usable.
       const days = draft.days >= 1 && draft.days <= 60 && Number.isInteger(draft.days) ? draft.days : ASK_DEFAULTS.days, times = draft.times >= 1 && draft.times <= 500 && Number.isInteger(draft.times) ? draft.times : ASK_DEFAULTS.times;
       const keep = old && old.taskId === draft.taskId && askMode(old, linked) === draft.mode;   // same link: the count goes on
-      const ask = !draft.taskId ? null : { taskId: draft.taskId, mode: draft.mode, days, times,
-        since: keep ? old.since : Date.now(), askAt: keep && old.times === times ? old.askAt : null, answered: keep && old.days === days ? old.answered : null };
-      const same = supply && name === supply.name && (ask ? keep && old.days === days && old.times === times : !linked);
-      if (same) return true;
-      const apply = s => { s.name = name; if (ask) s.ask = ask; else delete s.ask; return touch(s); };
-      return commitChange(supply ? 'Edit supply' : 'Add supply', d => { if (supply) apply(d.supplies.find(s => s.id === supply.id)); else d.supplies.push(apply(makeSupply(name))); });
+      if (keep && old.days === days && old.times === times) return true;
+      onDone({ taskId: draft.taskId, mode: draft.mode, days, times,
+        since: keep ? old.since : Date.now(), askAt: keep && old.times === times ? old.askAt : null, answered: keep && old.days === days ? old.answered : null });
     },
-    onDelete: supply ? () => {
-      if (commitChange('Delete supply', d => { d.supplies = d.supplies.filter(s => s.id !== supply.id); })) showUndoToast(`${supply.name} deleted`);
-    } : null
+    onDelete: old ? () => { onDone(null); } : null
   });
 }
 

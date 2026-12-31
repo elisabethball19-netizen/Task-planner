@@ -108,7 +108,7 @@ const HELP_PAGES = [
     ['Bought it', 'Tick it under To buy. It stays there, crossed out, until the new week starts.'],
     ['Reset all', 'Mark everything as bought and clear To buy.'],
     ['Add a supply', 'Tap the + at the top of the page.', null, 'plus'],
-    ['Tap a supply', 'Tap its name to rename or delete it, or to link the task that uses it. Then Today asks you before it runs out.'],
+    ['Tap a supply', 'Tap its name to rename or delete it, or to link the tasks that use it, like batteries for two different tasks. Then Today asks you before it runs out.'],
     ['Shopping in Smorgas Board', 'If you use Smorgas Board on this phone, To buy also shows on its Shopping List. Tick something in either app and it’s ticked in both.']
   ] },
   { id: 'packing', label: 'Packing', intro: 'This page helps you pack for your next trip.', items: [

@@ -60,7 +60,7 @@ PLAN AHEAD, TRIPS AND PACKING
 - Smorgas Board reads trips, company and appointments from here (only late afternoon, long or All day appointments make a day busy for dinner, S177), and food added there comes back to the packing list (O20, S244 there).
 
 RESTOCK
-- A switch per supply puts it on To buy. The list also shows on Smorgas Board's Shopping List, and ticks go both ways (D9, S62). A supply can be linked to a task that asks when it may run low (D11).
+- A switch per supply puts it on To buy. The list also shows on Smorgas Board's Shopping List, and ticks go both ways (D9, S62). A supply can be linked to one or more tasks that ask when it may run low (D11, S312), each with its own days before or times done; Today asks once for all of them.
 
 BOTH APPS
 - A window with one list to pick from works with one tap, no check (S149). A choice that stays picked is radio circles, with a few exceptions (S186, rule 90 in 06).
