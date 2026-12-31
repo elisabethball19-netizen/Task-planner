@@ -98,7 +98,7 @@ const LONG = 'Wash all of the bedding from every bedroom upstairs, with the pill
     ok(r2.early.done === 6 && r2.early.minutes === 70 && r2.day.total === 0, `${T}: Done earlier counts on the day it was done, not twice ${JSON.stringify([r2.early, r2.day])}`);
     ok(r2.old.total === 6, `${T}: tasks carried by an older version still count ${JSON.stringify(r2.old)}`);
     await p.evaluate(() => { commitChange('x', d => { d.settings.showMinutes = false; }); renderView(); }); ok(await past(0) === '5 of 6 tasks completed', `${T}: minutes turned off are left out`); await p.click('#undo'); await wait();
-    await p.locator('.week-selector input[value="1"]').check(); await wait(); ok(await p.locator('.day-done').count() === 0, `${T}: Next week has no Completed line`);
+    await p.locator('.week-selector [data-week-tab="1"]').click(); await wait(); ok(await p.locator('.day-done').count() === 0, `${T}: Next week has no Completed line`);
     ok(!errors.length, `${T}: no page errors ${errors.join()}`); await ctx.close();
   }
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);

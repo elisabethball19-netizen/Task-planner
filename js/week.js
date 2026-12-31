@@ -285,13 +285,13 @@ function renderWeek(main) {
   dismissibleTip(main, main.querySelector('[data-day-tip]'), 'week-day-kind'); main.querySelector('.tip-restore')?.remove(); wireTimeLeftTip(main); wireHoursNote(main);   // js/hours.js
 }
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
-// This week / Next week, Meal Rotation's weekSelector (ui.js; .week-selector in styles.css): two radios on one line under the title.
+// This week / Next week as tabs (S299, her yes 2026-12-30), like Smorgas Board's Meals page and the tabs on Tasks.
 function weekSelector() {
-  return `<div class="week-selector" role="radiogroup" aria-label="Displayed week">${['This week', 'Next week'].map((text, i) => `<label><input type="radio" name="shown-week" value="${i}"${weekOffset === i ? ' checked' : ''}>${text}</label>`).join('')}</div>`;
+  return `<div class="week-selector library-tabs" role="tablist" aria-label="Displayed week">${['This week', 'Next week'].map((text, i) => `<button type="button" class="library-tab" role="tab" data-action="show-week" data-week-tab="${i}" aria-selected="${weekOffset === i}">${text}</button>`).join('')}</div>`;
 }
 function showWeek(offset) {
   weekOffset = offset; openEntry = null; renderView();
-  document.querySelector(`.week-selector input[value="${offset}"]`)?.focus({ preventScroll: true });
+  document.querySelector(`.week-selector [data-week-tab="${offset}"]`)?.focus({ preventScroll: true });
 }
 /* Her ask 2026-12-19: the Every day tasks listed under the week, like the Other meals card at the bottom of
    Meal Rotation's week page (.extra-meals-card: soft green card, bold title with +, rows split by thin lines).
@@ -1244,7 +1244,6 @@ function markOneTimeNotDone(d, taskId, today) {
 
 /* ---------- taps ---------- */
 function handleWeekChange(event) {
-  if (event.target.name === 'shown-week') { showWeek(Number(event.target.value)); return true; }
   const box = event.target.closest('[data-check]'); if (!box) return false;
   const [kind, id] = [box.dataset.check.slice(0, 1), box.dataset.check.slice(2)];
   if (kind === 'g') { stepsAct(box.checked ? 'done' : 'not-done', id.split(' ')); return true; }
@@ -1288,6 +1287,7 @@ function handleWeekClick(event) {
     case 'not-done': kind === 'l' ? logNotDone(id) : kind === 'd' ? notDoneFromLibrary(id) : entryNotDone(id); break;
     case 'show-done': { const hide = !appStorage.read(HIDE_DONE_KEY, false); appStorage.write(HIDE_DONE_KEY, hide); renderView(); break; }
     case 'nudge': setNudge(button.dataset.nudge); break;
+    case 'show-week': if (weekOffset !== Number(button.dataset.weekTab)) showWeek(Number(button.dataset.weekTab)); break;
     case 'replan': replan(); break;
     case 'print-week': openPrintWeek(); break;
     case 'spread': spreadOut(); break;
