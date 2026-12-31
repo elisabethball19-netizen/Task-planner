@@ -95,7 +95,7 @@ function openNote(id) {
   });
   const button = (name, label, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'iconbtn'; b.innerHTML = icon(name); b.title = label; b.setAttribute('aria-label', label); b.onclick = run; head().querySelector('[data-dialog-act=cancel]').before(b); return b; };
   pin = button('pin', 'Pin note', () => { const at = findNote(id); if (at) commitChange(at.pinned ? 'Unpin note' : 'Pin note', d => { const x = d.notes.find(y => y.id === id); if (x.pinned) delete x.pinned; else x.pinned = true; }); });   // no touch(): pinning isn't writing in it, so unpinned it goes back to its place
-  head().querySelector('[data-dialog-act=cancel]').classList.add('key-only');   // no X (her picture 2026-12-31, S358): tap outside, swipe down or Back
+  head().querySelector('[data-dialog-act=cancel]').classList.add('key-only');   // no X (her picture 2026-12-31, S359): tap outside, swipe down or Back
   button('edit', 'Edit note', () => { const n = findNote(id); if (n) openNoteEditor(n); });
   draw();
   return dialog;
