@@ -199,15 +199,18 @@ function taskRow(task, showGroup = false) {
       : displaySetting('showLastDone') ? `<div class="task-closed-line"><button type="button" class="task-last-done" data-action="edit-last-done" aria-label="Edit last done date for ${name}">Last done: <u>${escapeHtml(done)}</u></button>${displaySetting('showMinutes') && taskMinutes(task) ? `<span class="task-closed-min"> · ${taskMinutes(task)} min</span>` : ''}${long ? `<span class="task-closed-min"> · ${long}</span>` : ''}</div>` : long ? `<div class="task-closed-line">${[displaySetting('showMinutes') ? minutesText(taskMinutes(task)) : '', long].filter(Boolean).join(' · ')}</div>` : ''}`;
   if (isOpen) {
     const pinned = longText(appData, task, todayString()) || pinText(appData, task, todayString()); if (pinned) html += `<p class="field-hint spare-note">${escapeHtml(pinned)}</p>`;
-    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), boxes = linksBox(task, null, null, `t:${task.id}|links`) + stepsBox(task, `t:${task.id}|steps`, !finished), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
-    // The same order as on This Week (ACTION_ORDER in js/week.js, S296), Delete task last.
+    const finished = showsFinished(task), isDone = finished || taskLastDone(task) === todayString(), links = linksBox(task, null, null, `t:${task.id}|links`), pause = task.paused ? ['resume', 'Resume'] : ['pause', 'Pause'];
+    // The same order as on This Week (ACTION_ORDER in js/week.js, S323), Resume in Done's place. Deleting is the trash can in Edit task (S325).
+    const pauseButton = `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`;
     html += `<div class="task-actions">
       <button type="button" class="task-action" data-action="edit-task">${icon('edit')}<span>Edit task</span></button>
-      ${!task.paused || finished ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done today'}</span></button>` : ''}
+      ${!task.paused || finished ? `<button type="button" class="task-action" data-action="${isDone ? 'not-done-today' : 'done-today'}">${icon(isDone ? 'undo' : 'check')}<span>${isDone ? 'Not done' : 'Done'}</span></button>` : ''}
+      ${task.paused && !finished ? pauseButton : ''}
+      <button type="button" class="task-action" data-action="notes">${icon('note')}<span>Notes</span></button><button type="button" class="task-action" data-action="tags">${icon('tag')}<span>Tags</span></button>
+      ${task.paused || finished ? '' : pauseButton}
       ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}
-      ${finished ? '' : `<button type="button" class="task-action" data-action="${pause[0]}">${icon(pause[0])}<span>${pause[1]}</span></button>`}
-      <button type="button" class="task-action" data-action="tags">${icon('tag')}<span>Tags</span></button><button type="button" class="task-action" data-action="notes">${icon('note')}<span>Notes</span></button>${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}
-      <button type="button" class="task-action" data-action="delete-task">${icon('trash')}<span>Delete task</span></button></div>${boxes}`;
+      ${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}</div>`;
+    html += links + stepsBox(task, `t:${task.id}|steps`, !finished);
   }
   return html + '</div>';
 }
@@ -391,10 +394,10 @@ function openNotesDialog(task, partId = null) {
   // Deleted, by the trash or by clearing the box, it says so with Undo (S300).
   const save = text => { const saved = commitChange(text ? 'Edit notes' : 'Delete notes', d => { const t = d.tasks.find(x => x.id === task.id), on = part ? t.parts.find(p => p.id === partId) : t; if (text) on.notes = text; else delete on.notes; if (part) touch(on); validateTask(touch(t), d.groups); }); if (saved && !text) afterDialogClosed(() => showUndoToast('Note deleted')); return saved; };
   const dialog = openFormDialog({
-    title: 'Notes', saveLabel: 'Save notes', deleteLabel: 'Delete notes',
+    title: 'Notes', label: `Notes for ${part ? `${task.name}: ${part.name}` : task.name}`, saveLabel: 'Save notes', deleteLabel: 'Delete notes',
     build: body => {
       body.dataset.barCheck = 'keyboard'; body.classList.add('task-editor');
-      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(part ? `${task.name}: ${part.name}` : task.name)}</p>${part && task.notes ? `<p class="field-hint whole-note">Note for the whole task: ${escapeHtml(task.notes)}</p>` : ''}<textarea class="field-input field-notes" data-field="notes" rows="4" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(now)}</textarea>`;
+      body.innerHTML = `${part && task.notes ? `<p class="field-hint whole-note">Note for the whole task: ${escapeHtml(task.notes)}</p>` : ''}<textarea class="field-input field-notes" data-field="notes" rows="4" maxlength="1000" aria-label="Notes" placeholder="Like the filter size or which cleaner to use">${escapeHtml(now)}</textarea>`;
     },
     onSave: () => { const text = dialog.panel.querySelector('[data-field=notes]').value.trim(); return text === now ? true : save(text); },
     onDelete: now ? () => save('') : null
@@ -759,7 +762,7 @@ function handleLibraryClick(event) {
       break;
     }
     case 'toggle-kind': { const s = readSet(CLOSED_KINDS_KEY), key = button.closest('[data-kind]').dataset.kind; s.has(key) ? s.delete(key) : s.add(key); writeSet(CLOSED_KINDS_KEY, s); renderView(); break; }
-    case 'toggle-group': if (groupSearch.trim()) { toggleSearchFold(groupId); renderView(); break; } heldDates.key = ''; setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); renderView(); break;
+    case 'toggle-group': if (groupSearch.trim()) toggleSearchFold(groupId); else { heldDates.key = ''; setGroupOpen(groupId, !readSet(OPEN_GROUPS_KEY).has(groupId)); } redrawOpened('.group-card', c => c.dataset.groupId === groupId); break;
     case 'edit-group': openGroupDialog(findGroup(groupId)); break;
     case 'add-task': openTaskDialog(null); break;
     case 'toggle-task': closeBoxes(`t:${openTaskRow}`); closeBoxes(`t:${taskId}`); openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
@@ -767,7 +770,6 @@ function handleLibraryClick(event) {
     case 'notes': if (!task || button.closest('[data-step],.steps-list')) return false; openNotesDialog(task); break;   // no row of Tasks: This Week's (js/week.js)
     case 'tags': if (!task || button.closest('[data-step],.steps-list')) return false; openTagsDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
-    case 'delete-task': deleteTask(taskId); break;
     case 'pin-task': togglePin(taskId); break;
     case 'split-task': splitUp(taskId); break;
     case 'pause': setTaskPaused(taskId, true); break;

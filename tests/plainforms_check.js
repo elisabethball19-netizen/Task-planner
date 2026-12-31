@@ -40,11 +40,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const fields = () => dlg().locator('.field-label').allInnerTexts().then(a => a.join('|')), gone = async w => { const t = await fields(); ok(!/Steps|Linked|Notes|Tags/.test(t) && await dlg().locator('[data-field=notes],[data-parts],[data-links],[data-tags]').count() === 0, `${T}: ${w} has no steps, links, notes or tags (${t.replace(/\s+/g, ' ')})`); };
     // ---- the icons and the note mark on This Week
     await open('Vacuum'); let c = card('Vacuum');
-    ok(await acts(c) === 'Edit task|Done|Change task|Reschedule|Not this week|Tags|Notes|Start timer', `${T}: eight icons (${await acts(c)})`);
+    ok(await acts(c) === 'Edit task|Done|Notes|Tags|Not this week|Reschedule|Change task|Start timer', `${T}: eight icons (${await acts(c)})`);
     ok(await c.locator('.note-mark').count() === 1 && await c.locator('.task-note').count() === 0, `${T}: the note is an icon beside the name`);
     ok(await c.evaluate(e => { const m = e.querySelector('.note-mark svg').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e.querySelector('.plan-task-title')); const l = r.getClientRects()[0]; return Math.abs((m.top + m.bottom) / 2 - (l.top + l.bottom) / 2) < 4 && m.right <= e.querySelector('.plan-task-toggle').getBoundingClientRect().left; }), `${T}: level with the first line, clear of the arrow`);
     ok(await wide(), `${T}: fits`); await p.screenshot({ path: `${shots}/${T}-plain-week.png` });
-    await c.locator('.note-mark').click(); await wait(); ok(await dlg().locator('[data-field=notes]').inputValue() === 'Use the brush' && /Vacuum/.test(await dlg().innerText()), `${T}: the icon opens the note`); await p.screenshot({ path: `${shots}/${T}-plain-notes.png` });
+    await c.locator('.note-mark').click(); await wait(); ok(await dlg().locator('[data-field=notes]').inputValue() === 'Use the brush' && /Vacuum/.test(await dlg().getAttribute('aria-label')) && !/Vacuum/.test(await dlg().innerText()), `${T}: the icon opens the note`); await p.screenshot({ path: `${shots}/${T}-plain-notes.png` });
     await dlg().locator('[data-field=notes]').fill('Changed'); await p.goBack(); await wait(); ok((await get('long')).notes === 'Use the brush' && await none(), `${T}: Back keeps the old note`);
     let n = await undos(); await c.locator('[data-action=notes]').last().click(); await wait(); await save(); ok(await undos() === n && await none(), `${T}: nothing changed saves nothing`);
     await c.locator('[data-action=notes]').last().click(); await wait(); await dlg().locator('[data-field=notes]').fill('  Short brush <b> '); await save(); ok((await get('long')).notes === 'Short brush <b>' && await undos() === n + 1, `${T}: Notes saves, one Undo`);

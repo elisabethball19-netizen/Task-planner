@@ -323,13 +323,9 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click(`.task-row[data-task-id="${vac}"] [data-action=edit-task]`); await p.click('.form-dialog [aria-label="Delete task"]');
     ok((await count()).t === before.t - 1 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: task deleted with Undo toast`);
     await p.click('.undo-toast .toast-undo'); ok((await count()).t === before.t, `${T}: Undo restores the task`);
-    // Delete task on the opened card itself (S174): last in the row, gone at once, the Undo arrow brings it back as it was
+    // The opened card's own icons; Delete task is only in Edit task (S325)
     if (!await p.locator(`.task-row[data-task-id="${vac}"].open`).count()) await p.click(`.task-row[data-task-id="${vac}"] .task-toggle`);
-    const vacWas = await p.evaluate(v => JSON.stringify(findTask(v)), vac);
-    const vacActs = await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).allTextContents(); ok(/^Edit task,(Done today|Not done),(Res|S)chedule,Pause,Tags,Notes,Delete task$/.test(vacActs.map(x => x.trim()).join()), `${T}: the icons in Smorgas Board's order, Delete task last (S296) (${vacActs})`);
-    await p.click(`.task-row[data-task-id="${vac}"] [data-action=delete-task]`);
-    ok((await count()).t === before.t - 1 && await p.locator('.form-dialog').count() === 0 && await p.textContent('.undo-toast span') === 'Vacuum the main floor deleted', `${T}: Delete task on the card deletes it at once with an Undo toast`);
-    await p.click('#undo'); ok(await p.evaluate(v => JSON.stringify(findTask(v)), vac) === vacWas, `${T}: Undo brings it back unchanged`);
+    const vacActs = await p.locator(`.task-row[data-task-id="${vac}"] .task-action`).allTextContents(); ok(/^Edit task,(Done|Not done),Notes,Tags,Pause,(Res|S)chedule$/.test(vacActs.map(x => x.trim()).join()), `${T}: the icons in her order, no Delete task (S323, S325) (${vacActs})`);
     await p.evaluate(() => openGroupsList()); await p.waitForTimeout(120);
     await p.click(`.form-dialog [data-group-row="${await p.evaluate(() => appData.groups.find(g => g.name === 'Floors').id)}"]`); await top().locator('[aria-label="Delete tag"]').click(); await p.waitForTimeout(120);
     ok(await p.locator('.form-dialog').count() === 1 && await p.textContent('.form-dialog-title') === 'Edit tags', `${T}: deleting lands back in Edit tags`);

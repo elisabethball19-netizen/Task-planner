@@ -761,11 +761,11 @@ function handleTripsClick(event) {
   const nav = el('[data-trip-nav]'); if (nav) { openTripTab(nav.dataset.tripNav); return true; }
   const master = el('[data-master-list]'); if (master) { openMasterList(master.dataset.masterList); return true; }
   const bag = el('[data-trip-bag]'); if (bag) { tripScreen.bag = bag.dataset.tripBag; renderView(); return true; }
-  const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; if (packNameKey(tripScreen.packSearch)) { toggleSearchFold(k); renderView(); return true; } tripScreen.openSec = tripScreen.openSec === k ? '' : k; renderView(); keepTopInView(document.querySelector(`#view [data-trip-fold="${CSS.escape(k)}"]`)?.closest('.pack-fold')); return true; }
+  const fold = el('[data-trip-fold]'); if (fold) { const k = fold.dataset.tripFold; if (packNameKey(tripScreen.packSearch)) { toggleSearchFold(k); renderView(); return true; } tripScreen.openSec = tripScreen.openSec === k ? '' : k; redrawOpened('.pack-fold', f => f.querySelector('[data-trip-fold]')?.dataset.tripFold === k); return true; }
   const rs = el('[data-trip-reset]'); if (rs) { resetTripRow(rs.dataset.tripReset); return true; }
   const un = el('[data-trip-units]'); if (un) { const id = un.dataset.tripUnits; if (!tripScreen.unitsOpen.delete(id)) tripScreen.unitsOpen.add(id); renderView(); return true; }
   const sf = el('[data-trip-setfold]'); if (sf) { const k = sf.dataset.tripSetfold; if (packNameKey(tripScreen.search)) { toggleSearchFold(k); renderView(); return true; } const was = tripScreen.setOpen.has(k); tripScreen.setOpen.clear(); tripScreen.orgMenu = ''; if (!was) { tripScreen.setOpen.add(k); } renderView(); keepTopInView(document.querySelector(`#tripPop [data-org-card="${CSS.escape(k)}"]`)); return true; }
-  const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold, wasOpen = !tripScreen.beforeFolded.has(k); tripScreen.beforeFolded = new Set(PREP_GROUPS.map(x => x[0])); if (!wasOpen) tripScreen.beforeFolded.delete(k); renderView(); return true; }
+  const bf = el('[data-trip-beforefold]'); if (bf) { const k = bf.dataset.tripBeforefold, wasOpen = !tripScreen.beforeFolded.has(k); tripScreen.beforeFolded = new Set(PREP_GROUPS.map(x => x[0])); if (!wasOpen) tripScreen.beforeFolded.delete(k); if (bf.closest('#view')) redrawOpened('.pack-fold', f => f.dataset.prepCard === k); else renderView(); return true; }
   const secAll = el('[data-trip-secall]');
   if (secAll && t && secAll.dataset.tripSecall.startsWith('prep:')) { prepGroupAll(t, secAll.dataset.tripSecall.slice(5)); return true; }
   if (secAll && t) { const key = secAll.dataset.tripSecall, mine = organizeRows(t.event, t.start).rows.filter(r => (r.sec || 'other') === key), ids = mine.map(r => r.id), isOn = id => !!mine.find(r => r.id === id).entry;
@@ -861,13 +861,11 @@ function handleTripsClick(event) {
   return true;
 }
 // One section open at a time: closing the one above makes the page shorter, so the opened card could end up above the
-// screen (her note 2026-12-21 7:10 PM). Scroll its heading to just under the top bar when it isn't in view.
+// screen (her note 2026-12-21 7:10 PM). Scroll its heading to just under the pop-up's title when it isn't in view. On a page: redrawOpened (js/week.js).
 function keepTopInView(card) {
-  if (!card) return;
-  const box = card.closest('.trip-pop-body');
-  if (box) { const head = box.querySelector('.trip-title-row').getBoundingClientRect().bottom, top = card.getBoundingClientRect().top, r = box.getBoundingClientRect(); if (top < head || top > r.top + r.height / 2) box.scrollBy(0, top - head - 8); return; }
-  const bar = Math.max(testBannerHeight(), document.getElementById('topActions')?.getBoundingClientRect().bottom || 0), top = card.getBoundingClientRect().top;
-  if (top < bar || top > window.innerHeight * 0.5) window.scrollBy(0, top - bar - 8);
+  const box = card?.closest('.trip-pop-body'); if (!box) return;
+  const head = box.querySelector('.trip-title-row').getBoundingClientRect().bottom, top = card.getBoundingClientRect().top, r = box.getBoundingClientRect();
+  if (top < head || top > r.top + r.height / 2) box.scrollBy(0, top - head - 8);
 }
 // The tabs at the top replace each other in history (like Tasks'), so Back leaves packing. Master list is a step of its own
 // (via: opened from Pack), so its X steps back like the phone's Back.

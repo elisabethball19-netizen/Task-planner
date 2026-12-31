@@ -10,9 +10,7 @@ body.today-app #view{padding-bottom:0}
 .today-meal-card .plan-date{justify-content:center;padding-top:1px}
 .today-meal-card .day-empty{padding:8px 0}
 
-/* The to-do list has no chevrons here, so the space kept for them goes, and busy days are plain lines. */
-.today-todos .days-task-more-space{display:none}
-.today-todos:has(.days-steps) .days-task-more-space{display:block}   /* an arrow on one row: the minutes still line up (S199) */
+/* Busy days are plain lines here. */
 .today-todos .days-busy-hit{pointer-events:none;cursor:default}
 
 /* Links to the two apps, outlined like Task Planner's "I have a few minutes" button. */
