@@ -598,10 +598,10 @@ function openQuickAdd(preset = {}) {
       const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = typedMinutes(dialog.panel.querySelector('[data-field=minutes]').value);
       validateTask(makeTask({ repeats: false, name, minutes }), appData.groups);
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, none: null }[draft.when];
-      const ok = commitChange('Quick add', d => {
-        addOneTimeTask(d, today, { name, minutes, dueDate, who: pickedWho(dialog.panel, draft) });   // js/plan.js, shared with the Today app
-      });
-      return ok;
+      let id = null;
+      return commitChange('Quick add', d => {
+        id = addOneTimeTask(d, today, { name, minutes, dueDate, who: pickedWho(dialog.panel, draft) }).id;   // js/plan.js, shared with the Today app
+      }) && goToNewTasks([id]);
     }
   });
   return dialog;
@@ -642,7 +642,8 @@ function openAddSeveral(text = '') {
       const { rows, skipped } = read(), today = todayString();
       if (!rows.length) throw Error(skipped.length ? 'You already have all of these tasks.' : 'Type at least one task.');
       for (const r of rows) { try { validateTask(makeTask({ repeats: false, ...r }), appData.groups); } catch (err) { throw Error(`${r.name}: ${err.message}`); } }
-      return commitChange('Add several tasks', d => { for (const r of rows) addOneTimeTask(d, today, { ...r, dueDate: null }); });
+      let ids = [];
+      return commitChange('Add several tasks', d => { ids = rows.map(r => addOneTimeTask(d, today, { ...r, dueDate: null }).id); }) && goToNewTasks(ids);
     }
   });
   return dialog;

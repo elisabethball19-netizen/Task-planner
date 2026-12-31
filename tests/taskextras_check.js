@@ -59,7 +59,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await p.click('#bottomNav [data-view=today]');
     ok(await p.locator('.task-note').count() === 0, `${T}: Today shows no note on a closed task`);
     await p.locator('.days-planned [data-action=toggle-line][aria-label*=Vacuum]').first().click();
-    ok((await p.locator('.task-note').textContent()).startsWith('<b>Bag type C</b>') && await p.locator('.days-card .task-action').count() === 0, `${T}: opening it on Today shows just the note (S258)`);
+    ok((await p.locator('.task-note').textContent()).startsWith('Note: <b>Bag type C</b>') && await p.locator('.days-card .task-action').count() === 0, `${T}: opening it on Today shows just the note (S258)`);
     await p.screenshot({ path: `${shots}/${T}-note-today-360.png` });
     await p.locator('.days-daily [data-action=toggle-line]').click();
     ok(await p.locator('.task-note').count() === 1 && await p.locator('.days-card .task-action').count() === 0, `${T}: a daily task with a note opens to the note`);
@@ -133,7 +133,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     { const f = x => p.locator('.form-dialog').last().locator(x), w = () => p.waitForTimeout(150), saveIt = async () => { await f('[data-dialog-act=save]').click(); await w(); }, m = n => p.evaluate(n => appData.tasks.find(t => t.name === n)?.minutes, n);
     const milk = 'Remind my husband to pick up milk on the way home from work'; await p.evaluate(() => showView('today')); await p.evaluate(() => openQuickAdd()); await w(); await f('[data-field=name]').fill(milk); await f('[data-field=minutes]').fill('0');
     await f('[data-field=repeat]').click(); await w(); ok(await f('[data-field=minutes]').inputValue() === '0', `${T}: 0 stays with Repeats on`); await f('[data-field=repeat]').click(); await w(); ok(await f('[data-field=minutes]').inputValue() === '0', `${T}: and off again`); await saveIt(); ok(await m(milk) === 0, `${T}: Quick add saves 0 minutes`);
-    const row = p.locator('.days-task', { hasText: milk }).first(); ok(await row.count() === 1 && await row.locator('.days-task-min').count() === 0, `${T}: on Today without minutes`); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/${T}-zero-today-360.png` });
+    await p.evaluate(() => showView('today')); const row = p.locator('.days-task', { hasText: milk }).first(); ok(await row.count() === 1 && await row.locator('.days-task-min').count() === 0, `${T}: on Today without minutes`); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/${T}-zero-today-360.png` });
     await p.evaluate(() => showView('week')); await w(); ok(!(await p.locator('.plan-task').allInnerTexts()).some(t => /(^|\D)0 min/.test(t)), `${T}: nor on This Week`); await p.screenshot({ path: `${shots}/${T}-zero-week-360.png`, fullPage: true });
     await edit(milk); await w(); ok(await f('[data-field=minutes]').inputValue() === '0', `${T}: Edit task shows the 0`);
     await p.goBack(); await w(); await p.evaluate(n => { openAddSteps(appData.tasks.find(t => t.name === n).id, document.body); }, milk); await w(); await f('[data-field=lines]').fill('Text, 0 min\nCall, 0 min'); await saveIt(); ok(await m(milk) === 0 && !(await p.locator('.form-dialog').count()), `${T}: steps of 0 add up to 0`);

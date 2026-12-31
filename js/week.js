@@ -439,19 +439,42 @@ function openOnWeek(key, day) {
 }
 // S284: the task she was just taken to gets a shadow that fades, like a meal a to-do leads to in Meal Rotation (S289; first it was a soft blue).
 function flashRow(row) {
-  if (!row?.matches('.plan-task')) return;
+  if (!row?.matches('.plan-task,.task-row,.tl-row')) return;
   // What is behind the row, a see-through box over its card too.
   const layers = []; for (let el = row.parentElement; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor, clear = c.match(/^rgba\(.*, ([\d.]+)\)$/); if (clear?.[1] === '0') continue; layers.push(`linear-gradient(${c},${c})`); if (!clear) break; }
   row.style.setProperty('--flash-surface', layers.join()); row.classList.add('locate-flash');
   setTimeout(() => { row.classList.remove('locate-flash'); row.style.removeProperty('--flash-surface'); }, 2300);
 }
 // S285: tasks that just came to a day of the week shown get the same shadow, all of them; list: [{ taskId, partId, day }], day as on its card.
-function flashTasks(list) {
+function flashTasks(list, behavior) {
   const lines = row => { const k = row.dataset.line; return (k.startsWith('g:') ? k.slice(2).split(' ') : [k]).map(x => { if (x.startsWith('e:')) return findEntry(appData, x.slice(2)); const [taskId, partId] = x.slice(2).split(':'); return { taskId, partId }; }); };
   const rows = [...document.querySelectorAll('#view .day-card .plan-task[data-line]')].filter(row => list.some(x => x.day === Number(row.closest('.day-card').dataset.day) && lines(row).some(e => e?.taskId === x.taskId && (!x.partId || x.partId === e.partId))));
   rows.forEach(flashRow);
   const nav = document.getElementById('bottomNav').getBoundingClientRect().top, seen = row => { const b = row.getBoundingClientRect(); return b.bottom > testBannerHeight() + 20 && b.top < nav - 20; };
-  if (rows.length && !rows.some(seen)) showOpened(rows[0]);   // it went to a day out of sight
+  if (rows.length && !rows.some(seen)) showOpened(rows[0], behavior);   // it went to a day out of sight
+  return rows.length;
+}
+/* S291 (her ask 2026-12-30): a task she just made takes her to where it was put, with the shadow: its day on This Week or Next week, a daily one's
+   line in Daily tasks, else its section on Tasks (All tasks when that tab is open). Several made at once: the page of the first, all of them there light up.
+   Made over another window (a day in Plan ahead), she stays in that window. Called once they are saved, from their window's onSave. */
+function goToNewTasks(ids) {
+  if (openDialogs.length > 1) return true;
+  leaveDialogsThen(() => {
+    const week = appData.week, first = findTask(ids[0]); if (!first) return;
+    const daily = isRepeating(first) && isEveryDayTask(first), spots = (w, add) => (w?.entries || []).filter(e => ids.includes(e.taskId) && !e.done && !e.skipped && !e.drop && !e.spare).map(e => ({ taskId: e.taskId, partId: e.partId, day: e.day + add }));
+    const here = spots(week, 0), next = here.some(x => x.taskId === first.id) || daily ? [] : spots(previewNextWeek(appData, todayString()), 7), list = next.some(x => x.taskId === first.id) ? next : here;
+    if (daily || list.some(x => x.taskId === first.id)) {
+      openEntry = null; showView('week'); weekOffset = !daily && list === next ? 1 : 0; renderView(); window.scrollTo(0, 0);
+      if (daily) { const row = document.querySelector(`#view .daily-card [data-line="d:${first.id}"]`); if (row) { showOpened(row, 'instant'); flashRow(row); return; } }
+      else if (flashTasks(list, 'instant')) return;
+    }
+    // Its section opens; a search left there would hide it.
+    const rows = () => ids.map(id => document.querySelector(`#view :is(.task-row,.tl-row)[data-task-id="${id}"]`)).filter(Boolean);
+    openTaskRow = null; showView('tasks');
+    if (libraryTab() !== 'all' || !rows().length) { appStorage.write(LIBRARY_TAB_KEY, 'groups'); groupSearch = ''; setGroupOpen(`bucket:${rhythmBucket(first)}`, true); renderView(); }
+    const found = rows(); if (found.length) showOpened(found[0], 'instant'); found.forEach(flashRow);
+  });
+  return true;
 }
 function openTodaySpot(spot) {
   comingDay = spot.day; comingHeight = spot.room; openEntry = spot.entry; spot.steps.forEach(x => openSteps.add(x)); renderView();
@@ -481,7 +504,7 @@ function todayRow(item, day) {
   const what = item.notes ? 'Note' : 'Steps';
   html += withActions ? `<button type="button" class="iconbtn days-task-more" data-action="toggle-line" aria-expanded="${isOpen}" title="${what}" aria-label="${what} for ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button>` : packBtn || (showsMin ? '<span class="days-task-more-space" aria-hidden="true"></span>' : '');
   html += '</div>';
-  if (isOpen) html += `<div class="days-task-open" data-line="${escapeHtml(key)}">${item.notes ? taskNoteHtml(item) : ''}${item.partId ? '' : stepsBox(findTask(item.taskId))}</div>`;
+  if (isOpen) html += `<div class="days-task-open" data-line="${escapeHtml(key)}">${item.notes ? taskNoteHtml(item, true) : ''}${item.partId ? '' : stepsBox(findTask(item.taskId))}</div>`;
   return html;
 }
 // A task's steps for the day as one row on Today (S199). The box ticks them all; the arrow opens the steps, the name the task on This Week (in the Today app the steps too).
@@ -494,7 +517,7 @@ function todaySteps(group, day) {
   let html = `<div class="days-task planned days-steps${done ? ' done' : ''}" data-line="${escapeHtml(line)}"><label class="days-steps-box">${doneBox(line, done, `all steps of ${task.name}`)}</label>
     <button type="button" class="days-steps-open" ${open}><span class="days-task-name">${safe} <span class="who-note">${[count, who && escapeHtml(who)].filter(Boolean).join(' · ')}</span></span>${canTime ? '' : mins}</button>${canTime ? mins : ''}
     <button type="button" class="iconbtn days-task-more" ${toggle} title="Steps" aria-label="Steps of ${safe}">${icon(isOpen ? 'chevronUp' : 'chevronDown')}</button></div>`;
-  if (isOpen) html += `<div class="days-steps-list">${steps.some(x => x.actions) ? taskNoteHtml(task) : ''}${steps.map(x => todayRow({ ...x, name: stepName(x), notes: '', who: '', actions: false }, day)).join('')}</div>`;
+  if (isOpen) html += `<div class="days-steps-list">${steps.some(x => x.actions) ? taskNoteHtml(task, true) : ''}${steps.map(x => todayRow({ ...x, name: stepName(x), notes: '', who: '', actions: false }, day)).join('')}</div>`;
   return html;
 }
 const HIDE_DONE_KEY = 'ui:hideDone';   // the Hide checked switch on Today (screen state, not undoable)

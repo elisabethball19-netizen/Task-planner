@@ -326,6 +326,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
     await top().locator('[data-field=name]').fill('Return the library books');
     await p.screenshot({ path: `${shots}/${T}-quickadd-360.png` });
     await top().locator('[aria-label="Add task"]').click(); await p.waitForTimeout(120);
+    await p.evaluate(() => showView('today'));   // it opens on This Week (S291)
     ok(await p.locator('.days-open').first().locator('.days-task', { hasText: 'Return the library books' }).count() === 1 && await p.locator('.undo-toast').count() === 0, `${T}: a quick task for today lands on Today`);
     const qa = await p.evaluate(() => { const t = appData.tasks.find(x => x.name === 'Return the library books'); return `${t.tags.length}/${t.repeats}/${t.dueDate}`; });
     ok(await p.evaluate(() => appData.tasks.find(x => x.name === 'Return the library books').minutes) === 15, `${T}: How long is optional: left empty it counts as 15 min`);
