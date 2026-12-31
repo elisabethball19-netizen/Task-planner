@@ -113,3 +113,4 @@ RULES
 103. Choices under a heading in Settings sit 14px further in than the heading. Source: her marked picture 2026-12-30.
 104. The right column of a card's icons stands close to the left one, at the same spot on every card, never halfway across a wide card. [her pictures 2026-12-30, S308, S313]
 105. On Today a task's steps are plain rows like tasks, one level in, right under it: no box around them and no heading. [her pictures 2026-12-30, S316]
+106. Inside a card, a step's or link's icon stands in the same column as the same icon of its task, and the left column's longest label keeps clear air before the right one. [her picture 2026-12-30, S319]

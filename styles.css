@@ -140,7 +140,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .task-last-done{display:block;margin:1px 0 0;padding:2px 0;border:0;background:transparent;font-size:calc(12px * var(--text-factor,1));line-height:1.4;color:var(--text-secondary);text-align:left}
 /* The right column stands close to the left one, at the same spot on every card however wide it is (S313): --act-left is the left column,
    just wide enough that the shorter names of a step's or link's icons, which start 33px further in, still line up with it. */
-.task-actions{--act-left:calc(58px + 60px*var(--text-factor,1));margin-right:-44px;display:grid;grid-template-columns:minmax(max-content,var(--act-left)) minmax(0,1fr);gap:0 8px;padding:6px 0 4px 0}
+.task-actions{--act-left:calc(74px + 60px*var(--text-factor,1));margin-right:-44px;display:grid;grid-template-columns:minmax(max-content,var(--act-left)) minmax(max-content,1fr);gap:0 8px;padding:6px 0 4px 0}
 .task-action{display:flex;align-items:center;gap:8px;min-height:36px;padding:3px 0;border:0;background:transparent;color:#3a424b;font-size:calc(14px * var(--text-factor,1));text-align:left}
 .task-action svg{width:20px;height:20px;flex:0 0 20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 
@@ -415,7 +415,6 @@ a.days-task-name{text-decoration:none}
 button.days-task-name{cursor:pointer}
 .days-task-more{flex:0 0 36px;width:36px;height:36px;margin:-2px -8px 0 0;color:#555}
 .days-task-more svg{width:20px;height:20px}
-.days-task-more-space{flex:0 0 28px}
 /* One-tap time buttons (styled like the Busy week / Light week buttons) */
 .pocket-times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pocket-time{min-height:48px;padding:6px 4px;background:#fafafa;border:1px solid #e2e2e2;border-radius:8px;color:var(--text);font-size:calc(16px * var(--text-factor,1))}
@@ -1148,6 +1147,13 @@ body.trip-selecting .quick-add-fab{display:none}
 /* 'Spread these out' sits by the Planned tasks heading; the How often suggestion uses the running-low question's look. */
 .days-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
 .days-group-head .days-group-label{padding-top:0}
+/* S321: the heading of Not this week and Completed tasks closes them, its arrow in line with the tasks' */
+.days-fold{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:36px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.days-fold>span:first-child{display:flex;align-items:center;gap:4px}
+.days-fold .days-group-label{padding:0}
+.days-fold .days-task-more{display:flex;align-items:center;justify-content:center;margin:0 -8px 0 0}
+.days-fold .days-task-more svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.days-fold-count{font-size:calc(12px * var(--text-factor,1));color:var(--text-secondary)}
 .spread-list .choice-option>span:not(.spread-spot){flex:1;min-width:0}
 .spread-spot{flex:none;width:calc(58px * var(--text-factor,1))}   /* its own spot, so names never re-wrap when picked */
 .spread-day{position:relative;display:block;width:100%;height:32px;margin:-5px 0;padding:0 2px;border:1px solid #3f7a5c;border-radius:8px;color:var(--nav-current);font:inherit;font-size:calc(14px * var(--text-factor,1));white-space:nowrap;cursor:pointer}   /* a tap chooses another day (S169) */
