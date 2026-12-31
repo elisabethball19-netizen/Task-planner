@@ -1,6 +1,6 @@
 /* Copied from Meal Rotation's service-worker.js (2026-12-18); only names and the file list changed. */
 /* Bump this version when changing the offline app shell. */
-const SHELL_VERSION = 'v412';
+const SHELL_VERSION = 'v414';
 const CACHE_PREFIX = `task-planner-shell:${self.registration.scope}:`;
 const CACHE_NAME = CACHE_PREFIX + SHELL_VERSION;
 const SHELL_FILES = [
@@ -19,6 +19,10 @@ const SHELL_URLS = new Set(SHELL_FILES.map(path => new URL(path, self.registrati
    seconds of each other (Last-Modified), and updates are at least half a minute apart: a wider gap means the files do not belong together. Every push needs its own number. */
 const APP_FILES = SHELL_FILES.filter(path => /\.(js|css)$/.test(path));   // every script and style sheet a page loads
 const PAGE_FILES = ['./index.html', './test.html', ...APP_FILES];   // always all of them: the app and its test version share these saved copies, so opening one keeps both current (S270)
+/* S364: the page itself says which files it needs. The lists above are those of this worker's own version: a file that came with a later update was not in them, so an older
+   worker let the browser hand out its own, older copy of it, and the app opened blank (2026-12-31). */
+const filesNamedIn = (page, html) => [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"?#]+\.(?:js|css))"/g)].map(found => new URL(found[1], page).href);
+const HTML_URLS = PAGE_FILES.filter(path => path.endsWith('.html')).map(path => new URL(path, self.registration.scope).href);
 const VERSION_URL = new URL('./service-worker.js', self.registration.scope).href;
 const fileUrl = path => new URL(path, self.registration.scope).href;
 const wait = (ms, signal) => new Promise((_, reject) => setTimeout(() => reject(new Error(signal)), ms));
@@ -51,11 +55,20 @@ async function savedVersions() {   // newest first
   return (await caches.keys()).filter(name => name.startsWith(CACHE_PREFIX)).map(name => 'v' + numberOf(name)).sort((a, b) => numberOf(b) - numberOf(a));
 }
 async function savedFiles(version) {   // null when a file is missing
-  const cache = await caches.open(CACHE_PREFIX + version), files = await Promise.all(PAGE_FILES.map(async path => {
-    const url = fileUrl(path), saved = await cache.match(url);
-    return saved && [url, { body: await saved.blob(), type: saved.headers.get('Content-Type') || '' }];
-  }));
-  return files.every(Boolean) ? new Map(files) : null;
+  const cache = await caches.open(CACHE_PREFIX + version);
+  return wholeSet(async url => {
+    const saved = await cache.match(url);
+    return saved && { body: await saved.blob(), type: saved.headers.get('Content-Type') || '' };
+  });
+}
+// The pages and every file they name, each through get(address); null when one is missing. This worker's own list is asked for at the same time, to lose no time.
+async function wholeSet(get) {
+  const asked = new Map(), ask = url => { if (!asked.has(url)) asked.set(url, Promise.resolve(get(url)).catch(() => null)); return asked.get(url); };
+  PAGE_FILES.forEach(path => ask(fileUrl(path)));
+  const pages = await Promise.all(HTML_URLS.map(ask)); if (!pages.every(Boolean)) return null;
+  const named = (await Promise.all(pages.map(async (page, i) => filesNamedIn(HTML_URLS[i], await page.body.text())))).flat();
+  const files = await Promise.all([...new Set([...HTML_URLS, ...named])].map(async url => [url, await ask(url)]));
+  return files.every(([, file]) => file) ? new Map(files) : null;
 }
 async function newestSaved() {
   try {
@@ -77,18 +90,19 @@ async function saveOpened({ version, files }) {
 let opened = null;
 /* S124 (copied from Meal Rotation, its S363, v1110): a page file can be asked for while this worker does not know the page (the browser put it to sleep, or it
    took over from an older one). Those files come as one checked set too, never one by one: that could give new styles with old code. */
-const CODE_URLS = new Set(PAGE_FILES.map(fileUrl));
+const APP_ROOT = fileUrl('./'), isCode = url => url.startsWith(APP_ROOT) && /\.(js|css)$/.test(url) && !url.endsWith('service-worker.js');   // also a file this worker's lists do not know (S364)
 const pageFor = () => (opened ||= openPage());
 async function openPage() {
   const [{ version, made }, saved] = await Promise.all([liveVersion(), newestSaved()]);
   if (version && (!saved.files || numberOf(version) >= numberOf(saved.version))) {
     try {
-      const files = await Promise.race([Promise.all(PAGE_FILES.map(async path => {
-        const url = fileUrl(path), response = await fetchFile(url, version, 'no-cache');
-        return [url, { body: await response.blob(), type: response.headers.get('Content-Type') || '', made: madeAt(response) }];
-      })), wait(version === SHELL_VERSION ? 4000 : 10000, 'Slow connection')]);
-      checkOneUpdate([made, ...files.map(([, file]) => file.made)]);
-      return { version, files: new Map(files) };
+      const files = await Promise.race([wholeSet(async url => {
+        const response = await fetchFile(url, version, 'no-cache');
+        return { body: await response.blob(), type: response.headers.get('Content-Type') || '', made: madeAt(response) };
+      }), wait(version === SHELL_VERSION ? 4000 : 10000, 'Slow connection')]);
+      if (!files) throw new Error('App file unavailable');
+      checkOneUpdate([made, ...[...files.values()].map(file => file.made)]);
+      return { version, files };
     } catch (_) {}
   }
   return saved;
@@ -117,12 +131,15 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// S364: a page that opened blank asks the waiting worker to take over (pwa.js).
+self.addEventListener('message', event => { if (event.data === 'takeOver') self.skipWaiting(); });
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   // Only cache this app's static shell, never imports, backups, or other sites.
   const canonical = new URL(url.pathname, url.origin).href;
-  if (!SHELL_URLS.has(canonical)) return;
+  if (!SHELL_URLS.has(canonical) && !isCode(canonical)) return;
 
   if (event.request.mode === 'navigate') {
     const page = canonical === fileUrl('./test.html') ? 'test.html' : 'index.html', opening = opened = openPage();
@@ -136,7 +153,7 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME), page = CODE_URLS.has(canonical) ? await pageFor() : opened && await opened, file = page?.files?.get(canonical);
+    const cache = await caches.open(CACHE_NAME), page = isCode(canonical) ? await pageFor() : opened && await opened, file = page?.files?.get(canonical);
     if (file) return asResponse(file);
     if (page && !page.files) { const saved = await cache.match(canonical); if (saved) return saved; }
     // Icons and manifests, or a file asked for after the browser put this worker to sleep.
