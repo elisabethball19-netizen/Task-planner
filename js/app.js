@@ -6,12 +6,14 @@ const VIEWS = [
   { id: 'tasks', nav: 'Tasks', icon: 'tasks', title: 'Task Groups', empty: 'No tasks yet.' },
   { id: 'restock', nav: 'Restock', icon: 'restock', title: 'Restock List', empty: 'Nothing to restock.' },
   // O19: the packing pages (js/trips.js); their trip and tab are in viewParams (kept in the history state). In the bottom bar only while a trip is near (S108).
-  { id: 'trip', nav: 'Pack', icon: 'suitcase', shows: () => !!packTabTrip(appData) }
+  { id: 'trip', nav: 'Pack', icon: 'suitcase', shows: () => !!packTabTrip(appData) },
+  { id: 'notes', nav: 'Notes', icon: 'notes', shows: () => false }   // S347: opened by the notebook at the top, never in the bottom bar (js/notes.js)
 ];
 const TOP_ACTIONS = [
   { id: 'undo', label: 'Undo' },
   { id: 'redo', label: 'Redo' },
   { id: 'packing', label: 'Packing', icon: 'suitcase' },   // shows and hides the Pack button (packSuitcase in js/trips.js)
+  { id: 'notes', label: 'Notes' },   // js/notes.js
   { id: 'settings', label: 'Settings and backups' },
   { id: 'help', label: 'Help' }   // js/help.js
 ];
@@ -27,7 +29,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v398';
+const APP_VERSION = 'v399';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -172,11 +174,17 @@ function renderView() {
     renderLibrary(main);
   } else if (view.id === 'trip') {
     renderTripPage(main);
+  } else if (view.id === 'notes') {
+    renderNotes(main);
   } else {
     main.innerHTML = `<h2 class="view-page-title" tabindex="-1">${escapeHtml(view.title)}</h2>
       <p class="empty-note">${escapeHtml(view.empty)}</p>`;
   }
   main.dataset.view = view.id;
+  { const on = view.id === 'notes', book = document.getElementById('notes'), fab = document.getElementById('quickAdd'), name = on ? 'Add note' : 'Quick add a task';
+    book.classList.toggle('active', on); if (on) book.setAttribute('aria-current', 'page'); else book.removeAttribute('aria-current');
+    if (fab) { fab.title = name; fab.setAttribute('aria-label', name); } }
+  syncQuickBar();
   renderNav();   // the Pack button comes and goes with the trips and the day
   // Items ticked on Master list stay ticked there, but only that page swaps the bottom menu for their bar.
   if (view.id !== 'trip') closeTripPop();
@@ -205,13 +213,13 @@ document.getElementById('bottomNav').addEventListener('click', event => {
   const button = event.target.closest('button[data-view]');
   if (button?.dataset.view === 'trip') openPacking(); else if (button) { if (button.dataset.view === 'week') weekOffset = 0; showView(button.dataset.view); }
 });
-document.getElementById('view').addEventListener('click', event => { handleLinksClick(event) || handleTripsClick(event) || handleTaskListClick(event) || handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
-document.getElementById('view').addEventListener('input', e => handleTripsInput(e) || handleTaskListInput(e) || handleGroupSearchInput(e));
+document.getElementById('view').addEventListener('click', event => { handleNotesClick(event) || handleLinksClick(event) || handleTripsClick(event) || handleTaskListClick(event) || handleLibraryClick(event) || handleWeekClick(event) || handleRestockClick(event); });
+document.getElementById('view').addEventListener('input', e => handleNotesInput(e) || handleTripsInput(e) || handleTaskListInput(e) || handleGroupSearchInput(e));
 // Quick add: the + at the bottom right on every screen (her ask 2026-12-19).
 {
   const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
   fab.title = 'Quick add a task'; fab.setAttribute('aria-label', 'Quick add a task'); fab.innerHTML = icon('plus');
-  fab.addEventListener('click', () => { const t = currentView === 'trip' && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; if (t && ['prep', 'jobs'].includes(viewParams?.tab)) { const tr = viewTrip(); if (tr) { tripAddPrep(tr); return; } }  /* her ask 2026-12-22 2:55 PM: + on Prep adds a job */ openQuickAdd(t ? { mode: 'pack', trip: t, section: tripOpenSection() } : currentView === 'trip' ? { mode: 'pack' } : {}); }); document.body.append(fab);
+  fab.addEventListener('click', () => { if (currentView === 'notes') { openNoteEditor(); return; } const t = currentView === 'trip' && viewParams?.eventId ? { eventId: viewParams.eventId, start: viewParams.start } : null; if (t && ['prep', 'jobs'].includes(viewParams?.tab)) { const tr = viewTrip(); if (tr) { tripAddPrep(tr); return; } }  /* her ask 2026-12-22 2:55 PM: + on Prep adds a job */ openQuickAdd(t ? { mode: 'pack', trip: t, section: tripOpenSection() } : currentView === 'trip' ? { mode: 'pack' } : {}); }); document.body.append(fab);
 }
 document.getElementById('view').addEventListener('change', event => { handleStepsChange(event) || handleTripsChange(event) || handleTaskListChange(event) || handleWeekChange(event) || handleRestockChange(event); });
 document.getElementById('topActions').addEventListener('click', event => {
@@ -219,6 +227,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   if (button.id === 'undo') undoChange();
   else if (button.id === 'redo') redoChange();
   else if (button.id === 'packing') tapSuitcase();
+  else if (button.id === 'notes') tapNotes();
   else if (button.id === 'settings') settingsOpen() ? closeSettings() : openSettings();
   else if (button.id === 'help') openHelp();
   else if (button.id === 'settingsDone') closeSettings();
@@ -240,7 +249,7 @@ function syncQuickBar() {
   if (!quickBar) return;
   for (const b of quickBar.querySelectorAll('[data-quick]')) {
     const real = document.getElementById(b.dataset.quick); b.hidden = !real; if (!real) continue;
-    b.innerHTML = real.innerHTML; b.title = real.title; b.setAttribute('aria-label', real.getAttribute('aria-label')); b.disabled = real.disabled;
+    b.innerHTML = real.innerHTML; b.title = real.title; b.setAttribute('aria-label', real.getAttribute('aria-label')); b.disabled = real.disabled; if (b.dataset.quick === 'notes') b.classList.toggle('active', real.classList.contains('active'));
   }
 }
 function showQuickBar(shown) {
@@ -350,7 +359,7 @@ window.addEventListener('popstate', event => {
   const from = currentView;
   showView(event.state?.taskPlannerView || 'today', { push: false, params: event.state?.params ?? null });
   if (event.state?.spot && from !== 'today' && currentView === 'today') openTodaySpot(event.state.spot);   // back from a task opened on This Week (S276)
-  if (event.state?.listSpot !== undefined && currentView === 'tasks') openListSpot(event.state.listSpot);   // back from a task opened on a to-do list (S345)
+  if (event.state?.listSpot !== undefined && currentView === 'tasks') openListSpot(event.state.listSpot);   // back from a task opened on a to-do list (S347)
 });
 onDataChange(() => { updateTopActions(); renderView(); });
 // Coming back to the app on a later day moves undone tasks to today (or plans the new week).

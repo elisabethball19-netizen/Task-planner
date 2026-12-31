@@ -1109,6 +1109,7 @@ body.trip-selecting .quick-add-fab{display:none}
 #topQuickBar{position:fixed;top:0;left:50%;width:100%;max-width:760px;display:flex;gap:6px;padding:6px 14px;background:#fff;border-bottom:1px solid #dfe6e1;box-shadow:0 2px 6px rgba(0,0,0,.08);z-index:40;transform:translate(-50%,-110%);transition:transform .18s ease;pointer-events:none}
 #topQuickBar.show{transform:translate(-50%,0);pointer-events:auto}
 #topQuickBar .iconbtn{width:42px;height:42px;padding:6px;color:#444}
+#topQuickBar .iconbtn.active{color:var(--sage-active)}
 #topQuickBar .iconbtn[hidden]{display:none}
 #copyLink svg,#topQuickBar [data-quick=copyLink] svg{width:20px;height:20px;stroke-width:2.2}/* the chain fills its box more than the gear and ? beside it: drawn smaller to look their size, with a thicker stroke so its line matches theirs (her note 2026-12-26) */
 #topQuickBar svg{width:24px;height:24px}
@@ -1380,3 +1381,24 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .warn-kind label{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:calc(16px * var(--text-factor,1));line-height:1.25}
 .warn-kind small{display:block;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary)}
 .warn-kind .iconbtn{flex:none;width:44px;height:44px;border:0;background:none}
+/* Seven icons and the version on one line on the narrowest phones (the copy link icon on, S347) */
+@media(max-width:340px){.top-actions{column-gap:0}.app-version{padding-left:4px}}
+/* Notes page (S347, js/notes.js): the look of Meal Rotation's .kitchen-note-row and its sheet */
+.note-list{display:flex;flex-direction:column;gap:6px}
+.notes-page{margin-top:10px}
+.note-row{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:46px;padding:9px 12px;border:1px solid #d8dce1;border-radius:12px;background:#fff;color:var(--text);font:inherit;text-align:left;touch-action:pan-y pinch-zoom}
+.note-row-text{flex:1;min-width:0;align-self:center}
+.note-row strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:calc(16px * var(--text-factor,1));font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.note-row small{display:block;margin-top:2px;font-size:calc(14px * var(--text-factor,1));color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note-row mark{background:#dcebe2;color:var(--text);border-radius:3px}
+.note-pin{flex:none;display:grid;color:#637080}   /* the filled pin of a pinned task (.task-pin-mark) */
+.note-pin svg{width:20px;height:20px;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.note-row.locate-flash::before{inset:0;border-radius:12px}
+.form-dialog-body.note-sheet{overflow:hidden;gap:10px}
+.note-sheet>.note-text{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;font-size:calc(16px * var(--text-factor,1));line-height:1.55;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.note-text a{color:#2f6b4d}
+.note-add{display:flex;align-items:center;gap:4px;margin:0}
+.note-add .field-input{flex:1;min-width:0}
+.note-add .iconbtn{flex:none;width:44px;height:44px;margin-right:-10px;color:#444}
+.note-add .field-input:placeholder-shown+.iconbtn{display:none}
+.field-notes.note-box{min-height:150px}
