@@ -908,7 +908,7 @@ function moveEntry(data, id, day, today) {
 }
 /* S328 (her note 2026-12-30 9:43 PM: 'if a task is flexible, I want to do it less often, not more often'): a flexible task that comes every few days keeps its
    full time between turns. Where one was done, or is on a day she picked, the turns the app planned closer to it make room: a later one goes to the first day
-   its time is up again, or waits for next week when no day is left, and one just before gives way. Nothing comes sooner, and nothing she placed moves.
+   its time is up again, or waits for next week when no day is left, and one just before gives way. Nothing comes sooner, and what she placed last never moves.
    Run by commitChange (so it is part of the same Undo) and when a week is opened. week.shifted = [{ key, date, lines: the lines as they were }]: they come
    back when that turn is no longer there (not done, or moved again). Set days, exact dates and strictly linked tasks keep their days. */
 function settleTurns(data, today) {
@@ -917,8 +917,13 @@ function settleTurns(data, today) {
   const loose = e => !e.gone && !e.done && !e.skipped && !e.picked && !e.carried && !e.late && !e.linkedTo && e.day >= from;
   const pieces = data.tasks.filter(t => t.kind === 'turn' && isRepeating(t) && !t.paused && rhythmDays(t) < 7 && !activeLinks(data, t).some(l => !l.roughly))
     .flatMap(t => (t.parts.length ? t.parts : [null]).map(p => ({ task: t, taskId: t.id, partId: p?.id || null, key: `${t.id}:${p?.id || ''}`, last: (p || t).lastDone })));
+  // S330: a day she picked gives way too when she did it, or put it on a day just before, after that: what she did last counts.
+  const pickedAt = e => e.done ? e.changedAt : e.pickedAt || e.changedAt, aheadTick = e => e.ahead && e.forDate > addDays(start, 6);
+  const yields = c => new Set(week.entries.filter(e => same(e, c) && e.picked && !e.done && !e.skipped && !e.gone && !e.carried && !e.late && !e.linkedTo && e.day >= from
+    && week.entries.some(x => { if (x === e || !same(x, e) || x.skipped || x.gone || aheadTick(x) || !(x.done || (x.picked && x.day >= from))) return false; const far = daysBetween(x.done ? x.doneDate : dateOf(x), dateOf(e)); return far >= 0 && far < gapOf(c.task) && pickedAt(x) > pickedAt(e); })));
+  const gapOf = task => taskDays(task).length < 7 ? rhythmDays(task) / 2 : rhythmDays(task);   // with picked weekdays the nearest one is near enough, as in fillWeek
   // The days it was done, or that she picked. A turn of next week ticked ahead isn't one: ticking it moves nothing else (S152).
-  const fixedOn = c => [...new Set([...week.entries.filter(e => same(e, c) && !e.gone).map(e => e.done ? !(e.ahead && e.forDate > addDays(start, 6)) && e.doneDate : e.moveTo ? !e.drop && e.moveTo : !e.skipped && (e.picked || e.carried) && e.day >= from && dateOf(e)), lastBeforeAhead(data, c.taskId, c.partId, c.last, addDays(start, 7))].filter(Boolean))].sort();
+  const fixedOn = (c, away = yields(c)) => [...new Set([...week.entries.filter(e => same(e, c) && !e.gone && !away.has(e)).map(e => e.done ? !aheadTick(e) && e.doneDate : e.moveTo ? !e.drop && e.moveTo : !e.skipped && (e.picked || e.carried) && e.day >= from && dateOf(e)), lastBeforeAhead(data, c.taskId, c.partId, c.last, addDays(start, 7))].filter(Boolean))].sort();
   let changed = false;
   week.shifted = (week.shifted || []).filter(r => {
     const c = pieces.find(p => p.key === r.key); if (c && fixedOn(c).includes(r.date)) return true;
@@ -926,15 +931,14 @@ function settleTurns(data, today) {
     for (const { was, now } of r.lines) {
       const here = week.entries.find(e => e.id === was.id), taken = week.entries.some(e => e !== here && same(e, was) && e.day === was.day && !e.skipped);
       if (was.day < from || taken || (was.linkedTo && !week.entries.some(e => e.id === was.linkedTo))) continue;
-      if (here) { if (!here.done && !here.skipped && !here.picked && here.day === now) touch(here).day = was.day; } else if (now === null) week.entries.push(touch({ ...was }));
+      if (here) { if (!here.done && !here.skipped && !here.picked && here.day === now) Object.assign(touch(here), { day: was.day }, was.picked ? { picked: true, pickedAt: pickedAt(was) } : {}); } else if (now === null) week.entries.push(touch({ ...was }));
     }
     return false;
   });
   const own = ownTimes(data), rules = apartRules(data);
   for (const c of pieces) {
-    const r = rhythmDays(c.task), days = taskDays(c.task).length, gap = days && days < 7 ? r / 2 : r;   // with picked weekdays the nearest one is near enough, as in fillWeek
-    const near = (a, b) => Math.abs(daysBetween(a, b)) < gap, fixed = fixedOn(c); let last = null;
-    for (const e of week.entries.filter(e => same(e, c) && loose(e)).sort((a, b) => a.day - b.day)) {
+    const gap = gapOf(c.task), near = (a, b) => Math.abs(daysBetween(a, b)) < gap, away = yields(c), fixed = fixedOn(c, away); let last = null;
+    for (const e of week.entries.filter(e => same(e, c) && (loose(e) || away.has(e))).sort((a, b) => a.day - b.day)) {
       const on = dateOf(e), fix = fixed.filter(d => near(d, on)).pop(), by = fix || last?.by || null;
       if (!fix && !(last && near(last.date, on))) { last = { date: on, by: null }; continue; }   // far enough
       const mates = linkedEntries(week, e.id).filter(x => !x.done && !x.skipped), lines = [e, ...mates], was = lines.map(x => ({ was: { ...x } }));
@@ -943,7 +947,7 @@ function settleTurns(data, today) {
         && (mustDo(c.task) || !own || !c.task.minutes || taskHelper(data, c.task) || dayRoom(data, date, week.nudge) - spareLoad(data, week, d) >= entryMinutes(data, e)); };
       let to = null; if (!fix || fix <= on) for (let d = e.day + 1; d < 7 && to === null; d++) if (ok(d)) to = d;
       if (to === null) week.entries = week.entries.filter(x => !lines.includes(x));
-      else { moveEntry(data, e.id, to, today); lines.forEach(x => { delete x.forDate; }); last = { date: dateOf(e), by }; }
+      else { moveEntry(data, e.id, to, today); lines.forEach(x => { delete x.forDate; }); delete e.picked; delete e.pickedAt; last = { date: dateOf(e), by }; }
       was.forEach((w, i) => { w.now = to === null ? null : lines[i].day; }); changed = true;
       if (!by) continue;   // two planned ones came close by an edit: nothing to go back to
       const note = week.shifted.find(x => x.key === c.key && x.date === by); if (note) note.lines.push(...was); else week.shifted.push({ key: c.key, date: by, lines: was });
@@ -966,7 +970,7 @@ function rescheduleEntry(data, id, date, today) {
     const from = e.moveTo || addDays(week.weekStart, e.day), moved = addDays(from, shift), to = moved < today ? today : moved, day = daysBetween(week.weekStart, to), t = data.tasks.find(x => x.id === e.taskId);
     if (!e.moveTo) keepTurn(week, e);
     delete e.moveTo; delete e.movedOn;
-    Object.assign(e, day > 6 ? { skipped: true, moveTo: to, movedOn: movedSince(data, e, today) } : { skipped: false, day }, { carried: false, picked: true });
+    Object.assign(e, day > 6 ? { skipped: true, moveTo: to, movedOn: movedSince(data, e, today) } : { skipped: false, day }, { carried: false, picked: true, pickedAt: Date.now() });
     if (!e.skipped) { delete e.crossed; delete e.emptied; }   // a line left out by hand and then given a day is a normal line again (S307)
     // Done after its own date, so the next date still comes (exactDateOpen).
     if (FIXED_KINDS.includes(t.kind) && to > e.forDate) e.late = true;
@@ -1795,17 +1799,19 @@ function shiftLine(d, spot, today) {
   if (line && !line.picked && !isSpare(line)) reschedulePreview(d, e.taskId, e.partId || null, spot.date, date, today);
 }
 /* The other days left in this week, for Swap day: [{ day, off, lines: [{ ids, taskId, partId, off }] }], a task's steps on one day as one
-   (partId null). off: that would put a task on a day twice, or beside one it is kept apart from, or the two are linked and move together. */
+   (partId null). twin: another turn of the same task. off: that would put a task on a day twice, or beside one it is kept apart from, or the two are linked and move together. */
 function swapDays(data, ids, today) {
   const week = data.week, mine = week.entries.filter(e => ids.includes(e.id)), day = mine[0].day, key = e => `${e.taskId}:${e.partId || ''}`, own = new Set(mine.map(key)), out = [];
   const rules = apartRules(data), clash = (list, others) => list.some(e => others.some(x => apartClash(rules, x, e)));   // kept apart from something on the other day
-  const open = d => week.entries.filter(e => e.day === d && !e.skipped && entryTask(data, e)), here = new Set(open(day).filter(e => !ids.includes(e.id)).map(key)), tied = new Set(ids.flatMap(id => linkedEntries(week, id).map(e => e.id)));
+  // Another turn of a flexible task that comes every few days makes room by itself (settleTurns), so it is no reason not to trade (S331).
+  const gives = e => { const t = entryTask(data, e); return !e.done && !e.carried && !e.late && !e.linkedTo && t.kind === 'turn' && isRepeating(t) && rhythmDays(t) < 7 && !activeLinks(data, t).some(l => !l.roughly); };
+  const open = d => week.entries.filter(e => e.day === d && !e.skipped && entryTask(data, e)), here = new Set(open(day).filter(e => !ids.includes(e.id) && !gives(e)).map(key)), tied = new Set(ids.flatMap(id => linkedEntries(week, id).map(e => e.id)));
   for (let d = Math.max(0, daysBetween(week.weekStart, today)); d < 7; d++) {
     if (d === day) continue;
-    const there = open(d), off = there.some(e => own.has(key(e))), byTask = new Map();
+    const there = open(d), off = there.some(e => own.has(key(e)) && !gives(e)), byTask = new Map();
     for (const e of there) if (!e.done) byTask.set(e.taskId, [...(byTask.get(e.taskId) || []), e]);
-    out.push({ day: d, off, lines: [...byTask.values()].map(list => ({ ids: list.map(e => e.id), taskId: list[0].taskId, partId: list.length > 1 ? null : list[0].partId || null, minutes: list.reduce((n, e) => n + entryMinutes(data, e), 0),
-      off: off || clash(mine, there.filter(e => !list.includes(e))) || clash(list, open(day).filter(e => !ids.includes(e.id))) || list.some(e => here.has(key(e)) || tied.has(e.id) || linkedEntries(week, e.id).some(x => ids.includes(x.id))) })) });
+    out.push({ day: d, off, lines: [...byTask.values()].map(list => ({ ids: list.map(e => e.id), taskId: list[0].taskId, partId: list.length > 1 ? null : list[0].partId || null, minutes: list.reduce((n, e) => n + entryMinutes(data, e), 0), ...(list.some(e => own.has(key(e))) ? { twin: true } : {}),
+      off: off || list.some(e => own.has(key(e))) || clash(mine, there.filter(e => !list.includes(e))) || clash(list, open(day).filter(e => !ids.includes(e.id))) || list.some(e => here.has(key(e)) || tied.has(e.id) || linkedEntries(week, e.id).some(x => ids.includes(x.id))) })) });
   }
   return out;
 }
@@ -1902,7 +1908,7 @@ function landMoved(data, entries, week, today) {
     const mine = week.entries.indexOf(e); if (mine >= 0) week.entries.splice(mine, 1);
     if (!task || at > 6 || moveSettled(data, e) || week.entries.some(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && !x.gone && (x.day === at || e.oneTime))) continue;
     const { moveTo, movedOn, linkedTo, crossed, emptied, ...rest } = e;
-    week.entries.push({ ...rest, id: newId(), day: at, skipped: false, carried: day < at, changedAt: Date.now() });
+    week.entries.push({ ...rest, ...(e.picked ? { pickedAt: e.pickedAt || e.changedAt } : {}), id: newId(), day: at, skipped: false, carried: day < at, changedAt: Date.now() });
   }
 }
 

@@ -13,7 +13,7 @@ function refreshWeek() {
   if (needsWelcome() || !appData.tasks.length) return;
   const today = todayString(), week = appData.week;
   const stale = !week || week.weekStart !== weekStartOf(today, firstWeekday(appData)) || !week.entries.length || week.nudge   // S307: Busy week / Light week are gone; a week still set to one is planned again as usual
-    || week.entries.some(e => waitingEntry(appData, e, todayIndex(today))) || comeBack(appData, week, today).length > 0;
+    || week.entries.some(e => waitingEntry(appData, e, todayIndex(today))) || comeBack(appData, week, today).length > 0 || settleTurns({ ...appData, week: clone(week) }, today);   // S330: turns too close together, as a plan from before v383 can have
   if (!stale) return;
   saveQuietly(d => {
     if (d.week && d.week.weekStart === weekStartOf(today, firstWeekday(d)) && !d.week.entries.length) d.week = makeWeekPlan(d, today);
@@ -1220,7 +1220,7 @@ function showPocket(minutes) {
         const todayIdx = todayIndex(today);
         for (const item of option) {
           const e = item.entryId && findEntry(d, item.entryId);
-          if (e) { moveEntry(d, e.id, todayIdx, today); delete e.spare; if (isRepeating(d.tasks.find(t => t.id === e.taskId))) e.picked = true; }   // picked for today, so it stays until done (S220), and later turns keep their distance (S328)
+          if (e) { moveEntry(d, e.id, todayIdx, today); delete e.spare; if (isRepeating(d.tasks.find(t => t.id === e.taskId))) Object.assign(e, { picked: true, pickedAt: Date.now() }); }   // picked for today, so it stays until done (S220), and later turns keep their distance (S328)
           else d.week.entries.push(newEntry({ taskId: item.taskId, partId: item.partId, day: todayIdx, ...(isRepeating(d.tasks.find(t => t.id === item.taskId)) ? { picked: true } : { oneTime: true }) }));
         }
       });

@@ -69,7 +69,7 @@ function changeWindow(at) {
       body.addEventListener('click', e => {
         const sec = e.target.closest('[data-sec]')?.dataset.sec, way = e.target.closest('[data-change]')?.dataset.change;
         if (sec && !q) { if (!openSecs.delete(sec)) openSecs.add(sec); draw(); list.querySelector(`[data-sec="${sec}"]`).focus({ preventScroll: true }); }
-        if (way === 'swap') openSwapDay(at, sized, days, done);
+        if (way === 'swap') openSwapDay(at, sized, name, days, done);
         if (way === 'suggest') openSuggestTask(sized, at.ideas(), today, save, c => done(here(c)), goesHtml, goesTap);
       });
       draw();
@@ -85,7 +85,7 @@ function changeWindow(at) {
 function pickFoot(body) { const foot = document.createElement('div'); foot.className = 'pick-foot'; foot.setAttribute('role', 'status'); foot.hidden = true; body.after(foot); return foot; }
 const pickedLine = (list, after = '') => `<p class="pick-total"><strong>${list.length} picked${displaySetting('showMinutes') ? `, ${minutesText(list.reduce((n, c) => n + c.minutes, 0))}` : ''}</strong>${escapeHtml(after)}</p>`;
 // Swap day: the other days left in the week in their colors, each with its open tasks; a day with none just takes the task.
-function openSwapDay(at, name, days, done) {
+function openSwapDay(at, name, plain, days, done) {   // name: with its minutes; plain: without
   // One or more tasks of one day (S266); a tap on another day starts over there. '-' = that day has nothing planned, so the task just moves.
   let on = -1; const picked = new Set();
   const dialog = openFormDialog({
@@ -93,9 +93,10 @@ function openSwapDay(at, name, days, done) {
     build: body => {
       const showMinutes = displaySetting('showMinutes');
       const row = (value, text, small, off) => `<label class="choice-option${off ? ' is-off' : ''}"><input type="checkbox" class="pick-check" value="${value}"${off ? ' disabled' : ''}><span class="change-task-name">${escapeHtml(text)}${small ? `<small>${escapeHtml(small)}</small>` : ''}</span></label>`;
+      const already = x => `${plain} is already on ${WEEKDAYS[weekdayAt(x.day)]}`;
       body.innerHTML = `<p class="field-hint">Pick one or more tasks from one day to trade days with ${escapeHtml(name)}.</p>${days.map((x, i) => `<div class="swap-day day-${weekdayAt(x.day)}" role="group" aria-label="${WEEKDAYS[weekdayAt(x.day)]}"><strong>${WEEKDAYS[weekdayAt(x.day)]}</strong>${x.lines.length
-        ? x.lines.map((l, k) => row(`${i} ${k}`, changeName(l), l.off ? x.off ? 'It’s on this day already' : 'Can’t trade with this one' : showMinutes ? minutesText(l.minutes) : '', l.off)).join('')
-        : row(`${i} -`, x.off ? 'It’s on this day already' : 'Nothing planned: move it here', '', x.off)}</div>`).join('')}`;
+        ? x.lines.map((l, k) => row(`${i} ${k}`, changeName(l), l.off ? x.off || l.twin ? already(x) : 'Can’t trade with this one' : showMinutes ? minutesText(l.minutes) : '', l.off)).join('')
+        : row(`${i} -`, x.off ? already(x) : 'Nothing planned: move it here', '', x.off)}</div>`).join('')}`;
       const foot = pickFoot(body), paint = () => {
         body.querySelectorAll('.pick-check').forEach(i => { const [d, k] = i.value.split(' '); i.checked = +d === on && picked.has(k); i.closest('label').classList.toggle('selected', i.checked); });
         foot.hidden = !picked.size;

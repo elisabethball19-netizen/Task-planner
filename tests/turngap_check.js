@@ -1,5 +1,5 @@
 // S328 (her note 2026-12-30 9:43 PM): a flexible (About every) task is done less often, never more often. When one turn moves, or is done on another day, the turns
-// the app planned after it keep the full time: they move later or wait for next week, in the same Undo. Set days, exact dates and days she picked stay.
+// the app planned after it keep the full time: they move later or wait for next week, in the same Undo. Set days, exact dates and the day she picked last stay (S330).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
@@ -27,8 +27,17 @@ let failures = 0; const eq = (name, got, want) => { const good = JSON.stringify(
       set([plants(), bills], [['plants', 2], ['plants', 5], ['bills', 4]]); const plain = JSON.stringify(appData.week.entries);
       commitChange('Swap days', x => { rescheduleEntry(x, line(2), day(4), NOW); rescheduleEntry(x, line(4, 'bills'), day(2), NOW); }); out.swap = [on(), on('bills'), next(), undoStack.length];
       undoChange(); out.undo = [on(), JSON.stringify(appData.week.entries) === plain]; redoChange(); out.redo = on();
+      // Swap day: Sunday has a turn of it too, and its tasks can still be picked; that turn makes room (S331). A set-day task keeps its other day.
+      set([plants(), bills, T('fix', { kind: 'pinned', days: [3, 6], pinnedDay: 3 })], [['plants', 3], ['fix', 3], ['plants', 6], ['bills', 6], ['fix', 6]]);
+      const sw = id => swapDays(appData, [line(3, id)], NOW).find(x => x.day === 6), off = x => [x.off, x.lines.filter(l => !l.off).map(l => l.taskId).join()];
+      out.canSwap = [off(sw('plants')), off(sw('fix'))]; commitChange('Swap days', x => swapLines(x, [line(3)], [line(6, 'bills')], 6, NOW)); out.swapped = [on(), on('bills')]; undoChange(); out.swapUndo = on();
       // Left as it was by the version before: opening the app puts it right.
-      set([plants(), bills], [['plants', 4, { picked: true }], ['plants', 5]]); ensureWeek(appData, NOW); out.opened = on();
+      set([plants(), bills], [['plants', 4, { picked: true }], ['plants', 5]]); refreshWeek(); out.opened = on();
+      // Both planned by the app, as in her picture of Thursday and Saturday.
+      set([plants()], [['plants', 3], ['plants', 5]]); refreshWeek(); out.both = on();
+      // Saturday put there by hand (or by Later this week) before Thursday was: what she did last counts, and Undo brings it back.
+      set([plants()], [['plants', 2], ['plants', 5, { picked: true, pickedAt: 1 }]]); move(2, 3); out.last = on(); undoChange(); out.lastUndo = on();
+      set([plants()], [['plants', 3, { picked: true, pickedAt: 1 }], ['plants', 6]]); move(6, 5); out.meant = on();
       // Room later in the week: it moves along, and goes back when the first one goes back.
       set([plants()], [['plants', 2], ['plants', 5]]); move(2, 3); out.along = on(); move(3, 2); out.back = on();
       // Moved to an earlier day: the next one isn't pulled forward.
@@ -37,8 +46,7 @@ let failures = 0; const eq = (name, got, want) => { const good = JSON.stringify(
       set([plants({ lastDone: '2026-12-25' })], [['plants', 1], ['plants', 4]]); tick(1); out.late = on(); entryNotDone(appData.week.entries.find(e => e.done).id); out.notDone = on();
       set([plants({ every: 2 })], [['plants', 3], ['plants', 5]]); tick(3); out.early2 = on();
       set([plants({ every: 4 })], [['plants', 4]]); commitChange('Done today', x => markDone(x, 'plants', null, false, NOW)); out.doneOnTasks = [on(), next()];
-      // What she placed herself stays; so do set days, exact dates and strictly linked tasks.
-      set([plants()], [['plants', 2], ['plants', 5]]); move(5, 6); move(2, 4); out.hers = on();
+      // Set days, exact dates and strictly linked tasks stay.
       for (const [k, f] of Object.entries({ pinned: { kind: 'pinned', days: [2, 4], pinnedDay: 2 }, exact: { kind: 'interval', every: 2, unit: 'day', startDate: NOW } })) { set([T('fix', f)], [['fix', 2], ['fix', 4]]); move(2, 3, 'fix'); out[k] = on('fix'); }
       // What is linked to the later turn goes along with it.
       set([plants(), T('wipe', { link: { taskId: 'plants', roughly: false, days: 0, before: false } })], [['plants', 2], ['plants', 5, { id: 'lead' }], ['wipe', 5, { linkedTo: 'lead' }]]); move(2, 3); out.linked = [on(), on('wipe')];
@@ -58,10 +66,12 @@ let failures = 0; const eq = (name, got, want) => { const good = JSON.stringify(
     });
     const T = page.replace('.html', '');
     eq(`${T}: swapped to Friday, Saturday's waits for next week, one Undo`, r.swap, ['4', '2', '2027-01-04,2027-01-07,2027-01-10', 1]);
+    eq(`${T}: Swap day with a day it is on already`, r.canSwap, [[false, 'bills'], [true, '']]); eq(`${T}: that turn makes room`, r.swapped, ['6', '3']); eq(`${T}: Undo of that swap`, r.swapUndo, '3,6');
     eq(`${T}: Undo`, r.undo, ['2,5', true]); eq(`${T}: Redo`, r.redo, '4'); eq(`${T}: a week left like that is put right when the app opens`, r.opened, '4');
+    eq(`${T}: Thursday and Saturday, both planned by the app`, r.both, '3,6'); eq(`${T}: Thursday picked after Saturday was`, r.last, '3,6'); eq(`${T}: Undo of that`, r.lastUndo, '2,5'); eq(`${T}: Saturday picked after Thursday stays`, r.meant, '3,5');
     eq(`${T}: a later turn moves along`, r.along, '3,6'); eq(`${T}: and back`, r.back, '2,5'); eq(`${T}: never pulled forward`, r.earlier, '2,6');
     eq(`${T}: done a day late, the next one moves a day too`, r.late, '1x,5'); eq(`${T}: Not done brings it back`, r.notDone, '1,4'); eq(`${T}: done early, the next is far enough`, r.early2, '3x,5'); eq(`${T}: Done today on Tasks`, r.doneOnTasks, ['6', '2027-01-07']);
-    eq(`${T}: a day she picked stays`, r.hers, '4,6'); eq(`${T}: set days stay`, r.pinned, '3,4'); eq(`${T}: exact dates stay`, r.exact, '3,4'); eq(`${T}: linked tasks go along`, r.linked, ['3,6', '6']); eq(`${T}: no time that day: next week`, r.full, '3');
+    eq(`${T}: set days stay`, r.pinned, '3,4'); eq(`${T}: exact dates stay`, r.exact, '3,4'); eq(`${T}: linked tasks go along`, r.linked, ['3,6', '6']); eq(`${T}: no time that day: next week`, r.full, '3');
     eq(`${T}: moved to next week`, r.toNext, ['', '2027-01-04,2027-01-07,2027-01-10']); eq(`${T}: on Next week`, r.nextWeek, ['2027-01-05,2027-01-08', '2027-01-07,2027-01-10']); eq(`${T}: when that week starts`, r.starts, '3,6');
     eq(`${T}: no plan is ever sooner than the full time`, r.sooner, []); eq(`${T}: picked weekdays`, r.picked, '1,4'); eq(`${T}: no errors`, errors, []);
   }
