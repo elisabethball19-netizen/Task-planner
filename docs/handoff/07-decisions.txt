@@ -388,3 +388,5 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2026-12-30 5:26 PM (her marked picture) S305: the day, date and weather sit at the top of every day card, not in the middle.
 - 2026-12-30 6:06 PM (her ask) S306: a one-time task can be set for 'sometime this week', and the app finds the day. Claude's choices: a button under the calendar she already opens, not one more field; the emptiest day with room from tomorrow on, today only when no other has room; a full week makes room the same way as Later this week.
 - 2026-12-30 6:26 PM (her idea and yes) S307: no Busy week / Light week. WHY: a busy week is already in the planner through appointments and trips, and single days have their own Busy day / Light day.
+- 2026-12-30 7:48 PM S308, on the icons of an opened step: 'Remove some of this space'.
+- 2026-12-30 7:49 PM S309, on an opened step: 'tags and notes should swap places'.
