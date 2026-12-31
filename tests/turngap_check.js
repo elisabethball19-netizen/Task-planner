@@ -1,4 +1,4 @@
-// S385 (her note 2026-12-30 9:43 PM): a flexible (About every) task is done less often, never more often. When one turn moves, or is done on another day, the turns
+// S326 (her note 2026-12-30 9:43 PM): a flexible (About every) task is done less often, never more often. When one turn moves, or is done on another day, the turns
 // the app planned after it keep the full time: they move later or wait for next week, in the same Undo. Set days, exact dates and days she picked stay.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
