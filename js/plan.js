@@ -37,10 +37,13 @@ function weekStartOf(today, first = 0) { return addDays(today, -((weekdayOf(toda
 function dayIndex(today, first = 0) { return daysBetween(weekStartOf(today, first), today); }
 // Where a weekday falls in the week that starts on weekStart (pinned tasks).
 function offsetOfWeekday(weekStart, weekday) { return (weekday - weekdayOf(weekStart) + 7) % 7; }
-function rhythmDays(task) { const days = task.every * RHYTHM_DAYS[task.unit], w = monthWeeksOf(task); return w ? Math.max(7, days / w.weeks.length) : days; }
+function rhythmDays(task) { const days = task.every * RHYTHM_DAYS[task.unit], w = monthWeeksOf(task); return w ? Math.max(7, days / (w.weeks.length * weekdaysOf(w).length)) : days; }
 // The shortest time between two turns: the third and fourth Thursday are a week apart, though they come once a month (S209).
-function shortestGap(task) {
-  const w = monthWeeksOf(task); if (!w || w.weeks.length < 2) return rhythmDays(task);
+// With several weekdays (S300) the time between them differs by month, so it is counted from the turn before `date`.
+function shortestGap(task, date) {
+  const w = monthWeeksOf(task); if (!w) return rhythmDays(task);
+  if (weekdaysOf(w).length > 1) { const before = intervalDates(task, addDays(date, -Math.ceil(task.every * RHYTHM_DAYS[task.unit]) - 40), addDays(date, -1)).pop(); return before ? daysBetween(before, date) : rhythmDays(task); }
+  if (w.weeks.length < 2) return rhythmDays(task);
   const n = [...w.weeks].sort((a, b) => a - b), gaps = n.slice(1).map((x, i) => x - n[i]);
   if (task.unit === 'month' && task.every === 1) gaps.push(n[0] + (n.at(-1) === 5 ? 5 : 4) - n.at(-1));   // on to the next month
   return 7 * Math.min(...gaps);
@@ -341,7 +344,7 @@ function exactDateOpen(data, task, partId, lastDone, date) {
   return !doneEarly(data, task, partId, lastDone, date);
 }
 function doneEarly(data, task, partId, lastDone, date) {
-  if (!lastDone || lastDone > date || daysBetween(lastDone, date) >= shortestGap(task) / 2) return false;
+  if (!lastDone || lastDone > date || daysBetween(lastDone, date) >= shortestGap(task, date) / 2) return false;
   return !data.doneLog.some(l => l.taskId === task.id && (l.partId || null) === (partId || null) && l.date === lastDone && l.late);
 }
 
@@ -912,7 +915,14 @@ function alwaysRule(data, task, was, date) {
       const closing = d => addDays(d, 7).slice(0, 7) !== d.slice(0, 7), last = w.weeks.includes(5) && closing(was);
       const old = last ? 5 : weekOfMonth(was), now = last && closing(date) ? 5 : weekOfMonth(date);
       if (!w.weeks.includes(old) && w.weeks.length > 1) return null;
-      set.monthWeeks = { weekday: wd, weeks: w.weeks.includes(now) ? w.weeks : w.weeks.length === 1 ? [now] : w.weeks.map(n => n === old ? now : n).sort() };
+      const from = weekdayOf(was), days = weekdaysOf(w);
+      if (days.length > 1) {
+        // S300: only this weekday changes; another week of the month would move the other weekdays too.
+        if (!days.includes(from) || !w.weeks.includes(old)) return null;
+        const rest = days.filter(d => d !== from); if (rest.includes(wd)) return { error: `It’s already on ${WEEKDAYS[wd]}s. Pick another day.` };
+        if (now !== old) return { error: `That’s another week of the month, so its other day${rest.length > 1 ? 's' : ''} would move too. Pick Just this once, or change it under On in Edit task.` };
+        set.monthWeeks = makeMonthWeeks([...rest, wd], w.weeks); if (was < date) set.startDate = was;   // its other days in between stay
+      } else set.monthWeeks = makeMonthWeeks([wd], w.weeks.includes(now) ? w.weeks : w.weeks.length === 1 ? [now] : w.weeks.map(n => n === old ? now : n));
     }
     const on = task.unit === 'week' ? ` on ${WEEKDAYS[wd]}` : task.unit === 'day' ? '' : ` ${monthDayText(date, task.unit, set.monthWeeks)}`;
     return { set, text: `${lower(task)}${on}, starting ${friendlyDate(date, parseDate(date))}` };

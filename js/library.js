@@ -311,7 +311,8 @@ const activeMonthsText = months => monthsText(months) || 'All year';
 function openMonthDayDialog({ unit, every, start, monthWeeks }, onPick) {
   const day = Number(start.slice(8, 10)), wd = WEEKDAYS[weekdayOf(start)];
   let kind = unit === 'week' ? 'week' : monthWeeks ? 'weeks' : 'date';
-  const weeks = { weekday: monthWeeks?.weekday ?? weekdayOf(start), weeks: [...(monthWeeks?.weeks || [weekOfMonth(start)])] };
+  const weeks = { days: monthWeeks ? [...weekdaysOf(monthWeeks)] : [weekdayOf(start)], weeks: [...(monthWeeks?.weeks || [weekOfMonth(start)])] };
+  const missing = () => !weeks.days.length ? 'Pick at least one weekday.' : !weeks.weeks.length ? 'Pick at least one week.' : '';
   const rows = [...(unit === 'week' ? [['week', every === 1 ? `Every ${wd}` : `Every ${every} weeks on ${wd}`]] : []),
     ['date', unit === 'year' ? `${MONTHS[Number(start.slice(5, 7)) - 1]} ${day}` : `The ${ordinal(day)} of the month`], ['weeks', 'A weekday, like the first Friday']];
   return openFormDialog({
@@ -321,15 +322,15 @@ function openMonthDayDialog({ unit, every, start, monthWeeks }, onPick) {
       const draw = () => {
         const to = unit === 'week' ? 'month' : unit, n = unit === 'week' ? 1 : every;
         body.innerHTML = `<div class="radio-picks stacked" role="group" aria-label="Which day?">${rows.map(([k, t]) => `<button type="button" class="radio-pick" data-day-kind="${k}" aria-pressed="${kind === k}">${t}</button>`).join('')}</div>
-          ${kind === 'weeks' ? `<div class="field"><span class="field-label">Weekday</span>${dayCircles('week-day', [weeks.weekday])}</div>
+          ${kind === 'weeks' ? `<div class="field"><span class="field-label">Weekdays</span>${dayCircles('week-day', weeks.days)}</div>
           <div class="field"><span class="field-label">Weeks of the month</span><div class="week-chips">${Object.entries(WEEK_WORDS).map(([k, t]) => `<button type="button" class="month-chip" data-month-week="${k}" aria-pressed="${weeks.weeks.includes(Number(k))}">${capitalize(t)}</button>`).join('')}</div>
-          <p class="sched-summary" role="status">${weeks.weeks.length ? `${rhythmText({ every: n, unit: to })} ${monthDayText(start, to, weeks)}` : 'Pick at least one week.'}</p></div>` : ''}`;
+          <p class="sched-summary" role="status">${missing() || `${rhythmText({ every: n, unit: to })} ${monthDayText(start, to, makeMonthWeeks(weeks.days, weeks.weeks))}`}</p></div>` : ''}`;
       };
       body.addEventListener('click', event => {
         const b = event.target.closest('[data-day-kind],[data-week-day],[data-month-week]'); if (!b) return;
         const { dayKind, weekDay, monthWeek } = b.dataset;
         if (dayKind) kind = dayKind;
-        else if (weekDay !== undefined) weeks.weekday = Number(weekDay);
+        else if (weekDay !== undefined) { const n = Number(weekDay); weeks.days = weeks.days.includes(n) ? weeks.days.filter(x => x !== n) : [...weeks.days, n]; }
         else { const n = Number(monthWeek); weeks.weeks = weeks.weeks.includes(n) ? weeks.weeks.filter(x => x !== n) : [...weeks.weeks, n].sort((a, c) => a - c); }
         draw();
         body.querySelector(dayKind ? `[data-day-kind="${dayKind}"]` : weekDay !== undefined ? `[data-week-day="${weekDay}"]` : `[data-month-week="${monthWeek}"]`).focus({ preventScroll: true });
@@ -337,8 +338,8 @@ function openMonthDayDialog({ unit, every, start, monthWeeks }, onPick) {
       draw();
     },
     onSave: () => {
-      if (kind === 'weeks' && !weeks.weeks.length) throw Error('Pick at least one week.');
-      onPick(kind === 'week' || unit !== 'week' ? unit : 'month', kind === 'weeks' ? weeks : null);
+      if (kind === 'weeks' && missing()) throw Error(missing());
+      onPick(kind === 'week' || unit !== 'week' ? unit : 'month', kind === 'weeks' ? makeMonthWeeks(weeks.days, weeks.weeks) : null);
     }
   });
 }

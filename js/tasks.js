@@ -18,7 +18,8 @@
        Roughly task without Must get done, and false = she turned it off, S146: read it through offTrips in js/plan.js),
      mustDo ('turn' only, S135: true = always gets a spot when it's due, even in a full week, and a missed one moves to today until done), canWait ('turn' only, S218: true = may wait a whole other turn in full weeks; never with mustDo),
      monthWeeks ('interval' in months or years, S209, her yes 2026-12-28; missing = on startDate's date): { weekday (0 = Monday),
-       weeks: some of 1-4 and 5 = the last }, like the third and fourth Thursday. startDate needs not be such a day: the first
+       weeks: some of 1-4 and 5 = the last, weekdays (S300, only with more than one: all of them, weekday = the first; read
+       through weekdaysOf, made by makeMonthWeeks) }, like the third and fourth Thursday or the last Monday and Wednesday. startDate needs not be such a day: the first
        one on or after it counts. (Before v296: onWeekday 'nth' / 'last', read from startDate; weekdayToWeeks changes it once.)
      bySteps (true = a one-time task made with Split it up, S235: its steps are planned one at a time, never as a whole),
      pinTop (true = a one-time task she pinned, goes first into spare time, S233), dueDate (one-time tasks: 'YYYY-MM-DD' to plan it on, or null = no date), paused (true = in Paused),
@@ -168,7 +169,7 @@ function validateTask(task, groups) {
   if (task.kind === 'interval' && task.until && (!isDateString(task.until) || task.until < task.startDate)) throw Error('Pick an end date on or after the first date.');
   if (task.monthWeeks !== undefined) {
     const w = task.monthWeeks;
-    if (!w || !Number.isInteger(w.weekday) || w.weekday < 0 || w.weekday > 6 || !Array.isArray(w.weeks) || !w.weeks.length || w.weeks.some(n => !WEEK_WORDS[n])) throw Error('Pick at least one week of the month.');
+    if (!w || !Number.isInteger(w.weekday) || w.weekday < 0 || w.weekday > 6 || (w.weekdays !== undefined && (!Array.isArray(w.weekdays) || !w.weekdays.length || w.weekdays.some(n => !WEEKDAYS[n]))) || !Array.isArray(w.weeks) || !w.weeks.length || w.weeks.some(n => !WEEK_WORDS[n])) throw Error('Pick at least one week of the month.');
     if (task.kind === 'interval' && task.until && task.until < firstTurn(task)) throw Error('Pick an end date on or after the first date.');
   }
   if (!Array.isArray(task.months) || task.months.some(m => !Number.isInteger(m) || m < 1 || m > 12)) throw Error('The active months are not valid.');
@@ -204,11 +205,21 @@ function ordinal(n) { return n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', '
 function monthWeeksOf(task) { return task.monthWeeks && ['month', 'year'].includes(task.unit) && isDateString(task.startDate) ? task.monthWeeks : null; }
 // The week of its month a date is in, as a choice: the 1st-28th by number, later ones the last.
 function weekOfMonth(date) { const day = Number(date.slice(8, 10)); return day > 28 ? 5 : Math.ceil(day / 7); }
-function weeksText({ weekday, weeks }) { return `${[...weeks].sort((a, b) => a - b).map(n => WEEK_WORDS[n]).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${WEEKDAYS[weekday]}`; }
+// Its weekdays (S300, her ask 2026-12-30: more than one, each in every week she picked).
+function weekdaysOf(w) { return w.weekdays?.length ? w.weekdays : [w.weekday]; }
+function makeMonthWeeks(weekdays, weeks) { const d = [...new Set(weekdays)].sort((a, b) => a - b); return { weekday: d[0], weeks: [...weeks].sort((a, b) => a - b), ...(d.length > 1 ? { weekdays: d } : {}) }; }
+// 'third and fourth Thursday', 'last Monday and Wednesday', 'first Mon, Wed and Fri' (short names from three on).
+function weeksText(w) {
+  const list = l => l.join(', ').replace(/, ([^,]*)$/, ' and $1'), days = weekdaysOf(w);
+  return `${list([...w.weeks].sort((a, b) => a - b).map(n => WEEK_WORDS[n]))} ${list(days.map(d => (days.length > 2 ? SHORT_DAYS : WEEKDAYS)[d]))}`;
+}
 // Its dates in the month of `date`; the fourth and the last can be the same day.
-function weeksInMonth(date, { weekday, weeks }) {
-  const m = `${date.slice(0, 7)}-01`, first = addDays(m, (weekday - weekdayOf(m) + 7) % 7), fifth = addDays(first, 28), last = fifth.slice(0, 7) === m.slice(0, 7) ? fifth : addDays(first, 21);
-  return [...new Set(weeks.map(n => n === 5 ? last : addDays(first, 7 * (n - 1))))].sort();
+function weeksInMonth(date, w) {
+  const m = `${date.slice(0, 7)}-01`;
+  return [...new Set(weekdaysOf(w).flatMap(weekday => {
+    const first = addDays(m, (weekday - weekdayOf(m) + 7) % 7), fifth = addDays(first, 28), last = fifth.slice(0, 7) === m.slice(0, 7) ? fifth : addDays(first, 21);
+    return w.weeks.map(n => n === 5 ? last : addDays(first, 7 * (n - 1)));
+  }))].sort();
 }
 // The first month (as its 1st) that has one of its dates on or after startDate; every N months or years counts from there.
 function firstWeeksMonth(task, w) {
