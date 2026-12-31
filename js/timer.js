@@ -7,7 +7,7 @@
    forDate (started on Next week, S185: the turn it is for; entryId is null then),
    steps ([{ entryId, partId }]: all of a task's steps on one day timed together; Stop shares the minutes out by how long each is set to),
    everyDay (true for a daily task, which has no line on the week),
-   tick (true for one step started from a Steps bar, S290: Stop ticks it as its box does) } */
+   tick (true for one step started from a Steps bar, S291: Stop ticks it as its box does) } */
 const TIMER_RUNS = 3;
 function timerElapsed(timer, now = Date.now()) {
   if (!timer) return 0;
@@ -57,7 +57,7 @@ function startDailyTimer(taskId) {
   openEntry = null;
   commitChange('Start timer', d => { d.timer = { entryId: null, taskId, partId: null, everyDay: true, startedAt: Date.now(), pausedMs: 0, pausedAt: null }; });
 }
-// One step from a Steps bar or Today (S290), planned or not: Stop ticks it like its box does.
+// One step from a Steps bar or Today (S291), planned or not: Stop ticks it like its box does.
 function startStepTimer(taskId, partId) {
   if (appData.timer || !findTask(taskId)?.parts.some(p => p.id === partId)) return;
   openStepRow = null;
