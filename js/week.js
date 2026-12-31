@@ -1145,7 +1145,7 @@ function setDayNudge(date, value) {
   const kind = dayKindOn(appData, date) === value ? 'normal' : value, today = todayString(); openEntry = null; keepComingRoom();
   commitChange(DAY_KINDS.find(k => k[0] === kind)[1], d => {
     const k = editDayKinds(d);
-    if (kind === usualKindOn(d, date)) delete k.dates[date]; else k.dates[date] = kind;
+    if (kind === (k.weekly[weekdayOf(date)] || 'normal')) delete k.dates[date]; else k.dates[date] = kind;
     if (daysBetween(d.week.weekStart, date) <= 6) d.week = replanWeek(d, d.week, today);   // next week's preview follows by itself
   });
   document.querySelector(`[data-action=day-nudge][data-nudge="${value}"]`)?.focus({ preventScroll: true });
@@ -1155,14 +1155,14 @@ function setDayNudge(date, value) {
 function openDayKind(day) {
   const week = appData.week, date = addDays(week.weekStart, day), wd = weekdayOf(date), today = todayString();
   const kinds = appData.settings.dayKinds || {}, onlyDate = !!kinds.dates?.[date];
-  const holiday = holidaysOn(appData, date).join(' and ');   // S341: a holiday is about that date
-  let repeat = onlyDate || holiday ? 'date' : 'weekly';
+  const holiday = holidaysOn(appData, date).join(' and ');   // S341
+  let repeat = onlyDate ? 'date' : 'weekly';
   const dialog = openFormDialog({
     title: parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }), saveLabel: 'Save day',
     build: body => {
       const current = dayKindOn(appData, date);
       const sky = date < today ? '' : dateWeatherWords(date);   // O25
-      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}${holiday ? `<p class="field-hint">${escapeHtml(holiday)} gets fewer tasks, like a Busy day. What you pick here for this week wins.</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
+      body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}${holiday ? `<p class="field-hint">${escapeHtml(holiday)} counts as 2 hours taken, so fewer tasks are planned.</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
         `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
         <div class="radio-picks day-repeat" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
           `<button type="button" class="radio-pick" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;

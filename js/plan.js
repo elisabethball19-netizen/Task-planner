@@ -199,17 +199,13 @@ function newEntry(fields) { return { id: newId(), partId: null, done: false, don
 const DAY_KINDS = [['normal', 'Normal day'], ['busy', 'Busy day'], ['light', 'Light day'], ['off', "Don't schedule anything"]];
 const DAY_WEIGHT = { normal: 1, busy: 0.5, light: 1.5, off: 0 };
 function dayKindOn(data, date) {
-  return data.settings?.dayKinds?.dates?.[date] || usualKindOn(data, date);
+  const k = data.settings?.dayKinds;
+  return k?.dates?.[date] || k?.weekly?.[weekdayOf(date)] || 'normal';
 }
-// Without what she set for that one date: a holiday that is on is a Busy day (S341, js/holidays.js), except on a weekday without tasks.
-function usualKindOn(data, date) {
-  const weekly = data.settings?.dayKinds?.weekly?.[weekdayOf(date)] || 'normal';
-  return weekly !== 'off' && holidaysOn(data, date).length ? 'busy' : weekly;
-}
-// The holiday's name and the kind of day, for the small line on a day; a holiday's own kind goes without saying.
+// The holiday's name (S341) and the kind of day, for the small line on a day.
 function dayKindText(data, date) {
-  const kind = dayKindOn(data, date), names = holidaysOn(data, date);
-  return [...names, ...(kind === (names.length ? 'busy' : 'normal') ? [] : [DAY_KINDS.find(k => k[0] === kind)[1]])].join(' · ');
+  const kind = dayKindOn(data, date);
+  return [...holidaysOn(data, date), ...(kind === 'normal' ? [] : [DAY_KINDS.find(k => k[0] === kind)[1]])].join(' · ');
 }
 // How big a day's share is next to the others: by its kind, and by her own time for that weekday when she set one (O24).
 function dayWeight(data, date) { return (DAY_WEIGHT[dayKindOn(data, date)] ?? 1) * (ownTimes(data)?.[weekdayOf(date)] ?? 60) / 60; }
@@ -332,13 +328,16 @@ function incomingLoad(data, weekStart, startDay) {
 /* Trips and company (S137, her rules 2026-12-27; before, nothing at all was planned on a trip day): Set days, Exact date,
    one-time and 'Must get done' tasks treat a trip day like any other day, for planning and for carrying over. Any other
    Roughly task stays off trips. Each repeating task has its own switches at the bottom of Edit task: 'Don’t schedule during trips'
-   (task.noTrips, set only by hand; missing = the default, on for Roughly without Must get done, S146) and '… company' (task.noCompany): a Roughly turn on such a day goes on
+   (task.noTrips, set only by hand; missing = the default, on for Roughly without Must get done, S146) and '… company' (task.noCompany) and '… on holidays' (task.noHolidays, S343): a Roughly turn on such a day goes on
    another day when there is time (a 'Must get done' one that week if there is a day), a Set days or Exact date one on the first free day after (makeUps, S214). Every day tasks: everyDayFilter. */
 function offTrips(task) { return task.noTrips ?? (task.kind === 'turn' && isRepeating(task) && !mustDo(task)); }
 function keptOff(data, task, date) {
   if (offTrips(task) && isTripDay(data, date)) return true;
+  if (task.noHolidays && holidaysOn(data, date).length) return true;   // S343, the holidays that are on in Settings
   return !!task.noCompany && !!rangeOn(data, date, 'company');
 }
+// The three switches as one word, to see whether an edit changed them.
+const keepOffKey = t => [offTrips(t), !!t.noCompany, !!t.noHolidays].join();
 /* S214 (her pick 2026-12-29): a Set days or Exact date turn that a trip or company takes goes on the first free day after it,
    unless the task's next turn lands within a week of that day; then it waits for that one, so nothing doubles up.
    freeDayAfter: the first day after `date` the task may be on, not a day without tasks when one of the next days will do. */
@@ -351,7 +350,7 @@ function freeDayAfter(data, task, date) {
 }
 // The turns that land from `from` to `to` that way: [{ date (the turn's own), on (where it goes) }], in order.
 function makeUps(data, task, from, to) {
-  if (!isRepeating(task) || !FIXED_KINDS.includes(task.kind) || task.paused || !(offTrips(task) || task.noCompany) || !(data.events || []).length) return [];
+  if (!isRepeating(task) || !FIXED_KINDS.includes(task.kind) || task.paused || !(task.noHolidays || ((offTrips(task) || task.noCompany) && (data.events || []).length))) return [];
   let first = addDays(from, -7);
   for (let i = 0; i < 400 && keptOff(data, task, addDays(first, -1)); i++) first = addDays(first, -1);
   const lands = t => keptOff(data, task, t) ? freeDayAfter(data, task, t) : t, out = [];
@@ -410,7 +409,7 @@ function dayFits(data, task, date) { return dayWeight(data, date) > 0 && !keptOf
    A missed one moves to today until it's done, also onto a day that isn't picked (her answer the same day). Turned on or
    changed, it shows in this week right away; Not this week still leaves it out. */
 // What decides where a 'Must get done' task goes ('' for any other): when it changes, the task gets its spot this week.
-function mustDoKey(t) { return mustDo(t) ? JSON.stringify([t.every, t.unit, t.days || [], t.months, taskLinks(t), offTrips(t), !!t.noCompany, t.parts.map(p => p.id)]) : ''; }
+function mustDoKey(t) { return mustDo(t) ? JSON.stringify([t.every, t.unit, t.days || [], t.months, taskLinks(t), keepOffKey(t), t.parts.map(p => p.id)]) : ''; }
 function placeMustDo(d, task, today) { if (mustDo(task)) addTurns(d, task, today); }
 // Adds the turns a task is missing on the days left of this week; lines already there stay as they are.
 function addTurns(d, task, today) {
@@ -1563,7 +1562,7 @@ function inARow(data, task, weekStart) { return !isRepeating(task) && (goesBySte
 // Whether a day can take one. Without her own day times a task longer than a plain day may have an empty day to itself.
 function spareFits(data, week, task, day, piece = { partId: null, minutes: taskMinutes(task) }) {
   const date = addDays(week.weekStart, day), load = spareLoad(data, week, day), m = piece.minutes, rules = apartRules(data);
-  if (!dayFits(data, task, date) || outdoorOff(data, task, date) || dayKindOn(data, date) === 'busy' || isTripDay(data, date) || rangeOn(data, date, 'company')) return false;
+  if (!dayFits(data, task, date) || outdoorOff(data, task, date) || dayKindOn(data, date) === 'busy' || isTripDay(data, date) || rangeOn(data, date, 'company') || holidaysOn(data, date).length) return false;
   if (week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: task.id, partId: piece.partId }))) return false;
   return load + m <= dayRoom(data, date, week.nudge) || (!ownTimes(data) && !load);
 }
@@ -1812,7 +1811,7 @@ function replaceChoices(data, after, ids, day, today) {
   if (day < from || filledByAppointment(after, date, week.nudge)) return [];
   const load = spareLoad(after, week, day), freed = spareLoad(data, data.week, day) - load, rules = apartRules(after), gone = new Set(data.week.entries.filter(e => ids.includes(e.id)).map(e => e.taskId));
   const open = { ...week, entries: week.entries.filter(e => e.done || e.skipped || e.day >= from || carriesOver(after, e)) };
-  const someday = isTripDay(after, date) || rangeOn(after, date, 'company') ? [] : somedayTasks(after, week.weekStart).filter(t => !taskLastDone(t) && dayFits(after, t, date) && !outdoorOff(after, t, date) && !week.entries.some(e => e.taskId === t.id));
+  const someday = isTripDay(after, date) || rangeOn(after, date, 'company') || holidaysOn(after, date).length ? [] : somedayTasks(after, week.weekStart).filter(t => !taskLastDone(t) && dayFits(after, t, date) && !outdoorOff(after, t, date) && !week.entries.some(e => e.taskId === t.id));
   return [...waitingFor(after, open, date), ...someday.sort(somedayOrder).map(t => ({ task: t, ...somedayPiece(after, t, today), lastDone: null }))]
     .filter(c => !gone.has(c.task.id) && (c.minutes <= freed || load + c.minutes <= dayRoom(after, date, week.nudge)) && !week.entries.some(e => e.day === day && !e.skipped && apartClash(rules, e, { taskId: c.task.id, partId: c.partId })))
     .sort(nearest).map(c => ({ taskId: c.task.id, partId: c.partId, minutes: c.minutes, lastDone: c.lastDone }));
@@ -2150,7 +2149,7 @@ function landMoved(data, entries, week, today) {
   }
 }
 
-/* After a Roughly task's trip or company switch changed: its turns on days it now stays off find another day or go. (A Set
+/* After a Roughly task's trip, company or holiday switch changed: its turns on days it now stays off find another day or go. (A Set
    days or Exact date task: setDatesKey.) Turns left out before come back by themselves (comeBack in js/calendar.js). */
 function clearKeptOff(d, task, today) {
   const week = d.week; if (!week || task.kind !== 'turn' || !isRepeating(task)) return;
@@ -2265,7 +2264,7 @@ function setStepDate(d, task, partId, date, today) {
 // What decides a Set days or Exact date task's days ('' for any other task): when it changes, its days this week are placed anew.
 function setDatesKey(t) {
   if (!isRepeating(t)) return '';
-  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, JSON.stringify(monthWeeksOf(t)), t.until, offTrips(t), !!t.noCompany, t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), offTrips(t), !!t.noCompany, t.months.join()].join('|') : '';
+  return t.kind === 'interval' ? ['interval', t.startDate, t.every, t.unit, JSON.stringify(monthWeeksOf(t)), t.until, keepOffKey(t), t.months.join()].join('|') : t.kind === 'pinned' ? ['pinned', pinnedDays(t).join(), keepOffKey(t), t.months.join()].join('|') : '';
 }
 /* A new or changed Set days or Exact date task shows in this week right away (inside a commitChange draft; Set days since
    2026-12-25); one waiting from an earlier date stays. A task strictly linked to it goes along to the new day. */

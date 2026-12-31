@@ -476,9 +476,9 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           <button type="button" class="field-input field-picker" data-field="due" data-value="${oneTimeDate(appData, draft) || ''}"><span class="field-picker-text"></span>${icon('week')}</button>
           <button type="button" class="iconbtn when-clear" data-due-clear title="No date" aria-label="No date">${icon('close')}</button></div></div>
         ${whoField(draft)}
-        <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'trips'], ['noCompany', 'company']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule during ${w}</span></label>`).join('')}</div>
+        <div class="field" data-weekly-only data-keep-off>${[['noTrips', 'during trips'], ['noCompany', 'during company'], ['noHolidays', 'on holidays']].map(([k, w]) => `<label class="switch-option" data-keep-off-row="${k}"><input type="checkbox" class="preference-switch" role="switch" data-field="${k}"${draft[k] ? ' checked' : ''}><span>Don’t schedule ${w}</span></label>`).join('')}</div>
         ${weatherTown(appData) || draft.outdoor ? `<label class="switch-option" data-outdoor-row><input type="checkbox" class="preference-switch" role="switch" data-field="outdoor"${draft.outdoor ? ' checked' : ''}><span>Outdoor task: plan it on a dry day</span></label>` : ''}`;   // O25, js/weather.js
-      // Which of the two switches the picked schedule has (S137): both are on every repeating task (S146, her ask
+      // Which of the three switches the picked schedule has (S137): both are on every repeating task (S146, her ask
       // 2026-12-27; the company one on Every day tasks too since S176, where Keep doing in the Company list shows it as well). The trip one
       // follows the schedule's default, on for Roughly without Must get done, until she sets it by hand.
       let tripsByHand = draft.noTrips !== undefined;
@@ -644,6 +644,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         setFullWeek(draft, weeklyGroup && flexible() ? body.querySelector('[data-field=full-week]').dataset.value : '');
         if (weeklyGroup && tripsByHand) draft.noTrips = body.querySelector('[data-field=noTrips]').checked; else delete draft.noTrips;
         if (keepOffOn('noCompany')) draft.noCompany = true; else delete draft.noCompany;
+        if (keepOffOn('noHolidays')) draft.noHolidays = true; else delete draft.noHolidays;
         const outdoor = body.querySelector('[data-field=outdoor]'); if (outdoor) { if (outdoor.checked && !outdoor.closest('[data-outdoor-row]').hidden) draft.outdoor = true; else delete draft.outdoor; }
         if (!weeklyGroup || !flexible()) setTaskLinks(draft, []);   // only Roughly tasks follow others; the links are saved by saveLinkRows
         if (!weeklyGroup || m0 !== 'after') delete draft.after;
@@ -681,7 +682,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       // A date shows in this week's plan at once: a one-time task's own date, or a Set days or Exact date task's next ones.
       const today = todayString(), due = dialog.panel.querySelector('[data-field=due]').dataset.value || null, dueMoved = !isRepeating(draft) && (due !== oneTimeDate(appData, task || draft) || (!!task && isRepeating(task)));
       const datesChanged = setDatesKey(draft) && setDatesKey(draft) !== (task ? setDatesKey(task) : '');
-      const place = (d, t) => { if (dueMoved && due === 'week') placeThisWeek(d, t, today); else if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); if (mustDoKey(t) !== mustDoKey(task)) placeMustDo(d, t, today); if (task && (offTrips(t) !== offTrips(task) || !!t.noCompany !== !!task.noCompany || mustDo(t) !== mustDo(task))) clearKeptOff(d, t, today); saveLinkRows(d, t, linksWas, links, today); };
+      const place = (d, t) => { if (dueMoved && due === 'week') placeThisWeek(d, t, today); else if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); if (mustDoKey(t) !== mustDoKey(task)) placeMustDo(d, t, today); if (task && (keepOffKey(t) !== keepOffKey(task) || mustDo(t) !== mustDo(task))) clearKeptOff(d, t, today); saveLinkRows(d, t, linksWas, links, today); };
       const before = task ? JSON.stringify(task) : null;
       if (task) {
         if (JSON.stringify(draft) === before && !dueMoved && !linksChanged) return true;

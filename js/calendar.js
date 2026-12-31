@@ -165,7 +165,8 @@ function busyMinutesOn(data, date, trips = true) {
     const m = Number(x.prep.minutes) || 0;
     if (e.kind === 'company') companyPrep += m; else n += m;
   }
-  n += company ? Math.max(COMPANY_LOAD, companyPrep) : companyPrep;
+  // A holiday that is on counts the same way (S343, her answer 2026-12-31); with company that day, once.
+  n += company || holidaysOn(data, date).length ? Math.max(COMPANY_LOAD, companyPrep) : companyPrep;
   return n;
 }
 /* O20: what Meal Rotation reads (her answers 2026-12-20 4:32-4:39 PM). Days from a week back to nine weeks ahead that
@@ -202,7 +203,7 @@ function calendarHandoff(data, today) {
       const appts = on.filter(e => e.kind === 'busy'), busy = appts.filter(busyForDinner).map(e => e.name);
       if (busy.length) day.busy = busy;
       if (busy.length < appts.length) day.plans = appts.map(e => e.name);
-      const kinds = data.settings?.dayKinds, kind = kinds?.dates?.[date] || kinds?.weekly?.[weekdayOf(date)] || 'normal';   // only what she set: a holiday (S341) is fewer chores, not a quick dinner
+      const kind = dayKindOn(data, date);
       if (kind !== 'normal') day.dayKind = kind;
     }
     if (Object.keys(day).length) days[date] = day;
@@ -277,10 +278,10 @@ function eventTag(event, date = null) {
 }
 const KIND_LABEL = { busy: 'Appointment', trip: 'Trip', company: 'Company', birthday: 'Birthday' };
 // Every day tasks shown on a day: on a trip day like any other (S144, her ask 2026-12-27) unless the task has 'Don’t
-// schedule during trips'; the same with company and 'Don’t schedule during company' (S176, her ask 2026-12-28).
+// schedule during trips'; the same with company and 'Don’t schedule during company' (S176, her ask 2026-12-28), and with holidays (S343).
 function everyDayFilter(data, date) {
-  const away = isTripDay(data, date), company = !!rangeOn(data, date, 'company');
-  return t => !(away && offTrips(t)) && !(company && t.noCompany);
+  const away = isTripDay(data, date), company = !!rangeOn(data, date, 'company'), holiday = holidaysOn(data, date).length > 0;
+  return t => !(away && offTrips(t)) && !(company && t.noCompany) && !(holiday && t.noHolidays);
 }
 /* The tasks switched on in a kind's Can't wait / Keep doing list. For company it is the same setting as the task's own 'Don’t
    schedule during company', seen the other way round (S176): an Every day task is on unless the task says so, any other

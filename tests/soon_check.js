@@ -1,6 +1,7 @@
 /* S339 Soon, when there's room: a repeating task with no day coming up goes on the first day with room, this week or next, and nothing makes
    room for it (`placeSoon`, `soonDay`, `appPlaced`, entry.soon in js/plan.js; the first row of Schedule on Tasks). Fixed clock: Wednesday,
    weeks from Monday. Run from the repo root: node tests/soon_check.js */
+require('./no_holidays');   // S341
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');

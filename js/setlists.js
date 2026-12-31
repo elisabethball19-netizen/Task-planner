@@ -1,8 +1,8 @@
 /* The three dots on Tasks > How often (S195-S198, her asks 2026-12-28 4:07 and 4:08 PM): one setting for every task at once, each in
-   its own window: Company and trips, How long tasks take, Who does it (S329), Full weeks, Outdoor tasks (O25), All links, Planned together (S205), and Holidays (S341, js/holidays.js, her ask). They show the settings each task already
+   its own window: Company, trips and holidays, How long tasks take, Who does it (S329), Full weeks, Outdoor tasks (O25), All links, Planned together (S205). They show the settings each task already
    has, so a change here shows in Edit task and the other way round. The first five are a draft until the check, saved as one
    Undo step; All links works like the Links box on a card (js/links.js) and saves each change by itself. */
-const TASK_SETTINGS = [['off', 'people', 'Company and trips'], ['holidays', 'gift', 'Holidays'], ['time', 'timer', 'How long tasks take'], ['who', 'person', 'Who does it'], ['must', 'week', 'Full weeks'], ['outdoor', 'sun', 'Outdoor tasks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
+const TASK_SETTINGS = [['off', 'people', 'Company, trips and holidays'], ['time', 'timer', 'How long tasks take'], ['who', 'person', 'Who does it'], ['must', 'week', 'Full weeks'], ['outdoor', 'sun', 'Outdoor tasks'], ['links', 'link', 'All links'], ['together', 'tag', 'Planned together']];
 function openTaskSettingsMenu() {
   const dialog = openFormDialog({
     title: 'Change many tasks', sheet: true, noSave: true,
@@ -13,7 +13,7 @@ function openTaskSettingsMenu() {
   });
   return dialog;
 }
-function openTaskSettings(key) { return { off: openKeepOffList, holidays: openHolidays, time: openTimeList, who: openWhoList, must: openMustDoList, outdoor: openOutdoorList, links: openAllLinks, together: openTogetherList }[key](); }
+function openTaskSettings(key) { return { off: openKeepOffList, time: openTimeList, who: openWhoList, must: openMustDoList, outdoor: openOutdoorList, links: openAllLinks, together: openTogetherList }[key](); }
 
 // The tasks a window lists, in the sections of the How often tab, the paused ones last. Finished one-time tasks stay out.
 function settingSections(data, fits) {
@@ -28,14 +28,15 @@ function saveEditedTasks(d, edited, today = todayString()) {
     const old = d.tasks[i]; d.tasks[i] = touch(copy); followTaskEdit(d, old, copy);
     if (setDatesKey(copy) && setDatesKey(copy) !== setDatesKey(old)) placeSetDates(d, copy, today);
     if (mustDoKey(copy) !== mustDoKey(old)) placeMustDo(d, copy, today);
-    if (offTrips(copy) !== offTrips(old) || !!copy.noCompany !== !!old.noCompany || mustDo(copy) !== mustDo(old)) clearKeptOff(d, copy, today);
+    if (keepOffKey(copy) !== keepOffKey(old) || mustDo(copy) !== mustDo(old)) clearKeptOff(d, copy, today);
   }
 }
-// Edit task's two switches; null leaves one alone. One-time tasks have neither, and noTrips is kept only where it isn't the schedule's own default.
-function setKeepOff(task, noTrips, noCompany) {
+// Edit task's three switches; null leaves one alone. One-time tasks have neither, and noTrips is kept only where it isn't the schedule's own default.
+function setKeepOff(task, noTrips, noCompany, noHolidays = null) {
   if (!isRepeating(task)) return task;
   if (noTrips !== null) { delete task.noTrips; if (offTrips(task) !== noTrips) task.noTrips = noTrips; }
   if (noCompany) task.noCompany = true; else if (noCompany === false) delete task.noCompany;
+  if (noHolidays) task.noHolidays = true; else if (noHolidays === false) delete task.noHolidays;
   return task;
 }
 function commitTaskSettings(label, edited) {
@@ -94,24 +95,27 @@ function switchList({ what, isOn, set, ...rest }) {
   });
 }
 
-/* Company and trips (S195): on = the app may plan the task then, her wording ('can be scheduled'), so the other way round from
-   Edit task's 'Don't schedule during…'. The two tabs keep one draft. */
+/* Company, trips and holidays (S195, S343 her ask 2026-12-31 for the third tab): on = the app may plan the task then, her wording ('can be
+   scheduled'), so the other way round from Edit task's 'Don't schedule…'. The tabs keep one draft. Holidays are the ones that are on in
+   Settings (js/holidays.js). */
+const KEEP_OFF_TABS = [['noCompany', 'Company', 'Plan with company', 'set-company-3', 'while you have company.'], ['noTrips', 'Trips', 'Plan on trips', 'set-trips-3', 'while you’re on a trip.'],
+  ['noHolidays', 'Holidays', 'Plan on holidays', 'set-holiday-tasks', 'on holidays. To choose which holidays count, open Settings, then This Week.']];
 function openKeepOffList() {
-  const draft = { noCompany: new Map(), noTrips: new Map() }; let tab = 'noCompany';
-  const saved = { noCompany: t => !!t.noCompany, noTrips: offTrips }, off = (key, t) => draft[key].has(t.id) ? draft[key].get(t.id) : saved[key](t);
-  const tabs = [['noCompany', 'With company'], ['noTrips', 'On trips']];
+  const draft = { noCompany: new Map(), noTrips: new Map(), noHolidays: new Map() }; let tab = 'noCompany';
+  const saved = { noCompany: t => !!t.noCompany, noTrips: offTrips, noHolidays: t => !!t.noHolidays }, off = (key, t) => draft[key].has(t.id) ? draft[key].get(t.id) : saved[key](t);
+  const now = () => KEEP_OFF_TABS.find(([k]) => k === tab);
   return switchList({
-    title: 'Company and trips', none: 'No repeating tasks yet.',
-    top: () => `<div class="library-tabs" role="tablist">${tabs.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-off-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
-    tip: () => tab === 'noCompany' ? ['set-company-3', 'Turn on the tasks that can be planned while you have company. “About every” tasks that are off go on another day when there’s time. Tasks with set days or dates go on the first free day after, unless their next turn is within a week.'] : ['set-trips-3', 'Turn on the tasks that can be planned while you’re on a trip. “About every” tasks that are off go on another day when there’s time. Tasks with set days or dates go on the first free day after, unless their next turn is within a week.'],
-    what: () => tab === 'noCompany' ? 'Plan with company' : 'Plan on trips',
+    title: 'Company, trips and holidays', none: 'No repeating tasks yet.',
+    top: () => `<div class="library-tabs" role="tablist">${KEEP_OFF_TABS.map(([k, text]) => `<button type="button" class="library-tab" role="tab" data-off-tab="${k}" aria-selected="${k === tab}">${text}</button>`).join('')}</div>`,
+    tip: () => [now()[3], `Turn on the tasks that can be planned ${now()[4]} “About every” tasks that are off go on another day when there’s time. Tasks with set days or dates go on the first free day after, unless their next turn is within a week.`],
+    what: () => now()[2],
     sections: () => settingSections(appData, isRepeating),
     isOn: t => !off(tab, t), set: (t, on) => { if (saved[tab](t) === !on) draft[tab].delete(t.id); else draft[tab].set(t.id, !on); },
     wire: ({ body, redraw }) => body.addEventListener('click', e => {
       const b = e.target.closest('[data-off-tab]'); if (!b) return;
       tab = b.dataset.offTab; body.querySelectorAll('[data-off-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
     }),
-    onSave: () => commitTaskSettings('Company and trips', appData.tasks.filter(t => draft.noTrips.has(t.id) || draft.noCompany.has(t.id)).map(t => setKeepOff(clone(t), draft.noTrips.get(t.id) ?? null, draft.noCompany.get(t.id) ?? null)))
+    onSave: () => commitTaskSettings('Company, trips and holidays', appData.tasks.filter(t => Object.values(draft).some(m => m.has(t.id))).map(t => setKeepOff(clone(t), draft.noTrips.get(t.id) ?? null, draft.noCompany.get(t.id) ?? null, draft.noHolidays.get(t.id) ?? null)))
   });
 }
 

@@ -14,7 +14,7 @@
      rhythmSince ('YYYY-MM-DD': 'How often' suggestions only look at times done from this day on; set when she answers one or changes the rhythm),
      notes (her own note, like the filter size; missing = none),
      until ('interval': last day it may fall on; missing = never ends), evenAway (old, unread since S137),
-     noTrips, noCompany ('Don’t schedule during trips / company', S137; missing = off, but noTrips missing = on for a
+     noTrips, noCompany, noHolidays ('Don’t schedule during trips / during company / on holidays', S137, S343; missing = off, but noTrips missing = on for a
        Roughly task without Must get done, and false = she turned it off, S146: read it through offTrips in js/plan.js),
      mustDo ('turn' only, S135: true = always gets a spot when it's due, even in a full week, and a missed one moves to today until done), canWait ('turn' only, S218: true = may wait a whole other turn in full weeks; never with mustDo),
      monthWeeks ('interval' in months or years, S209, her yes 2026-12-28; missing = on startDate's date): { weekday (0 = Monday),

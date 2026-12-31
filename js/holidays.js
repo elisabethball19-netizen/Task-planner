@@ -1,7 +1,7 @@
 /* S341 Holidays (her ask 2026-12-31: 'pull in holidays, and schedule lighter days for those'). US holidays are worked out here, so it
-   works offline; the big family ones start on. A day that is on gets fewer tasks, planned like a Busy day (about half; in this app a
-   Light day gets MORE tasks): dayKindOn in js/plan.js asks holidaysOn. What she sets for that date herself wins, and so does a weekday
-   without tasks. The window is openHolidays, from Settings > This Week and from the three dots on How often.
+   works offline; the big family ones start on. A day that is on counts as 2 hours taken, like a company day (S343, her answer the same day;
+   v392 planned it like a Busy day): busyMinutesOn in js/calendar.js asks holidaysOn. Smorgas Board isn't told. The window is openHolidays, only in
+   Settings > This Week (S343). A task can stay off these days altogether: task.noHolidays, keptOff in js/plan.js.
    settings.holidays = { picks: { <id>: true | false },               // only where she changed it; own ones are on unless false
      own: [{ id, name, day: 'MM-DD', changedAt }] }                   // hers, every year
    Missing = nothing changed yet. */
@@ -55,13 +55,13 @@ function holidayList(set, today) {
 }
 
 /* The window: a switch for each, a draft until the check and one Undo step. The app's own holidays only switch; a tap on the name of one
-   of hers opens it. Saving plans the days left of this week again only when one of them changed, like marking a Busy day. */
+   of hers opens it. When a day left of this week changed, its tasks move to lighter days, like after adding company. */
 function openHolidays() {
   const read = () => ({ picks: { ...(appData.settings.holidays?.picks || {}) }, own: (appData.settings.holidays?.own || []).map(h => ({ ...h })) });
   let draft = read(), body;
   const draw = () => {
     const at = body.scrollTop;
-    body.innerHTML = '<p class="field-hint" data-set-tip>Turn on the days you want fewer tasks. They get about half the usual, and tasks you put there yourself stay.</p><div class="tdl-pick-list">' + holidayList(draft, todayString()).map(h => {
+    body.innerHTML = '<p class="field-hint" data-set-tip>Turn on the days you want fewer tasks. Each one counts as 2 hours taken, like a day with company. Tasks you put there yourself stay.</p><div class="tdl-pick-list">' + holidayList(draft, todayString()).map(h => {
       const name = escapeHtml(h.name), text = `<span class="tl-title">${name}</span><span class="tl-meta">${escapeHtml(eventDateText(h.date))}</span>`, sw = `<input type="checkbox" class="preference-switch" role="switch" data-holiday="${escapeHtml(h.id)}"${holidayPicked(draft, h) ? ' checked' : ''} aria-label="Fewer tasks: ${name}">`;
       return h.day ? `<div class="tl-row">${sw}<button type="button" class="tl-name" data-own-holiday="${escapeHtml(h.id)}" aria-label="Edit ${name}">${text}</button></div>` : `<label class="tl-row">${sw}<span class="tl-name">${text}</span></label>`;
     }).join('') + '</div>';
@@ -85,9 +85,11 @@ function openHolidays() {
       if (same(was, draft)) return true;
       const today = todayString();
       return commitChange('Holidays', d => {
-        const days = d.week ? [0, 1, 2, 3, 4, 5, 6].map(k => addDays(d.week.weekStart, k)).filter(x => x >= today) : [], kinds = () => days.map(x => dayKindOn(d, x)).join(), before = kinds();
+        const days = d.week ? [0, 1, 2, 3, 4, 5, 6].map(k => addDays(d.week.weekStart, k)).filter(x => x >= today) : [], kinds = () => days.map(x => holidaysOn(d, x).length > 0).join(), before = kinds();
         d.settings.holidays = { picks: { ...draft.picks }, own: draft.own.map(h => { const o = was.own.find(x => x.id === h.id); return o && o.name === h.name && o.day === h.day ? o : touch({ ...h }); }) };
-        if (kinds() !== before) d.week = replanWeek(d, d.week, today);
+        if (kinds() === before) return;
+        for (const t of d.tasks) if (t.noHolidays && setDatesKey(t)) placeSetDates(d, t, today);   // set days and dates that stay off holidays go, or come back
+        easeBusyDays(d, today);
       });
     }
   });
