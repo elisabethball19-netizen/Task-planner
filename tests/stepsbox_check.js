@@ -3,6 +3,7 @@
    (Mon 2026-12-14). Run from the repo root: node tests/stepsbox_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
+const { tickStepRow } = require('./task_form.js');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -25,7 +26,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
         T({ id: 'z', name: 'Someday closet', repeats: false, parts: [{ id: 'z1', name: 'Left' }, { id: 'z2', name: 'Right' }] });
         T({ id: 'd', name: 'Bedtime', kind: 'always', every: 1, unit: 'day', parts: [{ id: 'd1', name: 'Trash', minutes: 2 }, { id: 'd2', name: 'Lights', minutes: 3 }] });
         T({ id: 's', name: 'No steps' }); }); refreshWeek(); });
-    const wait = () => p.waitForTimeout(120), box = () => p.locator('.steps-box'), tick = async n => { await box().locator('.step-row input').nth(n).click(); await wait(); };
+    const wait = () => p.waitForTimeout(120), box = () => p.locator('.steps-box'), tick = async n => { await tickStepRow(p, box(), n); await wait(); }, isDone = n => box().locator('.step-row').nth(n).evaluate(e => e.classList.contains('done')), doneCount = () => box().locator('.step-row.done').count();
     const last = id => p.evaluate(id => findTask(id).parts.map(x => x.lastDone ? x.lastDone.slice(8) : '-').join(), id);
     const lines = id => p.evaluate(id => appData.week.entries.filter(e => e.taskId === id).map(e => (e.partId || 'all') + (e.done ? '+' : '')).sort().join(), id);
     const logs = id => p.evaluate(id => appData.doneLog.filter(l => l.taskId === id).map(l => `${l.partId || 'all'}:${l.minutes}`).join(), id);
@@ -37,14 +38,14 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await box().locator('.step-row').count() === 2 && (await box().textContent()).includes('5 min · Not done yet'), `${N}: the steps are on the card`);
     await p.screenshot({ path: `${shots}/${N}-sb-tasks-open-360.png` }); let was = await all();
     await tick(0); ok(await last('k') === '14,-' && await logs('k') === 'a:5' && await lines('k') === '', `${N}: Disposal done by itself, unplanned (${await last('k')} ${await logs('k')})`);
-    ok(await box().locator('input').nth(0).isChecked() && !await box().locator('input').nth(1).isChecked() && (await box().textContent()).includes('5 min · Done today'), `${N}: it shows ticked, the sink doesn't`);
+    ok(await isDone(0) && !await isDone(1) && await box().locator('input').count() === 0 && await box().locator('.step-row .plan-task-check').count() === 1 && await box().locator('.step-row-actions [data-action=not-done]').count() === 1 && (await box().textContent()).includes('5 min · Done today'), `${N}: a green check in front and Not done, no boxes (S299); the sink has none`);
     ok(await p.evaluate(() => JSON.stringify(previewNextWeek(appData, todayString()).entries.filter(e => e.taskId === 'k').map(e => e.partId))) === '["b"]', `${N}: only the sink still gets planned`);
     await box().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${N}-sb-tasks-360.png` });
     await p.evaluate(() => undoChange()); ok(await all() === was, `${N}: Undo`); await p.evaluate(() => redoChange()); ok(await last('k') === '14,-', `${N}: Redo`);
     await p.locator('[data-action=done-today]').click(); await wait(); ok(await logs('k') === 'a:5,b:5', `${N}: Done today marks only what's left (${await logs('k')})`);
     await tick(1); ok(await last('k') === '14,-' && await logs('k') === 'a:5', `${N}: unticking takes one back`); await tick(0); ok(await last('k') === '-,-' && await logs('k') === '', `${N}: and the other`);
     // S188: Done today turns into Not done, no message
-    const btn = () => p.locator('.task-row.open .task-action', { hasText: /^(Done today|Not done)$/ }), press = async () => { await btn().click(); await wait(); }, toast = () => p.locator('.undo-toast:visible, .app-toast:visible, [class*=toast]:visible').count();
+    const btn = () => p.locator('.task-row.open .task-action[data-action$="done-today"]', { hasText: /^(Done today|Not done)$/ }), press = async () => { await btn().click(); await wait(); }, toast = () => p.locator('.undo-toast:visible, .app-toast:visible, [class*=toast]:visible').count();
     ok(await btn().textContent() === 'Done today', `${N}: starts as Done today`); await press(); ok(await btn().textContent() === 'Not done' && await toast() === 0 && await last('k') === '14,14', `${N}: then says Not done, no message`); await p.screenshot({ path: `${shots}/${N}-sb-notdone-360.png` });
     await tick(1); ok(await last('k') === '14,-' && await btn().textContent() === 'Done today', `${N}: her fix: whole task done, the sink taken back`); await press(); await press(); ok(await last('k') === '-,-' && await logs('k') === '' && await btn().textContent() === 'Done today', `${N}: Not done brings back Never`);
     await p.evaluate(() => saveQuietly(d => { d.tasks.find(t => t.id === 's').lastDone = '2026-12-05'; })); await lib('s'); const sWas = await lines('s'); await press(); await press(); ok(await p.evaluate(() => findTask('s').lastDone) === '2026-12-05' && await lines('s') === sWas && await logs('s') === '', `${N}: a task without steps gets its date and its line back (${await lines('s')})`);
@@ -53,7 +54,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => saveQuietly(d => { d.week.entries.push(newEntry({ taskId: 'k', partId: 'a', day: 2 }), newEntry({ taskId: 'k', partId: 'b', day: 3 })); })); await lib('k');
     await tick(0); ok(await lines('k') === 'a+,b', `${N}: its line this week is ticked (${await lines('k')})`); await tick(0); ok(await lines('k') === 'a,b' && await last('k') === '-,-', `${N}: and open again`);
     // A new day: a repeating task's ticks start over
-    await tick(0); await p.clock.setFixedTime(new Date('2026-12-15T09:00:00')); await lib('k'); ok(await box().locator('input:checked').count() === 0 && /Last done/.test(await box().textContent()), `${N}: next day the box is empty with the date`); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await lib('k'); await tick(0);
+    await tick(0); await p.clock.setFixedTime(new Date('2026-12-15T09:00:00')); await lib('k'); ok(await doneCount() === 0 && /Last done/.test(await box().textContent()), `${N}: next day the box is empty with the date`); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00')); await lib('k'); await tick(0);
     // A one-time task's single line, on Today and This Week
     await on(await line('g')); await p.screenshot({ path: `${shots}/${N}-sb-today-360.png` }); await tick(0); ok(await lines('g') === 'all' && await last('g') === '14,-', `${N}: one step leaves the line open`);
     await tick(1); ok(await lines('g') === 'all+' && await box().count() === 0, `${N}: the last step finishes the line`); ok(await p.evaluate(() => dayResult(appData, 0).minutes) === 30, `${N}: with all its minutes`);
@@ -65,7 +66,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await tick(0).catch(() => {}); await p.evaluate(() => { undoStack = []; saveQuietly(d => { for (const p of ['g1', 'g2']) setStepDone(d, 'g', p, false, todayString()); markTaskDoneToday(d, 'g', todayString()); }); });
     ok(await logs('g') === 'all:30', `${N}: done as a whole (${await logs('g')})`); await p.evaluate(() => saveQuietly(d => setStepDone(d, 'g', 'g1', false, todayString()))); ok(await logs('g') === 'g2:10' && await last('g') === '-,14' && await lines('g') === 'all', `${N}: one step taken back, the other stays (${await logs('g')} ${await lines('g')})`);
     // One-time with no date: a step keeps its tick on later days
-    await lib('z'); await tick(0); await p.clock.setFixedTime(new Date('2026-12-15T09:00:00')); await lib('z'); ok(await box().locator('input:checked').count() === 1, `${N}: a one-time task's step stays ticked`); await p.locator('[data-action=done-today]').click(); await wait(); ok(await last('z') === '14,15' && await p.evaluate(() => taskLastDone(findTask('z'))) === '2026-12-15', `${N}: Done today keeps its date (${await last('z')})`); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00'));
+    await lib('z'); await tick(0); await p.clock.setFixedTime(new Date('2026-12-15T09:00:00')); await lib('z'); ok(await doneCount() === 1, `${N}: a one-time task's step stays ticked`); await p.locator('[data-action=done-today]').click(); await wait(); ok(await last('z') === '14,15' && await p.evaluate(() => taskLastDone(findTask('z'))) === '2026-12-15', `${N}: Done today keeps its date (${await last('z')})`); await p.clock.setFixedTime(new Date('2026-12-14T09:00:00'));
     // Steps done on two days: each day counts its own minutes
     ok(await p.evaluate(() => { const keep = appData; appData = structuredClone(keep); setStepDone(appData, 'g', 'g2', false, '2026-12-14'); setStepDone(appData, 'g', 'g1', false, '2026-12-14'); appData.doneLog = []; setStepDone(appData, 'g', 'g1', true, '2026-12-14'); setStepDone(appData, 'g', 'g2', true, '2026-12-15'); const a = [dayResult(appData, 0).minutes, dayResult(appData, 1).minutes].join(); appData = keep; return a; }) === '20,10', `${N}: steps on two days count on their own day`);
     // A date typed under Last done, with no log

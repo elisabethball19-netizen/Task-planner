@@ -3,7 +3,7 @@
    `withNoteMark` in js/library.js). Fixed clock (Wed 2026-12-30). Run: node tests/plainforms_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
-const { pickSched } = require('./task_form.js');
+const { pickSched, tickStepRow } = require('./task_form.js');
 const root = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -40,7 +40,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const fields = () => dlg().locator('.field-label').allInnerTexts().then(a => a.join('|')), gone = async w => { const t = await fields(); ok(!/Steps|Linked|Notes|Tags/.test(t) && await dlg().locator('[data-field=notes],[data-parts],[data-links],[data-tags]').count() === 0, `${T}: ${w} has no steps, links, notes or tags (${t.replace(/\s+/g, ' ')})`); };
     // ---- the icons and the note mark on This Week
     await open('Vacuum'); let c = card('Vacuum');
-    ok(await acts(c) === 'Edit task|Done|Change task|Reschedule|Not this week|Start timer|Notes|Tags', `${T}: eight icons (${await acts(c)})`);
+    ok(await acts(c) === 'Edit task|Done|Change task|Reschedule|Not this week|Tags|Notes|Start timer', `${T}: eight icons (${await acts(c)})`);
     ok(await c.locator('.note-mark').count() === 1 && await c.locator('.task-note').count() === 0, `${T}: the note is an icon beside the name`);
     ok(await c.evaluate(e => { const m = e.querySelector('.note-mark svg').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e.querySelector('.plan-task-title')); const l = r.getClientRects()[0]; return Math.abs((m.top + m.bottom) / 2 - (l.top + l.bottom) / 2) < 4 && m.right <= e.querySelector('.plan-task-toggle').getBoundingClientRect().left; }), `${T}: level with the first line, clear of the arrow`);
     ok(await wide(), `${T}: fits`); await p.screenshot({ path: `${shots}/${T}-plain-week.png` });
@@ -74,11 +74,11 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     const row = id => p.locator(`.task-row[data-task-id="${id}"]`); if (await row('o').count()) {
       await row('o').locator('[data-box$="|steps"]').click(); await wait(); await row('o').locator('.step-name').click(); await wait(); await row('o').locator('[data-action=edit-step]').click(); await wait(); ok(await dlg().locator('[data-step=name]').inputValue() === 'Shelves' && !(await get('o')).parts[0].lastDone, `${T}: a step's name opens its options, no tick (S298)`);
       await dlg().locator('[data-step=minutes]').fill('700'); await save(); ok(/0 to 600/.test(await dlg().innerText()), `${T}: wrong minutes say so`); await p.goBack(); await wait();
-      await row('o').locator('[data-step-tick]').click(); await wait(); ok((await get('o')).parts[0].lastDone === '2026-12-30', `${T}: its box ticks it`); await p.evaluate(() => undoChange()); await wait();
+      await tickStepRow(p, row('o').locator('.steps-box')); await wait(); ok((await get('o')).parts[0].lastDone === '2026-12-30', `${T}: Done marks it (S299)`); await p.evaluate(() => undoChange()); await wait();
     } else ok(false, `${T}: the one-time task's row is there`);
     await p.evaluate(() => { setGroupOpen(document.querySelector('[data-group-id*=paused],[data-bucket*=paused]')?.dataset.groupId || 'bucket:paused', true); openTaskRow = 'pz'; openBoxes.add('t:pz|steps'); renderView(); }); await wait();
     if (!await row('pz').count()) { await p.getByText(/^Paused/).first().click(); await wait(); }
-    ok(await row('pz').locator('.step-name').count() === 1 && await row('pz').locator('[data-step-tick]').isDisabled(), `${T}: a paused task shows its steps to edit, not to tick`); await row('pz').screenshot({ path: `${shots}/${T}-plain-paused.png` });
+    ok(await row('pz').locator('.step-name').count() === 1 && await row('pz').locator('.step-row input, .step-row-actions [data-action=done]').count() === 0, `${T}: a paused task shows its steps to edit, not to tick`); await row('pz').screenshot({ path: `${shots}/${T}-plain-paused.png` });
     const la = await row('pz').locator('.task-actions').first().innerText(); ok(/Notes/.test(la) && /Tags/.test(la), `${T}: Notes and Tags on Tasks`);
     // ---- the windows
     await p.evaluate(() => { openTaskDialog(findTask('c')); }); await wait(); await gone('Edit task'); ok(/from the steps/.test(await dlg().innerText()), `${T}: minutes still come from the steps`); await p.screenshot({ path: `${shots}/${T}-plain-edit.png` });
