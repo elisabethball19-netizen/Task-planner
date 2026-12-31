@@ -1215,8 +1215,6 @@ body.trip-selecting .quick-add-fab{display:none}
 .box-arrow svg{width:25px;height:25px;stroke:#444;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .box-add{display:flex;align-items:center;gap:6px;width:100%;min-height:40px;padding:0;border:0;background:none;color:#3a424b;font:inherit;font-size:calc(15px * var(--text-factor,1));text-align:left}
 .box-add-icon{flex:0 0 20px;margin-left:-3px;display:flex}
-.step-row~.box-add{gap:10px}   /* under the tick boxes */
-.step-row~.box-add .box-add-icon{flex-basis:22px;margin:0;justify-content:center}
 .box-add-icon svg{width:19px;height:19px;stroke:#444;stroke-width:1.9;fill:none;stroke-linecap:round}
 .box-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .links-head .box-count{margin-left:3px;font-size:calc(13px * var(--text-factor,1));font-weight:400;color:var(--text-secondary)}
@@ -1263,7 +1261,7 @@ body.trip-selecting .quick-add-fab{display:none}
 .step-head>.link-row-toggle:not(:last-child),.step-head>.name-with-note>.link-row-toggle{min-height:0;padding-bottom:0}
 .name-with-note>.link-row-toggle{flex:0 1 auto}
 .step-row.open{padding-bottom:0;min-height:0}
-.step-row-actions.task-actions{margin:0;padding:0 0 6px 55px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* under the name, as S293 */
+.step-row-actions.task-actions{margin:0;padding:0 0 6px 23px;grid-template-columns:minmax(0,1fr) max-content;gap:0 10px}   /* under the name, as S293 */
 .step-row-actions .task-action{gap:6px}
 .steps-box .step-head .note-mark{margin:-2px 0 -12px}
 .step-min{position:relative;padding:0;border:0;background:none;color:inherit;font:inherit}
@@ -1271,8 +1269,9 @@ body.trip-selecting .quick-add-fab{display:none}
 .step-min:disabled{color:inherit}
 .step-row .step-note{display:block;margin-top:2px;font-size:calc(14px * var(--text-factor,1));line-height:1.4;color:#34383c;white-space:pre-line}
 .whole-note{white-space:pre-line}
-.step-row>.done-check:disabled{opacity:.4;cursor:default}
-.step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}
+label.step-row.done .link-row-name{color:#9aa3a0;text-decoration:line-through}
+div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check instead of a box, as a done task there (S302) */
+.step-row .plan-task-check svg{display:inline-block;margin:0 5px 0 0;vertical-align:-3px}
 
 /* S200: the Hide checked switch on Today, Pack and Trip prep, small and grey so it stays behind the title (same as Smorgas Board's Shopping List) */
 .hide-checked{display:flex;align-items:center;gap:7px;flex:none;min-height:44px;font-size:calc(13px * var(--text-factor,1));color:#666;white-space:nowrap;cursor:pointer}

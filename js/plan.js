@@ -39,7 +39,7 @@ function dayIndex(today, first = 0) { return daysBetween(weekStartOf(today, firs
 function offsetOfWeekday(weekStart, weekday) { return (weekday - weekdayOf(weekStart) + 7) % 7; }
 function rhythmDays(task) { const days = task.every * RHYTHM_DAYS[task.unit], w = monthWeeksOf(task); return w ? Math.max(7, days / (w.weeks.length * weekdaysOf(w).length)) : days; }
 // The shortest time between two turns: the third and fourth Thursday are a week apart, though they come once a month (S209).
-// With several weekdays (S301) the time between them differs by month, so it is counted from the turn before `date`.
+// With several weekdays (S303) the time between them differs by month, so it is counted from the turn before `date`.
 function shortestGap(task, date) {
   const w = monthWeeksOf(task); if (!w) return rhythmDays(task);
   if (weekdaysOf(w).length > 1) { const before = intervalDates(task, addDays(date, -Math.ceil(task.every * RHYTHM_DAYS[task.unit]) - 40), addDays(date, -1)).pop(); return before ? daysBetween(before, date) : rhythmDays(task); }
@@ -919,7 +919,7 @@ function alwaysRule(data, task, was, date) {
       if (!w.weeks.includes(old) && w.weeks.length > 1) return null;
       const from = weekdayOf(was), days = weekdaysOf(w);
       if (days.length > 1) {
-        // S301: only this weekday changes; another week of the month would move the other weekdays too.
+        // S303: only this weekday changes; another week of the month would move the other weekdays too.
         if (!days.includes(from) || !w.weeks.includes(old)) return null;
         const rest = days.filter(d => d !== from); if (rest.includes(wd)) return { error: `It’s already on ${WEEKDAYS[wd]}s. Pick another day.` };
         if (now !== old) return { error: `That’s another week of the month, so its other day${rest.length > 1 ? 's' : ''} would move too. Pick Just this once, or change it under On in Edit task.` };

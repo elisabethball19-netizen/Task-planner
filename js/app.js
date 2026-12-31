@@ -27,18 +27,18 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v365';
+const APP_VERSION = 'v366';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
-const DISPLAY_DEFAULTS = { textSize: 'normal', showMinutes: true, showLastDone: false, showActionLabels: true, showMealTodos: true, showWho: true, packTabLead: '2m' };
+const DISPLAY_DEFAULTS = { textSize: 'normal', showMinutes: true, showLastDone: false, showActionLabels: true, showMealTodos: true, showWho: true, showTimer: true, packTabLead: '2m' };
 function displaySetting(key) { const v = appData.settings[key]; return v === undefined ? DISPLAY_DEFAULTS[key] : v; }
 function displaySettingsHtml() {
   const sub = (key, title, inner) => `<details class="settings-subgroup" data-display-section="${key}"><summary><svg class="settings-subarrow" viewBox="0 0 24 24" aria-hidden="true">${ICONS.chevronRight}</svg><span>${title}</span></summary><div class="settings-subgroup-content">${inner}</div></details>`;
   const sw = (key, text) => `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" data-setting="${key}"><span>${text}</span></label>`;
   return sub('general', 'General', `<fieldset class="text-size-options"><legend class="text-size-label">Text Size</legend>${[['normal', 'Normal'], ['large', 'Large'], ['extra', 'Extra Large']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="textSize" value="${v}">${t}</label>`).join('')}</fieldset>
       <fieldset class="text-size-options hold-time-options"><legend class="text-size-label">Hold time</legend>${[['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']].map(([v, t]) => `<label class="radio-row"><input type="radio" name="holdTime" value="${v}">${t}</label>`).join('')}<button type="button" class="hold-try">Hold here to try it</button></fieldset>`)
-    + sub('cards', 'Task cards', sw('showMinutes', 'Show minutes') + sw('showLastDone', 'Show last done dates') + sw('showActionLabels', 'Show labels on task actions') + '<p class="field-hint setting-hint">Turn off to show only the icons.</p>' + sw('showWho', 'Show “Who does it?”') + '<p class="field-hint setting-hint">Turn off if you do all the tasks yourself. Every task then counts toward your time.</p>')
+    + sub('cards', 'Task cards', sw('showMinutes', 'Show minutes') + sw('showLastDone', 'Show last done dates') + sw('showActionLabels', 'Show labels on task actions') + '<p class="field-hint setting-hint">Turn off to show only the icons.</p>' + sw('showTimer', 'Show Start timer') + '<p class="field-hint setting-hint">Turn off once your tasks are timed. You can still tap a task’s minutes on Today to time it.</p>' + sw('showWho', 'Show “Who does it?”') + '<p class="field-hint setting-hint">Turn off if you do all the tasks yourself. Every task then counts toward your time.</p>')
     + sub('meal', 'Meal to-dos', sw('showMealTodos', 'Show meal to-dos from Smorgas Board') + '<p class="field-hint setting-hint">Make-ahead reminders from your meal plan, under Meal prep on Today.</p>')
     + sub('packing', 'Packing', `<fieldset class="text-size-options"><legend class="text-size-label">Show Pack in the bottom bar</legend>${PACK_TAB_LEADS.map(([v, t]) => `<label class="radio-row"><input type="radio" name="packTabLead" value="${v}">${t}</label>`).join('')}</fieldset><p class="field-hint setting-hint pack-tab-hint">Tap the suitcase at the top to show or hide it any time. It goes away 3 days after a trip.</p>`);
 }
