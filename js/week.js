@@ -181,7 +181,7 @@ const ACTION_ORDER = ['edit-step', 'edit-entry', 'done', 'not-done', 'change', '
 function actionButtons(list) {
   const at = a => ACTION_ORDER.includes(a[0]) ? ACTION_ORDER.indexOf(a[0]) : ACTION_ORDER.length;
   if (list.some(a => a[0] === 'edit-entry')) list = [...list, ['notes', 'note', 'Notes'], ['tags', 'tag', 'Tags']];   // S287: wherever a task can be edited
-  else if (list.some(a => a[0] === 'edit-step')) list = [...list, ['notes', 'note', 'Notes']];   // S298: a step has its own note
+  else if (list.some(a => a[0] === 'edit-step')) list = [...list, ['notes', 'note', 'Notes'], ['tags', 'tag', 'Tags']];   // S298, S297: a step has its own note and tags
   list = [...list].sort((a, b) => at(a) - at(b));
   return list.map(([action, ic, text]) => `<button type="button" class="task-action" data-action="${action}"${action === 'timer' && appData.timer ? ' disabled' : ''}>${icon(ic)}<span>${text}</span></button>`).join('');
 }
@@ -1265,7 +1265,7 @@ function handleWeekClick(event) {
     case 'toggle-steps': toggleSteps(button.dataset.stepsFold); break;
     case 'edit-step': openEditStep(...stepOf(button, line)); break;   // js/tasklist.js
     case 'toggle-step': { const key = stepOf(button, line).join('|'); openStepRow = openStepRow === key ? null : key; redrawOpened('.step-row', r => r.dataset.step && stepOf(r, line).join('|') === key); break; }
-    case 'notes': case 'tags': { const own = stepOf(button, line), t = findTask(own?.[0] || lineTaskId(line)); if (t) action === 'notes' ? openNotesDialog(t, own?.[1]) : openTagsDialog(t); break; }   // js/library.js
+    case 'notes': case 'tags': { const own = stepOf(button, line), t = findTask(own?.[0] || lineTaskId(line)); if (t) action === 'notes' ? openNotesDialog(t, own?.[1]) : openTagsDialog(t, own?.[1]); break; }   // js/library.js
     case 'add-steps': openAddSteps(button.dataset.stepsFor, button); break;   // js/tasklist.js
     case 'on-week': openOnWeek(line, Number(button.closest('[data-day]').dataset.day)); break;
     case 'toggle-box': toggleBox(button.dataset.box); break;

@@ -238,12 +238,14 @@ function openTogetherList() {
     if (!body) return;
     const tags = [...appData.groups].sort(byName), at = body.scrollTop;
     // A task sits with its first tag that is on, so under another one it says where it goes instead.
-    const elsewhere = (g, t) => { const main = g.together && taskTags(appData, t).find(x => x.together); return main && main.id !== g.id ? `Planned with ${main.name}` : ''; };
+    const elsewhere = (g, t) => { const main = g.together && (t.tags || []).includes(g.id) && taskTags(appData, t).find(x => x.together); return main && main.id !== g.id ? `Planned with ${main.name}` : ''; };
+    // S297: a tag can be on some of a task's steps only.
+    const onSteps = (g, t) => (t.tags || []).includes(g.id) ? '' : `Only ${t.parts.filter(p => (p.tags || []).includes(g.id)).map(p => p.name).join(', ')}`;
     body.innerHTML = `<p class="field-hint" data-set-tip>Tasks with a tag that’s on go on the same day when they can. Set days, exact dates and linked tasks still come first. It starts with your next plan, or tap Re-plan on This Week.</p><div>` + (tags.map(g => {
       const tasks = groupTasks(appData, g.id).filter(settingTask).sort(byName), on = open.has(g.id), name = escapeHtml(g.name);
       return `<div class="tag-row" data-tag-id="${escapeHtml(g.id)}"><div class="tl-row"><input type="checkbox" class="preference-switch" role="switch" data-tag-together${g.together ? ' checked' : ''} aria-label="Plan together: ${name}">
         <button type="button" class="tag-toggle" data-tag-open aria-expanded="${on}"><span class="tl-name"><span class="tl-title">${name}</span><span class="tl-meta">${tasks.length === 1 ? '1 task' : `${tasks.length} tasks`}</span></span>${icon(on ? 'chevronUp' : 'chevronDown')}</button></div>
-        ${on ? `<div class="tag-tasks">${tasks.map(t => `<div class="tl-row" data-task-id="${escapeHtml(t.id)}"><button type="button" class="tl-name" data-tag-task><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml([isRepeating(t) ? scheduleText(t) : 'One-time', t.paused ? 'Paused' : '', elsewhere(g, t)].filter(Boolean).join(' · '))}</span></button></div>`).join('') || '<p class="section-empty">No tasks with this tag yet.</p>'}
+        ${on ? `<div class="tag-tasks">${tasks.map(t => `<div class="tl-row" data-task-id="${escapeHtml(t.id)}"><button type="button" class="tl-name" data-tag-task><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml([isRepeating(t) ? scheduleText(t) : 'One-time', t.paused ? 'Paused' : '', onSteps(g, t), elsewhere(g, t)].filter(Boolean).join(' · '))}</span></button></div>`).join('') || '<p class="section-empty">No tasks with this tag yet.</p>'}
           <div class="tag-tools"><button type="button" class="add-part" data-tag-choose>${icon('pick')}<span>Choose tasks</span></button><button type="button" class="add-part" data-tag-edit>${icon('edit')}<span>Edit tag</span></button></div></div>` : ''}</div>`;
     }).join('') || '<p class="empty-note">No tags yet. Tap + to add one, like Upstairs.</p>') + '</div>';
     dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-set-tip]'), 'set-together'); body.scrollTop = at;

@@ -94,7 +94,7 @@ let groupSearch = '';   // the search box on Groups (screen state)
 function groupResults() {
   const q = groupSearch.trim().toLowerCase(), open = readSet(OPEN_GROUPS_KEY);
   // Search also finds a task by its tags (tags are for filtering and search, never shown; her ask 2026-12-22).
-  const hit = t => !q || t.name.toLowerCase().includes(q) || taskTags(appData, t).some(g => g.name.toLowerCase().includes(q)) || t.parts.some(p => p.name.toLowerCase().includes(q));
+  const hit = t => !q || t.name.toLowerCase().includes(q) || anyTags(appData, t).some(g => g.name.toLowerCase().includes(q)) || t.parts.some(p => p.name.toLowerCase().includes(q));
   const finished = appData.tasks.filter(showsFinished), rest = appData.tasks.filter(t => !finished.includes(t));
   const live = rest.filter(t => !t.paused), paused = rest.filter(t => t.paused);
   const secs = [...RHYTHM_BUCKETS.map(([key, name]) => ({ id: `bucket:${key}`, key, name, items: live.filter(t => rhythmBucket(t) === key) })), { id: PAUSED_CARD, name: 'Paused', items: paused }, { id: COMPLETED_CARD, name: 'Completed', items: finished }].filter(s => s.items.length);
@@ -236,7 +236,7 @@ function deleteTask(id) {
 // Deleting a tag takes it off its tasks; the tasks stay (since tags, 2026-12-22; deleting a group used to delete its tasks).
 function deleteGroup(id) {
   const group = findGroup(id); if (!group) return false;
-  if (!commitChange('Delete tag', d => { d.groups = d.groups.filter(g => g.id !== id); for (const t of d.tasks) if ((t.tags || []).includes(id)) touch(Object.assign(t, { tags: t.tags.filter(x => x !== id) })); })) return false;
+  if (!commitChange('Delete tag', d => { d.groups = d.groups.filter(g => g.id !== id); for (const t of d.tasks) if (hasTag(t, id)) { for (const x of [t, ...t.parts]) if ((x.tags || []).includes(id)) touch(x).tags = x.tags.filter(y => y !== id); touch(t); } })) return false;
   showUndoToast(`${group.name} deleted`);
 }
 
@@ -399,10 +399,13 @@ function openNotesDialog(task, partId = null) {
   });
   return dialog;
 }
-function openTagsDialog(task) {
-  const was = taskTags(appData, task).map(g => g.name);
-  return openTagPicker(task.name, was, names => names.length === was.length && names.every((n, i) => n === was[i]) ? true
-    : commitChange('Edit tags', d => { const t = touch(d.tasks.find(x => x.id === task.id)); t.tags = tagIdsFor(d, names); }));
+// partId: one step's own tags (S297). A step without any is planned with its task's.
+function openTagsDialog(task, partId = null) {
+  const part = partId && task.parts.find(p => p.id === partId); if (partId && !part) return;
+  const was = taskTags(appData, part || task).map(g => g.name), whole = part ? taskTags(appData, task).map(g => g.name) : [];
+  return openTagPicker(part ? `${task.name}: ${part.name}` : task.name, was, names => names.length === was.length && names.every((n, i) => n === was[i]) ? true
+    : commitChange('Edit tags', d => { const t = touch(d.tasks.find(x => x.id === task.id)), on = part ? touch(t.parts.find(p => p.id === partId)) : t; on.tags = tagIdsFor(d, names); if (part && !on.tags.length) delete on.tags; }),
+    whole.length ? `Tags for the whole task: ${whole.join(', ')}` : '');
 }
 // A task's row on This Week and How often: a small note icon right after its name when it has a note, like Needs Adjusting in Smorgas Board. A tap opens the note.
 // part: the step the row is for. Its own note comes first (S298); only = a step under its task, so the task's note isn't shown again.
@@ -655,7 +658,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
 /* Add tags (Meal Rotation v878's recipe tag pop-up, copied 2026-12-22): the task's tags as chips with an x, a box to type
    in, your other tags as '+ Kitchen' buttons that narrow as you type, and '+ Add "…"' for a new one. It stays open for
    several; the check keeps them (with anything still typed) and X drops them. Nothing is saved until the task is. */
-function openTagPicker(taskName, current, onDone) {
+function openTagPicker(taskName, current, onDone, more = '') {
   let draft = [...current];
   const addName = v => {   // an existing tag keeps its own spelling
     v = String(v || '').trim().replace(/\s+/g, ' '); if (!v) return;
@@ -665,7 +668,7 @@ function openTagPicker(taskName, current, onDone) {
   const dialog = openFormDialog({
     title: 'Tags', saveLabel: 'Save tags',
     build: body => {
-      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(taskName)}</p><p class="field-hint">Tags help you find, filter, and combine tasks.</p><div class="recipe-tag-chips recipe-tag-dialog-chips" data-have></div>
+      body.innerHTML = `<p class="field-hint add-steps-task">${escapeHtml(taskName)}</p>${more ? `<p class="field-hint">${escapeHtml(more)}</p>` : ''}<p class="field-hint">Tags help you find, filter, and combine tasks.</p><div class="recipe-tag-chips recipe-tag-dialog-chips" data-have></div>
         <input type="text" class="field-input recipe-tag-dialog-field" data-field="tag" placeholder="Type a tag" aria-label="Type a tag" autocomplete="off">
         <div class="recipe-tag-chips recipe-tag-suggestions" data-suggest aria-label="Your tags"></div>`;
       const input = body.querySelector('[data-field=tag]');
@@ -759,7 +762,7 @@ function handleLibraryClick(event) {
     case 'toggle-task': closeBoxes(`t:${openTaskRow}`); closeBoxes(`t:${taskId}`); openTaskRow = openTaskRow === taskId ? null : taskId; redrawOpened('.task-row', r => r.dataset.taskId === taskId); break;
     case 'edit-task': if (task) openTaskDialog(task); break;
     case 'notes': if (!task || button.closest('[data-step],.steps-list')) return false; openNotesDialog(task); break;   // no row of Tasks: This Week's (js/week.js)
-    case 'tags': if (!task) return false; openTagsDialog(task); break;
+    case 'tags': if (!task || button.closest('[data-step],.steps-list')) return false; openTagsDialog(task); break;
     case 'edit-last-done': if (task) openLastDoneDialog(task); break;
     case 'delete-task': deleteTask(taskId); break;
     case 'pin-task': togglePin(taskId); break;

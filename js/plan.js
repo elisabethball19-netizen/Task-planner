@@ -485,11 +485,11 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
      switch on go on one day: the day most of them can be on, counting ones already on a day (set days, dates, kept lines),
      then the lightest. Busy days only when no other day works. Those that can't be there gather on a next day the same
      way, and one left alone is spread like any other task. It never changes which tasks are due. */
-  const fixedMates = [...keep.filter(e => !e.skipped && !e.done && e.day >= startDay).map(e => ({ task: entryTask(data, e), day: e.day })),
+  const fixedMates = [...keep.filter(e => !e.skipped && !e.done && e.day >= startDay).map(e => ({ task: entryTask(data, e), partId: e.partId, day: e.day })),
     ...data.tasks.filter(t => !t.paused && t.dueDate && !isRepeating(t) && !taskLastDone(t) && !keep.some(e => e.taskId === t.id)).map(t => ({ task: t, day: daysBetween(weekStart, t.dueDate) })),
-    ...data.doneLog.filter(l => l.forDate >= dateAt(startDay) && l.forDate <= dateAt(6)).map(l => ({ task: data.tasks.find(t => t.id === l.taskId && !isRepeating(t)), day: daysBetween(weekStart, l.forDate) }))].filter(m => m.task);
-  const bunchKey = new Map(data.tasks.map(t => [t.id, togetherKey(data, t)]));
-  const matesOn = (key, day) => !key ? 0 : fixedMates.filter(m => m.day === day && bunchKey.get(m.task.id) === key).length + chosen.filter(x => x.day === day && bunchKey.get(x.c.task.id) === key).length;
+    ...data.doneLog.filter(l => l.forDate >= dateAt(startDay) && l.forDate <= dateAt(6)).map(l => ({ task: data.tasks.find(t => t.id === l.taskId && !isRepeating(t)), partId: l.partId, day: daysBetween(weekStart, l.forDate) }))].filter(m => m.task);
+  const bunchKeys = new Map(), bunchOf = (task, partId = null) => { const id = `${task.id}|${partId || ''}`; if (!bunchKeys.has(id)) bunchKeys.set(id, togetherKey(data, task, partId)); return bunchKeys.get(id); };   // a step can go with its own tag (S297)
+  const matesOn = (key, day) => !key ? 0 : fixedMates.filter(m => m.day === day && bunchOf(m.task, m.partId) === key).length + chosen.filter(x => x.day === day && bunchOf(x.c.task, x.c.partId) === key).length;
   const calm = d => dayKindOn(data, dateAt(d)) !== 'busy' && !busyMinutesOn(data, dateAt(d));
   /* Plan together with her own day times: before anything else is placed, each bunch picks the day where most of it has room
      (calm days first), and other tasks leave that room free while another day will do. What doesn't fit there gathers on a
@@ -506,19 +506,19 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
     if (best) homes.set(key, best); else homes.delete(key);
   };
   const setHomes = () => {
-    for (const c of candidates) { const key = bunchKey.get(c.task.id); if (key && c.minutes && !FIXED_KINDS.includes(c.task.kind) && !linkLeader(data, c.task) && c.rank >= RANK_FLOOR && rhythmDays(c.task) >= 7 && !(mustDo(c.task) && c.lastDone >= weekStart)) restOf.set(key, [...(restOf.get(key) || []), c]); }
+    for (const c of candidates) { const key = bunchOf(c.task, c.partId); if (key && c.minutes && !FIXED_KINDS.includes(c.task.kind) && !linkLeader(data, c.task) && c.rank >= RANK_FLOOR && rhythmDays(c.task) >= 7 && !(mustDo(c.task) && c.lastDone >= weekStart)) restOf.set(key, [...(restOf.get(key) || []), c]); }
     [...restOf.keys()].forEach(findHome);
   };
   const heldFor = (d, key) => [...homes].reduce((n, [k, h]) => n + (k !== key && h.d === d ? h.use : 0), 0);
   // The day for a task among those with room: with its bunch, else the emptiest one that leaves other bunches their room.
   const emptiest = (c, free) => {
-    const key = bunchKey.get(c.task.id), home = homes.get(key), least = list => list.reduce((a, b) => score(b) < score(a) ? b : a);
+    const key = bunchOf(c.task, c.partId), home = homes.get(key), least = list => list.reduce((a, b) => score(b) < score(a) ? b : a);
     if (home && free.includes(home.d)) return home.d;
     const mates = free.filter(d => calm(d) && matesOn(key, d) > 0); if (mates.length) return least(mates);
     const open = free.filter(d => c.minutes <= room(d) - heldFor(d, key)); return least(open.length ? open : free);
   };
   // Once a task has its day (or found none), the homes are looked at again for what is left of each bunch.
-  const settle = c => { const key = bunchKey.get(c.task.id); if (restOf.has(key)) restOf.set(key, restOf.get(key).filter(x => x !== c)); [...restOf.keys()].forEach(findHome); };
+  const settle = c => { const key = bunchOf(c.task, c.partId); if (restOf.has(key)) restOf.set(key, restOf.get(key).filter(x => x !== c)); [...restOf.keys()].forEach(findHome); };
   let homesSet = false;
   for (const c of candidates) {
     const must = mustDo(c.task);
@@ -584,7 +584,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   // Spread the rest so the lighter days fill first: biggest first, each on the lightest day (earliest on a tie).
   const floating = chosen.filter(x => x.day === null).sort((a, b) => mustDo(b.c.task) - mustDo(a.c.task) || b.c.minutes - a.c.minutes), helperLoad = Array(7).fill(0), freeOn = Array(7).fill(0);
   chosen.filter(x => x.day !== null && !x.placed && !FIXED_KINDS.includes(x.c.task.kind)).forEach(x => { load[x.day] += x.c.minutes; });
-  const bunches = new Map(); for (const x of floating) { const k = bunchKey.get(x.c.task.id); if (k) bunches.set(k, [...(bunches.get(k) || []), x]); }
+  const bunches = new Map(); for (const x of floating) { const k = bunchOf(x.c.task, x.c.partId); if (k) bunches.set(k, [...(bunches.get(k) || []), x]); }
   const size = list => list.reduce((n, x) => n + x.c.own, 0);
   for (const [key, list] of [...bunches].sort((a, b) => size(b[1]) - size(a[1]))) {
     let rest = list;
@@ -647,7 +647,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const waiting = [...linked], order = [];
   while (waiting.length) { const at = waiting.findIndex(c => !waiting.some(o => activeLinks(data, c.task).some(l => l.taskId === o.task.id))); order.push(...waiting.splice(Math.max(0, at), 1)); }
   for (const c of order) {
-    const key = bunchKey.get(c.task.id), r = rhythmDays(c.task), links = activeLinks(data, c.task).map(link => linkSpots(c.task, link)), { link, shift, leader, days } = links.find(l => l.days.length) || links.find(l => !l.link.roughly) || links[0];
+    const key = bunchOf(c.task, c.partId), r = rhythmDays(c.task), links = activeLinks(data, c.task).map(link => linkSpots(c.task, link)), { link, shift, leader, days } = links.find(l => l.days.length) || links.find(l => !l.link.roughly) || links[0];
     /* Several links (S191): a day that fits them all, else one that fits the first made and as many of the next as it can. One
        whose main task isn't around this week has no say; when none is, a strict link waits as it does alone. */
     let fitting = null;
@@ -704,7 +704,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   const inOrder = [];
   const away = whole ? new Set() : new Set(turnsGone(data, weekStart, startDay, chosen.map(x => ({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: x.oneTime, x }))).map(o => o.x));
   for (const x of chosen.filter(x => !away.has(x))) {
-    const k = bunchKey.get(x.c.task.id), at = k ? inOrder.map(o => o.day === x.day && bunchKey.get(o.c.task.id) === k).lastIndexOf(true) : -1;
+    const k = bunchOf(x.c.task, x.c.partId), at = k ? inOrder.map(o => o.day === x.day && bunchOf(o.c.task, o.c.partId) === k).lastIndexOf(true) : -1;
     if (at >= 0) inOrder.splice(at + 1, 0, x); else inOrder.push(x);
   }
   const made = inOrder.filter(x => x.day !== -1).map(x => ({ x, e: newEntry({ taskId: x.c.task.id, partId: x.c.partId, day: x.day, oneTime: !!x.oneTime, ...(x.forDate ? { forDate: x.forDate, afterAway: true, late: true } : {}), ...(x.past ? { past: true } : {}) }) }));
@@ -1289,7 +1289,7 @@ function longText(data, task, today) {
 function splitTask(d, taskId, today) {
   const task = d.tasks.find(t => t.id === taskId); if (!task || !canSplit(d, task, today)) return;
   const old = JSON.parse(JSON.stringify(task)), long = longPieces(d, task, today).map(x => x.partId), most = longestDay(d, task, today);
-  const made = (name, total, last, id) => splitMinutes(total, most).map((minutes, i) => touch({ id: i || !id ? newId() : id, name: name ? `${name}, part ${i + 1}` : `Part ${i + 1}`, minutes, lastDone: last }));
+  const made = (name, total, last, id) => splitMinutes(total, most).map((minutes, i) => touch({ ...(task.parts.find(p => p.id === id) || {}), id: i || !id ? newId() : id, name: name ? `${name}, part ${i + 1}` : `Part ${i + 1}`, minutes, lastDone: last }));
   task.parts = !task.parts.length ? made('', task.minutes, task.lastDone, null)
     : task.parts.map(p => ({ ...p, minutes: partMinutes(old, p) })).flatMap(p => long.includes(p.id) ? made(p.name, p.minutes, p.lastDone, p.id) : [p]);
   task.minutes = taskMinutes(task); delete task.timedRuns; touch(task);
@@ -1659,7 +1659,7 @@ function stepInRow(data, e) { return !!e.partId && inARow(data, entryTask(data, 
 // A line the app may put on another day of the week by itself: one it planned, that nothing ties to its day.
 function canShift(data, e) {
   const task = entryTask(data, e); if (!task || e.done || e.picked || e.late || e.linkedTo || !entryMinutes(data, e) || taskHelper(data, task)) return false;
-  return (isSpare(e) && !stepInRow(data, e)) || (!e.oneTime && isRepeating(task) && task.kind === 'turn' && !manyTurns(task) && !togetherKey(data, task) && !activeLinks(data, task).length && !data.tasks.some(t => activeLinks(data, t).some(l => l.taskId === task.id)));
+  return (isSpare(e) && !stepInRow(data, e)) || (!e.oneTime && isRepeating(task) && task.kind === 'turn' && !manyTurns(task) && !togetherKey(data, task, e.partId) && !activeLinks(data, task).length && !data.tasks.some(t => activeLinks(data, t).some(l => l.taskId === task.id)));
 }
 /* What may make room, the lowest first; null: it stays. Only what the app planned itself: not a day she picked, a set day or a date, Must get done, one that
    comes more than once a week, one that is linked, someone else's, or done. */
