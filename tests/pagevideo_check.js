@@ -23,6 +23,8 @@ const problems = key => {
     const todo = scene.do || [], quiet = [0, ...todo.map(a => a[0]), scene.secs].sort((a, b) => a - b);
     quiet.forEach((q, n) => { if (n && q - quiet[n - 1] > 2.2) bad.push(`still for ${(q - quiet[n - 1]).toFixed(1)} in ${scene.say}`); });
     if (todo.some(a => a[0] > scene.secs)) bad.push(`too late in ${scene.say}`);
+    // Elisabeth, 2026-12-31: what opens shows the tap that opens it, with time to see it before a window covers the spot
+    for (const a of todo) if (['up', 'go'].includes(a[1]) || a[2] === 'front') { const before = todo.filter(b => ['tap', 'drag'].includes(b[1]) && b[0] < a[0]).at(-1); if (!before || a[0] - before[0] > 1.1) bad.push(`opens without a tap: ${a[2]}`); else if (a[0] - before[0] < .2) bad.push(`opens too soon after the tap: ${a[2]}`); else if (todo.find(b => b[1] === 'tap') === before && before[0] < .75) bad.push(`tap too early: ${before[2]}`); }
     v.render(S[i] + Math.min(1.1, scene.secs - .3));
     for (const line of [...v.root.querySelectorAll('.pv-head')][i].querySelectorAll('i')) { const right = line.getBoundingClientRect().right - v.stage.getBoundingClientRect().left; if (right > 256) bad.push(`too wide: ${line.textContent} ${Math.round(right)}`); }
     for (const a of todo) if (a[1] === 'tap') {

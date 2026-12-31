@@ -32,7 +32,8 @@ function pageVideoStage(key){
   else if(action==='count')track(e,'count',extra,{t});
   else if(action==='clock')track(e,'clock',0,{t});
   else console.warn('Page video '+key+': no action called '+action)}}});
- taps.sort((a,b)=>a.t-b.t);const at=(m,t,ease=io)=>m.steps.reduce((v,s)=>t<=s.t?v:mix(v,s.v,ease(seg(t,s.t,s.d))),m.first);
+ /* the finger is there well before it taps, so it is seen even when a window then covers the spot; shorter when the tap before it is close */
+ taps.sort((a,b)=>a.t-b.t);taps.forEach((p,i)=>{const before=i?taps[i-1].t+(taps[i-1].d||0)+.35:-9;p.lead=Math.max(.3,Math.min(.65,p.t-before))});const at=(m,t,ease=io)=>m.steps.reduce((v,s)=>t<=s.t?v:mix(v,s.v,ease(seg(t,s.t,s.d))),m.first);
  const place=[...view.querySelectorAll('.pv-in')],pages=[...view.querySelectorAll('.pv-page')],shade=view.querySelector('.pv-shade'),late=e=>[...e.querySelectorAll('.pv-late')];
  const act=t=>{let dark=0,away=0;for(const [e,m]of moves){let x=0,y=0,moved=false;
   if(m.fold){const v=at(m.fold,t);e.style.gridTemplateRows=v+'fr';see(e,v);e.parentElement.style.setProperty('--open',v)}
@@ -61,7 +62,7 @@ function pageVideoStage(key){
   const drop=seg(t,END-.15,.45)**3;phone.style.transform='translateY('+((1-out(seg(t,0,.5)))*520+drop*560)+'px)';
   place.forEach((e,i)=>{e.style.transform='translateX('+(1-out(seg(t,.15+i*.05,.5)))*330+'px)'});
   if(!measured&&root.isConnected&&view.offsetWidth)measure();act(t);
-  let seen=0;if(measured)for(const p of taps){const d=p.by?p.d:0;if(t>=p.t-.4&&t<p.t+d+.35){const i=out(seg(t,p.t-.4,.3)),o=seg(t,p.t+d+.08,.25),press=p.by?seg(t,p.t-.08,.1)*(1-o):Math.sin(Math.PI*seg(t,p.t-.08,.2)),far=p.by?io(seg(t,p.t,d)):0;seen=i*(1-o);tap.style.transform='translate('+(p.px+far*(p.by?.[0]||0))+'px,'+(p.py+far*(p.by?.[1]||0))+'px) scale('+(1.5-.5*i)*(1-.25*press)*(1+o*.7)+')'}}see(tap,seen);
+  let seen=0;if(measured)for(const p of taps){const d=p.by?p.d:0;if(t>=p.t-p.lead&&t<p.t+d+.35){const i=out(seg(t,p.t-p.lead,.3)),o=seg(t,p.t+d+.08,.25),press=p.by?seg(t,p.t-.08,.1)*(1-o):Math.sin(Math.PI*seg(t,p.t-.08,.2)),far=p.by?io(seg(t,p.t,d)):0;seen=i*(1-o);tap.style.transform='translate('+(p.px+far*(p.by?.[0]||0))+'px,'+(p.py+far*(p.by?.[1]||0))+'px) scale('+(1.5-.5*i)*(1-.25*press)*(1+o*.7)+')'}}see(tap,seen);
   /* the goose stands on the phone, hops when something happens, and ends in the middle */
   const end=io(seg(t,END-.2,.7));let hop=0,squash=0;for(const a of hops){const p=seg(t,a,.42),l=seg(t,a+.42,.22);if(p>0&&p<1)hop=Math.sin(Math.PI*p);if(l>0&&l<1)squash=Math.sin(Math.PI*l)}
   const come=over(seg(t,.35,.45)),bob=Math.sin(t*Math.PI*2)*.012,size=mix(.2,.44,end);
