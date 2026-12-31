@@ -8,7 +8,7 @@
      pinnedDay (first picked day of a 'pinned' task, kept for older code and backups), startDate ('interval': first date),
      months ([] = all year, else 1-12),
      parts ([{ id, name, minutes (null = shares the task's minutes), lastDone, changedAt,
-       notes (S295) and tags (S297) of the step itself; missing = none }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
+       notes (S298) and tags (S297) of the step itself; missing = none }]) — shown as 'Steps', lastDone ('YYYY-MM-DD' or null),
      days (0 = Monday ... 6 = Sunday; 'turn' and 'always': days it may go on, missing or [] = any day; 'pinned': its days),
      who (a person's id from Settings > People when someone else does it: planned, but never on her weekly time; missing = her),
      rhythmSince ('YYYY-MM-DD': 'How often' suggestions only look at times done from this day on; set when she answers one or changes the rhythm),

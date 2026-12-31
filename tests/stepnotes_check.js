@@ -1,4 +1,4 @@
-/* Logic checks for S295 (her ask 2026-12-30 4:37 PM): a step has its own notes and can be timed by itself, also from a Steps bar and on Today.
+/* Logic checks for S298 (her ask 2026-12-30 4:37 PM): a step has its own notes and can be timed by itself, also from a Steps bar and on Today.
    `stepOf`, `openStepRow`, `stepsBox` in js/week.js, `openNotesDialog(task, partId)`, `withNoteMark` in js/library.js, `startStepTimer`,
    `finishStep` in js/timer.js. Fixed clock (Wed 2026-12-30). Run: node tests/stepnotes_check.js */
 const { chromium } = require('playwright');
@@ -74,7 +74,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => { showView('week'); }); await wait();
     // ---- Today: the notes are read there, a step's minutes start its timer
     await p.evaluate(() => { commitChange('n', d => { d.tasks.find(t => t.id === 'k').parts[1].notes = 'Lying down'; d.week.entries.filter(e => e.partId === 'c2').forEach(e => { e.done = false; e.doneDate = null; e.doneLogId = null; }); }); showView('today'); }); await wait();
-    const today = t => p.locator('.days-task', { hasText: t }).first(); await today('Clean bathrooms').locator('.days-task-more').click(); await wait(); ok(await p.locator('.days-steps-list>.step-note').allInnerTexts().then(a => a.join()) === 'Glass cleaner,Scrub', `${T}: Today shows each step's note under it`); await p.screenshot({ path: `${shots}/${T}-stepnote-today.png` });
+    const today = t => p.locator('.days-task', { hasText: t }).first(); await today('Clean bathrooms').locator('.days-task-more').click(); await wait(); ok(await p.locator('.days-steps-list>.step-note').allInnerTexts().then(a => a.join()) === 'Note: Glass cleaner,Note: Scrub', `${T}: Today shows each step's note under it`); await p.screenshot({ path: `${shots}/${T}-stepnote-today.png` });
     await today('Wash windows').locator('.days-task-more').click(); await wait(); ok(/Ladder/.test(await p.locator('.days-task-open').innerText()), `${T}: also when one step is alone`);
     await today('Kegels').locator('.days-task-more').click(); await wait(); ok(/Lying down/.test(await p.locator('.days-task-open').innerText()) && await p.locator('.days-task-open .step-min').count() === 1, `${T}: and in a daily task's steps, minutes to tap on the one left`); await p.screenshot({ path: `${shots}/${T}-stepnote-today2.png` });
     await p.locator('.days-task-open .step-min').click(); await wait(); ok(await timer() === 'k,k2,true' && !(await log('k2')), `${T}: the minutes start its timer, nothing is ticked`); await tick(6); await stop(); ok(await log('k2') === '2026-12-30:6' && await p.evaluate(() => taskLastDone(findTask('k'))) === '2026-12-30', `${T}: Stop finishes the daily task`);
