@@ -79,7 +79,7 @@ const HELP_PAGES = [
       ['week', 'Schedule', 'Put the task on any day you like. If you don’t mind which day, pick Soon and the app finds a day with room, this week or next. If it already has a day, this says Reschedule. For a repeating task, choose Just this once or Always.'],
       ['pin', 'Pin', 'For a one-time task with no date: it goes first when the app has time to fit one in, until it’s done. Tap Unpin to take it back.']]],
     ['Change many tasks', 'Under How often, tap the three dots to set one thing for all your tasks:', [
-      ['people', 'Company, trips and holidays', 'Turn on the tasks that can be planned while you have company, are on a trip or on a holiday. The rest go on a day after, or wait for their next turn. You can also choose how much time you want for tasks while company’s here and on holidays.'],
+      ['people', 'Company, trips and holidays', 'Turn on the tasks that can be planned while you have company, are on a trip or on a holiday. The rest go on a day after, or wait for their next turn. Tasks you just added are on top under New until you tap the check. You can also choose how much time you want for tasks while company’s here and on holidays.'],
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],
       ['person', 'Who does it', 'Pick who does each task. It shows here when Show “Who does it?” is on in Settings, under Display.'],
       ['week', 'Full weeks', 'Pick Must do, Can slip or Can wait for each task, for weeks that get too full.'],
