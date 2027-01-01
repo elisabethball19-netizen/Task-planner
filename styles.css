@@ -623,9 +623,10 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .set-rows label.tl-row{align-items:flex-start}
 .set-rows .set-step{padding-left:16px}
 /* Full weeks (S290): Must do / Can slip / Can wait on one line under each task */
-.set-rows:has(>.full-row){padding-left:0}
 .full-row>.tl-name{padding:0}
 .full-row{padding:10px 0 2px;border-bottom:1px solid #eee}
+.fold-right .set-rows{padding-left:14px}   /* S381: tasks a little further in than the section's name, as in Settings (UI rule 103) */
+.fold-right .set-rows .tl-row>.preference-switch{margin-left:0}
 .paused-note{padding:8px 0 4px}
 .away-time{margin-bottom:14px}
 .full-picks.radio-picks.one-line .radio-pick{min-height:40px;padding:9px 0;gap:6px}

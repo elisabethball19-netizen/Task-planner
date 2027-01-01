@@ -48,10 +48,12 @@ function commitTaskSettings(label, edited, also = null) {
 }
 
 /* The window itself: a search box that stays in sight, then flat sections, all open at first so she sees every task at once.
+   The tasks stand 14px in from the section names (S381, her ask 2027-01-01 8:13 AM), whose arrow is on the right (S295, everywhere since S380, her ask 2027-01-01 8:05 AM; no switch
+   for a whole section any more); only Choose tasks for a tag has it on the left, next to its Select all.
    top(): what sits above the search; sections(): [{ key, name, items }]; count(items), tools(section, whole) and row(task) draw them. */
 // Paused tasks are never planned, but 'all on' read as if they were (S351, her yes 2026-12-31 1:45 PM).
 const PAUSED_NOTE = '<p class="field-hint paused-note">Only matters if you resume them.</p>';
-function openSettingList({ title, changed, top = () => '', head = () => '', tip = () => null, sections, count, tools = () => '', row, wire, onSave, none, foldRight = false }) {
+function openSettingList({ title, changed, top = () => '', head = () => '', tip = () => null, sections, count, tools = () => '', row, wire, onSave, none, foldRight = true }) {
   const closed = new Set(); let q = '';
   const dialog = openFormDialog({
     title, changed, refresh: () => dialog.redraw?.(), onSave: () => onSave(dialog),
@@ -70,7 +72,7 @@ function openSettingList({ title, changed, top = () => '', head = () => '', tip 
       };
       input.addEventListener('input', () => { q = input.value.trim(); redraw(); });
       box.addEventListener('click', e => { const f = e.target.closest('[data-set-fold]'); if (!f) return; if (!closed.delete(f.dataset.setFold)) closed.add(f.dataset.setFold); redraw(); });
-      wire({ body, box, redraw, counts: () => { const all = sections(); box.querySelectorAll('[data-set-sec]').forEach(el => { const s = all.find(x => x.key === el.dataset.setSec); if (!s) return; el.querySelector('.pack-fold-count').textContent = count(s.items); const t = el.querySelector('.trip-sec-all'); if (t) t.outerHTML = tools(s); }); } });
+      wire({ body, box, redraw, counts: () => { const all = sections(); box.querySelectorAll('[data-set-sec]').forEach(el => { const s = all.find(x => x.key === el.dataset.setSec); if (!s) return; el.querySelector('.pack-fold-count').textContent = count(s.items); }); } });
       body.redrawSettings = redraw; redraw();
     }
   });
@@ -83,15 +85,9 @@ function switchList({ what, isOn, set, ...rest }) {
   return openSettingList({
     ...rest,
     count: items => `${items.filter(isOn).length} of ${items.length} on`,
-    tools: s => s.items.length > 1 ? triSwitchHtml(s.key, s.items.filter(isOn).length, s.items.length, `${s.name} tasks`) : '',
     row: t => `<label class="tl-row" data-task-id="${t.id}"><input type="checkbox" class="preference-switch" role="switch" data-set-switch="${t.id}"${isOn(t) ? ' checked' : ''} aria-label="${escapeHtml(`${what()}: ${t.name}`)}"><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml(meta(t))}</span></span></label>`,
     wire: x => {
       x.box.addEventListener('change', e => { const t = findTask(e.target.dataset.setSwitch); if (t) { set(t, e.target.checked); x.counts(); } });
-      x.box.addEventListener('click', e => {
-        const all = e.target.closest('[data-trip-secall]'); if (!all) return;
-        const items = rest.sections().find(s => s.key === all.dataset.tripSecall).items, on = !items.every(isOn); items.forEach(t => set(t, on));
-        x.box.querySelectorAll('[data-set-switch]').forEach(i => { const t = findTask(i.dataset.setSwitch); if (t) i.checked = isOn(t); }); x.counts();
-      });
       rest.wire?.(x);
     }
   });
@@ -164,13 +160,12 @@ function openKeepOffList() {
 }
 
 /* Full weeks (S218; before, a Must get done list, S197): the same setting as 'In a full week' in Edit task, as radio circles on one line under
-   each task (S290, her ask 2026-12-30 4:28 PM; before, two tabs of switches). The section names line up with the tasks and
-   their arrow is on the right (S295, her ask 4:52 PM, only in this window). Only About every tasks have the setting. */
+   each task (S290, her ask 2026-12-30 4:28 PM; before, two tabs of switches).  Only About every tasks have the setting. */
 function openMustDoList() {
   const draft = new Map(), now = t => draft.has(t.id) ? draft.get(t.id) : fullWeek(t), set = (t, to) => { if (fullWeek(t) === to) draft.delete(t.id); else draft.set(t.id, to); };
   const picks = t => `<div class="radio-picks one-line full-picks" data-full-task="${t.id}" role="group" aria-label="${escapeHtml(`In a full week: ${t.name}`)}">${FULL_WEEK.map(([v, text]) => `<button type="button" class="radio-pick" data-full-pick="${v}" aria-pressed="${v === now(t)}">${text}</button>`).join('')}</div>`;
   return openSettingList({
-    title: 'Full weeks', changed: () => draft.size > 0, none: 'No “About every” tasks yet.', foldRight: true,
+    title: 'Full weeks', changed: () => draft.size > 0, none: 'No “About every” tasks yet.',
     sections: () => settingSections(appData, t => t.kind === 'turn' && isRepeating(t)),
     tip: () => ['set-full-1', '', FULL_WEEK.map(([, text, means]) => `<span class="full-means"><b>${text}:</b> ${means[0].toLowerCase()}${means.slice(1)}.</span>`).join('')],
     count: items => items.length === 1 ? '1 task' : `${items.length} tasks`,
@@ -190,7 +185,7 @@ function openWhoList() {
   const draft = new Map(), now = t => doerValue(draft.has(t.id) ? draft.get(t.id) : t.who);
   const picks = t => `<div class="radio-picks who-picks" data-who-task="${t.id}" role="group" aria-label="${escapeHtml(`Who does it: ${t.name}`)}">${doerChoices().map(c => `<button type="button" class="radio-pick" data-who-pick="${escapeHtml(c.value)}" aria-pressed="${c.value === now(t)}">${escapeHtml(c.label)}</button>`).join('')}</div>`;
   return openSettingList({
-    title: 'Who does it', changed: () => appData.tasks.some(t => draft.has(t.id) && now(t) !== doerValue(t.who)), none: 'No tasks yet.', foldRight: true,
+    title: 'Who does it', changed: () => appData.tasks.some(t => draft.has(t.id) && now(t) !== doerValue(t.who)), none: 'No tasks yet.',
     sections: () => settingSections(appData, () => true),
     tip: () => ['set-who', 'Pick who does each task. Someone else’s tasks don’t use up your weekly time.'],
     count: items => items.length === 1 ? '1 task' : `${items.length} tasks`,
@@ -355,7 +350,7 @@ function openTagTasks(tagId) {
   return openSettingList({
     title: `Tasks in ${tag.name}`, none: 'No tasks yet.', sections,
     count: items => `${items.filter(t => picked.has(t.id)).length} of ${items.length} selected`,
-    tools: s => pickAllHtml(s.items.map(t => t.id), picked, `${s.name} tasks`, attrs),
+    foldRight: false, tools: s => pickAllHtml(s.items.map(t => t.id), picked, `${s.name} tasks`, attrs),
     row: t => `<label class="tl-row${picked.has(t.id) ? ' selected' : ''}" data-task-id="${escapeHtml(t.id)}"><input type="checkbox" class="pick-check tl-check" data-tag-pick="${escapeHtml(t.id)}"${picked.has(t.id) ? ' checked' : ''}><span class="tl-name"><span class="tl-title">${escapeHtml(t.name)}</span><span class="tl-meta">${escapeHtml(isRepeating(t) ? scheduleText(t) : 'One-time')}</span></span></label>`,
     wire: ({ box, redraw }) => {
       const mark = (id, on) => on ? picked.add(id) : picked.delete(id);
