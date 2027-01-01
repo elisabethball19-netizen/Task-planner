@@ -150,7 +150,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('.cal-day[data-date="2026-12-18"]').click();
     ok((await top().locator('[data-day-plans] .days-group-label').textContent()) === 'Fri, Dec 18', `${T}: picking a day shows its plans`);
     await top().locator('[data-action=add-event]').click();
-    ok(await top().getAttribute('aria-label') === 'Add to the calendar' && await top().locator('[data-kind=busy]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-kind]').count() === 4, `${T}: Add opens the editor as a Busy day`);
+    ok(await top().getAttribute('aria-label') === 'Add to the calendar' && await top().locator('[data-kind=busy]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-kind]').count() === 5, `${T}: Add opens the editor as a Busy day`);
     await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a name is needed`);
     await top().locator('[data-field=name]').fill(LONG);

@@ -983,6 +983,9 @@ body.has-type-bar .trip-pop-body{padding-bottom:132px}
    (styles.css), without the radio circles (her ask 2026-12-21); headings and rows as Meal Rotation v905 .bulk-group-section-head / .group-edit-pick. */
 .group-pick-add{position:absolute;top:12px;right:12px;width:44px;height:44px;color:#333}
 .form-dialog-panel:has(.group-pick-add)>.form-dialog-title{padding-right:44px}
+/* Plan ahead's + is how everything gets in there, so it looks like the floating + (Elisabeth 2027-01-01 2:44 PM, S393) */
+.group-pick-add.raised{right:20px;padding:9px;border:1px solid #cbd2d9;border-radius:11px;background:#fff;box-shadow:0 4px 14px #0006,0 1px 4px #0003}
+.group-pick-add.raised svg{width:24px;height:24px}
 .group-pick-add.pick-toggle{right:25px;width:calc(68px * var(--text-factor,1));margin:0}
 .form-dialog-panel:has(.pick-toggle)>.form-dialog-title{padding-right:calc(84px * var(--text-factor,1))}
 .form-dialog-panel:has(.group-pick-add)>.form-dialog-body{flex:1 1 auto}
@@ -1216,6 +1219,7 @@ body.trip-selecting .quick-add-fab{display:none}
 /* S92: Add to master list, under Section when adding from a trip */
 .pack-to-master,.pack-to-master.switch-option{margin:0;padding:0;border-top:0}
 /* S94: the same spacing in the packing and Plan ahead windows, whose headings are 36px rows elsewhere */
+.task-editor .field>.cal-section-head{min-height:0;margin-top:0}   /* Kind in Quick add from Plan ahead (S393) */
 .cal-dialog:not(.pack-dialog) .field>.cal-section-head{min-height:0;margin-top:0}
 .cal-dialog:not(.pack-dialog) .field>.cal-section-head .cal-head-add{margin:-10px -8px -10px 0}
 .form-dialog-body.cal-dialog:not(.pack-dialog){gap:16px}
@@ -1472,7 +1476,7 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .pv-page-week .pv-card{margin-bottom:5px}
 .pv-thin>div:first-child{display:flex;align-items:center;gap:6px;margin:0 -9px;padding:0 4px 0 9px;border-radius:7px;background:rgba(63,122,92,calc(var(--lit)*.1))}.pv-thin>div:first-child .pv-pill{margin-left:auto}.pv-new .pv-thin{background:#e4f1ea}.pv-sides.pv-steps-bar{display:flex;align-items:center;justify-content:space-between;height:32px;margin:2px 4px 5px;padding:0 10px;border-radius:8px;background:#eef4f0;font-size:13.5px}.pv-steps-bar b{font-weight:650}.pv-steps-bar span{display:grid}.pv-step-row{margin:0 14px;font-size:13.5px;line-height:25px}.pv-every{display:flex;gap:6px;margin:8px 0 6px}.pv-every span{flex:1;padding:0 9px;border:1px solid #aab2bb;border-radius:8px;font-size:14px;line-height:34px}.pv-every span:first-child{flex:2}.pv-page-tasks .pv-list-box{margin-bottom:12px}
 .pv-month{position:absolute;left:0;right:0;top:44px;font-size:14.5px;font-weight:650;text-align:center}.pv-cal{position:absolute;left:12px;right:12px;top:70px;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font-size:13.5px;text-align:center}.pv-cal em{margin:0 4px 1px;border-radius:7px;font-size:11.5px;font-weight:650;line-height:18px}.pv-cal span{position:relative;width:29px;margin:auto;line-height:29px;border-radius:50%}.pv-cal .pv-past{color:#a9b0b7}.pv-cal .pv-now{background:#3f7a5c;color:#fff}.pv-cal span.pv-on{box-shadow:inset 0 0 0 2px #3f7a5c;background:#e4f1ea;font-weight:650;transform:scale(calc(1 + var(--on)*(1 - var(--on))))}
-.pv-list.pv-after-cal{top:232px;left:14px;width:276px}.pv-add{display:flex;align-items:center;gap:7px;height:38px;margin:0 -6px 4px;padding:0 6px;border-radius:8px;font-size:14.5px;background:rgba(63,122,92,calc(var(--lit)*.12))}.pv-coming-row{position:relative;padding:5px 0 6px;border-bottom:1px solid #e6e9ee;font-size:12px;line-height:16px;color:#4a5563}.pv-coming-row b{display:block;font-size:14.5px;font-weight:400;line-height:20px;color:#242424}.pv-coming-row .pv-end{position:absolute;right:4px;top:16px}.pv-page-plan .pv-pick{height:32px}
+.pv-list.pv-after-cal{top:232px;left:14px;width:276px}.pv-add{width:34px;height:34px;place-items:center;border:1px solid #cbd2d9;border-radius:9px;background:#fff;box-shadow:0 3px 9px #0004}.pv-kinds{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}.pv-coming-row{position:relative;padding:5px 0 6px;border-bottom:1px solid #e6e9ee;font-size:12px;line-height:16px;color:#4a5563}.pv-coming-row b{display:block;font-size:14.5px;font-weight:400;line-height:20px;color:#242424}.pv-coming-row .pv-end{position:absolute;right:4px;top:16px}.pv-page-plan .pv-pick{height:32px}
 .pv-list.pv-inset{left:14px;width:276px}.pv-count{display:flex;justify-content:space-between;height:26px;font-size:13px;color:#4a5563}.pv-page-packing .pv-part{padding-bottom:7px}.pv-gap{margin-top:14px}.pv-uses{display:flex;align-items:center;justify-content:space-between;height:34px;font-size:14.5px}.pv-uses b{font-weight:650}.pv-uses span{display:grid}.pv-asks{padding:8px 0 10px;font-size:14.5px}.pv-asks b{font-weight:400}.pv-asks>div{display:flex;gap:8px;margin-top:8px}.pv-asks .pv-button{margin:0;padding:0 11px;font-size:13px;line-height:31px}.pv-asks .pv-plain-button{border-color:#cfd5da;background:#fff}
 .pv-note-card{padding:8px 12px;font-size:14.5px;line-height:19px}.pv-note-card b{display:block;font-weight:650}.pv-note-card span{color:#4a5563;font-size:13px}.pv-note-line{margin:0 -8px;padding:0 8px;border-radius:7px;font-size:15px;line-height:36px}.pv-note-line.pv-lift{background:#dcefe4}
 .pv-list .k-search{flex:1}

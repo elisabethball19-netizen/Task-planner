@@ -665,9 +665,7 @@ function openPlanAhead(start = todayString()) {
     ahead = null; const today = todayString(), on = eventsOn(appData, state.selected), coming = upcomingEvents(appData, today, Infinity);
     drawMonth(body.querySelector('[data-month]'), state);
     body.querySelector('[data-day-plans]').innerHTML = `<p class="days-group-label">${escapeHtml([state.selected === today ? 'Today' : eventDateText(state.selected), ...holidaysOn(appData, state.selected)].join(' · '))}</p>
-      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasksOn(state.selected).map(taskRow).join('') || '<p class="cal-none">Nothing on the calendar.</p>'}
-      <button type="button" class="add-part" data-action="add-dated-task">${icon('plus')}<span>Add a task</span></button>
-      <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add to the calendar</span></button>`;
+      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasksOn(state.selected).map(taskRow).join('') || '<p class="cal-none">Nothing on the calendar.</p>'}`;
     const rows = items => () => items.map(x => row(x.event, x.date, true)).join(''), isOpen = key => openKinds.has(key);
     body.querySelector('[data-coming]').innerHTML = (coming.length ? comingFold('soon', 'Coming up', isOpen('soon'), rows(comingSoon(coming, today))) : '') + COMING_KINDS.map(([kind, name]) => {
       const next = coming.filter(x => x.event.kind === kind), past = pastEvents(appData, kind, today), n = next.length + past.length; if (!n) return '';
@@ -681,13 +679,15 @@ function openPlanAhead(start = todayString()) {
       body = b;
       b.innerHTML = '<div class="cal-month" data-month></div><div class="cal-section" data-day-plans></div><div class="cal-section" data-coming></div>';
       wireMonth(b.querySelector('[data-month]'), state, draw);
+      // One + for everything, on the picked day (S393, Elisabeth's marked pictures 2027-01-01 2:43 PM; before: Add a task and Add to the calendar under the day).
+      const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'iconbtn group-pick-add raised'; plus.dataset.action = 'add-event'; plus.title = 'Add to the calendar'; plus.setAttribute('aria-label', 'Add to the calendar'); plus.innerHTML = icon('plus');
+      plus.onclick = () => openEventDialog(null, state.selected, draw, 'busy', { add: { after: draw, task: () => { adding = new Set(appData.tasks.map(t => t.id)); } } });
+      b.closest('.form-dialog-panel').append(plus);
       b.addEventListener('click', event => {
         const fold = event.target.closest('[data-coming-fold]')?.dataset.comingFold; if (fold) { if (!openKinds.delete(fold)) openKinds.add(fold); draw();
           const sec = body.querySelector(`[data-coming-sec="${fold}"]`); sec?.querySelector('button').focus({ preventScroll: true });
           if (sec && openKinds.has(fold)) sec.scrollIntoView({ block: sec.offsetHeight > body.clientHeight ? 'start' : 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
           return; }
-        if (event.target.closest('[data-action=add-event]')) openEventDialog(null, state.selected, draw);
-        if (event.target.closest('[data-action=add-dated-task]')) { adding = new Set(appData.tasks.map(t => t.id)); openQuickAdd({ date: state.selected, mode: 'task' }); }
         const planTask = event.target.closest('[data-plan-task]'); if (planTask && findTask(planTask.dataset.planTask)) { openTaskDialog(findTask(planTask.dataset.planTask)); return; }
         const pack = event.target.closest('[data-pack-trip]');
         if (pack) { const id = pack.dataset.packTrip, s = pack.dataset.start; leaveDialogsThen(() => openTripPage(id, s)); return; }
@@ -702,6 +702,18 @@ function openPlanAhead(start = todayString()) {
 }
 
 const KIND_CHOICES = [['busy', 'Appointment'], ['trip', 'Trip'], ['company', 'Company'], ['birthday', 'Birthday']];
+/* Kind, in two columns (Elisabeth 2027-01-01 2:44 PM). withTask (S393): opened by Plan ahead's +, so Task is a choice too, beside Appointment; it swaps
+   the window for Quick add, which shows the same Kind, and back. What was typed goes along both ways in `add` = { after, task() runs when Task is picked,
+   event: the event fields, quick: { minutes, who } }. */
+function kindField(kind, withTask = false, more = '') {
+  const choices = withTask ? [KIND_CHOICES[0], ['task', 'Task'], ...KIND_CHOICES.slice(1)] : KIND_CHOICES;
+  return `<div class="field" data-kind-field>${sectionHead('Kind')}<div class="radio-picks two-up" role="group" aria-label="Kind">${choices.map(([k, t]) => `<button type="button" class="radio-pick" data-kind="${k}" aria-pressed="${kind === k}">${t}</button>`).join('')}</div>${more}</div>`;
+}
+// From Quick add (and its repeat form) to one of the other kinds.
+function taskToEvent(dialog, add, kind, date, quick) {
+  const { name, ...rest } = quick; add.quick = rest;
+  swapDialog(dialog, () => openEventDialog(null, date, add.after, kind, { name, add }), { keepHeight: true });
+}
 // Her wording 2026-12-19 10:20-10:22; each one is a closable tip.
 const KIND_HINTS = {
   busy: 'Fewer tasks will be planned that day, based on how long it takes.',
@@ -743,7 +755,7 @@ const keepSwitch = (t, keep) => `<label class="switch-option"><input type="check
 /* New or edit: name, kind (one tap), date or dates, Repeat, then the times (appointments, S175) or the prep list and
    the Keep doing list (trips and company). The two lists are the same for every trip (or every visit); changes
    to them are saved with the event, in one Undo step. */
-// prefill (O19 Copy to a new trip): { name, days } for a new one. after gets the saved id.
+// prefill (O19 Copy to a new trip): { name, days, add: from Plan ahead's +, see kindField } for a new one. after gets the saved id.
 function openEventDialog(event, date, after = null, kind = 'busy', prefill = null) {
   const draft = event ? { ...event, endDate: event.endDate || event.date, repeat: repeatOf(event), repeatUntil: event.repeatUntil || null, extraPrep: (event.extraPrep || []).map(p => ({ ...p })) }
     : { kind, name: prefill?.name || '', date, endDate: prefill?.days > 1 ? addDays(date, prefill.days - 1) : date, repeat: 'none', repeatUntil: null, guests: null, extraPrep: [] };
@@ -759,7 +771,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
   draft.prepOver = { ...(event?.prepOver || {}) }; draft.notes = event?.notes || '';
   // A birthday opens on its next date; the saved one stays unless she picks another (it may be the date of birth).
   const birthdayWas = event && isBirthday(event) ? nextOccurrence(event, todayString()) || event.date : null; if (birthdayWas) draft.date = birthdayWas;
-  const lists = {};
+  const add = !event && prefill?.add || null, lists = add?.lists || {};
   const listDraft = kind => lists[kind] || (lists[kind] = (l => ({ prep: l.prep.map(p => ({ ...p })), ...keepDraft(kind), changed: false }))(prepListFor(appData, kind)));
   // The trip, company and birthday lists are shared by all of that kind; saved here only when changed.
   const saveLists = d => {
@@ -772,6 +784,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
     }
   };
   const dateButton = (field, value, label, text = eventDateText(value)) => `<button type="button" class="field-input field-picker" data-field="${field}" aria-label="${label}: ${escapeHtml(text)}"><span class="field-picker-text">${escapeHtml(text)}</span>${icon('week')}</button>`;
+  if (add?.event) { const { date: was, ...fields } = add.event; Object.assign(draft, fields, { kind, name: prefill.name || '', date, endDate: addDays(date, Math.max(0, daysBetween(was, fields.endDate))) }); }
   let body;
   const length = () => draft.start && draft.end ? clockMinutes(draft.end) - clockMinutes(draft.start) : 0;
   const timeHint = () => draft.allDay ? 'Tasks that can move go to other days.' : length() > 0 ? `Takes ${hoursText(length())}.` : draft.start && draft.end ? 'The end has to be after the start.' : oldLength ? `Takes about ${hoursText(oldLength)}. Pick the times to show when it is.` : 'Pick when it starts and ends.';
@@ -793,8 +806,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         const range = isRange(draft), name = draft.name;
         if (event) panel.querySelector('.form-dialog-title').textContent = KIND_TITLE[draft.kind];
         let html = `<input type="text" class="field-input" data-field="name" aria-label="Name" placeholder="${KIND_PLACEHOLDER[draft.kind]}" value="${escapeHtml(name)}">
-          <div class="field">${sectionHead('Kind')}<div class="radio-picks stacked" role="group" aria-label="Kind">${KIND_CHOICES.map(([k, t]) => `<button type="button" class="radio-pick" data-kind="${k}" aria-pressed="${draft.kind === k}">${t}</button>`).join('')}</div>
-            <p class="field-hint" data-kind-tip>${KIND_HINTS[draft.kind]}</p></div>`;
+          ${kindField(draft.kind, !!add, `<p class="field-hint" data-kind-tip>${KIND_HINTS[draft.kind]}</p>`)}`;
         // The date and an appointment's times are one section, When (S186, her note 2026-12-28).
         html += `<div class="field">${sectionHead('When')}${range ? dateButton('dates', draft.date, 'Dates', datesText(draft.date, draft.endDate)) : dateButton('date', draft.date, 'Date')}`;
         const repeatHtml = `<div class="field">${sectionHead('Repeat')}<div class="radio-picks two-up" role="group" aria-label="Repeat">${REPEAT_CHOICES.map(([k, t]) => `<button type="button" class="radio-pick" data-repeat="${k}" aria-pressed="${draft.repeat === k}">${t}</button>`).join('')}</div>
@@ -849,6 +861,10 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
         if (!(kind || rep || ends || dateField || prepLine || action || job)) return;
         keepName();
         if (job) { editBirthdayPrep(draft, listDraft('birthday'), job, draw); return; }
+        if (kind?.dataset.kind === 'task') {
+          add.event = Object.fromEntries(['date', 'endDate', 'start', 'end', 'allDay', 'repeat', 'repeatUntil', 'ends', 'guestsRaw', 'notes', 'extraPrep', 'prepOver', 'pack', 'packWas'].map(k => [k, draft[k]])); add.lists = lists; add.task();
+          swapDialog(dialog, () => openQuickAdd({ name: draft.name.trim(), date: draft.date, mode: 'task', ...add.quick, add }), { keepHeight: true }); return;
+        }
         if (kind) { draft.kind = kind.dataset.kind; if (draft.endDate < draft.date) draft.endDate = draft.date; draw(); }
         else if (rep) { draft.repeat = rep.dataset.repeat; draw(); }
         else if (ends) { draft.ends = ends.dataset.ends; if (draft.ends === 'date' && !draft.repeatUntil) draft.repeatUntil = draft.repeat === 'week' ? addDays(draft.date, 7 * 12) : addDays(draft.date, 365); draw(); }

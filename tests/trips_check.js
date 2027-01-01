@@ -444,7 +444,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     await p.click('.form-dialog >> nth=-1 >> [data-field=pack-kind]'); await p.waitForTimeout(150);
     const opts = await p.locator('.choice-option').allInnerTexts();
     ok(!opts.includes('No kind') && opts.includes('Camping') && (await p.locator('.form-dialog >> nth=-2 >> .trip-filters .cal-section-title').nth(1).innerText()) === 'Trip type (optional)' && await p.locator('.form-dialog .group-pick-add[aria-label="New trip type"]').count() === 1, `${tag}: Trip type (optional) lists the kinds, no 'No kind' row, with a + (${opts.join(' / ')})`);
-    await p.click('.group-pick-add'); await p.waitForTimeout(150);
+    await p.click('.form-dialog >> nth=-1 >> .group-pick-add'); await p.waitForTimeout(150);
     await p.fill('.form-dialog >> nth=-1 >> [data-field=name]', 'Ski trip'); await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(300);
     ok(await p.locator('.form-dialog').count() === 2 && (await p.locator('.form-dialog >> nth=-1 >> [data-field=pack-kind]').innerText()).includes('Ski trip'), `${tag}: the + makes a kind, picks it and closes the list`);
     const k0 = await p.evaluate(() => packList(appData.events.find(e => e.id === 'tA'), '2026-12-18').items.length);

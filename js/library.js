@@ -447,12 +447,12 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
   const afterWas = afterOf(draft);   // S338: changed under Links (S360); here only another schedule takes it off
   let readForm = null, cookField = null;   // cookField: S376, js/cook.js
   const dialog = openFormDialog({
-    title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
+    title: quick?.add ? 'Add to the calendar' : quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
       body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard here (S139, S158, js/dialogs.js)
       body.classList.add('task-editor'); // headings like Meal Rotation's recipe editor (To-dos, Notes), her note 2026-12-19
       body.innerHTML = `${quick?.trips ? quickAddTabs('task') : ''}
-        <label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>
+        <label class="field">${quick?.add ? '' : '<span class="field-label">Task</span>'}<input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(draft.name)}"></label>${quick?.add ? kindField('task', true) : ''}
         <label class="field" data-minutes-field><span class="field-label">How long does it take you? <span class="field-note" data-minutes-note></span></span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${task || preset.minutes != null ? draft.minutes : ''}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
         ${repeatSwitch(quick ? true : isRepeating(draft), !!quick?.always)}
         <div class="field" data-weekly-only><span class="field-label">Schedule</span>
@@ -567,10 +567,11 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         unit: { title: 'How often', choices: () => UNITS.map(u => ({ value: u, label: u[0].toUpperCase() + u.slice(1) + 's' })), text: v => v + 's' },
       };
       if (quick) body.addEventListener('click', event => {
-        const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
-        if (!sw && !tab) return;
+        const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]'), kind = event.target.closest('[data-kind]')?.dataset.kind;
+        if (!sw && !tab && (!kind || kind === 'task')) return;
         const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : null;
-        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, who: pickedWho(body, draft), cook: quick.cook, ...(quick.list ? { list: quick.list, when: 'none' } : {}) }), { keepHeight: !!tab });
+        if (kind) { taskToEvent(dialog, quick.add, kind, quick.date || todayString(), { name, ...(typed ? { minutes } : {}), who: pickedWho(body, draft), cook: quick.cook }); return; }   // S393
+        swapDialog(dialog, () => openQuickAdd({ name, minutes, add: quick.add, mode: tab ? 'pack' : 'task', date: quick.date, who: pickedWho(body, draft), cook: quick.cook, ...(quick.list ? { list: quick.list, when: 'none' } : {}) }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {
         const dayChip = event.target.closest('[data-turn-day],[data-set-day]');

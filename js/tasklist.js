@@ -478,7 +478,7 @@ function openQuickAdd(preset = {}) {
   // O6 (her ask 2026-12-19: she adds to a trip's list for weeks as things occur to her): when a trip is coming up,
   // Quick add can put an item on its packing list (and the master list) instead of adding a task.
   let trips = typeof upcomingTrips === 'function' ? upcomingTrips(appData, today).slice(0, 4) : [];
-  if (preset.list) trips = [];   // a task for a to-do list, never something to pack
+  if (preset.list || preset.add) trips = [];   // a task for a to-do list, never something to pack; add: from Plan ahead's + (kindField in js/calendar.js), where Kind stands in place of the tabs
   // O19 (her ask 2026-12-21 7:55 AM): from a trip's page or its settings, Quick add opens on Packing list for that trip.
   const here = preset.trip && appData.events.find(e => e.id === preset.trip.eventId);
   if (here) { const pick = trips.find(x => x.event.id === here.id && x.start === preset.trip.start); trips = pick ? [pick, ...trips.filter(x => x !== pick)] : [{ event: here, start: preset.trip.start }, ...trips].slice(0, 4); }
@@ -488,7 +488,7 @@ function openQuickAdd(preset = {}) {
   // a tap opens the calendar, the x beside it means No date. Today and Tomorrow are said in words.
   const whenText = () => ({ today: 'Today', tomorrow: 'Tomorrow', date: eventDateText(draft.date), week: THIS_WEEK, none: 'No date' })[draft.when];
   const dialog = openFormDialog({
-    title: 'Quick add', saveLabel: 'Add task',
+    title: preset.add ? 'Add to the calendar' : 'Quick add', saveLabel: 'Add task',
     build: body => {
       body.dataset.barCheck = 'keyboard'; // the check above the keyboard only closes the keyboard, both tabs (S158)
       body.classList.add('task-editor'); // headings and spacing like the task editor (her note 2026-12-20)
@@ -508,7 +508,7 @@ function openQuickAdd(preset = {}) {
           redrawPack = wirePackNewOptions(body.querySelector('[data-new-more]'), packOpts, () => ({ names: [body.querySelector('[data-field=name]').value.trim()], date: draft.trip.start, trip: { eventId: draft.trip.event.id, start: draft.trip.start } }), true);
           return;
         }
-        body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
+        body.innerHTML = modes + `<label class="field">${preset.add ? '' : '<span class="field-label">Task</span>'}<input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>${preset.add ? kindField('task', true) : ''}
           <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
@@ -531,8 +531,12 @@ function openQuickAdd(preset = {}) {
           const fields = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600 ? { minutes } : {}), ...(draft.who ? { who: draft.who } : {}) };
           const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, week: onDay, none: onDay }[draft.when];
           if (day) Object.assign(fields, { kind: 'interval', every: 1, unit: 'month', startDate: day });
-          swapDialog(dialog, () => openTaskDialog(null, null, fields, { trips: trips.length > 0, date: day, list: preset.list, cook }));
+          swapDialog(dialog, () => openTaskDialog(null, null, fields, { trips: trips.length > 0, date: day, list: preset.list, cook, add: preset.add }));
         };
+        const kind = e.target.closest('[data-kind]')?.dataset.kind;
+        if (kind) { if (kind === 'task') return; readMore();
+          const typed = body.querySelector('[data-field=minutes]').value.trim(), day = { today, tomorrow: addDays(today, 1), date: draft.date }[draft.when] || onDay || today;
+          taskToEvent(dialog, preset.add, kind, day, { name: body.querySelector('[data-field=name]').value.trim(), ...(typed ? { minutes: Number(typed) } : {}), who: draft.who, cook }); return; }
         if (rp) { toRepeat(); return; }
         if (e.target.closest('[data-add-several]')) {
           const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim();
