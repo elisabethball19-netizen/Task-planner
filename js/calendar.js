@@ -397,6 +397,8 @@ function eventTag(event, date = null) {
   if (isRange(event)) { const n = rangeDays(event); return `${event.kind === 'trip' ? 'Trip' : 'Company'} · ${n === 1 ? '1 day' : `${n} days`}${again}`; }
   return `Appointment · ${busyText(event)}${again}`;
 }
+// The line under a name in Plan ahead, after the date (S388): a time, an age, how often. Which kind it is, the section, the name or the suitcase says.
+function eventNote(event, date = null) { return [isRange(event) ? '' : busyText(event, date), isBirthday(event) ? '' : repeatText(event)].filter(Boolean).join(' · '); }
 const KIND_LABEL = { busy: 'Appointment', trip: 'Trip', company: 'Company', birthday: 'Birthday' };
 // Every day tasks shown on a day: on a trip day like any other (S144, her ask 2026-12-27) unless the task has 'Don’t
 // schedule during trips'; the same with company and 'Don’t schedule during company' (S176, her ask 2026-12-28), and with holidays (S343).
@@ -553,17 +555,29 @@ function wireMonth(el, state, redraw) {
 }
 function monthOf(date) { return date.slice(0, 8) + '01'; }
 
-/* Coming up (S256, her asks 2026-12-30 12:34 PM): two or more of a kind share one closed section that still says the nearest one; one
-   alone is a plain row. Everything in the order of its nearest date. */
-const COMING_NAME = { busy: 'Appointments', trip: 'Trips', company: 'Company', birthday: 'Birthdays' };
-// Title at the left edge, the arrow on the right under the suitcases (S275, her picture 2026-12-30 3:18 PM).
-function comingFold(kind, items, open, rows) {
-  return `<section class="coming-fold${open ? ' open' : ''}"><button type="button" class="coming-fold-btn" data-coming-fold="${kind}" aria-expanded="${open}"><span class="pack-fold-text"><span class="pack-fold-name">${COMING_NAME[kind]} (${items.length})</span><span class="pack-fold-count">${escapeHtml(`${eventDateText(items[0].date)} · ${items[0].event.name}`)}</span></span><span class="coming-fold-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? `<div class="coming-fold-items">${rows}</div>` : ''}</section>`;
+/* The sections under Plan ahead's calendar (S387, Elisabeth's ask and yes 2027-01-01; replaces S256): Coming up, open, has the next
+   COMING_DAYS days and the next one of each kind after that; then every kind has its own closed section with all of it. Those
+   with something over have Coming up (open) and Past (closed) inside. A section with nothing in it isn't there. */
+const COMING_DAYS = 30, COMING_KINDS = [['busy', 'Appointments'], ['birthday', 'Birthdays'], ['company', 'Company'], ['trip', 'Trips']];
+function comingSoon(coming, today) {
+  const end = addDays(today, COMING_DAYS), seen = new Set();
+  return coming.filter(x => { const first = !seen.has(x.event.kind); seen.add(x.event.kind); return first || x.date <= end; });
 }
-function comingGroups(list) {
-  const out = [];
-  for (const x of list) { const g = out.find(o => o.kind === x.event.kind); if (g) g.items.push(x); else out.push({ kind: x.event.kind, items: [x] }); }
-  return out;
+// What is over, newest first: a trip once for each packing list (as behind a trip's name), anything else its last turn. Birthdays come back, so none.
+function pastEvents(data, kind, today = todayString()) {
+  if (kind === 'birthday') return [];
+  if (kind === 'trip') return pastTrips(data, today).map(x => ({ event: x.event, date: x.start }));
+  return (data.events || []).filter(e => e.kind === kind).map(e => {
+    let k = lastStartIndex(e, addDays(today, -1)); if (k >= 0 && addDays(startAt(e, k), spanDays(e)) >= today) k--;
+    return k < 0 ? null : { event: e, date: startAt(e, k) };
+  }).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date) || eventStart(b.event).localeCompare(eventStart(a.event)) || a.event.name.localeCompare(b.event.name));
+}
+// Title at the left edge, the arrow on the right under the suitcases (S275, her picture 2026-12-30 3:18 PM). Inside one the arrow is on the left (UI rules 93, 101, 102).
+function comingFold(key, name, open, html) {
+  return `<section class="coming-fold${open ? ' open' : ''}" data-coming-sec="${key}"><button type="button" class="coming-fold-btn" data-coming-fold="${key}" aria-expanded="${open}"><span class="pack-fold-text"><span class="pack-fold-name">${name}</span></span><span class="coming-fold-arrow">${icon(open ? 'chevronUp' : 'chevronDown')}</span></button>${open ? `<div class="coming-fold-items">${html()}</div>` : ''}</section>`;
+}
+function comingPart(key, name, open, html) {
+  return `<section class="coming-part" data-coming-sec="${key}"><button type="button" class="pack-fold-btn" data-coming-fold="${key}" aria-expanded="${open}"><span class="pack-fold-chevron">${icon('chevronRight')}</span><span class="pack-fold-text"><span class="pack-fold-name">${name}</span></span></button>${open ? `<div class="coming-part-items">${html()}</div>` : ''}</section>`;
 }
 // Plan ahead: the month, the picked day's plans with Add, and what's coming up.
 function openPlanAhead(start = todayString()) {
@@ -572,12 +586,12 @@ function openPlanAhead(start = todayString()) {
   const tasksOn = date => (ahead = ahead || appData.tasks.map(t => [t, plannedAheadDates(appData, t)]).filter(x => x[1].length)).filter(x => x[1].includes(date)).map(x => x[0]);
   const state = { month: monthOf(start), selected: start, marked: date => eventsOn(appData, date).length > 0 || tasksOn(date).length > 0 };
   let body;
-  const openKinds = new Set();
+  const openKinds = new Set(['soon', ...COMING_KINDS.map(([k]) => `${k}:next`)]);
   const when = (e, date) => { if (!isRange(e)) return eventDateText(date); const s = occurrenceOn(e, date) || date; return `${eventDateText(s)} – ${eventDateText(addDays(s, spanDays(e)))}`; };
   // Her design 2026-12-21 3:15 PM: a trip row taps open its trip details; the suitcase beside it opens its packing pages.
   const row = (e, date, showDate) => { const s = isRange(e) ? occurrenceOn(e, date) || date : date;
     const ev = `<button type="button" class="cal-event" data-event-id="${e.id}" data-start="${s}">
-      ${showDate ? `<span class="cal-event-date">${escapeHtml(when(e, date))}</span>` : ''}<span class="cal-event-name">${escapeHtml(e.name)}</span><span class="cal-event-tag">${escapeHtml(eventTag(e, date))}</span></button>`;
+      <span class="cal-event-name">${escapeHtml(e.name)}</span><span class="cal-event-tag">${escapeHtml([showDate ? when(e, date) : '', eventNote(e, date)].filter(Boolean).join(' · ') || KIND_LABEL[e.kind])}</span></button>`;
     return e.kind === 'trip' && typeof openTripPage === 'function' ? `<div class="cal-event-wrap">${ev}<button type="button" class="iconbtn cal-event-pack" data-pack-trip="${e.id}" data-start="${s}" title="${escapeHtml(`Packing for ${e.name}`)}" aria-label="${escapeHtml(`Packing for ${e.name}`)}">${icon('suitcase')}</button></div>` : ev; };
   const taskRow = t => `<button type="button" class="cal-event" data-plan-task="${t.id}"><span class="cal-event-name">${escapeHtml(t.name)}</span><span class="cal-event-tag">${escapeHtml(['Task', isRepeating(t) ? rhythmText(t).replace(/^E/, 'e') : '', helperName(appData, t)].filter(Boolean).join(' · '))}</span></button>`;
   // A task added here for this week or next isn't in this window, so a message says it was saved and for which day.
@@ -595,8 +609,12 @@ function openPlanAhead(start = todayString()) {
       ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasksOn(state.selected).map(taskRow).join('') || '<p class="cal-none">Nothing on the calendar.</p>'}
       <button type="button" class="add-part" data-action="add-dated-task">${icon('plus')}<span>Add a task</span></button>
       <button type="button" class="add-part" data-action="add-event">${icon('plus')}<span>Add to the calendar</span></button>`;
-    body.querySelector('[data-coming]').innerHTML = coming.length ? `<p class="days-group-label">Coming up</p>${comingGroups(coming).map(({ kind, items }) => { const rows = items.map(x => row(x.event, x.date, true)).join('');
-      return items.length === 1 ? rows : comingFold(kind, items, openKinds.has(kind), rows); }).join('')}` : '';
+    const rows = items => () => items.map(x => row(x.event, x.date, true)).join(''), isOpen = key => openKinds.has(key);
+    body.querySelector('[data-coming]').innerHTML = (coming.length ? comingFold('soon', 'Coming up', isOpen('soon'), rows(comingSoon(coming, today))) : '') + COMING_KINDS.map(([kind, name]) => {
+      const next = coming.filter(x => x.event.kind === kind), past = pastEvents(appData, kind, today), n = next.length + past.length; if (!n) return '';
+      const part = (key, label, items) => items.length ? comingPart(`${kind}:${key}`, `${label} (${items.length})`, isOpen(`${kind}:${key}`), rows(items)) : '';
+      return comingFold(kind, `${name} (${n})`, isOpen(kind), past.length ? () => part('next', 'Coming up', next) + part('past', 'Past', past) : rows(next));
+    }).join('');
   };
   const dialog = openFormDialog({
     title: 'Plan ahead', noSave: true, refresh: () => { draw(); sayAdded(); },
@@ -605,7 +623,10 @@ function openPlanAhead(start = todayString()) {
       b.innerHTML = '<div class="cal-month" data-month></div><div class="cal-section" data-day-plans></div><div class="cal-section" data-coming></div>';
       wireMonth(b.querySelector('[data-month]'), state, draw);
       b.addEventListener('click', event => {
-        const fold = event.target.closest('[data-coming-fold]')?.dataset.comingFold; if (fold) { if (!openKinds.delete(fold)) openKinds.add(fold); draw(); return; }
+        const fold = event.target.closest('[data-coming-fold]')?.dataset.comingFold; if (fold) { if (!openKinds.delete(fold)) openKinds.add(fold); draw();
+          const sec = body.querySelector(`[data-coming-sec="${fold}"]`); sec?.querySelector('button').focus({ preventScroll: true });
+          if (sec && openKinds.has(fold)) sec.scrollIntoView({ block: sec.offsetHeight > body.clientHeight ? 'start' : 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          return; }
         if (event.target.closest('[data-action=add-event]')) openEventDialog(null, state.selected, draw);
         if (event.target.closest('[data-action=add-dated-task]')) { adding = new Set(appData.tasks.map(t => t.id)); openQuickAdd({ date: state.selected, mode: 'task' }); }
         const planTask = event.target.closest('[data-plan-task]'); if (planTask && findTask(planTask.dataset.planTask)) { openTaskDialog(findTask(planTask.dataset.planTask)); return; }

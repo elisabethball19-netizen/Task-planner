@@ -209,7 +209,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(await title() === 'Next Week’s Tasks', `${T}: still on Next week after a change`);
     await p.click('#undo'); await p.waitForTimeout(50);
     ok(await card(2).locator('.day-kind-line').count() === 0, `${T}: Undo takes it back`);
-    await card(1).locator('.plan-date').click(); await p.click('.form-dialog .choice-option:last-child input'); await p.click('[data-dialog-act=save]'); await p.waitForTimeout(80);
+    await card(1).locator('.plan-date').click(); await p.click('.form-dialog .choice-option:last-child input'); await p.click('[data-day-repeat=weekly]'); await p.click('[data-dialog-act=save]'); await p.waitForTimeout(80);
     ok(await p.evaluate(() => !!appData.settings.dayKinds.weekly[1]) && await card(1).locator('.day-kind-line').count() === 1, `${T}: Every Tuesday works from next week too`);
     await p.click('#undo');
     // Print

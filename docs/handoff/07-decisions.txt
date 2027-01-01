@@ -466,3 +466,6 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2027-01-01 7:25 AM Pacific (Elisabeth's yes) S382: every switch in both apps is the size of Hide checked. WHY: lighter, and one size everywhere. So it stays easy to tap for everyone, only the picture is smaller, not the tap area.
 - 2027-01-01 (Elisabeth's idea and yes) S383: a tap on a day's weather opens the National Weather Service forecast for the town. WHY: the icon and high are only a summary; the official page has the rest, so the app needs no weather page of its own.
 - 2027-01-01 12:01 PM Pacific (Elisabeth) S384: Past trips start closed in the Trips list, with how many there are. WHY: the list could get very long.
+- 2027-01-01 12:19-12:20 PM Pacific (Elisabeth's idea, yes to Claude's changes) S387: Plan ahead has Coming up and a closed section per kind, with Coming up and Past inside. WHY: the next birthday belongs in Coming up, the whole list of birthdays below it. No separate Past section, because each kind has its own and things would be listed twice.
+- 2027-01-01 12:25 PM Pacific (Elisabeth's two pictures) S388: Plan ahead has the month calendar of Smorgas Chored and the list look of Smorgas Board's Planned, in both apps.
+- 2027-01-01 12:27 PM Pacific (Elisabeth) S389: Busy day and the others start on This week only, which comes before Every Wednesday.

@@ -1149,31 +1149,31 @@ function setDayNudge(date, value) {
   });
   document.querySelector(`[data-action=day-nudge][data-nudge="${value}"]`)?.focus({ preventScroll: true });
 }
-/* O17 (her ask 2026-12-19): tap a day's date to mark it. Every week (that weekday from now on) or This week only
-   (that date); the days left are then re-planned. */
+/* O17 (her ask 2026-12-19): tap a day's date to mark it. This week only (that date; first and picked to start, S389, Elisabeth
+   2027-01-01) or every week (that weekday from now on, said in a line while it is set); the days left are then re-planned. */
 function openDayKind(day) {
   const week = appData.week, date = addDays(week.weekStart, day), wd = weekdayOf(date), today = todayString();
-  const kinds = appData.settings.dayKinds || {}, onlyDate = !!kinds.dates?.[date];
+  const weekly = appData.settings.dayKinds?.weekly?.[wd], current = dayKindOn(appData, date);
   const holiday = holidaysOn(appData, date).join(' and ');   // S341
-  let repeat = onlyDate ? 'date' : 'weekly';
+  let repeat = 'date', touched = false;
   const dialog = openFormDialog({
     title: parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }), saveLabel: 'Save day',
     build: body => {
-      const current = dayKindOn(appData, date);
       const sky = date < today ? '' : dateWeatherWords(date);   // O25
       body.innerHTML = `${sky ? `<p class="field-hint day-sky">${escapeHtml(sky)}</p>` : ''}${holiday && awayWork(appData, 'holidays') !== 'usual' ? `<p class="field-hint">${escapeHtml(holiday)}: ${awayWork(appData, 'holidays') ? `up to ${timeText(awayWork(appData, 'holidays'))} of tasks` : 'only Must do tasks, daily tasks and ones with a set day or date'}.</p>` : ''}<div class="choice-list" role="radiogroup" aria-label="Kind of day">${DAY_KINDS.map(([k, text]) =>
         `<label class="choice-option"><input type="radio" name="day-kind" value="${k}"${k === current ? ' checked' : ''}><span>${escapeHtml(text)}</span></label>`).join('')}</div>
-        <div class="radio-picks day-repeat" role="group" aria-label="Repeat">${[['weekly', `Every ${WEEKDAYS[wd]}`], ['date', day > 6 ? 'Next week only' : 'This week only']].map(([k, t]) =>
+        <div class="radio-picks day-repeat" role="group" aria-label="Repeat">${weekly ? `<p class="field-hint">${escapeHtml(`Every ${WEEKDAYS[wd]} is set to ${DAY_KINDS.find(k => k[0] === weekly)[1]}.`)}</p>` : ''}${[['date', day > 6 ? 'Next week only' : 'This week only'], ['weekly', `Every ${WEEKDAYS[wd]}`]].map(([k, t]) =>
           `<button type="button" class="radio-pick" data-day-repeat="${k}" aria-pressed="${repeat === k}">${escapeHtml(t)}</button>`).join('')}</div>`;
-      body.addEventListener('click', e => { const b = e.target.closest('[data-day-repeat]'); if (!b) return; repeat = b.dataset.dayRepeat; body.querySelectorAll('[data-day-repeat]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+      body.addEventListener('click', e => { const b = e.target.closest('[data-day-repeat]'); if (!b) return; touched = true; repeat = b.dataset.dayRepeat; body.querySelectorAll('[data-day-repeat]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     },
     onSave: () => {
       const kind = dialog.panel.querySelector('input[name=day-kind]:checked')?.value || 'normal';
+      if (kind === current && !touched) return true;   // nothing picked, nothing changes
       const label = DAY_KINDS.find(k => k[0] === kind)[1];
       commitChange(label, d => {
         const k = editDayKinds(d);
         if (repeat === 'weekly') { delete k.dates[date]; if (kind === 'normal') delete k.weekly[wd]; else k.weekly[wd] = kind; }
-        else k.dates[date] = kind;
+        else if (kind === (k.weekly[wd] || 'normal')) delete k.dates[date]; else k.dates[date] = kind;
         // One day of next week leaves this week's plan alone; next week's preview follows by itself (S129).
         if (day <= 6 || repeat === 'weekly') d.week = replanWeek(d, d.week, today);
       });

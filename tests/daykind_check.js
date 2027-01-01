@@ -35,13 +35,13 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.evaluate(() => commitChange('t', d => { const t = d.tasks.find(x => x.kind === 'turn'); Object.assign(t, { kind: 'pinned', days: [2], pinnedDay: 2, every: 1, unit: 'week', name: 'Pinned Wed' }); d.week = replanWeek(d, d.week, '2026-12-14'); }));
     const before = await per();
     await p.click('[data-action=day-kind][data-day="2"]');
-    ok(await p.locator('.form-dialog .choice-option').count() === 4 && await p.isChecked('.form-dialog input[value=normal]') && (await p.getAttribute('[data-day-repeat=weekly]', 'aria-pressed')) === 'true' && (await p.textContent('[data-day-repeat=weekly]')) === 'Every Wednesday', `${T}: tapping the date opens the four kinds, Every Wednesday picked`);
+    ok(await p.locator('.form-dialog .choice-option').count() === 4 && await p.isChecked('.form-dialog input[value=normal]') && (await p.getAttribute('[data-day-repeat=date]', 'aria-pressed')) === 'true' && (await p.locator('[data-day-repeat]').allTextContents()).join() === 'This week only,Every Wednesday', `${T}: tapping the date opens the four kinds, This week only first and picked (S389)`);
     await p.click('.form-dialog [aria-label=Cancel]'); await p.waitForTimeout(80);
-    await pick(2, "Don't schedule anything");
+    await pick(2, "Don't schedule anything", 'weekly');
     const wedNames = await p.evaluate(() => appData.week.entries.filter(e => e.day === 2 && !e.skipped).map(e => entryTask(appData, e).name));
     ok(wedNames.join() === 'Pinned Wed' && await p.locator('.day-card[data-day="2"] .day-kind-line').textContent() === "Don't schedule anything", `${T}: an off day keeps only its set-day task and shows its kind (${wedNames})`);
     ok(await p.evaluate(() => appData.settings.dayKinds.weekly[2]) === 'off', `${T}: Every Wednesday saves on the weekday`);
-    await pick(3, 'Busy day', 'date'); await pick(4, 'Light day');
+    await pick(3, 'Busy day', 'date'); await pick(4, 'Light day', 'weekly');
     ok(await p.evaluate(() => appData.settings.dayKinds.dates['2026-12-17']) === 'busy' && await p.evaluate(() => appData.settings.dayKinds.weekly[4]) === 'light', `${T}: This week only saves the date, Every Friday the weekday`);
     // Same tasks, Friday as busy / normal / light: the plan gives it less / more (plain function, many small tasks)
     const fri = await p.evaluate(() => {
@@ -58,7 +58,13 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     const next = await p.evaluate(() => { const w = makeWeekPlan(appData, '2026-12-21'); return [dayKindOn(appData, '2026-12-23'), dayKindOn(appData, '2026-12-24'), dayKindOn(appData, '2026-12-25'), w.entries.filter(e => e.day === 2).map(e => entryTask(appData, e).name).join()]; });
     ok(next.join('|') === 'off|normal|light|Pinned Wed', `${T}: next week keeps Wednesday off and Friday light; Thursday's this-week-only busy is gone (${next.join('|')})`);
     // Back to normal
-    await pick(2, 'Normal day');
+    // S389: a day set for every week says so; the check with nothing picked changes nothing; This week only leaves the weekday alone, and back again leaves no mark
+    const kinds = () => p.evaluate(() => JSON.stringify(appData.settings.dayKinds)), was = await kinds(), undos = await p.evaluate(() => undoStack.length);
+    await p.click('[data-action=day-kind][data-day="2"]'); ok((await p.locator('.day-repeat .field-hint').innerText()) === "Every Wednesday is set to Don't schedule anything." && (await p.getAttribute('[data-day-repeat=date]', 'aria-pressed')) === 'true', `${T}: S389: says what every Wednesday is`); await p.screenshot({ path: '/tmp/task-planner-shots/daykind-weekly.png' });
+    await p.click('.form-dialog [aria-label="Save day"]'); await p.waitForTimeout(100); ok(await kinds() === was && await p.evaluate(() => undoStack.length) === undos && !await p.locator('.form-dialog').count(), `${T}: S389: the check with nothing picked changes nothing`);
+    await pick(2, 'Busy day'); ok(await p.evaluate(() => appData.settings.dayKinds.dates['2026-12-16'] === 'busy' && appData.settings.dayKinds.weekly[2] === 'off'), `${T}: S389: Busy this week only, every Wednesday stays off`);
+    await pick(2, "Don't schedule anything"); ok(await p.evaluate(() => !('2026-12-16' in appData.settings.dayKinds.dates)), `${T}: S389: the usual kind again leaves no mark on the date`);
+    await pick(2, 'Normal day', 'weekly');
     ok(await p.evaluate(() => appData.settings.dayKinds.weekly[2] === undefined) && !(await p.locator('.day-card[data-day="2"] .day-kind-line').count()), `${T}: Normal day clears it`);
     // Back closes the pop-up without saving
     await p.click('[data-action=day-kind][data-day="5"]'); await p.locator('.form-dialog .choice-option', { hasText: 'Busy day' }).click(); await p.goBack(); await p.waitForTimeout(100);

@@ -283,7 +283,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await top().locator('[aria-label="Add Arrange cover task"]').click(); await p.waitForTimeout(120);
     const trip = await p.evaluate(() => appData.events.find(e => e.kind === 'trip'));
     ok(trip.date === '2026-12-25' && trip.endDate === '2026-12-28' && trip.extraPrep?.[0]?.name === 'Arrange cover: Laundry load' && trip.extraPrep[0].daysBefore === 7, `${T}: the trip saves, with an Arrange cover task a week before`);
-    ok((await top().locator('[data-coming] .cal-event', { hasText: 'Lake Tahoe' }).locator('.cal-event-date').textContent()) === 'Fri, Dec 25 – Mon, Dec 28', `${T}: Coming up shows the trip's dates`);
+    ok((await top().locator('[data-coming] .cal-event', { hasText: 'Lake Tahoe' }).locator('.cal-event-tag').textContent()) === 'Fri, Dec 25 – Mon, Dec 28', `${T}: Coming up shows the trip's dates`);
     await p.screenshot({ path: `${shots}/${T}-o12-plan-ahead-360.png` });
     await p.goBack(); await p.waitForTimeout(80);
     // Company today and tomorrow: Today shows only the picked daily tasks, lighter plan

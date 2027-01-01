@@ -403,8 +403,8 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     // Plan ahead: a trip row opens the trip's window; its suitcase opens Pack
     await p.click('#bottomNav [data-view=week]'); await p.waitForTimeout(100);
     await p.click('[data-action=plan-ahead]'); await p.waitForTimeout(150);
-    await p.click('.form-dialog [data-coming-fold=trip]'); await p.waitForTimeout(100);   // two trips share a closed section (S256)
-    const ta = p.locator('.form-dialog [data-coming] .cal-event-wrap', { hasText: 'Idaho' });
+    await p.click('.form-dialog [data-coming-fold=trip]'); await p.waitForTimeout(100);   // every trip is in its own closed section (S387)
+    const ta = p.locator('.form-dialog [data-coming-sec=trip] .cal-event-wrap', { hasText: 'Idaho' });
     ok(await ta.locator('[data-pack-trip=tA]').count() === 1, `${tag}: a trip row in Plan ahead has a suitcase`);
     await p.screenshot({ path: `${shots}/${tag}-o19-8-plan-ahead.png` });
     await ta.locator('.cal-event').click(); await p.waitForTimeout(200);
@@ -434,13 +434,13 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     ok(!(await has('iW')) && await has('iC'), `${tag}: Undo puts the list back`);
     // A packed item stays when its weather no longer fits
     await p.evaluate(() => commitChange('pack snow pants', d => { const l = packListDraft(d, 'tA', '2026-12-18').list; l.items.find(x => x.itemId === 'iC').got = 1; }));
-    await p.locator('.form-dialog [data-coming] .cal-event', { hasText: 'Idaho' }).click(); await p.waitForTimeout(200);
+    await p.locator('.form-dialog [data-coming-sec=trip] .cal-event', { hasText: 'Idaho' }).click(); await p.waitForTimeout(200);
     await p.click('.form-dialog >> nth=-1 >> [data-field=pack-weather]'); await p.waitForTimeout(120); await p.locator('.choice-option', { hasText: 'Warm' }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(150);
     await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(250);
     ok(await has('iC') && await has('iW'), `${tag}: packed Snow pants stay on when the weather turns warm`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(120);
     // Trip type (optional): a dropdown with the kinds (no 'No kind' row, her ask 2026-12-21 4:28 PM) and a + at the top right; the pencil edits the kind
-    await p.locator('.form-dialog [data-coming] .cal-event', { hasText: 'Idaho' }).click(); await p.waitForTimeout(200);
+    await p.locator('.form-dialog [data-coming-sec=trip] .cal-event', { hasText: 'Idaho' }).click(); await p.waitForTimeout(200);
     await p.click('.form-dialog >> nth=-1 >> [data-field=pack-kind]'); await p.waitForTimeout(150);
     const opts = await p.locator('.choice-option').allInnerTexts();
     ok(!opts.includes('No kind') && opts.includes('Camping') && (await p.locator('.form-dialog >> nth=-2 >> .trip-filters .cal-section-title').nth(1).innerText()) === 'Trip type (optional)' && await p.locator('.form-dialog .group-pick-add[aria-label="New trip type"]').count() === 1, `${tag}: Trip type (optional) lists the kinds, no 'No kind' row, with a + (${opts.join(' / ')})`);
@@ -452,7 +452,7 @@ const seed = ([LONG_TRIP, LONG_ITEM]) => {
     const k1 = await p.evaluate(() => { const l = packList(appData.events.find(e => e.id === 'tA'), '2026-12-18'); return [l.typeId === appData.tripTypes.find(t => t.name === 'Ski trip').id, l.items.length]; });
     ok(k1[0] && k1[1] < k0, `${tag}: a new kind with no items: the unpacked Camping items come off (${k0} -> ${k1[1]})`);
     await p.evaluate(() => undoChange()); await p.waitForTimeout(80); await p.evaluate(() => undoChange()); await p.waitForTimeout(120);
-    await p.locator('.form-dialog [data-coming] .cal-event', { hasText: 'Idaho' }).click(); await p.waitForTimeout(200);
+    await p.locator('.form-dialog [data-coming-sec=trip] .cal-event', { hasText: 'Idaho' }).click(); await p.waitForTimeout(200);
     await p.click('.form-dialog >> nth=-1 >> [data-pack-filter=edit-kind]'); await p.waitForTimeout(150);
     ok(await p.locator('.form-dialog >> nth=-1').getAttribute('aria-label') === 'Edit trip type', `${tag}: the pencil on Trip kind opens Edit trip kind`);
     await p.fill('.form-dialog >> nth=-1 >> [data-field=name]', 'Tent camping'); await p.click('.form-dialog >> nth=-1 >> [data-dialog-act=save]'); await p.waitForTimeout(200);
