@@ -315,7 +315,7 @@ function leftOverAct(action, line) {
   const [taskId, part] = line.split(':'), partId = part || null, today = todayString();
   const keep = (d, value) => touch(setFullWeek(d.tasks.find(t => t.id === taskId), value));   // Always: remembered on the task (S218)
   if (action === 'move') {
-    pickDay('Fit it in on', null, (date, rule) => { openEntry = null; return commitChange('Fit it in', d => { ensureWeek(d, today); scheduleTurn(d, taskId, date, today, [partId]); if (rule) { placeMustDo(d, keep(d, 'must'), today); } }); },
+    pickDay('Fit it in on', null, (date, rule, soon) => { openEntry = null; return commitChange('Fit it in', d => { ensureWeek(d, today); scheduleTurn(d, taskId, soon ? soonDay(d, d.tasks.find(t => t.id === taskId), [partId], today).date : date, today, [partId], soon); if (rule) { placeMustDo(d, keep(d, 'must'), today); } }); },
       () => ({ text: 'it becomes a Must do, so it gets a spot even in a full week' }), 'Only this time.');
     return;
   }
@@ -999,30 +999,30 @@ const dayRowHtml = (date, more = '') => `${weekdayPill(weekdayOf(date), ', ')}<s
 // Unlike other choice lists it has a check (her ask 2026-12-28, S210), and Pick a date comes back here with the date as its own row.
 // always(date): what Always would change (alwaysRule in js/plan.js), only passed on when there is something to change for good. onPick(date, rule): rule is null for Just this once.
 // once: the line under Just this once, when there are no other days to speak of.
-// later: { date, label } = Later this week, the first row (S245): the app picks the day; Always has no say in it.
-function pickDay(title, value, onPick, always = null, once = 'Its other days stay the same.', later = null) {
+// The first row, Soon, is in every Schedule and Reschedule window (S367): the app finds the day; Always has no say in it. withSoon off: Spread these out, where the app has a day for each task already.
+function pickDay(title, value, onPick, always = null, once = 'Its other days stay the same.', withSoon = true) {
   const today = todayString(), dates = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(today, k)); let at = value && value >= today ? value : null, forever = false;
   const dialog = openFormDialog({
     title, saveLabel: 'Save day',
     build: body => {
       const draw = () => {
-        const rows = at && at !== 'later' && !dates.includes(at) ? [...dates, at] : dates, rule = forever && at && always(at), forGood = always && at !== 'later';
-        body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${later ? `<label class="choice-option"><input type="radio" name="choice" value="later"${at === 'later' ? ' checked' : ''}><span>${escapeHtml(later.label)}</span></label>` : ''}${rows.map(d => `<label class="choice-option"><input type="radio" name="choice" value="${d}"${d === at ? ' checked' : ''}>${dayRowHtml(d)}</label>`).join('')}
+        const rows = at && at !== 'soon' && !dates.includes(at) ? [...dates, at] : dates, rule = forever && at && always(at), forGood = always && at !== 'soon';
+        body.innerHTML = `<div class="choice-list" role="radiogroup" aria-label="${escapeHtml(title)}">${withSoon ? `<label class="choice-option"><input type="radio" name="choice" value="soon"${at === 'soon' ? ' checked' : ''}><span>${SOON}</span></label>` : ''}${rows.map(d => `<label class="choice-option"><input type="radio" name="choice" value="${d}"${d === at ? ' checked' : ''}>${dayRowHtml(d)}</label>`).join('')}
           <button type="button" class="choice-option choice-more" data-pick-date>${icon('week')}<span>Pick a date</span></button></div>
           ${forGood ? `<div class="radio-picks two-up day-repeat" role="group" aria-label="How often">${[['', 'Just this once'], ['1', 'Always']].map(([k, t]) => `<button type="button" class="radio-pick" data-always="${k}" aria-pressed="${forever === !!k}">${t}</button>`).join('')}</div>
           <p class="field-hint always-text" role="status">${escapeHtml(rule ? rule.error || `From now on: ${rule.text}.` : forever ? '' : once)}</p>` : ''}`;
       };
-      body.addEventListener('change', e => { if (e.target.name === 'choice') { at = e.target.value; if (at === 'later') forever = false; dialog.showError(''); if (always) { draw(); body.querySelector('input[name=choice]:checked').focus({ preventScroll: true }); } } });
+      body.addEventListener('change', e => { if (e.target.name === 'choice') { at = e.target.value; if (at === 'soon') forever = false; dialog.showError(''); if (always) { draw(); body.querySelector('input[name=choice]:checked').focus({ preventScroll: true }); } } });
       body.addEventListener('click', e => {
         const b = e.target.closest('[data-always]'); if (b) { forever = !!b.dataset.always; dialog.showError(''); draw(); body.querySelector(`[data-always="${b.dataset.always}"]`).focus({ preventScroll: true }); return; }
-        if (e.target.closest('[data-pick-date]')) openDatePicker(at && at !== 'later' ? at : today, date => { at = date; dialog.showError(''); draw(); }, today);
+        if (e.target.closest('[data-pick-date]')) openDatePicker(at && at !== 'soon' ? at : today, date => { at = date; dialog.showError(''); draw(); }, today);
       });
       draw();
     },
     onSave: () => {
       if (!at) throw Error('Pick a day.');
       const rule = forever ? always(at) : null; if (rule?.error) throw Error(rule.error);
-      return at === 'later' ? onPick(later.date, null, later) : onPick(at, rule);
+      return at === 'soon' ? onPick(null, null, true) : onPick(at, rule, false);
     }
   });
   return dialog;
@@ -1036,29 +1036,27 @@ function saveMove(taskId, from, was, parts, date, rule, move) {
   if (date === from && !(rule && Object.keys(rule.set).some(k => JSON.stringify(rule.set[k]) !== JSON.stringify(task[k])))) return true;   // nothing changed
   return commitChange(rule ? 'Change its day' : 'Move task', d => { if (date !== from) move(d); if (rule) rescheduleAlways(d, taskId, rule, was, parts, date, today); });
 }
-// Later this week for these lines, with the day it would be and what makes room there, or null (not said in the row: 'I don't want to think about it', S253), when no day left can take them (laterSpot in js/plan.js).
-function laterRow(data, ids, today) {
-  const spot = laterSpot(data, ids, today); return spot && { ...spot, label: data.week.weekStart > today ? 'Later next week' : 'Later this week' };
-}
+// Soon in a Reschedule window (S367): the app finds the day (moveTurnSoon in js/plan.js).
+function saveSoon(taskId, turn) { return commitChange('Move task', d => { moveTurnSoon(d, taskId, turn, todayString()); }); }
 function entryMove(id) { entriesMove([id]); }
 function entriesMove(ids) {
   const today = todayString(), lines = ids.map(id => findEntry(appData, id)), entry = lines[0], task = findTask(entry.taskId), parts = lines.map(e => e.partId || null);
   const from = addDays(appData.week.weekStart, entry.day), was = turnDate(task, entry, from);
-  pickDay('Reschedule to', from, (date, rule, later) => {
-    openEntry = null;
+  pickDay('Reschedule to', from, (date, rule, soon) => {
+    openEntry = null; if (soon) return saveSoon(task.id, { ids, soon: [], parts, date: from });
     // Tasks strictly linked to this one move with it, keeping their gap in days (O9).
-    return saveMove(task.id, from, was, parts, date, rule, d => { ids.forEach(id => rescheduleEntry(d, id, date, today)); makeRoom(d, later, today); });
-  }, alwaysFor(task, was, appData.week.entries, parts, entry.day), undefined, laterRow(appData, ids, today));
+    return saveMove(task.id, from, was, parts, date, rule, d => { ids.forEach(id => rescheduleEntry(d, id, date, today)); });
+  }, alwaysFor(task, was, appData.week.entries, parts, entry.day));
 }
 // Reschedule on Next week: line = 'taskId:partId:shown date'; several steps of one task move together.
 function previewMove(line) { const [taskId, partId, shown] = line.split(':'); previewsMove(taskId, [partId || null], shown); }
 function previewsMove(taskId, parts, shown) {
   const today = todayString(), task = findTask(taskId), sim = previewData(appData, today), next = sim.week, day = daysBetween(next.weekStart, shown);
   const was = turnDate(task, next.entries.find(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped), shown);
-  pickDay('Reschedule to', shown, (date, rule, later) => {
-    openEntry = null;
-    return saveMove(taskId, shown, was, parts, date, rule, d => { reschedulePreview(d, taskId, parts, shown, date, today); makeRoom(d, later, today); });
-  }, alwaysFor(task, was, next.entries, parts, day), undefined, laterRow(sim, next.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped).map(e => e.id), today));
+  pickDay('Reschedule to', shown, (date, rule, soon) => {
+    openEntry = null; if (soon) return saveSoon(taskId, { ids: [], soon: parts, parts, date: shown });
+    return saveMove(taskId, shown, was, parts, date, rule, d => { reschedulePreview(d, taskId, parts, shown, date, today); });
+  }, alwaysFor(task, was, next.entries, parts, day));
 }
 // She picks what leaves today (S168). Beside each picked task is the day it would go to; a tap on it chooses another (S169).
 function spreadOut() {
@@ -1099,7 +1097,7 @@ function spreadOut() {
           if (date !== now.get(id)) chosen = { ...Object.fromEntries([...now].filter(([, d]) => d)), [id]: date };
           if (date === today) { picked.delete(id); delete chosen[id]; }
           paint();
-        });
+        }, null, undefined, false);
       });
     },
     onSave: () => {
@@ -1188,24 +1186,18 @@ function scheduleTask(taskId) {
   const task = findTask(taskId), save = change => commitChange('Schedule task', d => { ensureWeek(d, today); change(d); });
   if (!isRepeating(task)) {
     const now = isFinished(appData, task) ? null : oneTimeDate(appData, task);   // a finished one can go on the same day again
-    // Not on this week yet: the app can find the day (S306). One that is has Later this week when its line is opened.
-    const thisWeek = now && now <= addDays(appData.week.weekStart, 6) ? null : { label: THIS_WEEK };
-    pickDay('Schedule for', now, (date, rule, week) => (!week && date === now) || save(d => { const t = touch(d.tasks.find(x => x.id === taskId)); if (week) placeThisWeek(d, t, today); else setOneTimeDate(d, t, date, today); }), null, undefined, thisWeek);
+    pickDay('Schedule for', now, (date, rule, soon) => (!soon && date === now) || save(d => { const t = touch(d.tasks.find(x => x.id === taskId)); if (soon) placeOnceSoon(d, t, today); else setOneTimeDate(d, t, date, today); }));
     return;
   }
   const turns = comingTurns(appData, task, today);
-  if (!turns.length) { pickDay('Schedule for', null, (date, rule, soon) => save(d => soon ? placeSoon(d, taskId, today) : scheduleTurn(d, taskId, date, today)), null, undefined, { label: SOON }); return; }
-  const turnLater = turn => {
-    const ids = turn.ids.filter(id => !findEntry(appData, id)?.moveTo); if (ids.length === turn.parts.length) return laterRow(appData, ids, today);
-    const sim = previewData(appData, today), lines = sim.week.entries.filter(e => e.taskId === taskId && turn.parts.includes(e.partId || null) && !e.skipped && addDays(sim.week.weekStart, e.day) === turn.date);
-    return lines.length ? laterRow(sim, lines.map(e => e.id), today) : null;
-  };
+  if (!turns.length) { pickDay('Schedule for', null, (date, rule, soon) => save(d => soon ? placeSoon(d, taskId, today) : scheduleTurn(d, taskId, date, today))); return; }
   const move = turn => {
     const was = turnDate(task, appData.week.entries.find(e => e.id === turn.ids[0]), turn.date), whole = task.kind !== 'turn' || turns.length === 1;
-    pickDay('Reschedule to', turn.date, (date, rule, later) => {
+    pickDay('Reschedule to', turn.date, (date, rule, soon) => {
+      if (soon) return saveSoon(taskId, turn);
       if (date !== turn.date && turns.some(t => t.date === date && t.parts.some(p => turn.parts.includes(p)))) throw Error('It’s already on that day. Pick another day.');
-      return saveMove(taskId, turn.date, was, turn.parts, date, rule, d => { ensureWeek(d, today); moveTurn(d, taskId, turn, date, today); makeRoom(d, later, today); });
-    }, whole && alwaysRule(appData, task, was, was) ? date => alwaysRule(appData, task, was, date) : null, undefined, turnLater(turn));
+      return saveMove(taskId, turn.date, was, turn.parts, date, rule, d => { ensureWeek(d, today); moveTurn(d, taskId, turn, date, today); });
+    }, whole && alwaysRule(appData, task, was, was) ? date => alwaysRule(appData, task, was, date) : null);
   };
   if (turns.length === 1) { move(turns[0]); return; }
   const stepsOf = t => task.parts.length ? `: ${task.parts.filter(p => t.parts.includes(p.id)).map(p => p.name).join(', ')}` : '';

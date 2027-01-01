@@ -1006,7 +1006,7 @@ function openKeepDialog(kind, keep, onSave) {
 // value null = nothing picked yet; it opens on the first month with a day to pick. none: a word for no date ('Never', S208), a button under the
 // calendar that picks '' in one tap; shown only when there is a date to take away.
 // thisWeek: a one-time task's date; Sometime this week under the calendar picks 'week' in one tap, and the app finds the day (S306, placeThisWeek in js/plan.js).
-const THIS_WEEK = 'Sometime this week', SOON = 'Soon, when there’s room';
+const THIS_WEEK = 'Sometime this week', SOON = 'Soon';
 function openDatePicker(value, onPick, min = null, none = '', thisWeek = false) {
   const state = { month: monthOf(value || (min > todayString() ? min : todayString())), selected: value };
   const dialog = openFormDialog({

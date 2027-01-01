@@ -156,7 +156,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.goBack(); await wait(); await openTaskCard(p, 'f'); await addCardLink(p); await top().locator('[data-field=link]').click(); await wait();
     ok((await top().locator('.choice-option').allTextContents()).join('|') === 'Wash laundry|Wash laundry: Household laundry|Wash laundry: Everything from the two upstairs bedrooms', `${T}: S167: Goes with lists tasks and their steps`); await p.screenshot({ path: `${shots}/${T}-step-pick-360.png` });
     await top().locator('.choice-option').last().click(); await wait(); await top().locator('[data-field=link-days]').fill('1'); const say = 'the day after Wash laundry: Everything from the two upstairs bedrooms';
-    ok(await top().locator('[data-link-summary]').textContent() === `Scheduled ${say}`, `${T}: S167: the sentence names the step`); await p.screenshot({ path: `${shots}/${T}-step-link-360.png` });
+    ok(await top().locator('[data-link-summary]').textContent() === `Fold laundry is scheduled ${say}`, `${T}: S167: the sentence names the step`); await p.screenshot({ path: `${shots}/${T}-step-link-360.png` });
     await top().locator('[aria-label="Save link"]').click(); await wait(); ok((await cardLinks(p)).join() === 'Wash laundry: Everything from the two upstairs bedrooms / The day before', `${T}: S167: and so does the card (${await cardLinks(p)})`); await p.screenshot({ path: `${shots}/${T}-step-editor-360.png` });
     await editCardLink(p); ok((await top().locator('[data-field=link]').textContent()).trim().endsWith('bedrooms'), `${T}: S167: opened again, the step is still picked`); await top().locator('[aria-label="Save link"]').click(); await wait();
     const saved = await st(); ok(saved === '{"taskId":"w","partId":"a","roughly":false,"days":1,"before":false}5', `${T}: S167: saved, folding is the day after that step (${saved})`);
@@ -171,11 +171,11 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.goto(`${base}/${page}`);
     await p.click('[data-action=starter]');
     const top = () => p.locator('.form-dialog').last();
-    // Link in the editor: Mop floors needs Vacuum ... first
+    // The task she picks follows the one she opened (S367): from Vacuum ..., Mop floors
     await p.click('[data-tab=all]').catch(() => {});
     await p.click('#bottomNav [data-view=tasks]'); await p.click('[data-tab=all]');
     const mopName = 'Mop floors', lead = await p.evaluate(() => appData.tasks.find(t => t.kind === 'turn' && t.name !== 'Mop floors' && appData.groups.find(g => g.id === t.groupId)?.name === 'Floors')?.name);
-    const mopId = await p.evaluate(n => appData.tasks.find(t => t.name === n).id, mopName); await openTaskCard(p, mopId);
+    const leadId = await p.evaluate(n => appData.tasks.find(t => t.name === n).id, lead); await openTaskCard(p, leadId);
     const linkLine = () => cardLinks(p), add = p.locator('.task-row.open [data-link-act=add]');
     ok(await add.isVisible() && !(await linkLine()).length, `${T}: nothing linked shows only the + on the Links bar`);
     await addCardLink(p);
@@ -183,31 +183,31 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     ok(await top().locator('[data-field=link].picker-empty').count() === 1, `${T}: 'Pick a task' is muted`);
     await top().locator('[aria-label="Save link"]').click(); ok((await top().locator('.form-dialog-error').textContent()) === 'Pick the task to link to.', `${T}: saving with no task picked is refused`);
     await top().locator('[data-field=link]').click();
-    ok(!(await top().locator('.choice-option', { hasText: 'Nothing' }).count()), `${T}: the task list has no 'Nothing' choice`); await top().locator('.choice-option', { hasText: lead }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
+    ok(!(await top().locator('.choice-option', { hasText: 'Nothing' }).count()), `${T}: the task list has no 'Nothing' choice`); await top().locator('.choice-option', { hasText: mopName }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     ok(!(await top().locator('[data-field=link-roughly]').isChecked()) && await top().locator('[data-field=link-days]').inputValue() === '0' && await top().locator('[data-link-side]').isVisible() && (await top().locator('[data-link-word]').textContent()) === 'days'
-      && (await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead}`, `${T}: picking a task: Roughly off, 'days after / before' still shown at 0, the sentence says 'the same day as'`);
+      && (await top().locator('[data-link-summary]').textContent()) === `${mopName} is scheduled the same day as ${lead}`, `${T}: picking a task: Roughly off, 'days after / before' still shown at 0, the sentence says 'the same day as'`);
     await top().locator('[data-field=link-days]').fill('1');
-    ok(await top().locator('[data-link-side]').isVisible() && (await top().locator('[data-link-word]').textContent()) === 'day' && (await top().locator('[data-link-summary]').textContent()) === `Scheduled the day after ${lead}`, `${T}: 1 shows 'day' with after / before`);
+    ok(await top().locator('[data-link-side]').isVisible() && (await top().locator('[data-link-word]').textContent()) === 'day' && (await top().locator('[data-link-summary]').textContent()) === `${mopName} is scheduled the day after ${lead}`, `${T}: 1 shows 'day' with after / before`);
     await top().locator('[data-link-before="1"]').click();
-    ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled the day before ${lead}`, `${T}: before changes the sentence`);
+    ok((await top().locator('[data-link-summary]').textContent()) === `${mopName} is scheduled the day before ${lead}`, `${T}: before changes the sentence`);
     await top().locator('[data-field=link-days]').fill('3');
-    ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled 3 days before ${lead}` && (await top().locator('[data-link-word]').textContent()) === 'days', `${T}: 3 days before`);
+    ok((await top().locator('[data-link-summary]').textContent()) === `${mopName} is scheduled 3 days before ${lead}` && (await top().locator('[data-link-word]').textContent()) === 'days', `${T}: 3 days before`);
     await top().locator('[data-field=link-roughly]').check();
-    ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled about 3 days before ${lead}`, `${T}: Roughly with days: about 3 days before`);
+    ok((await top().locator('[data-link-summary]').textContent()) === `${mopName} is scheduled about 3 days before ${lead}`, `${T}: Roughly with days: about 3 days before`);
     await top().locator('[data-field=link-days]').fill('0');
-    ok((await top().locator('[data-link-summary]').textContent()) === `Scheduled the same day as ${lead} or up to 2 days before`, `${T}: Roughly with 0 days before says so`);
+    ok((await top().locator('[data-link-summary]').textContent()) === `${mopName} is scheduled the same day as ${lead} or up to 2 days before`, `${T}: Roughly with 0 days before says so`);
     if (T === 'index') { await top().locator('.form-dialog-error').evaluate(e => { e.textContent = ''; }); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/link-before-360.png` }); }
     await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(80);
-    ok(JSON.stringify(await linkLine()) === JSON.stringify([`${lead} / The same day or up to 2 days after`]) && await add.isVisible(), `${T}: the link shows as one line like a to-do, the + stays for Keep apart (S165) (${await linkLine()})`);
+    ok(JSON.stringify(await linkLine()) === JSON.stringify([`${mopName} / The same day or up to 2 days before`]) && await add.isVisible(), `${T}: the link shows as one line like a to-do, the + stays for Keep apart (S165) (${await linkLine()})`);
     await editCardLink(p);
     ok(await top().locator('.form-dialog-title').textContent() === 'Edit link' && await top().locator('[data-field=link-roughly]').isChecked() && await top().locator('[data-link-before="1"]').getAttribute('aria-pressed') === 'true', `${T}: tapping the line opens Edit link with its values`);
     await top().locator('[aria-label="Remove link"]').click(); await p.waitForTimeout(80);
     ok(await add.isVisible() && !(await linkLine()).length, `${T}: Remove link takes it off, back to the +`);
-    await addCardLink(p); await top().locator('[data-field=link]').click(); await top().locator('.choice-option', { hasText: lead }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
+    await addCardLink(p); await top().locator('[data-field=link]').click(); await top().locator('.choice-option', { hasText: mopName }).first().click(); await p.waitForTimeout(120); await p.waitForTimeout(80);
     await top().locator('[data-field=link-days]').fill('1'); await top().locator('[aria-label="Save link"]').click(); await p.waitForTimeout(80);
-    ok(JSON.stringify(await linkLine()) === JSON.stringify([`${lead} / The day before`]), `${T}: strict link line (${await linkLine()})`);
+    ok(JSON.stringify(await linkLine()) === JSON.stringify([`${mopName} / The day after`]), `${T}: strict link line (${await linkLine()})`);
     await editCardLink(p); await top().locator('[data-field=link-days]').fill('5'); await p.goBack(); await p.waitForTimeout(100);
-    ok(JSON.stringify(await linkLine()) === JSON.stringify([`${lead} / The day before`]) && await p.locator('.form-dialog').count() === 0, `${T}: Back closes the link window and keeps the old link`);
+    ok(JSON.stringify(await linkLine()) === JSON.stringify([`${mopName} / The day after`]) && await p.locator('.form-dialog').count() === 0, `${T}: Back closes the link window and keeps the old link`);
     await p.screenshot({ path: `${shots}/${T}-link-editor-360.png` });
     const link = await p.evaluate(n => JSON.stringify((({ roughly, days, before }) => ({ roughly, days, before }))(appData.tasks.find(t => t.name === n).link)), mopName);
     ok(link === '{"roughly":false,"days":1,"before":false}', `${T}: the link saves (${link})`);

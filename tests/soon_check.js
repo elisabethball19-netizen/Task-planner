@@ -1,5 +1,6 @@
-/* S339 Soon, when there's room: a repeating task with no day coming up goes on the first day with room, this week or next, and nothing makes
-   room for it (`placeSoon`, `soonDay`, `appPlaced`, entry.soon in js/plan.js; the first row of Schedule on Tasks). Fixed clock: Wednesday,
+/* S339, S367 Soon: a repeating task with no day coming up goes on the first day with room, this week or next, and nothing makes
+   room for it (`placeSoon`, `soonDay`, `appPlaced`, entry.soon in js/plan.js; the first row of Schedule on Tasks).
+   Reschedule and one-time tasks have it too since S367: `moveTurnSoon`, `placeOnceSoon`. Fixed clock: Wednesday,
    weeks from Monday. Run from the repo root: node tests/soon_check.js */
 require('./no_holidays');   // S341
 const { chromium } = require('playwright');
@@ -56,6 +57,30 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     is('set', '12-17*', 'a set-days task, once in between'); is('exact', '12-17*', 'an exact-date task, once in between'); is('steps', '12-17p*,12-17q*', 'steps stay together'); is('split', '12-17p*,12-18q*', 'or each on a day with room'); is('linked', '12-19*|12-19', 'with room for the one linked to it');
     is('replan', '12-17*', 'a re-plan leaves it'); is('waits', '12-19*', 'not done, it is on today'); is('replan2', '12-19*', 'also after a re-plan'); is('newWeek', '2026-12-21 12-22*', 'and in the next week'); is('replan3', '12-22*', 'and a re-plan there'); is('weeks', '01-08*', 'weeks later too'); is('lands', '12-21*', 'one put on next week lands there'); is('landsWaits', '12-24*', 'and waits when missed');
     is('moved', '12-19*', 'a trip on its day moves it'); is('waited', '12-21*', 'or to next week'); is('waited2', '12-23*', 'where it still waits until done'); is('hers', 'false12-18*', 'a day she picks is hers'); is('missed', '12-17*', 'a missed one goes along'); is('once', '0', 'next week doesn’t have it again');
+    // S367: Reschedule.
+    const m = await p.evaluate(() => {
+      const MON = '2026-12-14', WED = '2026-12-16', out = {}, ALL = ['a', 'b', 'c', 'e', 'g'], OLD = '2026-08-01';
+      const T = (id, f) => makeTask({ id, name: id, minutes: 60, lastDone: OLD, every: 3, unit: 'month', ...f });
+      const week = (x, line, { full = 0, minutes = 60, events = [], more = [] } = {}) => { const d = { ...emptyData(), tasks: [T('x', { minutes: 20, ...x }), ...ALL.map(id => T(id)), ...more], events }; d.settings = { ...d.settings, dayTimes: { on: true, minutes: Array(7).fill(minutes) } };
+        d.week = { ...makeWeekPlan({ ...d, tasks: [] }, MON), nudge: null }; d.week.entries = [...[].concat(line).map(l => newEntry({ taskId: 'x', ...(typeof l === 'number' ? { day: l } : l) })), ...ALL.slice(0, full).map((id, i) => newEntry({ taskId: id, day: i + 2 }))]; return d; };
+      const where = (d, id = 'x') => d.week.entries.filter(e => e.taskId === id && !(e.skipped && !e.moveTo)).map(e => `${(e.moveTo || addDays(d.week.weekStart, e.day)).slice(5)}${e.partId || ''}${appPlaced(e) ? '*' : ''}`).sort().join();
+      const go = (d, which = 0) => { const e = d.week.entries.filter(e => e.taskId === 'x')[which], was = JSON.stringify(d.week.entries.filter(x => x.taskId !== 'x' && !x.linkedTo)); moveTurnSoon(d, 'x', { ids: [e.id], soon: [], parts: [e.partId || null], date: addDays(MON, e.day) }, WED); settleCounts(d, WED); settleTurns(d, WED); validateData(d); return where(d) + (JSON.stringify(d.week.entries.filter(x => x.taskId !== 'x' && !x.linkedTo)) === was ? '' : ' MOVED OTHERS'); };
+      const ev = (kind, date, endDate) => touch({ id: newId(), kind, name: kind, date, endDate, repeat: 'none', repeatUntil: null, busy: null, guests: null, extraPrep: [], done: {} });
+      out.today = go(week({}, 2)); out.own = go(week({}, 3)); out.back = go(week({}, 5)); out.room = go(week({}, 2, { full: 3 })); out.full = go(week({}, 2, { full: 5 }));
+      out.must = go(week({ mustDo: true }, 2, { full: 5 })); out.mustRoom = go(week({ mustDo: true }, 2, { full: 4 })); out.mustAway = go(week({ mustDo: true }, 2, { events: [ev('trip', '2026-12-17', '2026-12-20')] }));
+      out.gap = go(week({ every: 3, unit: 'day', lastDone: '2026-12-15' }, 5)); out.weekly = go(week({ every: 1, unit: 'week', lastDone: '2026-12-11' }, 5)); out.twice = go(week({ every: 2, unit: 'day', lastDone: '2026-12-14' }, [2, 5]), 1);
+      out.set = go(week({ kind: 'pinned', days: [2], pinnedDay: 2 }, 2)); out.once = go(week({ repeats: false, lastDone: null, dueDate: WED }, { day: 2, oneTime: true })); { const d = week({ repeats: false, lastDone: null, dueDate: WED }, { day: 2, oneTime: true }, { full: 5 }); go(d); out.onceFull = d.tasks[0].dueDate + where(d); ensureWeek(d, '2026-12-23'); out.onceWaits = where(d); }
+      const steps = { parts: ['p', 'q'].map(id => ({ id, name: id, minutes: 10, lastDone: OLD })) }; out.step = go(week(steps, [{ day: 2, partId: 'p' }, { day: 3, partId: 'q' }]));
+      { const d = week({}, 2, { more: [T('y', { minutes: 20, link: { taskId: 'x', days: 1, roughly: false } })] }); d.week.entries.push(newEntry({ taskId: 'y', day: 3, linkedTo: d.week.entries[0].id })); out.along = go(d) + '|' + where(d, 'y'); }
+      { const d = week({}, 2); go(d); d.week = replanWeek(d, d.week, WED); out.replan = where(d); ensureWeek(d, '2026-12-19'); out.waits = where(d); ensureWeek(d, '2026-12-22'); out.next = where(d); }
+      // Next week's line comes forward when this week has room, else another day there.
+      for (const full of [0, 5]) { const d = week({ kind: 'pinned', days: [0], pinnedDay: 0, lastDone: '2026-12-14' }, [], { full }); moveTurnSoon(d, 'x', { ids: [], soon: [null], parts: [null], date: '2026-12-21' }, WED); validateData(d); out['ahead' + full] = where(d) + '|' + previewNextWeek(d, WED).entries.filter(e => e.taskId === 'x' && !e.skipped).map(e => e.day); }
+      return out;
+    });
+    for (const [k, want, msg] of [['today', '12-17*', 'off today: tomorrow'], ['own', '12-18*', 'never the day it is on'], ['back', '12-17*', 'also sooner than it was'], ['room', '12-19*', 'full days are passed over'], ['full', '12-21*', 'a full week: next week, nothing else moves'], ['must', '12-17*', 'a Must do stays in its week, even a full one'], ['mustRoom', '12-20*', 'on the day with room'], ['mustAway', '12-26*', 'away to the end: next week, the first day with room'],
+      ['gap', '12-18*', 'every 3 days: not before its full time'], ['weekly', '12-18*', 'weekly: the same'], ['twice', null, ''], ['set', '12-17*', 'a set day, this once'], ['once', '12-17', 'a one-time task'], ['onceFull', '2026-12-21', 'next week when this one is full'], ['onceWaits', '12-23', 'and waits there until done'], ['step', '12-17p*,12-17q', 'one step, beside the other'], ['along', '12-17*|12-18', 'a linked one goes along'],
+      ['replan', '12-17*', 'a re-plan leaves it'], ['waits', '12-19*', 'not done, it is on today'], ['next', '12-22*', 'and in the next week'], ['ahead0', '12-17*|', 'from Next week to this one, once'], ['ahead5', '12-22*|1', 'or to another day there']]) if (want !== null) ok(m[k] === want, `Reschedule: ${msg}${m[k] === want ? '' : ` (${k}: ${m[k]}, not ${want})`}`);
+    ok(!/12-1[567]\*.*12-1[567]|MOVED/.test(m.twice), `Reschedule: every other day, its turns stay apart (${m.twice})`);
     await p.close();
   }
   for (const [page, width] of [['test.html', 320], ['index.html', 360], ['test.html', 412]]) {
@@ -65,13 +90,17 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('#bottomNav [data-view=tasks]'); const T = `@${width}`, row = p.locator('.task-row[data-task-id="x"]'), top = () => p.locator('.form-dialog').last(), wide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     if (!await row.locator('[data-action=schedule]').count()) await row.locator('.task-toggle').click();
     await row.locator('[data-action=schedule]').click(); await p.waitForTimeout(250); const first = top().locator('.choice-option').first();
-    ok((await first.innerText()).trim() === 'Soon, when there’s room' && await top().locator('.choice-option').count() === 9 && await wide(), `${T}: first in Schedule for`);
+    ok((await first.innerText()).trim() === 'Soon' && await top().locator('.choice-option').count() === 9 && await wide(), `${T}: first in Schedule for`);
     const h = await top().locator('.choice-option').evaluateAll(els => els.filter((e, i) => i === 0 || i === 2).map(e => Math.round(e.offsetHeight)).join()); ok(h.split(',')[0] === h.split(',')[1], `${T}: as tall as the days (${h})`); await first.click(); await p.screenshot({ path: `${shots}/soon-list-${width}.png` });
     await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(200); ok(await p.locator('.form-dialog').count() === 0 && await row.locator('.task-day-pill').textContent() === 'Fri' && await row.locator('[data-action=schedule]').textContent() === 'Reschedule', `${T}: its row shows the day`); await p.screenshot({ path: `${shots}/soon-row-${width}.png` });
     await p.click('#undo'); await p.waitForTimeout(80); ok(await row.locator('.task-day-pill').count() === 0, `${T}: Undo`); await p.click('#redo'); await p.reload(); ok(await p.evaluate(() => appData.week.entries.filter(e => e.taskId === 'x' && e.soon).length) === 1, `${T}: still there after reopening`);
     // Done early: the count starts over, and it isn't planned again.
     await p.evaluate(() => { const id = appData.week.entries.find(e => e.taskId === 'x').id; entryDone(id); }); ok(await p.evaluate(() => findTask('x').lastDone === '2026-12-31' && !comingTurns(appData, findTask('x'), '2026-12-31').length), `${T}: done early, nothing more is planned`);
-    await p.evaluate(() => scheduleTask('o')); await p.waitForTimeout(100); ok(!(await top().innerText()).includes('Soon,'), `${T}: a one-time task keeps Sometime this week`);
+    // A one-time task, then the same row in Reschedule (S367)
+    await p.evaluate(() => scheduleTask('o')); await p.waitForTimeout(150); const one = () => top().locator('.choice-option').first(), on = () => p.evaluate(() => appData.week.entries.filter(e => e.taskId === 'o' && !e.skipped).map(e => addDays(appData.week.weekStart, e.day)).join() + '|' + findTask('o').dueDate);
+    ok((await one().innerText()).trim() === 'Soon' && !(await top().innerText()).includes('Sometime'), `${T}: a one-time task has Soon too`); await one().click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(200); const at = await on(); ok(/^(2027-01-0\d)\|\1$|^\|2027-01-0\d$/.test(at) && await p.evaluate(() => findTask('o').dueDate > '2026-12-31'), `${T}: from tomorrow on (${at})`);
+    await p.evaluate(() => { commitChange('x', d => setOneTimeDate(d, d.tasks.find(t => t.id === 'o'), '2026-12-31', '2026-12-31')); entryMove(appData.week.entries.find(e => e.taskId === 'o').id); }); await p.waitForTimeout(250); ok((await one().innerText()).trim() === 'Soon' && await wide(), `${T}: and in Reschedule`); await one().click(); await p.screenshot({ path: `${shots}/soon-move-${width}.png` });
+    await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(200); ok(await p.locator('.form-dialog').count() === 0 && await p.evaluate(() => findTask('o').dueDate > '2026-12-31' || !appData.week.entries.some(e => e.taskId === 'o' && !e.skipped && addDays(appData.week.weekStart, e.day) <= '2026-12-31')), `${T}: off today (${await on()})`);
     ok(!errors.length, `${T}: no errors ${errors.join()}`); await ctx.close();
   }
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);

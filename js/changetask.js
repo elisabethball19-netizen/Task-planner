@@ -8,7 +8,7 @@ function openChangeTask(ids) {
   const today = todayString(), lines = ids.map(id => findEntry(appData, id)).filter(e => e && !e.done && !e.skipped); if (!lines.length) return;
   const day = lines[0].day; ids = lines.map(e => e.id);
   changeWindow({ lines, day, first: 0, data: appData, week: 'this week', off: 'Some other week', next: 'Next week', choices: pickChoices(appData, day, today),
-    change: (d, choice, later) => changeTask(d, ids, choice, day, today, later), swap: (d, others, to) => swapLines(d, ids, others.map(e => e.id), to, today),
+    change: (d, choice, soon) => changeTask(d, ids, choice, day, today, soon), swap: (d, others, to) => swapLines(d, ids, others.map(e => e.id), to, today),
     ideas: () => { const after = structuredClone(appData); ids.forEach(id => leaveOut(after, id, today)); return replaceChoices(appData, after, ids, day, today); } });
 }
 function openChangeNext(taskId, parts, shown) {
@@ -16,7 +16,7 @@ function openChangeNext(taskId, parts, shown) {
   const lines = sim.week.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && e.day === day && !e.skipped); if (!lines.length) return;
   const mine = lines.map(e => e.partId || null);
   changeWindow({ lines, day, first: 7, data: sim, week: 'next week', off: 'Some other week', next: 'The week after', choices: nextChoices(appData, sim, day, today),
-    change: (d, choice, later) => changeNext(d, taskId, mine, shown, choice, today, later),
+    change: (d, choice, soon) => changeNext(d, taskId, mine, shown, choice, today, soon),
     swap: (d, others, to) => swapNext(d, taskId, mine, shown, [...new Set(others.map(e => e.taskId))].map(t => ({ taskId: t, parts: others.filter(e => e.taskId === t).map(e => e.partId || null) })), addDays(sim.week.weekStart, to), today),
     ideas: () => nextIdeas(appData, sim, lines.map(e => e.id), day, today) });
 }
@@ -26,13 +26,12 @@ function changeWindow(at) {
   const size = lines.reduce((n, e) => n + entryMinutes(appData, e), 0), sized = displaySetting('showMinutes') && size ? `${name} (${minutesText(size)})` : name;
   let q = '', goes = 'off'; const picked = new Set();
   // S245: what happens to this one when another takes its place (also with Suggest task).
-  const later = laterRow(at.data, ids, today), once = !isRepeating(task) && !isSpare(lines[0]), off = once ? at.next : at.off;
-  const save = choice => commitChange('Change task', d => at.change(d, choice, goes === 'later' ? later : null));
+  const once = !isRepeating(task) && !isSpare(lines[0]), off = once ? at.next : at.off;
+  const save = choice => commitChange('Change task', d => at.change(d, choice, goes === 'soon'));
   // came: what is on another day now, [{ taskId, partId, day }]: it lights up (S285, her ask 2026-12-30).
   const done = came => { openEntry = null; renderView(); flashTasks(came.map(x => ({ ...x, day: x.day + at.first }))); }, here = list => [].concat(list).map(c => ({ taskId: c.taskId, partId: c.partId, day }));
   // Asked only once a replacement is picked, right above the check (S267, her note 2026-12-30 2:40 PM: at the top it is 'irrelevant and confusing' for Swap day).
-  const goesHtml = () => later ? `<span class="field-label">Move ${escapeHtml(name)} to:</span><div class="radio-picks" role="group" aria-label="When to do it instead">${[['off', off], ['later', later.label]].map(([k, t]) => `<button type="button" class="radio-pick" data-goes="${k}" aria-pressed="${goes === k}">${escapeHtml(t)}</button>`).join('')}</div>`
-    : `<p class="field-hint">${escapeHtml(sized)} ${once ? `goes to ${at.next.toLowerCase()}` : `comes off ${at.week}`}. No later day ${at.week} can take it.</p>`;
+  const goesHtml = () => `<span class="field-label">Move ${escapeHtml(name)} to:</span><div class="radio-picks" role="group" aria-label="When to do it instead">${[['off', off], ['soon', SOON]].map(([k, t]) => `<button type="button" class="radio-pick" data-goes="${k}" aria-pressed="${goes === k}">${escapeHtml(t)}</button>`).join('')}</div>`;
   const goesTap = e => { const go = e.target.closest('[data-goes]'); if (!go) return; goes = go.dataset.goes; go.parentElement.querySelectorAll('[data-goes]').forEach(b => b.setAttribute('aria-pressed', b === go)); };
   const key = c => `${c.taskId}:${c.partId || ''}`, all = at.choices.filter(c => c.taskId !== task.id || (lines[0].partId && !lines.some(e => e.partId === c.partId)));
   // In a group, tasks with no day yet come first; each part stays least recently done first.

@@ -13,7 +13,7 @@
                  ahead (ticked from next week's preview), away (left out for a trip), afterAway (S214: a turn a trip or company took, on the first free day after; forDate is its own date), forDate (the date of the turn it stands for, once it was moved or carried off it),
                  spare (S220: a one-time task with no date the app put in spare time; placeSpare), passed (S242: a missed step, laid out again),
                  past (S217: goes past her time: it waited a week already, or is longer than any of her days), missed (dates that went by with it on their card and not done, S171), wasOut (the line as it was under Not this week, before it was checked on a past day, S358), tookOff (later lines of the same turn, gone while a past day's box is checked, S332; on a line with `again`, what it replaced), again (the past day it was unchecked on, S335), changedAt }],
-     waited ({ 'taskId:partId': weeks } for tasks never done, waitedWeeks), unfit (keys of the tasks that found no room when this plan was made, leftOver), madeRoom (keys of the ones taken off for Later this week, S245),
+     waited ({ 'taskId:partId': weeks } for tasks never done, waitedWeeks), unfit (keys of the tasks that found no room when this plan was made, leftOver), madeRoom (keys of the ones taken off to make room, S245),
      changedAt }
    Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
    Done log (data.doneLog): [{ id, taskId, partId, date, minutes, everyDay, late (true = done after its day),
@@ -1174,7 +1174,10 @@ function scheduleTurn(data, taskId, date, today, parts = null, soon = false) {
    in this week (still open or done), only from next week on. */
 function movedSince(data, entry, today) {
   const week = data.week, next = addDays(week.weekStart, 7), task = data.tasks.find(t => t.id === entry.taskId); const last = ((entry.partId && task.parts.find(p => p.id === entry.partId)) || task).lastDone;
-  if (!(entry.forDate >= next)) return last === today || week.entries.some(e => e !== entry && e.taskId === entry.taskId && (e.partId || null) === (entry.partId || null) && !e.done && !e.skipped && addDays(week.weekStart, e.day) === today) ? addDays(today, 1) : today;   // done today already, or on today's list, then planned again: only a later time counts
+  if (!(entry.forDate >= next)) {   // done today already, or on the plan before then too (today, or another day of this week, S367): only a later time counts
+    const other = week.entries.filter(e => e !== entry && e.taskId === entry.taskId && (e.partId || null) === (entry.partId || null) && !e.done && !e.skipped).map(e => addDays(week.weekStart, e.day)), upTo = [last || '', ...other].sort().pop();
+    return upTo >= today ? addDays(upTo, 1) : today;
+  }
   const mine = week.entries.some(e => e !== entry && e.taskId === entry.taskId && (!e.partId || e.partId === entry.partId) && (e.done || (!e.skipped && !e.moveTo)));
   return mine || last >= week.weekStart || task.kind === 'pinned' || rhythmDays(task) < 7 ? next : today;
 }
@@ -1408,7 +1411,7 @@ function stillOpen(data, week) {
     .map(c => ({ ...c, key: `${c.task.id}:${c.partId || ''}` })).sort((a, b) => b.rank - a.rank);
 }
 // What This Week shows of them: still so now. A task added since the plan was made isn't one of them (a plan from before v304 has no list).
-// Also what made room for Later this week (S245, week.madeRoom), whether or not it can wait.
+// Also what made room for another task (S245, week.madeRoom), whether or not it can wait.
 function leftOver(data) {
   const week = data.week; if (!week) return [];
   // One whose time is only up in the last days of the week is simply next week's (S328): 'a few days off or next week is fine'.
@@ -1862,41 +1865,41 @@ function pickChoices(data, day, today) {
   }
   return out.sort((a, b) => (a.lastDone || '') < (b.lastDone || '') ? -1 : (a.lastDone || '') > (b.lastDone || '') ? 1 : 0);
 }
-// Takes lines off their day and puts another task there (inside a commitChange draft). The old one is off this week, like Not this week, or goes to a later day (later: from laterSpot, S245).
-function changeTask(d, ids, choice, day, today, later = null) {
-  const wait = () => { if (later) ids.forEach(id => rescheduleEntry(d, id, later.date, today)); }; wait();
+// Takes lines off their day and puts another task there (inside a commitChange draft). The old one is off this week, like Not this week, or goes on the first day with room (soon, S367).
+function changeTask(d, ids, choice, day, today, soon = false) {
+  const lines = d.week.entries.filter(e => ids.includes(e.id)), turn = { ids, soon: [], parts: lines.map(e => e.partId || null), date: addDays(d.week.weekStart, day) }, taskId = lines[0].taskId;
+  const find = () => soonDay(d, entryTask(d, lines[0]), turn.parts, today, turn).date, there = id => d.week.entries.some(e => e.id === id); let on = soon && find(); const wait = () => { if (soon) ids.filter(there).forEach(id => rescheduleEntry(d, id, on, today)); }; wait();
   const gone = new Set(d.week.entries.filter(e => ids.includes(e.id)).map(e => `${e.taskId}:${e.partId || ''}`)), had = new Set(d.week.entries);
-  if (!later) ids.forEach(id => leaveOut(d, id, today));
-  placeAll(choice, c => placeReplacement(d, c, day, today)); wait(); makeRoom(d, later, today);   // again: it moves along when it follows the new one
+  if (!soon) ids.forEach(id => leaveOut(d, id, today));
+  placeAll(choice, c => placeReplacement(d, c, day, today)); if (soon && ids.every(there)) on = find();   // the new one may have left a day with room
+  wait(); if (soon) markSoon(d, taskId, turn.parts, on);   // again: it moves along when it follows the new one
   d.week.entries = d.week.entries.filter(e => had.has(e) || !gone.has(`${e.taskId}:${e.partId || ''}`));   // one that strictly follows the new task doesn't come straight back
 }
-/* Later this week (S245, her asks 2026-12-30), in Change task and Reschedule: { date, take, move }. The next day of the week after these lines' own with
-   room for them. With none, one 'About every' line on a later day makes room (her words: 'Try to fit it in first, but if it doesn't fit, have it replace'):
+/* A day of this week for a task that has none yet (Sometime this week, S306, placeThisWeek; placeAgain, S335): { date, take, move }. The emptiest day from
+   tomorrow on with room, then today. With none (S245; Reschedule used this too, as 'Later this week', until Soon took its place, S367), one 'About every' line on a later day makes room (her words: 'Try to fit it in first, but if it doesn't fit, have it replace'):
    take = that line, an 'If there's time' one first, then one that can wait longer, then the one least due. If no single line is long enough, the day
    that goes over the least; one small line there moves to another day when that makes the longest overrun shorter (S251, her note 11:53 AM: '2 days
-   only a little bit over instead of one day a lot over'): move = { line, date }. Nothing else moves for it. null: no day left that can take them (dayTakes). data.week: this week, or next week's preview. */
-// open: a task with no day yet (S306, placeThisWeek): the emptiest day from tomorrow on with room, then today, and only then does something make room.
+   only a little bit over instead of one day a lot over'): move = { line, date }. Nothing else moves for it. null: no day left that can take them (dayTakes). */
 // due: { rank, from } for a task that comes back by itself (S335, placeAgain): not before `from`, only a line more up to date than `rank` gives way, the one most
 // up to date first, and no day goes over: null when nothing qualifies.
-function laterSpot(data, ids, today, open = false, due = null) {
+function laterSpot(data, ids, today, due = null) {
   const week = data.week, mine = week.entries.filter(e => ids.includes(e.id)), rules = apartRules(data); if (!mine.length) return null;
   const roomOn = day => dayRoom(data, addDays(week.weekStart, day), week.nudge) - spareLoad(data, week, day);
   const task = entryTask(data, mine[0]), minutes = taskHelper(data, task) ? 0 : mine.reduce((n, e) => n + entryMinutes(data, e), 0), days = [];
-  for (let day = open ? daysBetween(week.weekStart, today) : Math.max(mine[0].day, daysBetween(week.weekStart, today)) + 1; day < 7; day++) {
+  for (let day = daysBetween(week.weekStart, today); day < 7; day++) {
     if ((!due?.from || addDays(week.weekStart, day) >= due.from) && dayTakes(data, mine, day, rules)) days.push({ date: addDays(week.weekStart, day), there: week.entries.filter(e => e.day === day && !e.skipped), room: roomOn(day) });
   }
   if (!days.length) return null;
   if (days.some(d => !outdoorOff(data, task, d.date))) days.splice(0, days.length, ...days.filter(d => !outdoorOff(data, task, d.date)));   // O25
-  const fits = days.filter(d => d.room >= minutes), free = open ? fits.sort((a, b) => (a.date === today) - (b.date === today) || b.room - a.room || (a.date < b.date ? -1 : 1))[0] : fits[0]; if (free) return { date: free.date, take: null };
+  const fits = days.filter(d => d.room >= minutes), free = fits.sort((a, b) => (a.date === today) - (b.date === today) || b.room - a.room || (a.date < b.date ? -1 : 1))[0]; if (free) return { date: free.date, take: null };
   const could = days.flatMap(d => d.there.filter(e => d.room + entryMinutes(data, e) >= minutes).map(e => ({ date: d.date, take: e, rank: roomRank(data, week, e, task.id) })).filter(c => c.rank && (!due || !c.rank[0] || c.rank[1] < due.rank)));
   if (due) could.forEach(c => { if (c.rank[0]) c.rank[0] = 1; });
   const less = (a, b) => a.rank.reduce((n, x, k) => n || x - b.rank[k], 0);
   if (could.length) { const { date, take } = could.sort(less)[0]; return { date, take }; }
   if (due) return null;
   const least = days.reduce((a, d) => d.room > a.room ? d : a), best = { date: least.date, move: null, worst: minutes - least.room, sum: minutes - least.room };
-  // Not onto the day these lines leave: it is getting lighter, or another task takes the place.
   for (const d of days) for (const line of d.there.filter(e => e.taskId !== task.id && canShift(data, e))) for (let day = Math.max(0, daysBetween(week.weekStart, today)); day < 7; day++) {
-    const m = entryMinutes(data, line), over = [minutes - d.room - m, m - roomOn(day)].map(n => Math.max(0, n)), worst = Math.max(...over), sum = over[0] + over[1]; if (day === line.day || day === mine[0].day || !dayTakes(data, [line], day, rules) || outdoorOff(data, entryTask(data, line), addDays(week.weekStart, day))) continue;
+    const m = entryMinutes(data, line), over = [minutes - d.room - m, m - roomOn(day)].map(n => Math.max(0, n)), worst = Math.max(...over), sum = over[0] + over[1]; if (day === line.day || !dayTakes(data, [line], day, rules) || outdoorOff(data, entryTask(data, line), addDays(week.weekStart, day))) continue;
     if (worst < best.worst || (best.move && worst === best.worst && sum < best.sum)) Object.assign(best, { date: d.date, move: { line, date: addDays(week.weekStart, day) }, worst, sum });
   }
   return { date: best.date, take: null, move: best.move };
@@ -1912,7 +1915,7 @@ function placeAgain(d, task, partId, date, today) {
   if (mustDo(task)) { placeMustDo(d, task, today); return; }   // it is on every week, whatever the room
   const c = planCandidates(d, week.weekStart, 0).find(x => x.task.id === task.id && x.partId === partId); if (!c || c.rank < RANK_FLOOR) return;
   const line = newEntry({ taskId: task.id, partId, day: -1, again: date }), rank = c.lastDone ? c.rank : 1 + 7 * waitedWeeks(d, `${task.id}:${partId || ''}`, week.weekStart) / rhythmDays(task);
-  const spot = laterSpot({ ...d, week: { ...week, entries: [...week.entries, line] } }, [line.id], today, true, { rank, from: soonestTurn(task, c.lastDone) }); if (!spot) return;
+  const spot = laterSpot({ ...d, week: { ...week, entries: [...week.entries, line] } }, [line.id], today, { rank, from: soonestTurn(task, c.lastDone) }); if (!spot) return;
   if (spot.take) { makeRoom(d, spot, today); line.tookOff = [spot.take]; }
   week.entries.push(touch(Object.assign(line, { day: daysBetween(week.weekStart, spot.date) })));
 }
@@ -1925,45 +1928,72 @@ function forgetAgain(d, task, partId, date, today) {
   }
 }
 /* Sometime this week (S306, her ask 2026-12-30: 'I just want them done this week at some point, and I don't mind the app scheduling it for me'), inside a
-   commitChange draft: a one-time task goes on the day laterSpot finds, making room like Later this week does. From then on it is like any task with a date: a re-plan
+   commitChange draft: a one-time task goes on the day laterSpot finds, where something makes room if it has to. From then on it is like any task with a date: a re-plan
    leaves it there, and not done it waits on the list. With no day left that can take it (a trip to the end of the week) it goes on the week's last day. */
 function placeThisWeek(d, task, today) {
   ensureWeek(d, today);
   const week = d.week, line = { ...newEntry({ taskId: task.id, partId: somedayPiece(d, task, today).partId, day: -1, oneTime: true }), id: 'thisWeek' };
-  const spot = laterSpot({ ...d, week: { ...week, entries: [...week.entries.filter(e => e.taskId !== task.id || e.done), line] } }, [line.id], today, true);
+  const spot = laterSpot({ ...d, week: { ...week, entries: [...week.entries.filter(e => e.taskId !== task.id || e.done), line] } }, [line.id], today);
   setOneTimeDate(d, task, spot ? spot.date : addDays(week.weekStart, 6), today); makeRoom(d, spot, today);
 }
 /* Soon (S339, her ask 2026-12-31: 'I want to schedule it before it's due, but I don't actually want to assign it to a day of the week, because ... it's not
-   urgent'), inside a commitChange draft: a repeating task goes on the first day from tomorrow on with room for it, this week or next, and nothing makes room for
-   it. Its steps stay together when one day has room for them all, else each goes by itself. The line (entry.soon) waits on her list until it is done, like a
-   one-time task; an appointment, a trip or a visit on its day may still move it, until she gives it a day herself (appPlaced). */
+   urgent'; S367, in every Schedule and Reschedule window and in Change task, her words the same day: 'Just rename it and the other one to "soon"'), inside a
+   commitChange draft: the first day from tomorrow on with room for it, this week or next, and nothing makes room for it. The line (entry.soon) waits on her
+   list until it is done, like a one-time task; an appointment, a trip or a visit on its day may still move it, until she gives it a day herself (appPlaced). */
 function appPlaced(e) { return !!e.soon && !e.pickedAt; }
+// Schedule: a repeating task with no day coming up. Its steps stay together when one day has room for them all, else each goes by itself.
 function placeSoon(d, taskId, today) {
   ensureWeek(d, today);
   const task = d.tasks.find(t => t.id === taskId), steps = task.parts.map(p => p.id), whole = soonDay(d, task, null, today);
   if (whole.fits || steps.length < 2) { scheduleTurn(d, taskId, whole.date, today, null, true); return; }
   for (const id of steps) scheduleTurn(d, taskId, soonDay(d, task, [id], today).date, today, [id], true);
 }
-// { date, fits }. With no day that has room: the one with the most time left. With no day at all (a long trip): the first one after it.
-function soonDay(data, task, parts, today) {
-  const lines = (parts || (task.parts.length ? task.parts.map(p => p.id) : [null])).map(partId => newEntry({ taskId: task.id, partId, day: -1 }));
-  const minutes = taskHelper(data, task) ? 0 : lines.reduce((n, e) => n + entryMinutes(data, e), 0), rules = apartRules(data), next = previewData(data, today), days = [];
-  for (const view of [data, next]) for (let day = 0; day < 7; day++) {
+// Schedule or Reschedule of a one-time task on Tasks.
+function placeOnceSoon(d, task, today) {
+  ensureWeek(d, today);
+  setOneTimeDate(d, task, soonDay(d, task, [somedayPiece(d, task, today).partId], today, { date: isFinished(d, task) ? null : oneTimeDate(d, task) }).date, today);
+}
+// Reschedule: moves a turn (as in comingTurns: { date, ids, soon, parts }) and gives back its new date.
+function moveTurnSoon(d, taskId, turn, today) {
+  ensureWeek(d, today);
+  const { date } = soonDay(d, d.tasks.find(t => t.id === taskId), turn.parts, today, turn); moveTurn(d, taskId, turn, date, today); markSoon(d, taskId, turn.parts, date); return date;
+}
+function markSoon(d, taskId, parts, date) {
+  if (!isRepeating(d.tasks.find(t => t.id === taskId))) return;   // one with a date waits until it is done anyway
+  d.week.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && !e.done && (e.moveTo || (!e.skipped && addDays(d.week.weekStart, e.day))) === date).forEach(e => { e.soon = true; delete e.pickedAt; });
+}
+/* { date, fits }. With no day that has room: the one with the most time left. With no day at all (a long trip): the first one after it.
+   turn: what moves, never to the day it is on. An About every task then doesn't come before its full time (S328), and a Must get done one stays in its week. */
+function soonDay(data, task, parts, today, turn = null) {
+  const lines = (parts || (task.parts.length ? task.parts.map(p => p.id) : [null])).map(partId => newEntry({ taskId: task.id, partId, day: -1 })), next = previewData(data, today), days = [], end = addDays(data.week.weekStart, 6);
+  // The plan without what moves. Next week's own turn of a flexible task gives way to one that lands there, so it isn't in the way either.
+  const without = view => { if (!turn) return view; const ahead = view === next, only = !isRepeating(task) || (ahead && task.kind === 'turn' && !manyTurns(task) && turn.date <= end), out = e => e.taskId === task.id && !e.done && lines.some(l => l.partId === (e.partId || null) || !l.partId) && (only || turn.ids?.includes(e.id) || addDays(view.week.weekStart, e.day) === turn.date);
+    return { ...view, week: { ...view.week, entries: view.week.entries.filter(e => !out(e)) } }; };
+  const minutes = taskHelper(data, task) ? 0 : lines.reduce((n, e) => n + entryMinutes(data, e), 0), rules = apartRules(data);
+  for (const v of [data, next]) { const view = without(v); for (let day = 0; day < 7; day++) {
     const date = addDays(view.week.weekStart, day);
-    if (date > today && dayTakes(view, lines, day, rules)) days.push({ date, view, room: dayRoom(view, date, view.week.nudge) - spareLoad(view, view.week, day) });
+    if (date > today && date !== turn?.date && dayTakes(view, lines, day, rules) && (!turn || lines.every(e => keepsGap(view, view.week, e, date)))) days.push({ date, ahead: v === next, room: dayRoom(view, date, view.week.nudge) - spareLoad(view, view.week, day) });
+  } }
+  const some = (list, test) => { const l = list.filter(test); return l.length ? l : list; };
+  let can = some(days, x => !outdoorOff(data, task, x.date));
+  if (turn && task.kind === 'turn' && isRepeating(task)) {
+    const due = lines.map(e => soonestTurn(task, ((e.partId && task.parts.find(p => p.id === e.partId)) || task).lastDone) || '').sort().pop(), from = due < turn.date ? due : turn.date;
+    can = some(can, x => x.date >= from);
   }
-  const dry = days.filter(x => !outdoorOff(data, task, x.date)), can = dry.length ? dry : days, fits = can.filter(x => !minutes || x.room >= minutes);
+  if (turn && mustDo(task) && turn.date <= end) can = some(can, x => !x.ahead);
+  const fits = can.filter(x => !minutes || x.room >= minutes);
   const shown = week => new Set(week.entries.filter(e => !e.skipped && !e.gone && e.taskId !== task.id).map(e => `${e.taskId}:${e.partId || ''}`)), had = shown(next.week);
   // Tried on a copy: what is strictly linked to it needs room too, and nothing planned for next week may drop out.
   const good = x => {
-    const copy = JSON.parse(JSON.stringify(data)), ids = new Set(copy.week.entries.map(e => e.id)); scheduleTurn(copy, task.id, x.date, today, parts, true);
-    if (copy.week.entries.some(e => !ids.has(e.id) && e.linkedTo && !e.skipped && entryMinutes(copy, e) && spareLoad(copy, copy.week, e.day) > dayRoom(copy, addDays(copy.week.weekStart, e.day), copy.week.nudge))) return false;
-    if (x.view === data) return true;
+    const copy = JSON.parse(JSON.stringify(data)), was = new Map(copy.week.entries.map(e => [e.id, e.day]));
+    if (!turn) scheduleTurn(copy, task.id, x.date, today, parts, true); else if (turn.ids) moveTurn(copy, task.id, turn, x.date, today); else setOneTimeDate(copy, copy.tasks.find(t => t.id === task.id), x.date, today);
+    if (copy.week.entries.some(e => was.get(e.id) !== e.day && e.linkedTo && !e.skipped && entryMinutes(copy, e) && spareLoad(copy, copy.week, e.day) > dayRoom(copy, addDays(copy.week.weekStart, e.day), copy.week.nudge))) return false;
+    if (!x.ahead) return true;
     const now = shown(previewNextWeek(copy, today)); return [...had].every(k => now.has(k));
   };
   const best = fits.find(good) || fits[0]; if (best) return { date: best.date, fits: true };
   if (can.length) return { date: can.reduce((a, x) => x.room > a.room ? x : a).date, fits: false };
-  for (let k = 1; k <= 90; k++) { const date = addDays(today, k); if (date > addDays(next.week.weekStart, 6) && dayWeight(data, date) && !isTripDay(data, date) && !keptOff(data, task, date) && allowedOn(task, weekdayOf(date))) return { date, fits: false }; }
+  for (let k = 1; k <= 90; k++) { const date = addDays(today, k); if (date > addDays(next.week.weekStart, 6) && date !== turn?.date && dayWeight(data, date) && !isTripDay(data, date) && !keptOff(data, task, date) && allowedOn(task, weekdayOf(date))) return { date, fits: false }; }
   return { date: addDays(today, 1), fits: false };
 }
 // Whether a day of the week can take these lines of one task: not a day off, a trip, a day the task stays off or isn't picked for, one it is on already, or one with a task it is kept apart from.
@@ -1993,26 +2023,14 @@ function roomRank(data, week, e, notTask) {
 function makeRoom(d, spot, today) {
   if (spot?.move) { shiftLine(d, spot, today); return; }
   const e = spot?.take, week = d.week, key = e && `${e.taskId}:${e.partId || ''}`; if (!e) return;
-  if (spot.date <= addDays(week.weekStart, 6)) {
-    const line = week.entries.find(x => x.id === e.id); if (!line || line.done || line.skipped || line.picked || line.day !== e.day) return;
-    takeOut(week, [line]); if (!isSpare(e)) week.madeRoom = [...new Set([...(week.madeRoom || []), key])];
-    return;
-  }
-  const line = previewNextWeek(d, today).entries.find(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && x.day === e.day);
-  if (!line || line.picked || isSpare(line)) return;   // spare time is filled again after the rest, so an 'If there's time' one gives way by itself
-  const had = new Set(week.entries); skipPreview(d, e.taskId, e.partId || null, spot.date, today, true);
-  week.entries.forEach(x => { if (!had.has(x)) x.room = true; });
+  const line = week.entries.find(x => x.id === e.id); if (!line || line.done || line.skipped || line.picked || line.day !== e.day) return;
+  takeOut(week, [line]); if (!isSpare(e)) week.madeRoom = [...new Set([...(week.madeRoom || []), key])];
 }
 // The small line that goes to another day instead (S251), under the same conditions. It keeps that day through a re-plan, like one she moved.
 function shiftLine(d, spot, today) {
   const { line: e, date } = spot.move, week = d.week;
-  if (date <= addDays(week.weekStart, 6)) {
-    const line = week.entries.find(x => x.id === e.id); if (!line || line.done || line.skipped || line.picked || line.day !== e.day) return;
-    if (isSpare(line)) moveEntry(d, line.id, daysBetween(week.weekStart, date), today); else rescheduleEntry(d, line.id, date, today);
-    return;
-  }
-  const line = previewNextWeek(d, today).entries.find(x => x.taskId === e.taskId && (x.partId || null) === (e.partId || null) && !x.skipped && x.day === e.day);
-  if (line && !line.picked && !isSpare(line)) reschedulePreview(d, e.taskId, e.partId || null, spot.date, date, today);
+  const line = week.entries.find(x => x.id === e.id); if (!line || line.done || line.skipped || line.picked || line.day !== e.day) return;
+  if (isSpare(line)) moveEntry(d, line.id, daysBetween(week.weekStart, date), today); else rescheduleEntry(d, line.id, date, today);
 }
 /* The other days left in this week, for Swap day: [{ day, twin, lines: [{ ids, taskId, partId, twin, double, off }] }], a task's steps on one day as one
    (partId null). A day that has the task already can be picked too, the two become one (S334, her words 2026-12-31 8:14 AM: 'it should simply merge the
@@ -2084,14 +2102,13 @@ function placeNext(d, choice, date, today) {
   const line = manyTurns(task) ? null : openLines(d, task.id, part, -1)[0];
   if (line) rescheduleEntry(d, line.id, date, today); else scheduleTurn(d, task.id, date, today, [part]);
 }
-function changeNext(d, taskId, parts, shown, choice, today, later = null) {
-  if (later) reschedulePreview(d, taskId, parts, shown, later.date, today); else skipPreview(d, taskId, parts, shown, today, true);
+function changeNext(d, taskId, parts, shown, choice, today, soon = false) {
+  const later = soon && moveTurnSoon(d, taskId, { ids: [], soon: parts, parts, date: shown }, today); if (!later) skipPreview(d, taskId, parts, shown, today, true);
   const had = new Set(d.week.entries), end = addDays(d.week.weekStart, 13); placeAll(choice, c => placeNext(d, c, shown, today));
   d.week.entries = d.week.entries.filter(e => had.has(e) || e.taskId !== taskId || [].concat(choice).some(c => c.taskId === taskId) || !parts.includes(e.partId || null) || e.moveTo > end);   // as in changeTask
-  if (!later) return;
+  if (!later || later <= addDays(d.week.weekStart, 6)) return;
   const next = previewNextWeek(d, today), on = next.entries.filter(e => e.taskId === taskId && parts.includes(e.partId || null) && !e.skipped).map(e => addDays(next.weekStart, e.day));
-  if (on.length && !on.includes(later.date)) reschedulePreview(d, taskId, parts, on[0], later.date, today, next);
-  makeRoom(d, later, today);
+  if (on.length && !on.includes(later)) { reschedulePreview(d, taskId, parts, on[0], later, today, next); markSoon(d, taskId, parts, later); }
 }
 // other: { taskId, parts } on `date`, or null to just move it there.
 // others = [{ taskId, parts }], all on `date` ([] just moves it).

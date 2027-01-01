@@ -196,21 +196,17 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
   // Every task is listed; one that can't be picked says why.
   const choices = kind => kind === 'count' ? appData.tasks.filter(t => t.id !== me.id && isRepeating(t) && (!t.paused || t.id === row?.other)).map(t => ({ value: t.id, label: t.name }))
     : withSteps(others()).filter(c => kind === 'apart' || meFollows(c.value) || otherFollows(c.value));
-  /* Which of the two the link is saved on, the one that follows (S186: 'Which one follows the other?' is gone, her note 2026-12-28).
-     after / before is this task's side, and the earlier task sets the date: 'after' = this one follows, 'before' = the other does.
-     A saved link stays on the task that has it. The step of this task is only for the other one following it; a task with set
-     days, can't follow, so then the other way round. */
-  const follower = l => {
+  /* Which of the two the link is saved on, the one that follows: the picked task (S367, her Yes 2026-12-31 to 'the task you pick follows the one you opened'),
+     unless it can't: a task with set days, a step of one, or one that would go round in a circle. Then this one follows it. A saved link stays on the task
+     that has it. after / before is the side of the one that follows, and the sentence in the window names it. */
+  const follower = () => {
     if (!goes || !taskOf(goes)) return 'this';
-    if (goes === made && otherFollows(goes)) return 'other';   // a new task goes along with this one
     const mine = meFollows(goes), theirs = otherFollows(goes), o = taskOf(goes);
-    if (myPart && theirs) return 'other';
     if (row?.other === o.id && (row.kind === 'lead' ? mine : row.kind === 'follow' && theirs)) return row.kind === 'lead' ? 'this' : 'other';
-    if (!mine || !theirs) return mine ? 'this' : 'other';
-    return l.before && (l.days || l.roughly) ? 'other' : 'this';
+    return theirs || !mine ? 'other' : 'this';
   };
   // At 'the same day' a link has no side: it opens on after.
-  const isBefore = row && row.kind !== 'apart' && !isCount(row) && (row.days > 0 || row.roughly) && (row.kind === 'lead') === !!row.before;
+  const isBefore = row && row.kind !== 'apart' && !isCount(row) && (row.days > 0 || row.roughly) && !!row.before;
   /* S354 (her ask 2026-12-31): a name she doesn't have opens Quick add in place of the list, with the name filled in. Only repeating tasks
      can be linked, so it opens on the repeat form without the Repeats switch, as often as this task. Saved or closed, she is back here. */
   const openQuickAddLinked = (name, land, count) => openTaskDialog(null, null, { name, ...sameRhythm(me), ...(count ? { mustDo: true, ...afterRhythm(me, count.times || 1, count.each), after: { ...count, taskId: me.id, since: Date.now() } } : {}) }, { trips: false, always: true, list: {
@@ -236,7 +232,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       const press = (attr, b) => body.querySelectorAll(`[${attr}]`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       read = () => isApart() ? { apart: true } : isTimes() ? { count: true, ...asPick(goes), times: Number($('[data-field=link-times]').value), had: Number($('[data-field=link-had]').value), each: $('[data-field=link-each]').checked } : { ...asPick(goes), roughly: $('[data-field=link-roughly]').checked, days: Math.max(0, Math.floor(Number($('[data-field=link-days]').value) || 0)), before: on('[data-link-before="1"]') };
       const refresh = () => {
-        const l = read(), step = myPart ? partName(me, myPart) : '', list = l.apart ? picks : goes ? [goes] : [];
+        const l = read(), mine = me.name || 'This task', step = myPart ? partName(me, myPart) : '', list = l.apart ? picks : goes ? [goes] : [];
         const text = list.length ? list.map(nameOf).join(', ') : l.apart ? 'Pick tasks' : 'Pick a task';
         picker.querySelector('.field-picker-text').textContent = text; picker.classList.toggle('picker-empty', !list.length); // muted like a placeholder (her note 2026-12-19)
         picker.setAttribute('aria-label', `${l.apart ? 'Doesn’t go with' : 'Linked task'}${list.length ? `: ${text}` : ''}`);
@@ -254,7 +250,7 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
         $('[data-link-word]').textContent = l.days === 1 ? 'day' : 'days';
         // Her wording (2026-12-19): one short sentence, 'Scheduled the day after Wash laundry'.
         $('[data-link-summary]').textContent = !list.length ? l.count && flip ? `Then ${me.name} comes up.` : '' : pair ? `${findTask(pair.w).name} comes up each time ${findTask(pair.m).name} has been done${l.times === 1 ? '' : ` ${l.times || 0} times`}.` : l.apart ? `${step ? `${step} is never` : 'Never'} on the same day as ${orList(picks.map(nameOf))}`
-          : `${step && follower(l) === 'other' ? `${step} is scheduled` : 'Scheduled'} ${linkText(l, nameOf(goes))}`;
+          : follower() === 'other' ? `${nameOf(goes)} is scheduled ${linkText(l, step ? `${mine}: ${step}` : mine)}` : `${mine} is scheduled ${linkText(l, nameOf(goes))}`;
       };
       // Goes with takes one task or step: several, or one that doesn't fit there, are taken off.
       const keepGoes = () => { if (goes && !choices(kindNow()).some(c => c.value === goes)) { const whole = asPick(goes).other; goes = choices(kindNow()).some(c => c.value === whole) ? whole : ''; } if (goes && isTimes() && cantCount(goes)) goes = ''; };
@@ -299,8 +295,8 @@ function openLinkDialog({ me, rows, row = null, part = null, canFollow = true, o
       }
       const n = Number(dialog.panel.querySelector('[data-field=link-days]').value);
       if (!Number.isInteger(n) || n < 0 || n > 60) throw Error('Days must be a whole number from 0 to 60.');
-      const who = follower(l), before = who === 'this' ? l.before : !l.before;   // the link keeps the follower's side
-      const next = { kind: who === 'this' ? 'lead' : 'follow', other: l.other, otherPart: l.otherPart, part: who === 'this' ? null : myPart || null, roughly: l.roughly, days: n, before: (n > 0 || l.roughly) && before };
+      const who = follower();
+      const next = { kind: who === 'this' ? 'lead' : 'follow', other: l.other, otherPart: l.otherPart, part: who === 'this' ? null : myPart || null, roughly: l.roughly, days: n, before: (n > 0 || l.roughly) && l.before };
       if (rest.some(x => x.kind === 'apart' && sameDay(next, x))) throw clash(next);
       return put([next]);
     },

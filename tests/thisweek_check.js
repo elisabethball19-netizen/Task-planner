@@ -1,5 +1,5 @@
-/* S306 Sometime this week: a one-time task she wants done this week, on the day the app finds (`placeThisWeek`, `laterSpot` with open in
-   js/plan.js; the button under the calendar of Quick add's and Edit task's When, a row in Schedule). Fixed clock.
+/* S306 Sometime this week: a one-time task she wants done this week, on the day the app finds (`placeThisWeek`, `laterSpot` in
+   js/plan.js; the button under the calendar of Quick add's and Edit task's When). Fixed clock.
    Run from the repo root: node tests/thisweek_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -66,10 +66,8 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await top().locator('[data-field=due]').click(); await p.waitForTimeout(80); await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(80); await p.locator('.form-dialog [data-dialog-act=save]').last().click(); await p.waitForTimeout(300);
     const x = 'Sort the big box of old family photos in the hall closet'; ok(/^[3-6]$/.test(await dayOf(x)), `${T}: saved, it has a day`);
     await p.evaluate(() => openTaskDialog(findTask('x'))); ok(!/Sometime|No date/.test(await top().locator('[data-field=due]').innerText()), `${T}: opened again, it shows that day`); await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(80);
-    // Schedule on Tasks
-    await p.evaluate(() => { undoChange(); scheduleTask('x'); }); await p.waitForTimeout(100); const row = top().locator('.choice-option', { hasText: 'Sometime this week' }); ok(await row.count() === 1, `${T}: Schedule offers it`); await row.click(); await p.screenshot({ path: `${shots}/week-schedule-${width}.png` });
-    await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(200); ok(/^[3-6]$/.test(await dayOf(x)) && await dialogs() === 0, `${T}: and puts it on a day`);
-    await p.evaluate(() => scheduleTask('x')); ok(await top().locator('.choice-option', { hasText: 'Sometime this week' }).count() === 0, `${T}: not once it is on this week`); await top().locator('[data-dialog-act=cancel]').click();
+    // Schedule on Tasks has Soon instead (S367)
+    await p.evaluate(() => { undoChange(); scheduleTask('x'); }); await p.waitForTimeout(100); ok((await top().locator('.choice-option').first().innerText()).trim() === 'Soon' && !(await top().innerText()).includes('Sometime'), `${T}: Schedule has Soon`); await top().locator('[data-dialog-act=cancel]').click();
     // Dates elsewhere don't have it
     await p.waitForTimeout(80); await p.evaluate(() => { openDatePicker(null, () => {}); }); ok(await p.locator('[data-cal-week]').count() === 0, `${T}: other calendars don’t have it`); ok(!errors.length && await wide(), `${T}: no errors ${errors.join()}`); await ctx.close();
   }

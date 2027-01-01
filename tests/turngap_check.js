@@ -36,7 +36,7 @@ let failures = 0; const eq = (name, got, want) => { const good = JSON.stringify(
       set([plants(), bills], [['plants', 4, { picked: true }], ['plants', 5]]); refreshWeek(); out.opened = on();
       // Both planned by the app, as in her picture of Thursday and Saturday.
       set([plants()], [['plants', 3], ['plants', 5]]); refreshWeek(); out.both = on();
-      // Saturday put there by hand (or by Later this week) before Thursday was: what she did last counts, and Undo brings it back.
+      // Saturday put there by hand (or by Soon) before Thursday was: what she did last counts, and Undo brings it back.
       set([plants()], [['plants', 2], ['plants', 5, { picked: true, pickedAt: 1 }]]); move(2, 3); out.last = on(); undoChange(); out.lastUndo = on();
       set([plants()], [['plants', 3, { picked: true, pickedAt: 1 }], ['plants', 6]]); move(6, 5); out.meant = on();
       // S334: a swap onto a day that has the task already makes the two one: set days, both ways, the twin itself picked, steps, done there already; a re-plan brings neither back.
