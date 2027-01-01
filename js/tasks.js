@@ -16,7 +16,7 @@
      until ('interval': last day it may fall on; missing = never ends), evenAway (old, unread since S137),
      noTrips, noCompany, noHolidays ('Don’t schedule during trips / during company / on holidays', S137, S343; missing = off, but noTrips missing = on for a
        Roughly task without Must get done, and false = she turned it off, S146: read it through offTrips in js/plan.js),
-     newIn (S378: the tabs of Company, trips and holidays where a new repeating task still stands on top, until she confirms it there; missing = none),
+     newIn (S378: the lists where a new task still stands on top until she confirms it there: NEW_IN, the tabs of Company, trips and holidays, for repeating ones, and 'outdoor' for all; missing = none),
      mustDo ('turn' only, S135: true = always gets a spot when it's due, even in a full week, and a missed one moves to today until done), canWait ('turn' only, S218: true = may wait a whole other turn in full weeks; never with mustDo),
      monthWeeks ('interval' in months or years, S209, her yes 2026-12-28; missing = on startDate's date): { weekday (0 = Monday),
        weeks: some of 1-4 and 5 = the last, weekdays (S303, only with more than one: all of them, weekday = the first; read

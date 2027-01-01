@@ -83,7 +83,7 @@ const HELP_PAGES = [
       ['timer', 'How long tasks take', 'Type the minutes for each task. Tasks with 0 minutes are at the top.'],
       ['person', 'Who does it', 'Pick who does each task. It shows here when Show “Who does it?” is on in Settings, under Display.'],
       ['week', 'Full weeks', 'Pick Must do, Can slip or Can wait for each task, for weeks that get too full.'],
-      ['sun', 'Outdoor tasks', 'Turn on the tasks you do outside, so the app can plan them on a dry day.'],
+      ['sun', 'Outdoor tasks', 'Turn on the tasks you do outside, so the app can plan them on a dry day. Tasks you just added are on top under New until you tap the check.'],
       ['link', 'All links', 'See and change every link between tasks.'],
       ['tag', 'Planned together', 'Turn on a tag, like Upstairs, to plan its tasks on the same day. Tap its arrow to see and choose its tasks.']]],
     ['Too long for your days', 'This shows on a task that takes longer than any of your days has time for. Open it and tap Split it up {split} to make parts that fit. When a week has time left, a one-time task gets its parts one after another, one a day, until it’s finished. A repeating task gets all its parts every time it’s due. To change the parts, tap Steps on its card.'],

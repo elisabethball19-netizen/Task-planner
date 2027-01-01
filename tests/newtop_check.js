@@ -1,5 +1,5 @@
 /* Logic checks for S378: a new task stands on top of Company, Trips and Holidays under New until the check confirms it there
-   (js/setlists.js: isNewIn, confirmNew; task.newIn, set in js/library.js). Fixed clock. Run from the repo root: node tests/newtop_check.js */
+   (js/setlists.js: isNewIn, confirmNew; task.newIn, set in js/library.js), and of Outdoor tasks (S379). Fixed clock. Run from the repo root: node tests/newtop_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
@@ -27,11 +27,19 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     // Added through the window, as she does
     const add = async (name, repeat = true) => { await p.evaluate(() => openQuickAdd()); await wait(); await top().locator('[data-field=name]').fill(name); const r = top().locator('[data-field=repeat]'); if (await r.isChecked() !== repeat) { await r.click(); await wait(); } await save(); };
     const LONG = 'Vacuum every corner of the upstairs homeschool room and the hall'; await add(LONG); await add('Once only', false); await add('Wipe shelves');
-    ok(await newIn('Vacuum') === 'noCompany,noTrips,noHolidays' && await newIn('Once') === '', `${N}: a new repeating task is new on all three, a one-time one not`);
+    ok(await newIn('Vacuum') === 'outdoor,noCompany,noTrips,noHolidays' && await newIn('Once') === 'outdoor', `${N}: a new repeating task is new on all three, a one-time one not`);
     await open(); ok((await secs()).startsWith('new:Vacuum+Wipe s ') && (await secs()).split('Vacuum').length === 2, `${N}: on top under New, only there (${await secs()})`);
     ok(await top().locator('[data-set-sec=new] .pack-fold-count').textContent() === '2 of 2 on' && /until you tap the check/.test(await top().locator('[data-set-sec=new]').textContent()), `${N}: its count and note`); await shot('company');
     await tab('noTrips'); ok(/^new:Vacuum\+Wipe s /.test(await secs()), `${N}: on Trips too`); await shot('trips'); await tab('noHolidays'); ok(/^new:Vacuum\+Wipe s /.test(await secs()), `${N}: and Holidays`); await shot('holidays');
-    await p.goBack(); await wait(400); ok(await newIn('Wipe') === 'noCompany,noTrips,noHolidays' && await p.locator('.form-dialog').count() === 0, `${N}: Back confirms nothing and doesn't ask`);
+    await p.goBack(); await wait(400); ok(await newIn('Wipe') === 'outdoor,noCompany,noTrips,noHolidays' && await p.locator('.form-dialog').count() === 0, `${N}: Back confirms nothing and doesn't ask`);
+    // Outdoor tasks (S379): one-time tasks too, its own confirming
+    const outdoors = async () => { await p.evaluate(() => openOutdoorList()); await wait(); }, u0 = await undos();
+    await outdoors(); ok((await secs()).startsWith('new:Once o+Vacuum+Wipe s ') && /until you tap the check/.test(await top().textContent()) && await top().locator('[data-set-sec=new] .tl-meta').first().textContent() === 'One-time', `${N}: on top of Outdoor tasks (${await secs()})`); await shot('outdoor');
+    await p.goBack(); await wait(400); ok(await newIn('Once') === 'outdoor' && await p.locator('.form-dialog').count() === 0, `${N}: Back leaves them new there`);
+    await outdoors(); await top().locator('[data-set-sec=new] [data-set-switch]').nth(1).click(); await save(); ok(await newIn('Once') === '' && await newIn('Vacuum') === 'noCompany,noTrips,noHolidays' && await p.evaluate(() => appData.tasks.filter(t => t.outdoor).length) === 1 && await undos() === u0 + 1, `${N}: the check saves and confirms Outdoor tasks only`);
+    await p.evaluate(() => undoChange()); ok(await newIn('Once') === 'outdoor', `${N}: Undo brings New back there`); await outdoors(); await save(); ok(await newIn('Once') === '' && await undos() === u0, `${N}: only looked at, no Undo step`);
+    await outdoors(); ok(!/new:/.test(await secs()), `${N}: nothing new any more`); await save();
+    const made = await p.evaluate(() => { const d = clone(appData), a = addOneTimeTask(d, todayString(), { name: 'A', minutes: 5, dueDate: null }), b = addOneTimeTask(d, todayString(), { name: 'B', minutes: 5, dueDate: null, isNew: false }); return JSON.stringify([a.newIn, b.newIn || null]); }); ok(made === '[["outdoor"],null]', `${N}: weather prep the app adds is not new`);
     // Only the tabs she looked at are confirmed; no change = no Undo step
     const u = await undos(); await open(); await save(); ok(await newIn('Wipe') === 'noTrips,noHolidays' && await undos() === u, `${N}: the check confirms Company only, no Undo step`);
     await open(); ok(await on() === 'noTrips' && /^new:/.test(await secs()), `${N}: opens on the next list with something new`); await tab('noCompany'); ok(!/new:/.test(await secs()) && /Vacuum/.test(await secs()), `${N}: on Company back in its own section`);

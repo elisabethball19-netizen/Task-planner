@@ -225,7 +225,7 @@ function openWarnPrep(kind) {
       const mine = list.filter(x => picked.has(x.id)); if (!mine.length) throw Error('Turn on at least one.');
       const ok = commitChange(warnKind(kind).title, d => {
         const tasks = {};
-        for (const x of mine) tasks[x.id] = addOneTimeTask(d, today, { name: x.name, minutes: x.minutes ?? DEFAULT_MINUTES, dueDate: on }).id;
+        for (const x of mine) tasks[x.id] = addOneTimeTask(d, today, { name: x.name, minutes: x.minutes ?? DEFAULT_MINUTES, dueDate: on, isNew: false }).id;
         for (const x of list) if (!added.has(x.id)) { if (picked.has(x.id)) delete x.off; else x.off = true; }
         saveWarnList(d, kind, list); setWarnSeen(d, a, tasks);
       });
