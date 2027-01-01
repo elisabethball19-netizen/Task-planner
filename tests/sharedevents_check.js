@@ -1,6 +1,6 @@
 /* O26 events shared with Smorgas Board (js/calendar.js takeBoardEvents, sharedEventsOut; js/storage.js readBoardEvents), its side alone with a made-up
-   list from Smorgas Board: adding, no doubles, repeating and past ones, bad lists, tasks leaving those days, an open window, deleting, restore.
-   Both real apps together: tests/v1199_shared_events_browser.py in the meal-rotation repository.
+   list from Smorgas Board: adding, no doubles, weekly, yearly (S375) and past ones, bad lists, tasks leaving those days, an open window, deleting, restore.
+   Both real apps together: tests/v1202_shared_events_browser.py in the meal-rotation repository.
    Run from the repo root: node tests/sharedevents_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -40,7 +40,10 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(before > 0 && left === 0 && /^Cabin from Smorgas Board\. \d tasks? moved off those days\.$/.test(note), `${T}: tasks leave its days, and only that is said (${before} to ${left}; ${note})`);
     ok(await p.evaluate(() => !canUndo() && !canRedo()), `${T}: no Undo step that would put the old plan back`);
     const stamp = await p.evaluate(() => appData.changedAt); await p.evaluate(() => takeBoardEvents()); ok(await p.evaluate(() => appData.changedAt) === stamp, `${T}: reading the same list again saves nothing`);
-    ok(await p.evaluate(() => { const h = calendarHandoff(appData, todayString()); return h.events.length === 1 && h.events[0].board === 'b1' && h.events[0].base.name === 'Cabin'; }), `${T}: shared back with both ids, the repeating one left out`);
+    ok(await p.evaluate(() => { const h = calendarHandoff(appData, todayString()); return h.events.length === 1 && h.events[0].board === 'b1' && h.events[0].base.name === 'Cabin'; }), `${T}: shared back with both ids, the weekly one left out`);
+    // S375: a yearly one goes with its next turn, and the turn after it starts afresh
+    ok(await p.evaluate(() => { const e = { id: 'y', kind: 'trip', name: 'Campout', date: '2025-08-19', endDate: '2025-08-23', repeat: 'year' }, d = { ...appData, events: [e] }, one = day => sharedEventsOut(d, day).events.map(x => [x.id, x.board, x.start, x.end, x.repeat].join(' ')).join();
+      const a = one('2027-01-04'); e.board = { id: 'b7', on: '2027-08-19' }; return a === 'y@2027  2027-08-19 2027-08-23 year' && one('2027-08-23') === 'y@2027 b7 2027-08-19 2027-08-23 year' && one('2027-08-24') === 'y@2028  2028-08-19 2028-08-23 year' && ((e.date = '2025-09-01', e.endDate = '2025-09-02'), one('2027-01-04')) === 'y@2027 b7 2027-09-01 2027-09-02 year'; }), `${T}: a yearly trip goes with its next turn`);
     // an open window waits
     await p.evaluate(() => openEventDialog(appData.events.find(e => e.name === 'Cabin'), null)); await p.waitForTimeout(100);
     await give([item('b1', 'Cabin', 'trip', '2027-01-05', '2027-01-08')]); ok((await mine())[1] === 'Cabin trip 2027-01-05 2027-01-06', `${T}: nothing changes under an open window`);

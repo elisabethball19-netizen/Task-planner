@@ -231,20 +231,29 @@ function calendarHandoff(data, today) {
 }
 /* O26 (Elisabeth's ask 2026-12-31 8:45 PM: 'event dates would be nice to transfer once'): trips and company are entered once, in either app.
    Only the name, the dates and the kind cross; packing and prep stay here, meals stay in Smorgas Board. Each app writes its own list and reads
-   the other's. This app's is in the calendar hand-off: events [{ id, board, name, kind, start, end, base }] (one-time trips and company that
-   aren't over; repeating ones are left out, they show on Smorgas Board's days as before) and gone [{ id, board, both, on, at }] (deleted here;
+   the other's. This app's is in the calendar hand-off: events [{ id, board, name, kind, start, end, base, repeat }] (trips and company that aren't over;
+   S375: of one that repeats every month or year its next turn, with id 'event@2027' or 'event@2027-08' and repeat; weekly ones are left out, they show
+   on Smorgas Board's days as before. A change there to such a turn changes the whole series, as it does here) and gone [{ id, board, both, on, at }] (deleted here;
    both: delete it there too). Smorgas Board's is readBoardEvents in js/storage.js. An event known in both apps has
-   event.board = { id, made }: the id there, and made: it came from there. How it was last read there is `seen` in SHARED_KNOWN_KEY, out of the
+   event.board = { id, made, on }: the id there, made: it came from there, and on: the turn of a repeating one it belongs to. How it was last read there is `seen` in SHARED_KNOWN_KEY, out of the
    data, so Undo here counts as a change here. Only what changed there since is taken over, so an event both apps already had keeps its own name and dates until one is changed. base: what Smorgas Board's event was when this
    one was made from it. data.settings.sharedGone keeps the deleted ones until they are over. */
 const SHARED_FIELDS = ['name', 'kind', 'start', 'end'];
 const SHARED_KNOWN_KEY = 'ui:sharedEvents';   // { known: events Smorgas Board has had, taken: its deletions already done here, seen: { event id: as last read there } }; not in a backup
 const sharedState = e => Object.fromEntries(SHARED_FIELDS.map(k => [k, k === 'name' ? String(e.name).trim() : e[k]]));
-function eventShared(e) { return { name: e.name.trim(), kind: e.kind, start: e.date, end: addDays(e.date, spanDays(e)) }; }
+function eventShared(e, start = e.date) { return { name: e.name.trim(), kind: e.kind, start, end: addDays(start, spanDays(e)) }; }
+// The turn of a trip or visit that Smorgas Board gets: { key (its id there), repeat, linked (event.board is about this turn), own }, or null when there is none.
+function sharedTurn(e, today = todayString()) {
+  const repeat = repeatOf(e); if (!isRange(e) || repeat === 'week') return null;
+  const start = repeat === 'none' ? e.date : startsBetween(e, addDays(today, -spanDays(e)), addDays(today, 800))[0]; if (!start) return null;
+  // Another turn than the one it was linked for (that one is still on the calendar, so the dates weren't just changed): this one starts afresh.
+  const on = e.board?.on, linked = !!e.board && (!on || on === start || !startsBetween(e, on, on).length);
+  return { key: repeat === 'none' ? e.id : `${e.id}@${start.slice(0, repeat === 'year' ? 4 : 7)}`, repeat, linked, own: eventShared(e, start) };
+}
 function sharedEventsOut(data, today) {
   const seen = appStorage.read(SHARED_KNOWN_KEY, null)?.seen || {};
-  return { events: (data.events || []).filter(e => isRange(e) && repeatOf(e) === 'none' && addDays(e.date, spanDays(e)) >= today)
-    .map(e => ({ id: e.id, board: e.board?.id || null, ...eventShared(e), ...(e.board?.made && seen[e.id] ? { base: seen[e.id] } : {}) })),
+  return { events: (data.events || []).map(e => [e, sharedTurn(e, today)]).filter(([, t]) => t && t.own.end >= today)
+    .map(([e, t]) => ({ id: t.key, board: (t.linked && e.board.id) || null, ...t.own, ...(t.repeat !== 'none' ? { repeat: t.repeat } : {}), ...(t.linked && e.board.made && seen[e.id] ? { base: seen[e.id] } : {}) })),
   gone: (data.settings?.sharedGone || []).filter(g => g.on >= today) };
 }
 // The same event under another name, or a day longer or shorter: a word in common, or the same kind on mostly the same days (as in Smorgas Board).
@@ -256,31 +265,38 @@ function sameSharedEvent(a, b) {
   return a.name.toLowerCase() === b.name.toLowerCase() ? 3 + share : words(b.name).some(w => mine.has(w)) ? 2 + share : a.kind === b.kind && share >= 0.5 ? share : 0;
 }
 // New name, dates or kind for an event. A trip's packing list moves with its first day, as in openEventDialog.
-function setSharedEvent(event, to) {
-  const was = event.date;
-  Object.assign(touch(event), { name: to.name, kind: to.kind, date: to.start, endDate: to.end });
+function setSharedEvent(event, to, was = event.date) {
+  const first = event.date, long = daysBetween(to.start, to.end);
+  Object.assign(touch(event), { name: to.name, kind: to.kind });
+  if (repeatOf(event) === 'none') Object.assign(event, { date: to.start, endDate: to.end });
+  else {   // the whole series moves as far as this turn did
+    event.date = addDays(first, daysBetween(was, to.start)); if (!startsBetween(event, to.start, to.start).length) event.date = to.start;
+    event.endDate = addDays(event.date, long);
+    if (was !== to.start && event.done) event.done = Object.fromEntries(Object.entries(event.done).map(([k, v]) => [k.endsWith(`@${was}`) ? k.slice(0, -was.length) + to.start : k, v]));
+  }
   if (was !== to.start && event.packing?.[was] && !event.packing[to.start]) { const p = { ...event.packing }; p[to.start] = p[was]; delete p[was]; event.packing = p; }
 }
 /* What is new in Smorgas Board's list, put into d. Returns { changed, moved (tasks that left a day), names }. Deletions: takeBoardDeletions. */
 function applyBoardEvents(d, items, today, known, read) {
   const out = { changed: false, names: [] }, gone = d.settings.sharedGone || [], coming = items.filter(x => x.end >= today);
   for (const item of coming) {
-    const now = sharedState(item), event = d.events.find(e => e.board?.id === item.id) || d.events.find(e => e.id === item.task);
+    const now = sharedState(item), turn = e => sharedTurn(e, today), event = d.events.find(e => e.board?.id === item.id && turn(e)?.linked) || d.events.find(e => turn(e)?.key === item.task);
+    const link = (e, more) => { const t = turn(e); e.board = { id: item.id, ...more, ...(t && t.repeat !== 'none' ? { on: t.own.start } : {}) }; read[e.id] = now; known.add(t?.key || e.id); };
     if (event) {
-      const linked = event.board?.id === item.id, seen = (linked && read[event.id]) || (item.base && SHARED_FIELDS.every(k => typeof item.base[k] === 'string') ? sharedState(item.base) : null);
-      known.add(event.id);
-      if (seen && SHARED_FIELDS.some(k => now[k] !== seen[k]) && isRange(event) && repeatOf(event) === 'none') {
-        const own = eventShared(event), dates = now.start !== seen.start || now.end !== seen.end ? now : own;
+      const linked = event.board?.id === item.id, { key, own } = turn(event), seen = (linked && read[event.id]) || (item.base && SHARED_FIELDS.every(k => typeof item.base[k] === 'string') ? sharedState(item.base) : null);
+      known.add(key);
+      if (seen && SHARED_FIELDS.some(k => now[k] !== seen[k])) {
+        const dates = now.start !== seen.start || now.end !== seen.end ? now : own;
         const to = { name: now.name !== seen.name ? now.name : own.name, kind: now.kind !== seen.kind && RANGE_KINDS.includes(now.kind) ? now.kind : own.kind, start: dates.start, end: dates.end };
-        if (SHARED_FIELDS.some(k => to[k] !== own[k])) { setSharedEvent(event, to); out.changed = true; out.names.push(to.name); }
+        if (SHARED_FIELDS.some(k => to[k] !== own[k])) { setSharedEvent(event, to, own.start); out.changed = true; out.names.push(to.name); }
       }
-      read[event.id] = now; event.board = { id: item.id, ...(linked && event.board.made ? { made: true } : {}) };
+      link(event, linked && event.board.made ? { made: true } : {});
       continue;
     }
-    if (gone.some(g => g.board === item.id || g.id === item.task) || (item.task && known.has(item.task))) continue;
-    const free = d.events.filter(e => isRange(e) && !coming.some(x => x.id === e.board?.id || x.task === e.id));
-    const best = free.filter(e => repeatOf(e) === 'none').map(e => [sameSharedEvent(now, eventShared(e)), e]).sort((a, b) => b[0] - a[0])[0];
-    if (best?.[0]) { best[1].board = { id: item.id }; read[best[1].id] = now; known.add(best[1].id); continue; }
+    if (gone.some(g => g.board === item.id || g.id === item.task) || (item.task && known.has(item.task)) || d.events.some(e => e.board?.id === item.id)) continue;
+    const free = d.events.filter(e => isRange(e) && !coming.some(x => x.id === e.board?.id || x.task === turn(e)?.key));
+    const best = free.filter(turn).map(e => [sameSharedEvent(now, turn(e).own), e]).sort((a, b) => b[0] - a[0])[0];
+    if (best?.[0]) { link(best[1]); continue; }
     // One that repeats here already covers it.
     if (free.some(e => repeatOf(e) !== 'none' && startsBetween(e, addDays(now.start, -spanDays(e)), now.end).some(s => sameSharedEvent(now, { name: e.name, kind: e.kind, start: s, end: addDays(s, spanDays(e)) })))) continue;
     if (!RANGE_KINDS.includes(now.kind)) continue;
@@ -302,28 +318,29 @@ function takeBoardEvents() {
   try { out = applyBoardEvents(draft, h.events, today, known, read); } catch (error) { console.error('Shared events skipped', error); return; }
   const keep = () => appStorage.write(SHARED_KNOWN_KEY, { known: [...known].slice(-300), taken: [...taken].slice(-100), seen: Object.fromEntries(Object.entries(read).filter(([id]) => draft.events.some(e => e.id === id))) });
   if (JSON.stringify(draft) !== JSON.stringify(appData)) {
-    const starts = new Map(appData.events.map(e => [e.id, e.date]));
+    const starts = new Map(appData.events.map(e => [e.id, sharedTurn(e)?.own.start]));
     if (!saveQuietly(d => Object.assign(d, draft))) return;
     keep();
     if (out.changed) {
       undoStack = []; redoStack = [];
       // A trip open on its packing pages that got another first day stays open.
       const open = currentView === 'trip' && viewParams?.eventId && findEvent(viewParams.eventId);
-      if (open && viewParams.start === starts.get(open.id) && open.date !== viewParams.start) { viewParams = { ...viewParams, start: open.date }; history.replaceState({ ...history.state, params: viewParams }, ''); }
+      const first = open && sharedTurn(open)?.own.start;
+      if (first && viewParams.start === starts.get(open.id) && first !== viewParams.start) { viewParams = { ...viewParams, start: first }; history.replaceState({ ...history.state, params: viewParams }, ''); }
       notifyChange();
       // Only what she can't see: tasks that left those days.
       if (out.moved) showNote(`${[...new Set(out.names)].join(' and ')} from Smorgas Board. ${out.moved === 1 ? '1 task' : `${out.moved} tasks`} moved off those days.`);
     }
   }
-  const gone = h.gone.filter(g => g.both && !taken.has(`${g.id}@${g.at}`)), ends = appData.events.filter(e => gone.some(g => g.id === e.board?.id || g.task === e.id));
-  gone.forEach(g => taken.add(`${g.id}@${g.at}`)); ends.forEach(e => known.delete(e.id));
+  const gone = h.gone.filter(g => g.both && !taken.has(`${g.id}@${g.at}`)), ends = appData.events.filter(e => { const t = sharedTurn(e); return t && gone.some(g => (t.linked && g.id === e.board.id) || g.task === t.key); });
+  gone.forEach(g => taken.add(`${g.id}@${g.at}`)); ends.forEach(e => known.delete(sharedTurn(e).key));
   keep(); shareCalendar();
   if (ends.length && commitChange('Delete plan', d => { removeEvents(d, ends.map(e => e.id)); })) showUndoToast(`${ends.map(e => e.name).join(' and ')} deleted`);
 }
 function findEvent(id) { return appData.events.find(e => e.id === id) || null; }
 function removeEvents(d, ids) { d.events = d.events.filter(x => !ids.includes(x.id)); bringBackFromTrips(d, todayString()); placeMakeUps(d, todayString()); }
 // It is in Smorgas Board too, and not over: deleting asks where.
-function eventOnBoard(event) { return !!event.board && isRange(event) && repeatOf(event) === 'none' && addDays(event.date, spanDays(event)) >= todayString() && !!readBoardEvents()?.events.some(x => x.id === event.board.id); }
+function eventOnBoard(event) { const t = sharedTurn(event); return !!t?.linked && t.own.end >= todayString() && !!readBoardEvents()?.events.some(x => x.id === event.board.id); }
 // The next day an event shows, from `from` on (null when it is over). A trip under way shows from `from`.
 function nextOccurrence(event, from) {
   if (occursOn(event, from)) return from;
@@ -853,7 +870,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
     },
     onDelete: event ? () => {
       const saved = findEvent(event.id) || event, remove = both => {
-        const gone = { id: saved.id, board: saved.board?.id || null, both, on: addDays(saved.date, spanDays(saved)), at: Date.now() };
+        const turn = sharedTurn(saved), gone = { id: turn?.key || saved.id, board: saved.board?.id || null, both, on: turn?.own.end || addDays(saved.date, spanDays(saved)), at: Date.now() };
         if (!commitChange('Delete plan', d => { removeEvents(d, [saved.id]); if (saved.board) d.settings.sharedGone = [...(d.settings.sharedGone || []).filter(g => g.on >= todayString()), gone]; })) return false;
         after?.(); afterDialogClosed(() => showUndoToast(`${saved.name} deleted`)); return true;
       };
