@@ -140,16 +140,17 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.goto(`${base}/${page}`);
     await p.click('[data-action=starter]'); await p.click('#bottomNav [data-view=week]');
     const top = () => p.locator('.form-dialog').last();
+    const pick = async d => { await top().locator('[data-field=date]').click(); await p.waitForTimeout(80); await top().locator(`.cal-day[data-date="${d}"]`).click(); await top().locator('[data-dialog-act=save]').click(); await p.waitForTimeout(80); };
     // Open Plan ahead
     await p.click('[data-action=plan-ahead]');
     ok(await top().getAttribute('aria-label') === 'Plan ahead' && (await top().locator('.cal-head strong').textContent()).includes('December') && await top().locator('[data-cal=prev]').isDisabled(), `${T}: the calendar button opens Plan ahead on this month (no going back before it)`);
-    ok(await top().locator('.cal-day[data-date="2026-12-15"]').isDisabled() && await top().locator('.cal-day[data-date="2026-12-16"]').getAttribute('aria-pressed') === 'true' && await top().locator('.cal-day.is-today').count() === 1, `${T}: past days can't be picked; today is picked to start`);
+    ok(await top().locator('.cal-day[data-date="2026-12-15"]').isDisabled() && await top().locator('.cal-day[data-date="2026-12-16"]').getAttribute('aria-expanded') === 'false' && await top().locator('.cal-month [aria-pressed=true]').count() === 0 && await top().locator('.cal-day.is-today').count() === 1, `${T}: past days can't be tapped; no day is picked (S394)`);
     ok(await p.evaluate(() => !document.activeElement || !document.activeElement.matches('input')), `${T}: nothing focused on open (no keyboard)`);
     await p.screenshot({ path: `${shots}/${T}-o11-plan-ahead-empty-360.png` });
     // Add a yearly reminder on Fri 18 with a long name
     await top().locator('.cal-day[data-date="2026-12-18"]').click();
-    ok((await top().locator('[data-day-plans] .days-group-label').textContent()) === 'Fri, Dec 18', `${T}: picking a day shows its plans`);
-    await top().locator('[data-action=add-event]').click();
+    ok((await top().locator('[data-day-plans] .days-group-label').textContent()) === 'Fri, Dec 18', `${T}: tapping a day shows its plans`);
+    await top().locator('[data-action=add-event]').click(); await pick('2026-12-18');
     ok(await top().getAttribute('aria-label') === 'Add to the calendar' && await top().locator('[data-kind=busy]').getAttribute('aria-pressed') === 'true' && await top().locator('[data-kind]').count() === 5, `${T}: Add opens the editor as a Busy day`);
     await top().locator('[aria-label=Save]').click();
     ok((await top().locator('.form-dialog-error').textContent()).length > 0, `${T}: a name is needed`);
@@ -230,7 +231,7 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     await p.evaluate(() => { undoChange(); undoChange(); }); await p.waitForTimeout(80);
     // O12: a trip with its list and the cover question
     await p.click('[data-action=plan-ahead]');
-    await top().locator('.cal-day[data-date="2026-12-25"]').click(); await top().locator('[data-action=add-event]').click();
+    await top().locator('[data-action=add-event]').click(); await pick('2026-12-25');
     await top().locator('[data-kind=trip]').click();
     // v125 (her design 2026-12-21): a trip's window has Create packing list; its prep jobs live under the suitcase (Prep), so no prep lines here.
     ok(await top().locator('[data-field=dates]').count() === 1 && await top().locator('[data-field=date]').count() === 0 && await top().locator('.prep-lines:not(.pack-rows) .prep-line').count() === 0 && (await top().locator('.trip-filters-title').textContent()) === 'Create packing list', `${T}: Trip has one Dates line and Create packing list, no prep lines`);

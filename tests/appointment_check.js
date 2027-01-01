@@ -57,7 +57,7 @@ const LONG = 'Orthodontist check-up for both kids and pick up the new retainers 
     await p.click('#bottomNav [data-view=week]'); await wait();
     ok((await p.locator('.day-card[data-day="2"] .plan-event .plan-task-title').allInnerTexts()).join('|') === order, `${T}: This Week too`);
     await p.locator('.day-card[data-day="2"]').screenshot({ path: `${shots}/${T}-appointment-week.png` });
-    await p.click('[data-action=plan-ahead]'); await wait();
+    await p.click('[data-action=plan-ahead]'); await wait(); await top().locator('.is-today').click(); await wait();
     ok((await top().locator('[data-day-plans] .cal-event-name').allInnerTexts()).slice(0, 4).join('|') === order && (await top().locator('[data-day-plans] .cal-event-tag').allInnerTexts()).includes('1–2:30 PM'), `${T}: Plan ahead too`);
     await p.screenshot({ path: `${shots}/${T}-appointment-planahead.png` }); await p.goBack(); await wait();
     // Smorgas Board and print

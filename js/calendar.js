@@ -601,7 +601,7 @@ function drawMonth(el, state, minDate = null) {
     const date = localDateString(new Date(y, m, n)), marked = state.marked?.(date);
     const ranged = state.last > state.selected && date >= state.selected && date <= state.last;
     const range = ranged ? ` in-range${date === state.selected ? ' range-first' : ''}${date === state.last ? ' range-last' : ''}` : '';
-    html += `<button type="button" class="cal-day${date === today ? ' is-today' : ''}${marked ? ' has-event' : ''}${range}" data-date="${date}" aria-pressed="${state.selected === date || ranged}"${date < floor ? ' disabled' : ''} aria-label="${escapeHtml(eventDateText(date))}${marked ? ', has plans' : ''}">${n}</button>`;
+    html += `<button type="button" class="cal-day${date === today ? ' is-today' : ''}${marked ? ' has-event' : ''}${range}" data-date="${date}" ${state.look ? `aria-expanded="${state.selected === date}"` : `aria-pressed="${state.selected === date || ranged}"`}${date < floor ? ' disabled' : ''} aria-label="${escapeHtml(eventDateText(date))}${marked ? ', has plans' : ''}">${n}</button>`;
   }
   el.innerHTML = html + '</div>';
 }
@@ -639,33 +639,38 @@ function comingPart(key, name, open, html) {
   return `<section class="coming-part" data-coming-sec="${key}"><button type="button" class="pack-fold-btn" data-coming-fold="${key}" aria-expanded="${open}"><span class="pack-fold-chevron">${icon('chevronRight')}</span><span class="pack-fold-text"><span class="pack-fold-name">${name}</span></span></button>${open ? `<div class="coming-part-items">${html()}</div>` : ''}</section>`;
 }
 // Plan ahead: the month, the picked day's plans with Add, and what's coming up.
-function openPlanAhead(start = todayString()) {
+function openPlanAhead(start = '') {   // start: a day to open on
   // Tasks (her asks 2026-12-30 3:17 PM, S274): none through next week, which This Week shows; after that only ones she put on a date.
   let ahead = null;
   const tasksOn = date => (ahead = ahead || appData.tasks.map(t => [t, plannedAheadDates(appData, t)]).filter(x => x[1].length)).filter(x => x[1].includes(date)).map(x => x[0]);
-  const state = { month: monthOf(start), selected: start, marked: date => eventsOn(appData, date).length > 0 || tasksOn(date).length > 0 };
+  /* S394 (Elisabeth 2027-01-01 3:34 PM: 'I don't want to be able to select dates until I've pressed the plus button'): the calendar is for looking, nothing turns green. A tap on a day
+     shows what is on it, again hides it; the days of something new are picked in the window of the +. What was just added there shows its day. */
+  const state = { month: monthOf(start || todayString()), selected: start, look: true, marked: date => eventsOn(appData, date).length > 0 || tasksOn(date).length > 0, tap: date => { state.selected = state.selected === date ? '' : date; } };
+  const showDay = date => { if (date >= todayString()) { state.selected = date; state.month = monthOf(date); } };
   let body;
   const openKinds = new Set(['soon', ...COMING_KINDS.map(([k]) => `${k}:next`)]);
-  const when = (e, date) => { if (!isRange(e)) return eventDateText(date); const s = occurrenceOn(e, date) || date; return `${eventDateText(s)} – ${eventDateText(addDays(s, spanDays(e)))}`; };
+  const when = (e, date) => { if (!isRange(e)) return eventDateText(date); const s = occurrenceOn(e, date) || date; if (!spanDays(e)) return eventDateText(s); return `${eventDateText(s)} – ${eventDateText(addDays(s, spanDays(e)))}`; };
+  const go = icon('chevronRight').replace('<svg', '<svg class="cal-event-go"');   // the arrow of Planned in Smorgas Board (S394, her circle 3:36 PM)
   // Her design 2026-12-21 3:15 PM: a trip row taps open its trip details; the suitcase beside it opens its packing pages.
   const row = (e, date, showDate) => { const s = isRange(e) ? occurrenceOn(e, date) || date : date;
     const ev = `<button type="button" class="cal-event" data-event-id="${e.id}" data-start="${s}">
-      <span class="cal-event-name">${escapeHtml(e.name)}</span><span class="cal-event-tag">${escapeHtml([showDate ? when(e, date) : '', eventNote(e, date)].filter(Boolean).join(' · ') || KIND_LABEL[e.kind])}</span></button>`;
+      <span class="cal-event-name">${escapeHtml(e.name)}</span><span class="cal-event-tag">${escapeHtml([showDate ? when(e, date) : '', eventNote(e, date)].filter(Boolean).join(' · ') || KIND_LABEL[e.kind])}</span>${go}</button>`;
     return e.kind === 'trip' && typeof openTripPage === 'function' ? `<div class="cal-event-wrap">${ev}<button type="button" class="iconbtn cal-event-pack" data-pack-trip="${e.id}" data-start="${s}" title="${escapeHtml(`Packing for ${e.name}`)}" aria-label="${escapeHtml(`Packing for ${e.name}`)}">${icon('suitcase')}</button></div>` : ev; };
-  const taskRow = t => `<button type="button" class="cal-event" data-plan-task="${t.id}"><span class="cal-event-name">${escapeHtml(t.name)}</span><span class="cal-event-tag">${escapeHtml(['Task', isRepeating(t) ? rhythmText(t).replace(/^E/, 'e') : '', helperName(appData, t)].filter(Boolean).join(' · '))}</span></button>`;
+  const taskRow = t => `<button type="button" class="cal-event" data-plan-task="${t.id}"><span class="cal-event-name">${escapeHtml(t.name)}</span><span class="cal-event-tag">${escapeHtml(['Task', isRepeating(t) ? rhythmText(t).replace(/^E/, 'e') : '', helperName(appData, t)].filter(Boolean).join(' · '))}</span>${go}</button>`;
   // A task added here for this week or next isn't in this window, so a message says it was saved and for which day.
   let adding = null;
   const sayAdded = () => {
     const t = adding && appData.tasks.find(x => !adding.has(x.id)); if (!t) return;
-    adding = null; if (plannedAheadDates(appData, t).length) return;   // it's right here
+    adding = null; const ahead = plannedAheadDates(appData, t); if (ahead.length) { showDay(ahead[0]); draw(); return; }   // it's right here
     const today = todayString(), date = taskDatesBetween(appData, t, today, addDays(today, 400))[0];
     afterDialogClosed(() => showUndoToast(date ? `${t.name} added for ${date === today ? 'today' : eventDateText(date)}` : `${t.name} added to your tasks`));
   };
   const draw = () => {
-    ahead = null; const today = todayString(), on = eventsOn(appData, state.selected), coming = upcomingEvents(appData, today, Infinity);
+    ahead = null; const today = todayString(), on = state.selected ? eventsOn(appData, state.selected) : [], coming = upcomingEvents(appData, today, Infinity);
     drawMonth(body.querySelector('[data-month]'), state);
-    body.querySelector('[data-day-plans]').innerHTML = `<p class="days-group-label">${escapeHtml([state.selected === today ? 'Today' : eventDateText(state.selected), ...holidaysOn(appData, state.selected)].join(' · '))}</p>
-      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasksOn(state.selected).map(taskRow).join('') || '<p class="cal-none">Nothing on the calendar.</p>'}`;
+    body.querySelector('[data-day-plans]').hidden = !state.selected;
+    body.querySelector('[data-day-plans]').innerHTML = !state.selected ? '' : `<p class="days-group-label cal-shown-day">${escapeHtml([state.selected === today ? 'Today' : eventDateText(state.selected), ...holidaysOn(appData, state.selected)].join(' · '))}</p>
+      ${on.map(e => row(e, state.selected, isRange(e))).join('') + tasksOn(state.selected).map(taskRow).join('') || '<p class="cal-none">Nothing planned on this day</p>'}`;
     const rows = items => () => items.map(x => row(x.event, x.date, true)).join(''), isOpen = key => openKinds.has(key);
     body.querySelector('[data-coming]').innerHTML = (coming.length ? comingFold('soon', 'Coming up', isOpen('soon'), rows(comingSoon(coming, today))) : '') + COMING_KINDS.map(([kind, name]) => {
       const next = coming.filter(x => x.event.kind === kind), past = pastEvents(appData, kind, today), n = next.length + past.length; if (!n) return '';
@@ -679,9 +684,10 @@ function openPlanAhead(start = todayString()) {
       body = b;
       b.innerHTML = '<div class="cal-month" data-month></div><div class="cal-section" data-day-plans></div><div class="cal-section" data-coming></div>';
       wireMonth(b.querySelector('[data-month]'), state, draw);
-      // One + for everything, on the picked day (S393, Elisabeth's marked pictures 2027-01-01 2:43 PM; before: Add a task and Add to the calendar under the day).
+      // One + for everything (S393, Elisabeth's marked pictures 2027-01-01 2:43 PM; before: Add a task and Add to the calendar under the day).
       const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'iconbtn group-pick-add raised'; plus.dataset.action = 'add-event'; plus.title = 'Add to the calendar'; plus.setAttribute('aria-label', 'Add to the calendar'); plus.innerHTML = icon('plus');
-      plus.onclick = () => openEventDialog(null, state.selected, draw, 'busy', { add: { after: draw, task: () => { adding = new Set(appData.tasks.map(t => t.id)); } } });
+      const added = id => { const e = id && appData.events.find(x => x.id === id); if (e) showDay(nextOccurrence(e, todayString()) || e.date); draw(); };
+      plus.onclick = () => openEventDialog(null, todayString(), added, 'busy', { add: { after: added, task: () => { adding = new Set(appData.tasks.map(t => t.id)); } } });
       b.closest('.form-dialog-panel').append(plus);
       b.addEventListener('click', event => {
         const fold = event.target.closest('[data-coming-fold]')?.dataset.comingFold; if (fold) { if (!openKinds.delete(fold)) openKinds.add(fold); draw();
