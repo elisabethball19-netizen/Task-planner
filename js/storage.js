@@ -32,6 +32,17 @@ function writeCalendarHandoff(handoff) {
   try { window.localStorage.setItem(CALENDAR_HANDOFF_KEY, JSON.stringify({ ...handoff, writtenAt: new Date().toISOString() })); lastCalendarHandoff = body; return true; } catch (_) { return false; }
 }
 
+/* O26 (Elisabeth's ask 2026-12-31): the named events of Smorgas Board. Written only by that app, read only here:
+   { app:'meal-rotation', version:1, events:[{ id, task (the event's id here, or null), name, kind ('trip' | 'company' | 'other'), start, end, base }],
+   gone:[{ id, task, both, on, at }] }. Taken by takeBoardEvents in js/calendar.js. Not part of either backup. */
+const BOARD_EVENTS_KEY = APP_IS_TEST ? 'mealRotationTestSandboxV1:sharedHandoffV1:mealEvents' : 'sharedHandoffV1:mealEvents';
+function readBoardEvents() {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(BOARD_EVENTS_KEY) || 'null'); if (!v || v.app !== 'meal-rotation' || v.version !== 1 || !Array.isArray(v.events)) return null;
+    return { events: v.events.filter(e => e && typeof e.id === 'string' && e.id && typeof e.name === 'string' && e.name.trim() && isDateString(e.start) && isDateString(e.end) && e.end >= e.start), gone: Array.isArray(v.gone) ? v.gone.filter(g => g && typeof g.id === 'string') : [] };
+  } catch (_) { return null; }
+}
+
 /* D9 (her go 2026-12-23): what is on Restock's To buy list, for Meal Rotation's Shopping List. Written only by this app,
    read only by Meal Rotation (one-way). Shape: see restockHandoff in js/restock.js. The test version writes only into
    the meal test app's sandbox. Not part of either backup. */
