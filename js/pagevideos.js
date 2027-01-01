@@ -37,6 +37,9 @@ const pvBar = way => `<div class="pv-bar">${['undo', 'redo', 'suitcase', 'notes'
 const pvFront = (way, title, html) => `<div class="pv-front k-front">${pvBar(way)}${title}${html}</div>`;
 const pvFrontToday = way => pvFront(way, pvTitle('Today'), `<div class="pv-list"><div class="pv-box pv-day-list"><div class="pv-today-head"><em class="pv-today-date" style="background:${pvColor(0)}">${pvDay(0).slice(0, 3)}<b>11</b></em><b>Today</b></div><small>Daily tasks</small>${pvBuy('Dishes', '', pvMin('15 min'))}${pvBuy('Load of laundry', '', pvMin('15 min'))}<small>Planned tasks</small>${pvBuy('Vacuum downstairs', '', pvMin('30 min'))}${pvBuy('Clean the bathrooms', '', pvMin('20 min'))}</div></div>`);
 
+/* the link at the end of a video goes to the next one here, in the order you would use the pages; the second word is what the link calls it. The last one has no link */
+const PAGE_VIDEO_ORDER = [['today', 'Today'], ['week', 'This Week'], ['tasks', 'Tasks'], ['plan', 'Plan ahead'], ['packing', 'Packing'], ['restock', 'Restock'], ['notes', 'Notes']];
+
 const PAGE_VIDEOS = {
 
 today: { card: false,
