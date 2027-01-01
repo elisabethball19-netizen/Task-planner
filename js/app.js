@@ -29,7 +29,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v417';
+const APP_VERSION = 'v418';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -328,7 +328,7 @@ function renderDayTimes() {
       ${dailies ? `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="countDaily"${countsDaily(appData) ? ' checked' : ''}><span>Count daily tasks toward this time</span></label><p class="field-hint setting-hint">Your daily tasks take ${eachDay.every(m => m === eachDay[0]) ? `${minuteText(eachDay[0])} a day, about ${timeText(aboutMinutes(dailies))} a week` : `about ${timeText(aboutMinutes(dailies))} a week`}. This also decides if they are in the minutes you completed each day.</p>` : ''}
       <p class="day-time-total">${own.some(Boolean) ? `Your times add up to ${timeText(sum)} a week${real !== sum ? `, or ${timeText(real)} with your Busy and Light days` : ''}` : 'No tasks planned by the app'}</p>${keepUpHtml(own)}${othersHtml(needs.others)}
       <p class="field-hint setting-hint">Tasks with a set day or date always show, even when a day is full.</p>`
-      : `<p class="field-hint setting-hint">When this is off, the app goes by how much you finished in the last 4 weeks. Right now that’s ${lowerFirst(plannedText(usual)).replace(' planned', '')} for the whole week, not each day.${need ? ` ${needText(needs, aboutMinutes(need))}` : ''}</p>${othersHtml(needs.others)}${dayRows(null)}`);
+      : `<p class="field-hint setting-hint">When this is off, the app goes by how much you finished in the last 4 weeks. Busy days you mark, trips, company and holidays don’t lower it. Right now that’s ${lowerFirst(plannedText(usual)).replace(' planned', '')} for the whole week, not each day.${need ? ` ${needText(needs, aboutMinutes(need))}` : ''}</p>${othersHtml(needs.others)}${dayRows(null)}`);
   if (slot._html !== html) { slot._html = html; slot.innerHTML = html; }
   { const daily = document.getElementById('countDaily'); if (daily) daily.checked = countsDaily(appData); }
   slot.querySelectorAll('[name=firstWeekday]').forEach(r => { r.checked = Number(r.value) === first; });

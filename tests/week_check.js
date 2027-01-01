@@ -36,7 +36,7 @@ const LONG = 'Wipe down every shelf of the tall bookshelf in the homeschool room
       const w1 = makeWeekPlan(d1, '2026-12-14');
       out.names1 = w1.entries.map(e => entryName({ ...d1, week: w1 }, e)).sort();
       // Budget: start value, learned, all-done week counts at least its budget, nudges
-      const d2 = data();
+      const d2 = data(); d2.settings.holidays = { none: true };   // Thanksgiving is in these weeks; days off the usual: tests/usualweek_check.js
       out.b0 = learnedBudget(d2, '2026-12-14');
       d2.doneLog = [{ date: '2026-12-08', minutes: 60, everyDay: false }, { date: '2026-12-01', minutes: 90, everyDay: false }, { date: '2026-12-02', minutes: 500, everyDay: true }];
       out.b1 = learnedBudget(d2, '2026-12-14');

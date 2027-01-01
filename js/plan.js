@@ -15,7 +15,7 @@
                  past (S217: goes past her time: it waited a week already, or is longer than any of her days), missed (dates that went by with it on their card and not done, S171), wasOut (the line as it was under Not this week, before it was checked on a past day, S358), tookOff (later lines of the same turn, gone while a past day's box is checked, S332; on a line with `again`, what it replaced), again (the past day it was unchecked on, S335), changedAt }],
      waited ({ 'taskId:partId': weeks } for tasks never done, waitedWeeks), unfit (keys of the tasks that found no room when this plan was made, leftOver), madeRoom (keys of the ones taken off to make room, S245),
      changedAt }
-   Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone }], last 12 weeks.
+   Week history (data.weekHistory): [{ weekStart, startDay, budget, allDone, weekly }], last 12 weeks (weekly: dayKinds.weekly of that time, only when there was any, S368).
    Done log (data.doneLog): [{ id, taskId, partId, date, minutes, everyDay, late (true = done after its day),
      forDate (the turn it was done ahead for, from next week's preview), prevParts (a task with steps done as a whole: each step's earlier last-done), changedAt }] */
 const START_BUDGET = 120;          // minutes a week before there is any history (her decision 2026-12-18)
@@ -174,16 +174,25 @@ function planCandidates(data, weekStart, startDay) {
 // mid-week is scaled up to a full week; a week where she finished everything planned counts at least its
 // budget, so the budget can grow. Weeks with nothing finished (not used, away) count as the starting
 // value, so a slow start or a week off does not shrink the plan. A turn done ahead counts in the week it was for.
+/* S368 (her Yes 2026-12-31: a busy day must not lower the weeks after it, the plan for that day was smaller already): days that weren't usual
+   (unusualDay, the same rule as Hours you finish) are left out, and the week is worked out from its other days. That only ever lifts a week
+   up to the time it was planned with: what was put off from a company day is done on the others, so more than that would count it twice.
+   A week never counts for less than was really finished in it. share: how much of it was usual, which is how much it counts in the
+   average, so one usual day in a trip week says little. history.weekly: her Busy / Light weekdays at the time, each its own size of day. */
+function learnedWeek(data, start) {
+  const end = addDays(start, 6), history = data.weekHistory.find(h => h.weekStart === start), from = history?.startDay || 0;
+  const logs = data.doneLog.filter(d => !d.everyDay && !d.who && (d.forDate || d.date) >= start && (d.forDate || d.date) <= end), sum = list => list.reduce((n, d) => n + d.minutes, 0);
+  const days = [0, 1, 2, 3, 4, 5, 6].map(d => addDays(start, d)), weigh = list => list.reduce((n, d) => n + (DAY_WEIGHT[history?.weekly?.[weekdayOf(d)]] ?? 1), 0);
+  const open = days.slice(from), usual = open.filter(d => !unusualDay(data, d)), all = weigh(open), some = weigh(usual);
+  const finished = sum(logs), scaled = finished * 7 / (7 - from), least = history?.allDone ? Math.max(scaled, history.budget) : scaled;
+  const lifted = some ? Math.min(sum(logs.filter(d => usual.includes(d.forDate || d.date))) * 7 / some, history?.budget || 0) : 0;
+  return { minutes: finished ? Math.max(least, lifted) : START_BUDGET, share: all ? some / all : 1 };
+}
 function learnedBudget(data, weekStart) {
-  let total = 0;
-  for (let i = 1; i <= LEARN_WEEKS; i++) {
-    const start = addDays(weekStart, -7 * i), end = addDays(start, 6);
-    const history = data.weekHistory.find(h => h.weekStart === start);
-    const finished = data.doneLog.filter(d => !d.everyDay && !d.who && (d.forDate || d.date) >= start && (d.forDate || d.date) <= end).reduce((n, d) => n + d.minutes, 0);
-    const scaled = finished * 7 / (7 - (history?.startDay || 0));
-    total += !finished ? START_BUDGET : history?.allDone ? Math.max(scaled, history.budget) : scaled;
-  }
-  return Math.max(MIN_BUDGET, Math.round(total / LEARN_WEEKS));
+  const weeks = [], shares = () => weeks.reduce((n, w) => n + w.share, 0), back = i => learnedWeek(data, addDays(weekStart, -7 * i));
+  for (let i = 1; i <= LEARN_WEEKS || (i <= 2 * LEARN_WEEKS && shares() < 2); i++) weeks.push(back(i));   // further back when those weeks have less than two weeks of usual days
+  const list = shares() >= 1 ? weeks : weeks.slice(0, LEARN_WEEKS).map(w => ({ ...w, share: 1 }));   // hardly a usual day in two months: then those are her days
+  return Math.max(MIN_BUDGET, Math.round(list.reduce((n, w) => n + w.minutes * w.share, 0) / list.reduce((n, w) => n + w.share, 0)));
 }
 
 /* S226 (her note 2026-12-29: 'I marked a few of Wednesday's tasks as completed. Shouldn't have it move new tasks in to fill the
@@ -2222,7 +2231,8 @@ function ensureWeek(data, today) {
   if (old) {
     sparePassed(data, old);
     const live = old.entries.filter(e => !e.skipped && !isSpare(e) && entryTask(data, e) && !taskHelper(data, entryTask(data, e)));
-    data.weekHistory.push({ weekStart: old.weekStart, startDay: old.startDay, budget: old.budget, allDone: live.length > 0 && live.every(e => e.done) });
+    const weekly = data.settings?.dayKinds?.weekly;
+    data.weekHistory.push({ weekStart: old.weekStart, startDay: old.startDay, budget: old.budget, allDone: live.length > 0 && live.every(e => e.done), ...(weekly && Object.keys(weekly).length ? { weekly: { ...weekly } } : {}) });
     data.weekHistory = data.weekHistory.slice(-12);
   }
   data.week = makeWeekPlan(data, today);
