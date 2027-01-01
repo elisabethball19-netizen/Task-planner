@@ -48,7 +48,7 @@ function commitTaskSettings(label, edited, also = null) {
 }
 
 /* The window itself: a search box that stays in sight, then flat sections, all open at first so she sees every task at once.
-   The section names line up with the tasks and their arrow is on the right (S295, everywhere since S380, her ask 2027-01-01 8:05 AM; no switch
+   The tasks stand 14px in from the section names (S381, her ask 2027-01-01 8:13 AM), whose arrow is on the right (S295, everywhere since S380, her ask 2027-01-01 8:05 AM; no switch
    for a whole section any more); only Choose tasks for a tag has it on the left, next to its Select all.
    top(): what sits above the search; sections(): [{ key, name, items }]; count(items), tools(section, whole) and row(task) draw them. */
 // Paused tasks are never planned, but 'all on' read as if they were (S351, her yes 2026-12-31 1:45 PM).
