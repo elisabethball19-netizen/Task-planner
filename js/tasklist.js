@@ -506,23 +506,21 @@ function openQuickAdd(preset = {}) {
           redrawPack = wirePackNewOptions(body.querySelector('[data-new-more]'), packOpts, () => ({ names: [body.querySelector('[data-field=name]').value.trim()], date: draft.trip.start, trip: { eventId: draft.trip.event.id, start: draft.trip.start } }), true);
           return;
         }
-        body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>${preset.list || preset.name ? '' : cookIdeasHtml()}
+        body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
           <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
             ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
           ${whoField(draft)}${preset.list?.extra?.() || ''}${onDay || preset.list?.extra ? '' : `<button type="button" class="add-part" data-add-several>${icon('plus')}<span>Add several tasks at once</span></button>`}`;
-        wireTaskTips(body); syncCookIdeas(body); showMore();
+        wireTaskTips(body); wireCookIdeas(body); showMore();   // js/cook.js
       };
       body.addEventListener('input', e => {
         if (e.target.matches('[data-field=minutes]')) showMore();
-        if (e.target.matches('[data-field=name]')) syncCookIdeas(body);   // S372
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
         if (row) { row.hidden = body.querySelector('[data-new-more]').hidden = !!findPackItemByName(appData, e.target.value); redrawPack(); }
       });
       body.addEventListener('click', e => {
-        const idea = e.target.closest('[data-cook-name]'); if (idea) { body.querySelector('[data-field=name]').value = idea.dataset.cookName; syncCookIdeas(body, true); return; }   // S370
         const rp = e.target.closest('[data-field=repeat]');
         // To the full repeat form (Repeats switch), name and minutes carried over.
         const toRepeat = () => {

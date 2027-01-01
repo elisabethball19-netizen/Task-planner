@@ -134,26 +134,52 @@ function cookBox(task, date = null, done = false) {
   return `<div class="links-box steps-box cook-box">${boxHead(k.title, picks.length, add)}${picks.map(p => `<div class="step-row cook-pick${p.done ? ' done' : ''}">${p.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${cookName(p, kind, c, 'link-row-name', list, noPrep(task, p, list))}</div>`).join('')}</div>`;
 }
 
-/* S370 (Elisabeth's yes 2026-12-31 10:02 PM): nobody has to guess the exact words. Once 'freezer' or 'spice' is typed in Quick add, it offers the name,
-   when Smorgas Board's list exists and there is no such open task yet; a tap fills it in. Never changed by itself: 'Defrost freezer' stays that. */
-const COOK_NAMES = { meals: 'Make freezer meals', mixes: 'Make spice mixes' };
-function cookIdeas() { return readCookList() ? Object.keys(COOK_NAMES).filter(k => !appData.tasks.some(t => cookKind(t) === k && !isFinished(appData, t))) : []; }
-function cookIdeasHtml() {
-  const list = cookIdeas(); if (!list.length) return '';
-  return `<p class="field-hint cook-ideas" data-cook-ideas><span data-cook-offer>From your recipes in Smorgas Board: ${list.map(k => `<button type="button" class="text-link" data-cook-idea="${k}" data-cook-name="${COOK_NAMES[k]}">${COOK_NAMES[k]}</button>`).join(' ')}</span><span data-cook-next hidden></span></p>`;
+/* ---------- suggestions in Quick add ----------
+   S370, S372-S374 (Elisabeth 2026-12-31). Nothing for an ordinary task ('I only want to see the suggestions after I've typed freezer meals or spice
+   mixes'), and nobody has to know the exact words: once 'freezer' or 'spice' is in the name, a list opens under the box ('drop down suggestions
+   instead of text links'), over the form, so nothing moves. Both words always answer ('I expect to see the same thing for freezer as I see for
+   spices'); a task like that which is there already has a second row, to open it. A name is never changed by itself: 'Defrost freezer' stays that.
+   Only with Smorgas Board's list. */
+const COOK_NAMES = { meals: 'Make freezer meals', mixes: 'Make spice mixes' }, COOK_WORDS = { meals: /\bfreezer/i, mixes: /\b(spices?|seasonings?)\b/i };
+// The open task of that kind that comes first, with its day.
+function cookHave(kind) {
+  const today = todayString(), seen = {}, list = appData.tasks.filter(t => cookKind(t) === kind && !isFinished(appData, t)).map(t => ({ t, date: cookDate(appData, t, today, seen) }));
+  return list.sort((a, b) => !!a.t.paused - !!b.t.paused || (a.date || '9').localeCompare(b.date || '9'))[0] || null;
 }
-/* S372 (Elisabeth 2026-12-31 10:12 PM: 'I don't want to see those links every time I add a task. I only want to see the suggestions after I've typed
-   freezer meals or spice mixes'): nothing until the name is about one of them, then only that one. A name that makes it such a task: what happens
-   next, without the X. tapped: the suggestion was tapped, so the line keeps its height and nothing under it moves. */
-const COOK_WORDS = { meals: /\bfreezer/i, mixes: /\b(spices?|seasonings?)\b/i };
-function syncCookIdeas(body, tapped = false) {
-  const el = body.querySelector('[data-cook-ideas]'); if (!el) return;
-  const name = body.querySelector('[data-field=name]').value.trim(), kind = cookKind({ name }), fits = b => !kind && COOK_WORDS[b.dataset.cookIdea].test(name);
-  const high = tapped ? el.getBoundingClientRect().height : 0, buttons = [...el.querySelectorAll('[data-cook-name]')]; buttons.forEach(b => { b.hidden = !fits(b); });
-  const offer = buttons.some(b => !b.hidden), next = el.querySelector('[data-cook-next]');
-  el.querySelector('[data-cook-offer]').hidden = !offer; next.hidden = !kind; next.textContent = kind ? `Before you shop, Today asks which ${kind === 'meals' ? 'meals' : 'mixes'} to make.` : '';
-  const x = el.querySelector('.tip-x'); if (x) x.hidden = !!kind;
-  el.classList.toggle('cook-quiet', !offer && !kind); el.style.minHeight = high ? `${high}px` : '';
+// What the list shows for a name: { act: 'name' fills it in, 'open' goes to the task }.
+function cookIdeas(name, canOpen = true) {
+  if (!readCookList()) return [];
+  const full = cookKind({ name }), kinds = full ? [full] : Object.keys(COOK_WORDS).filter(k => COOK_WORDS[k].test(name)), rows = [];
+  for (const k of kinds) {
+    const have = cookHave(k), when = have && (have.t.paused ? 'Already there, paused' : have.date ? `Already planned for ${cookDayText(have.date, todayString())}` : 'Already on your list');
+    if (!full) rows.push({ act: 'name', value: COOK_NAMES[k], text: COOK_NAMES[k], note: have && !canOpen ? when : 'From your recipes in Smorgas Board' });
+    if (have && canOpen) rows.push({ act: 'open', value: have.t.id, text: `Open “${have.t.name}”`, note: when });
+  }
+  return rows;
+}
+// Puts the list under a task window's name box.
+function wireCookIdeas(body) {
+  const input = body.querySelector('[data-field=name]'), field = input.closest('.field'), wrap = document.createElement('div'), list = document.createElement('div');
+  wrap.className = 'name-drop-wrap'; list.className = 'name-drop'; list.id = 'nameDrop'; list.hidden = true; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Suggestions');
+  field.replaceWith(wrap); wrap.append(field, list);
+  const show = rows => { list.hidden = !rows.length; list.innerHTML = rows.map(r => `<button type="button" role="option" aria-selected="false" data-cook-act="${r.act}" data-cook-value="${escapeHtml(r.value)}"><span>${escapeHtml(r.text)}</span><small>${escapeHtml(r.note)}</small></button>`).join(''); if (rows.length) list.scrollIntoView({ block: 'nearest' }); };
+  const shut = () => show([]), rows = () => [...list.children];
+  input.addEventListener('input', () => show(cookIdeas(input.value.trim(), openDialogs.length === 1)));
+  wrap.addEventListener('focusout', e => { if (!wrap.contains(e.relatedTarget)) shut(); });
+  // A tap beside it only closes it: what is under the list isn't pressed by mistake.
+  body.closest('.form-dialog-panel').addEventListener('pointerdown', e => { if (!list.hidden && !wrap.contains(e.target)) shut(); });
+  wrap.addEventListener('keydown', e => {
+    if (list.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); input.focus(); shut(); }
+    else if (e.key === 'Enter' && e.target === input) shut();   // what was typed stays
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const all = [input, ...rows()], at = all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1); all[Math.max(0, Math.min(all.length - 1, at))].focus(); }
+  });
+  list.addEventListener('pointerdown', e => e.preventDefault());   // the box keeps the keyboard
+  list.addEventListener('click', e => {
+    const b = e.target.closest('[data-cook-act]'); if (!b) return;
+    if (b.dataset.cookAct === 'name') { input.value = b.dataset.cookValue; input.focus({ preventScroll: true }); shut(); return; }
+    goToNewTasks([b.dataset.cookValue]);
+  });
 }
 
 /* ---------- choosing ---------- */

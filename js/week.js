@@ -474,7 +474,7 @@ function goToNewTasks(ids) {
     // Its section opens; a search left there would hide it.
     const rows = () => ids.map(id => document.querySelector(`#view :is(.task-row,.tl-row)[data-task-id="${id}"]`)).filter(Boolean);
     openTaskRow = null; showView('tasks');
-    if (libraryTab() !== 'all' || !rows().length) { appStorage.write(LIBRARY_TAB_KEY, 'groups'); groupSearch = ''; setGroupOpen(`bucket:${rhythmBucket(first)}`, true); renderView(); }
+    if (libraryTab() !== 'all' || !rows().length) { appStorage.write(LIBRARY_TAB_KEY, 'groups'); groupSearch = ''; setGroupOpen(first.paused ? PAUSED_CARD : `bucket:${rhythmBucket(first)}`, true); renderView(); }
     const found = rows(); if (found.length) showOpened(found[0], 'instant'); found.forEach(flashRow);
   });
   return true;
