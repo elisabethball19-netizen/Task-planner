@@ -829,15 +829,15 @@ function clearPrepOver(ev, id) {
 }
 /* Several jobs at once, picked on Trip prep's Master list (S117): when and minutes; an empty box keeps what each job has. */
 function openPrepBulkEdit(eventId, ids, after = null) {
-  const sides = new Set(eventPrepAll(appData, appData.events.find(e => e.id === eventId)).filter(x => ids.includes(x.prep.id)).map(x => isAfterJob(x.prep) ? 'after' : 'before'));
-  const was = sides.size === 1 ? [...sides][0] : '', when = prepWhenField(true, was);
+  const sides = new Set(eventPrepAll(appData, appData.events.find(e => e.id === eventId)).filter(x => ids.includes(x.prep.id)).map(x => prepSide(x.prep)));
+  const was = sides.size === 1 ? [...sides][0] : '', when = prepWhenField('trip', was, null, eventPrepAll(appData, appData.events.find(e => e.id === eventId)).every(x => !ids.includes(x.prep.id) || isFoodJob(x.prep)));
   const dialog = openFormDialog({
     title: ids.length === 1 ? 'Edit 1 job' : `Edit ${ids.length} jobs`,
     build: body => {
       body.classList.add('cal-dialog');
       body.innerHTML = `<p class="field-hint">Leave a box empty and each job keeps its own.</p>
-        ${when.html(null)}
-        <div class="prep-numbers"><input type="number" class="field-input field-number" data-prep="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes" placeholder="–"><span class="field-word">minutes</span></div>
+        ${prepMinutesField(null, false)}
+        ${when.html(true)}
         <label class="pack-update-master"><input type="checkbox" class="done-check" data-prep="to-master" checked><span>Update master list</span></label>`;
       when.wire(body);
     },

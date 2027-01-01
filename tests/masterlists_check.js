@@ -96,13 +96,17 @@ const LONG = 'Call the state park office to reserve our two summer camping spots
     // A window over this one with the keyboard up (her phone check 2026-12-20): it sits right on the keyboard bar
     await top().locator('[data-action=add-prep]').click(); await top().locator('[data-prep=name]').focus();
     await p.evaluate(() => { Object.defineProperty(visualViewport, 'height', { value: 420, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(150);
-    const kb = await p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), acts = ps.at(-1).querySelector('.form-dialog-actions').getBoundingClientRect();
+    const kbNow = () => p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), acts = ps.at(-1).querySelector('.form-dialog-actions').getBoundingClientRect();
       const u = ps.at(-2).querySelector('.form-dialog-actions'); return { covers: getComputedStyle(u).visibility === 'hidden', centred: Math.abs((t.top + t.bottom) / 2 - 210) < 12, whole: t.top >= 0 && t.bottom <= 420, actions: acts.height > 30 && acts.bottom <= 420, noBar: document.querySelector('.keyboard-bar').hidden }; });
+    const kb = await kbNow();
     const under = await p.evaluate(() => { const o = [...document.querySelectorAll('.form-dialog')].at(-2); return o.style.height === '' && Math.abs(o.querySelector('.form-dialog-panel').getBoundingClientRect().height - o.querySelector('.form-dialog-panel').scrollHeight) < 400; });
     ok(under, `${T}: the window below keeps its size while the keyboard is up (her note 4:51 PM)`);
     ok(await p.evaluate(() => [...document.querySelectorAll('.form-dialog input[type=text],.form-dialog input[type=number]')].every(i => i.getAttribute('autocomplete') === 'task-planner-field')), `${T}: the boxes ask the phone not to offer passwords or cards`);
-    ok(kb.covers && kb.centred && kb.whole && kb.actions && kb.noBar, `${T}: with the keyboard up the small Add prep task window shows whole above it with its own check and X, no slim bar, centred in the space above the keyboard, the window below's buttons hidden (${JSON.stringify(kb)})`);
+    ok(kb.covers && !kb.noBar, `${T}: with the keyboard up, Add prep task for a trip has the slim bar: with its headings it is too tall to show whole (S391)`);
     await p.screenshot({ path: `${shots}/${T}-add-prep-keyboard-360.png` });
+    await p.goBack(); await p.waitForTimeout(100);
+    await p.evaluate(() => openPrepItemDialog(null, 'company', () => true)); await top().locator('[data-prep=name]').focus(); await p.evaluate(() => visualViewport.dispatchEvent(new Event('resize'))); await p.waitForTimeout(150); const kc = await kbNow();
+    ok(kc.covers && kc.centred && kc.whole && kc.actions && kc.noBar, `${T}: with the keyboard up a small window (Add prep task for company) shows whole above it with its own check and X, no slim bar, centred in the space above the keyboard, the window below's buttons hidden (${JSON.stringify(kc)})`);
     await top().locator('[data-dialog-act=cancel]').click(); await p.waitForTimeout(60);
     await p.evaluate(() => openEventDialog(null, '2026-12-20', null, 'trip')); await top().locator('[data-field=name]').focus(); await p.evaluate(() => visualViewport.dispatchEvent(new Event('resize'))); await p.waitForTimeout(150);
     const tall = await p.evaluate(() => { const ps = [...document.querySelectorAll('.form-dialog-panel')], t = ps.at(-1).getBoundingClientRect(), bar = document.querySelector('.keyboard-bar'); return !bar.hidden && Math.abs(t.bottom - bar.getBoundingClientRect().top) < 1; });
