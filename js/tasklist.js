@@ -469,6 +469,7 @@ function handleTaskListInput(event) {
    Other windows use the same way back (Link task, S354): put is optional, check(task) may throw to refuse it. A line or a
    note made into a task (S356, js/notes.js) has extra() = what shows under Who does it; it is one task, so Add several isn't offered. */
 function openQuickAdd(preset = {}) {
+  const cook = preset.cook || newCookState(); let cookField = null;   // S376, js/cook.js
   const today = todayString();
   // Repeats (her asks 2026-12-20): the switch swaps Quick add for the full New task window, name and minutes carried over.
   // date: opened from a day in Plan ahead; Repeats then starts as an Exact date task from that day.
@@ -498,6 +499,7 @@ function openQuickAdd(preset = {}) {
         const name = body.querySelector('[data-field=name]')?.value ?? preset.name ?? '', minutes = body.querySelector('[data-field=minutes]')?.value ?? (Number.isInteger(preset.minutes) && preset.minutes >= 0 ? String(preset.minutes) : '');   // optional (her ask 2026-12-22): empty counts as 15 min
         // Task / Packing list as folder tabs like the Tasks page (her ask 2026-12-20); only while a trip is coming up.
         const modes = trips.length ? quickAddTabs(draft.mode) : '';
+        cookField = null;
         if (draft.mode === 'pack') {
           const known = findPackItemByName(appData, name);
           body.innerHTML = modes + `<label class="field"><span class="field-label">Item</span><input type="text" class="field-input" data-field="name" aria-label="What to pack" placeholder="What to pack, like Bug spray" value="${escapeHtml(name)}"></label>
@@ -513,7 +515,7 @@ function openQuickAdd(preset = {}) {
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
             ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
           ${whoField(draft)}${preset.list?.extra?.() || ''}${onDay || preset.list?.extra ? '' : `<button type="button" class="add-part" data-add-several>${icon('plus')}<span>Add several tasks at once</span></button>`}`;
-        wireTaskTips(body); wireCookIdeas(body); showMore();   // js/cook.js
+        wireTaskTips(body); wireCookIdeas(body); cookField = wireCookField(body, cook); showMore();   // js/cook.js
       };
       body.addEventListener('input', e => {
         if (e.target.matches('[data-field=minutes]')) showMore();
@@ -529,7 +531,7 @@ function openQuickAdd(preset = {}) {
           const fields = { ...(name ? { name } : {}), ...(Number.isInteger(minutes) && minutes >= 0 && minutes <= 600 ? { minutes } : {}), ...(draft.who ? { who: draft.who } : {}) };
           const day = onDay && { today, tomorrow: addDays(today, 1), date: draft.date, week: onDay, none: onDay }[draft.when];
           if (day) Object.assign(fields, { kind: 'interval', every: 1, unit: 'month', startDate: day });
-          swapDialog(dialog, () => openTaskDialog(null, null, fields, { trips: trips.length > 0, date: day, list: preset.list }));
+          swapDialog(dialog, () => openTaskDialog(null, null, fields, { trips: trips.length > 0, date: day, list: preset.list, cook }));
         };
         if (rp) { toRepeat(); return; }
         if (e.target.closest('[data-add-several]')) {
@@ -562,13 +564,13 @@ function openQuickAdd(preset = {}) {
         return ok;
       }
       // How long is optional (her ask 2026-12-22 11:35 PM): left empty, the task counts as 15 min for planning.
-      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = typedMinutes(dialog.panel.querySelector('[data-field=minutes]').value);
+      const name = dialog.panel.querySelector('[data-field=name]').value.trim(), minutes = cookField.minutes();
       validateTask(makeTask({ repeats: false, name, minutes }), appData.groups);
       const dueDate = { today, tomorrow: addDays(today, 1), date: draft.date, week: null, none: null }[draft.when];
       let id = null;
       return commitChange('Quick add', d => {
         id = addOneTimeTask(d, today, { name, minutes, dueDate, thisWeek: draft.when === 'week', who: pickedWho(dialog.panel, draft) }).id;   // js/plan.js, shared with the Today app
-        preset.list?.put?.(d, [id]);
+        cookField.save(d, id, today); preset.list?.put?.(d, [id]);
       }) && (preset.list ? preset.list.land([id]) : goToNewTasks([id]));
     }
   });

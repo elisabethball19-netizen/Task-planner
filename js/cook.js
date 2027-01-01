@@ -8,7 +8,7 @@
    Kept on the task: task.cook = { id, picks: [{ id, name, done, at, whole }], chosenOn, forDate, asked, doneOn }
      id: this turn's own id, in the links and the hand-off; picks[].id: the recipe's id in Smorgas Board; whole: ticked along with the task itself;
      forDate: the day the task was on when she picked; asked: picked from Today's question; doneOn: the day the task was done, and from the next day
-     on the task's next turn starts empty; picks[].minutes: that recipe's prep time in Smorgas Board, null without one (S371). They belong to the task's next turn, not to a line, so moving or re-planning keeps them.
+     on the task's next turn starts empty; picks[].minutes: that recipe's prep time in Smorgas Board, null without one (S371); minutes: her own number for this turn, typed after picking (S376), gone when other recipes are picked. They belong to the task's next turn, not to a line, so moving or re-planning keeps them.
    Hand-offs (js/storage.js): readCookList = what Smorgas Board offers, cookHandoff = what is picked here. Neither is in a backup. */
 const COOK_KINDS = {
   meals: { name: 'freezer meals', title: 'Freezer meals', find: 'Find freezer meals', empty: 'No freezer meals yet.', groups: [['In rotation', r => r.on], ['Paused', r => !r.on]] },
@@ -79,16 +79,17 @@ function cookSum(task, picks) {
   const known = picks.filter(p => p.minutes > 0), sum = known.reduce((n, p) => n + p.minutes + COOK_EXTRA, 0);
   return known.length === picks.length ? sum : Math.max(own, sum);
 }
+const cookTotal = (task, c) => Number.isFinite(c.minutes) && c.picks.length && !stepsOf(task).length ? c.minutes : cookSum(task, c.picks);
 // The minutes of the task's next turn, for planning it.
-function turnMinutes(task) { const c = task.cook; return c && !c.doneOn && cookKind(task) ? cookSum(task, c.picks) : taskMinutes(task); }
+function turnMinutes(task) { const c = task.cook; return c && !c.doneOn && cookKind(task) ? cookTotal(task, c) : taskMinutes(task); }
 // Of a line on the week: the picks belong to the first one still open, or to the one they were done with.
 function cookLineMinutes(data, task, entry) {
   const c = task.cook; if (!c?.picks.length || !cookKind(task)) return taskMinutes(task);
-  if (entry.done) return data.doneLog.some(l => l.id === entry.doneLogId && l.cook === c.id) ? cookSum(task, c.picks) : taskMinutes(task);
+  if (entry.done) return data.doneLog.some(l => l.id === entry.doneLogId && l.cook === c.id) ? cookTotal(task, c) : taskMinutes(task);
   if (c.doneOn) return taskMinutes(task);
   const week = data.week, on = e => e.moveTo || addDays(week.weekStart, e.day);
   const first = (week?.entries || []).filter(e => e.taskId === task.id && !e.done && !e.drop && (e.moveTo ? !moveSettled(data, e) : !e.skipped)).sort((a, b) => on(a) < on(b) ? -1 : 1)[0];
-  return !first || first.id === entry.id ? cookSum(task, c.picks) : taskMinutes(task);
+  return !first || first.id === entry.id ? cookTotal(task, c) : taskMinutes(task);
 }
 const pickMinutes = r => r && r.prep !== undefined ? r.prep : undefined;
 // Smorgas Board's prep times as they are now. Returns whether one changed.
@@ -177,15 +178,70 @@ function wireCookIdeas(body) {
   list.addEventListener('pointerdown', e => e.preventDefault());   // the box keeps the keyboard
   list.addEventListener('click', e => {
     const b = e.target.closest('[data-cook-act]'); if (!b) return;
-    if (b.dataset.cookAct === 'name') { input.value = b.dataset.cookValue; input.focus({ preventScroll: true }); shut(); return; }
+    if (b.dataset.cookAct === 'name') { input.value = b.dataset.cookValue; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus({ preventScroll: true }); shut(); return; }
     goToNewTasks([b.dataset.cookValue]);
   });
 }
 
+/* ---------- choosing in a task window ----------
+   S376 (Elisabeth 2026-12-31 11:10 PM: 'What about allowing me to choose meals as steps now, since now is when I'm thinking about this'): with such a
+   name, Quick add, New task and Edit task have a Choose meals (or mixes) box under it. Picking fills in the minutes; they can still be changed, and
+   then count for this turn. Nothing is saved until the task is, in the same step, and Today doesn't ask again. Skipped: it asks before shopping.
+   state goes along when Quick add swaps to its repeat form and back: picks per kind; own: what was in the minutes box before; auto: what picking
+   put there, null if nothing. o: { task: the task being edited, parts, steps: it has steps or ones that take turns, daily: () => a daily task now }. */
+const newCookState = () => ({ picks: { meals: [], mixes: [] }, own: '', auto: null, key: '' });
+function wireCookField(body, state, o = {}) {
+  const input = body.querySelector('[data-field=name]'), box = body.querySelector('[data-field=minutes]'), field = document.createElement('div'), steps = !!o.steps;
+  field.className = 'links-box cook-box cook-field'; field.hidden = true; body.querySelector('.name-drop-wrap, .field').after(field);
+  const was = o.task && openCook(o.task, todayString()), done = !!was?.doneOn, started = was && !done ? JSON.stringify(was.picks.map(p => p.id)) : '[]';
+  const kind = () => readCookList() && !done && !o.daily?.() ? cookKind({ name: input.value.trim() }) : '', keyOf = k => k ? `${k}:${state.picks[k].map(p => p.id).join()}` : '';
+  if (was && !done && !state.key) { const k = cookKind(o.task); state.picks[k] = was.picks; state.own = box.value; if (was.picks.length && !steps) box.value = state.auto = String(cookTotal(o.task, was)); state.key = keyOf(k); }
+  else if (state.auto !== null && !box.value) box.value = state.auto;   // back from the Packing list tab
+  const fill = k => {
+    const list = k ? state.picks[k] : [], same = state.auto !== null && box.value === state.auto;
+    if (steps) return;
+    if (!list.some(p => p.minutes > 0)) { if (same) box.value = state.own; state.auto = null; return; }
+    if (!same) state.own = box.value;
+    box.value = state.auto = String(Math.min(600, cookSum(makeTask({ name: 'x', minutes: typedMinutes(state.own) }), list)));
+  };
+  const sync = () => {
+    const k = kind(), key = keyOf(k); field.hidden = !k;
+    if (k) {
+      const word = k === 'meals' ? 'meals' : 'mixes', list = state.picks[k];
+      field.innerHTML = boxHead(`Choose ${word}`, list.length, `<button type="button" class="iconbtn links-add" title="Choose ${word}" aria-label="Choose ${word}">${icon('plus')}</button>`)
+        + list.map(p => `<div class="step-row cook-pick"><span class="link-row-name">${escapeHtml(p.name)}${!displaySetting('showMinutes') ? '' : p.minutes > 0 ? `<small>${p.minutes} min prep</small>` : k === 'meals' && p.minutes === null ? '<small>No prep time in its recipe yet</small>' : ''}</span></div>`).join('');
+    }
+    if (key === state.key) return;
+    state.key = key; const before = box.value; fill(k); if (box.value !== before) box.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  input.addEventListener('input', sync);
+  // The whole box opens the window, not only its plus.
+  field.addEventListener('click', () => { const k = kind(); if (k) openCookPicks(null, { task: makeTask({ name: input.value.trim(), minutes: typedMinutes(state.auto !== null ? state.own : box.value) }), picks: state.picks[k], onPick: list => { state.picks[k] = list; sync(); } }); });
+  sync();
+  const typed = () => state.auto !== null && box.value.trim() && box.value !== state.auto;
+  return {
+    sync,
+    // The task's own minutes, for its other turns: what was there before picking, else what the box says.
+    minutes: () => {
+      const now = typedMinutes(box.value, o.parts); if (state.auto === null || steps) return now;
+      if (!Number.isInteger(now) || now < 0 || now > 600) return now;   // the window says what is wrong with it
+      return state.own.trim() ? Number(state.own) : typed() ? now : Number(state.auto);
+    },
+    changed: () => { const k = kind(); return !!k && (JSON.stringify(state.picks[k].map(p => p.id)) !== started || (typed() ? Number(box.value) !== was?.minutes : Number.isFinite(was?.minutes) && box.value !== String(was.minutes))); },
+    // Used inside commitChange, once the task is on its day.
+    save: (d, id, today) => {
+      const k = kind(), task = d.tasks.find(t => t.id === id); if (!k || cookKind(task) !== k || !(state.picks[k].length || started !== '[]')) return;
+      saveCookPicks(d, id, state.picks[k], cookDate(d, task, today), today); if (!o.task) delete task.cook.asked;
+      if (typed() && !steps) task.cook.minutes = Number(box.value); else if (!box.value.trim()) delete task.cook.minutes;
+    }
+  };
+}
+
 /* ---------- choosing ---------- */
-function openCookPicks(taskId) {
-  const task = findTask(taskId), kind = cookKind(task), list = readCookList(); if (!kind || !list) return;
-  const k = COOK_KINDS[kind], today = todayString(), c = openCook(task, today), date = cookDate(appData, task, today), old = c?.picks || [];
+// form: from a task window, where nothing is saved yet (S376): { task, picks, onPick }.
+function openCookPicks(taskId, form = null) {
+  const task = form ? form.task : findTask(taskId), kind = cookKind(task), list = readCookList(); if (!kind || !list) return;
+  const k = COOK_KINDS[kind], today = todayString(), c = form ? null : openCook(task, today), date = form ? null : cookDate(appData, task, today), old = (form || c)?.picks || [];
   const row = r => ({ ...r, pick: old.find(p => r.ids.includes(p.id)) }), rows = list[kind].map(row).filter(r => r.kept || r.pick);
   const gone = old.filter(p => !cookSource(p, kind, list)).map(p => ({ id: p.id, ids: [p.id], name: p.name, pick: p, gone: true }));
   const first = new Set([...rows, ...gone].filter(r => r.pick).map(r => r.id)), picked = new Set(first); let q = '';
@@ -212,10 +268,11 @@ function openCookPicks(taskId) {
       draw(); total();
     },
     onSave: () => {
+      const chosen = () => groups.flatMap(([title, mine]) => all.filter(r => picked.has(r.id) && (title === groups.at(-1)[0] ? r.gone : !r.gone && mine(r)))).map(r => ({ id: r.pick?.id || r.id, name: r.name, minutes: pickMinutes(r) === undefined ? r.pick?.minutes : r.prep }));
+      if (form) { form.onPick(chosen()); return true; }
       if (typeof showView !== 'function') loadData();   // Smorgas Today: Smorgas Chored may have saved since this window opened
       const t = findTask(taskId); if (!t) throw Error('This task is gone.');
-      const list = groups.flatMap(([title, mine]) => all.filter(r => picked.has(r.id) && (title === groups.at(-1)[0] ? r.gone : !r.gone && mine(r))));
-      return commitChange(`Choose ${k.name}`, d => saveCookPicks(d, taskId, list.map(r => ({ id: r.pick?.id || r.id, name: r.name, minutes: pickMinutes(r) === undefined ? r.pick?.minutes : r.prep })), date, today));
+      return commitChange(`Choose ${k.name}`, d => saveCookPicks(d, taskId, chosen(), date, today));
     }
   });
 }
@@ -226,6 +283,7 @@ function saveCookPicks(d, taskId, list, date, today) {
   const c = old && daysBetween(old.forDate || date || today, date || old.forDate || today) <= 14 ? old : { id: newId(), picks: [] };
   const were = new Map([...(old?.picks || [])].map(p => [p.id, p]));
   c.picks = list.map(x => { const p = were.get(x.id); const time = x.minutes === undefined ? {} : { minutes: x.minutes }; return p ? { ...p, name: x.name, ...time, ...(c === old ? {} : { done: false, at: now }) } : { id: x.id, name: x.name, ...time, done: false, at: now }; });
+  if (were.size !== c.picks.length || c.picks.some(p => !were.has(p.id))) delete c.minutes;
   c.chosenOn = today; c.forDate = date; if (asked) c.asked = true; else if (c.asked && old?.chosenOn !== today) delete c.asked;
   task.cook = c; touch(task);
   if (c.picks.length && c.picks.every(p => p.done)) finishCook(d, task, today, today);   // she took off what she didn't get to
@@ -246,7 +304,7 @@ function finishCook(d, task, date, today) {
 function closeCook(task, log, date) {
   const c = task?.cook; if (!c || c.doneOn || date < (c.chosenOn || '') || !cookKind(task)) { if (c && log && c.doneOn === date) log.cook = c.id; return; }
   if (log) { log.cook = c.id; if (log.partId && !task.parts.every(p => stepIsDone(task, p, date))) return; }
-  if (log && !log.partId && !log.turnStep && log.minutes) log.minutes = cookSum(task, c.picks);
+  if (log && !log.partId && !log.turnStep && log.minutes) log.minutes = cookTotal(task, c);
   c.doneOn = date; const now = new Date().toISOString();
   c.picks.forEach(p => { if (!p.done) Object.assign(p, { done: true, at: now, whole: true }); });
 }

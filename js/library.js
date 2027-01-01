@@ -445,7 +445,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
   const draft = clone(task || makeTask({ groupId, ...preset }));
   const linksWas = task ? linkRows(appData, draft) : [], follows = linksWas.filter(r => r.kind === 'lead');   // its links are changed on its card (js/links.js); here only a new schedule can take some off
   const afterWas = afterOf(draft);   // S338: changed under Links (S360); here only another schedule takes it off
-  let readForm = null;
+  let readForm = null, cookField = null;   // cookField: S376, js/cook.js
   const dialog = openFormDialog({
     title: quick ? 'Quick add' : task ? 'Edit task' : 'New task', deleteLabel: 'Delete task',
     build: body => {
@@ -552,6 +552,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
           showMonthDays();
           showSummary();
         }
+        cookField?.sync();
         if (!tripsByHand) body.querySelector('[data-field=noTrips]').checked = tripsStart();
         body.querySelector('[data-keep-off]').hidden = !keepOffShown();
         const outdoor = body.querySelector('[data-outdoor-row]'); if (outdoor) outdoor.hidden = weekly && mode() === 'days' && set >= 6;   // a daily task has no other day
@@ -569,7 +570,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
         const sw = event.target.closest('[data-field=repeat]'), tab = event.target.closest('[data-mode=pack]');
         if (!sw && !tab) return;
         const name = body.querySelector('[data-field=name]').value.trim(), typed = body.querySelector('[data-field=minutes]').value.trim(), minutes = typed ? Number(typed) : null;
-        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, who: pickedWho(body, draft), ...(quick.list ? { list: quick.list, when: 'none' } : {}) }), { keepHeight: !!tab });
+        swapDialog(dialog, () => openQuickAdd({ name, minutes, mode: tab ? 'pack' : 'task', date: quick.date, who: pickedWho(body, draft), cook: quick.cook, ...(quick.list ? { list: quick.list, when: 'none' } : {}) }), { keepHeight: !!tab });
       });
       body.addEventListener('click', event => {
         const dayChip = event.target.closest('[data-turn-day],[data-set-day]');
@@ -611,12 +612,13 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes]')) refresh(); });
       refresh();
       wireTaskTips(body); if (!task) wireCookIdeas(body);   // js/cook.js
+      cookField = wireCookField(body, quick?.cook || newCookState(), { task, parts: draft.parts, steps: stepsOf(draft).length > 0, daily: () => body.querySelector('[data-field=repeat]').checked && mode() === 'days' && circles('set-day').length >= 6 });
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
       readForm = () => {
         draft.name = body.querySelector('[data-field=name]').value.trim();
         draft.every = Number(body.querySelector('[data-field=every]').value);
         draft.unit = body.querySelector('[data-field=unit]').dataset.value;
-        draft.minutes = typedMinutes(body.querySelector('[data-field=minutes]').value, draft.parts);
+        draft.minutes = cookField.minutes();   // with recipes picked, the box has this turn's time
         if (takesTurns(draft) && draft.turnSteps.every(p => p.minutes !== null)) draft.minutes = task.minutes;   // S340: every step has its own
         if (draft.timedRuns && draft.minutes !== task?.minutes) delete draft.timedRuns; // her own number starts the average over
         draft.repeats = body.querySelector('[data-field=repeat]').checked;
@@ -660,11 +662,11 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       const place = (d, t) => { if (dueMoved && due === 'week') placeThisWeek(d, t, today); else if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); if (mustDoKey(t) !== mustDoKey(task)) placeMustDo(d, t, today); if (task && (keepOffKey(t) !== keepOffKey(task) || mustDo(t) !== mustDo(task))) clearKeptOff(d, t, today); saveLinkRows(d, t, linksWas, links, today); };
       const before = task ? JSON.stringify(task) : null;
       if (task) {
-        if (JSON.stringify(draft) === before && !dueMoved && !linksChanged) return true;
+        if (JSON.stringify(draft) === before && !dueMoved && !linksChanged && !cookField.changed()) return true;
         if (draft.every !== task.every || draft.unit !== task.unit) draft.rhythmSince = todayString();   // her own choice: suggestions start counting over
-        return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); }));
+        return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); if (cookField.changed()) cookField.save(d, task.id, today); }));
       }
-      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); quick?.list?.put?.(d, [t.id]); }))) return false;
+      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); cookField.save(d, t.id, today); quick?.list?.put?.(d, [t.id]); }))) return false;
       if (quick?.list) return quick.list.land([draft.id]);   // S348
       setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); return goToNewTasks([draft.id]);
     },

@@ -1477,6 +1477,7 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .cook-link small{display:inline-block;width:100%}
 .cook-pick{display:flex;align-items:flex-start;gap:6px;min-height:40px;padding:5px 0}
 .cook-pick .link-row-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.cook-field{margin:0;background:#eef3ef;cursor:pointer}.cook-field .links-head{min-height:40px}.cook-field .cook-pick{min-height:0}
 .cook-group+.cook-group{margin-top:12px}
 .cook-group .change-task-rows{padding:0}
 /* S374 suggestions under a task's name box; the look of the list under Meal Rotation's recipe timer (.recipe-timer-dropdown) */
