@@ -354,12 +354,13 @@ function applyBoardEvents(d, items, today, known, read) {
   return out;
 }
 let boardEventsTimer = null;
-/* Run when the app opens, when she comes back to it, and when Smorgas Board saves in another tab; it waits while a window is open. A new event or date
+/* Run when the app opens, when she comes back to it, and when Smorgas Board saves in another tab; it waits while a window with something to save is open. A new event or date
    has no Undo step of its own, and older steps are dropped (they would put the old plan back); a deletion can be undone. */
 function takeBoardEvents() {
   clearTimeout(boardEventsTimer); boardEventsTimer = null;
+  // S388: a list like Plan ahead redraws itself, so only a window with something to save holds it up, and not for long after it closes.
+  if (openDialogs.some(d => !d.refresh)) { boardEventsTimer = setTimeout(takeBoardEvents, 600); return; }
   const h = readBoardEvents(); if (!h) return;
-  if (openDialogs.length) { boardEventsTimer = setTimeout(takeBoardEvents, 3000); return; }
   const today = todayString(), saved = appStorage.read(SHARED_KNOWN_KEY, null) || {}, known = new Set(saved.known || []), taken = new Set(saved.taken || []), read = { ...saved.seen };
   const draft = clone(appData); let out;
   try { out = applyBoardEvents(draft, h.events, today, known, read); } catch (error) { console.error('Shared events skipped', error); return; }
