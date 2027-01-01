@@ -158,7 +158,7 @@ function planCandidates(data, weekStart, startDay) {
   for (const task of data.tasks) {
     if (task.paused || !isRepeating(task) || isEveryDayTask(task) || !taskActiveIn(task, months)) continue;
     const pieces = task.parts.length ? task.parts.map(p => ({ partId: p.id, lastDone: p.lastDone, minutes: partMinutes(task, p) }))
-      : [{ partId: null, lastDone: task.lastDone, minutes: taskMinutes(task) }];
+      : [{ partId: null, lastDone: task.lastDone, minutes: turnMinutes(task) }];
     for (const piece of pieces) {
       if (afterOf(task)) {   // S338: only once its count is reached. Its last time is put one rhythm before that day, so all the rules below take it as due since then.
         const due = afterDue(data, task, piece.lastDone); if (!due) continue;
@@ -809,7 +809,7 @@ function fillWeek(data, weekStart, startDay, budget, keep = [], nudge = null, by
   for (const t of data.tasks) {
     if (!dueThisWeek(t)) continue;
     const day = daysBetween(weekStart, t.dueDate);
-    chosen.push({ c: { task: t, partId: null, minutes: taskMinutes(t) }, day, oneTime: true });
+    chosen.push({ c: { task: t, partId: null, minutes: turnMinutes(t) }, day, oneTime: true });
   }
   // Tasks planned together also sit together on the day's card.
   const inOrder = [];
@@ -1567,7 +1567,7 @@ function goesBySteps(data, task, today) { return !isRepeating(task) && task.part
 // What of a task without a date goes into spare time: its next step, or all of it.
 function somedayPiece(data, task, today) {
   const p = goesBySteps(data, task, today) && task.parts.find(x => !x.lastDone);
-  return p ? { partId: p.id, minutes: partMinutes(task, p) } : { partId: null, minutes: taskMinutes(task) };
+  return p ? { partId: p.id, minutes: partMinutes(task, p) } : { partId: null, minutes: turnMinutes(task) };
 }
 // Which steps of a one-time task were ticked ahead for a week: they keep their place, so the others stay where they are.
 function aheadSteps(data, task, weekStart) { return data.doneLog.filter(l => l.spare && l.taskId === task.id && l.forDate >= weekStart && l.forDate <= addDays(weekStart, 6)).map(l => l.partId || null); }
@@ -1650,7 +1650,7 @@ function placeSpare(data, week, from) {
       if (rest && last >= 0) break;   // it goes on next week, before any other
       start = Math.max(start, Math.min(6, last + 1)); continue;
     }
-    const piece = { partId: null, minutes: taskMinutes(t) }; if (spareLines(data, week, t).length || piece.minutes > spareLeft(data, week, days)) continue;
+    const piece = { partId: null, minutes: turnMinutes(t) }; if (spareLines(data, week, t).length || piece.minutes > spareLeft(data, week, days)) continue;
     const full = d => spareLoad(data, week, d) / weight(d), day = days.filter(d => spareFits(data, week, t, d, piece)).reduce((a, d) => a < 0 || full(d) < full(a) ? d : a, -1); if (day < 0) continue;
     week.entries.push(newEntry({ taskId: t.id, day, oneTime: true, spare: true, ...(aheadSteps(data, t, week.weekStart).length ? { held: true } : {}) })); had.add(t.id);
   }
@@ -1660,7 +1660,7 @@ function placeSpare(data, week, from) {
 function settleSpare(data, today) {
   const week = data.week, from = Math.max(0, daysBetween(week.weekStart, today));
   for (const e of week.entries.filter(x => isSpare(x) && x.day >= from && entryTask(data, x))) {
-    if (!week.entries.includes(e)) continue;
+    if (!week.entries.includes(e) || data.tasks.find(t => t.id === e.taskId)?.cook?.picks.length) continue;   // recipes picked for it: the shopping goes by its day (S371)
     const at = week.entries.indexOf(e), rest = { ...week, entries: week.entries.filter(x => x !== e) }, task = entryTask(data, e), piece = { partId: e.partId || null, minutes: entryMinutes(data, e) }; if (spareFits(data, rest, task, e.day, piece)) continue;
     if (e.partId && inARow(data, task, week.weekStart)) { settleSteps(data, week, task, from); continue; }
     const day = [0, 1, 2, 3, 4, 5, 6].filter(d => d >= from && spareFits(data, rest, task, d, piece)).sort((a, b) => spareLoad(data, rest, a) - spareLoad(data, rest, b) || a - b)[0];
@@ -1869,7 +1869,7 @@ function pickChoices(data, day, today) {
     for (const p of task.parts.length ? task.parts : [null]) {
       if (there.has(`${task.id}:${p?.id || ''}`)) continue;
       const line = openLines(data, task.id, p?.id, day)[0], at = line ? line.moveTo || addDays(data.week.weekStart, line.day) : null;
-      out.push({ taskId: task.id, partId: p?.id || null, minutes: p ? partMinutes(task, p) : taskMinutes(task), lastDone: p ? p.lastDone : taskLastDone(task), on: at });
+      out.push({ taskId: task.id, partId: p?.id || null, minutes: p ? partMinutes(task, p) : turnMinutes(task), lastDone: p ? p.lastDone : taskLastDone(task), on: at });
     }
   }
   return out.sort((a, b) => (a.lastDone || '') < (b.lastDone || '') ? -1 : (a.lastDone || '') > (b.lastDone || '') ? 1 : 0);
@@ -2430,6 +2430,7 @@ function previewData(data, today) {
     for (const t of target === task ? [task, ...task.parts] : [target]) if (!t.lastDone || date > t.lastDone) t.lastDone = date;
     if (takesTurns(task)) turns.set(task, [...(turns.get(task) || []), date]);
   }
+  for (const t of copy.tasks) if (t.cook && !t.cook.doneOn && copy.doneLog.some(l => l.taskId === t.id && l.date >= today && !data.doneLog.some(x => x.id === l.id))) delete t.cook;   // this week's turn has the picks (S371)
   for (const [task, dates] of turns) for (const date of dates.sort()) { const p = nextSteps(task)[0]; delete task.nextStep; if (!p.lastDone || date > p.lastDone) p.lastDone = date; }   // S340
   sparePassed(copy, week);
   const next = makeWeekPlan(copy, addDays(week.weekStart, 7), null, true), start = next.weekStart, planned = new Set(next.entries);
@@ -2525,7 +2526,7 @@ function entryTask(data, entry) {
 function entryMinutes(data, entry) {
   const task = data.tasks.find(t => t.id === entry.taskId); if (!task) return 0;
   const part = entry.partId ? task.parts.find(p => p.id === entry.partId) : entryStep(data, entry);
-  return part ? partMinutes(task, part) : taskMinutes(task);
+  return part ? partMinutes(task, part) : cookLineMinutes(data, task, entry);   // S371 js/cook.js
 }
 function entryName(data, entry) {
   const task = entryTask(data, entry); if (!task) return '';

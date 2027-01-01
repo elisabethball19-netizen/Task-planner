@@ -513,15 +513,16 @@ function openQuickAdd(preset = {}) {
             <button type="button" class="field-input field-picker" data-when-box aria-label="When: ${escapeHtml(whenText())}"><span class="field-picker-text">${escapeHtml(whenText())}</span>${icon('week')}</button>
             ${draft.when !== 'none' ? `<button type="button" class="iconbtn when-clear" data-when-clear title="No date" aria-label="No date">${icon('close')}</button>` : ''}</div></div>
           ${whoField(draft)}${preset.list?.extra?.() || ''}${onDay || preset.list?.extra ? '' : `<button type="button" class="add-part" data-add-several>${icon('plus')}<span>Add several tasks at once</span></button>`}`;
-        wireTaskTips(body); showMore();
+        wireTaskTips(body); syncCookIdeas(body); showMore();
       };
       body.addEventListener('input', e => {
         if (e.target.matches('[data-field=minutes]')) showMore();
+        if (e.target.matches('[data-field=name]')) syncCookIdeas(body);   // S372
         const row = draft.mode === 'pack' && e.target.matches('[data-field=name]') && body.querySelector('[data-pack-section]');
         if (row) { row.hidden = body.querySelector('[data-new-more]').hidden = !!findPackItemByName(appData, e.target.value); redrawPack(); }
       });
       body.addEventListener('click', e => {
-        const idea = e.target.closest('[data-cook-name]'); if (idea) { body.querySelector('[data-field=name]').value = idea.dataset.cookName; return; }   // S370
+        const idea = e.target.closest('[data-cook-name]'); if (idea) { body.querySelector('[data-field=name]').value = idea.dataset.cookName; syncCookIdeas(body, true); return; }   // S370
         const rp = e.target.closest('[data-field=repeat]');
         // To the full repeat form (Repeats switch), name and minutes carried over.
         const toRepeat = () => {

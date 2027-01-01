@@ -1474,8 +1474,9 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .cook-rows .cook-link,.cook-pick .cook-link{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .cook-rows .done .cook-link{text-decoration:line-through}
 .cook-rows small,.cook-pick small{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+.cook-link small{display:inline-block;width:100%}
 .cook-pick{display:flex;align-items:flex-start;gap:6px;min-height:40px;padding:5px 0}
 .cook-pick .link-row-name{flex:1;min-width:0;overflow-wrap:anywhere}
 .cook-group+.cook-group{margin-top:12px}
 .cook-group .change-task-rows{padding:0}
-.cook-ideas .text-link{display:inline-block;min-height:32px;margin-right:12px}
+.cook-ideas .text-link{display:inline-block;min-height:32px;margin-right:12px}.cook-ideas [hidden],.cook-quiet{display:none!important}

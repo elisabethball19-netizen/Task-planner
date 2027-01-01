@@ -33,7 +33,7 @@ const HELP_PAGES = [
     ['High wind', 'When an official wind watch or warning is out for your town, a card shows at the top when you open the app. Tap Pick wind prep to choose what to get ready. Add your town in Settings {settings}, under Weather.'],
     ['Coming up', 'Tap a day to see what’s planned. A dot means tasks. A small calendar {week} means a trip, company or an appointment. On the day you open, tap Busy day to plan fewer tasks, or Light day to plan more, just for that date. Tap it again to go back to normal.'],
     ['Meal prep', 'To-dos from Smorgas Board show here if you use it on this phone. Tick one here and it’s ticked there too.'],
-    ['Freezer meals and spice mixes', 'Tap the +, then Make freezer meals or Make spice mixes, or name a task that way yourself. It gets the list from Smorgas Board. The day before you shop, tap Choose freezer meals to pick some. On the task’s day, check them off here. Tap a name to open its recipe.'],
+    ['Freezer meals and spice mixes', 'Add a task and type freezer or spice, then tap Make freezer meals or Make spice mixes. It gets the list from Smorgas Board. The day before you shop, tap Choose freezer meals to pick some. The task then takes their prep times plus 5 minutes each. On its day, check them off here. Tap a name to open its recipe.'],
     ['Add a task', 'Tap the + in the bottom corner. Turn on Repeats if you’ll do the task again and again. No set day in mind? Tap the date, then Sometime this week, and the app picks a day for you.', null, 'plus'],
     ['The top bar', '', [
       ['undo', 'Undo', 'Take back your last change.'],

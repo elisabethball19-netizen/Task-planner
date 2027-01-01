@@ -8,7 +8,7 @@
    Kept on the task: task.cook = { id, picks: [{ id, name, done, at, whole }], chosenOn, forDate, asked, doneOn }
      id: this turn's own id, in the links and the hand-off; picks[].id: the recipe's id in Smorgas Board; whole: ticked along with the task itself;
      forDate: the day the task was on when she picked; asked: picked from Today's question; doneOn: the day the task was done, and from the next day
-     on the task's next turn starts empty. They belong to the task's next turn, not to a line, so moving or re-planning keeps them.
+     on the task's next turn starts empty; picks[].minutes: that recipe's prep time in Smorgas Board, null without one (S371). They belong to the task's next turn, not to a line, so moving or re-planning keeps them.
    Hand-offs (js/storage.js): readCookList = what Smorgas Board offers, cookHandoff = what is picked here. Neither is in a backup. */
 const COOK_KINDS = {
   meals: { name: 'freezer meals', title: 'Freezer meals', find: 'Find freezer meals', empty: 'No freezer meals yet.', groups: [['In rotation', r => r.on], ['Paused', r => !r.on]] },
@@ -69,12 +69,48 @@ function cookAskItems(today) {
   return appData.tasks.map(t => ({ t, ask: cookAsk(appData, t, today, seen) })).filter(x => x.ask).map(({ t, ask }) => ({ key: `c:${t.id}`, name: `Choose ${COOK_KINDS[cookKind(t)].name} for ${cookDayText(ask.date, today)}`, done: ask.done, minutes: null, actions: false, planned: true, choose: true }));
 }
 
+/* ---------- the task's time (S371, Elisabeth's ask 2026-12-31 10:08 PM) ----------
+   With recipes picked, that turn takes their prep times plus 5 minutes each. The task keeps its own minutes for its other turns.
+   A recipe without a prep time: never less than the task's own minutes, and the card says which one it is. A task set to 0 minutes, or with
+   steps of its own, keeps its own time. */
+const COOK_EXTRA = 5;
+function cookSum(task, picks) {
+  const own = taskMinutes(task); if (!own || !picks.length || stepsOf(task).length) return own;
+  const known = picks.filter(p => p.minutes > 0), sum = known.reduce((n, p) => n + p.minutes + COOK_EXTRA, 0);
+  return known.length === picks.length ? sum : Math.max(own, sum);
+}
+// The minutes of the task's next turn, for planning it.
+function turnMinutes(task) { const c = task.cook; return c && !c.doneOn && cookKind(task) ? cookSum(task, c.picks) : taskMinutes(task); }
+// Of a line on the week: the picks belong to the first one still open, or to the one they were done with.
+function cookLineMinutes(data, task, entry) {
+  const c = task.cook; if (!c?.picks.length || !cookKind(task)) return taskMinutes(task);
+  if (entry.done) return data.doneLog.some(l => l.id === entry.doneLogId && l.cook === c.id) ? cookSum(task, c.picks) : taskMinutes(task);
+  if (c.doneOn) return taskMinutes(task);
+  const week = data.week, on = e => e.moveTo || addDays(week.weekStart, e.day);
+  const first = (week?.entries || []).filter(e => e.taskId === task.id && !e.done && !e.drop && (e.moveTo ? !moveSettled(data, e) : !e.skipped)).sort((a, b) => on(a) < on(b) ? -1 : 1)[0];
+  return !first || first.id === entry.id ? cookSum(task, c.picks) : taskMinutes(task);
+}
+const pickMinutes = r => r && r.prep !== undefined ? r.prep : undefined;
+// Smorgas Board's prep times as they are now. Returns whether one changed.
+function takeCookMinutes(data, today) {
+  const list = readCookList(); let changed = false; if (!list) return false;
+  for (const task of data.tasks) {
+    const c = openCook(task, today); if (!c || c.doneOn) continue;
+    for (const p of c.picks) { const m = pickMinutes(cookSource(p, cookKind(task), list)); if (m !== undefined && m !== (p.minutes ?? null)) { p.minutes = m; touch(task); changed = true; } }
+  }
+  return changed;
+}
+// Said under a picked meal whose recipe has no prep time. Mixes mostly have none, so nothing is said there.
+function noPrep(task, pick, list) {
+  return cookKind(task) === 'meals' && !pick.done && !(pick.minutes > 0) && taskMinutes(task) && !stepsOf(task).length && displaySetting('showMinutes') && pickMinutes(cookSource(pick, 'meals', list)) === null ? '<small>No prep time in its recipe yet</small>' : '';
+}
+
 /* ---------- picks on screen ---------- */
 function cookSource(pick, kind, list = readCookList()) { return (list?.[kind] || []).find(r => r.ids.includes(pick.id)) || null; }
 // The name as it is in Smorgas Board now, a link to the recipe; gone there, it stays as plain words.
-function cookName(pick, kind, cook, cls, list) {
+function cookName(pick, kind, cook, cls, list, more = '') {
   const r = cookSource(pick, kind, list), name = escapeHtml(r?.name || pick.name);
-  return r || !list ? `<a class="${cls} cook-link" href="${escapeHtml(cookUrl(pick.id, cook.id))}" draggable="false">${name}</a>` : `<span class="${cls}">${name}<small>No longer in Smorgas Board</small></span>`;
+  return r || !list ? `<a class="${cls} cook-link" href="${escapeHtml(cookUrl(pick.id, cook.id))}" draggable="false">${name}${more}</a>` : `<span class="${cls}">${name}<small>No longer in Smorgas Board</small></span>`;
 }
 const cookUrl = (id, turn) => `${recipeUrl(id)}&task=${encodeURIComponent(turn)}`;
 // The task's picks if they belong to its line on that date. done: the line is done.
@@ -85,7 +121,7 @@ function cookOn(task, date, done) {
 function cookRows(taskId, date, done) {
   const task = findTask(taskId), c = cookKind(task) && cookOn(task, date, done); if (!c) return '';
   const kind = cookKind(task), list = readCookList();
-  return `<div class="days-steps-list cook-rows">${c.picks.map(p => `<div class="step-row days-step${p.done ? ' done' : ''}"><label class="days-task-hit days-task-box"><input type="checkbox" class="done-check" data-cook-tick="${escapeHtml(`${taskId}|${p.id}`)}"${p.done ? ' checked' : ''} aria-label="${p.done ? 'Done' : 'Mark done'}: ${escapeHtml(cookSource(p, kind, list)?.name || p.name)}"></label>${cookName(p, kind, c, 'days-task-name', list)}</div>`).join('')}</div>`;
+  return `<div class="days-steps-list cook-rows">${c.picks.map(p => `<div class="step-row days-step${p.done ? ' done' : ''}"><label class="days-task-hit days-task-box"><input type="checkbox" class="done-check" data-cook-tick="${escapeHtml(`${taskId}|${p.id}`)}"${p.done ? ' checked' : ''} aria-label="${p.done ? 'Done' : 'Mark done'}: ${escapeHtml(cookSource(p, kind, list)?.name || p.name)}"></label>${cookName(p, kind, c, 'days-task-name', list, noPrep(task, p, list))}</div>`).join('')}</div>`;
 }
 const cookLeft = (taskId, date, done) => { const task = findTask(taskId), c = !done && cookKind(task) && cookOn(task, date, false); return c ? countText(c.picks.filter(p => !p.done).length) : ''; };
 // On an opened card, like its Steps (js/week.js stepsBox). date: the card's day; none on Tasks, which shows the next turn.
@@ -95,16 +131,29 @@ function cookBox(task, date = null, done = false) {
   if (date && (done ? !c : cookDate(appData, task, today) !== date)) return '';
   const k = COOK_KINDS[kind], picks = c?.picks || [], add = list && !done && !c?.doneOn && !task.paused ? `<button type="button" class="iconbtn links-add" data-action="cook-choose" data-cook-for="${escapeHtml(task.id)}" title="Choose ${k.name}" aria-label="Choose ${k.name}">${icon('plus')}</button>` : '';
   if (!add && !picks.length) return '';
-  return `<div class="links-box steps-box cook-box">${boxHead(k.title, picks.length, add)}${picks.map(p => `<div class="step-row cook-pick${p.done ? ' done' : ''}">${p.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${cookName(p, kind, c, 'link-row-name', list)}</div>`).join('')}</div>`;
+  return `<div class="links-box steps-box cook-box">${boxHead(k.title, picks.length, add)}${picks.map(p => `<div class="step-row cook-pick${p.done ? ' done' : ''}">${p.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${cookName(p, kind, c, 'link-row-name', list, noPrep(task, p, list))}</div>`).join('')}</div>`;
 }
 
-/* S370 (Elisabeth's yes 2026-12-31 10:02 PM): nobody has to guess the words. Quick add offers the names, for what Smorgas Board's list exists
-   and no open task has yet; a tap fills in the name. A closable tip, so it isn't in the way of someone who doesn't want it. */
+/* S370 (Elisabeth's yes 2026-12-31 10:02 PM): nobody has to guess the exact words. Once 'freezer' or 'spice' is typed in Quick add, it offers the name,
+   when Smorgas Board's list exists and there is no such open task yet; a tap fills it in. Never changed by itself: 'Defrost freezer' stays that. */
 const COOK_NAMES = { meals: 'Make freezer meals', mixes: 'Make spice mixes' };
 function cookIdeas() { return readCookList() ? Object.keys(COOK_NAMES).filter(k => !appData.tasks.some(t => cookKind(t) === k && !isFinished(appData, t))) : []; }
 function cookIdeasHtml() {
   const list = cookIdeas(); if (!list.length) return '';
-  return `<p class="field-hint cook-ideas" data-cook-ideas>From your recipes in Smorgas Board: ${list.map(k => `<button type="button" class="text-link" data-cook-name="${COOK_NAMES[k]}">${COOK_NAMES[k]}</button>`).join(' ')}</p>`;
+  return `<p class="field-hint cook-ideas" data-cook-ideas><span data-cook-offer>From your recipes in Smorgas Board: ${list.map(k => `<button type="button" class="text-link" data-cook-idea="${k}" data-cook-name="${COOK_NAMES[k]}">${COOK_NAMES[k]}</button>`).join(' ')}</span><span data-cook-next hidden></span></p>`;
+}
+/* S372 (Elisabeth 2026-12-31 10:12 PM: 'I don't want to see those links every time I add a task. I only want to see the suggestions after I've typed
+   freezer meals or spice mixes'): nothing until the name is about one of them, then only that one. A name that makes it such a task: what happens
+   next, without the X. tapped: the suggestion was tapped, so the line keeps its height and nothing under it moves. */
+const COOK_WORDS = { meals: /\bfreezer/i, mixes: /\b(spices?|seasonings?)\b/i };
+function syncCookIdeas(body, tapped = false) {
+  const el = body.querySelector('[data-cook-ideas]'); if (!el) return;
+  const name = body.querySelector('[data-field=name]').value.trim(), kind = cookKind({ name }), fits = b => !kind && COOK_WORDS[b.dataset.cookIdea].test(name);
+  const high = tapped ? el.getBoundingClientRect().height : 0, buttons = [...el.querySelectorAll('[data-cook-name]')]; buttons.forEach(b => { b.hidden = !fits(b); });
+  const offer = buttons.some(b => !b.hidden), next = el.querySelector('[data-cook-next]');
+  el.querySelector('[data-cook-offer]').hidden = !offer; next.hidden = !kind; next.textContent = kind ? `Before you shop, Today asks which ${kind === 'meals' ? 'meals' : 'mixes'} to make.` : '';
+  const x = el.querySelector('.tip-x'); if (x) x.hidden = !!kind;
+  el.classList.toggle('cook-quiet', !offer && !kind); el.style.minHeight = high ? `${high}px` : '';
 }
 
 /* ---------- choosing ---------- */
@@ -119,23 +168,28 @@ function openCookPicks(taskId) {
     title: `Choose ${k.name}`, noSave: !all.length, changed: () => picked.size !== first.size || [...picked].some(id => !first.has(id)),
     build: body => {
       if (!all.length) { body.innerHTML = `<p class="field-hint">${k.empty} In Smorgas Board, open Recipes, tap the three dots and then ${k.find}.</p><a class="text-link cook-board" href="${escapeHtml(MEAL_APP_URL)}">Open Smorgas Board</a>`; return; }
-      body.innerHTML = `<p class="field-hint">${date ? `What you pick is on your list ${n7(date, today)}, to check off one by one.` : 'What you pick goes under the task, to check off one by one.'}</p>${all.length > 8 ? `<div class="tdl-pick-top">${searchLine('cook-pick', '', `Search ${k.name}`)}</div>` : ''}<div class="change-task-list cook-list" role="group" aria-label="${k.title}"></div>`;
-      const box = body.querySelector('.cook-list');
+      body.innerHTML = `<p class="field-hint">${date ? `What you pick is on your list ${n7(date, today)}, to check off one by one.` : 'What you pick goes under the task, to check off one by one.'}</p>${all.length > 8 ? `<div class="tdl-pick-top">${searchLine('cook-pick', '', `Search ${k.name}`)}</div>` : ''}<div class="change-task-list cook-list" role="group" aria-label="${k.title}"></div><p class="pick-total" aria-live="polite"></p>`;
+      const box = body.querySelector('.cook-list'), timed = displaySetting('showMinutes') && taskMinutes(task) && !stepsOf(task).length;
+      const small = r => [r.line, timed && r.prep > 0 ? `${r.prep} min prep` : ''].filter(Boolean).join(' · ');
+      const total = () => {   // S371
+        const mine = all.filter(r => picked.has(r.id)).map(r => ({ minutes: r.pick && pickMinutes(r) === undefined ? r.pick.minutes : r.prep })), none = kind === 'meals' ? mine.filter(p => !(p.minutes > 0)).length : 0;
+        body.querySelector('.pick-total').innerHTML = mine.length ? `<strong>${mine.length} picked${timed ? `, ${minutesText(cookSum(task, mine))}` : ''}</strong>${timed && none ? `<br>${none === 1 ? '1 has' : `${none} have`} no prep time yet, so it may take longer.` : ''}` : '';
+      };
       const draw = () => {
         box.innerHTML = groups.map(([title, mine]) => {
           const shown = all.filter(r => (title === groups.at(-1)[0] ? r.gone : !r.gone && mine(r)) && (!q || r.name.toLowerCase().includes(q))); if (!shown.length) return '';
-          return `<div class="cook-group"><strong>${title}</strong><div class="change-task-rows">${shown.map(r => `<label class="choice-option${picked.has(r.id) ? ' selected' : ''}"><input type="checkbox" class="pick-check" value="${escapeHtml(r.id)}"${picked.has(r.id) ? ' checked' : ''}><span class="change-task-name">${escapeHtml(r.name)}${r.line ? `<small>${escapeHtml(r.line)}</small>` : ''}</span></label>`).join('')}</div></div>`;
+          return `<div class="cook-group"><strong>${title}</strong><div class="change-task-rows">${shown.map(r => `<label class="choice-option${picked.has(r.id) ? ' selected' : ''}"><input type="checkbox" class="pick-check" value="${escapeHtml(r.id)}"${picked.has(r.id) ? ' checked' : ''}><span class="change-task-name">${escapeHtml(r.name)}${small(r) ? `<small>${escapeHtml(small(r))}</small>` : ''}</span></label>`).join('')}</div></div>`;
         }).join('') || `<p class="empty-note">No ${k.name} match.</p>`;
       };
       body.querySelector('[data-action-input=cook-pick]')?.addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
-      box.addEventListener('change', e => { if (!e.target.matches('.pick-check')) return; if (e.target.checked) picked.add(e.target.value); else picked.delete(e.target.value); e.target.closest('label').classList.toggle('selected', e.target.checked); });
-      draw();
+      box.addEventListener('change', e => { if (!e.target.matches('.pick-check')) return; if (e.target.checked) picked.add(e.target.value); else picked.delete(e.target.value); e.target.closest('label').classList.toggle('selected', e.target.checked); total(); });
+      draw(); total();
     },
     onSave: () => {
       if (typeof showView !== 'function') loadData();   // Smorgas Today: Smorgas Chored may have saved since this window opened
       const t = findTask(taskId); if (!t) throw Error('This task is gone.');
       const list = groups.flatMap(([title, mine]) => all.filter(r => picked.has(r.id) && (title === groups.at(-1)[0] ? r.gone : !r.gone && mine(r))));
-      return commitChange(`Choose ${k.name}`, d => saveCookPicks(d, taskId, list.map(r => ({ id: r.pick?.id || r.id, name: r.name })), date, today));
+      return commitChange(`Choose ${k.name}`, d => saveCookPicks(d, taskId, list.map(r => ({ id: r.pick?.id || r.id, name: r.name, minutes: pickMinutes(r) === undefined ? r.pick?.minutes : r.prep })), date, today));
     }
   });
 }
@@ -145,7 +199,7 @@ function saveCookPicks(d, taskId, list, date, today) {
   const task = d.tasks.find(t => t.id === taskId), now = new Date().toISOString(), asked = cookAsk(d, task, today), old = openCook(task, today);
   const c = old && daysBetween(old.forDate || date || today, date || old.forDate || today) <= 14 ? old : { id: newId(), picks: [] };
   const were = new Map([...(old?.picks || [])].map(p => [p.id, p]));
-  c.picks = list.map(x => { const p = were.get(x.id); return p ? { ...p, name: x.name, ...(c === old ? {} : { done: false, at: now }) } : { id: x.id, name: x.name, done: false, at: now }; });
+  c.picks = list.map(x => { const p = were.get(x.id); const time = x.minutes === undefined ? {} : { minutes: x.minutes }; return p ? { ...p, name: x.name, ...time, ...(c === old ? {} : { done: false, at: now }) } : { id: x.id, name: x.name, ...time, done: false, at: now }; });
   c.chosenOn = today; c.forDate = date; if (asked) c.asked = true; else if (c.asked && old?.chosenOn !== today) delete c.asked;
   task.cook = c; touch(task);
   if (c.picks.length && c.picks.every(p => p.done)) finishCook(d, task, today, today);   // she took off what she didn't get to
@@ -166,6 +220,7 @@ function finishCook(d, task, date, today) {
 function closeCook(task, log, date) {
   const c = task?.cook; if (!c || c.doneOn || date < (c.chosenOn || '') || !cookKind(task)) { if (c && log && c.doneOn === date) log.cook = c.id; return; }
   if (log) { log.cook = c.id; if (log.partId && !task.parts.every(p => stepIsDone(task, p, date))) return; }
+  if (log && !log.partId && !log.turnStep && log.minutes) log.minutes = cookSum(task, c.picks);
   c.doneOn = date; const now = new Date().toISOString();
   c.picks.forEach(p => { if (!p.done) Object.assign(p, { done: true, at: now, whole: true }); });
 }
@@ -197,7 +252,8 @@ function tickCook(key, on) {
 function takeCookTicks() {
   const today = todayString(), ticks = readCookList()?.ticks || [], news = [];
   for (const t of ticks) for (const task of appData.tasks) { const c = task.cook?.id === t.turn && openCook(task, today), p = c && c.picks.find(x => x.id === t.id); if (p && t.at > p.at && p.done !== t.done) news.push({ ...t, taskId: task.id }); }
-  if (!news.length || !saveQuietly(d => news.sort((a, b) => a.at < b.at ? -1 : 1).forEach(t => setCookDone(d, t.taskId, t.id, t.done, today, t.at)))) return false;
+  const times = takeCookMinutes(clone(appData), today);
+  if (!news.length && !times || !saveQuietly(d => { takeCookMinutes(d, today); news.sort((a, b) => a.at < b.at ? -1 : 1).forEach(t => setCookDone(d, t.taskId, t.id, t.done, today, t.at)); })) return false;
   if (typeof currentView === 'undefined' || ['today', 'week', 'tasks'].includes(currentView)) renderView();
   return true;
 }
