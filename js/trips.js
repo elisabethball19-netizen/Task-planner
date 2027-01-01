@@ -647,10 +647,10 @@ function prepGroupAll(t, key) {
 }
 function triSwitchHtml(key, on, n, name) {
   const pos = n && on === n ? 'on' : on === 0 ? 'off' : 'mixed';
-  const body = pos === 'on' ? '<rect x="1" y="1" width="38" height="21" rx="10.5" fill="#3f7a5c" stroke="#33634a"/><circle cx="29" cy="11.5" r="8" fill="#fff"/>'
-    : pos === 'off' ? '<rect x="1" y="1" width="38" height="21" rx="10.5" fill="#c4cbd1" stroke="#8c969f"/><circle cx="11" cy="11.5" r="8" fill="#fff"/>'
-    : '<rect x="1" y="1" width="38" height="21" rx="10.5" fill="#c4cbd1" stroke="#8c969f"/><circle cx="20" cy="11.5" r="8" fill="#3f7a5c" stroke="#fff" stroke-width="1.5"/>';
-  return `<button type="button" class="trip-sec-all" data-trip-secall="${escapeHtml(key)}" data-state="${pos}" role="switch" aria-checked="${pos === 'on' ? 'true' : pos === 'off' ? 'false' : 'mixed'}" title="Turn all ${escapeHtml(name)} on or off" aria-label="Turn all ${escapeHtml(name)} on or off"><svg viewBox="0 0 40 23" width="34" height="20" aria-hidden="true">${body}</svg></button>`;
+  const body = pos === 'on' ? '<rect x=".5" y=".5" width="31" height="18" rx="9" fill="#3f7a5c" stroke="#33634a"/><circle cx="22.5" cy="9.5" r="6.5" fill="#fff"/>'
+    : pos === 'off' ? '<rect x=".5" y=".5" width="31" height="18" rx="9" fill="#c4cbd1" stroke="#8c969f"/><circle cx="9.5" cy="9.5" r="6.5" fill="#fff"/>'
+    : '<rect x=".5" y=".5" width="31" height="18" rx="9" fill="#c4cbd1" stroke="#8c969f"/><circle cx="16" cy="9.5" r="6.5" fill="#3f7a5c" stroke="#fff" stroke-width="1.5"/>';
+  return `<button type="button" class="trip-sec-all" data-trip-secall="${escapeHtml(key)}" data-state="${pos}" role="switch" aria-checked="${pos === 'on' ? 'true' : pos === 'off' ? 'false' : 'mixed'}" title="Turn all ${escapeHtml(name)} on or off" aria-label="Turn all ${escapeHtml(name)} on or off"><svg viewBox="-1 0 34 19" width="34" height="19" aria-hidden="true">${body}</svg></button>`;
 }
 // Meal Rotation's master list button (list-check icon), on Organize and Prep rows.
 const MASTER_LIST_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>';

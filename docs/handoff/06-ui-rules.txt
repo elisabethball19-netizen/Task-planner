@@ -118,3 +118,4 @@ RULES
 108. Leaving a window with many settings (X, Back or a tap outside) asks Save / Don't save / Keep editing, only when something was changed; small windows never ask. [her ask 2026-12-31, S352]
 109. In a page video, whatever opens shows the tap that opens it first, long enough to see, high on the picture when there is a choice, and the change stays in view after the window closes. [Elisabeth 2026-12-31, S362]
 110. Suggestions for what is being typed open as a list under the box, over the form (`.name-drop`), never as text links in the form; an ordinary name shows none (Elisabeth 2026-12-31, S372, S374).
+111. Every on/off switch is drawn 32 x 19, the all-on-or-off ones too, 3px in from the row's left edge; its tap area stays 44 x 31 (`::before` on the switch), and tapping its words works. Never a second size. Same in Smorgas Board (its rule 77). (Elisabeth's ask 2027-01-01 7:25 AM Pacific, S380)
