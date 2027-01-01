@@ -303,6 +303,17 @@ function sharedEventsOut(data, today) {
     .map(([e, t]) => ({ id: t.key, board: (t.linked && e.board.id) || null, ...t.own, ...(t.repeat !== 'none' ? { repeat: t.repeat } : {}), ...(t.linked && e.board.made && seen[e.id] ? { base: seen[e.id] } : {}) })),
   gone: (data.settings?.sharedGone || []).filter(g => g.on >= today) };
 }
+/* Undo of a trip or visit just added, or Redo of a deletion, takes it off in Smorgas Board too, if the event there came from this one. to: the data
+   about to be shown, which gets the line in sharedGone. */
+function trackSharedUndo(was, to, today = todayString()) {
+  const there = readBoardEvents(); if (!there) return;
+  for (const e of was.events || []) {
+    const t = sharedTurn(e, today); if (!t || t.own.end < today || to.events.some(x => x.id === e.id)) continue;
+    const item = there.events.find(x => x.task === t.key || (t.linked && x.id === e.board.id)), gone = to.settings.sharedGone || [], old = gone.find(g => g.id === t.key);
+    if (!old && !item?.base) continue;
+    to.settings = { ...to.settings, sharedGone: [...gone.filter(g => g !== old), { id: t.key, board: item?.id || old?.board || null, both: old ? old.both : true, on: t.own.end, at: Date.now() }] };
+  }
+}
 // The same event under another name, or a day longer or shorter: a word in common, or the same kind on mostly the same days (as in Smorgas Board).
 function sameSharedEvent(a, b) {
   if (a.start > b.end || a.end < b.start || (a.kind !== b.kind && a.kind !== 'other')) return 0;

@@ -164,6 +164,7 @@ function touch(record) { record.changedAt = Date.now(); return record; }
 function stepHistory(from, to) {
   if (!from.length) return null;
   const step = from[from.length - 1];
+  if (typeof trackSharedUndo === 'function') trackSharedUndo(appData, step.data);   // js/calendar.js
   if (!writeData(step.data)) { showAppMessage('Your phone could not save that. Nothing was changed.'); return null; }
   from.pop();
   to.push({ label: step.label, data: appData });
