@@ -60,6 +60,28 @@ function readRestockTicks() {
   try { const v = JSON.parse(window.localStorage.getItem(RESTOCK_TICKS_KEY) || 'null'); return v && v.app === 'meal-rotation' && v.version === 1 && Array.isArray(v.ticks) ? v.ticks.filter(t => t && typeof t.id === 'string' && Number.isFinite(t.since) && !Number.isNaN(Date.parse(t.at))) : []; } catch (_) { return []; }
 }
 
+/* S369 (her go 2026-12-31 9:06 PM): freezer meals and spice mixes for a task here (js/cook.js). Smorgas Board writes the first, only read here:
+   { app:'meal-rotation', version:1, shopDay:''|'Saturday'…, meals:[{ id, ids, name, on, kept, line }], mixes:[{ …, state:'low'|'new'|'ok' }],
+   ticks:[{ turn, id, done, at }] }; ids: every copy of that recipe, kept false = there only because it is picked. This app writes the second,
+   only read there: cookHandoff in js/cook.js. Not part of either backup. */
+const COOK_LIST_KEY = `${APP_IS_TEST ? 'mealRotationTestSandboxV1:' : ''}sharedHandoffV1:freezerAndMixes`, COOK_PICKS_KEY = `${APP_IS_TEST ? 'mealRotationTestSandboxV1:' : ''}sharedHandoffV1:cookPicks`;
+let cookListRaw = null, cookListSeen = null;
+function readCookList() {
+  try {
+    const raw = window.localStorage.getItem(COOK_LIST_KEY); if (raw === cookListRaw) return cookListSeen;
+    const v = JSON.parse(raw || 'null'), rows = list => (Array.isArray(list) ? list : []).filter(r => r && typeof r.id === 'string' && typeof r.name === 'string').map(r => ({ ...r, ids: Array.isArray(r.ids) ? r.ids : [r.id], line: typeof r.line === 'string' ? r.line : '', kept: r.kept !== false }));
+    cookListRaw = raw;
+    return cookListSeen = v && v.app === 'meal-rotation' && v.version === 1 ? { shopDay: v.shopDay || '', meals: rows(v.meals), mixes: rows(v.mixes), ticks: (Array.isArray(v.ticks) ? v.ticks : []).filter(t => t && typeof t.turn === 'string' && typeof t.id === 'string' && !Number.isNaN(Date.parse(t.at))) } : null;
+  } catch (_) { return null; }
+}
+function writeCookHandoff(handoff) {
+  try {
+    const old = JSON.parse(window.localStorage.getItem(COOK_PICKS_KEY) || 'null');
+    if (old ? JSON.stringify(old.turns) === JSON.stringify(handoff.turns) : !handoff.turns.length) return true;   // unchanged: no write
+  } catch (_) {}
+  try { window.localStorage.setItem(COOK_PICKS_KEY, JSON.stringify({ ...handoff, writtenAt: new Date().toISOString() })); return true; } catch (_) { return false; }
+}
+
 /* Her ask 2026-12-22 2:18 PM: trip food she adds in Meal Rotation's Trip groceries comes back to the trip's packing
    list. Written only by Meal Rotation, read only here (shape agreed with its thread):
    { app:'meal-rotation', version:1, adds:[{ id, name, tripId ('<event id>@<start>', or null = master list only), at }] }.

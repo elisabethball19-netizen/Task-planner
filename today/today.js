@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v271';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v272';   // keep equal to SHELL_VERSION in today/service-worker.js
 const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
 
 // From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
@@ -28,7 +28,7 @@ function todoCard(today) {
   if (needsWelcome() || !appData.week) return '<section class="days-card today-todos"><div class="days-group"><span class="days-none">Nothing planned</span></div></section>';
   const todayIdx = todayIndex(today);
   const everyDay = everyDayItems(today);
-  const planned = plannedItems(todayIdx);
+  const planned = [...cookAskItems(today), ...plannedItems(todayIdx)];   // S369: 'Choose freezer meals for Saturday'
   const calendar = calendarItems(today, today);
   return `<section class="days-card today-todos">${dayList(todayIdx, everyDay.filter(x => !x.mealPrep), planned, [...everyDay.filter(x => x.mealPrep), ...mealItems(today)], calendar, restockAskHtml(today))}</section>`;
 }
@@ -77,12 +77,14 @@ function renderView() {
 }
 
 // Always work from what is saved now: Task Planner or Meal Rotation may have changed it while this page was open.
-function reload() { undoStack = []; redoStack = []; loadData(); renderView(); refreshWeather(); }
+function reload() { undoStack = []; redoStack = []; loadData(); if (!takeCookTicks()) renderView(); refreshWeather(); }
 
 document.getElementById('view').addEventListener('change', event => {
   // One step of an opened task (S317), if it is still there.
   const step = event.target.closest('[data-step-tick]');
   if (step) { const id = step.closest('[data-steps-task]').dataset.stepsTask, part = step.dataset.stepTick, on = step.checked; loadData(); if (findTask(id)?.parts.some(p => p.id === part)) tickStep(id, part, on); else renderView(); return; }
+  const cook = event.target.closest('[data-cook-tick]');   // a picked freezer meal or spice mix (S369)
+  if (cook) { const on = cook.checked; loadData(); tickCook(cook.dataset.cookTick, on); return; }
   const box = event.target.closest('[data-check]'); if (!box) return;
   const key = box.dataset.check;
   loadData();
@@ -108,7 +110,7 @@ document.getElementById('view').addEventListener('click', event => {
 onDataChange(renderView);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
 window.addEventListener('pageshow', event => { if (event.persisted) reload(); });
-window.addEventListener('storage', event => { if (event.key === null || event.key === STORAGE_PREFIX + DATA_KEY || event.key === MEAL_TODOS_KEY || event.key === MEAL_TICKS_KEY) reload(); });
+window.addEventListener('storage', event => { if (event.key === null || event.key === STORAGE_PREFIX + DATA_KEY || event.key === MEAL_TODOS_KEY || event.key === MEAL_TICKS_KEY || event.key === COOK_LIST_KEY) reload(); });
 
 {
   const fab = document.createElement('button'); fab.type = 'button'; fab.id = 'quickAdd'; fab.className = 'quick-add-fab';
@@ -116,5 +118,5 @@ window.addEventListener('storage', event => { if (event.key === null || event.ke
   fab.addEventListener('click', openAddToday); document.body.append(fab);
 }
 loadData();
-renderView();
+if (!takeCookTicks()) renderView();
 refreshWeather();   // js/weather.js

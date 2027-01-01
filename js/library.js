@@ -210,7 +210,7 @@ function taskRow(task, showGroup = false) {
       ${task.paused || finished ? '' : pauseButton}
       ${task.paused || (isRepeating(task) && isEveryDayTask(task)) ? '' : isRepeating(task) && (plannedDates(task).length || laterDate(appData, task)) ? `<button type="button" class="task-action" data-action="schedule">${icon('move')}<span>Reschedule</span></button>` : `<button type="button" class="task-action" data-action="schedule">${icon('week')}<span>Schedule</span></button>`}
       ${canPin(appData, task) ? `<button type="button" class="task-action" data-action="pin-task" aria-pressed="${!!task.pinTop}">${icon(task.pinTop ? 'pinOn' : 'pin')}<span>${task.pinTop ? 'Unpin' : 'Pin'}</span></button>` : ''}${canSplit(appData, task, todayString()) ? `<button type="button" class="task-action" data-action="split-task">${icon('split')}<span>Split it up</span></button>` : ''}</div>`;
-    html += links + stepsBox(task, `t:${task.id}`, !finished);
+    html += links + cookBox(task) + stepsBox(task, `t:${task.id}`, !finished);
   }
   return html + '</div>';
 }

@@ -1470,3 +1470,11 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 @keyframes help-again{0%{opacity:0;translate:0 -6px}8%,90%{opacity:1;translate:0 0}100%{opacity:0}}
 .help-again-lit{border-radius:10px;animation:help-again-lit 4.5s ease-out}@keyframes help-again-lit{0%,85%{box-shadow:0 0 0 2px #8caaca inset;background-color:#e7f0fa}100%{box-shadow:0 0 0 2px transparent inset}}
 @media (max-height:700px){.page-video-foot{flex-flow:row wrap;justify-content:center;gap:4px 0;bottom:calc(3% + env(safe-area-inset-bottom,0px))}.page-video-dialog .page-video-foot .page-video-again{padding:0 9px;font-size:15px;white-space:nowrap}.page-video-foot::before{content:'';order:1;flex-basis:100%}.page-video-foot .page-video-again{order:2}}
+/* S369 freezer meals and spice mixes (js/cook.js): the picks under their task (names open the recipe), on its card, and the window to choose them. */
+.cook-rows .cook-link,.cook-pick .cook-link{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.cook-rows .done .cook-link{text-decoration:line-through}
+.cook-rows small,.cook-pick small{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+.cook-pick{display:flex;align-items:flex-start;gap:6px;min-height:40px;padding:5px 0}
+.cook-pick .link-row-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.cook-group+.cook-group{margin-top:12px}
+.cook-group .change-task-rows{padding:0}

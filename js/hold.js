@@ -34,7 +34,7 @@ function holdLine(row) {
   if (kind === 'e') { const e = appData.week?.entries.find(x => x.id === id), t = e && entryTask(appData, e); return t?.id ? holdTask(t.id) : null; }
   if (kind === 'l') return holdTask(appData.doneLog.find(l => l.id === id)?.taskId);
   if (kind === 'g' || kind === 'x') return holdTask(lineTaskId(key));   // a task's steps on one day (S199)
-  if (kind === 'd') return holdTask(id);
+  if (kind === 'd' || kind === 'c') return holdTask(id);
   if (kind === 'p' || kind === 'u') return holdTask(id.split(':')[0]);
   if (kind === 'b') return holdEvent(id);
   if (kind === 'q') { const [eventId, prepId, start] = id.split('|'); return appData.events.find(x => x.id === eventId)?.kind === 'trip' ? () => openTripPrepDialog(eventId, prepId, renderView, { master: true }) : holdEvent(eventId, start); }

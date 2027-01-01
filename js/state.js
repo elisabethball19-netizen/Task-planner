@@ -123,6 +123,7 @@ function writeData(data) {
 function shareCalendar(data = appData) {
   try { if (typeof calendarHandoff === 'function') writeCalendarHandoff(calendarHandoff(data, localDateString())); } catch (_) {}
   try { if (typeof restockHandoff === 'function') writeRestockHandoff(restockHandoff(data)); } catch (_) {}   // D9: and the To buy list
+  try { if (typeof cookHandoff === 'function') writeCookHandoff(cookHandoff(data, localDateString())); } catch (_) {}   // S369: picked freezer meals and spice mixes
 }
 
 // Most changes show no message (S211), so one still up from an earlier change goes: its Undo would take back the wrong step.
