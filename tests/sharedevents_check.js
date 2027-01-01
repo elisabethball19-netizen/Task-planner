@@ -1,6 +1,6 @@
 /* O26 events shared with Smorgas Board (js/calendar.js takeBoardEvents, sharedEventsOut; js/storage.js readBoardEvents), its side alone with a made-up
    list from Smorgas Board: adding, no doubles, repeating and past ones, bad lists, tasks leaving those days, an open window, deleting, restore.
-   Both real apps together: tests/v1198_shared_events_browser.py in the meal-rotation repository.
+   Both real apps together: tests/v1199_shared_events_browser.py in the meal-rotation repository.
    Run from the repo root: node tests/sharedevents_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
