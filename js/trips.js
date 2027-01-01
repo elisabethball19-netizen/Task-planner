@@ -94,7 +94,7 @@ function leaveTripPages() {
 function openTripPage(eventId, start = null, { replace = false, tab = 'pack' } = {}) {
   const e = eventId && tripOf(eventId);
   if (e) start = start || tripStartFor(e, todayString());
-  const state = packTabState();
+  pastTripsOpen = false; const state = packTabState();
   if (e && tripEndOf(e, start) >= todayString() && !packTabTrip(appData) && !state.hidden.some(h => packTabIs({ event: e, start }, h))) appStorage.write(PACK_TAB_KEY, { ...state, brought: { eventId, start } });
   showView('trip', { params: e ? { eventId, start, tab } : { tab }, replace: replace || currentView === 'trip' });   // one step for all the packing pages
 }
@@ -112,24 +112,28 @@ function tripHead({ event, start }, tools = '') {
   return `<div class="page-title-row trip-title-row"><h2 class="view-page-title" tabindex="-1"><button type="button" class="trip-pick" data-trip-action="trips" aria-haspopup="dialog" aria-label="${escapeHtml(`${event.name}. Other trips`)}"><span>${escapeHtml(event.name)}</span>${icon('chevronDown')}</button></h2>${tools}</div>${past ? `<p class="trip-dates">${escapeHtml(`Past trip · ${tripDatesShort(event, start)}`)}</p>` : ''}
     <div class="library-tabs trip-tabs" role="tablist">${TRIP_TABS.map(([k, label]) => `<button type="button" class="library-tab" role="tab" data-trip-nav="${k}" aria-selected="${k === tab}">${label}</button>`).join('')}</div>`;
 }
-// Trips to open: the ones coming up, then the ones over (their lists and notes stay).
+// Trips to open: the ones coming up, then the ones over (their lists and notes stay). The ones over are closed each time the
+// list opens, with how many there are (S384, Elisabeth's ask 2027-01-01: 'This list could get very long').
+let pastTripsOpen = false;
 function tripListHtml(now = '') {
   const row = (x, sub) => { const k = packKey(x.event, x.start); return `<button type="button" class="trip-list-row" data-trip-open="${escapeHtml(`${x.event.id}|${x.start}`)}"${k === now ? ' aria-current="true"' : ''}><span class="trip-list-dot" aria-hidden="true"></span><span><strong>${escapeHtml(x.event.name)}</strong><small>${escapeHtml(sub)}</small></span></button>`; };
-  const part = (title, list, sub) => list.length ? `<div class="field">${sectionHead(title)}<div class="trip-list">${list.map(x => row(x, sub(x))).join('')}</div></div>` : '';
-  return part('Coming up', packHubTrips(appData), x => `${tripDatesShort(x.event, x.start)} · ${packedText(appData, x.event, x.start)}`)
-    + part('Past trips', pastTrips(appData), x => [tripDatesShort(x.event, x.start), tripKindName(appData, x.event, x.start)].filter(Boolean).join(' · '));
+  const list = (rows, sub) => `<div class="trip-list">${rows.map(x => row(x, sub(x))).join('')}</div>`;
+  const next = packHubTrips(appData), past = pastTrips(appData), n = past.length;
+  return (next.length ? `<div class="field">${sectionHead('Coming up')}${list(next, x => `${tripDatesShort(x.event, x.start)} · ${packedText(appData, x.event, x.start)}`)}</div>` : '')
+    + (n ? `<div class="field"><button type="button" class="cal-section-head trip-past-btn" data-trip-past aria-expanded="${pastTripsOpen}"><span class="cal-section-title">Past trips (${n})</span>${icon(pastTripsOpen ? 'chevronUp' : 'chevronDown')}</button>${pastTripsOpen ? list(past, x => [tripDatesShort(x.event, x.start), tripKindName(appData, x.event, x.start)].filter(Boolean).join(' · ')) : ''}</div>` : '');
 }
 function openTripFrom(key) {
   const [eventId, start] = key.split('|'), e = tripOf(eventId); if (!e) return;
   pickedTrip = packKey(e, start); openTripPage(eventId, start, { replace: true, tab: TRIP_POPS[tripTab()] || tripTab() });
 }
 function openTripList() {
-  const t = viewTrip();
+  const t = viewTrip(); pastTripsOpen = false;
   const dlg = openFormDialog({
     title: 'Trips', sheet: true, noSave: true, refresh: () => draw(),
     build: body => {
       body.addEventListener('click', e => {
         const b = e.target.closest('[data-trip-open]'); if (b) { const key = b.dataset.tripOpen; leaveDialogsThen(() => openTripFrom(key)); return; }
+        if (e.target.closest('[data-trip-past]')) { pastTripsOpen = !pastTripsOpen; draw(); body.querySelector('[data-trip-past]').focus({ preventScroll: true }); return; }
         if (e.target.closest('[data-trip-add]')) leaveDialogsThen(addTripHere);
       });
     }
@@ -757,6 +761,7 @@ function tripNotesTab(event, start) {
 function handleTripsClick(event) {
   if (document.getElementById('view').dataset.view !== 'trip') return false;
   const el = s => event.target.closest(s), t = viewTrip();
+  if (el('[data-trip-past]')) { pastTripsOpen = !pastTripsOpen; renderView(); document.querySelector('#view [data-trip-past]')?.focus({ preventScroll: true }); return true; }
   const go = el('[data-trip-open]'); if (go) { openTripFrom(go.dataset.tripOpen); return true; }
   const nav = el('[data-trip-nav]'); if (nav) { openTripTab(nav.dataset.tripNav); return true; }
   const master = el('[data-master-list]'); if (master) { openMasterList(master.dataset.masterList); return true; }

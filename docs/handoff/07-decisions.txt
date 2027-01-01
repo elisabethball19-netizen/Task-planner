@@ -465,3 +465,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2027-01-01 8:13 AM Pacific (Elisabeth) S381: tasks in the three-dots lists are indented a little, in all five. WHY: so they look different from the headings. Replaces S295's lining up.
 - 2027-01-01 7:25 AM Pacific (Elisabeth's yes) S382: every switch in both apps is the size of Hide checked. WHY: lighter, and one size everywhere. So it stays easy to tap for everyone, only the picture is smaller, not the tap area.
 - 2027-01-01 (Elisabeth's idea and yes) S383: a tap on a day's weather opens the National Weather Service forecast for the town. WHY: the icon and high are only a summary; the official page has the rest, so the app needs no weather page of its own.
+- 2027-01-01 12:01 PM Pacific (Elisabeth) S384: Past trips start closed in the Trips list, with how many there are. WHY: the list could get very long.

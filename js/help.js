@@ -116,7 +116,7 @@ const HELP_PAGES = [
   { id: 'packing', label: 'Packing', intro: 'This page helps you pack for your next trip.', items: [
     ['Start a list', 'On This Week, tap Plan ahead {week} and add your trip. Under Create packing list, pick the trip type, the weather and who’s going. The app fills in the list.'],
     ['The Pack button', 'Pack shows in the bottom bar from 2 months before a trip until 3 days after it. You can change when it shows in Settings {settings}, under Display. Tap the suitcase at the top to hide it, and again to bring it back.', null, 'suitcase'],
-    ['Other trips', 'Tap the trip’s name to switch to another trip, add one, or open a past one to read its list or write notes.', null, 'chevronDown'],
+    ['Other trips', 'Tap the trip’s name to switch to another trip, or add one. Tap Past trips to open an old one and read its list or write notes.', null, 'chevronDown'],
     ['The tabs', 'Pack is your list to tick off. Trip prep has the jobs to do before you leave and after you get back. Notes is for what to remember on your next trip of this type.'],
     ['On Pack', 'Tap an item when it’s packed. If you need several, each tap counts one. Hold the box to pack them all, or hold the name to edit the item.', [
       ['print', 'Print', 'Print the list, or save it as a PDF. Print one list for everyone, a page for each person, or just one bag.'],

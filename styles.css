@@ -909,6 +909,8 @@ body:has(.form-dialog) .type-bar,body:has(#settingsPanel:not([hidden])) .type-ba
 .trip-pick svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .trip-title-row+.trip-dates{margin-bottom:4px}
 .trip-notes-for{margin:0 0 10px;font-size:calc(14px * var(--text-factor,1));color:#56626c;overflow-wrap:anywhere}
+.trip-past-btn{width:100%;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.trip-past-btn svg{flex:none;width:22px;height:22px;margin-right:2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .trip-list{border-top:1px solid #e8ebee}
 .trip-list-row{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:52px;padding:9px 2px;border:0;border-bottom:1px solid #e8ebee;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .trip-list-row>span:last-child{min-width:0;overflow-wrap:anywhere}
