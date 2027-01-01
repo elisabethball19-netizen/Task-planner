@@ -64,7 +64,7 @@ function openSettingList({ title, changed, top = () => '', head = () => '', tip 
         box.innerHTML = (q ? '' : head()) + (hint ? `<p class="field-hint" data-set-tip>${hint[2] || escapeHtml(hint[1])}</p>` : '') + (shown.map(s => {
           const whole = all.find(x => x.key === s.key), open = !closed.has(s.key);
           return masterFold({ key: s.key, name: s.name, count: count(whole.items), open, cls: foldRight ? 'fold-right' : '', data: `data-set-sec="${s.key}"`, tap: `data-set-fold="${s.key}"`,
-            tools: s.items.length === whole.items.length ? tools(whole) : '', body: `<div class="tdl-pick-list set-rows">${s.key === 'paused' ? PAUSED_NOTE : ''}${s.items.map(row).join('')}</div>` });
+            tools: s.items.length === whole.items.length ? tools(whole) : '', body: `<div class="tdl-pick-list set-rows">${s.key === 'paused' ? PAUSED_NOTE : s.key === 'new' ? NEW_NOTE : ''}${s.items.map(row).join('')}</div>` });
         }).join('') || `<p class="empty-note">${q ? 'No tasks match.' : none}</p>`);
         const el = box.querySelector('[data-set-tip]'); if (el) dismissibleTip(panel, el, hint[0]);
       };
@@ -79,7 +79,7 @@ function openSettingList({ title, changed, top = () => '', head = () => '', tip 
 }
 // A list of switches. isOn(task) reads the draft, set(task, on) writes it.
 function switchList({ what, isOn, set, ...rest }) {
-  const meta = t => [scheduleText(t), helperName(appData, t)].filter(Boolean).join(' · ');
+  const meta = t => [isRepeating(t) ? scheduleText(t) : 'One-time', helperName(appData, t)].filter(Boolean).join(' · ');
   return openSettingList({
     ...rest,
     count: items => `${items.filter(isOn).length} of ${items.length} on`,
@@ -99,7 +99,26 @@ function switchList({ what, isOn, set, ...rest }) {
 
 /* Company, trips and holidays (S195, S343 her ask 2026-12-31 for the third tab): on = the app may plan the task then, her wording ('can be
    scheduled'), so the other way round from Edit task's 'Don't schedule…'. The tabs keep one draft. Holidays are the ones that are on in
-   Settings (js/holidays.js). */
+   Settings (js/holidays.js).
+   A task she just made stands on top of each tab under New until she has confirmed it there (S378, her ask 2027-01-01 7:26 AM: she often forgets a
+   switch when she adds a task), like New in Meal Rotation's Master grocery list: the check confirms the tabs she looked at, X and Back don't.
+   task.newIn holds the tabs still to confirm. */
+const NEW_NOTE = '<p class="field-hint paused-note">New tasks stay on top until you tap the check.</p>';
+// Outdoor tasks has it too, for one-time tasks as well (S379, her yes 2027-01-01 7:52 AM).
+const outdoorFits = t => !(isRepeating(t) && isEveryDayTask(t));   // daily tasks have no other day
+const isNewIn = (t, tab) => (tab === 'outdoor' ? outdoorFits(t) : isRepeating(t)) && !t.paused && !!t.newIn?.includes(tab);
+function confirmNew(task, tabs) { const left = (task.newIn || []).filter(k => !tabs.has(k)); if (left.length) task.newIn = left; else delete task.newIn; return task; }
+function newOnTop(data, tab, fits) {
+  const fresh = t => fits(t) && isNewIn(t, tab), items = settingSections(data, fresh).flatMap(s => s.items).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return [...(items.length ? [{ key: 'new', name: 'New', items }] : []), ...settingSections(data, t => fits(t) && !fresh(t))];
+}
+// The check: saves the changed tasks and confirms what was new on the lists in `seen`.
+function saveAndConfirm(label, edited, seen, also = null) {
+  const isNew = t => [...seen].some(k => isNewIn(t, k)), confirm = d => d.tasks.forEach(t => { if (isNew(t)) touch(confirmNew(t, seen)); });
+  if (edited.length || also) return commitTaskSettings(label, edited.map(t => confirmNew(t, seen)), d => { confirm(d); also?.(d); });
+  if (appData.tasks.some(isNew)) saveQuietly(confirm);   // only looked at: nothing for Undo to take back
+  return true;
+}
 const awayText = v => v === 0 ? 'None' : v === 'usual' ? 'My usual time' : timeText(v);
 const AWAY_ASKS = { company: 'How much time do you want for tasks while company’s here?', holidays: 'How much time do you want for tasks on holidays?' };
 // What that leaves out, so a switch that is on never looks like a promise (S353, shorter since S357).
@@ -117,7 +136,7 @@ function saveAwayTimes(d, times, today) {
 const KEEP_OFF_TABS = [['noCompany', 'Company', 'Plan with company', 'set-company-3', 'while you have company.'], ['noTrips', 'Trips', 'Plan on trips', 'set-trips-3', 'while you’re on a trip.'],
   ['noHolidays', 'Holidays', 'Plan on holidays', 'set-holiday-tasks', 'on holidays. To choose which holidays count, open Settings, then This Week.']];
 function openKeepOffList() {
-  const draft = { noCompany: new Map(), noTrips: new Map(), noHolidays: new Map() }; let tab = 'noCompany';
+  const draft = { noCompany: new Map(), noTrips: new Map(), noHolidays: new Map() }; let tab = KEEP_OFF_TABS.find(([k]) => appData.tasks.some(t => isNewIn(t, k)))?.[0] || 'noCompany'; const seen = new Set([tab]);
   const saved = { noCompany: t => !!t.noCompany, noTrips: offTrips, noHolidays: t => !!t.noHolidays }, off = (key, t) => draft[key].has(t.id) ? draft[key].get(t.id) : saved[key](t);
   const now = () => KEEP_OFF_TABS.find(([k]) => k === tab);
   const times = {}, timeOf = kind => kind in times ? times[kind] : awayWork(appData, kind), kindOf = () => ({ noCompany: 'company', noHolidays: 'holidays' })[tab];
@@ -132,15 +151,15 @@ function openKeepOffList() {
     },
     tip: () => [now()[3], `Turn on the tasks that can be planned ${now()[4]} “About every” tasks that are off go on another day when there’s time. Tasks with set days or dates go on the first free day after, unless their next turn is within a week.`],
     what: () => now()[2],
-    sections: () => settingSections(appData, isRepeating),
+    sections: () => newOnTop(appData, tab, isRepeating),
     isOn: t => !off(tab, t), set: (t, on) => { if (saved[tab](t) === !on) draft[tab].delete(t.id); else draft[tab].set(t.id, !on); },
     wire: ({ body, redraw }) => body.addEventListener('click', e => {
       const pick = e.target.closest('[data-field=away-time]'), kind = kindOf();
       if (pick) { openChoiceDialog({ title: pick.previousElementSibling.textContent, value: timeOf(kind), choices: AWAY_WORK.map(v => ({ value: v, label: awayText(v) })), onPick: v => { times[kind] = v === 'usual' ? v : Number(v); redraw(); } }); return; }
       const b = e.target.closest('[data-off-tab]'); if (!b) return;
-      tab = b.dataset.offTab; body.querySelectorAll('[data-off-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
+      tab = b.dataset.offTab; seen.add(tab); body.querySelectorAll('[data-off-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); redraw();
     }),
-    onSave: () => commitTaskSettings('Company, trips and holidays', appData.tasks.filter(t => Object.values(draft).some(m => m.has(t.id))).map(t => setKeepOff(clone(t), draft.noTrips.get(t.id) ?? null, draft.noCompany.get(t.id) ?? null, draft.noHolidays.get(t.id) ?? null)), timesChanged() ? d => saveAwayTimes(d, times, todayString()) : null)
+    onSave: () => saveAndConfirm('Company, trips and holidays', appData.tasks.filter(t => Object.values(draft).some(m => m.has(t.id))).map(t => setKeepOff(clone(t), draft.noTrips.get(t.id) ?? null, draft.noCompany.get(t.id) ?? null, draft.noHolidays.get(t.id) ?? null)), seen, timesChanged() ? d => saveAwayTimes(d, times, todayString()) : null)
   });
 }
 
@@ -196,9 +215,9 @@ function openOutdoorList() {
   return switchList({
     title: 'Outdoor tasks', changed: () => draft.size > 0, none: 'No tasks yet.', what: () => 'Outdoor task',
     tip: () => weatherTown(appData) ? ['set-outdoor', 'Turn on the tasks you do outside. The app plans them away from rain and strong wind when the week has a better day.'] : ['set-outdoor-town', 'Turn on the tasks you do outside. To plan them on dry days, the app also needs your town: open Settings, then Weather.'],
-    sections: () => settingSections(appData, t => !(isRepeating(t) && isEveryDayTask(t))),
+    sections: () => newOnTop(appData, 'outdoor', outdoorFits),
     isOn: t => draft.has(t.id) ? draft.get(t.id) : !!t.outdoor, set: (t, on) => { if (!!t.outdoor === on) draft.delete(t.id); else draft.set(t.id, on); },
-    onSave: () => commitTaskSettings('Outdoor tasks', appData.tasks.filter(t => draft.has(t.id)).map(t => { const copy = clone(t); if (draft.get(t.id)) copy.outdoor = true; else delete copy.outdoor; return copy; }))
+    onSave: () => saveAndConfirm('Outdoor tasks', appData.tasks.filter(t => draft.has(t.id)).map(t => { const copy = clone(t); if (draft.get(t.id)) copy.outdoor = true; else delete copy.outdoor; return copy; }), new Set(['outdoor']))
   });
 }
 

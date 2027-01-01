@@ -2377,8 +2377,8 @@ function remindersToTasks(data, today) {
 
 /* A one-time task (Quick add in js/tasklist.js; the + in the Today app, today/today.js), inside a commitChange draft.
    It repeats: false and has no tags (since tags, 2026-12-22; it used to go in a one-time group). A date in this week puts it on that day's card; a later date is planned when its week comes (task.dueDate). */
-function addOneTimeTask(d, today, { name, minutes, dueDate, thisWeek = false, tags = [], notes = '', who = '', parts = [] }) {
-  const task = makeTask({ tags: tags.filter(id => d.groups.some(g => g.id === id)), repeats: false, name, minutes, dueDate, parts, ...(notes ? { notes } : {}), ...(who ? { who } : {}) });
+function addOneTimeTask(d, today, { name, minutes, dueDate, thisWeek = false, tags = [], notes = '', who = '', parts = [], isNew = true }) {
+  const task = makeTask({ ...(isNew ? { newIn: ['outdoor'] } : {}), tags: tags.filter(id => d.groups.some(g => g.id === id)), repeats: false, name, minutes, dueDate, parts, ...(notes ? { notes } : {}), ...(who ? { who } : {}) });
   d.tasks.push(task); d.settings.setupDone = true;
   if (thisWeek) placeThisWeek(d, task, today);
   else if (dueDate) {

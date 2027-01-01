@@ -660,13 +660,13 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       const today = todayString(), due = dialog.panel.querySelector('[data-field=due]').dataset.value || null, dueMoved = !isRepeating(draft) && (due !== oneTimeDate(appData, task || draft) || (!!task && isRepeating(task)));
       const datesChanged = setDatesKey(draft) && setDatesKey(draft) !== (task ? setDatesKey(task) : '');
       const place = (d, t) => { if (dueMoved && due === 'week') placeThisWeek(d, t, today); else if (dueMoved) setOneTimeDate(d, t, due, today); else if (datesChanged) placeSetDates(d, t, today); if (mustDoKey(t) !== mustDoKey(task)) placeMustDo(d, t, today); if (task && (keepOffKey(t) !== keepOffKey(task) || mustDo(t) !== mustDo(task))) clearKeptOff(d, t, today); saveLinkRows(d, t, linksWas, links, today); };
-      const before = task ? JSON.stringify(task) : null;
+      const before = task ? JSON.stringify(task) : null, turned = isRepeating(draft) && !(task && isRepeating(task)), asNew = !task || turned ? { newIn: [...new Set([...(task ? task.newIn || [] : ['outdoor']), ...(turned ? NEW_IN : [])])] } : {};   // S378, first in the task so the no-change check below keeps its key order
       if (task) {
         if (JSON.stringify(draft) === before && !dueMoved && !linksChanged && !cookField.changed()) return true;
         if (draft.every !== task.every || draft.unit !== task.unit) draft.rhythmSince = todayString();   // her own choice: suggestions start counting over
-        return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch(clone(draft)); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); if (cookField.changed()) cookField.save(d, task.id, today); }));
+        return tellMissedLinks(() => commitChange('Edit task', d => { const i = d.tasks.findIndex(t => t.id === task.id); d.tasks[i] = touch({ ...asNew, ...clone(draft), ...asNew }); followTaskEdit(d, task, d.tasks[i]); place(d, d.tasks[i]); if (cookField.changed()) cookField.save(d, task.id, today); }));
       }
-      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch(clone(draft)); d.tasks.push(t); d.settings.setupDone = true; place(d, t); cookField.save(d, t.id, today); quick?.list?.put?.(d, [t.id]); }))) return false;
+      if (!tellMissedLinks(() => commitChange('Add task', d => { const t = touch({ ...asNew, ...clone(draft), ...asNew }); d.tasks.push(t); d.settings.setupDone = true; place(d, t); cookField.save(d, t.id, today); quick?.list?.put?.(d, [t.id]); }))) return false;
       if (quick?.list) return quick.list.land([draft.id]);   // S348
       setGroupOpen(`bucket:${rhythmBucket(draft)}`, true); return goToNewTasks([draft.id]);
     },
