@@ -665,7 +665,7 @@ body:has(.form-dialog) .quick-add-fab,body.has-selection .quick-add-fab,body:has
 /* Prep tasks as Meal Rotation's To-do lines: plain text rows, a tap edits one */
 .prep-lines{display:flex;flex-direction:column}
 .prep-line{display:block;width:100%;min-height:40px;padding:8px 0 8px 14px;border:0;background:none;text-align:left;font:inherit;font-size:calc(15px * var(--text-factor,1));line-height:1.35;color:#333;cursor:pointer;overflow-wrap:anywhere}
-.prep-numbers{display:flex;align-items:center;gap:10px}.prep-numbers[hidden]{display:none}
+.prep-numbers{display:flex;align-items:center;gap:10px}.radio-picks[hidden],.radio-pick[hidden],.field-word[hidden]{display:none}
 .text-link{align-self:flex-start;min-height:40px;padding:4px 0;border:0;background:none;font:inherit;font-size:calc(14px * var(--text-factor,1));color:#3a424b;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cal-ends.off .cal-section-title{color:var(--text-secondary)}
 /* How busy: Meal Rotation's Scale row (equal buttons, picked one green) and an Other box with unit buttons like its Edit to-do */
