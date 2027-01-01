@@ -1,4 +1,4 @@
-/* Checks for S380 (Elisabeth's ask 2027-01-01: every switch the size of 'Hide checked'): 32 x 19 everywhere, all-on-or-off switches too,
+/* Checks for S382 (Elisabeth's ask 2027-01-01: every switch the size of 'Hide checked'): 32 x 19 everywhere, all-on-or-off switches too,
    while the area that takes a tap is no smaller than it was (44 x 30). Both app files, 360px. Run from the repo root: node tests/switchsize_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');

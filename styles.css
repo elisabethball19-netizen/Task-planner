@@ -205,7 +205,7 @@ body:not(.icons-only) .task-action[data-action=notes]{grid-column:1}   /* Notes 
 /* Switch (Meal Rotation input.preference-switch) */
 .switch-option{display:flex;align-items:center;gap:12px;min-height:40px;font-size:calc(14px * var(--text-factor,1));line-height:1.4}
 input.preference-switch{appearance:none;-webkit-appearance:none;flex:none;width:32px;height:19px;margin:2px 3px;border:1px solid #a9afb4;border-radius:20px;background:#d8dce0;position:relative;cursor:pointer;transition:background .15s}
-input.preference-switch::before{content:'';position:absolute;inset:-7px}   /* S380: drawn 32 x 19, the tap area stays 44 wide and 30 tall */
+input.preference-switch::before{content:'';position:absolute;inset:-7px}   /* S382: drawn 32 x 19, the tap area stays 44 wide and 30 tall */
 input.preference-switch::after{content:'';position:absolute;width:13px;height:13px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0002;transition:left .15s}
 input.preference-switch:checked{background:var(--sage);border-color:var(--sage)}
 input.preference-switch:checked::after{left:15px}
