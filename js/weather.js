@@ -47,10 +47,13 @@ function weatherWords(w) {
   return `${weatherLook(w)[1]}. High ${w.hi}°${Number.isFinite(w.lo) ? `, low ${w.lo}°` : ''}. ${Number.isFinite(w.rain) ? `Chance of ${isSnow(w) ? 'snow' : 'rain'} ${w.rain}%. ` : ''}${Number.isFinite(w.gust) ? `Gusts up to ${Math.round(w.gust)} mph.` : ''}`.trim();
 }
 const showsForecast = data => !!weatherTown(data) && weatherSettings(data).forecast !== false;
-// Under the date on This Week and Next week: the icon and the day's high.
+// Under the date on This Week and Next week: the icon and the day's high. A tap opens the town's own page at the National Weather Service
+// (S383, Elisabeth's ask 2027-01-01); like the forecast itself it gets the rounded location, nothing else.
+const forecastPage = town => `https://forecast.weather.gov/MapClick.php?lat=${town.lat}&amp;lon=${town.lon}`;
 function dateWeather(date) {
   const w = showsForecast(appData) ? dayWeather(appData, date) : null; if (!w) return '';
-  return `<span class="wx" data-wx="${weatherLook(w)[0]}">${icon(weatherLook(w)[0])}${w.hi}°</span>`;
+  const [look, words] = weatherLook(w);
+  return `<a class="wx" data-wx="${look}" href="${forecastPage(weatherTown(appData))}" target="_blank" rel="noopener" aria-label="${words}, high ${w.hi}°. See the forecast at the National Weather Service">${icon(look)}${w.hi}°</a>`;
 }
 function dateWeatherWords(date) { const w = showsForecast(appData) ? dayWeather(appData, date) : null; return w ? weatherWords(w) : ''; }
 const weatherLink = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;

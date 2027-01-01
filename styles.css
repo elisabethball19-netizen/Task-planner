@@ -1356,7 +1356,11 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 @media (prefers-reduced-motion:reduce){.locate-flash::before{animation:none;filter:drop-shadow(0 3px 8px rgba(35,48,60,.4))}}
 
 /* Weather (O25, her pick B 2026-12-30: icon and the day's high under the date), js/weather.js */
-.plan-date .wx{display:flex;flex-direction:column;align-items:center;margin-top:3px;font-size:calc(12px * var(--text-factor,1));line-height:1.2}
+/* S383: the date's button, then the weather as a link with a tap area of its own; the empty part below does nothing. */
+.date-col{display:flex;flex-direction:column;border-right:1px solid #56626c24}
+.day-cards .date-col .plan-date{flex:none;border-right:0;min-height:0;padding-bottom:2px}
+.date-col .wx{display:flex;flex-direction:column;align-items:center;margin-top:2px;padding:4px 0 9px;color:#3c4850;text-decoration:none;font-size:calc(12px * var(--text-factor,1));line-height:1.2;-webkit-tap-highlight-color:transparent}
+.date-col .wx:active{background:#0000000a}
 .wx svg,.wx-tip p svg,.wx-warn h3 svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .wx-tip{padding:0 0 9px;margin-top:-1px}
 .wx-tip p{display:flex;gap:6px;margin:0 0 6px;font-size:calc(14px * var(--text-factor,1));line-height:1.35;color:#3a424b}

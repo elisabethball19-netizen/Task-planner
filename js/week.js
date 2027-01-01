@@ -204,11 +204,12 @@ function dayCard(day, today, preview = null) {
   const date = addDays(appData.week.weekStart, day), todayIdx = todayIndex(today);
   const entries = day > 6 ? withCrossed(day - 7, preview) : withCrossed(day), past = day < todayIdx;
   const cls = ['day-card', `day-${weekdayAt(day)}`, day === todayIdx ? 'today-card' : '', past ? 'past-day' : ''].filter(Boolean).join(' ');
-  const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span>${past ? '' : dateWeather(date)}</div>`, sky = past ? '' : dateWeatherWords(date);   // O25, js/weather.js
+  const head = `<div class="plan-date" title="${escapeHtml(parseDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))}"><strong>${dayLabel(day, true)}</strong><span>${parseDate(date).getDate()}</span></div>`, sky = past ? '' : dateWeatherWords(date);   // O25, js/weather.js
   // O17: a tap on the date picks Busy day / Light day / Don't schedule anything; the kind shows as a quiet first line.
   // Past days take a tap too (her ask 2026-12-20), e.g. to mark a weekday busy from a day that has gone by.
   const kindText = dayKindText(appData, date), kindLine = kindText ? `<p class="day-kind-line">${escapeHtml(kindText)}</p>` : '';
-  const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new${sky ? `. ${escapeHtml(sky)}` : ''}"`).replace(/<\/div>$/, '</button>');
+  const tapHead = head.replace('<div class="plan-date"', `<button type="button" class="plan-date" data-action="day-kind" data-day="${day}" aria-label="${escapeHtml(dayLabel(day, true))}: busy, light or nothing new${sky ? `. ${escapeHtml(sky)}` : ''}"`).replace(/<\/div>$/, '</button>'), wx = past ? '' : dateWeather(date);
+  const dateCol = wx ? `<div class="date-col">${tapHead}${wx}</div>` : tapHead;   // S383: the weather is a link of its own, under the date's button
   if (past) {
     const { done, total, minutes, doneList, leftList } = dayResult(appData, day);
     /* Her ask 2026-12-26 10:45 PM: a past day still says it was a trip day (and a visit, the same way), on one short line. */
@@ -230,7 +231,7 @@ function dayCard(day, today, preview = null) {
   const rows = inDayOrder(appData, date, [...plans.filter(x => x.prep && !x.done), ...entries.filter(e => !e.crossed && !isDone(e))], x => x.prep ? `q:${x.event.id}|${x.prep.id}|${x.start}` : taskOrderKey(x));
   const lines = dayLines(rows, day, next ? date : null).join(''), events = plans.filter(x => !x.prep && !x.done).map(eventLine).join('');
   const jobs = jobsDoneOn(appData, date).map(eventLine), doneEntries = doneOnDate(appData, date), done = [...jobs, ...dayLines(doneEntries, day)];
-  return `<section class="${cls}" data-day="${day}">${tapHead}<div class="day-tasks">${kindLine}${events}${lines}${fillLine(day, today)}${outFold}${dayFold(date, 'Completed', done, jobs.length + doneEntries.length)}${events || lines || out.length || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
+  return `<section class="${cls}" data-day="${day}">${dateCol}<div class="day-tasks">${kindLine}${events}${lines}${fillLine(day, today)}${outFold}${dayFold(date, 'Completed', done, jobs.length + doneEntries.length)}${events || lines || out.length || done.length || kindLine ? '' : '<p class="day-empty">Nothing planned</p>'}</div></section>`;
 }
 // Its rows have a box to check or uncheck for that day (S332), also what she left out of the week (S358); only the box takes a tap.
 function pastList(title, items, date, done = false) {
