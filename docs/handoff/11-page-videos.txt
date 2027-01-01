@@ -20,7 +20,9 @@ CHANGE HOW LONG A SCENE LASTS: secs. Two to four seconds; nothing should stand s
 SHOW THE TAP: whatever opens needs a tap before it. The first tap of a scene comes at .8 seconds or later, and what it opens .25 later, or the window covers the spot before anyone sees it. Tap something high on the picture when there is a choice. A page that isn't on the bottom bar starts on the page before it, with the tap that gets you there (pvFront, the first scene).
 THE LINK AT THE END ("Next: This Week"): PAGE_VIDEO_ORDER, near the top of the same file, is the order and the names. Delete a pair from [ to ] and its comma to leave a video out of the row.
 LEAVE A SCENE OUT: delete from its { to its }, and the comma after it. A later scene may need what it did (a card it opened), so watch the video afterwards.
-IF THE APP STOPS OPENING after a change, a quote mark or a comma is missing. On GitHub, open the file's History, open the version before, and copy it back.
+IF THE VIDEOS STOP OPENING after a change, a quote mark or a comma is missing. Tried 2026-12-31: one missing quote mark turns every video off, the app itself still opens. On GitHub, open the file's History, open the version before, copy all of it, and paste it over the file with the pencil. Then raise the version numbers AGAIN, always to a higher number, never back to an old one: phones only take a file under a new number.
+
+FINDING A LINE: on a computer, click in the editor and press Ctrl+F. Each page starts with its name (today:, week:) and its scenes are the lines with say: under it.
 
 A VIDEO FILE (MP4) FOR FRIENDS: on the private page "Smorgas Board videos", and in the project's files under page-videos. After changing words, a phone's own screen recording of the video in the app makes a new one.
 
