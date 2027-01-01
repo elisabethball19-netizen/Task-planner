@@ -188,7 +188,7 @@ function wireCookIdeas(body) {
    name, Quick add, New task and Edit task have a Choose meals (or mixes) box under it. Picking fills in the minutes; they can still be changed, and
    then count for this turn. Nothing is saved until the task is, in the same step, and Today doesn't ask again. Skipped: it asks before shopping.
    state goes along when Quick add swaps to its repeat form and back: picks per kind; own: what was in the minutes box before; auto: what picking
-   put there, null if nothing. o: { task: the task being edited, parts, steps: it has steps or ones that take turns, daily: () => a daily task now }. */
+   put there, null if nothing. o: { task: the task being edited, parts, steps: it has steps or ones that take turns, daily: () => a daily task now, repeats: () => it repeats now }. */
 const newCookState = () => ({ picks: { meals: [], mixes: [] }, own: '', auto: null, key: '' });
 function wireCookField(body, state, o = {}) {
   const input = body.querySelector('[data-field=name]'), box = body.querySelector('[data-field=minutes]'), field = document.createElement('div'), steps = !!o.steps;
@@ -209,7 +209,8 @@ function wireCookField(body, state, o = {}) {
     if (k) {
       const word = k === 'meals' ? 'meals' : 'mixes', list = state.picks[k];
       field.innerHTML = boxHead(`Choose ${word}`, list.length, `<button type="button" class="iconbtn links-add" title="Choose ${word}" aria-label="Choose ${word}">${icon('plus')}</button>`)
-        + list.map(p => `<div class="step-row cook-pick"><span class="link-row-name">${escapeHtml(p.name)}${!displaySetting('showMinutes') ? '' : p.minutes > 0 ? `<small>${p.minutes} min prep</small>` : k === 'meals' && p.minutes === null ? '<small>No prep time in its recipe yet</small>' : ''}</span></div>`).join('');
+        + list.map(p => `<div class="step-row cook-pick"><span class="link-row-name">${escapeHtml(p.name)}${!displaySetting('showMinutes') ? '' : p.minutes > 0 ? `<small>${p.minutes} min prep</small>` : k === 'meals' && p.minutes === null ? '<small>No prep time in its recipe yet</small>' : ''}</span></div>`).join('')
+        + (o.repeats?.() ? `<p class="field-hint cook-each">For the ${o.task ? 'next' : 'first'} time. You’ll choose new ones each time after that.</p>` : '');   // S377
     }
     if (key === state.key) return;
     state.key = key; const before = box.value; fill(k); if (box.value !== before) box.dispatchEvent(new Event('input', { bubbles: true }));

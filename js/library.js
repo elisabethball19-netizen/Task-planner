@@ -612,7 +612,7 @@ function openTaskDialog(task = null, groupId = null, preset = {}, quick = null) 
       body.addEventListener('input', event => { if (event.target.matches('[data-field=every],[data-field=minutes]')) refresh(); });
       refresh();
       wireTaskTips(body); if (!task) wireCookIdeas(body);   // js/cook.js
-      cookField = wireCookField(body, quick?.cook || newCookState(), { task, parts: draft.parts, steps: stepsOf(draft).length > 0, daily: () => body.querySelector('[data-field=repeat]').checked && mode() === 'days' && circles('set-day').length >= 6 });
+      cookField = wireCookField(body, quick?.cook || newCookState(), { task, parts: draft.parts, steps: stepsOf(draft).length > 0, repeats: () => body.querySelector('[data-field=repeat]').checked, daily: () => body.querySelector('[data-field=repeat]').checked && mode() === 'days' && circles('set-day').length >= 6 });
       dismissibleTip(body.closest('.form-dialog-panel'), body.querySelector('[data-turn-hint]'), 'task-when');
       readForm = () => {
         draft.name = body.querySelector('[data-field=name]').value.trim();
