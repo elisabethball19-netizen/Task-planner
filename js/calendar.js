@@ -325,7 +325,7 @@ function setSharedEvent(event, to, was = event.date) {
 }
 /* What is new in Smorgas Board's list, put into d. Returns { changed, moved (tasks that left a day), names }. Deletions: takeBoardDeletions. */
 function applyBoardEvents(d, items, today, known, read) {
-  const out = { changed: false, names: [] }, gone = d.settings.sharedGone || [], coming = items.filter(x => x.end >= today);
+  const was = planTimes(d), out = { changed: false, names: [] }, gone = d.settings.sharedGone || [], coming = items.filter(x => x.end >= today);
   for (const item of coming) {
     const now = sharedState(item), turn = e => sharedTurn(e, today), event = d.events.find(e => e.board?.id === item.id && turn(e)?.linked) || d.events.find(e => turn(e)?.key === item.task);
     const link = (e, more) => { const t = turn(e); e.board = { id: item.id, ...more, ...(t && t.repeat !== 'none' ? { on: t.own.start } : {}) }; read[e.id] = now; known.add(t?.key || e.id); };
@@ -350,7 +350,7 @@ function applyBoardEvents(d, items, today, known, read) {
     const made = touch({ id: newId(), kind: now.kind, name: now.name, date: now.start, repeat: 'none', repeatUntil: null, endDate: now.end, start: null, end: null, busy: null, guests: null, extraPrep: [], done: {}, board: { id: item.id, made: true } });
     d.events.push(made); read[made.id] = now; known.add(made.id); out.changed = true; out.names.push(made.name);
   }
-  out.moved = out.changed ? easeBusyDays(d, today) : 0;
+  out.moved = out.changed ? easeBusyDays(d, today) : 0; if (out.changed) fillAfterPlans(d, was, today);
   return out;
 }
 let boardEventsTimer = null;
@@ -386,7 +386,7 @@ function takeBoardEvents() {
   if (ends.length && commitChange('Delete plan', d => { removeEvents(d, ends.map(e => e.id)); })) showUndoToast(`${ends.map(e => e.name).join(' and ')} deleted`);
 }
 function findEvent(id) { return appData.events.find(e => e.id === id) || null; }
-function removeEvents(d, ids) { d.events = d.events.filter(x => !ids.includes(x.id)); bringBackFromTrips(d, todayString()); placeMakeUps(d, todayString()); }
+function removeEvents(d, ids) { const was = planTimes(d); d.events = d.events.filter(x => !ids.includes(x.id)); bringBackFromTrips(d, todayString()); placeMakeUps(d, todayString()); fillAfterPlans(d, was, todayString()); }
 // It is in Smorgas Board too, and not over: deleting asks where.
 function eventOnBoard(event) { const t = sharedTurn(event); return !!t?.linked && t.own.end >= todayString() && !!readBoardEvents()?.events.some(x => x.id === event.board.id); }
 // The next day an event shows, from `from` on (null when it is over). A trip under way shows from `from`.
@@ -534,7 +534,7 @@ function easeBusyDays(data, today, only = null) {
       if (mate !== undefined && dayFits(data, entryTask(data, e), dateOf(mate)) && !outdoorOff(data, entryTask(data, e), dateOf(mate)) && (leave || (full(mate) + m < full(d) && !(times && full(mate) + m > 0))) && !live.some(x => x !== e && x.taskId === e.taskId && x.partId === e.partId && x.day === mate)) best = mate;
       if (best === null || (!leave && (full(best) + m >= full(d) || (times && full(best) + m > 0)))) continue;
       if (bunch && mate === undefined) went.set(bunch, best);
-      load[d] -= m; load[best] += m; moveEntry(data, e.id, best, today); moved++;
+      load[d] -= m; load[best] += m; const from = e.easedFrom || dateOf(d); moveEntry(data, e.id, best, today); e.easedFrom = from; moved++;
     }
     if ((!appointmentMinutes(data, dateOf(d)) && awayLeft(data, dateOf(d)) === Infinity) || isTripDay(data, dateOf(d))) continue;
     for (const e of movable) if (e.day === d && !e.skipped && !mustDo(entryTask(data, e)) && load[d] > dayRoom(data, dateOf(d), week.nudge)) { load[d] -= entryMinutes(data, e); later.push(e); }
@@ -560,7 +560,7 @@ function waitForNextWeek(data, lines, today) {
     const open = days.filter(x => dayFits(data, task, x.date) && !outdoorOff(data, task, x.date) && !x.there.some(o => (o.taskId === e.taskId && (o.partId || null) === (e.partId || null)) || apartClash(rules, o, e)));
     if (!open.length) continue;
     const mate = open.find(x => bunch && x === went.get(bunch) && x.load + m <= dayRoom(data, x.date)), to = mate || open.reduce((a, b) => (b.load + m) / b.w < (a.load + m) / a.w ? b : a);
-    const group = [e, ...linkedEntries(data.week, e.id)];
+    const group = [e, ...linkedEntries(data.week, e.id)]; e.easedFrom ||= addDays(data.week.weekStart, e.day);
     rescheduleEntry(data, e.id, to.date, today); group.forEach(x => { if (x.soon) delete x.pickedAt; else delete x.picked; });   // the app chose the day, not her
     to.load += m; to.there.push(e); if (bunch) went.set(bunch, to); moved++;
   }
@@ -907,7 +907,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
       const sameDay = birthdayWas && birthday && draft.date === birthdayWas;   // the day wasn't changed: keep the saved date (and the age)
       const fields = { kind: draft.kind, name: birthday ? birthdayName(name) : name, date: sameDay ? event.date : draft.date, repeat, repeatUntil: until, endDate: range ? draft.endDate : null, start: timed ? draft.start : null, end: timed ? draft.end : null, busy: !appt ? null : draft.allDay ? 'day' : timed ? length() : oldLength, guests };
       let moved = 0, waiting = 0, savedId = event?.id, packed = null;
-      const ok = commitChange(event ? 'Edit plan' : 'Add plan', d => {
+      const ok = commitChange(event ? 'Edit plan' : 'Add plan', d => { const timesWas = planTimes(d);
         if (!Array.isArray(d.events)) d.events = [];
         const target = event ? d.events.find(x => x.id === event.id) : null;
         const extra = range || birthday ? draft.extraPrep.map(p => ({ ...p })) : [];
@@ -929,7 +929,7 @@ function openEventDialog(event, date, after = null, kind = 'busy', prefill = nul
           packed = applyTripFilters(d, saved, s, list, draft.pack); packAfter(d, saved, s, list);
         }
         saveLists(d);
-        if (fields.kind !== 'reminder') { const had = new Set((d.week?.entries || []).filter(e => e.moveTo).map(e => e.id)); moved = easeBusyDays(d, today); waiting = (d.week?.entries || []).filter(e => e.moveTo && !had.has(e.id)).length; }
+        if (fields.kind !== 'reminder') { const had = new Set((d.week?.entries || []).filter(e => e.moveTo).map(e => e.id)); moved = easeBusyDays(d, today); fillAfterPlans(d, timesWas, today); waiting = (d.week?.entries || []).filter(e => e.moveTo && !had.has(e.id)).length; }
       });
       if (!ok) return false;
       after?.(savedId);

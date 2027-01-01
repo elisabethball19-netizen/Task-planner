@@ -88,11 +88,11 @@ function openHolidays() {
       if (same(was, draft)) return true;
       const today = todayString();
       return commitChange('Holidays', d => {
-        const days = d.week ? [0, 1, 2, 3, 4, 5, 6].map(k => addDays(d.week.weekStart, k)).filter(x => x >= today) : [], kinds = () => days.map(x => holidaysOn(d, x).length > 0).join(), before = kinds();
+        const timesWas = planTimes(d), days = d.week ? [0, 1, 2, 3, 4, 5, 6].map(k => addDays(d.week.weekStart, k)).filter(x => x >= today) : [], kinds = () => days.map(x => holidaysOn(d, x).length > 0).join(), before = kinds();
         d.settings.holidays = { picks: { ...draft.picks }, own: draft.own.map(h => { const o = was.own.find(x => x.id === h.id); return o && o.name === h.name && o.day === h.day ? o : touch({ ...h }); }) };
         if (kinds() === before) return;
         for (const t of d.tasks) if (t.noHolidays && setDatesKey(t)) placeSetDates(d, t, today);   // set days and dates that stay off holidays go, or come back
-        easeBusyDays(d, today);
+        easeBusyDays(d, today); fillAfterPlans(d, timesWas, today);
       });
     }
   });

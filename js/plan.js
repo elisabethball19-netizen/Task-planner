@@ -6,6 +6,7 @@
      startDay (0 = the week's first day; the first day the plan covers),
      budget (minutes for the whole week, after Busy/Light), nudge (null | 'busy' | 'light'), spreadOn (the day Spread these out was last used),
      entries: [{ id, taskId, partId (null for a whole task), day (0-6 counted from weekStart, not a weekday), done, doneDate, doneLogId,
+                 easedFrom (the date it left because of plans, S390),
                  prevLastDone, skipped (Not this week; crossed: shown crossed out on its day, S237; emptied: its room is open, freedRoom, until a re-plan), oneTime (scheduled from Other groups),
                  moveTo (set aside until this later date: skipped until landMoved puts it on its week), doneBy (the done log that settled it, ticked under Coming up), drop (left out of next week, S185: shown crossed out there and lands so on that date, S244; quiet: not shown, Change task took its place; room: it made room, S245; at: its place on that day's card; along: the one it went along with; offered: its task's, before), movedOn (doing the task from this date on settles it: the day it was moved, or see movedSince),
                  picked (she chose its day with Reschedule: a re-plan leaves it there),
@@ -1453,19 +1454,43 @@ function freedRoom(data, day, today) {
   const date = addDays(week.weekStart, day); if (!spots.length || filledByAppointment(data, date, week.nudge)) return null;
   // Without her own day times only the time that came free counts.
   const room = dayRoom(data, date, week.nudge) - spareLoad(data, week, day), minutes = own ? room : Math.min(room, spots.reduce((n, s) => n + s.left, 0));
-  const rules = apartRules(data), lines = []; let left = minutes;
+  const lines = waitingLines(data, day, minutes, today).map(({ minutes: m, ...line }) => { const spot = spots.find(s => s.left > 0) || spots.at(-1); spot.left -= m; return { ...line, fills: spot.id }; });
+  return lines.length ? { minutes: Math.round(minutes), lines } : null;
+}
+// What would fill that many minutes of a day of this week: [{ taskId, partId, day, minutes }].
+function waitingLines(data, day, minutes, today) {
+  const week = data.week, date = addDays(week.weekStart, day), here = week.entries.filter(e => e.day === day && !e.skipped && entryTask(data, e)), rules = apartRules(data), lines = []; let left = minutes;
   for (const c of minutes > 0 ? waitingFor(data, week, date) : []) {
     const line = { taskId: c.task.id, partId: c.partId, day };
     if (c.minutes > left || [...here, ...lines].some(e => apartClash(rules, e, line))) continue;
-    const spot = spots.find(s => s.left > 0) || spots.at(-1); spot.left -= c.minutes; left -= c.minutes; lines.push({ ...line, fills: spot.id });
+    left -= c.minutes; lines.push({ ...line, minutes: c.minutes });
   }
   // Nothing due is waiting (her yes 2026-12-30 10:27 AM): one one-time task without a date that fits, pinned ones first, by the rules of spare time.
   if (!lines.length && minutes > 0) {
     const fit = somedayTasks(data, week.weekStart).filter(t => !taskLastDone(t) && !week.entries.some(e => e.taskId === t.id && !e.done)).sort(somedayOrder)
       .map(t => ({ t, piece: somedayPiece(data, t, today) })).find(({ t, piece }) => piece.minutes && piece.minutes <= minutes && spareFits(data, week, t, day, piece));
-    if (fit) lines.push({ taskId: fit.t.id, partId: fit.piece.partId, day, oneTime: true, spare: true, fills: (spots.find(s => s.left > 0) || spots.at(-1)).id });
+    if (fit) lines.push({ taskId: fit.t.id, partId: fit.piece.partId, day, oneTime: true, spare: true, minutes: fit.piece.minutes });
   }
-  return lines.length ? { minutes: Math.round(minutes), lines } : null;
+  return lines;
+}
+/* S390 (Elisabeth's report 2027-01-01 12:34 PM: a visit was deleted, its prep tasks left Saturday, 'But Saturday then did not autofill'): when plans are
+   deleted, moved or made shorter, the time they took is filled again in the same step: first what had left that day for them (entry.easedFrom), then what is
+   due and waiting, as Fill it does. planTimes = the minutes plans take on each day of this week, asked before the change. */
+function planTimes(data) { const week = data.week; return week ? [0, 1, 2, 3, 4, 5, 6].map(d => busyMinutesOn(data, addDays(week.weekStart, d))) : null; }
+function fillAfterPlans(data, was, today) {
+  const week = data.week; if (!week || !was) return;
+  const now = planTimes(data);
+  for (let day = Math.max(0, daysBetween(week.weekStart, today)); day < 7; day++) {
+    const date = addDays(week.weekStart, day); if (!(now[day] < was[day]) || isTripDay(data, date) || filledByAppointment(data, date, week.nudge)) continue;
+    const loadWas = spareLoad(data, week, day), freed = ownTimes(data) ? Infinity : was[day] - now[day], left = () => { const load = spareLoad(data, week, day); return Math.min(dayRoom(data, date, week.nudge) - load, freed - (load - loadWas)); };
+    for (const e of week.entries.filter(e => e.easedFrom === date && !e.done && !e.picked && (e.moveTo || (!e.skipped && e.day !== day)) && entryTask(data, e))) {
+      if (!week.entries.includes(e) || entryMinutes(data, e) > left() || !dayFits(data, entryTask(data, e), date) || outdoorOff(data, entryTask(data, e), date) || week.entries.some(x => x !== e && x.day === day && !x.skipped && x.taskId === e.taskId && (x.partId || null) === (e.partId || null))) continue;
+      const group = [e, ...linkedEntries(week, e.id)];
+      if (e.moveTo) { rescheduleEntry(data, e.id, date, today); group.forEach(x => { if (x.soon) delete x.pickedAt; else delete x.picked; }); } else moveEntry(data, e.id, day, today);
+      delete e.easedFrom;
+    }
+    week.entries.push(...waitingLines(data, day, left(), today).map(({ minutes, ...line }) => newEntry(line)));
+  }
 }
 // Inside commitChange: her tap on Fill it.
 function fillFreed(d, day, today) { const open = freedRoom(d, day, today); if (open) d.week.entries.push(...open.lines.map(newEntry)); }
