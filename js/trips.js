@@ -216,7 +216,7 @@ function renderTrip(main) {
   // The Master list link sits at the right of this line, whatever it says (her yes 2026-12-27 12:09 PM).
   let summary = 'Nothing in this bag.';
   if (rows.length) {
-    const packed = rows.reduce((n, r) => n + Math.min(r.got, r.need), 0), all = rows.reduce((n, r) => n + r.need, 0);
+    const packed = rows.filter(r => r.got >= r.need).length, all = rows.length;   // items, not pieces, as the sections and the Trips list count (S385)
     const who = tripScreen.bag === 'all' ? '' : tripScreen.bag === 'shared' ? 'Shared things: ' : `${personName(appData, tripScreen.bag)}’s bag: `;
     summary = packed >= all ? (who ? `${who}all packed` : 'All packed') : `${who}${packed} of ${all} packed`;
   }
