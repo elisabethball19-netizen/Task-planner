@@ -886,7 +886,7 @@ function openTripPrepDialog(eventId, prepId, after = null, opts = {}) {
     });
     return save('Edit prep task', (d, ev) => {
       if (toMaster) { editPrepMaster(d, 'trip', l => { const i = l.findIndex(p => p.id === prepId); if (i >= 0) l[i] = { ...l[i], ...next }; }); clearPrepOver(ev, prepId); }
-      else { const base = prepListFor(d, 'trip').prep.find(p => p.id === prepId) || {}, same = ['name', 'daysBefore', 'daysAfter', 'minutes'].every(k => (base[k] ?? null) === (next[k] ?? null));
+      else { const base = prepListFor(d, 'trip').prep.find(p => p.id === prepId) || {}, same = ['name', 'daysBefore', 'daysAfter', 'shop', 'minutes'].every(k => (base[k] ?? null) === (next[k] ?? null));
         const hid = ev.prepOver?.[prepId] && 'hidden' in ev.prepOver[prepId] ? { hidden: !!ev.prepOver[prepId].hidden } : {};
         if (same) clearPrepOver(ev, prepId); else ev.prepOver = { ...(ev.prepOver || {}), [prepId]: { ...next, ...hid } }; }
     });
