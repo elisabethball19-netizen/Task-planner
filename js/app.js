@@ -29,7 +29,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v419';
+const APP_VERSION = 'v420';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -381,14 +381,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   shareCalendar();   // O20: a new day moves the window Meal Rotation reads
   setTimeout(refreshWeather, 0);   // js/weather.js, once the saved data below is current
-  if (reloadIfChangedElsewhere()) { shownDay = localDateString(); takeMealTripFood(); takeMealRestockTicks(); takeCookTicks(); return; }
-  takeMealTripFood(); takeMealRestockTicks(); takeCookTicks();
+  if (reloadIfChangedElsewhere()) { shownDay = localDateString(); takeBoardEvents(); takeMealTripFood(); takeMealRestockTicks(); takeCookTicks(); return; }
+  takeBoardEvents(); takeMealTripFood(); takeMealRestockTicks(); takeCookTicks();
   if (localDateString() !== shownDay) { shownDay = localDateString(); renderView(); }
   else if (currentView === 'today') renderView();   // D10: Meal Rotation may have new to-dos
   maybeRemindBackup();
 });
 // D10: Meal Rotation open in another tab of the same browser writes its to-dos; show them right away.
-window.addEventListener('storage', event => { if (event.key === TRIP_FOOD_ADDS_KEY) takeMealTripFood(); else if (event.key === RESTOCK_TICKS_KEY) takeMealRestockTicks(); else if (event.key === COOK_LIST_KEY) { if (!takeCookTicks() && currentView === 'today') renderView(); } else if (event.key === STORAGE_PREFIX + DATA_KEY) reloadIfChangedElsewhere(); else if (event.key === MEAL_TODOS_KEY && currentView === 'today') renderView(); });
+window.addEventListener('storage', event => { if (event.key === TRIP_FOOD_ADDS_KEY) takeMealTripFood(); else if (event.key === RESTOCK_TICKS_KEY) takeMealRestockTicks(); else if (event.key === COOK_LIST_KEY) { if (!takeCookTicks() && currentView === 'today') renderView(); } else if (event.key === BOARD_EVENTS_KEY) takeBoardEvents(); else if (event.key === STORAGE_PREFIX + DATA_KEY) reloadIfChangedElsewhere(); else if (event.key === MEAL_TODOS_KEY && currentView === 'today') renderView(); });
 
 // The app always opens on Today (agreed 2026-12-18).
 loadData();
@@ -400,4 +400,4 @@ refreshWeather();
 // O19: the app icon's Packing shortcut (manifest shortcuts) opens on Today with Pack on top, so Back lands on Today.
 if (['trips', 'packing'].includes(new URLSearchParams(location.search).get('view'))) { history.replaceState({ taskPlannerView: 'today' }, '', location.pathname); openPacking(); }
 if (dataLoadNote) showAppMessage(dataLoadNote);
-else { takeMealTripFood(); takeMealRestockTicks(); takeCookTicks(); resumeNotePhoto(); maybeRemindBackup(); }   // trip food added and supplies ticked in Meal Rotation since the last visit
+else { takeBoardEvents(); takeMealTripFood(); takeMealRestockTicks(); takeCookTicks(); resumeNotePhoto(); maybeRemindBackup(); }   // trip food added and supplies ticked in Meal Rotation since the last visit

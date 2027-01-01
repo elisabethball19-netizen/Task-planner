@@ -67,6 +67,7 @@ function readBackupText(text) {
 function restoreBackupText(text) {
   const data = readBackupText(text);
   appStorage.write(PRE_RESTORE_KEY, appData); // extra safety copy; Undo is the normal way back
+  appStorage.remove(SHARED_KNOWN_KEY);   // events from Smorgas Board added since that backup come back (O26, js/calendar.js)
   return commitChange('Backup restored', draft => {
     for (const key of Object.keys(draft)) delete draft[key];
     Object.assign(draft, clone(data));
