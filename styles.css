@@ -1478,3 +1478,4 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .cook-pick .link-row-name{flex:1;min-width:0;overflow-wrap:anywhere}
 .cook-group+.cook-group{margin-top:12px}
 .cook-group .change-task-rows{padding:0}
+.cook-ideas .text-link{display:inline-block;min-height:32px;margin-right:12px}

@@ -437,6 +437,7 @@ function wireTaskTips(body) {
   const panelEl = body.closest('.form-dialog-panel');
   body.querySelectorAll('[data-sched-note]').forEach(el => dismissibleTip(panelEl, el, `task-sched-${el.dataset.schedNote}`));
   dismissibleTip(panelEl, body.querySelector('[data-who-hint]'), 'task-who');
+  dismissibleTip(panelEl, body.querySelector('[data-cook-ideas]'), 'cook-ideas');
 }
 // quick: opened from Quick add's Repeats switch (her notes 2026-12-20): same title, tabs and switch on top, so it feels like one
 // window; the switch back off, or the Packing list tab, returns to Quick add with the name and minutes carried over.

@@ -506,7 +506,7 @@ function openQuickAdd(preset = {}) {
           redrawPack = wirePackNewOptions(body.querySelector('[data-new-more]'), packOpts, () => ({ names: [body.querySelector('[data-field=name]').value.trim()], date: draft.trip.start, trip: { eventId: draft.trip.event.id, start: draft.trip.start } }), true);
           return;
         }
-        body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>
+        body.innerHTML = modes + `<label class="field"><span class="field-label">Task</span><input type="text" class="field-input" data-field="name" aria-label="Task name" placeholder="${TASK_NAME_HINT}" value="${escapeHtml(name)}"></label>${preset.list || preset.name ? '' : cookIdeasHtml()}
           <label class="field"><span class="field-label">How long does it take you?</span><span class="field-row"><input type="number" class="field-input field-number" data-field="minutes" inputmode="numeric" min="0" max="600" aria-label="Minutes (optional)" placeholder="–" value="${escapeHtml(minutes)}"><span class="field-word">min <span class="field-note" data-minutes-optional>(optional)</span></span></span></label>${LONG_FIELD}
           ${repeatSwitch(false)}
           <div class="field"><span class="field-label">When</span><div class="field-row">
@@ -521,6 +521,7 @@ function openQuickAdd(preset = {}) {
         if (row) { row.hidden = body.querySelector('[data-new-more]').hidden = !!findPackItemByName(appData, e.target.value); redrawPack(); }
       });
       body.addEventListener('click', e => {
+        const idea = e.target.closest('[data-cook-name]'); if (idea) { body.querySelector('[data-field=name]').value = idea.dataset.cookName; return; }   // S370
         const rp = e.target.closest('[data-field=repeat]');
         // To the full repeat form (Repeats switch), name and minutes carried over.
         const toRepeat = () => {

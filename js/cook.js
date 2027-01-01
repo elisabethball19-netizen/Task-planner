@@ -98,6 +98,15 @@ function cookBox(task, date = null, done = false) {
   return `<div class="links-box steps-box cook-box">${boxHead(k.title, picks.length, add)}${picks.map(p => `<div class="step-row cook-pick${p.done ? ' done' : ''}">${p.done ? `<span class="plan-task-check" aria-label="Done">${icon('check')}</span>` : ''}${cookName(p, kind, c, 'link-row-name', list)}</div>`).join('')}</div>`;
 }
 
+/* S370 (Elisabeth's yes 2026-12-31 10:02 PM): nobody has to guess the words. Quick add offers the names, for what Smorgas Board's list exists
+   and no open task has yet; a tap fills in the name. A closable tip, so it isn't in the way of someone who doesn't want it. */
+const COOK_NAMES = { meals: 'Make freezer meals', mixes: 'Make spice mixes' };
+function cookIdeas() { return readCookList() ? Object.keys(COOK_NAMES).filter(k => !appData.tasks.some(t => cookKind(t) === k && !isFinished(appData, t))) : []; }
+function cookIdeasHtml() {
+  const list = cookIdeas(); if (!list.length) return '';
+  return `<p class="field-hint cook-ideas" data-cook-ideas>From your recipes in Smorgas Board: ${list.map(k => `<button type="button" class="text-link" data-cook-name="${COOK_NAMES[k]}">${COOK_NAMES[k]}</button>`).join(' ')}</p>`;
+}
+
 /* ---------- choosing ---------- */
 function openCookPicks(taskId) {
   const task = findTask(taskId), kind = cookKind(task), list = readCookList(); if (!kind || !list) return;
