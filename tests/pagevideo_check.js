@@ -43,6 +43,7 @@ const FIRST = { today: 'Your day', week: 'Your week', plan: '', tasks: '', packi
   await Promise.all(['index.html', 'test.html'].map(async page => {
     const T = page.replace('.html', ''), ctx = await browser.newContext({ viewport: { width: 360, height: 740 } }), p = await ctx.newPage(); p.setDefaultTimeout(5000);
     const errors = []; p.on('pageerror', e => errors.push(e.message)); const wait = (ms = 150) => p.waitForTimeout(ms), back = async () => { await p.goBack(); await wait(250); };
+    await ctx.clock.setSystemTime(new Date('2026-12-16T10:00:00'));   // a Wednesday: on a real Saturday there is no Bathrooms task left to open
     await p.goto(`${base}/${page}`); await p.click('[data-action=starter]'); await wait();
     await p.evaluate(() => { seedPackStartersIfEmpty(); const start = addDays(todayString(), 3); commitChange('t', d => { d.events.push(touch({ id: 'trip1', kind: 'trip', name: 'Lake', date: start, endDate: addDays(start, 2), prep: [] })); }); });
     const video = p.locator('.page-video-dialog'), card = p.locator('.page-video-card'), row = k => p.locator(`[data-help-video=${k}]`), data = () => p.evaluate(() => JSON.stringify(appData)), help = async () => { await p.click('#help'); await wait(200); };
