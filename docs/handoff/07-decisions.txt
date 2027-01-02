@@ -478,3 +478,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2027-01-01 5:10 PM Pacific (Elisabeth) S396: the day tapped in Plan ahead shows highlighted, in both apps. Claude's choice: light green, so it doesn't look like a date picked after the +.
 - 2027-01-01 5:28 PM Pacific (Elisabeth) S161: the button that says which person you are reads 'I am Elisabeth', not 'Elisabeth is me'.
 - 2027-01-01 5:25 PM Pacific (Elisabeth's picture of Smorgas Board) S397: smaller gaps in Settings, here too so the apps match.
+- 2027-01-01 5:41 PM Pacific (Elisabeth) S398: the text under the day times in Settings was too wordy. Claude's choice: numbers in rows with short labels, one short question for tasks given to a name that may be hers, explanations only in Help.
