@@ -243,7 +243,7 @@ function wireCookField(body, state, o = {}) {
 function openCookPicks(taskId, form = null) {
   const task = form ? form.task : findTask(taskId), kind = cookKind(task), list = readCookList(); if (!kind || !list) return;
   const k = COOK_KINDS[kind], today = todayString(), c = form ? null : openCook(task, today), date = form ? null : cookDate(appData, task, today), old = (form || c)?.picks || [];
-  const row = r => ({ ...r, pick: old.find(p => r.ids.includes(p.id)) }), rows = list[kind].map(row).filter(r => r.kept || r.pick);
+  const row = r => ({ ...r, pick: old.find(p => r.ids.includes(p.id)) }), some = kind === 'mixes' && list.mixes.some(r => r.on !== false), rows = list[kind].map(row).filter(r => r.kept && (!some || r.on !== false) || r.pick);   // S399: only mixes of meals in rotation; with none at all, every mix
   const gone = old.filter(p => !cookSource(p, kind, list)).map(p => ({ id: p.id, ids: [p.id], name: p.name, pick: p, gone: true }));
   const first = new Set([...rows, ...gone].filter(r => r.pick).map(r => r.id)), picked = new Set(first); let q = '';
   const groups = [...k.groups, ['No longer in Smorgas Board', r => r.gone]], all = [...rows, ...gone];
@@ -251,7 +251,7 @@ function openCookPicks(taskId, form = null) {
     title: `Choose ${k.name}`, noSave: !all.length, changed: () => picked.size !== first.size || [...picked].some(id => !first.has(id)),
     build: body => {
       if (!all.length) { body.innerHTML = `<p class="field-hint">${k.empty} In Smorgas Board, open Recipes, tap the three dots and then ${k.find}.</p><a class="text-link cook-board" href="${escapeHtml(MEAL_APP_URL)}">Open Smorgas Board</a>`; return; }
-      body.innerHTML = `<p class="field-hint">${date ? `What you pick is on your list ${n7(date, today)}, to check off one by one.` : 'What you pick goes under the task, to check off one by one.'}</p>${all.length > 8 ? `<div class="tdl-pick-top">${searchLine('cook-pick', '', `Search ${k.name}`)}</div>` : ''}<div class="change-task-list cook-list" role="group" aria-label="${k.title}"></div><p class="pick-total" aria-live="polite"></p>`;
+      body.innerHTML = `<p class="field-hint">${date ? `What you pick is on your list ${n7(date, today)}, to check off one by one.` : 'What you pick goes under the task, to check off one by one.'}${list[kind].some(r => r.kept && !rows.some(x => x.id === r.id)) ? ' Only mixes for meals in rotation are here.' : ''}</p>${all.length > 8 ? `<div class="tdl-pick-top">${searchLine('cook-pick', '', `Search ${k.name}`)}</div>` : ''}<div class="change-task-list cook-list" role="group" aria-label="${k.title}"></div><p class="pick-total" aria-live="polite"></p>`;
       const box = body.querySelector('.cook-list'), timed = displaySetting('showMinutes') && taskMinutes(task) && !stepsOf(task).length;
       const small = r => [r.line, timed && r.prep > 0 ? `${r.prep} min prep` : ''].filter(Boolean).join(' · ');
       const total = () => {   // S371
