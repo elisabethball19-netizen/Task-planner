@@ -29,7 +29,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v447';
+const APP_VERSION = 'v448';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -306,7 +306,7 @@ function othersHtml(others) {
   if (peopleList(appData).some(p => p.me)) return '';
   const hidden = readHiddenTips(), by = new Map(); others.filter(t => !hidden[notMineKey(t.who)]).forEach(t => by.set(t.who, [...(by.get(t.who) || []), t.name]));
   return [...by].map(([id, names]) => { const list = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
-    return `<div class="day-time-others"><p><strong>${names.length === 1 ? 'Is this yours?' : 'Are these yours?'}</strong> ${escapeHtml(list.join(', '))}</p><div class="day-time-answers"><button type="button" class="day-time-fill" data-this-is-me="${escapeHtml(id)}">I am ${escapeHtml(findPerson(appData, id).name)}</button><button type="button" class="day-time-fill" data-not-mine="${escapeHtml(id)}">Not mine</button></div></div>`; }).join('');
+    return `<div class="day-time-others"><p><strong>${names.length === 1 ? 'Is this yours?' : 'Are these yours?'}</strong> ${escapeHtml(list.join(', '))}</p><div class="day-time-answers"><button type="button" class="day-time-fill" data-this-is-me="${escapeHtml(id)}">Mine</button><button type="button" class="day-time-fill" data-not-mine="${escapeHtml(id)}">Not mine</button></div></div>`; }).join('');
 }
 function setNotMine(id) { appStorage.write(HIDDEN_TIPS_KEY, { ...readHiddenTips(), [notMineKey(id)]: true }); renderDayTimes(); }
 function setThisIsMe(id) {
