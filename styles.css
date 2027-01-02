@@ -510,8 +510,11 @@ button.days-task-name{cursor:pointer}
 /* S394: Plan ahead's rows end in an arrow, and one thin line stands between its parts */
 .cal-event:has(>.cal-event-go){position:relative;padding-right:38px}.cal-event-go{position:absolute;right:7px;top:50%;width:22px;height:22px;margin-top:-11px;fill:none;stroke:#5a6672;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cal-event-wrap:has(.cal-event-go){position:relative}.cal-event-wrap .cal-event:has(>.cal-event-go){padding-right:82px}.cal-event-wrap:has(.cal-event-go)>.cal-event-pack{position:absolute;right:34px;top:50%;margin:0;transform:translateY(-50%)}
-.cal-section[data-day-plans]{padding-bottom:6px}[data-day-plans]>.cal-event{min-height:56px;justify-content:center}[data-day-plans]>:is(.cal-event,.cal-event-wrap):last-child{border-bottom:0}[data-day-plans]>.cal-none{margin:8px 0 2px;padding-bottom:0}
-.cal-shown-day{padding-top:14px;font-size:calc(12px * var(--text-factor,1));line-height:16px;font-weight:600;letter-spacing:.4px}
+[data-day-plans]>.cal-event{min-height:48px;justify-content:center}[data-day-plans]>:is(.cal-event,.cal-event-wrap):last-child{border-bottom:0}[data-day-plans]>.cal-none{margin:0;min-height:0;padding:4px 20px 12px}
+.cal-shown-day{padding-top:10px;font-size:calc(12px * var(--text-factor,1));line-height:16px;font-weight:600;letter-spacing:.4px}
+/* S395 (Elisabeth 2027-01-01 4:48 PM: 'a lot of vertical room between each of the sections'): the parts of Plan ahead stand close, as in Smorgas Board */
+.form-dialog-body:has(>[data-day-plans]){gap:0}[data-day-plans],[data-day-plans]+.cal-section{margin-top:4px}
+[data-day-plans]+.cal-section .coming-fold-btn{min-height:44px}[data-day-plans]+.cal-section .coming-fold:last-child:not(.open)>.coming-fold-btn{border-bottom:0}[data-day-plans]+.cal-section .coming-fold.open>.coming-fold-btn{min-height:36px}[data-day-plans]+.cal-section .coming-fold.open>.coming-fold-items{padding-bottom:0}[data-day-plans]+.cal-section .coming-fold .cal-event{min-height:48px}
 .cal-event{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:7px 0;border:0;border-bottom:1px solid #eef1f4;background:transparent;color:inherit;font:inherit;text-align:left}
 .cal-event-name{font-size:calc(15px * var(--text-factor,1));font-weight:600;line-height:1.3;overflow-wrap:anywhere}   /* S388: as Planned in Smorgas Board's Plan ahead */
 .cal-event-tag{font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
