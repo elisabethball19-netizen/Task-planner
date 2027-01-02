@@ -20,6 +20,9 @@ body.today-app #view{padding-bottom:0}
 .today-link span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:340px){.today-links{flex-direction:column}}
 
+/* "Show this list as a notification" (S409) */
+.today-list-note{margin-top:12px;padding-right:64px}   /* clear of the + */
+
 /* "See what this page does" (S362), left of the +, under the two apps */
 .today-video{display:block;margin-top:8px}
 

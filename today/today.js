@@ -6,7 +6,7 @@
    functions (js/week.js mealItems, plannedItems, calendarItems, dayList; ticks through handleWeekChange).
    Today's meal comes from Meal Rotation's hand-off (sharedHandoffV1:mealTodos, field meals; read only, never written).
    The test version (test.html) uses Task Planner Test's data and the meal test app's sandboxed hand-off. */
-const TODAY_VERSION = 'v304';   // keep equal to SHELL_VERSION in today/service-worker.js
+const TODAY_VERSION = 'v305';   // keep equal to SHELL_VERSION in today/service-worker.js
 const TASK_APP_URL = APP_IS_TEST ? '../test.html' : '../index.html';
 
 // From js/app.js, which draws Task Planner's screens and is not loaded here. Keep these the same as there.
@@ -37,7 +37,7 @@ function links() {
   return `<nav class="today-links" aria-label="Apps">
     <a class="today-link" href="${TASK_APP_URL}" aria-label="Smorgas Chored"><img src="../icons/${APP_IS_TEST ? 'test-' : ''}icon-192.png" alt="" width="28" height="28"><span>Chored</span></a>
     <a class="today-link" href="${MEAL_APP_URL}" aria-label="Smorgas Board"><img src="./icons/meal-icon-192.png" alt="" width="28" height="28"><span>Board</span></a></nav>
-    <button type="button" class="text-link today-video" data-open-video>See what this page does</button>`;   // S362: no ? here, so the page's video is a quiet link at the end
+    ${listNoteSwitch()}<button type="button" class="text-link today-video" data-open-video>See what this page does</button>`;   // S362: no ? here, so the page's video is a quiet link at the end
 }
 
 /* The + (her ask 2026-12-21: 'a simple, one-time, just today task'): Task Planner's Quick add cut down to a name and
@@ -80,6 +80,7 @@ function renderView() {
 function reload() { undoStack = []; redoStack = []; loadData(); if (!takeCookTicks()) renderView(); refreshWeather(); }
 
 document.getElementById('view').addEventListener('change', event => {
+  if (event.target.matches('[data-list-note]')) { setListNote(event.target.checked); return; }   // S409, js/listnote.js
   // One step of an opened task (S317), if it is still there.
   const step = event.target.closest('[data-step-tick]');
   if (step) { const id = step.closest('[data-steps-task]').dataset.stepsTask, part = step.dataset.stepTick, on = step.checked; loadData(); if (findTask(id)?.parts.some(p => p.id === part)) tickStep(id, part, on); else renderView(); return; }

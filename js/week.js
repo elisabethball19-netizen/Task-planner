@@ -6,7 +6,8 @@ let weekOffset = 0;
 let openEntry = null;   // the task line showing its actions ('e:<entryId>'); 'd:<taskId>' marks an Every day task's tick box
 let openDone = new Set();   // S170, S260: dates whose Completed section is open ('out|date': Not this week) on This Week; all closed again after another page
 
-function todayString() { return localDateString(); }
+let workingDay = null;   // set only while js/listnote.js works out a later day's list (S409)
+function todayString() { return workingDay || localDateString(); }
 
 // Plans a new week, or moves undone tasks to today, without an Undo step (see saveQuietly).
 function refreshWeek() {
@@ -552,7 +553,7 @@ function setMealTick(id, done) {
   const ticks = readMealTicks().filter(t => t.id !== id && new Date(t.at).getTime() > cutoff);
   ticks.push({ id, done, at: new Date().toISOString() });
   if (!writeMealTicks(ticks)) showAppMessage('That tick could not be saved.');
-  renderView();
+  renderView(); queueListNote();
 }
 // O11: prep tasks (tick rows) and busy days, trips and company (plain lines) for one day card.
 function calendarItems(date, today) {

@@ -81,3 +81,4 @@ BOTH APPS
 
 SMORGAS TODAY (today/, O18)
 - A third installable app: today's meal and sides from Smorgas Board (a tap opens the recipe there) and the same to-do list as Today, with ticks. Its + adds a one-time task for today (S45).
+- Show this list as a notification (S409), a switch under the two app buttons, off at first and kept with the phone: today's open to-dos in one silent notification, with the date and how many in the title, up to nine lines. It follows every tick and change made in Smorgas Today or Smorgas Chored, goes away when all is done, and a tap opens Smorgas Today. On a new day Chrome changes it by itself at a time of its choosing (about every 12 hours at best); opening either app does it at once. Swiped away, it stays away until an app opens or changes, or the next day.
