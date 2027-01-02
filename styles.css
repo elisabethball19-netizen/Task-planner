@@ -498,6 +498,7 @@ button.days-task-name{cursor:pointer}
 .cal-day.is-today{box-shadow:inset 0 0 0 1px #9aa8b8}
 .cal-day.has-event{text-decoration:underline;text-decoration-color:#74a28b;text-decoration-thickness:2px;text-underline-offset:3px}
 .cal-day[aria-pressed=true]{background:var(--sage-active);color:#fff;font-weight:600}
+.cal-day[aria-expanded=true]{background:#d3e8dc;font-weight:600}   /* the day tapped in Plan ahead, where nothing is picked (S396, Elisabeth 2027-01-01 5:10 PM): light, a picked date is dark */
 /* First and last day (openDatesPicker): copied from Meal Rotation's .plan-range-hint and .plan-ahead-day.in-range (v991) */
 .cal-range-hint{font-size:calc(14px * var(--text-factor,1));min-height:2.8em}
 .cal-day.in-range[aria-pressed=true]{background:#e3f0e9;color:#242424;font-weight:400;border-radius:0}
