@@ -29,7 +29,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v446';
+const APP_VERSION = 'v447';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -240,6 +240,7 @@ document.getElementById('topActions').addEventListener('click', event => {
   else if (button.id === 'suggestDayTimes') setDayTimes(true, dayTimesIdea(appData, todayString()).times);
   else if (button.id === 'hoursLink') openHours();   // js/hours.js
   else if (button.id === 'holidaysLink') openHolidays();   // js/holidays.js
+  else if (button.dataset.notMine) setNotMine(button.dataset.notMine);
   else if (button.dataset.thisIsMe) setThisIsMe(button.dataset.thisIsMe);
   else if (button.dataset.field === 'dayTime') pickDayTime(Number(button.dataset.weekday));
   else if (button.dataset.field === 'town') openTownDialog();   // js/weather.js
@@ -295,40 +296,39 @@ const dayTimeText = minutes => minutes ? timeText(minutes) : 'No tasks';
 /* S147: whether the picked times keep up with the repeating tasks (weeklyNeed in js/plan.js), and a button that fills in
    times that do. */
 const aboutMinutes = m => Math.max(15, Math.round(m / (m > 120 ? 30 : 15)) * (m > 120 ? 30 : 15));
-// What the number counts, said out loud: she read it as including one-time and paused tasks (her note 2026-12-27, S161).
-const needText = (need, minutes) => `Your ${need.daily ? 'daily and ' : ''}repeating tasks need about ${timeText(minutes)} a week, not counting ${need.daily ? '' : 'daily, '}one-time or paused tasks.`;
-/* Tasks left out because someone else does them, by person. While nobody in People is marked 'This is me', she may have picked
-   her own name under Who does it?, which the app can't tell from someone else's: a button by each name says so. */
+/* Short on purpose (S398, her note 2027-01-01: 'so wordy, I don't think anyone will read all that'): numbers in rows, no
+   sentences. What they count, and that set days show even on a full day, is in Help (js/help.js). */
+const weekRow = (label, text, cls = '') => `<div class="week-number${cls}"><span>${label}</span><strong>${text}</strong></div>`;
+/* Tasks given to someone in People while nobody there is marked 'This is me': she may have picked her own name under Who does
+   it?, which the app can't tell from someone else's, so it asks, by person. Not mine is kept on this phone only. */
+const notMineKey = id => `not-me-${id}`;
 function othersHtml(others) {
-  const known = peopleList(appData).some(p => p.me), by = new Map(); others.forEach(t => by.set(t.who, [...(by.get(t.who) || []), t.name]));
-  return [...by].map(([id, names]) => { const who = escapeHtml(findPerson(appData, id).name), list = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
-    return `<div class="day-time-others"><p>Not counted, because ${who} does ${names.length === 1 ? 'it' : 'them'}: ${escapeHtml(list.join(', ').replace(/, ([^,]*)$/, ' and $1'))}.</p>${known ? '' : `<button type="button" class="day-time-fill" data-this-is-me="${escapeHtml(id)}">I am ${who}</button>`}</div>`; }).join('');
+  if (peopleList(appData).some(p => p.me)) return '';
+  const hidden = readHiddenTips(), by = new Map(); others.filter(t => !hidden[notMineKey(t.who)]).forEach(t => by.set(t.who, [...(by.get(t.who) || []), t.name]));
+  return [...by].map(([id, names]) => { const list = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
+    return `<div class="day-time-others"><p><strong>${names.length === 1 ? 'Is this yours?' : 'Are these yours?'}</strong> ${escapeHtml(list.join(', '))}</p><div class="day-time-answers"><button type="button" class="day-time-fill" data-this-is-me="${escapeHtml(id)}">I am ${escapeHtml(findPerson(appData, id).name)}</button><button type="button" class="day-time-fill" data-not-mine="${escapeHtml(id)}">Not mine</button></div></div>`; }).join('');
 }
+function setNotMine(id) { appStorage.write(HIDDEN_TIPS_KEY, { ...readHiddenTips(), [notMineKey(id)]: true }); renderDayTimes(); }
 function setThisIsMe(id) {
   const name = findPerson(appData, id)?.name;
-  if (name && commitChange('This is me', d => { d.people.forEach(p => { if (p.id === id) { p.me = true; touch(p); } }); if (ownTimes(d)) replanFromToday(d); })) showUndoToast(`${name} is you, so those tasks count now`);
+  if (name && commitChange('This is me', d => { d.people.forEach(p => { if (p.id === id) { p.me = true; touch(p); } }); if (ownTimes(d)) replanFromToday(d); })) showUndoToast('Those tasks count as yours now');
 }
-function keepUpHtml(own) {
-  const need = weeklyNeed(appData, todayString()); if (!need.total) return '';
-  const needs = aboutMinutes(need.total), goal = suggestedWeek(need), give = dayTimesGive(appData, own, need), short = roundUp(needs - give, 15);
-  const says = short > 0 ? `These times are about ${timeText(short)} short, so some tasks will wait longer than you set.`
-    : give < goal ? 'These times just cover them, with little room for days you miss.'
-    : give >= goal + 60 ? `About ${timeText(goal)} is enough to keep up, so some days may have time left.`
-    : 'These times keep up, with some room for days you miss.';
-  return `<p class="day-time-need">${needText(need, needs)} ${says}</p>`
-    + (give < goal ? `<button type="button" class="day-time-fill" id="suggestDayTimes">Use suggested times (${timeText(dayTimesIdea(appData, todayString()).times.reduce((a, b) => a + b, 0))} a week)</button>` : '');
+// The week's numbers under the days: her times (or what she usually finishes), what her tasks need, and a button when that is more.
+function weekNumbers(own, usual) {
+  const need = weeklyNeed(appData, todayString()), sum = own?.reduce((a, b) => a + b, 0), real = own && Math.round(own.reduce((n, m, wd) => n + m * weekdayWeight(appData, wd), 0) / 5) * 5;
+  const fill = own && need.total && dayTimesGive(appData, own, need) < suggestedWeek(need), about = m => timeText(aboutMinutes(m));
+  return `<div class="week-numbers"><p class="day-time-total">Each week</p>`
+    + (own ? weekRow('Your times', sum ? timeText(sum) : 'None') + (real !== sum ? weekRow('With Busy and Light days', timeText(real)) : '') : weekRow('You usually finish', usual ? about(usual) : 'None'))
+    + (need.total - need.daily > 0 ? weekRow('Repeating tasks need', about(need.total - need.daily), ' week-need') : '') + (need.daily ? weekRow('Daily tasks need', about(need.daily), ' week-daily') : '')
+    + `</div>${fill ? `<button type="button" class="day-time-fill" id="suggestDayTimes">Use suggested times (${timeText(dayTimesIdea(appData, todayString()).times.reduce((a, b) => a + b, 0))})</button>` : ''}${othersHtml(need.others)}`;
 }
 function renderDayTimes() {
   const slot = document.getElementById('dayTimesSlot'); if (!slot) return;
-  const dayRows = times => `<p class="field-hint setting-hint week-start-note" id="weekStartNote">Tap a day’s circle to start your week on that day.</p><div class="day-times" role="radiogroup" aria-labelledby="weekStartNote">${WEEKDAYS.map((name, wd) => `<div class="day-time-row"><label class="day-time-name"><input type="radio" name="firstWeekday" value="${wd}" aria-label="Start the week on ${name}"><strong>${name}</strong></label>${times ? pickerButton('dayTime', times[wd], dayTimeText(times[wd]), name).replace('<button', `<button data-weekday="${wd}"`) : ''}</div>`).join('')}</div>`;
+  const dayRows = times => `<p class="field-hint setting-hint week-start-note" id="weekStartNote">Circle the first day of your week.</p><div class="day-times" role="radiogroup" aria-labelledby="weekStartNote">${WEEKDAYS.map((name, wd) => `<div class="day-time-row"><label class="day-time-name"><input type="radio" name="firstWeekday" value="${wd}" aria-label="Start the week on ${name}"><strong>${name}</strong></label>${times ? pickerButton('dayTime', times[wd], dayTimeText(times[wd]), name).replace('<button', `<button data-weekday="${wd}"`) : ''}</div>`).join('')}</div>`;
   const own = ownTimes(appData), first = firstWeekday(appData), usual = learnedBudget(appData, weekStartOf(todayString(), first));
-  const needs = weeklyNeed(appData, todayString()), need = needs.total, withDaily = weeklyNeed(appData, todayString(), true), dailies = withDaily.daily, eachDay = [0, 1, 2, 3, 4, 5, 6].map(wd => appData.tasks.filter(t => isEveryDayTask(t) && isRepeating(t) && !t.paused && !taskHelper(appData, t) && taskDays(t).includes(wd) && inSeason(t, todayString())).reduce((n, t) => n + taskMinutes(t), 0)), sum = own?.reduce((a, b) => a + b, 0), real = own && Math.round(own.reduce((n, m, wd) => n + m * weekdayWeight(appData, wd), 0) / 5) * 5;
-  const html = `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="ownDayTimes"${own ? ' checked' : ''}><span>Set my own time for each day</span></label>`
-    + (own ? `${dayRows(own)}
-      ${dailies ? `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="countDaily"${countsDaily(appData) ? ' checked' : ''}><span>Count daily tasks toward this time</span></label><p class="field-hint setting-hint">Your daily tasks take ${eachDay.every(m => m === eachDay[0]) ? `${minuteText(eachDay[0])} a day, about ${timeText(aboutMinutes(dailies))} a week` : `about ${timeText(aboutMinutes(dailies))} a week`}. This also decides if they are in the minutes you completed each day.</p>` : ''}
-      <p class="day-time-total">${own.some(Boolean) ? `Your times add up to ${timeText(sum)} a week${real !== sum ? `, or ${timeText(real)} with your Busy and Light days` : ''}` : 'No tasks planned by the app'}</p>${keepUpHtml(own)}${othersHtml(needs.others)}
-      <p class="field-hint setting-hint">Tasks with a set day or date always show, even when a day is full.</p>`
-      : `<p class="field-hint setting-hint">When this is off, the app goes by how much you finished in the last 4 weeks. Busy days you mark, trips, company and holidays don’t lower it. Right now that’s ${lowerFirst(plannedText(usual)).replace(' planned', '')} for the whole week, not each day.${need ? ` ${needText(needs, aboutMinutes(need))}` : ''}</p>${othersHtml(needs.others)}${dayRows(null)}`);
+  const dailies = weeklyNeed(appData, todayString(), true).daily, eachDay = [0, 1, 2, 3, 4, 5, 6].map(wd => appData.tasks.filter(t => isEveryDayTask(t) && isRepeating(t) && !t.paused && !taskHelper(appData, t) && taskDays(t).includes(wd) && inSeason(t, todayString())).reduce((n, t) => n + taskMinutes(t), 0));
+  const html = `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="ownDayTimes"${own ? ' checked' : ''}><span>Set my own time for each day</span></label>${dayRows(own)}`
+    + (own && dailies ? `<label class="switch-option"><input type="checkbox" class="preference-switch" role="switch" id="countDaily"${countsDaily(appData) ? ' checked' : ''}><span>Count daily tasks</span></label><p class="field-hint setting-hint">${eachDay.every(m => m === eachDay[0]) ? `${minuteText(eachDay[0])} a day` : `About ${timeText(aboutMinutes(dailies))} a week`}</p>` : '') + weekNumbers(own, usual);
   if (slot._html !== html) { slot._html = html; slot.innerHTML = html; }
   { const daily = document.getElementById('countDaily'); if (daily) daily.checked = countsDaily(appData); }
   slot.querySelectorAll('[name=firstWeekday]').forEach(r => { r.checked = Number(r.value) === first; });

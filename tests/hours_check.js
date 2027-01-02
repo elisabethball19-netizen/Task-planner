@@ -89,7 +89,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.click('[data-hours-note] .tip-x'); await p.click('#bottomNav [data-view=today]'); await p.click('#bottomNav [data-view=week]'); ok(!(await note.isVisible()), `${T}: its x puts it away for good`);
     // From Settings, X there takes the times back; turning own times on starts at the same suggestion
     await openHoursIn(); await p.click('[data-use-hours]'); await p.waitForTimeout(80); await p.click('.form-dialog [aria-label=Close]'); await p.waitForTimeout(100);
-    ok(await p.isVisible('#settingsPanel') && await p.isChecked('#ownDayTimes') && (await p.textContent('.day-time-need')).includes('These times keep up'), `${T}: Settings shows the times and agrees they keep up`);
+    ok(await p.isVisible('#settingsPanel') && await p.isChecked('#ownDayTimes') && await p.locator('.week-need').count() === 1 && !(await p.locator('#suggestDayTimes').count()), `${T}: Settings shows the times and agrees they keep up`);
     await p.screenshot({ path: `${shots}/${T}-hours-settings-360.png`, fullPage: true });
     await p.click('#settingsCancel'); await p.waitForTimeout(100); ok(!(await p.evaluate(() => ownTimes(appData))), `${T}: X in Settings takes them back`);
     await p.click('#settings'); await p.click('#ownDayTimes'); await p.waitForTimeout(80); ok(await p.evaluate(() => ownTimes(appData).join()) === '60,0,0,0,0,180,0', `${T}: the switch starts at the same suggestion`);

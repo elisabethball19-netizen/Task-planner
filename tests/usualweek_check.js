@@ -83,8 +83,8 @@ for (const rate of [1, .9, .7]) for (const how of ['company', 'busy']) { const a
     eq('kept', '{"1":"busy"}true', 'a closed week keeps her Busy weekdays');
     console.log('ms each: ' + r.ms);
     await p.click('#settings'); if (!(await p.locator('[data-settings-group=week]').evaluate(d => d.open))) await p.click('[data-settings-group=week] > summary');
-    const hint = p.locator('#dayTimesSlot .setting-hint').first(); ok((await hint.textContent()).includes('company and holidays don’t lower it'), `${T}: Settings says so`);
-    await hint.scrollIntoViewIfNeeded(); if (T === 'index') await p.screenshot({ path: `${shots}/usualweek.png` });
+    const usual = p.locator('.week-number', { hasText: 'You usually finish' }); ok(await usual.isVisible(), `${T}: Settings shows it (${await usual.textContent()})`);
+    await usual.scrollIntoViewIfNeeded(); if (T === 'index') await p.screenshot({ path: `${shots}/usualweek.png` });
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= 360), `${T}: nothing wider than the phone`); ok(!errors.length, `${T}: no errors ${errors}`); await ctx.close();
   }
   await browser.close(); server.close(); console.log(failures ? `${failures} check(s) failed` : 'All checks passed'); process.exit(failures ? 1 : 0);
