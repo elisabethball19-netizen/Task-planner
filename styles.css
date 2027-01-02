@@ -1512,3 +1512,10 @@ div.step-row.done .link-row-name{color:#4a5563}   /* on a card a green check ins
 .name-drop button{display:block;width:100%;min-height:48px;padding:7px 10px;border:0;border-radius:7px;background:none;color:var(--text);font:inherit;font-size:calc(16px * var(--text-factor,1));line-height:1.3;text-align:left;overflow-wrap:anywhere}
 .name-drop button+button{border-top:1px solid #e5e8eb;border-radius:0 0 7px 7px}.name-drop :is(button:active,button:focus-visible){background:#e9f4ee}
 .name-drop small{display:block;font-size:calc(13px * var(--text-factor,1));color:var(--text-secondary)}
+/* S397: Settings rows as close together as in Smorgas Board (its S500, Elisabeth's picture 2027-01-01 'The gaps are pretty big') */
+.settings-panel .switch-option{min-height:34px;padding:3px 0}
+.settings-panel .radio-row{min-height:30px}
+.settings-panel :is(.switch-option+.field-hint,.setting-hint):not(.week-start-note){margin:-3px 0 4px 50px}
+.settings-panel :is(#weatherSlot,#masterListsSlot,#peopleSlot) .prep-line,.settings-panel :is(#hoursLink,#holidaysLink){padding:7px 0}
+.settings-panel #dayTimesSlot .switch-option{margin-top:0}
+.settings-panel #holidaysLink,.settings-panel .settings-group-content>#holidaysLink+*{margin-top:-8px}

@@ -477,3 +477,4 @@ DECISIONS (one line each: date, decision, WHY. Add a line whenever she decides s
 - 2027-01-01 4:48 PM Pacific (Elisabeth) S395: the look of S394 is liked, with less empty space between the parts of Plan ahead, in both apps.
 - 2027-01-01 5:10 PM Pacific (Elisabeth) S396: the day tapped in Plan ahead shows highlighted, in both apps. Claude's choice: light green, so it doesn't look like a date picked after the +.
 - 2027-01-01 5:28 PM Pacific (Elisabeth) S161: the button that says which person you are reads 'I am Elisabeth', not 'Elisabeth is me'.
+- 2027-01-01 5:25 PM Pacific (Elisabeth's picture of Smorgas Board) S397: smaller gaps in Settings, here too so the apps match.
