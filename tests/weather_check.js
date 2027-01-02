@@ -81,8 +81,8 @@ const towns = { results: [{ name: 'Springfield', latitude: 51.5, longitude: -1.2
     ok(links.every(l => l.clear >= 2 && l.w >= 44 && l.h >= 44 && l.date >= 44), `${T}: its tap area is clear of the date (${links[0].clear}px) and big enough (${links[0].w} x ${Math.round(links[0].h)}, date ${Math.round(links[0].date)})`);
     ok(links[3].label === 'Windy, high 49°. See the forecast at the National Weather Service', `${T}: read out: ${links[3].label}`);
     await p.context().route('https://forecast.weather.gov/**', r => r.fulfill({ contentType: 'text/html', body: 'forecast' }));
-    const [tab] = await Promise.all([p.context().waitForEvent('page'), p.click('.day-card[data-day="3"] .wx')]); await wait(); ok(/forecast\.weather\.gov/.test(tab.url()) && await p.locator('dialog[open]').count() === 0, `${T}: a tap opens it outside the app, no window in the app`); await tab.close();
-    ok(await p.locator('.day-card .wx').count() === 7 && await p.locator('.view-title, h1').count() > 0, `${T}: the app is where it was`);
+    const place = () => p.evaluate(() => JSON.stringify([location.href, scrollY, [...document.querySelectorAll('.day-card')].map(c => Math.round(c.getBoundingClientRect().top)), document.querySelector('#bottomNav [data-view=week]').className])); await p.locator('.day-card[data-day="3"] .wx').scrollIntoViewIfNeeded(); const placeBefore = await place(); const [tab] = await Promise.all([p.context().waitForEvent('page'), p.click('.day-card[data-day="3"] .wx')]); await wait(); ok(/forecast\.weather\.gov/.test(tab.url()) && await p.locator('dialog[open]').count() === 0, `${T}: a tap opens it outside the app, no window in the app`); await tab.close();
+    ok(await p.locator('.day-card .wx').count() === 7 && await place() === placeBefore, `${T}: the app is where it was: ${await place()}`);
     await p.click('.week-selector [data-week-tab="1"]'); await wait(); ok(await p.locator('.day-card .wx').count() === 0, `${T}: nothing past the next 7 days`); await p.click('.week-selector [data-week-tab="0"]'); await wait();
 
     /* ---- planning an outdoor task ---- */
