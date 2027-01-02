@@ -345,8 +345,7 @@ function takeCookTicks() {
   return true;
 }
 /* ---------- a mix to make (S401) ----------
-   Elisabeth 2027-01-01: when Smorgas Board asks whether to make a mix that runs low, or one that was never made for a meal it planned, and the answer is yes, the
-   task is planned here. It sends mix.again = { at: when the yes was, need: the day of the first meal that needs it ('' when none is planned), meal }.
+   Elisabeth 2027-01-01: mixes chosen in Smorgas Board's 'Make spice mixes' (one that runs low, or was never made and a planned meal needs it) are planned here. It sends mix.again = { at: when the yes was, need: the day of the first meal that needs it ('' when none is planned), meal }.
    The day: after the first shopping day from the yes on, and before that meal; the shopping day itself when there is nothing in between. A spice mixes task
    that is there in time takes the mix along; else a one-time 'Make spice mixes' is added. Each yes is taken once: data.settings.mixesPlanned =
    [{ id: the mix, at, taskId, own: the task was added for it }], so a task deleted here stays away. Undo in Smorgas Board takes the mix off again. */
@@ -374,20 +373,25 @@ function planMixes(d, today) {
     const mix = list.mixes.find(r => r.ids.includes(was.id)); if (mix?.again?.at === was.at) { keep.push(was); continue; }
     changed = true; const task = d.tasks.find(t => t.id === was.taskId), c = task && openCook(task, today);
     if (!mix || mix.state === 'ok' || mix.again || !c || c.doneOn || !c.picks.some(p => mix.ids.includes(p.id) && !p.done)) continue;
-    c.picks = c.picks.filter(p => !mix.ids.includes(p.id)); touch(task); if (c.picks.length) continue;   // undone in Smorgas Board
+    c.picks = c.picks.filter(p => !mix.ids.includes(p.id)); if (was.own) task.notes = String(task.notes || '').split('\n').filter(l => !l.startsWith(mix.name + ' is')).join('\n'); touch(task); if (c.picks.length) continue;   // undone in Smorgas Board
     if (was.own) { d.tasks = d.tasks.filter(t => t !== task); if (d.week) d.week.entries = d.week.entries.filter(e => e.taskId !== task.id); } else if (c.auto) delete task.cook;
   }
-  for (const mix of list.mixes) {
-    const again = mix.again; if (!again || Number.isNaN(Date.parse(again.at)) || keep.some(k => mix.ids.includes(k.id) && k.at === again.at)) continue;
-    ensureWeek(d, today); changed = true;
-    const when = mixWindow(d, again, today), seen = {}, there = d.tasks.filter(t => cookKind(t) === 'mixes' && !t.paused && !isFinished(d, t)).map(task => ({ task, c: openCook(task, today), date: cookDate(d, task, today, seen) })).filter(x => x.date && !x.c?.doneOn);
-    const on = there.filter(x => x.date <= when.to).sort((a, b) => a.date < b.date ? -1 : 1), has = on.find(x => x.c?.picks.some(p => mix.ids.includes(p.id) && !p.done)), fit = has || on.find(x => x.date >= when.from);
+  // Mixes chosen together there have the same `at` and go in one task, for the meal that comes first (Elisabeth 2027-01-01, S408).
+  const fresh = list.mixes.filter(m => m.again && !Number.isNaN(Date.parse(m.again.at)) && !keep.some(k => m.ids.includes(k.id) && k.at === m.again.at)), together = {};
+  if (fresh.length) { ensureWeek(d, today); changed = true; }
+  const news = fresh.map(mix => ({ mix, when: mixWindow(d, mix.again, today) })).sort((a, b) => a.when.to < b.when.to ? -1 : a.when.to > b.when.to ? 1 : 0);
+  for (const { mix, when } of news) {
+    const again = mix.again;
+    const seen = {}, there = d.tasks.filter(t => cookKind(t) === 'mixes' && !t.paused && !isFinished(d, t)).map(task => ({ task, c: openCook(task, today), date: cookDate(d, task, today, seen) })).filter(x => x.date && !x.c?.doneOn);
+    const why = () => `${mix.name} ${mix.state === 'low' ? 'is running low' : 'isn’t made yet'}.${when.late || !again.need || !again.meal ? '' : ` Needed for ${again.meal} on ${friendlyDate(again.need, parseDate(today))}.`}`;
+    const on = there.filter(x => x.date <= when.to).sort((a, b) => a.date < b.date ? -1 : 1), has = on.find(x => x.c?.picks.some(p => mix.ids.includes(p.id) && !p.done)), fit = has || on.find(x => x.task.id === together[again.at]) || on.find(x => x.date >= when.from);
     let task = fit?.task, date = fit?.date, own = false;
     if (!task) {
-      const like = d.tasks.find(t => cookKind(t) === 'mixes'), name = when.late || !again.need || !again.meal ? '' : ` Needed for ${again.meal} on ${friendlyDate(again.need, parseDate(today))}.`;
-      task = addOneTimeTask(d, today, { name: COOK_NAMES.mixes, minutes: like && !like.parts.length ? like.minutes : DEFAULT_MINUTES, notes: `${mix.name} ${mix.state === 'low' ? 'is running low' : 'isn’t made yet'}.${name}` });
+      const like = d.tasks.find(t => cookKind(t) === 'mixes');
+      task = addOneTimeTask(d, today, { name: COOK_NAMES.mixes, minutes: like && !like.parts.length ? like.minutes : DEFAULT_MINUTES, notes: why() });
       date = mixDay(d, task, when, today); setOneTimeDate(d, task, date, today); own = true;
-    }
+    } else if (!has && had.concat(keep).some(k => k.own && k.taskId === task.id)) { task.notes = [task.notes, why()].filter(Boolean).join('\n'); own = true; }
+    together[again.at] ||= task.id;
     if (!has) {
       const c = fit?.c, chosen = c && !c.auto && daysBetween(c.forDate || date, date) <= 14;
       saveCookPicks(d, task.id, [...(c?.picks || []).map(p => ({ id: p.id, name: p.name, minutes: p.minutes })), { id: mix.id, name: mix.name, minutes: pickMinutes(mix) }], date, today);

@@ -44,9 +44,16 @@ const LIST = (over = {}) => ({ app: 'meal-rotation', version: 1, writtenAt: 'x',
     await p.evaluate(() => showView('week')); await p.waitForTimeout(150); await p.evaluate(() => document.querySelector('.modal-overlay')?.remove()); await p.screenshot({ path: `${shots}/${T}-mix-again-week.png`, fullPage: true });
     await board(M('b1', 'Birria mix', { state: 'low' })); ok(!(await all()).length && !await p.evaluate(() => appData.settings.mixesPlanned || appData.week.entries.length), `${T}: Undo in Smorgas Board takes it off again`, await all());
     // two at once, then a third one later: one task
-    await board(X('b1', 'Birria mix', '2027-01-12'), X('b2', 'Fajita mix', '2027-01-11', { state: 'new' })); got = await all(); ok(got.length === 1 && got[0].picks === 'Birria mix,Fajita mix', `${T}: two mixes go in one task`, got);
+    await board(X('b1', 'Birria mix', '2027-01-12'), X('b2', 'Fajita mix', '2027-01-11', { state: 'new' })); got = await all(); ok(got.length === 1 && got[0].picks === 'Fajita mix,Birria mix', `${T}: two mixes go in one task`, got);
     await board(X('b1', 'Birria mix', '2027-01-12'), X('b2', 'Fajita mix', '2027-01-11', { state: 'new' }), X('b3', 'Gyro mix', '')); got = await all(); ok(got.length === 1 && got[0].picks.split(',').length === 3, `${T}: one with no meal planned joins it`, got);
     await board(X('b1', 'Birria mix', '2027-01-12'), M('b2', 'Fajita mix', { state: 'new' }), X('b3', 'Gyro mix', '')); got = await all(); ok(got[0].picks === 'Birria mix,Gyro mix', `${T}: Undo takes off only that one`, got);
+    // S408 chosen together (the same moment), meals on different days: one task, for the first meal, whatever the order
+    const notes = async () => (await all())[0]?.notes || '', both = [X('b1', 'Birria mix', '2027-01-19'), X('b2', 'Fajita mix', '2027-01-11', { state: 'new' })];
+    for (const list of [both, [...both].reverse()]) { await setup(); await board(...list); got = await all(); ok(got.length === 1 && got[0].date === '2027-01-09' && got[0].picks.split(',').length === 2, `${T}: chosen together for two weeks: one task`, got); ok((await notes()).split('\n').length === 2 && /Birria mix is running low/.test(await notes()) && /Fajita mix isn’t made yet/.test(await notes()), `${T}: its note names both`, await notes()); }
+    await board(X('b1', 'Birria mix', '2027-01-19'), M('b2', 'Fajita mix', { state: 'new' })); ok((await all())[0].picks === 'Birria mix' && !/Fajita/.test(await notes()), `${T}: Undo of one takes its note line off too`, await notes());
+    await board(M('b1', 'Birria mix', { state: 'low' }), M('b2', 'Fajita mix', { state: 'new' })); ok(!(await all()).length, `${T}: Undo of both takes the task off`, await all());
+    for (const first of ['2027-01-07', '2027-01-08', '2027-01-09']) { await setup(); await board(X('b1', 'Birria mix', '2027-01-12'), X('b2', 'Fajita mix', first), X('b3', 'Gyro mix', '')); got = await all(); ok(got.length === 1 && got[0].picks.split(',').length === 3 && got[0].date === (first === '2027-01-07' ? '2027-01-09' : '2027-01-08'), `${T}: with one needed ${first}: still one task, from the shopping day on`, got); }
+    await setup(); await board(X('b1', 'Birria mix', '2027-01-12'), X('b3', 'Gyro mix', ''));
     // made: the jar is full, the pick stays as it is
     await board(M('b1', 'Birria mix', { state: 'ok' }), X('b3', 'Gyro mix', '')); got = await all(); ok(got[0].picks === 'Birria mix,Gyro mix', `${T}: made in Smorgas Board leaves the task alone`, got);
     // deleted here stays away; a later yes counts again
