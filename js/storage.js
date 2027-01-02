@@ -80,7 +80,7 @@ let cookListRaw = null, cookListSeen = null;
 function readCookList() {
   try {
     const raw = window.localStorage.getItem(COOK_LIST_KEY); if (raw === cookListRaw) return cookListSeen;
-    const v = JSON.parse(raw || 'null'), rows = list => (Array.isArray(list) ? list : []).filter(r => r && typeof r.id === 'string' && typeof r.name === 'string').map(r => ({ ...r, ids: Array.isArray(r.ids) ? r.ids : [r.id], line: typeof r.line === 'string' ? r.line : '', kept: r.kept !== false }));
+    const v = JSON.parse(raw || 'null'), rows = list => (Array.isArray(list) ? list : []).filter(r => r && typeof r.id === 'string' && typeof r.name === 'string').map(r => ({ ...r, ids: Array.isArray(r.ids) ? r.ids : [r.id], line: typeof r.line === 'string' ? r.line : '', kept: r.kept !== false, again: r.again && typeof r.again.at === 'string' ? { at: r.again.at, need: /^\d{4}-\d{2}-\d{2}$/.test(r.again.need) ? r.again.need : '', meal: typeof r.again.meal === 'string' ? r.again.meal : '' } : null }));
     cookListRaw = raw;
     return cookListSeen = v && v.app === 'meal-rotation' && v.version === 1 ? { shopDay: v.shopDay || '', meals: rows(v.meals), mixes: rows(v.mixes), ticks: (Array.isArray(v.ticks) ? v.ticks : []).filter(t => t && typeof t.turn === 'string' && typeof t.id === 'string' && !Number.isNaN(Date.parse(t.at))) } : null;
   } catch (_) { return null; }

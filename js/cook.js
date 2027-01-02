@@ -9,6 +9,7 @@
      id: this turn's own id, in the links and the hand-off; picks[].id: the recipe's id in Smorgas Board; whole: ticked along with the task itself;
      forDate: the day the task was on when she picked; asked: picked from Today's question; doneOn: the day the task was done, and from the next day
      on the task's next turn starts empty; picks[].minutes: that recipe's prep time in Smorgas Board, null without one (S371); minutes: her own number for this turn, typed after picking (S376), gone when other recipes are picked. They belong to the task's next turn, not to a line, so moving or re-planning keeps them.
+     cook.auto (S401): only the app put a mix there (planMixes), so Today still asks which others to make.
    Hand-offs (js/storage.js): readCookList = what Smorgas Board offers, cookHandoff = what is picked here. Neither is in a backup. */
 const COOK_KINDS = {
   meals: { name: 'freezer meals', title: 'Freezer meals', find: 'Find freezer meals', empty: 'No freezer meals yet.', groups: [['In rotation', r => r.on], ['Paused', r => !r.on]] },
@@ -56,7 +57,7 @@ function shopBefore(data, date, today, seen = {}) {
 function cookAsk(data, task, today, seen = {}) {
   if (!cookKind(task) || !readCookList()) return null;
   const c = openCook(task, today), date = cookDate(data, task, today, seen); if (!date || c?.doneOn) return null;
-  if (c && daysBetween(c.forDate || date, date) <= 14) return c.asked && c.chosenOn === today ? { date, done: true } : null;
+  if (c && !c.auto && daysBetween(c.forDate || date, date) <= 14) return c.asked && c.chosenOn === today ? { date, done: true } : null;
   return today >= addDays(shopBefore(data, date, today, seen), -1) ? { date, done: false } : null;
 }
 function cookDayText(date, today) {
@@ -232,7 +233,8 @@ function wireCookField(body, state, o = {}) {
     // Used inside commitChange, once the task is on its day.
     save: (d, id, today) => {
       const k = kind(), task = d.tasks.find(t => t.id === id); if (!k || cookKind(task) !== k || !(state.picks[k].length || started !== '[]')) return;
-      saveCookPicks(d, id, state.picks[k], cookDate(d, task, today), today); if (!o.task) delete task.cook.asked;
+      const auto = task.cook?.auto && JSON.stringify(state.picks[k].map(p => p.id)) === started;
+      saveCookPicks(d, id, state.picks[k], cookDate(d, task, today), today); if (!o.task) delete task.cook.asked; if (auto) { task.cook.auto = true; delete task.cook.asked; }
       if (typed() && !steps) task.cook.minutes = Number(box.value); else if (!box.value.trim()) delete task.cook.minutes;
     }
   };
@@ -285,7 +287,7 @@ function saveCookPicks(d, taskId, list, date, today) {
   const were = new Map([...(old?.picks || [])].map(p => [p.id, p]));
   c.picks = list.map(x => { const p = were.get(x.id); const time = x.minutes === undefined ? {} : { minutes: x.minutes }; return p ? { ...p, name: x.name, ...time, ...(c === old ? {} : { done: false, at: now }) } : { id: x.id, name: x.name, ...time, done: false, at: now }; });
   if (were.size !== c.picks.length || c.picks.some(p => !were.has(p.id))) delete c.minutes;
-  c.chosenOn = today; c.forDate = date; if (asked) c.asked = true; else if (c.asked && old?.chosenOn !== today) delete c.asked;
+  delete c.auto; c.chosenOn = today; c.forDate = date; if (asked) c.asked = true; else if (c.asked && old?.chosenOn !== today) delete c.asked;
   task.cook = c; touch(task);
   if (c.picks.length && c.picks.every(p => p.done)) finishCook(d, task, today, today);   // she took off what she didn't get to
 }
@@ -337,10 +339,64 @@ function tickCook(key, on) {
 function takeCookTicks() {
   const today = todayString(), ticks = readCookList()?.ticks || [], news = [];
   for (const t of ticks) for (const task of appData.tasks) { const c = task.cook?.id === t.turn && openCook(task, today), p = c && c.picks.find(x => x.id === t.id); if (p && t.at > p.at && p.done !== t.done) news.push({ ...t, taskId: task.id }); }
-  const times = takeCookMinutes(clone(appData), today);
-  if (!news.length && !times || !saveQuietly(d => { takeCookMinutes(d, today); news.sort((a, b) => a.at < b.at ? -1 : 1).forEach(t => setCookDone(d, t.taskId, t.id, t.done, today, t.at)); })) return false;
+  const times = takeCookMinutes(clone(appData), today), mixes = appData.settings.setupDone && planMixes(clone(appData), today);
+  if (!news.length && !times && !mixes || !saveQuietly(d => { takeCookMinutes(d, today); if (mixes) planMixes(d, today); news.sort((a, b) => a.at < b.at ? -1 : 1).forEach(t => setCookDone(d, t.taskId, t.id, t.done, today, t.at)); })) return false;
   if (typeof currentView === 'undefined' || ['today', 'week', 'tasks'].includes(currentView)) renderView();
   return true;
+}
+/* ---------- a mix to make (S401) ----------
+   Elisabeth 2027-01-01: when Smorgas Board asks whether to make a mix that runs low, or one that was never made for a meal it planned, and the answer is yes, the
+   task is planned here. It sends mix.again = { at: when the yes was, need: the day of the first meal that needs it ('' when none is planned), meal }.
+   The day: after the first shopping day from the yes on, and before that meal; the shopping day itself when there is nothing in between. A spice mixes task
+   that is there in time takes the mix along; else a one-time 'Make spice mixes' is added. Each yes is taken once: data.settings.mixesPlanned =
+   [{ id: the mix, at, taskId, own: the task was added for it }], so a task deleted here stays away. Undo in Smorgas Board takes the mix off again. */
+function mixWindow(data, again, today) {
+  const yes = localDateString(new Date(again.at)), start = weekStartOf(yes, firstWeekday(data)), seen = {}, groceries = new Set(data.tasks.filter(isGroceriesTask).map(t => t.id));
+  const been = data.doneLog.some(l => l.date === yes && groceries.has(l.taskId) && l.changedAt < Date.parse(again.at));   // shopped already when the yes came
+  const shop = [0, 7, 14].flatMap(n => shopDates(data, addDays(start, n), today, seen)).filter(d => been ? d > yes : d >= yes).sort()[0] || yes, max = (a, b) => a > b ? a : b;
+  const from = max(today, addDays(shop, 1)), need = again.need >= today ? again.need : '', to = need && addDays(need, -1);
+  if (!need || shop > need) return { from, to: addDays(from, 6), late: !!need };
+  return to >= from ? { from, to } : { from: max(today, shop), to: max(today, shop) };
+}
+// The first day from `from` to `to` with room, else the one with the most; free days, trips and days the task stays off are left out.
+function mixDay(data, task, { from, to }, today) {
+  const line = newEntry({ taskId: task.id, day: -1 }), rules = apartRules(data), days = [], minutes = taskMinutes(task);
+  for (const v of [data, previewData(data, today)]) for (let day = 0; day < 7; day++) {
+    const date = addDays(v.week.weekStart, day); if (date >= from && date <= to && dayTakes(v, [line], day, rules)) days.push({ date, room: dayRoom(v, date, v.week.nudge) - spareLoad(v, v.week, day) });
+  }
+  return (days.find(x => x.room >= minutes) || days.sort((a, b) => b.room - a.room)[0])?.date || from;
+}
+// Inside a saveQuietly draft. Returns whether something changed.
+function planMixes(d, today) {
+  const list = readCookList(); if (!list) return false;
+  const had = Array.isArray(d.settings.mixesPlanned) ? d.settings.mixesPlanned : [], keep = []; let changed = false;
+  for (const was of had) {
+    const mix = list.mixes.find(r => r.ids.includes(was.id)); if (mix?.again?.at === was.at) { keep.push(was); continue; }
+    changed = true; const task = d.tasks.find(t => t.id === was.taskId), c = task && openCook(task, today);
+    if (!mix || mix.state === 'ok' || mix.again || !c || c.doneOn || !c.picks.some(p => mix.ids.includes(p.id) && !p.done)) continue;
+    c.picks = c.picks.filter(p => !mix.ids.includes(p.id)); touch(task); if (c.picks.length) continue;   // undone in Smorgas Board
+    if (was.own) { d.tasks = d.tasks.filter(t => t !== task); if (d.week) d.week.entries = d.week.entries.filter(e => e.taskId !== task.id); } else if (c.auto) delete task.cook;
+  }
+  for (const mix of list.mixes) {
+    const again = mix.again; if (!again || Number.isNaN(Date.parse(again.at)) || keep.some(k => mix.ids.includes(k.id) && k.at === again.at)) continue;
+    ensureWeek(d, today); changed = true;
+    const when = mixWindow(d, again, today), seen = {}, there = d.tasks.filter(t => cookKind(t) === 'mixes' && !t.paused && !isFinished(d, t)).map(task => ({ task, c: openCook(task, today), date: cookDate(d, task, today, seen) })).filter(x => x.date && !x.c?.doneOn);
+    const on = there.filter(x => x.date <= when.to).sort((a, b) => a.date < b.date ? -1 : 1), has = on.find(x => x.c?.picks.some(p => mix.ids.includes(p.id) && !p.done)), fit = has || on.find(x => x.date >= when.from);
+    let task = fit?.task, date = fit?.date, own = false;
+    if (!task) {
+      const like = d.tasks.find(t => cookKind(t) === 'mixes'), name = when.late || !again.need || !again.meal ? '' : ` Needed for ${again.meal} on ${friendlyDate(again.need, parseDate(today))}.`;
+      task = addOneTimeTask(d, today, { name: COOK_NAMES.mixes, minutes: like && !like.parts.length ? like.minutes : DEFAULT_MINUTES, notes: `${mix.name} ${mix.state === 'low' ? 'is running low' : 'isn’t made yet'}.${name}` });
+      date = mixDay(d, task, when, today); setOneTimeDate(d, task, date, today); own = true;
+    }
+    if (!has) {
+      const c = fit?.c, chosen = c && !c.auto && daysBetween(c.forDate || date, date) <= 14;
+      saveCookPicks(d, task.id, [...(c?.picks || []).map(p => ({ id: p.id, name: p.name, minutes: p.minutes })), { id: mix.id, name: mix.name, minutes: pickMinutes(mix) }], date, today);
+      if (!chosen) { delete task.cook.asked; if (!own) task.cook.auto = true; }
+    }
+    keep.push({ id: mix.id, at: again.at, taskId: task.id, ...(own ? { own } : {}) });
+  }
+  if (changed) { if (keep.length) d.settings.mixesPlanned = keep; else delete d.settings.mixesPlanned; }
+  return changed;
 }
 // For Smorgas Board: every turn with picks, through the day it is done (shareCalendar in js/state.js writes it on each save).
 function cookHandoff(data, today) {
