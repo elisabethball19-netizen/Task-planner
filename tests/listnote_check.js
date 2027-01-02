@@ -1,4 +1,4 @@
-/* S409: today's list as a notification (js/listnote.js, and the end of today/service-worker.js): the switch, what it says, both apps keep it current,
+/* S409: today's list as a notification (js/listnote.js, and today/note-worker.js): the switch, what it says, both apps keep it current,
    later days from the saved copy when Chrome wakes the worker, swiped away, switched off, not allowed, the test version apart. Run: node tests/listnote_check.js */
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -20,14 +20,18 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ctx.on('page', p => p.on('pageerror', e => errors.push(e.message)));
     const chored = await ctx.newPage(); await chored.goto(`${base}/${page}`); await chored.click('[data-action=starter]');
     const p = await ctx.newPage(); await p.goto(`${base}/today/${page}`); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1));
-    const sw = () => ctx.serviceWorkers().find(w => w.url().includes('/today/'));
-    const shown = (t = tag) => p.evaluate(async t => (await (await navigator.serviceWorker.getRegistration()).getNotifications({ tag: t })).map(n => ({ title: n.title, lines: n.body.split('\n'), silent: n.silent })), t);
+    const sw = () => ctx.serviceWorkers().find(w => w.url().includes('/today/note-worker.js'));
+    const shown = (t = tag) => p.evaluate(async t => (await (await navigator.serviceWorker.getRegistration(LIST_NOTE_SCOPE)).getNotifications({ tag: t })).map(n => ({ title: n.title, lines: n.body.split('\n'), silent: n.silent })), t);
     const until = async (test, ms = 5000) => { const end = Date.now() + ms; let s; do { s = await shown(); if (test(s)) return s; await p.waitForTimeout(150); } while (Date.now() < end); return s; };
     const count = s => s.length ? Number(s[0].title.match(/: (\d+) to do$/)?.[1]) : 0;
     const box = p.locator('[data-list-note]'), boxes = () => p.locator('.today-todos .done-check:not(:checked)').count();
 
     ok(!await box.isChecked() && !(await shown()).length, `${T}: off at first, nothing shown`);
     await box.click(); let s = await until(x => x.length); const n = await boxes();
+    await p.waitForSelector('.app-message'); ok(/Swipe down from the top/.test(await p.textContent('.app-message')), `${T}: it says where to look`); if (page === 'index.html') await p.screenshot({ path: `${shots}/listnote-on.png` }); await p.click('.app-message button');
+    // Android matches the worker's scope with the app's own (its manifest): the same address, and it may not take charge of a page.
+    const scopes = await p.evaluate(async () => [LIST_NOTE_SCOPE, new URL((await (await fetch(document.querySelector('link[rel=manifest]').href)).json()).scope, document.querySelector('link[rel=manifest]').href).href, navigator.serviceWorker.controller?.scriptURL || '']);
+    ok(scopes[0].split('?')[0] === scopes[1] && !scopes[2].includes('note-worker'), `${T}: the notification belongs to this installed app (${scopes.join(' ')})`);
     const names = await p.locator('.today-todos .days-task:not(.done) .days-task-name').allTextContents();
     ok(s.length === 1 && count(s) === n && s[0].silent, `${T}: on: one silent notification, as many to do as the page (${s[0]?.title}; page ${n})`);
     ok(s[0].lines.length === Math.min(9, n) && s[0].lines.slice(0, 8).every((l, i) => l === `• ${names[i]}`), `${T}: the same order as the page (${s[0].lines.join(' ')})`);
@@ -52,16 +56,16 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
 
     // Chrome wakes the worker on another day: move the saved copy's days instead of the clock.
     const wake = (change) => sw().evaluate(async ([t, change]) => {
-      const cache = await caches.open('today-list-note'), at = new URL('./' + t, self.registration.scope).href, saved = await (await cache.match(at)).json(), today = dayNow();
+      const cache = await caches.open('today-list-note'), at = fileUrl('./' + t), saved = await (await cache.match(at)).json(), today = dayNow();
       if (change === 'next') saved.days[today] = Object.values(saved.days)[1]; if (change === 'gone') saved.days = {}; if (change === 'closed') saved.closed = today;
       await cache.put(at, new Response(JSON.stringify(saved)));
     }, [tag, change]).then(() => cdp.send('ServiceWorker.dispatchPeriodicSyncEvent', { origin: base, registrationId: worker, tag: 'today-list' })).then(() => p.waitForTimeout(700));
-    const cdp = await ctx.newCDPSession(p); let worker; cdp.on('ServiceWorker.workerRegistrationUpdated', e => { for (const r of e.registrations) if (r.scopeURL.endsWith('/today/')) worker = r.registrationId; });
+    const cdp = await ctx.newCDPSession(p); let worker; cdp.on('ServiceWorker.workerRegistrationUpdated', e => { for (const r of e.registrations) if (r.scopeURL.endsWith(page + '?list-note')) worker = r.registrationId; });
     await cdp.send('ServiceWorker.enable'); await p.waitForTimeout(300);
     await wake('next'); s = await shown(); ok(s.length === 1 && s[0].title === ahead.title, `${T}: woken on the next day it shows that day's list (${s[0]?.title})`);
     await wake('gone'); ok(!(await shown()).length, `${T}: woken with no list for the day: no old list stays`);
     await p.bringToFront(); await p.reload(); s = await until(x => x.length); ok(s.length === 1 && await box.isChecked(), `${T}: opening the app shows it again, the switch still on`);
-    await p.evaluate(async t => (await (await navigator.serviceWorker.getRegistration()).getNotifications({ tag: t })).forEach(x => x.close()), tag); await wake('closed'); ok(!(await shown()).length, `${T}: swiped away today: Chrome's wake-up leaves it away`);
+    await p.evaluate(async t => (await (await navigator.serviceWorker.getRegistration(LIST_NOTE_SCOPE)).getNotifications({ tag: t })).forEach(x => x.close()), tag); await wake('closed'); ok(!(await shown()).length, `${T}: swiped away today: Chrome's wake-up leaves it away`);
     await p.reload(); s = await until(x => x.length); ok(s.length === 1, `${T}: and opening the app brings it back`);
 
     // All done, then off.
@@ -71,9 +75,15 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     ok(!(await shown()).length && await p.evaluate(async t => !await (await caches.open('today-list-note')).match(TODAY_APP_FOLDER + t), tag), `${T}: off: gone, its copy deleted, and a change doesn't bring it back`);
     ok(!errors.length, `${T}: no errors ${errors.join(' / ')}`); await ctx.close();
 
+    // Allowed at first, but the phone keeps it back: Chrome learns that after handing it over.
+    const back = await browser.newContext({ viewport: { width: 360, height: 760 }, permissions: ['notifications'] }), h = await back.newPage(); await h.goto(`${base}/${page}`); await h.click('[data-action=starter]');
+    const b = await back.newPage(); await b.goto(`${base}/today/${page}`); await b.evaluate(() => { Notification.requestPermission = async () => 'granted'; const real = ServiceWorkerRegistration.prototype.showNotification; ServiceWorkerRegistration.prototype.showNotification = async function (...a) { await real.apply(this, a); setTimeout(() => Object.defineProperty(Notification, 'permission', { get: () => window.nowAllowed ? 'granted' : 'denied', configurable: true }), 300); }; });
+    await b.click('[data-list-note]'); await b.waitForSelector('.app-message'); ok(/is blocking notifications/.test(await b.textContent('.app-message')) && !await b.locator('[data-list-note]').isChecked() && await b.locator('.today-list-note-hint').count() === 1, `${T}: kept back by the phone: it says so, and the switch and a line under it show it`);
+    await b.click('.app-message button'); if (page === 'index.html') { await b.locator('.today-video').scrollIntoViewIfNeeded(); await b.screenshot({ path: `${shots}/listnote-blocked.png` }); } await b.evaluate(() => { window.nowAllowed = true; renderView(); }); ok(await b.locator('[data-list-note]').isChecked() && !await b.locator('.today-list-note-hint').count(), `${T}: allowed later: on again by itself`); await back.close();
+
     // Not allowed.
     const no = await browser.newContext({ viewport: { width: 360, height: 760 } }), r = await no.newPage(); await r.addInitScript(() => { Notification.requestPermission = async () => 'denied'; }); await r.goto(`${base}/today/${page}`); await r.click('[data-list-note]');
-    await r.waitForSelector('.app-message'); ok(/turned off for this app/.test(await r.textContent('.app-message')) && !await r.locator('[data-list-note]').isChecked(), `${T}: not allowed: it says so and the switch goes back`); if (page === 'index.html') await r.screenshot({ path: `${shots}/listnote-no.png` }); await no.close();
+    await r.waitForSelector('.app-message'); ok(/is blocking notifications/.test(await r.textContent('.app-message')) && !await r.locator('[data-list-note]').isChecked(), `${T}: not allowed: it says so and the switch goes back`); if (page === 'index.html') await r.screenshot({ path: `${shots}/listnote-no.png` }); await no.close();
   }
   await browser.close(); server.close(); console.log(failures ? `${failures} FAILED` : 'ALL PASS'); process.exit(failures ? 1 : 0);
 })();

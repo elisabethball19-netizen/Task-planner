@@ -22,6 +22,7 @@ body.today-app #view{padding-bottom:0}
 
 /* "Show this list as a notification" (S409) */
 .today-list-note{margin-top:12px;padding-right:64px}   /* clear of the + */
+.today-list-note-hint{margin:0 64px 4px 44px}
 
 /* "See what this page does" (S362), left of the +, under the two apps */
 .today-video{display:block;margin-top:8px}
