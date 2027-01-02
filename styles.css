@@ -596,7 +596,8 @@ body:has(.form-dialog) #selectionBar{visibility:hidden;pointer-events:none}
 .sel-action:active{background:#e3efe7}
 .sel-action svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .sel-action span{white-space:nowrap}
-#selectionBar .sel-action{padding-left:min(12px,calc(2.9vw / var(--text-factor,1)));padding-right:min(12px,calc(2.9vw / var(--text-factor,1)))}   /* four of them */
+#selectionBar .sel-action{padding-left:min(12px,calc(2.9vw / var(--text-factor,1)));padding-right:min(12px,calc(2.9vw / var(--text-factor,1)))}   /* five of them (S400) */
+@media(max-width:340px){#selectionBar{padding:6px;gap:0}#selectionBar .sel-action{min-width:44px;padding-left:2px;padding-right:2px}}
 .tdl-card{margin:0 0 10px;padding:2px 12px 6px;border:1px solid #e2e2e2;border-radius:12px;background:#fff}
 .tdl-head{display:flex;align-items:center;gap:2px;min-height:44px}
 .tdl-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}

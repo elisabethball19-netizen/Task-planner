@@ -73,7 +73,7 @@ let failures = 0; const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAI
     await p.evaluate(() => setTaskListView({ status: 'done' })); await wait(); n = await names();
     ok(n === 'Chair felts,Garage,Avast,Old errand', `Filter > Completed shows them, latest first (${n})`);
     await p.click('[data-action=tl-select-all]'); await wait();
-    const bar = await p.$$eval('#selectionBar button', b => b.map(x => x.textContent).join()); ok(bar === 'Not done,Tags,Delete', `the bar for finished ones (${bar})`);
+    const bar = await p.$$eval('#selectionBar button', b => b.map(x => x.textContent).join()); ok(bar === 'Not done,Tags,Delete,Close', `the bar for finished ones (${bar})`);
     await p.screenshot({ path: `${shots}/finished-alltasks.png` });
     await p.click('[data-action=tl-not-done]'); await wait();
     ok(await p.evaluate(() => !appData.tasks.some(t => isFinished(appData, t))), 'Not done brings back all the picked ones');

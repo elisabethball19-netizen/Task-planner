@@ -133,8 +133,8 @@ function refreshSelectLine() {
 }
 
 // The floating bar while tasks are ticked, copied from Meal Rotation's #recipeBulkToolbar (her note 2026-12-19, S17):
-// a pale green pill above the bottom edge, icons with small labels under them. No Close: the Deselect all icon
-// above the list closes it (her pick 2026-12-19, S32: the bar was cramped).
+// a pale green pill above the bottom edge, icons with small labels under them. Close ends it, in the same place
+// and order as on Meal Rotation's bar (S400; S32 had taken it out while the bar was cramped); Deselect all does the same.
 function renderSelectionBar() {
   let bar = document.getElementById('selectionBar');
   const show = currentView === 'tasks' && libraryTab() === 'all' && taskSelection.size > 0;
@@ -143,7 +143,7 @@ function renderSelectionBar() {
   const picked = [...taskSelection].map(findTask).filter(Boolean), allDone = picked.every(t => isFinished(appData, t)), allPaused = picked.every(t => t.paused);
   if (!bar) { bar = document.createElement('section'); bar.id = 'selectionBar'; bar.setAttribute('aria-label', 'Selected tasks'); document.body.append(bar); bar.addEventListener('click', handleTaskListClick); }
   const b = (action, ic, text, label = text) => `<button type="button" class="sel-action" data-action="${action}" aria-label="${label}">${icon(ic)}<span>${text}</span></button>`;
-  bar.innerHTML = `${allDone ? b('tl-not-done', 'undo', 'Not done') : b('tl-done', 'check', 'Done', 'Done today')}${b('tl-tags', 'tag', 'Tags')}${allDone ? '' : b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}${b('tl-delete', 'trash', 'Delete')}`;
+  bar.innerHTML = `${allDone ? b('tl-not-done', 'undo', 'Not done') : b('tl-done', 'check', 'Done', 'Done today')}${b('tl-tags', 'tag', 'Tags')}${allDone ? '' : b(allPaused ? 'tl-resume' : 'tl-pause', allPaused ? 'resume' : 'pause', allPaused ? 'Resume' : 'Pause')}${b('tl-delete', 'trash', 'Delete')}${b('tl-clear', 'close', 'Close')}`;
 }
 
 function renderTodoLists(main, tab) {
