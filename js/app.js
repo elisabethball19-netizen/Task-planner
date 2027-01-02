@@ -29,7 +29,7 @@ function todayHeading(date = new Date()) {
 
 // Shown small at the top right (her ask 2026-12-18). Keep equal to SHELL_VERSION in service-worker.js
 // (tests/shell_check.js checks it).
-const APP_VERSION = 'v444';
+const APP_VERSION = 'v445';
 /* Display settings, brought over from Meal Rotation's Settings > Display (her ask 2026-12-19): General > Text Size;
    Task cards (like Meal cards) > Show minutes (like Show cooking times), Show last done dates (like Show last cooked dates),
    Show labels on task actions; Meal to-dos (like Recipe to-dos) > Show meal to-dos. Saved in data.settings (in backups). */
@@ -302,7 +302,7 @@ const needText = (need, minutes) => `Your ${need.daily ? 'daily and ' : ''}repea
 function othersHtml(others) {
   const known = peopleList(appData).some(p => p.me), by = new Map(); others.forEach(t => by.set(t.who, [...(by.get(t.who) || []), t.name]));
   return [...by].map(([id, names]) => { const who = escapeHtml(findPerson(appData, id).name), list = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
-    return `<div class="day-time-others"><p>Not counted, because ${who} does ${names.length === 1 ? 'it' : 'them'}: ${escapeHtml(list.join(', ').replace(/, ([^,]*)$/, ' and $1'))}.</p>${known ? '' : `<button type="button" class="day-time-fill" data-this-is-me="${escapeHtml(id)}">${who} is me</button>`}</div>`; }).join('');
+    return `<div class="day-time-others"><p>Not counted, because ${who} does ${names.length === 1 ? 'it' : 'them'}: ${escapeHtml(list.join(', ').replace(/, ([^,]*)$/, ' and $1'))}.</p>${known ? '' : `<button type="button" class="day-time-fill" data-this-is-me="${escapeHtml(id)}">I am ${who}</button>`}</div>`; }).join('');
 }
 function setThisIsMe(id) {
   const name = findPerson(appData, id)?.name;
